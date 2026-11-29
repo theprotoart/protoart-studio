@@ -208,6 +208,7 @@ class MlxEngine:
     def request(self, msg, on_event=None, finish=("done", "loaded"), skip_event=None):
         """Send one command and wait for its result, passing progress/preview/status events on."""
         self.start()
+        self._cmd = msg.get("cmd")
         self.proc.stdin.write(json.dumps(msg) + "\n")
         self.proc.stdin.flush()
         try:
@@ -219,6 +220,20 @@ class MlxEngine:
         sent_cancel = False
         last_cancel = 0.0
         while True:
+            if self.cancel_event.is_set() and getattr(self, "_cmd", None) == "load" and self.proc is not None:
+                # Stopping a model that's still loading (often a preload when another job arrives): a load can't
+                # stop part-way, and letting it finish fills the memory (and swap) the next job needs. End the
+                # worker at once: its memory goes straight back to macOS, and it starts again for the next job.
+                p, self.proc = self.proc, None
+                try:
+                    self._freeze(False)
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    p.kill()
+                except Exception:  # noqa: BLE001
+                    pass
+                raise CancelledError()
             stopping = self.cancel_event.is_set() or (skip_event is not None and skip_event.is_set())
             # Pause: suspend the worker; Resume / Stop / Skip wake it again
             self._freeze(self.pause_event.is_set() and not stopping)
@@ -248,7 +263,8 @@ class MlxEngine:
                 self.proc = None
                 if sent_cancel:
                     raise CancelledError()
-                raise EngineError("The fast engine stopped unexpectedly (often: not enough memory).\n"
-                                  + self.err_tail[-600:])
+                raise EngineError("The fast engine stopped unexpectedly, usually because the Mac ran out of memory. "
+                                  "Close other apps or use a smaller size, then try again. (Details are in "
+                                  "Settings → Backend log.)")
             if on_event:
                 on_event(ev)

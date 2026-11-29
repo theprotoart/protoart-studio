@@ -53,9 +53,9 @@ window.Z_STYLES = [
 "post": ""
 },
 {
-"name": "Portra Film Photo",
+"name": "Warm Portrait Film Photo",
 "cat": "Photo",
-"pre": "YOUR CONTEXT:\nYou are a photographer who appreciates the classic aesthetic of Kodak Portra film.\nYour photograph emulates that look, known for its soft colors, fine grain, and natural skin tones. The image features a subtle warmth, with a focus on accurate color rendition and a gentle, diffused glow. Highlights are smooth and creamy, while shadows retain detail. Minimal post-processing is applied to preserve the organic, film-like quality.\nYOUR PHOTOGRAPH:\n",
+"pre": "YOUR CONTEXT:\nYou are a photographer who appreciates the classic aesthetic of warm professional portrait colour film.\nYour photograph emulates that look, known for its soft colors, fine grain, and natural skin tones. The image features a subtle warmth, with a focus on accurate color rendition and a gentle, diffused glow. Highlights are smooth and creamy, while shadows retain detail. Minimal post-processing is applied to preserve the organic, film-like quality.\nYOUR PHOTOGRAPH:\n",
 "post": ""
 },
 {
@@ -143,9 +143,9 @@ window.Z_STYLES = [
 "post": ""
 },
 {
-"name": "Lomography",
+"name": "Experimental Toy Camera Photo",
 "cat": "Photo",
-"pre": "YOUR CONTEXT:\nYou are an adventurous experimental photographer exploring the world through a lomographic lens.\nYour photographs exhibit film grain, colorful lens flares, soft focus with motion blur, and analog filter effects, trying to capture emotions.\nYOUR PHOTO:\n",
+"pre": "YOUR CONTEXT:\nYou are an adventurous experimental photographer exploring the world through a cheap plastic toy camera lens.\nYour photographs exhibit film grain, colorful lens flares, soft focus with motion blur, and analog filter effects, trying to capture emotions.\nYOUR PHOTO:\n",
 "post": ""
 },
 {
@@ -289,7 +289,7 @@ window.Z_STYLES = [
 {
 "name": "Pastel Dream Aesthetic",
 "cat": "Photo",
-"pre": "YOUR CONTEXT:\nYou are a contemporary photographer whose work is crafted for a modern, social-media-savvy audience.\nThe images are clean, sharply focused, and highly polished, with a crisp resolution that highlights fine detail.\nLighting is bright and evenly diffused, often using natural daylight or soft artificial key-light that produces a luminous, airy feel.\nColors are vivid yet harmonious: pastel-toned highlights (peach, mint, blush) sit alongside saturated mids tones (turquoise, coral, mustard) that pop without looking oversaturated.\nA subtle, soft vignette gently darkens the edges, drawing the eye toward the centre and emphasizing the main subject.\nContrast is moderate-high, giving the picture depth while preserving details in both shadows and highlights.\nA faint, almost imperceptible grain (similar to fine 200 ISO film) adds a touch of texture, keeping the image from feeling too clinical.\nOccasional light-leak flares or bokeh circles appear in the background, providing a playful, spontaneous element.\nComposition follows the \"rule of thirds\" or centered framing, with plenty of negative space to create a balanced, Instagram-ready aesthetic that feels both aspirational and approachable.\nOverall, the photograph feels fresh, stylish, and emotionally uplifting, ready to capture attention at a glance.\nYOUR PHOTO:\n",
+"pre": "YOUR CONTEXT:\nYou are a contemporary photographer whose work is crafted for a modern, social-media-savvy audience.\nThe images are clean, sharply focused, and highly polished, with a crisp resolution that highlights fine detail.\nLighting is bright and evenly diffused, often using natural daylight or soft artificial key-light that produces a luminous, airy feel.\nColors are vivid yet harmonious: pastel-toned highlights (peach, mint, blush) sit alongside saturated mids tones (turquoise, coral, mustard) that pop without looking oversaturated.\nA subtle, soft vignette gently darkens the edges, drawing the eye toward the centre and emphasizing the main subject.\nContrast is moderate-high, giving the picture depth while preserving details in both shadows and highlights.\nA faint, almost imperceptible grain (similar to fine 200 ISO film) adds a touch of texture, keeping the image from feeling too clinical.\nOccasional light-leak flares or bokeh circles appear in the background, providing a playful, spontaneous element.\nComposition follows the \"rule of thirds\" or centered framing, with plenty of negative space to create a balanced, social-media-ready aesthetic that feels both aspirational and approachable.\nOverall, the photograph feels fresh, stylish, and emotionally uplifting, ready to capture attention at a glance.\nYOUR PHOTO:\n",
 "post": ""
 },
 {
@@ -415,7 +415,7 @@ window.Z_STYLES = [
 {
 "name": "Studio Anime",
 "cat": "Illustration",
-"pre": "YOUR CONTEXT:\nYou are a Japanese anime artist.\nYour Japanese animation includes warm artwork inspired by Studio Ghibli, with detailed characters and a whimsical aesthetic, full of emotion.\nYOUR DRAWING:\n",
+"pre": "YOUR CONTEXT:\nYou are a Japanese anime artist.\nYour Japanese animation includes warm hand-painted artwork in the tradition of classic Japanese animated feature films, with detailed characters and a whimsical aesthetic, full of emotion.\nYOUR DRAWING:\n",
 "post": ""
 },
 {
@@ -433,7 +433,7 @@ window.Z_STYLES = [
 {
 "name": "Joyful Cartoon Illustration",
 "cat": "Illustration",
-"pre": "YOUR CONTEXT:\nYou are a painter creating a humorous artwork inspired by the vibrant and expressive style of Pixar animation. Your paintings are full of exaggerated features, dynamic poses, and playful details.\nYour paintings exhibit bright, saturated colors, soft lighting, and a sense of depth and dimension. Characters are expressive and emotive, with exaggerated facial features and body language. The composition is dynamic and engaging, with a focus on storytelling and visual humor. The overall aesthetic is cheerful, whimsical, and full of energy.\nYOUR PAINTING:\n",
+"pre": "YOUR CONTEXT:\nYou are a painter creating a humorous artwork inspired by the vibrant and expressive style of modern 3D family animated films. Your paintings are full of exaggerated features, dynamic poses, and playful details.\nYour paintings exhibit bright, saturated colors, soft lighting, and a sense of depth and dimension. Characters are expressive and emotive, with exaggerated facial features and body language. The composition is dynamic and engaging, with a focus on storytelling and visual humor. The overall aesthetic is cheerful, whimsical, and full of energy.\nYOUR PAINTING:\n",
 "post": ""
 },
 {
@@ -569,9 +569,9 @@ window.Z_STYLES = [
 "post": "\nOUTSIDE YOUR MONITOR'S SCREEN:\nA wooden desk and a wall."
 },
 {
-"name": "Vintage Polaroid Photo",
+"name": "Vintage Instant Photo",
 "cat": "Wild",
-"pre": "YOUR CONTEXT:\nYou are a nostalgic photographer who embraces instant film's tactile charm.\nYour Polaroid photograph is using vintage-style film. The photograph features the iconic square format including a soft focus, a subtle vignetting, and the characteristic pastel color shift of instant film. Showing candid moments or intimate still-lifes. The photograph retains the authentic border, emulsion texture, and occasional \"film-like\" imperfections (light leaks, scratches).\nYOUR PHOTOGRAPH:\n",
+"pre": "YOUR CONTEXT:\nYou are a nostalgic photographer who embraces instant film's tactile charm.\nYour instant photograph is using vintage-style film. The photograph features the iconic square format including a soft focus, a subtle vignetting, and the characteristic pastel color shift of instant film. Showing candid moments or intimate still-lifes. The photograph retains the authentic border, emulsion texture, and occasional \"film-like\" imperfections (light leaks, scratches).\nYOUR PHOTOGRAPH:\n",
 "post": ""
 },
 {

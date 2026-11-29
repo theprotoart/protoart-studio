@@ -193,9 +193,11 @@ def describe(model, version):
         "nsfw": bool(model.get("nsfw") or (version.get("model") or {}).get("nsfw")),
         "trained_words": [w for w in (version.get("trainedWords") or []) if isinstance(w, str)][:40],
         "file": f and {"name": f.get("name"), "size_mb": round(float(f.get("sizeKB") or 0) / 1024, 1),
-                       "url": f.get("downloadUrl") or f"https://civitai.com/api/download/models/{version.get('id')}"},
+                       "url": f.get("downloadUrl") or f"https://civitai.com/api/download/models/{version.get('id')}",
+                       "sha256": str((f.get("hashes") or {}).get("SHA256") or "").lower() or None},
         "vae_file": vf and {"name": vf.get("name"), "size_mb": round(float(vf.get("sizeKB") or 0) / 1024, 1),
-                            "url": vf.get("downloadUrl")},
+                            "url": vf.get("downloadUrl"),
+                            "sha256": str((vf.get("hashes") or {}).get("SHA256") or "").lower() or None},
         "ok": ok, "notes": notes,
         "page": f"https://civitai.com/models/{model.get('id') or version.get('modelId')}",
     }
@@ -286,6 +288,17 @@ def key_goes_to(url):
     return u.scheme == "https" and any(host == h or host.endswith("." + h) for h in KEY_HOSTS)
 
 
+def sha256_of(path, cancelled=lambda: False):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(8 << 20), b""):
+            if cancelled():
+                raise InterruptedError()
+            h.update(block)
+    return h.hexdigest()
+
+
 def download(info, dest_dir, token=None, progress=None, cancelled=lambda: False, stall_s=120):
     """Download info['file'] into dest_dir (resumes a .part left by an earlier try). Never overwrites a file.
     Writes <name>.civitai.info beside it. Returns the saved path."""
@@ -353,6 +366,18 @@ def download(info, dest_dir, token=None, progress=None, cancelled=lambda: False,
                     last = now
         if total and got < total:
             raise ValueError("The download stopped before the end; press Download again to carry on.")
+    want = (f.get("sha256") or "").lower()
+    if want:  # Civitai publishes each file's SHA256: a damaged or swapped file is never kept
+        if progress:
+            progress(-1, 0)  # "checking the file…"
+        got_hash = sha256_of(part, cancelled)
+        if got_hash != want:
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            raise ValueError("The downloaded file didn't match the one Civitai lists (it was damaged or changed on "
+                             "the way), so it was deleted. Press Download to try again.")
     os.replace(part, final)
     side = {"source": "civitai", "modelId": info.get("model_id"), "modelVersionId": info.get("version_id"),
             "name": info.get("name"), "version": info.get("version"), "baseModel": info.get("base_model"),

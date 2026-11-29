@@ -145,6 +145,27 @@ class DownloadTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # never overwrites
             civitai.download(self.info(), self.tmp.name)
 
+    def test_checksum_checked(self):
+        import hashlib
+        good = dict(self.info(), file=dict(self.info()["file"], sha256=hashlib.sha256(_Handler.body).hexdigest()))
+        self.assertTrue(Path(civitai.download(good, self.tmp.name)).exists())
+        bad = dict(self.info(), file=dict(self.info()["file"], name="other.safetensors", sha256="0" * 64))
+        with self.assertRaises(ValueError) as cm:
+            civitai.download(bad, self.tmp.name)
+        self.assertIn("didn't match", str(cm.exception))
+        self.assertFalse(Path(self.tmp.name, "other.safetensors").exists())
+        self.assertFalse(Path(self.tmp.name, "other.safetensors.part").exists())
+
+    def test_describe_keeps_hash(self):
+        v = {"id": 2, "baseModel": "SD 1.5", "files": [{"name": "a.safetensors", "primary": True, "type": "Model",
+                                                        "hashes": {"SHA256": "ABC"}}]}
+        self.assertEqual(civitai.describe({"type": "LORA", "id": 1}, v)["file"]["sha256"], "abc")
+
+    def test_curl_key_not_on_command_line(self):
+        src = (Path(civitai.__file__).parent / "net.py").read_text()
+        self.assertIn('"--proto-redir", "=https"', src)
+        self.assertIn('cmd[cmd.index(url)] = "-K"', src)
+
     def test_login_page_is_not_saved(self):
         _Handler.html = True
         with self.assertRaises(ValueError) as cm:

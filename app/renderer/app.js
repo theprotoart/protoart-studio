@@ -251,7 +251,7 @@ function defaultForm() {
     fast: false, fast_prev: null, i2i_use_init: true, control_image: "",
     control: { type: "", scale: 1.0, start: 0.0, end: 1.0, already_map: false },
     cc: { image: "", type: "", scale: 0.8, start: 0.0, end: 0.8, already_map: false, ernie_change: 0.55 },  // 🦴 Create's own ControlNet (a pose…)
-    dn: { image: "", value: 0.6, use_size: true, word: "", stack: false, dark: true, invert: false },  // + 🔤 a word as the shape  // 🎚 Denoise (like ComfyUI's KSampler): start Create from a picture; 1.00 = from scratch
+    dn: { image: "", value: 0.6, use_size: true, word: "", stack: false, dark: true, invert: false },  // + 🔤 a word as the shape  // 🎚 Denoise: start Create from a picture; 1.00 = from scratch
     hires: { on: false, scale: 1.5, strength: 0.45, steps: 15 },
     face_detailer: { on: false, strength: 0.4, prompt: "", max_faces: 4, min_face_pct: 0, confidence: 0.6, mask_grow: 0.18, mask_blur: 1, hair: false },
     ip_adapter: { image: "", kind: "style", scale: 0.6, take: "all" },  // take: all / style / layout (SDXL)
@@ -649,7 +649,7 @@ const EDIT_RECIPES = [
             { id: "wall", kind: "item", label: "The wall", ph: "[WALL]", dflt: "a weathered red-brick wall in an urban alley with a cracked sidewalk in front" }],
     prompt: "Transform the person in the reference photograph into a giant spray-painted street-art mural.\nKeep their recognizable face, hairstyle, skin tone, facial hair and expression, painted larger than life as a head-and-shoulders portrait.\nPaint it in a bold contemporary graffiti style: vivid spray-paint colours, crisp stencil-cut shadows, soft airbrushed gradients, paint drips running down, overspray halos and a few splatters.\nThe mural is on [WALL], so the wall's texture, mortar lines and cracks show through the paint.\nPhotograph the whole mural straight on in daylight, with a little of the street in front for scale and a few spray cans on the ground.\nNo logos or brand names.",
     licence: "no LoRA: the edit model alone" },
-  // ✨ Photo effects (1.6.31): the looks people buy as Photoshop actions, done by the edit model; they work on a person,
+  // ✨ Photo effects (1.6.31): popular photo-effect looks, done by the edit model; they work on a person,
   // a thing or a place (head), so the sparkler and the fluted glass also have exact versions in Tools → ✨ Effects lab
   { id: "tf_fx_winter", label: "❄️ Winter storm", group: "transform", by: "", files: null, p1: "the photo",
     head: "Picture 1 is the reference photograph (a person, a thing or a place).",
@@ -1101,33 +1101,33 @@ const EXAMPLE_PROMPTS = [
 // 🎞 Film looks (Create → 🎞 Film): short descriptions of what each film or camera looks like. The look is named at the
 // start and again at the end, the visible results are spelled out, and the opposite look goes in the negative prompt
 const FILM_LOOKS = [
-  { group: "Colour film", id: "portra", name: "Portra 400", look: "Kodak Portra 400", traits: "warm natural colour, soft flattering skin tones, gentle contrast, muted greens and fine film grain", neg: "cold digital look, harsh contrast, oversaturated colours" },
-  { group: "Colour film", id: "ektar", name: "Ektar 100", look: "Kodak Ektar 100", traits: "vivid saturated colour, punchy reds and blues, crisp detail and very fine grain", neg: "muted, faded, washed-out colours" },
-  { group: "Colour film", id: "gold", name: "Gold 200", look: "Kodak Gold 200", traits: "a warm golden cast, rich reds and yellows, nostalgic everyday-snapshot feel and visible grain", neg: "cool blue tint, sterile digital look" },
-  { group: "Colour film", id: "superia", name: "Superia 400", look: "Fujifilm Superia 400", traits: "cooler colours with slightly green shadows, natural skin tones and snapshot grain", neg: "warm orange cast" },
-  { group: "Colour film", id: "pro400h", name: "Pro 400H", look: "Fujifilm Pro 400H", traits: "airy pastel colours with mint and soft cyan tints, low contrast, bright and light", neg: "dark, contrasty, heavily saturated colours" },
-  { group: "Colour film", id: "kodachrome", name: "Kodachrome", look: "Kodachrome 64 slide film", traits: "deep saturated reds, dense blues, rich contrast, classic mid-century magazine colour", neg: "pastel, faded, low contrast" },
-  { group: "Colour film", id: "velvia", name: "Velvia 50", look: "Fujifilm Velvia 50 slide film", traits: "intensely saturated colours, deep dark shadows, high contrast and almost no grain", neg: "flat, muted, grainy" },
+  { group: "Colour film", id: "portra", name: "Warm portrait 400", look: "warm portrait colour negative film, ISO 400", traits: "warm natural colour, soft flattering skin tones, gentle contrast, muted greens and fine film grain", neg: "cold digital look, harsh contrast, oversaturated colours" },
+  { group: "Colour film", id: "ektar", name: "Vivid fine grain 100", look: "vivid fine-grain colour negative film, ISO 100", traits: "vivid saturated colour, punchy reds and blues, crisp detail and very fine grain", neg: "muted, faded, washed-out colours" },
+  { group: "Colour film", id: "gold", name: "Golden snapshot 200", look: "golden-toned consumer colour film, ISO 200", traits: "a warm golden cast, rich reds and yellows, nostalgic everyday-snapshot feel and visible grain", neg: "cool blue tint, sterile digital look" },
+  { group: "Colour film", id: "superia", name: "Cool everyday 400", look: "cool-toned consumer colour film, ISO 400", traits: "cooler colours with slightly green shadows, natural skin tones and snapshot grain", neg: "warm orange cast" },
+  { group: "Colour film", id: "pro400h", name: "Pastel pro 400", look: "pastel professional colour film, ISO 400", traits: "airy pastel colours with mint and soft cyan tints, low contrast, bright and light", neg: "dark, contrasty, heavily saturated colours" },
+  { group: "Colour film", id: "kodachrome", name: "Classic slide 64", look: "classic mid-century colour slide film, ISO 64", traits: "deep saturated reds, dense blues, rich contrast, classic mid-century magazine colour", neg: "pastel, faded, low contrast" },
+  { group: "Colour film", id: "velvia", name: "Vivid slide 50", look: "high-saturation landscape slide film, ISO 50", traits: "intensely saturated colours, deep dark shadows, high contrast and almost no grain", neg: "flat, muted, grainy" },
   { group: "Colour film", id: "xpro", name: "Cross-processed", look: "cross-processed slide film", traits: "yellow-green highlights, cyan shadows, boosted contrast and strange colour shifts", neg: "natural, accurate colour" },
-  { group: "Cinema", id: "cinestill800t", name: "CineStill 800T", look: "CineStill 800T night film", traits: "tungsten night colours, teal shadows, a red glowing halation around every light, visible grain", neg: "daylight colours, no glow around lights" },
-  { group: "Cinema", id: "cinestill50d", name: "CineStill 50D", look: "CineStill 50D daylight film", traits: "clean cool daylight colour, fine grain, crisp and clear, no halation", neg: "warm cast, heavy grain" },
-  { group: "Cinema", id: "vision3", name: "Vision3 500T", look: "Kodak Vision3 500T motion picture film", traits: "a cinematic teal-and-orange grade, soft highlight roll-off and gentle grain, like a frame from a movie", neg: "flat snapshot, oversaturated colours" },
-  { group: "Cinema", id: "super8", name: "Super 8", look: "Super 8 home movie frame", traits: "heavy grain, soft detail, warm faded colours and dark rounded corners", neg: "sharp, clean, modern digital" },
-  { group: "Black & white", id: "trix", name: "Tri-X 400", look: "Kodak Tri-X 400 black-and-white film", traits: "monochrome, gritty grain, deep blacks and bright highlights", neg: "colour, colourful, smooth digital", mono: true },
-  { group: "Black & white", id: "hp5", name: "HP5 @3200", look: "Ilford HP5 pushed to 3200", traits: "monochrome, very heavy grain, crushed black shadows and hard contrast", neg: "colour, clean, fine grain", mono: true },
-  { group: "Black & white", id: "tmax", name: "T-Max 100", look: "Kodak T-Max 100 black-and-white film", traits: "monochrome, smooth fine grain, a full range of soft greys and crisp detail", neg: "colour, heavy grain", mono: true },
+  { group: "Cinema", id: "cinestill800t", name: "Night tungsten 800", look: "tungsten-balanced night film with red halation, ISO 800", traits: "tungsten night colours, teal shadows, a red glowing halation around every light, visible grain", neg: "daylight colours, no glow around lights" },
+  { group: "Cinema", id: "cinestill50d", name: "Daylight cine 50", look: "fine-grain daylight motion picture film shot on a still camera", traits: "clean cool daylight colour, fine grain, crisp and clear, no halation", neg: "warm cast, heavy grain" },
+  { group: "Cinema", id: "vision3", name: "Cinema tungsten 500", look: "tungsten motion picture film stock, ISO 500", traits: "a cinematic teal-and-orange grade, soft highlight roll-off and gentle grain, like a frame from a movie", neg: "flat snapshot, oversaturated colours" },
+  { group: "Cinema", id: "super8", name: "Home movie 8 mm", look: "8 mm home movie frame", traits: "heavy grain, soft detail, warm faded colours and dark rounded corners", neg: "sharp, clean, modern digital" },
+  { group: "Black & white", id: "trix", name: "Gritty B&W 400", look: "classic gritty black-and-white film, ISO 400", traits: "monochrome, gritty grain, deep blacks and bright highlights", neg: "colour, colourful, smooth digital", mono: true },
+  { group: "Black & white", id: "hp5", name: "Pushed B&W 3200", look: "black-and-white film pushed to ISO 3200", traits: "monochrome, very heavy grain, crushed black shadows and hard contrast", neg: "colour, clean, fine grain", mono: true },
+  { group: "Black & white", id: "tmax", name: "Fine B&W 100", look: "fine-grain black-and-white film, ISO 100", traits: "monochrome, smooth fine grain, a full range of soft greys and crisp detail", neg: "colour, heavy grain", mono: true },
   { group: "Black & white", id: "sepia", name: "Sepia", look: "sepia-toned photograph", traits: "warm brown monochrome tones on aged paper", neg: "colour, vivid, modern", mono: true },
-  { group: "Instant", id: "sx70", name: "Polaroid SX-70", look: "Polaroid SX-70 instant photo", traits: "a thick white border, soft faded colours, dreamy low contrast and a slight blur", neg: "sharp, borderless, vivid digital" },
-  { group: "Instant", id: "expiredpolaroid", name: "Expired Polaroid", look: "expired Polaroid", traits: "a white border, blotchy chemical stains at the edges and bleeding, shifted colours", neg: "clean, perfect, borderless" },
-  { group: "Instant", id: "instax", name: "Instax Mini", look: "Fujifilm Instax Mini photo", traits: "a white border, bright washed-out colours and a flash-lit snapshot feel", neg: "dark, borderless" },
+  { group: "Instant", id: "sx70", name: "Square instant", look: "vintage square instant photo", traits: "a thick white border, soft faded colours, dreamy low contrast and a slight blur", neg: "sharp, borderless, vivid digital" },
+  { group: "Instant", id: "expiredpolaroid", name: "Expired instant", look: "expired instant photo", traits: "a white border, blotchy chemical stains at the edges and bleeding, shifted colours", neg: "clean, perfect, borderless" },
+  { group: "Instant", id: "instax", name: "Mini instant", look: "credit-card-size instant photo", traits: "a white border, bright washed-out colours and a flash-lit snapshot feel", neg: "dark, borderless" },
   { group: "Cameras", id: "disposable", name: "Disposable", look: "disposable camera snapshot", traits: "direct on-camera flash blowing out the foreground, a yellow-green cast, dark corners and grain", neg: "studio lighting, professional photo" },
-  { group: "Cameras", id: "pointshoot", name: "Point & shoot flash", look: "Contax T2 point-and-shoot with direct flash", traits: "direct flash, punchy colour, a dark background falloff, a candid party snapshot", neg: "soft studio light" },
-  { group: "Cameras", id: "holga", name: "Holga", look: "Holga toy camera", traits: "a heavy vignette, black frame bars at the sides, soft focus and a cyan-yellow colour shift", neg: "sharp, evenly exposed" },
-  { group: "Cameras", id: "lomo", name: "Lomo LC-A", look: "Lomo LC-A photo", traits: "saturated colours, strong dark corners and punchy contrast", neg: "flat, even, muted" },
+  { group: "Cameras", id: "pointshoot", name: "Point & shoot flash", look: "premium 1990s compact point-and-shoot with direct flash", traits: "direct flash, punchy colour, a dark background falloff, a candid party snapshot", neg: "soft studio light" },
+  { group: "Cameras", id: "holga", name: "Toy camera", look: "plastic toy medium-format camera", traits: "a heavy vignette, black frame bars at the sides, soft focus and a cyan-yellow colour shift", neg: "sharp, evenly exposed" },
+  { group: "Cameras", id: "lomo", name: "80s compact", look: "1980s compact film camera photo", traits: "saturated colours, strong dark corners and punchy contrast", neg: "flat, even, muted" },
   { group: "Cameras", id: "pinhole", name: "Pinhole", look: "pinhole camera photo", traits: "soft everywhere, murky dim tones, a dark vignette and a long-exposure feel", neg: "sharp, bright" },
   { group: "Cameras", id: "fisheye", name: "Fisheye", look: "fisheye lens photo", traits: "a round circular frame on black and strong barrel distortion", neg: "straight lines, normal lens" },
   { group: "Cameras", id: "sprocket", name: "Sprocket holes", look: "35 mm film across the sprocket holes", traits: "the picture runs over the sprocket holes, with film edge markings and frame numbers visible", neg: "clean borderless photo" },
-  { group: "Cameras", id: "instamatic", name: "Instamatic 110", look: "1970s Instamatic 110 print", traits: "a small contrasty print with saturated 1970s colours and slight blur", neg: "modern, sharp" },
+  { group: "Cameras", id: "instamatic", name: "Pocket 110", look: "1970s pocket 110 film print", traits: "a small contrasty print with saturated 1970s colours and slight blur", neg: "modern, sharp" },
   { group: "Cameras", id: "digicam", name: "2000s digicam", look: "2000s digital point-and-shoot", traits: "harsh flash, a cool white balance, slight noise and an orange date stamp in the corner", neg: "film grain, cinematic" },
   { group: "Antique", id: "tintype", name: "Tintype", look: "tintype wet-plate photograph", traits: "monochrome silver-grey tones, uneven plate edges, swirls and fogging, an 1860s look", neg: "colour, modern, clean", mono: true },
   { group: "Antique", id: "daguerreotype", name: "Daguerreotype", look: "daguerreotype", traits: "a mirror-like silver plate, tarnish around the edges and soft monochrome detail", neg: "colour, modern, clean", mono: true },
@@ -1658,7 +1658,7 @@ const protoartApp = createApp({
         { id: "text", icon: "🔤", label: "Text", tip: "Select text: finds the writing in the picture by itself (signs, logos, captions, watermarks), e.g. to peel it onto its own layer or remove it (T). To change the words, use Tools → 🔤 Replace text (picture models can't spell). Uses Florence-2 (~1.5 GB the first time)" },
         { id: "words", icon: "🔍", label: "Words", tip: "Select by words: type what to select (“the red shirt”, “the dog”, “the sky”) and press Return; Florence-2 finds it (the model Quick describe uses: ~1.5 GB once)" },
         { id: "faces", icon: "🙂", label: "Faces", tip: "Select faces: finds the faces in the picture and outlines them; click a face to add it (with its hair) to the area, ⌥ Option-click to take it away. E.g. to repair or restore only some of the faces in an old photo (F)" },
-        { id: "subject", icon: "👤", label: "Subject", tip: "Select subject: finds the people, animals or main thing in the picture by itself, like Photoshop's Select Subject (S). ~224 MB download the first time" },
+        { id: "subject", icon: "👤", label: "Subject", tip: "Select subject: finds the people, animals or main thing in the picture by itself. ~224 MB download the first time" },
       ],
       brush: { show: false, x: 0, y: 0 },
       objFinding: false,   // object selection is working out the outline
@@ -1679,7 +1679,7 @@ const protoartApp = createApp({
       engineExits: [],       // when the engine stopped unexpectedly (to avoid restart loops)
       cmp: { open: false, x: "cfg", xv: "4, 6, 8, 10", y: "", yv: "", lora: "" },
       cmpAxes: { cfg: "Guidance (CFG)", steps: "Steps", sampler: "Sampler", seed: "Seed", clip_skip: "CLIP skip",
-                 lora_weight: "LoRA weight", lora: "Which LoRA", strength: "Denoise / change strength (Image to image)" },
+                 lora_weight: "LoRA weight", lora: "Which LoRA", strength: "How much to change (Image to image)" },
       form: (() => {
         const f = mergeDefaults(defaultForm(), loadJSON(FORM_KEY, {}));
         f.regions = { ...defaultForm().regions, ...(f.regions || {}) };
@@ -1859,7 +1859,7 @@ const protoartApp = createApp({
       // 🪡 Puppet warp (Tools): pins [{x, y, tx, ty}] in 0..1 from the top left (x, y = where you put it, tx, ty = now)
       // 🔍 zoom on the pictures you work on: Tools' picture, Image to image's preview and the picture you paint on there
       zoom: { tools: { z: 1, x: 0, y: 0 }, i2i: { z: 1, x: 0, y: 0 }, i2iSrc: { z: 1, x: 0, y: 0 } },
-      zoomSpace: false,      // Space held: drag to move around (like Photoshop)
+      zoomSpace: false,      // Space held: drag to move around
       toolMasks: { remove: null, enhArea: null, sparkle: null, glassArea: null },  // Tools: each painting kept apart ({data, for}): Remove's, Enhance's area
       tx: { open: false, where: "", free: false, base: null, layers: [], sel: -1, scale: 1, nw: 0, nh: 0, pick: false, busy: false, msg: "", drag: null, finding: false, fonts: null, fontsAsked: false },  // 🔤 Replace text
       pw: { open: false, rec: null, pins: [], sel: -1, density: 48, busy: false, msg: "", error: "", original: false,
@@ -1910,6 +1910,12 @@ const protoartApp = createApp({
               "ControlNet depth (and the others) no longer spends a minute or more converting DiffusionBee's copy when the official one is already downloaded, and a copy that didn't work with your model isn't tried again: a depth map in Change it starts much sooner on 8 GB Macs.",
               "<b>Live preview</b> on FLUX.2 Klein, FLUX and ERNIE shows where the picture is heading from the first step, instead of a screen of noise until the end (it costs no extra time).",
               "<b>Live preview for MiniMax-H3 and MOSS-Image</b> too. MOSS shows it straight away; MiniMax-H3 learns its colours from the pictures it finishes, so it starts after your first MiniMax picture (and its colours get better with each one).",
+              "<b>⏱ MiniMax-H3 says how long first</b>: under 🧠 Work size you see about how many minutes the edit takes on this Mac (with your extra pictures counted), and an edit over about 15 minutes asks before it starts, with how long 768 would take. The estimate learns from your own edits. MiniMax also reads the same pictures only once now, so more seeds of the same edit start sooner.",
+              "<b>Less waiting on 8 GB Macs</b>: a model that starts loading in the background stops at once when you start something else (it used to finish loading first and fill the memory), FLUX.2 Klein reloads only its text reader for a new prompt (not the whole model), and after 10 minutes with nothing to do the app lets the model go, so macOS doesn't swap it out while you use other apps.",
+              "<b>Never stuck</b>: one bad request can't stop the app from listening any more; quitting while paused also ends the paused helper (it used to keep gigabytes of memory); after the engine stops three times, waiting jobs are kept and start again when you press Restart engine; and errors are in plain words (“Your Mac ran out of memory…”, “Your Mac's drive is full…”) instead of Python text.",
+              "<b>Missing pictures in Image to image</b>: a picture that was moved, deleted or is on an unplugged drive (your picture, More pictures, the face photo, a look's boxes) is taken off with a plain note, as Create already did.",
+              "<b>Safer downloads and updates</b>: Civitai downloads are checked against the checksum Civitai lists (a damaged or swapped file is deleted), and your Civitai key no longer shows in the Mac's process list. Updates are signed with Protoart Studio's own key and the app refuses one that isn't. A full disk during an update says so (it used to stay on Downloading…), and a failed install says why.",
+              "<b>Clearer names</b>: one name for one setting: <b>How much to change</b> (it was Denoise, Change strength, or both), with the same Light touch / Restyle / Mostly new buttons in Create, Image to image and Tools. Basic view folds 🖼 Instant look and 🎛 ControlNet (still there, one click to open) and hides the model sort, kind and fix-a-type extras. Presets and hints describe looks in plain words instead of brand names (film looks like “Warm portrait 400” and “Square instant”).",
             ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
@@ -2012,7 +2018,7 @@ const protoartApp = createApp({
               "<b>Shape buttons lined up</b> (Create → Size): Square, Portrait and Landscape each have their own rows, a row per size (Draft, Medium, Large, Best), and portraits sit right over their landscapes (2:3 over 3:2, 9:16 over 16:9). Point at a button for its exact size.",
             ] },
             { h: "1.6.25: 🎚 Denoise, the right sizes for every model, 📦 boxes for FLUX.1, Klein and ERNIE", items: [
-              "<b>🎚 Denoise in Create</b> (like ComfyUI's KSampler denoise): open 🎚 Denoise, drop a picture (or ↩ Use my last picture) and set how much is redrawn: 0.30 light touch, 0.50 restyle, 0.75 mostly new, 1.00 from scratch. Your prompt, LoRAs, sampler and steps all apply. Works with SD 1.5, SDXL, Anima, Z-Image Turbo, ERNIE, FLUX.1, Qwen-Image 2.1 and Krea 2. Image to image's Change strength is the same thing, now labelled Denoise too.",
+              "<b>🎚 Denoise in Create</b>: open 🎚 Denoise, drop a picture (or ↩ Use my last picture) and set how much is redrawn: 0.30 light touch, 0.50 restyle, 0.75 mostly new, 1.00 from scratch. Your prompt, LoRAs, sampler and steps all apply. Works with SD 1.5, SDXL, Anima, Z-Image Turbo, ERNIE, FLUX.1, Qwen-Image 2.1 and Krea 2. Image to image's Change strength is the same thing, now labelled Denoise too.",
               "<b>The right sizes for every model</b>: the Max size switch and the shape buttons now use each model's own published sizes for Z-Image Turbo (up to Best 1536), Ideogram 4 (up to Best 2048, plus banners), Qwen-Image 2.1 (up to its native 2048), MiniMax-H3-Image (its own shape list), MOSS-Image (up to 1456), FIBO 2 and Krea 2 (up to 2K) and FLUX 3, instead of SDXL's.",
               "<b>Sampler picks for the new models</b>: Z-Image, Qwen-Image 2.1, Krea 2, FIBO 2, MOSS-Image, MiniMax-H3, FLUX 3 and Ideogram 4 now show their sampler (Flow Euler, the one each was made with) instead of an empty list. These models have one sampler each, so there's nothing else to pick; MiniMax-H3 always runs its own 6-step schedule.",
               "<b>📦 Boxes now work with FLUX.1, FLUX.2 Klein and ERNIE</b> (🗺 Regions), not just FLUX 3, Ideogram 4 and MOSS-Image: templates like 🎮 Game cover collage keep their panels and title there instead of turning into thin columns.",
@@ -2035,7 +2041,7 @@ const protoartApp = createApp({
             { h: "1.6.23: 🆕 FLUX 3, Ideogram 4, 📦 draw your own boxes, 🧩 Z-Image tiled upscale, 🎨 style presets, 📸 Anime ↔ Real, 🔍 select by words, MOSS LoRAs", items: [
 
               "<b>🔍 Select by words</b> (the painting tools in Image to image and Tools): pick 🔍 Words, type what to select (“the red shirt”, “the dog”, “the sky”) and press Return. Florence-2 finds it (the model Quick describe uses, no new download); fix the edge with the brush if needed.",
-              "<b>🖼 Image prompt: 🎨 Style only / 📐 Layout only</b> (Create, SDXL; like InstantStyle in ComfyUI's IPAdapter Plus): borrow just the reference picture's style (colours, brushwork, mood) while your prompt decides what's in it, or just its composition.",
+              "<b>🖼 Image prompt: 🎨 Style only / 📐 Layout only</b> (Create, SDXL): borrow just the reference picture's style (colours, brushwork, mood) while your prompt decides what's in it, or just its composition.",
               "<b>✨ FreeU</b> and <b>🎚 CFG rescale</b> (Create, SD 1.5 and SDXL, under the knobs): FreeU gives crisper texture and richer colour at no extra time; CFG rescale stops high guidance from burning the colours (0.3–0.5; 0.7 for v-prediction models).",
               "<b>Picture info</b> now names the 🎨 style preset or 🎞 film look you used (a Style row) and lists the extras that were on (image prompt, FreeU, CFG rescale, Regions, hi-res fix…).",
               "<b>FLUX 3 Image Klein</b> (Create's model list): Black Forest Labs' newest small model, a 5.3 GB download that fits 8 GB Macs. Sharp pictures, good lettering, and it follows long descriptions closely (✨ Enhance writes them). 16 steps.",
@@ -2049,13 +2055,13 @@ const protoartApp = createApp({
               "<b>LoRAs for MOSS-Image</b>: MOSS now uses the LoRAs you pick, including <b>LoKr</b> files (like FameGrid's). MOSS LoRAs are recognised automatically and listed when a MOSS model is picked, and <b>Models → Fix a type</b> has a <b>MOSS</b> button (also in Settings → LoRA folders) for any that land under the wrong type.",
               "<b>Fix a type</b> now lists every model type that takes LoRAs (FIBO 2 was missing too), from one list, so new base models get their button automatically.",
               "<b>🆕 Ideogram 4</b> for Macs with 24 GB or more (Models tab → Ideogram 4): Ideogram's open model for posters, logos, packaging and lettering. Its official files (~18 GB, gated: accept the licence on Hugging Face and save a token in Settings → Models) are shrunk to 4-bit once and the shrunk copy is kept, so later starts are quicker. An experimental <b>3-bit</b> build is there too for 16 GB Macs (8 GB Macs can try it with Settings → Load anyway: expect it to be slow). 12 / 20 / 48 steps use Ideogram's own turbo / normal / best settings. Non-commercial licence.",
-              "<b>🧩 Tiled upscale with ⚡ Z-Image Turbo + ✨ Flow-DPO</b> (Tools, now the default; like ComfyUI's Ultimate SD Upscale): enlarges the picture and Z-Image Turbo redraws it lightly tile by tile, with Flow-DPO on for richer light. Fits 8 GB Macs. The SD 1.5 / SDXL version is still there (SD model).",
+              "<b>🧩 Tiled upscale with ⚡ Z-Image Turbo + ✨ Flow-DPO</b> (Tools, now the default): enlarges the picture and Z-Image Turbo redraws it lightly tile by tile, with Flow-DPO on for richer light. Fits 8 GB Macs. The SD 1.5 / SDXL version is still there (SD model).",
               "<b>📦 Move, remove or add with boxes</b> (FLUX 3 in ✨ Edit with words): draw a box around something and another where it should go, or just one to remove or add something. Written in FLUX 3's own edit layout.",
               "<b>✂ Crop and stitch</b>: a small painted area in ✨ Edit with words is now cut out with some picture around it and edited at full size, then put back: sharper hands, eyes and lettering, and faster.",
-              "<b>🎨 Keep the original's colours</b> (✨ Edit with words): moves the result's colours back to your picture's (like ComfyUI's Color Match), for when the model shifts everything warmer or brighter.",
+              "<b>🎨 Keep the original's colours</b> (✨ Edit with words): moves the result's colours back to your picture's, for when the model shifts everything warmer or brighter.",
               "<b>🎨 Style presets card</b> (Create, with Z-Image, FLUX.2 Klein or FLUX 3, like MiniMax-H3's presets): the 123 ZImagePowerNodes styles right under the model: Photo / Illustration / Wild or search, one press puts the style on top of your prompt, press it again (or ✕ None) to take it off. ✕ folds the card away.",
               "<b>🧩 Two pictures → one</b> is now at the top of Image to image → ✨ Edit with words: pick 📸 Anime → Real, 🎨 Real → Anime, 🏞 Character into scene (new), 🧑 Head swap (BFS) and the others, then drop Picture 1 ＋ Picture 2 in their boxes ➜ the result shows beside them. <b>🧩 Combine</b> has the same Scene ＋ Character ➜ Result boxes.",
-              "<b>📦 Draw your own boxes</b> (Create → 🗺 Regions → <b>📦 Boxes</b>, with FLUX 3, Ideogram 4 or MOSS-Image): drag on the little picture to draw a box anywhere, drag a box to move it, its corner to resize it, and say what goes in each one (up to 10). The boxes go into the prompt in each model's own layout format (the same as ComfyUI's FLUX 3, Ideogram 4 and MOSS box editors), so there's no extra time. Words in quotes in a box become lettering there. ✨ Enhance now rewrites only the main prompt; the boxes are added after it.",
+              "<b>📦 Draw your own boxes</b> (Create → 🗺 Regions → <b>📦 Boxes</b>, with FLUX 3, Ideogram 4 or MOSS-Image): drag on the little picture to draw a box anywhere, drag a box to move it, its corner to resize it, and say what goes in each one (up to 10). The boxes go into the prompt in each model's own layout format, so there's no extra time. Words in quotes in a box become lettering there. ✨ Enhance now rewrites only the main prompt; the boxes are added after it.",
               "<b>🗺 Regions now work with Ideogram 4 and MOSS-Image</b> (columns, rows, grid or your own boxes), and FLUX 3's regions are actually sent (they were left out before).",
               "<b>FLUX 3</b> and <b>MiniMax-H3</b> now have their own buttons above Create's model list and in the Models tab (they were missing).",
             ] },
@@ -2078,7 +2084,7 @@ const protoartApp = createApp({
               "<b>Narrow window</b>: Image to image's preview no longer covers the controls; it moves to the top.",
               "<b>🧠 MiniMax-H3-Image Expand no longer freezes 8 GB Macs</b>: on Macs under 12 GB it expands at up to 1024 and reads your picture at 768 (1280 needed more memory than the Mac has). And if a MiniMax picture ever starts running the Mac out of memory, the app stops it with a message instead of letting the computer freeze.",
               "<b>Steadier on 8 GB Macs</b>: Tools jobs (Remove, Cut out, Match colours…) started while a picture is being made now wait their turn on Macs under 16 GB instead of loading a second model beside it, which could make the whole computer freeze.",
-              "<b>🎯 Match colours</b> (Tools, a new module): like Photoshop's Match Color. The subject is found by itself (✂ Cut out's finder) and takes on the colours and light of the background right around it, so a pasted-in or differently lit person sits in the scene. <b>Background → subject</b> works the other way; <b>Or match another picture</b> copies a picture's colours instead. <b>Strength</b> sets how far the colours move, <b>Light</b> how much of the brightness is matched. Nothing is redrawn: faces, details and lettering stay exactly as they are.",
+              "<b>🎯 Match colours</b> (Tools, a new module): The subject is found by itself (✂ Cut out's finder) and takes on the colours and light of the background right around it, so a pasted-in or differently lit person sits in the scene. <b>Background → subject</b> works the other way; <b>Or match another picture</b> copies a picture's colours instead. <b>Strength</b> sets how far the colours move, <b>Light</b> how much of the brightness is matched. Nothing is redrawn: faces, details and lettering stay exactly as they are.",
               "<b>Adjust → Paint</b>: the painted area now shows as an <b>outline</b> instead of an orange wash, so you can see the change you're painting. Next to ✕ Clear paint: ◌ Outline, 🟧 Tint (lighter than before) or 👁 Off; hold <b>Option (⌥)</b> to hide it for a moment.",
             ] },
             { h: "1.6.18: 🧠 MiniMax-H3-Image on 8 GB Macs: creates and edits", items: [
@@ -2101,12 +2107,12 @@ const protoartApp = createApp({
               "<b>🔄 Change it with ⚡ fast-engine models</b> (Image to image): Z-Image Turbo, ERNIE and the other fast-engine models that can start from a picture are now in the model list for <b>Change it</b> (their own group at the bottom). Strength works as usual; ControlNet and inpainting stay with SD 1.5 / SDXL.",
               "<b>🧩 MOSS-Image and Z-Image Turbo on 8 GB Macs</b> (no longer greyed out): MOSS-Image downloads a ready-made <b>8 GB version</b> (~10.5 GB, first time only; attention and the first and last blocks stay 8-bit, the rest is 4-bit; the text reader stays as published so lettering stays right). If that download isn't reachable, the app makes the same version on your Mac from the original. Kept on an external drive, it's copied to the Mac's own drive once. Z-Image Turbo puts its text reader away while it draws and brings back only that part for a new prompt. Both are slower than on a 16 GB Mac: use Medium (768) sizes for drafts, and close web browsers.",
               "<b>Fix: Create → 🎛 ControlNet after switching models</b>: a pose (or outlines, depth…) picked with an SD 1.5 model now switches to the same kind made for Pony and SDXL when you pick one, instead of stopping with “This ControlNet is made for an SD 1.5 model”. If there's no matching kind, the note under Generate says so.",
-              "<b>🔄 Turn, slant &amp; warp text</b> (Text &amp; balloons): drag the <b>green dot</b> above a text to turn it, <b>slant</b> it sideways or up and down, put it in <b>📐 perspective</b> like Photoshop (one side nearer, or leaning back like words on a floor), and <b>warp</b> it: <b>🍾 Wrap round</b> bends the words round a bottle, can or cup in the picture (only the words bend, not the picture), plus 🎈 Bulge, 🌊 Wave and 📈 Rise. The effect sections are now proper buttons: <b>Outline &amp; shadow</b>, <b>Bevel, glow &amp; colour</b> and <b>Turn, slant &amp; warp</b>.",
+              "<b>🔄 Turn, slant &amp; warp text</b> (Text &amp; balloons): drag the <b>green dot</b> above a text to turn it, <b>slant</b> it sideways or up and down, put it in <b>📐 perspective</b> (one side nearer, or leaning back like words on a floor), and <b>warp</b> it: <b>🍾 Wrap round</b> bends the words round a bottle, can or cup in the picture (only the words bend, not the picture), plus 🎈 Bulge, 🌊 Wave and 📈 Rise. The effect sections are now proper buttons: <b>Outline &amp; shadow</b>, <b>Bevel, glow &amp; colour</b> and <b>Turn, slant &amp; warp</b>.",
               "<b>🔤 Replace text is now Text &amp; balloons</b> (Tools and Image to image): <b>Add to the picture</b> comes first, with ✏️ Words and every balloon one press away, so you can put a speech or thought balloon on any picture without finding or clearing anything. Replacing words already in the picture (Find, Clear, Type) is still there, below it.",
-              "<b>✥ Free transform for text</b>, like Photoshop's: press <b>✥ Free transform (drag corners)</b> and drag the <b>purple corners</b> anywhere on the picture for perspective or any lean (Shift moves a whole edge), the <b>blue bars</b> to slant it and the <b>orange dot</b> to bend a warp. <b>↺ Reset shape</b> straightens it again.",
+              "<b>✥ Free transform for text</b>: press <b>✥ Free transform (drag corners)</b> and drag the <b>purple corners</b> anywhere on the picture for perspective or any lean (Shift moves a whole edge), the <b>blue bars</b> to slant it and the <b>orange dot</b> to bend a warp. <b>↺ Reset shape</b> straightens it again.",
               "<b>Image to image: the preview stays in view</b> while you scroll the controls on the left (as in Tools), so you can watch your changes as you make them.",
               "<b>Text opacity</b> sits right under the colour now (it was hidden in a fold-out section), and the list of your texts (the chips above the typing box) is easier to read on the light looks.",
-              "<b>🎨 Blending modes for text</b>, as in Photoshop (under Opacity): Multiply, Screen, Overlay, Soft Light, Hard Light, Darken, Lighten, Color Dodge, Color Burn, Difference, Exclusion, Hue, Saturation, Color and Luminosity. <b>Multiply</b> makes words look printed or inked onto the picture, <b>Overlay</b> and <b>Soft Light</b> let its texture and light show through them, <b>Screen</b> makes them glow like light.",
+              "<b>🎨 Blending modes for text</b>, (under Opacity): Multiply, Screen, Overlay, Soft Light, Hard Light, Darken, Lighten, Color Dodge, Color Burn, Difference, Exclusion, Hue, Saturation, Color and Luminosity. <b>Multiply</b> makes words look printed or inked onto the picture, <b>Overlay</b> and <b>Soft Light</b> let its texture and light show through them, <b>Screen</b> makes them glow like light.",
               "<b>Fixes</b>: a picture dropped straight from a screenshot's floating thumbnail, a browser, Photos or Messages is now kept by the app (macOS deleted its temporary copy, so <b>Clear it</b> and other steps said \"Couldn't open that file\"); if a picture's file is moved or deleted, the message now says so and which file. Tools' <b>Split</b> view no longer stays black after you switch tabs and come back. <b>Send to Tools</b> from the Library now shows that picture in Tools: a text you were placing in Image to image showed over it (and stays waiting in Image to image). A picture opened from Tools' <b>Results</b> has the ‹ › arrows (and the ← → keys) to step through the others. Copy diagnostics shows the right version.",
               "<b>💡 Relight speed</b>: 🚀 <b>Turbo</b> (about 6 steps with the LCM speed LoRA, a ~135 MB download the first time; keeps the detail pass), ⚡ <b>Fast</b> (12 steps, no detail pass, about 6× quicker, good for trying lights), <b>Standard</b> (20 steps, a little quicker than before) and ★ <b>Best</b> (30 steps). The detail pass (Add detail) is the slow part: it redraws the picture 1.5× larger. The painting brush no longer lags with the 🎄 Christmas look: its falling snow is now pretty still snowflakes behind the controls, and the holiday animations hold still while you paint.",
             ] },
@@ -2116,7 +2122,7 @@ const protoartApp = createApp({
               "<b>💡 Relight</b>: <b>Background → Keep mine</b> (new default) puts the relit subject back on your own background automatically, and <b>Keep mine, relit</b> also gives your background the new light's brightness and colour; <b>Light like → 🖼 A reference picture</b> lights the subject like a picture you drop in. Two more light ideas: winter snow, and a rainy manga-style Tokyo night. The text at the bottom of the module no longer hides behind a screw.",
               "<b>🎨 Powder look</b> (Settings → Look), from ProtoArt Dandelion: a light blue powder-coated faceplate with white lettering and yellow lamps, or burnt orange on the Dark faceplate. Settings → Look now reads <b>Match macOS · Light · Dark</b> on one row (it used to wrap over the Tools and Train tabs), with the themes as colour swatches. Powder's Light faceplate is a slightly deeper blue so the white lettering, links and the words on lit switches are easy to read.",
               "<b>Fixes</b>: the patchbay grows downwards (a new row after six modules) instead of getting ever wider; a tall module (Relight) no longer leaves a big empty gap in the other modules of its row (Relight's finishing options are folded under <i>finish</i>); Tools' Split view shows both pictures straight away instead of staying black until you drag the line.",
-              "<b>✨ Text effects</b> (Text &amp; balloons, like Photoshop's layer styles): <b>bevel &amp; emboss</b> (raised or pressed, where the light comes from, softness, highlight and shade colours), <b>inner shadow</b>, <b>outer glow</b>, a <b>second outline</b> for comic sound effects, a <b>two-colour gradient</b> fill, the <b>drop shadow</b>'s colour, direction and softness, an <b>arc</b> to bend the words, and <b>AA</b> for ALL CAPITALS without retyping. Ready-made looks: 💥 Comic SFX, 🪙 Chrome, 💡 Neon, 🔨 Pressed. The preview now draws exactly what will be saved, and a new text copies the last one's look.",
+              "<b>✨ Text effects</b> (Text &amp; balloons): <b>bevel &amp; emboss</b> (raised or pressed, where the light comes from, softness, highlight and shade colours), <b>inner shadow</b>, <b>outer glow</b>, a <b>second outline</b> for comic sound effects, a <b>two-colour gradient</b> fill, the <b>drop shadow</b>'s colour, direction and softness, an <b>arc</b> to bend the words, and <b>AA</b> for ALL CAPITALS without retyping. Ready-made looks: 💥 Comic SFX, 🪙 Chrome, 💡 Neon, 🔨 Pressed. The preview now draws exactly what will be saved, and a new text copies the last one's look.",
               "<b>💬 Turn balloons and shapes</b>: drag the round green handle above a shape (Shift for 15° steps, double-click to straighten) or use its <b>Angle</b> slider; the tail keeps pointing where you put it.",
               "<b>🔌 Patchbay</b>: TILED upscale, RELIGHT, CUT OUT and PAPER can now be patched in too, and <b>Keep only the final picture</b> moves the in-between pictures of a run to the Trash.",
               "<b>💡 Relight, further</b>: the result is now at your <b>picture's full size</b> (sharpened back up with Real-ESRGAN fast) instead of 768 px; <b>Mine, relit</b> also uses a depth map, so surfaces facing the light brighten and those turned away darken; <b>Add a shadow</b> throws a soft shadow away from the light; <b>Blend in</b> matches the subject's colours to the light around it; <b>Warmth</b> and <b>Light colour</b>. Relight is also in <b>Image to image</b> (💡 Relight mode).",
@@ -2145,7 +2151,7 @@ const protoartApp = createApp({
             { h: "1.6.11: fix for an empty model list at start-up", items: [
               "<b>Fixed: “The engine restarted before this finished”</b> on start-up with an empty model list (All 0, no models). The fix for stuck downloads in 1.6.8 also ended the app's first requests to the engine while it was still starting. Now only requests the engine can no longer answer (it stopped or was restarted) are ended." ] },
             { h: "1.6.10: 🎬 character development board, 🎞 film looks, example prompts", items: [
-              "<b>🎞 Film looks</b> (Create → <b>🎞 Film</b>, next to Ideas): 38 looks of real films and cameras: Portra, Ektar, Kodachrome, CineStill 800T, Super 8, Tri-X, Polaroid, disposable camera, Holga, fisheye, tintype, light leaks, double exposure and more. One click wraps your prompt in the look and puts its opposite in the negative prompt; the same click takes it off again.",
+              "<b>🎞 Film looks</b> (Create → <b>🎞 Film</b>, next to Ideas): 38 film and camera looks: warm portrait film, vivid slide film, night tungsten film, home movie 8 mm, gritty black and white, square instant, disposable camera, toy camera, fisheye, tintype, light leaks, double exposure and more. One click wraps your prompt in the look and puts its opposite in the negative prompt; the same click takes it off again.",
               "<b>✨ 16 example prompts</b> (Create → 📒 Saved → <i>start from an example prompt…</i>), in groups: portraits, characters (Emerald Empress, Cybernetic Guardian…), creatures (frost dragon, celestial panther, phoenix), vehicles (hypercar, Art Deco steam train, spaceship), scenes (a rainy Paris café, a reunion at the station, or a reunion of you two from two photos) and art styles. ↩ undo puts your own prompt back. Several of them also teach ✨ Enhance (with the picture reader) to write richer, more varied descriptions: it sees three different examples each time.",
               "<b>🎬 Development board</b>, a new Picture layout in Image to image → 📷 Camera angle: your character on one film-studio presentation board, with a cinematic hero portrait, a 5-view turnaround, 6 head studies, colour swatches, material close-ups and a silhouette study. Describe the character in the prompt; see How to → 🎬 Character development board." ] },
             { h: "1.6.9: no more cut-off buttons", items: [
@@ -2241,9 +2247,9 @@ const protoartApp = createApp({
               "<b>✂ Cut out</b> (Tools): removes the background behind people, animals (dogs, cats, horses…) and objects. Drop a picture on the left or pick one from the Library, press <b>✂ Cut out</b>, then refine it live: <b>Threshold</b> (lower keeps more hair and fur), <b>Edge softness</b>, <b>Grow / shrink</b> (shrink takes away a halo), a background (None = a see-through PNG, White, Black or a colour), <b>Result / Mask</b> view, <b>Clean up small bits</b>, <b>Fix edge colours</b> and <b>Crop to the subject</b>. <b>💾 Save</b> adds it to the Library. Its model (BiRefNet, MIT licence, ~224 MB) downloads the first time, then works offline.",
               "<b>🪡 Puppet warp it</b> (in Cut out): opens Puppet warp with that subject already on its own layer: bend it with pins and it's put back into its scene, with what was behind it filled in.",
               "<b>📄 Paper cut-out</b> (Tools): the subject as a torn paper sticker: border width, White / Cream / Kraft / Black paper, how torn the edge is, the shadow, Photo / Poster / Mono print, and None / Paper / Picture / White behind it.",
-              "<b>👤 Subject</b>, a new selection tool everywhere you paint (key S): finds the people, animals or main thing by itself, like Photoshop's Select Subject.",
+              "<b>👤 Subject</b>, a new selection tool everywhere you paint (key S): finds the people, animals or main thing by itself.",
               "<b>🪡 Puppet warp in three clear steps</b>: <b>1 Choose what bends</b> (✂ Just the subject, found for you, or ▢ The whole picture), <b>2 Pin and bend</b>, <b>3 Blend it back in and save</b>. The step you're on lights up.",
-              "<b>Puppet warp, like Photoshop's</b>: a <b>mesh</b> over the subject (Show mesh), <b>Mode</b> Rigid / Normal / Distort, <b>Density</b> Fewer / Normal / More points, <b>Expansion</b> (grow or shrink the subject's edge), <b>Show background</b> off to see only the subject while you pin, and <b>joints</b>: drag the round handle by a pin, or ⌥ + drag, to turn the part around it (bend an elbow while the shoulder and wrist stay pinned). <b>Enter</b> saves.",
+              "<b>Puppet warp</b>: a <b>mesh</b> over the subject (Show mesh), <b>Mode</b> Rigid / Normal / Distort, <b>Density</b> Fewer / Normal / More points, <b>Expansion</b> (grow or shrink the subject's edge), <b>Show background</b> off to see only the subject while you pin, and <b>joints</b>: drag the round handle by a pin, or ⌥ + drag, to turn the part around it (bend an elbow while the shoulder and wrist stay pinned). <b>Enter</b> saves.",
               "<b>Puppet warp: ↶ Undo / ↷ Redo</b> (⌘Z / ⇧⌘Z) for every pin change, <b>Delete</b> takes out the chosen pin, and a <b>Feather</b> slider so the subject's edge blends in. The filled-in background now blends softly into the picture, so no outline is left where the subject was.",
               "<b>🎚 Adjust: own settings for each point and brush stroke</b>: choose a point and press <b>⚙ Own settings for this point</b>, or <b>＋ New paint layer with its own settings</b> while painting. Its sliders change only that point or those strokes: a strong Bloom on the lantern, a soft one on the sky.",
               "<b>🎚 Adjust: Blur</b> filter: Blur or Soft focus, Amount and Strength. Paint it on to blur only the background or the edges.",
@@ -2254,7 +2260,7 @@ const protoartApp = createApp({
               "<b>📝 Image → prompt</b> (Tools): drop a picture from Finder onto the module and it's read straight away. <b>✕ Clear selection</b> in Image to image now sits on the Add / Subtract row (with ⇄ Invert in Inpaint). <b>Models tab</b>: long model names take at most two lines (point at one for the full name), the buttons line up across each row, and DiffusionBee names show spaces instead of “%20”.",
               "Fixes: [ ] changed the brush size but showed the ring in the middle of the picture: it now stays under the pointer. Holding <b>Space</b> moves a zoomed picture around while you select or paint (the button you clicked last no longer takes the key). The Convert module's list no longer spills out of its column. Tips on Puppet warp's buttons." ] },
             { h: "1.4.2: Puppet warp with a separate subject, paint where a filter shows, Enhance that keeps the style, and fixes", items: [
-              "<b>🪡 Puppet warp: ✂ Separate the subject first</b> (like putting it on its own layer in Photoshop): select the subject with ⬚ Object (drag a box around it), Brush, Lasso or Polygon and press <b>✓ Use this subject</b>. What was behind it is filled in (Smart fill), and only the subject bends: raise an arm or move a lantern and no copy of it is left behind. <b>Bend the whole picture instead</b> goes back.",
+              "<b>🪡 Puppet warp: ✂ Separate the subject first</b>: select the subject with ⬚ Object (drag a box around it), Brush, Lasso or Polygon and press <b>✓ Use this subject</b>. What was behind it is filled in (Smart fill), and only the subject bends: raise an arm or move a lantern and no copy of it is left behind. <b>Bend the whole picture instead</b> goes back.",
               "<b>🖌 Paint where a filter shows</b> (Tools → 🎚 Adjust): next to the control points, <b>🖌 Paint</b> brushes on exactly where a step shows (any shape, soft edges; <b>Strength</b> builds it up gently) and <b>🧽 Erase</b> takes it away. Use it on its own or with points, e.g. Bloom only along a sword.",
               "<b>🎨 Keep the picture's style</b> (Tools → Enhance): the enhancer is a photo model, so on its own it nudges paintings, drawings and anime towards a photo. Switch this on and it adds detail in the picture's own look: no 'render' LoRA, lighter changes, 'photo' as a negative, your optional style words (“oil painting, visible brush strokes”), and the colours and light put back from your picture.",
               "<b>Edit with words and Inpaint no longer lighten the painted area</b>: the new part's light and colour are matched to the picture around it before it's put back, so there's no lighter patch or halo.",
@@ -2277,7 +2283,7 @@ const protoartApp = createApp({
               "<b>✨ Plan the layout</b> (Create → 🗺 Regions): describe the whole picture in one sentence (“a knight on the left fighting a dragon on the right under a stormy sky”) and press <b>✨ Plan the layout</b>. If your sentence says where things go (“on the left”, “above”, “in the bottom right”), those places are used as they are; if not, a language model works out where each subject goes (Qwen3.5 4B when the picture reader is set up, otherwise the prompt enhancer's small model). It picks columns, rows or a grid (up to 4 areas), writes each area's prompt and puts the setting in the main prompt, then switches regions on. Check the areas, press ✨ on one to add detail, and Generate; <b>↩</b> puts everything back. Leave the box empty to plan from the main prompt. The idea comes from Omost, made small enough for an 8 GB Mac.",
               "<b>A little faster for SD 1.5 and SDXL</b>: the prompt's part of the work is now done once per picture instead of at every step (the same trick DiffusionBee uses). Same picture, about 3% less time.",
               "<b>◎ Control points in Adjust</b> (like Nik Color Efex): make any filter, or the Light / Color / Presence sliders, show only where you point. Pick the step under <b>◎ Control points for</b>, press <b>＋ Add</b> and click the picture: Bloom only on a lantern or glowing eyes, the rest untouched. Drag a point to move it, set its <b>Size</b> and <b>Opacity</b>, <b>✕ Remove</b> takes it out.",
-              "<b>🪡 Puppet warp</b> (Tools, like Photoshop's): click to put pins on the picture, drag a pin to bend an arm, a tail or a pose, and the picture bends around the other pins. Saved as a copy; <b>Save &amp; send to Image to image</b> lets your model smooth the bent parts.",
+              "<b>🪡 Puppet warp</b> (Tools): click to put pins on the picture, drag a pin to bend an arm, a tail or a pose, and the picture bends around the other pins. Saved as a copy; <b>Save &amp; send to Image to image</b> lets your model smooth the bent parts.",
               "<b>Library</b>: <b>💾 Save prompt</b> and <b>⧉ Copy prompt</b> in a picture's details (saved prompts are in Create → 📒 Saved; NSFW ones are hidden there while Hide NSFW is on). Select pictures → <b>⤓ Prompts .txt</b> or <b>⤓ Settings .json</b> exports them all at once.",
               "<b>🔒 Privacy mode</b> (Settings → Privacy, the soft pink button): takes the Hide NSFW and Hide People buttons off Create and the Library, so nobody looking at your screen sees them; set them in Settings → Privacy instead. The Library now only shows how many pictures there are: the hidden and not-yet-checked counts are in Settings → Privacy.",
               "<b>Faster on 8 GB Macs</b>: SDXL models always load in 8-bit there (half the memory, practically the same pictures; full size made the Mac use the disk and take minutes a step), and the Image prompt (IP-Adapter) no longer switches off the memory saver (it made SD 1.5 take 90+ seconds a step).",
@@ -2561,7 +2567,7 @@ const protoartApp = createApp({
               "Add embeddings in <b>Settings → Embeddings</b>: <i>Add embedding files…</i> copies .safetensors / .pt files in, <i>Add folders…</i> uses a folder where they are, and <b>From Civitai</b> (Models tab) downloads them (Civitai calls them “Textual Inversion”). Embeddings in your LoRA folders and DiffusionBee's are found too." ] },
             { h: "Size, steps & speed", items: [
               "The <b>Max size</b> switch (Small / Medium / Large, and Best for models made for big pictures) sets the size for the model; presets set the shape (each model's own published sizes); 🔗 links width and height.",
-              "<b>🎚 Denoise</b> (Create, under the pose and image prompt sections): drop a picture to start from, or ↩ Use my last picture, and set Denoise: 0.2–0.35 adds detail and keeps the picture, 0.5–0.6 keeps the layout and colours and redraws the rest, 0.75+ keeps only the rough layout, 1.00 ignores the picture (a new picture from noise, as without one). Only steps × denoise steps run, so lower is quicker. <i>Use the picture's size</i> keeps its shape. It's the same as ComfyUI's KSampler denoise and as Image to image's Change strength.",
+              "<b>🎚 Start from a picture</b> (Create, under the pose and image prompt sections): drop a picture to start from, or ↩ Use my last picture, and set <b>How much to change</b>: 0.2–0.35 adds detail and keeps the picture, 0.5–0.6 keeps the layout and colours and redraws the rest, 0.75+ keeps only the rough layout, 1.00 ignores the picture. Lower is also quicker. <i>Use the picture's size</i> keeps its shape. Image to image (🔄 Change it) and Tools use the same <b>How much to change</b> setting, with the same Light touch / Restyle / Mostly new buttons.",
               "Each sampler shows its <b>recommended steps</b>; picking one sets them for you. Under the Sampler list, <b>⚡ Fastest</b> and <b>★ Best quality</b> show the recommended samplers for the chosen model's type (outlined in faint blue; Pony / Illustrious models lead with Euler a). The list itself is grouped the same way.",
               "<b>⚡ Fast mode</b> (SD 1.5 / SDXL) makes images in 6 steps. <b>Presets</b> (at the top of the window in Create) save a whole setup, LoRAs included; switch on <i>prompt</i> to save the prompt too.",
               "<b>❚❚ Pause</b> holds the picture being made at its next step (and the queue); <b>▶ Resume</b> carries on where it was, nothing lost. Memory stays in use while paused, so on an 8 GB Mac Stop frees more if you need the Mac for something else.",
@@ -2609,7 +2615,7 @@ const protoartApp = createApp({
               "<b>Inpainting models</b> (files like <i>dreamshaper_8Inpainting</i>) are made for filling in painted areas: the app recognises them, keeps them out of Create, and Inpaint and Expand use one automatically when your model at the top is the same type (switch: <b>🖌 Paint with an inpainting model</b>).",
               "Drop a picture, or use <b>🖼 Img2img</b> on any Library image.",
               "The <b>model</b> for Image to image is chosen at the top of the window, next to the brand plate.",
-              "<b>Change strength</b>: low (0.3) keeps most of the original, high (0.8+) changes a lot.",
+              "<b>How much to change</b>: low (0.3) keeps most of the original, high (0.8+) changes a lot.",
               "Pick the model right here; steps and CFG are next to it.",
               "<b>✨ Edit with words</b> (FLUX.2 Klein): describe the change in the prompt — “make the jacket red”, “add sunglasses”, “replace the sky with a sunset”, “turn it into a watercolour” — and press <b>✨ Edit</b>. It keeps the rest of the picture. Paint over a part first and only that part can change (everything else stays exactly as it was): best for precise edits. Add up to 3 <b>more pictures</b> to borrow from (“dress her in the outfit from the second picture”, “paint it in the style of the second picture”). It always uses FLUX.2 Klein, whatever model Create has (4.6 GB the first time), takes about as long as one FLUX.2 picture, and ignores LoRAs and the negative prompt.",
               "<b>Two-picture recipes</b> (✨ Edit with words): <b>🦴 Copy pose</b> puts the person in Image 1 into the pose of Image 2 (a photo, a drawing or a 🧍 Pose library mannequin), keeping their face and clothes; <b>🧬 Mid-transformation</b> makes Image 1 halfway through turning into Image 2; <b>🔁 Replace subject</b> keeps Image 1's framing, pose and background and puts Image 2's person (or thing) in. The picture at the top is Image 1, the first picture under <i>More pictures</i> is Image 2. Pick the recipe (it fills in the wording its LoRA learned; add to it, e.g. “Give them an angry expression”), press <b>⤓ Download</b> once (a small LoRA from Civitai; save a Civitai API key in Models → Add from Civitai if it asks), then ✨ Edit. Mid-transformation may take a couple of tries. Replace subject has a 9B version for Macs using Klein 9B; it's for non-commercial use, and explicit results are never saved (like face swap).",
@@ -2621,7 +2627,7 @@ const protoartApp = createApp({
               "<b>Selection tools</b> (everywhere you paint over a picture): <b>🖌 Brush</b>, <b>🧽 Erase</b>, <b>➰ Lasso</b> (draw around an area; it fills when you let go), <b>⬠ Polygon</b> (click the corners; click the first point, double-click or press Return to close), <b>🪄 Wand</b> (click a colour; the tolerance slider sets how similar), <b>⬚ Object</b> (drag a box around something and its outline is found). <b>＋ Add / － Subtract</b>, or hold ⌥ Option to subtract. <b>⇄ Invert</b> swaps what's selected and what isn't: after <b>👤 Subject</b> it selects everything except the subject (the background). Keys: B E L P W O; Esc cancels.",
               "<b>Brush size</b>: a ring the size of the brush follows the pointer (dashed when erasing); moving the size slider shows it on the picture, and the metal well next to the slider shows the size.",
               "Choose <b>Inpaint</b>, paint over what you want to change (Paint / Erase, brush size, invert, clear), and describe what should be there.",
-              "<b>Change strength</b> 0.7–0.9 replaces what's painted; 1.0 starts from scratch there. <b>Edge softness</b> blends the edges.",
+              "<b>How much to change</b> 0.7–0.9 replaces what's painted; 1.0 starts from scratch there. <b>Edge softness</b> blends the edges.",
               "<b>Redraw only the painted area at full detail</b> is best for small things like hands, eyes or text: it redraws a box around your strokes at full resolution and pastes it back.",
               "Works with your normal SD 1.5 and SDXL models; everything you didn't paint stays exactly as it was." ] },
             { h: "↔ Expand: getting clean results", items: [
@@ -2641,7 +2647,7 @@ const protoartApp = createApp({
               "<b>Recommended settings</b>: picking a ControlNet puts in the settings it works best with, shown in a box right under the picker (<b>undo</b> puts yours back). If a setting would spoil the result, the box turns orange and says which; <b>Use recommended settings</b> fixes it.",
               "<b>The guide</b>: when you pick a ControlNet, a panel on the right (above the preview) says what it does, what picture to give it, which of your models suit it best (★, click to switch) and how to use it step by step. <b>Use these settings</b> sets the strength, timing and picture options it works best with.",
               "<b>Your own ControlNets</b> (SD 1.5 or SDXL), e.g. an SD 1.5 or SDXL canny / depth / openpose from Civitai: paste the Civitai link in Models → Add from Civitai, then pick it in the ControlNet list. The list shows the ones that fit the model you picked: SD 1.5 models get the built-in ones and your SD 1.5 files, SDXL / Pony / Illustrious / NoobAI models get your SDXL files. If its name says <i>canny, depth, lineart, openpose, softedge, scribble</i> or <i>tile</i>, that map is made from your picture; otherwise it follows your picture as it is. SDXL ControlNets are big, so they're slow on 8 GB Macs. Control-LoRA, LLLite and Union files, and QR code / pattern ControlNets, can't be used in this version (the Models tab says so next to them).",
-              "<b>Tile</b> adds detail but keeps the picture: great with low change strength for sharpening.",
+              "<b>Tile</b> adds detail but keeps the picture: great with a low “How much to change” for sharpening.",
               "<b>Canny / Line art / Soft edges</b> keep the outlines; <b>Depth</b> keeps the 3-D layout; <b>Scribble</b> turns a sketch into a picture.",
               "<b>How closely to follow the map</b>: 1.0 is normal. <b>When it guides</b>: <i>Layout only</i> sets composition and leaves details free.",
               "<b>Preview the map</b> shows what the ControlNet sees. Your DiffusionBee ControlNets are used when you have them.",
@@ -2729,7 +2735,7 @@ const protoartApp = createApp({
               "<b>2 · 🧽 Clear it</b> fills in the background where the words were. <b>3 · ✏️ Type</b>: click the picture on the right where the new words go and type them on the left; pick the font, size and colour (🎯 takes the old text's colour). Click an empty spot for another text; drag a text to move it.",
               "<b>💾 Save</b> keeps a new picture in the Library (the original is unchanged). Why not just inpaint? Picture models can't spell: new writing comes out as scribbles." ] },
             { h: "🎞 Film looks: make it look shot on real film", items: [
-              "Create → <b>🎞 Film</b> (in the row of prompt tools). Write what the picture shows first, then click a look: colour films (Portra 400, Ektar 100, Gold 200, Kodachrome, Velvia…), cinema (CineStill 800T for neon nights with glowing lights, Vision3 500T, Super 8), black and white (Tri-X, HP5 pushed, T-Max, sepia), instant (Polaroid SX-70, expired Polaroid, Instax), cameras (disposable, point-and-shoot flash, Holga, Lomo, pinhole, fisheye, sprocket holes, 2000s digicam), antique plates, looks and damaged film (light leaks, double exposure, scratches, expired film).",
+              "Create → <b>🎞 Film</b> (in the row of prompt tools). Write what the picture shows first, then click a look: colour films (warm portrait, vivid fine grain, golden snapshot, classic slide, vivid slide…), cinema (night tungsten for neon nights with glowing lights, cinema tungsten, home movie 8 mm), black and white (gritty, pushed, fine grain, sepia), instant (square, expired, mini), cameras (disposable, point-and-shoot flash, toy camera, 80s compact, pinhole, fisheye, sprocket holes, 2000s digicam), antique plates, looks and damaged film (light leaks, double exposure, scratches, expired film).",
               "The look is named at the start and end of the prompt with what it looks like spelled out (colours, grain, borders, glow), and its opposite goes in the negative prompt. Another click swaps the look; the same one again, or ✕ no film look, takes it off. Hover a look to see what it does.",
               "For black-and-white looks, take colour words out of your prompt (a “red dress” fights the look). The negative prompt only counts when Guidance is above 1, so with Guidance 1 models (Klein distilled, Z-Image Turbo) the look comes from the words alone. Describing the pose in detail keeps the picture steady when you try different looks with the same seed." ] },
             { h: "✨ Example prompts to start from", items: [
@@ -2767,7 +2773,7 @@ const protoartApp = createApp({
               "<b>Several texts</b>: <b>＋ Add text</b> (or a click on an empty spot of the picture) adds another one with its own words, font, size and colour. Its name appears above the box: click a name (or the text on the picture) to change that one, ✕ deletes it. A new text you didn't type in is dropped when you add the next.",
               "<b>Fonts</b>: the Font list starts with <b>Protoart's own fonts</b>: <b>Protoart Speech</b> for dialogue (B for its bold), <b>Protoart Kaboom</b> for sound effects and <b>Protoart Chatter</b> for bouncy cartoon lettering (all in capitals, like comic lettering; lowercase keys give slightly smaller capitals). Then the built-in <b>comic lettering pack</b> (Comic Neue, Shantell Sans, Patrick Hand and Architects Daughter for dialogue and captions; Bangers, Luckiest Guy, Bowlby One SC and Titan One for sound effects and titles; Chewy, Boogaloo, Bubblegum Sans, Permanent Marker), then the Mac favourites, then <b>every font installed on this Mac</b> (including ones you added in Font Book; the list fills in after a few seconds the first time).",
               "<b>Resize by hand</b>: the selected text has four corner handles: drag one to make the text bigger or smaller. Or <b>double-click the size number</b> (the amber box) and type it, even beyond the slider's end.",
-              "<b>✥ Shape text by hand</b> (like Photoshop's Free Transform): select the text and press <b>✥ Free transform (drag corners)</b>. Drag a <b>purple corner</b> to wherever that corner of the words should be: line all four up with the corners of a sign, a screen or a box and the text follows it in perspective. Hold <b>Shift</b> to move the top (or bottom) edge as one. The <b>blue bar</b> on top slants it sideways, the one on the right slants it up or down, and with a warp picked the <b>orange dot</b> bends it more or less. Double-click a handle to put it back, <b>↺ Reset shape</b> for all of it, and <b>✥ Done shaping</b> for the normal handles again.",
+              "<b>✥ Shape text by hand</b>: select the text and press <b>✥ Free transform (drag corners)</b>. Drag a <b>purple corner</b> to wherever that corner of the words should be: line all four up with the corners of a sign, a screen or a box and the text follows it in perspective. Hold <b>Shift</b> to move the top (or bottom) edge as one. The <b>blue bar</b> on top slants it sideways, the one on the right slants it up or down, and with a warp picked the <b>orange dot</b> bends it more or less. Double-click a handle to put it back, <b>↺ Reset shape</b> for all of it, and <b>✥ Done shaping</b> for the normal handles again.",
               "<b>📐 Text in perspective</b> (a wall, a sign seen from the side, a floor or a road): open <b>Turn, slant &amp; warp</b>. <b>Perspective ↔</b> makes one side nearer and bigger (+ the right, − the left); <b>Perspective ↕</b> leans it back (+) like words lying on the ground, or forward (−). Use both together for a corner, and the green dot to line it up. Double-click a slider to reset it.",
               "<b>🍾 Text on a bottle or can</b>: type the text, make it about as wide as the bottle and put it where the label goes. Open <b>Turn, slant &amp; warp</b>, pick <b>🍾 Wrap round</b> and raise <b>Warp amount</b> until the letters follow the bottle's curve (− if you see the bottle from below). Drag the <b>green dot</b> to tilt it with the bottle; <b>Slant</b> helps for a box or sign seen from the side.",
               "<b>✨ Text effects</b>: pick a text, then open <b>outline, shadow, angle</b> (outline, a second outline, drop shadow colour, direction and softness) and <b>bevel &amp; emboss, glow, gradient, arc</b>. Bevel &amp; emboss makes letters look raised (or pressed in with <b>Pressed</b>); <b>Light from</b> sets which side catches the light. <b>Arc</b> bends the words up or down (double-click it to straighten). <b>AA</b> next to Bold and Italic shows the text in capitals. Not sure where to start? Try a ready-made look (💥 Comic SFX, 🪙 Chrome, 💡 Neon, 🔨 Pressed) and adjust from there; ✕ No effects takes them all off.",
@@ -2801,7 +2807,7 @@ const protoartApp = createApp({
               "<b>Strength</b> blends the result with the original (0.7–0.8 looks most natural). <b>Fidelity</b> (CodeFormer only): low gives the cleanest face, high (0.7+) keeps more of the person's own features.",
               "Each model downloads once, the first time you use it (RestoreFormer ~280 MB, CodeFormer ~360 MB), and is checked against a pinned SHA-256. CodeFormer's licence allows <b>non-commercial use only</b>.",
               "Tick both in <b>Run on this image</b> to enhance first, then restore faces, as one finished picture." ] },
-            { h: "🪡 Puppet warp (like Photoshop's)", items: [
+            { h: "🪡 Puppet warp", items: [
               "Tools → <b>🪡 Puppet warp</b> (under the picture), <b>🪡 Puppet warp the result</b> after a tool has run, or <b>🪡 Puppet warp it</b> in ✂ Cut out. The picture on the left becomes the live preview. It works in three steps; the one you're on lights up.",
               "<b>1 · Choose what bends.</b> <b>✂ Just the subject</b> (best for people and animals): the subject is found for you (👤 Subject); fix the edge with 🖌 Brush / 🧽 Erase, or drag a box with ⬚ Object, then <b>✓ Use this subject</b>. It goes on its own layer and what was behind it is filled in (Smart fill), so nothing is left behind when it moves. <b>▢ The whole picture</b> bends everything (landscapes, small nudges).",
               "<b>2 · Pin and bend.</b> Click to put pins on what must stay still (head, shoulder, hips, wrist). Click the joint to move (the elbow) and drag it: the pinned parts hold. <b>Pivot</b>: drag the round handle beside the chosen pin, or <b>⌥ + drag</b> near it, to turn the part around that joint; <b>Rotate</b> sets the angle exactly, <b>auto</b> lets it turn by itself.",
@@ -2939,7 +2945,7 @@ const protoartApp = createApp({
               "<b>Format</b>: same as original, JPEG, PNG, WebP or TIFF; <b>Resolution</b>: 72 / 150 / 300 dpi. Colours are converted to sRGB so they look the same everywhere.",
               "<b>Picture details</b>: <b>Remove (private)</b> (the default) leaves out the prompt, settings and any location; <b>Keep prompt &amp; settings</b> puts them inside (file paths on your Mac are never included).",
               "<b>File names</b>: a pattern with {name} {n} {date} {time} {model} {seed} {width} {height} {preset}; the example under it shows what you'll get.",
-              "<b>Presets</b>: 🗜 Compress (Press), Web · 2048 px JPEG, Instagram 1080 and Print · TIFF 300 dpi are ready to use; <b>＋ Save as preset</b> keeps your own combination. The bar shows progress; <b>■ Stop</b> stops after the current picture. At the end it says how much smaller the files got." ] },
+              "<b>Presets</b>: 🗜 Compress (Press), Web · 2048 px JPEG, Social 1080 and Print · TIFF 300 dpi are ready to use; <b>＋ Save as preset</b> keeps your own combination. The bar shows progress; <b>■ Stop</b> stops after the current picture. At the end it says how much smaller the files got." ] },
             { h: "🗜 Compress (Press)", items: [
               "Makes copies that are much smaller (usually 40–70%) but still look the same, the way <b>ProtoArt Press</b> does: every result is compared with the original (SSIM, including its worst 64×64 area and any banding) before it's used.",
               "<b>JPEG</b>: finds the lowest quality that stays within this picture's own damage budget (Gentle ≈ quality 90, Balanced ≈ 85, Strong ≈ 80 on typical photos). <b>PNG</b>: lossless repacking always; with Balanced or Strong a 256-colour version when it's invisible; what's written is read back and checked pixel for pixel.",
@@ -3169,7 +3175,9 @@ const protoartApp = createApp({
               "<b>📥 Settings found nothing</b>: the picture was saved without its settings (many websites remove them), or by an app that doesn't write them." ] },
             { h: "Things fixed in 1.2.2 (and what to do if you still see them)", items: [
               "<b>ControlNet gave a flat grey picture, noise or nothing</b>: fixed (the model kept its precision only in Create before). If a map still looks wrong, press <b>Preview the map</b> first: an empty map means the picture had no clear edges or no person for OpenPose.",
-              "<b>Image to image, ControlNet or Inpaint took 20+ minutes on an 8 GB Mac</b>: fixed for the same reason. Still slow? Quit big apps (browsers with many tabs, Photoshop, the Claude app) while generating: on 8 GB everything else squeezes the model into the disk. SDXL on 8 GB is slow by nature (1–3 minutes a picture); a model on an external drive loads more slowly the first time.",
+              "<b>Image to image, ControlNet or Inpaint took 20+ minutes on an 8 GB Mac</b>: fixed for the same reason. Still slow? Quit big apps (browsers with many tabs, photo editors, other AI apps) while generating: on 8 GB everything else squeezes the model into the disk. SDXL on 8 GB is slow by nature (1–3 minutes a picture); a model on an external drive loads more slowly the first time.",
+              "<b>MiniMax-H3 takes a long time</b>: every picture it's given adds to the work, and on an 8 GB Mac the time grows quickly with the work size. Look under 🧠 Work size for the minutes it will take; 768 is the quick one, and FLUX.2 Klein does most edits in a minute or two. An edit over about 15 minutes asks before it starts.",
+              "<b>The model loads again after a break</b>: on Macs under 16 GB the app lets the model go after 10 minutes with nothing to do, so the memory is free for your other apps. The next picture loads it again (usually quicker than a model macOS has swapped out to the disk).",
               "<b>“Couldn't reach huggingface.co” for Tile / OpenPose / Scribble while online</b>: fixed. If it says a file wasn't found on Hugging Face, the model's page moved: tell us which one.",
               "<b>The app opened with no models at all</b> (new install or new version, models on an external drive): macOS is asking whether Protoart Studio may read the drive, and the question can hide behind the app's window. Find it (it says “would like to access files on a removable volume”) and click <b>Allow</b>; the models appear straight away. The status line says so after a few seconds.",
               "<b>A folder on an external drive showed nothing until a restart</b>: macOS asks once before an app may read a removable drive. Click <b>Allow</b>, then <b>↻ Refresh</b> in Settings → Model folders. Missed it? System Settings → Privacy &amp; Security → Files and Folders → Protoart Studio → Removable Volumes. Settings now shows ⚠ next to a folder it can't read.",
@@ -4958,6 +4966,7 @@ const protoartApp = createApp({
       if (m.type === "progress") this.onProgress(m);
       if (m.type === "enhanced_prompt") this.lastEnhanced = { prompt: m.prompt, original: m.original };
       if (m.type === "model_ready") this.readyModel = m.model;
+      if (m.type === "model_unloaded") this.readyModel = ""; // let go after 10 idle minutes (Macs under 16 GB)
       if (m.type === "status" && /image prompt adapter/i.test(m.msg || "") && this.ipReadyText !== "downloaded")
         setTimeout(() => this.refreshIpStatus(), 30000);  // after its first download, the label says "downloaded"
       if (m.type === "queue") {
@@ -7465,10 +7474,29 @@ const protoartApp = createApp({
     async createPicsCheck() {  // Create's own pictures (🎚 Denoise, 🦴 Pose & ControlNet, 🖼 Instant look) that are gone
       const f = this.form, gone = [];  // (a working copy cleared after a day, a moved file): they're taken off, so a
       const missing = async (p) => p && !(await call("file_exists", { path: p }).catch(() => true));  // picture starts
-      if (await missing(f.dn && f.dn.image)) { f.dn.image = ""; gone.push("🎚 Denoise's start picture (Denoise is off now)"); }  // from scratch
+      if (await missing(f.dn && f.dn.image)) { f.dn.image = ""; gone.push("🎚 Start from a picture's picture (it's off now)"); }  // from scratch
       if (await missing(f.cc && f.cc.image)) { f.cc.image = ""; gone.push("🦴 the Pose & ControlNet picture"); }
       if (await missing(f.ip_adapter && f.ip_adapter.image)) { f.ip_adapter.image = ""; gone.push("🖼 Instant look's picture"); }
       if (gone.length) this.status = `Not there any more, so taken off: ${gone.join(", ")}. Add it again if you want it.`;
+      return gone.length;
+    },
+    async i2iPicsCheck() {  // Image to image's pictures that are gone (a working copy cleared after a day, a moved or
+      // deleted file, a drive that's unplugged): taken off with a plain note, instead of an error from deep inside
+      const f = this.form, gone = [];
+      const missing = async (p) => typeof p === "string" && p && !(await call("file_exists", { path: p }).catch(() => true));
+      if (await missing(f.init_image)) { f.init_image = ""; gone.push("your picture"); }
+      if (await missing(f.control_image)) { f.control_image = ""; gone.push("the ControlNet picture"); }
+      if (Array.isArray(f.edit_refs) && f.edit_refs.length) {
+        const keep = [];
+        for (const r of f.edit_refs) if (await missing(r)) gone.push("a picture under More pictures"); else keep.push(r);
+        if (keep.length !== f.edit_refs.length) f.edit_refs = keep;
+      }
+      if (f.swap && await missing(f.swap.face)) { f.swap.face = ""; gone.push("the face photo"); }
+      for (const [id, p] of Object.entries((f.tf && f.tf.pics) || {})) {
+        if (await missing(p)) { delete f.tf.pics[id]; gone.push("a picture in the look's boxes"); }
+      }
+      if (gone.length) this.error = `Not there any more (moved, deleted, or on a drive that isn't connected): ${[...new Set(gone)].join(", ")}. ` +
+        "Add it again, then press the button again.";
       return gone.length;
     },
     async generate() {
@@ -8146,7 +8174,7 @@ const protoartApp = createApp({
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (e.key === "Escape" && this.sel) { this.sel = null; this.selDraw(); return; }
       if (e.key === "Enter" && this.sel?.tool === "poly") { e.preventDefault(); return this.selFinishPoly(); }
-      // [ ] or − + : brush size (like Photoshop), everywhere you paint over a picture
+      // [ ] or − + : brush size, everywhere you paint over a picture
       const k = e.key;
       if (k === "[" || k === "]" || k === "-" || k === "_" || k === "=" || k === "+") {
         e.preventDefault();
@@ -9566,12 +9594,66 @@ const protoartApp = createApp({
       // Heavy work goes into the backend's queue; this resolves when the job finishes.
       this.error = "";
       if (!(await this.downloadCheck(cmd, args || {}))) return null;  // ⬇ a model to download first: ask
+      const h3 = cmd === "edit_words" && args && args.edit_model === "h3_image";
+      if (h3 && !(await this.h3LongCheck(args))) return null;  // ⏱ a very long MiniMax edit: say so first
+      const started = Date.now(), alone = !this.queue.length;  // (learned only when it didn't wait behind other jobs)
       try {
-        return await call(cmd, args);
+        const out = await call(cmd, args);
+        if (h3 && out && alone) this.h3Learn(args, (Date.now() - started) / 60000);
+        return out;
       } catch (e) {
         if (!e.cancelled) this.error = e.message;
         return null;
       }
+    },
+    h3Tokens(args = {}) {
+      // MiniMax-H3's work for an edit: the picture drawn + yours (both at the work size) + the extra pictures (at 512,
+      // or 768 with "in detail")
+      const ram = this.sys.ram_gb || 8;
+      const side = +(args.h3_side || this.form.h3_side) || (ram < 12 ? 768 : 1024);
+      const extra = (args.h3_ref_detail ?? this.form.h3_ref_detail) ? 768 : 512;
+      const n = args.refs ? args.refs.length : 0;
+      const speed = args.h3_speed === "fast" ? 0.45 : args.h3_speed === "balanced" ? 0.75 : 1;
+      const tokens = (side / 32) ** 2 * 2 + n * (extra / 32) ** 2;
+      // under 12 GB the model streams from the drive and swaps more as the work grows: the time grows faster than the
+      // work (2 pictures at 1024 took ~27 min on an 8 GB M1, not the ~13 a straight line from 768 gives)
+      return (ram < 12 ? 1152 * (tokens / 1152) ** 1.3 : tokens) * speed;
+    },
+    h3K() {  // ⏱ minutes per unit of work on this Mac: learned from its own edits, else a typical figure (8 GB M1: 768 ≈ 6 min)
+      const ram = this.sys.ram_gb || 8;
+      return this.perf.h3_k || (ram < 12 ? 0.0052 : ram < 20 ? 0.0019 : 0.0011);
+    },
+    h3TimeNote() {  // ⏱ shown under Work size: the time for the size and pictures chosen now
+      const n = (this.form.edit_refs || []).filter(Boolean).length;
+      const m = this.h3EditMinutes({ refs: new Array(n).fill(1) });
+      return `≈ ${m} min on this Mac` + (n ? ` with your picture and ${n} more` : "") + (m > 15 ? " · 768 is much quicker" : "");
+    },
+    h3EditMinutes(args = {}) { return Math.max(1, Math.round(this.h3Tokens(args) * this.h3K())); },
+    h3Learn(args, minutes) {  // remember how long this Mac really took, so the next estimate is closer
+      const t = this.h3Tokens(args);
+      if (!(minutes > 0.5) || !t) return;
+      const k = minutes / t;
+      this.perf.h3_k = this.perf.h3_k ? this.perf.h3_k * 0.6 + k * 0.4 : k;
+      saveJSON(PERF_KEY, this.perf);
+    },
+    h3LongCheck(args) {
+      // a MiniMax-H3 edit that takes more than about 15 minutes: say how long before it starts. A batch (the 8 views of
+      // a turnaround…) asks once: the same answer counts for a minute.
+      const mins = this.h3EditMinutes(args);
+      if (mins <= 15) return Promise.resolve(true);
+      if (this._h3Ask && Date.now() - this._h3Ask.t < 60000) return this._h3Ask.p;
+      this._h3Ask = { t: Date.now(), p: this.h3LongAsk(args, mins) };
+      return this._h3Ask.p;
+    },
+    async h3LongAsk(args, mins) {
+      const side = +(args.h3_side || this.form.h3_side) || 0;
+      const smaller = side > 768 ? this.h3EditMinutes({ ...args, h3_side: "768", h3_ref_detail: false }) : null;
+      const ok = await this.confirmAsk(`This will take about ${mins} minutes`,
+        "MiniMax-H3 gives the best edits but is slow on this Mac: every picture it's given adds to the work." +
+        (smaller ? `\n\nWith Work size 768 (and the extra pictures not in detail) it's about ${smaller} minutes: press Cancel and pick 768.` : "") +
+        "\n\nFLUX.2 Klein does most edits in a minute or two.", "Start anyway");
+      if (this._h3Ask) this._h3Ask.t = Date.now();  // a minute from the answer
+      return ok;
     },
     cancelJob(id) {
       const job = this.queue.find((j) => j.id === id);
@@ -10422,7 +10504,6 @@ const protoartApp = createApp({
     onEngineExit(info) {
       this.backendDead = true;
       this.endLostCalls();
-      const tail = (info.tail || "").replace(/\/Users\/[^/\s'"]+/g, "~").slice(-600);
       const killed = info.signal === "SIGKILL" || info.signal === "SIGTERM";
       const why = killed
         ? "macOS stopped it, usually because the Mac ran out of memory. Close other big apps, use a smaller size or fewer extras (Hi-res fix and Face detailer use the most)."
@@ -10433,11 +10514,14 @@ const protoartApp = createApp({
       if (this.engineExits.length <= 2) {
         this.error = `The engine stopped. ${why} It has been restarted` +
           (running ? `; the job that was running (“${running.label || running.cmd}”) didn't finish` : "") +
-          `. Details are in Settings → Backend log.\n\n${tail}`;
+          `. Details are in Settings → Backend log.`;
         this.forceStop(); // restart and re-add waiting jobs
       } else {
+        const held = this.holdJobs(); // no button stays spinning; the waiting jobs start again after Restart engine
         this.error = `The engine stopped again. ${why} It wasn't restarted automatically because this keeps happening: ` +
-          `press Restart engine (Tools or Settings) when you're ready.\n\n${tail}`;
+          `press Restart engine (Tools or Settings) when you're ready` +
+          (held ? ` (the ${held === 1 ? "job that was waiting starts" : held + " jobs that were waiting start"} again then)` : "") +
+          `. Details are in Settings → Backend log.`;
       }
     },
     async forceQuit() {
@@ -10446,6 +10530,12 @@ const protoartApp = createApp({
     },
     async forceStop(keepWaiting = true) {
       // Kill the engine process immediately (frees all its memory), restart it, and re-add waiting jobs.
+      this.holdJobs(keepWaiting);
+      this.status = "Force-stopping and restarting the engine…";
+      await window.bee.restart();
+    },
+    holdJobs(keepWaiting = true) {
+      // End every wait on the engine (no button stays spinning) and keep the waiting jobs to re-add once it's back.
       const waiting = !keepWaiting ? [] : this.queue.filter((j) => j.state === "queued").map((j) => jobArgs.get(j.id)).filter(Boolean);
       for (const [id, p] of pending) {
         if (jobArgs.has(id)) {
@@ -10454,13 +10544,12 @@ const protoartApp = createApp({
           p.reject(Object.assign(new Error("Stopped"), { cancelled: true }));
         }
       }
-      this.requeue = waiting;
+      this.requeue = keepWaiting ? this.requeue.concat(waiting) : []; // (jobs held after a crash stay until the engine is back)
       this.queue = [];
       this.progress = null;
       this.stopping = {};
-      this.status = "Force-stopping and restarting the engine…";
       this.endLostCalls();
-      await window.bee.restart();
+      return waiting.length;
     },
     jobProgress(job) {
       const p = this.progress;
@@ -11559,6 +11648,7 @@ const protoartApp = createApp({
       if (r) this.controlMap = r.src;
     },
     async generateI2I() {
+      if (await this.i2iPicsCheck()) return;  // a picture that's gone: say so plainly (it's taken off)
       if (!["edit", "remove"].includes(this.form.i2i_mode)) this.dropMismatchedLoras();
       const f = this.form;
       const shapeDrawn = f.i2i_mode === "edit" && ((f.edit_recipe === "tf_shape" && this.shp.how !== "own")  // 🔤 drawn for you
@@ -12982,7 +13072,10 @@ const protoartApp = createApp({
         const r = await window.bee.updateInstall(this.upd.path);
         if (r && r.manual) this.upd.error = r.reason === "not-installed"
           ? "This copy isn't in Applications, so it can't replace itself: the installer opened: drag Protoart Studio to Applications (replace the old one)."
+          : r.reason === "disk-full" ? "There isn't enough space on your Mac to install the update (it needs about twice its size while it's copied). Free some space (empty the Bin), then press Install again. Nothing has changed."
+          : r.reason === "damaged" ? "The downloaded update was damaged, so it was deleted. Press Download again. Nothing has changed."
           : "macOS doesn't let the app replace itself here: the installer opened: drag Protoart Studio to Applications and choose Replace.";
+        if (r && r.reason === "damaged") this.upd.path = "";
       } catch (e) {
         this.upd.error = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
       } finally { this.upd.busy = ""; }
@@ -13070,7 +13163,7 @@ const protoartApp = createApp({
           set: { adjust: "", format: "same", compress: "balanced", resize: { mode: "none" }, keep_meta: false, dpi: 72 } },
         { name: "Web · 2048 px JPEG", tip: "Long side 2048 px, pressed JPEG: great for websites and sharing",
           set: { adjust: "", format: "jpeg", compress: "balanced", resize: { mode: "long", value: 2048, no_upscale: true }, keep_meta: false, dpi: 72 } },
-        { name: "Instagram 1080", tip: "Fits 1080 × 1350 (portrait 4:5), pressed JPEG",
+        { name: "Social 1080", tip: "Fits 1080 × 1350 (portrait 4:5, the usual size for social media posts), pressed JPEG",
           set: { adjust: "", format: "jpeg", compress: "balanced", resize: { mode: "fit", w: 1080, h: 1350, no_upscale: true }, keep_meta: false, dpi: 72 } },
         { name: "Print · TIFF 300 dpi", tip: "Full size, lossless TIFF marked 300 dpi",
           set: { adjust: "", format: "tiff", compress: "off", resize: { mode: "none" }, keep_meta: false, dpi: 300 } },
@@ -13195,7 +13288,8 @@ const protoartApp = createApp({
     },
     // -------------------------------------------------------------- Create: fold sections down (like DiffusionBee)
     cfShut(k) {
-      if (k === "dn" || k === "regions") return this.cfolds[k] !== false;  // these start folded  // 🎚 Denoise starts folded (most pictures start from noise)
+      if (k === "dn" || k === "regions") return this.cfolds[k] !== false;  // these start folded
+      if ((k === "ipa" || k === "cc") && this.basicMode && this.cfolds[k] === undefined) return true;  // Basic: folded (still there)  // 🎚 Denoise starts folded (most pictures start from noise)
       return !!this.cfolds[k];
     },
     cfToggle(k, ev) {
@@ -15130,6 +15224,7 @@ const protoartApp = createApp({
       await call("set_settings", this.opts);
     },
     async restartBackend() {
+      this.holdJobs(); // anything still waiting on the old engine ends now; its waiting jobs are added again
       this.status = "Restarting backend…";
       await window.bee.restart();
     },

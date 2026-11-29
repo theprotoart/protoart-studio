@@ -324,7 +324,7 @@
           <button class="link" @click="openModelSettings('civitai')" title="Download a model or LoRA from civitai.com (Models tab)">from Civitai…</button>
           <button class="link" @click="openModelsPanel('own')" title="Your model files and added models (Models tab)">manage</button>
           <button class="link" @click="refreshModels" title="Look again for new models and LoRAs (files you added to your folders, finished downloads)">↻ refresh</button>
-          <button class="link" @click="fixLoraType('')" title="A model file listed as the wrong type (SD 1.5 / SDXL)? Fix it in the Models tab">fix a type</button>
+          <button class="link adv" @click="fixLoraType('')" title="A model file listed as the wrong type (SD 1.5 / SDXL)? Fix it in the Models tab">fix a type</button>
         </div>
         <div v-if="localErr" class="hint warn add-model-msg">{{ localErr }} <button class="link" @click="localErr = ''">ok</button></div>
         <div v-if="localOk" class="ok-box add-model-msg">{{ localOk }} <button class="link" @click="localOk = ''">ok</button></div>
@@ -334,10 +334,10 @@
         </div>
         <div class="model-search-row">
           <input class="model-search" v-model="modelSearch" placeholder="Search models…">
-          <select class="model-sort" :value="opts.model_sort || ''" @change="setModelSort($event.target.value)" title="How the model lists are sorted (here, the Image to image list and the model chain); ★ favourites always come first">
+          <select class="model-sort adv" :value="opts.model_sort || ''" @change="setModelSort($event.target.value)" title="How the model lists are sorted (here, the Image to image list and the model chain); ★ favourites always come first">
             <option value="">Sort: usual</option><option value="az">Sort: A → Z</option><option value="za">Sort: Z → A</option><option value="size">Sort: biggest</option>
           </select>
-          <select v-model="modelKind" class="model-kind" title="Show only one kind of model">
+          <select v-model="modelKind" class="model-kind adv" title="Show only one kind of model">
             <option value="">All kinds ({{ modelKindCount('') }})</option>
             <option value="people">● People ({{ modelKindCount('people') }})</option>
             <option value="not_people">Not People ({{ modelKindCount('not_people') }})</option>
@@ -384,7 +384,7 @@
                   :title="naturalPrompts() ? 'A random scene written in sentences (what ' + familyLabel + ' reads best); its options open below' : 'A random Danbooru-style tag prompt; its options open below'">
             <i class="ptool-lamp" :class="{on: rnd.every}"></i>🎲<b>Random</b></button>
           <button class="ptool" :class="{open: ptool === 'ideas'}" @click="togglePtool('ideas')" title="Ideas: hundreds of tested tags by category (pose, eyes, hair, hats, expressions, outfits, shoes, framing, styles): click one to add it, or 🎲 for a random one">📚<b>Ideas</b></button>
-          <button class="ptool" :class="{open: ptool === 'film'}" @click="togglePtool('film')" title="Film look: make the picture look shot on a real film or camera (Portra, CineStill, Tri-X, Polaroid, disposable camera, light leaks…)"><i class="ptool-lamp" :class="{on: film.applied}"></i>🎞<b>Film</b></button>
+          <button class="ptool" :class="{open: ptool === 'film'}" @click="togglePtool('film')" title="Film look: make the picture look shot on film or an old camera (warm portrait film, night film, black and white, instant photo, disposable camera, light leaks…)"><i class="ptool-lamp" :class="{on: film.applied}"></i>🎞<b>Film</b></button>
           <button class="ptool" :class="{open: ptool === 'zstyle', on: !!zstyle.applied}" @click="togglePtool('zstyle')" title="Styles: wrap your prompt in one of 123 photo, illustration and wild styles (made for Z-Image Turbo; fine with other models that read sentences). Click another to swap, the same one to take it off">🎨<b>Styles</b></button>
           <button class="ptool" :class="{open: ptool === 'convert'}" @click="togglePtool('convert')" title="Convert the prompt: plain sentences ⇄ Stable Diffusion tags, so a prompt you like works with any kind of model">⇄<b>Convert</b></button>
           <button class="ptool" @click="swapGender" title="Swap gender: the women in the prompt become men and the men women (“a woman in a brown outfit” → “a man in a brown outfit”, 1girl → 1boy, her → his). Works on sentences and tags; ↩ undo puts it back">⚥<b>Swap gender</b></button>
@@ -609,7 +609,7 @@
             <div class="seg">
               <button v-for="k in ipKinds" :key="k.id" :class="{on: form.ip_adapter.kind === k.id}" @click="form.ip_adapter.kind = k.id" :title="k.tip">{{ k.label }}</button>
             </div>
-            <div v-if="family === 'sdxl'" class="seg" title="Take only part of the picture (like InstantStyle in ComfyUI's IPAdapter Plus)">
+            <div v-if="family === 'sdxl'" class="seg" title="Take only part of the picture">
               <button :class="{on: !form.ip_adapter.take || form.ip_adapter.take === 'all'}" @click="form.ip_adapter.take = 'all'" title="The whole look: style, subject and layout">All</button>
               <button :class="{on: form.ip_adapter.take === 'style'}" @click="form.ip_adapter.take = 'style'" title="Only its style (colours, brushwork, mood); your prompt decides what's in the picture">🎨 Style only</button>
               <button :class="{on: form.ip_adapter.take === 'layout'}" @click="form.ip_adapter.take = 'layout'" title="Only its layout (where things are, the composition); your prompt decides the style">📐 Layout only</button>
@@ -867,15 +867,15 @@
 
       <!-- 🎚 Denoise, like ComfyUI's KSampler: 1.00 = a new picture from noise; lower starts from a picture and keeps more of it -->
       <section v-if="denoiseOk" class="cc-sec ipa cfold adv dn-sec" :class="{shut: cfShut('dn')}">
-        <label @click="cfToggle('dn', $event)">🎚 Denoise <button class="onoff" :class="{on: !!form.dn.image && form.dn.value < 1}" @click.stop="form.dn.image && form.dn.value < 1 ? (form.dn.image = '') : cfToggle('dn', $event)" :title="form.dn.image && form.dn.value < 1 ? 'ON: Create starts from your picture. Click to switch it off (the picture is taken off)' : 'OFF: Create makes a new picture from scratch. Click to open and drop a picture to start from'">{{ form.dn.image && form.dn.value < 1 ? 'ON' : 'OFF' }}</button> <span class="hint">start from a picture, like ComfyUI's KSampler denoise</span><span v-if="cfShut('dn')" class="cfold-sum">{{ form.dn.image && form.dn.value < 1 ? Number(form.dn.value).toFixed(2) : '1.00 · off' }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
+        <label @click="cfToggle('dn', $event)">🎚 Start from a picture <button class="onoff" :class="{on: !!form.dn.image && form.dn.value < 1}" @click.stop="form.dn.image && form.dn.value < 1 ? (form.dn.image = '') : cfToggle('dn', $event)" :title="form.dn.image && form.dn.value < 1 ? 'ON: Create starts from your picture. Click to switch it off (the picture is taken off)' : 'OFF: Create makes a new picture from scratch. Click to open and drop a picture to start from'">{{ form.dn.image && form.dn.value < 1 ? 'ON' : 'OFF' }}</button> <span class="hint">start from a picture</span><span v-if="cfShut('dn')" class="cfold-sum">{{ form.dn.image && form.dn.value < 1 ? Number(form.dn.value).toFixed(2) : '1.00 · off' }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
         <div v-if="!form.dn.image" class="ipa-drop" :class="{over: dnDragOver}" @dragover.prevent="dnDragOver = true"
              @dragleave="dnDragOver = false" @drop.prevent="onDnDrop" @click="$refs.dnPick.click()">
-          Drop a picture to start from <span class="hint">(or click to choose) · without one, every picture starts from noise (denoise 1.00)</span></div>
+          Drop a picture to start from <span class="hint">(or click to choose) · without one, every picture is new</span></div>
         <div v-if="!form.dn.image" class="row"><button class="ghost small" :disabled="!session.length" @click="dnUseLast" title="Start from the last picture you made">↩ Use my last picture</button></div>
         <div v-else class="ipa-on">
           <img :src="fileUrl(form.dn.image)" alt="The picture to start from">
           <div class="ipa-opts">
-            <label>Denoise <span class="mod-val">{{ Number(form.dn.value).toFixed(2) }}</span>
+            <label>How much to change <span class="mod-val">{{ Number(form.dn.value).toFixed(2) }}</span>
               <span class="hint">{{ form.dn.value >= 1 ? 'from scratch: the picture is ignored' : form.dn.value <= 0.35 ? 'light touch: same picture, new detail' : form.dn.value <= 0.6 ? 'keeps the layout and colours, redraws the rest' : 'mostly new: keeps the rough layout' }}</span></label>
             <input type="range" min="0.05" max="1" step="0.01" v-model.number="form.dn.value"
                    title="How much of the picture is redrawn: 0.2–0.35 adds detail, 0.5–0.6 restyles, 0.75+ mostly new, 1.00 ignores the picture">
@@ -946,7 +946,7 @@
         <div v-if="sizeWarning()" class="span2 size-warn">⚠ {{ sizeWarning() }}</div>
         <div v-if="currentModel?.fast_mode" class="span2 fast-row" :class="{on: form.fast}">
           <label class="check"><input type="checkbox" :checked="form.fast" @change="toggleFast($event.target.checked)">
-            ⚡ Fast mode <span class="hint">LCM speed LoRA · 6 steps instead of 25–30 (≈3–5× faster, slightly softer detail)</span></label>
+            ⚡ Fast mode <span class="hint">about 4× quicker, slightly softer detail</span></label>
         </div>
         <div v-if="['sd15', 'sdxl'].includes(family) && currentModel?.engine !== 'mlx'" class="span2 adv fast-row seamless-row" :class="{on: form.seamless}">
           <label class="check" title="Every edge wraps around, so copies of the picture fit together with no seam: textures, patterns, wallpapers, game tiles">
@@ -1846,7 +1846,7 @@
                 <svg class="tx-frame" :viewBox="'0 0 ' + tx.nw + ' ' + tx.nh" preserveAspectRatio="none"><polygon :points="txGeo().corners.map((p) => p.join(',')).join(' ')"
                   fill="none" stroke="#b58cff" :stroke-width="2 / (tx.scale || 1)" :stroke-dasharray="(6 / (tx.scale || 1)) + ' ' + (4 / (tx.scale || 1))"></polygon></svg>
                 <div v-for="(p, ci) in txGeo().corners" :key="'fd' + ci" class="tx-handle tx-dist" :style="txAt(p)" @pointerdown.stop="txDistortDown($event, ci)"
-                     @dblclick.stop="txResetCorner(ci)" title="Drag this corner anywhere: perspective and distort, like Photoshop (Shift: move the corners on this side together) · double-click to put it back"></div>
+                     @dblclick.stop="txResetCorner(ci)" title="Drag this corner anywhere: perspective and distort (Shift: move the corners on this side together) · double-click to put it back"></div>
                 <div class="tx-handle tx-skew h" :style="txAt(txGeo().top)" @pointerdown.stop="txSkewDown($event, 'x')" @dblclick.stop="txLayer().skewX = 0"
                      title="Drag sideways to slant the text (like italics) · double-click to straighten"></div>
                 <div class="tx-handle tx-skew v" :style="txAt(txGeo().right)" @pointerdown.stop="txSkewDown($event, 'y')" @dblclick.stop="txLayer().skewY = 0"
@@ -1972,7 +1972,7 @@
         <button class="adjust-big" @click="openSkinTexture(tool.latest && !tool.working ? tool.latest : (tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path}))"
                 title="Brush real skin texture (pores, fine texture, freckles) onto smooth, waxy-looking skin. Opens Adjust with 🧴 Skin texture on, ready to paint">🧴 Skin texture brush</button>
         <button class="adjust-big" @click="openPuppet(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path})"
-                title="Like Photoshop's Puppet Warp: put pins on the picture and drag them to bend a pose, an arm, a tail…">🪡 Puppet warp</button>
+                title="Puppet warp: put pins on the picture and drag them to bend a pose, an arm, a tail…">🪡 Puppet warp</button>
         <button class="adjust-big" @click="useAsStart(tool.source)" title="Open this picture in Image to image as the starting picture">🖼 Send to Image to image</button>
       </div>
 
@@ -2022,7 +2022,7 @@
         <button v-if="toolsUndo" class="link small" @click="undoResetTools">undo</button>
       </div>
       <div v-if="pw.open" id="puppet-card" class="card adjust-card puppet-card">
-        <h3>🪡 Puppet warp <span class="hint">pins and bends, like Photoshop · live preview on the left · saved as a copy · ⌘Z undo · Enter saves</span>
+        <h3>🪡 Puppet warp <span class="hint">pins and bends · live preview on the left · saved as a copy · ⌘Z undo · Enter saves</span>
           <span class="grow"></span>
           <button class="link small" @click="pwResetSettings" title="Mode, mesh, expansion, feather and the switches back to their starting values (your pins stay)">↺ reset</button></h3>
         <div v-if="pw.error" class="error-box">{{ pw.error }}</div>
@@ -2101,7 +2101,7 @@
                    title="Turn the part around this pin (a joint), in degrees">
             <b>{{ pw.pins[pw.sel].rot == null ? 'auto' : pwRotDeg(pw.pins[pw.sel]) + '°' }}</b>
             <button class="link small" :disabled="pw.pins[pw.sel].rot == null" @click="pwSetRot(pw.sel, null)"
-                    title="Auto: the part turns by itself as you bend (like Photoshop's Auto rotate)">auto</button>
+                    title="Auto: the part turns by itself as you bend">auto</button>
             <button class="link small" @click="pwRemovePin(pw.sel)" title="Take this pin out (Delete)">remove</button>
           </div>
         </div>
@@ -2769,7 +2769,7 @@
         <div id="rack-harmonize" class="card rack-module" :class="{active: harmJob}">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🎯</span>
             <h3>Match colours</h3><button class="mod-reset" @click.stop="resetToolPart('harmonize')" title="This module's settings back to the start">↺</button><span class="mod-sub">subject ↔ background</span></div>
-          <p class="mod-desc" title="Like Photoshop's Match Color: the subject is found automatically (✂ Cut out's finder), and its light and colours are shifted to sit in the scene. Nothing is redrawn: only colour and brightness change, so details, faces and lettering stay exactly as they are">Make a subject that doesn't fit (pasted in, or lit differently) take on the colours and light of the scene around it.</p>
+          <p class="mod-desc" title="the subject is found automatically (✂ Cut out's finder), and its light and colours are shifted to sit in the scene. Nothing is redrawn: only colour and brightness change, so details, faces and lettering stay exactly as they are">Make a subject that doesn't fit (pasted in, or lit differently) take on the colours and light of the scene around it.</p>
           <label title="Which part changes to fit the other">Change the</label>
           <div class="seg mod-seg">
             <button :class="{on: post.harmonize.direction !== 'background'}" @click="post.harmonize.direction = 'subject'" title="The subject takes on the colours and light of the background right around it">👤 Subject</button>
@@ -3066,7 +3066,7 @@
                   :title="isDetailLora(post.det.lora) ? 'Take it off the ★ Detail LoRAs list' : 'Put it on the ★ Detail LoRAs list (shown first, and on their own)'">{{ isDetailLora(post.det.lora) ? '☆ not a detail LoRA' : '★ mark as a detail LoRA' }}</button>
           <label>LoRA weight <span class="mod-val">{{ Number(post.det.weight).toFixed(2) }}</span></label>
           <input type="range" min="0" max="1.5" step="0.05" v-model.number="post.det.weight" title="How strongly the LoRA is used">
-          <label title="How much may change: 0.2–0.4 adds detail and keeps the picture; higher redraws more">Change strength <span class="mod-val">{{ Number(post.det.strength).toFixed(2) }}</span></label>
+          <label title="How much may change: 0.2–0.4 adds detail and keeps the picture; higher redraws more">How much to change <span class="mod-val">{{ Number(post.det.strength).toFixed(2) }}</span></label>
           <input type="range" min="0.1" max="0.7" step="0.05" v-model.number="post.det.strength" title="How much may change: 0.2–0.4 adds detail and keeps the picture">
           <label>Steps <span class="mod-val">{{ post.det.steps }}</span></label>
           <input type="range" min="8" max="40" step="1" v-model.number="post.det.steps" title="More steps: finer detail, slower">
@@ -3142,7 +3142,7 @@
               </div>
               <label title="How solid the text is: lower lets the picture show through it (and its outline, shadow and glow). Double-click for 100%">Opacity <span class="mod-val">{{ Math.round((txLayer().opacity ?? 1) * 100) }}%</span></label>
               <input type="range" min="0.05" max="1" step="0.05" :value="txLayer().opacity ?? 1" @input="txLayer().opacity = +$event.target.value" @dblclick="txLayer().opacity = 1">
-              <label title="How the text mixes with the picture under it, as in Photoshop. Multiply: darkens (like ink or a print on paper); Screen: lightens (like light); Overlay / Soft Light: blends into the picture's own light and texture">Blending mode</label>
+              <label title="How the text mixes with the picture under it. Multiply: darkens (like ink or a print on paper); Screen: lightens (like light); Overlay / Soft Light: blends into the picture's own light and texture">Blending mode</label>
               <select class="tx-blend" :value="txLayer().blend || 'normal'" @change="txLayer().blend = $event.target.value">
                 <option v-for="b in ProtoText.BLENDS" :key="b[0]" :value="b[0]">{{ b[1] }}</option>
               </select>
@@ -3158,7 +3158,7 @@
                 <button @click="txLayer().rotate = txLayer().rotate === -90 ? 0 : -90" :class="{on: txLayer().rotate === -90}" title="Turn the text on its side (reads bottom to top), like a book's spine">⟲ 90°</button>
               </div>
               <div class="tx-free-row" v-if="!txLayer().vertical">
-                <button class="ghost small" :class="{on: tx.free}" @click="tx.free = !tx.free" title="Like Photoshop's Free Transform: drag the purple corners anywhere (perspective, distort), the blue bars to slant, the orange dot to bend a warp. Press again for the normal handles">✥ {{ tx.free ? 'Done shaping' : 'Free transform (drag corners)' }}</button>
+                <button class="ghost small" :class="{on: tx.free}" @click="tx.free = !tx.free" title="drag the purple corners anywhere (perspective, distort), the blue bars to slant, the orange dot to bend a warp. Press again for the normal handles">✥ {{ tx.free ? 'Done shaping' : 'Free transform (drag corners)' }}</button>
                 <button class="ghost small" @click="txResetShape()" title="Back to a straight, flat text: no perspective, slant, warp or moved corners">↺ Reset shape</button>
               </div>
               <details class="mod-more">
@@ -3223,7 +3223,7 @@
                 <input type="range" min="-60" max="60" step="1" v-model.number="txLayer().skewX" @dblclick="txLayer().skewX = 0">
                 <label title="Slant the text up or down, for a side or a surface seen at an angle. Double-click to straighten">Slant up / down <span class="mod-val">{{ txLayer().skewY }}°</span></label>
                 <input type="range" min="-45" max="45" step="1" v-model.number="txLayer().skewY" @dblclick="txLayer().skewY = 0">
-                <label title="Like Photoshop's Perspective: one side comes nearer (bigger) and the other goes away (smaller), for a wall or sign seen from the side. + the right side nearer, − the left. Double-click for 0">Perspective ↔ <span class="mod-val">{{ txLayer().perspH || 0 }}</span></label>
+                <label title="one side comes nearer (bigger) and the other goes away (smaller), for a wall or sign seen from the side. + the right side nearer, − the left. Double-click for 0">Perspective ↔ <span class="mod-val">{{ txLayer().perspH || 0 }}</span></label>
                 <input type="range" min="-100" max="100" step="1" :value="txLayer().perspH || 0" @input="txLayer().perspH = +$event.target.value" @dblclick="txLayer().perspH = 0">
                 <label title="Lean the text back (+, like words on a floor or a road, or the opening words of a space film) or forward (−). Double-click for 0">Perspective ↕ <span class="mod-val">{{ txLayer().perspV || 0 }}</span></label>
                 <input type="range" min="-100" max="100" step="1" :value="txLayer().perspV || 0" @input="txLayer().perspV = +$event.target.value" @dblclick="txLayer().perspV = 0">
@@ -3302,7 +3302,7 @@
           <p class="mod-desc" title="The picture is enlarged, then the Create model redraws it lightly in overlapping tiles, averaged at every step so there are no seams. It uses a short detail prompt, not Create's (each tile would redraw that whole scene).">Enlarges the picture and lets your Create model add real detail, tile by tile, with no seams.</p>
           <label>Redraw with</label>
           <div class="seg mod-seg">
-            <button :class="{on: tup.engine === 'z'}" @click="tup.engine = 'z'" title="Z-Image Turbo redraws each tile lightly (like ComfyUI's Ultimate SD Upscale): photoreal detail, fits 8 GB Macs. Downloads Z-Image Turbo the first time">⚡ Z-Image Turbo</button>
+            <button :class="{on: tup.engine === 'z'}" @click="tup.engine = 'z'" title="Z-Image Turbo redraws each tile lightly: photoreal detail, fits 8 GB Macs. Downloads Z-Image Turbo the first time">⚡ Z-Image Turbo</button>
             <button :class="{on: tup.engine !== 'z'}" @click="tup.engine = 'sd'" title="Your Create model (SD 1.5 or SDXL), MultiDiffusion: good for drawings and anime with an anime model">SD model</button>
           </div>
           <label v-if="tup.engine === 'z'" class="check" title="Flow-DPO (a 170 MB LoRA for Z-Image Turbo, Apache-2.0) gives richer, less flat light and texture. Downloaded the first time"><input type="checkbox" v-model="tup.flow_dpo"> ✨ Flow-DPO <span class="hint">(richer light; downloads 170 MB once)</span></label>
@@ -3570,8 +3570,13 @@
         <template v-if="form.i2i_mode === 'change'">
           <label class="check"><input type="checkbox" v-model="form.i2i_use_init"> Start from this picture (image-to-image)</label>
           <template v-if="form.i2i_use_init">
-            <label title="The same as ComfyUI's KSampler denoise">Denoise (change strength) <span class="hint">{{ form.strength.toFixed(2) }} · low = keep more of the original, 1.00 = from scratch</span></label>
+            <label title="Low keeps more of your picture; 1.00 makes a new one">How much to change <span class="mod-val">{{ form.strength.toFixed(2) }}</span>
+              <span class="hint">{{ form.strength >= 1 ? 'from scratch: the picture is ignored' : form.strength <= 0.35 ? 'light touch: same picture, new detail' : form.strength <= 0.6 ? 'keeps the layout and colours, redraws the rest' : 'mostly new: keeps the rough layout' }}</span></label>
             <input type="range" min="0.05" max="1" step="0.01" v-model.number="form.strength">
+            <div class="chips">
+              <button v-for="d in [[0.3, 'Light touch'], [0.5, 'Restyle'], [0.75, 'Mostly new'], [1, 'From scratch']]" :key="'st' + d[0]" class="chip"
+                      :class="{on: Math.abs(form.strength - d[0]) < 0.005}" @click="form.strength = d[0]">{{ d[1] }} {{ d[0].toFixed(2) }}</button>
+            </div>
           </template>
         </template>
         <template v-else-if="form.i2i_mode === 'edit'">
@@ -3891,16 +3896,17 @@
               <button :class="{on: !form.h3_speed}" @click="form.h3_speed = ''" title="The usual 6 steps: the best result">★ Best</button>
             </div>
             </template>
-            <label title="The size MiniMax-H3-Image works at (the bigger, the sharper faces and lettering come out). On an 8 GB Mac with one picture, about: 768 5–6 minutes, 896 8, 1024 12, 1280 17, 1536 25, 2048 45">🧠 Work size</label>
+            <label title="The size MiniMax-H3-Image works at (the bigger, the sharper faces and lettering come out, and the longer it takes)">🧠 Work size</label>
             <div class="seg mod-seg">
-              <button v-for="z in ['768', '896', '1024', '1280', '1536', '2048']" :key="z" :title="{'768': 'about 5–6 min', '896': 'about 8 min', '1024': 'about 12 min', '1280': 'about 17 min', '1536': 'about 25 min', '2048': 'about 45 min: its best, for a final picture'}[z] + ' with one picture on an 8 GB Mac'" :class="{on: (form.h3_side || (sys.ram_gb && sys.ram_gb < 12 ? '768' : '1024')) === z}" @click="form.h3_side = z">{{ z }}</button>
+              <button v-for="z in ['768', '896', '1024', '1280', '1536', '2048']" :key="z" :title="'about ' + h3EditMinutes({h3_side: z, refs: new Array((form.edit_refs || []).filter(Boolean).length).fill(1)}) + ' min on this Mac' + (z === '2048' ? ': its best, for a final picture' : '')" :class="{on: (form.h3_side || (sys.ram_gb && sys.ram_gb < 12 ? '768' : '1024')) === z}" @click="form.h3_side = z">{{ z }}</button>
             </div>
+            <div class="span2 hint h3-time" :class="{slow: h3EditMinutes({refs: new Array((form.edit_refs || []).filter(Boolean).length).fill(1)}) > 15}">⏱ {{ h3TimeNote() }}</div>
             <label class="check" title="More pictures go in at 512 (a quarter of the work of 1024 each: enough for a face, an outfit or a style). Tick this for 768 when small details matter (lettering on a label, a pattern), about twice as long per picture"><input type="checkbox" v-model="form.h3_ref_detail"> More pictures in more detail <span class="hint">(slower)</span></label>
           </template>
           <template v-if="!['tf_shape', 'tf_pattern'].includes(form.edit_recipe)">  <!-- 🔤 Fill a shape has its own simple card: none of this -->
           <label v-if="editModelId() !== 'h3_image'" class="check" title="After the edit, each face (up to 3) is edited again on its own, close up, with the original face beside it, and blended in: the person stays recognisable (restoring or colouring old photos, changing clothes or the background). Adds about one more edit per face. Not used when you paint an area (the rest stays exactly the same then)">
             <input type="checkbox" :checked="form.keep_faces !== false" @change="form.keep_faces = $event.target.checked"> 🙂 Keep faces close to the original <span class="hint">(+1 full edit per face: switch it off when only the background changes)</span></label>
-          <label class="check" title="After the edit, the whole picture's colours are moved back to the original's (like ComfyUI's Color Match), for when the model shifts everything warmer, greener or brighter. Leave it off when the change IS the colours (a sunset relight, black and white, a new palette). Not used with a painted area: that already matches the light around it">
+          <label class="check" title="After the edit, the whole picture's colours are moved back to the original's, for when the model shifts everything warmer, greener or brighter. Leave it off when the change IS the colours (a sunset relight, black and white, a new palette). Not used with a painted area: that already matches the light around it">
             <input type="checkbox" v-model="form.match_colors"> 🎨 Keep the original's colours <span class="hint">(for edits that shouldn't change the colours)</span></label>
           <template v-if="editModelId() === 'h3_image'">
             <label>🧩 Compose with pictures <span class="hint">optional · pick a starting point, add the pictures, set what each one brings, then ✍ Write the prompt. Without one, just describe the change in the prompt (or use a Quick edit, like 🚶 Remove people) and press ✨ Edit</span></label>
@@ -4330,7 +4336,7 @@
               </div>
               <label title="How solid the text is: lower lets the picture show through it (and its outline, shadow and glow). Double-click for 100%">Opacity <span class="mod-val">{{ Math.round((txLayer().opacity ?? 1) * 100) }}%</span></label>
               <input type="range" min="0.05" max="1" step="0.05" :value="txLayer().opacity ?? 1" @input="txLayer().opacity = +$event.target.value" @dblclick="txLayer().opacity = 1">
-              <label title="How the text mixes with the picture under it, as in Photoshop. Multiply: darkens (like ink or a print on paper); Screen: lightens (like light); Overlay / Soft Light: blends into the picture's own light and texture">Blending mode</label>
+              <label title="How the text mixes with the picture under it. Multiply: darkens (like ink or a print on paper); Screen: lightens (like light); Overlay / Soft Light: blends into the picture's own light and texture">Blending mode</label>
               <select class="tx-blend" :value="txLayer().blend || 'normal'" @change="txLayer().blend = $event.target.value">
                 <option v-for="b in ProtoText.BLENDS" :key="b[0]" :value="b[0]">{{ b[1] }}</option>
               </select>
@@ -4346,7 +4352,7 @@
                 <button @click="txLayer().rotate = txLayer().rotate === -90 ? 0 : -90" :class="{on: txLayer().rotate === -90}" title="Turn the text on its side (reads bottom to top), like a book's spine">⟲ 90°</button>
               </div>
               <div class="tx-free-row" v-if="!txLayer().vertical">
-                <button class="ghost small" :class="{on: tx.free}" @click="tx.free = !tx.free" title="Like Photoshop's Free Transform: drag the purple corners anywhere (perspective, distort), the blue bars to slant, the orange dot to bend a warp. Press again for the normal handles">✥ {{ tx.free ? 'Done shaping' : 'Free transform (drag corners)' }}</button>
+                <button class="ghost small" :class="{on: tx.free}" @click="tx.free = !tx.free" title="drag the purple corners anywhere (perspective, distort), the blue bars to slant, the orange dot to bend a warp. Press again for the normal handles">✥ {{ tx.free ? 'Done shaping' : 'Free transform (drag corners)' }}</button>
                 <button class="ghost small" @click="txResetShape()" title="Back to a straight, flat text: no perspective, slant, warp or moved corners">↺ Reset shape</button>
               </div>
               <details class="mod-more">
@@ -4411,7 +4417,7 @@
                 <input type="range" min="-60" max="60" step="1" v-model.number="txLayer().skewX" @dblclick="txLayer().skewX = 0">
                 <label title="Slant the text up or down, for a side or a surface seen at an angle. Double-click to straighten">Slant up / down <span class="mod-val">{{ txLayer().skewY }}°</span></label>
                 <input type="range" min="-45" max="45" step="1" v-model.number="txLayer().skewY" @dblclick="txLayer().skewY = 0">
-                <label title="Like Photoshop's Perspective: one side comes nearer (bigger) and the other goes away (smaller), for a wall or sign seen from the side. + the right side nearer, − the left. Double-click for 0">Perspective ↔ <span class="mod-val">{{ txLayer().perspH || 0 }}</span></label>
+                <label title="one side comes nearer (bigger) and the other goes away (smaller), for a wall or sign seen from the side. + the right side nearer, − the left. Double-click for 0">Perspective ↔ <span class="mod-val">{{ txLayer().perspH || 0 }}</span></label>
                 <input type="range" min="-100" max="100" step="1" :value="txLayer().perspH || 0" @input="txLayer().perspH = +$event.target.value" @dblclick="txLayer().perspH = 0">
                 <label title="Lean the text back (+, like words on a floor or a road, or the opening words of a space film) or forward (−). Double-click for 0">Perspective ↕ <span class="mod-val">{{ txLayer().perspV || 0 }}</span></label>
                 <input type="range" min="-100" max="100" step="1" :value="txLayer().perspV || 0" @input="txLayer().perspV = +$event.target.value" @dblclick="txLayer().perspV = 0">
@@ -4489,7 +4495,7 @@
             <span class="brush-well" :title="'Brush size: ' + mask.size + ' px across on the picture (the ring on the picture shows it at full size)'"><i :class="{erase: mask.erase}" :style="{width: brushWellPx + 'px', height: brushWellPx + 'px'}"></i></span>
             <span class="hint">{{ mask.size }}</span>
           </div>
-          <label>Change strength <span class="hint">{{ form.inpaint.strength.toFixed(2) }} · 0.7–0.9 replaces what's painted; 1.0 = start from scratch there</span></label>
+          <label>How much to change <span class="hint">{{ form.inpaint.strength.toFixed(2) }} · 0.7–0.9 replaces what's painted; 1.0 = start from scratch there</span></label>
           <input type="range" min="0.3" max="1" step="0.05" v-model.number="form.inpaint.strength">
           <label>Edge softness <span class="hint">{{ form.inpaint.blur }} px</span></label>
           <input type="range" min="0" max="32" step="1" v-model.number="form.inpaint.blur">
@@ -4643,7 +4649,7 @@
         <h3 @click="i2iFoldToggle('chain', $event)">🔗 Model chain <span class="hint">run the picture through several models in turn · e.g. SD 1.5 → SDXL → FLUX</span>
           <span v-if="i2iShut('chain')" class="cfold-sum">{{ chain.steps.length ? chain.steps.map((x) => (chainModelOf(x) || {}).label || '?').join(' → ') : 'no steps yet' }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
         <p class="hint">Each model redraws the last one's result with the prompt above: an SD 1.5 sketch can become an SDXL picture,
-          then a FLUX.1 or ERNIE finish. Low change strength keeps the picture; higher lets each model add its own look.
+          then a FLUX.1 or ERNIE finish. A low “How much to change” keeps the picture; higher lets each model add its own look.
           Each step can have its own LoRA and extra words: e.g. SD 1.5 with your character LoRA, then FLUX.1 for the finish.
           A FLUX.2 Klein step edits the picture with words instead (“make it a watercolour”).
           Each switch loads a model (20–60 s on an 8 GB Mac).</p>
@@ -4666,7 +4672,7 @@
                     <label>Change <span class="mod-val">{{ Number(st.strength).toFixed(2) }}</span></label>
                     <input type="range" min="0.1" max="0.9" step="0.05" v-model.number="st.strength" @change="chainSave" title="How much this model may change the picture: low keeps it, high lets the model add its own look">
                   </template>
-                  <p v-else class="hint">FLUX.2 Klein edits the picture with words: write the change in <i>extra words</i> (“make it a Pixar-style 3D render”, “turn it into a watercolour”). Left empty, it redraws the picture as the prompt describes and keeps the layout.</p>
+                  <p v-else class="hint">FLUX.2 Klein edits the picture with words: write the change in <i>extra words</i> (“make it a cute 3D cartoon render”, “turn it into a watercolour”). Left empty, it redraws the picture as the prompt describes and keeps the layout.</p>
                   <label>LoRA <span class="hint">{{ chainFamilyLabel(st) }} · {{ chainLoras(st).length }} of {{ chainLoras(st, true).length }}</span></label>
                   <input v-model="st.q" class="mod-input" type="search" placeholder="🔍 Search this model's LoRAs…" title="Type part of a LoRA's name or trigger word to narrow the list">
                   <div class="chain-lora">
@@ -4984,7 +4990,7 @@
                 <svg class="tx-frame" :viewBox="'0 0 ' + tx.nw + ' ' + tx.nh" preserveAspectRatio="none"><polygon :points="txGeo().corners.map((p) => p.join(',')).join(' ')"
                   fill="none" stroke="#b58cff" :stroke-width="2 / (tx.scale || 1)" :stroke-dasharray="(6 / (tx.scale || 1)) + ' ' + (4 / (tx.scale || 1))"></polygon></svg>
                 <div v-for="(p, ci) in txGeo().corners" :key="'fd' + ci" class="tx-handle tx-dist" :style="txAt(p)" @pointerdown.stop="txDistortDown($event, ci)"
-                     @dblclick.stop="txResetCorner(ci)" title="Drag this corner anywhere: perspective and distort, like Photoshop (Shift: move the corners on this side together) · double-click to put it back"></div>
+                     @dblclick.stop="txResetCorner(ci)" title="Drag this corner anywhere: perspective and distort (Shift: move the corners on this side together) · double-click to put it back"></div>
                 <div class="tx-handle tx-skew h" :style="txAt(txGeo().top)" @pointerdown.stop="txSkewDown($event, 'x')" @dblclick.stop="txLayer().skewX = 0"
                      title="Drag sideways to slant the text (like italics) · double-click to straighten"></div>
                 <div class="tx-handle tx-skew v" :style="txAt(txGeo().right)" @pointerdown.stop="txSkewDown($event, 'y')" @dblclick.stop="txLayer().skewY = 0"

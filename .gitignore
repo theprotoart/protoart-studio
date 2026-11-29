@@ -45,3 +45,4 @@ ProtoArtBeautify/
 protoart-press/
 packaging/ui_smoke/out/
 download-stats.csv
+*.dmg.sig

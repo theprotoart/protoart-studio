@@ -10,6 +10,7 @@ Must be imported before torch / diffusers / transformers / huggingface_hub.
 """
 import os
 import sys
+import threading
 
 for _k, _v in {
     "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1",
@@ -122,7 +123,15 @@ def _curl_open(method, url, headers=None, body=None, follow=False):
     if method == "HEAD":
         cmd = [CURL, "-sS", "-i", "--connect-timeout", "30", "--max-time", "60", "--head", url]
     if follow:
-        cmd.insert(1, "-L")
+        cmd[1:1] = ["-L", "--proto-redir", "=https"]  # redirects only to https (never file:, ftp: or plain http)
+    secret = None
+    if "token=" in url:  # an API key in the address: given to curl in a private file, not on its command line (ps)
+        import tempfile
+        fd, secret = tempfile.mkstemp(prefix="curl-", suffix=".cfg")
+        with os.fdopen(fd, "w") as fh:
+            fh.write('url = "' + url.replace("\\", "\\\\").replace('"', '\\"') + '"\n')
+        cmd[cmd.index(url)] = "-K"
+        cmd.insert(cmd.index("-K") + 1, secret)
     for k, v in (headers or []):
         if k.lower() in ("host", "content-length", "accept-encoding", "connection", "transfer-encoding"):
             continue
@@ -135,6 +144,8 @@ def _curl_open(method, url, headers=None, body=None, follow=False):
         proc.stdin.write(body)
         proc.stdin.close()
     out = proc.stdout
+    if secret:
+        threading.Timer(5, lambda: os.path.exists(secret) and os.remove(secret)).start()  # curl reads it at once
     while True:  # header blocks: skip "100 Continue" and (with -L) redirects, keep the last one
         line = out.readline()
         if not line:

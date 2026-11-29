@@ -411,6 +411,25 @@ class Worker:
         del weights
         self.model.text_encoder = te
 
+    def _reload_flux2_text_encoder(self):
+        """Bring back only FLUX.2 Klein's text encoder (Qwen3, ~2 GB at 4-bit) for a new prompt: on 8 GB Macs low-memory
+        mode drops it while drawing, and reloading the whole model for each new prompt re-read 4 GB or more."""
+        from mflux.models.common.weights.loading.weight_applier import WeightApplier
+        from mflux.models.common.weights.loading.weight_loader import WeightLoader
+        from mflux.models.flux2.model.flux2_text_encoder.qwen3_text_encoder import Qwen3TextEncoder
+        from mflux.models.flux2.weights.flux2_weight_definition import Flux2KleinWeightDefinition
+        m = self.model
+        if getattr(m, "small_text_encoder", False):
+            raise RuntimeError("small text encoder")
+        weights = WeightLoader.load(weight_definition=Flux2KleinWeightDefinition, model_path=self.path)
+        comp = next(c for c in Flux2KleinWeightDefinition.get_components() if c.name == "text_encoder")
+        te = Qwen3TextEncoder(**m.model_config.text_encoder_overrides)
+        q = getattr(self, "quantize", None)
+        WeightApplier.apply_and_quantize_single(weights=weights, model=te, component=comp,
+                                                quantize_arg=int(q) if q else None)
+        del weights
+        m.text_encoder = te
+
     def generate(self, a):
         import mlx.core as mx
         m = self.model
@@ -449,6 +468,13 @@ class Worker:
                 missing = False
             except Exception as e:  # mflux changed inside: reload the whole model instead
                 print(f"[mlx] Z-Image text encoder reload failed ({e}); reloading the model", file=sys.stderr, flush=True)
+        if missing and cache_key not in prompt_cache and self.family == "flux2":
+            try:
+                send({"type": "status", "msg": "Loading FLUX.2's text reader for the new prompt…"})
+                self._reload_flux2_text_encoder()
+                missing = False
+            except Exception as e:  # mflux changed inside: reload the whole model instead
+                print(f"[mlx] FLUX.2 text encoder reload failed ({e}); reloading the model", file=sys.stderr, flush=True)
         if self.family == "krea2" and getattr(m, "text_encoder", 1) is None:
             # 🪶 Krea 2 on a 16 GB Mac: a new prompt is read with the picture model out of memory, then it's loaded again
             # (the same prompt again, e.g. more seeds, starts at once)

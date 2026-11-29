@@ -17,6 +17,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -358,6 +359,7 @@ class JobQueue:
         self._waiting = []   # list of dicts: id, cmd, args, label, model
         self.running = None  # job dict currently executing
         self.closed = False
+        self.last_active = time.time()
 
     def snapshot(self):
         jobs = ([dict(self._public(self.running), state="running")] if self.running else [])
@@ -417,6 +419,7 @@ class JobQueue:
 
     def put(self, job, front=False):
         with self._cv:
+            self.last_active = time.time()
             if front:
                 self._waiting.insert(0, job)
             else:
@@ -440,6 +443,7 @@ class JobQueue:
     def done(self):
         with self._cv:
             self.running = None
+            self.last_active = time.time()
             self._broadcast()
 
     def move(self, job_id, delta):
@@ -1992,6 +1996,9 @@ def civitai_job(a, eng):
         eng.emit({"type": "status", "msg": f"Downloading {info['name']} from Civitai…"})
 
         def progress(got, total):
+            if got < 0:
+                eng.emit({"type": "status", "msg": f"Checking {info['name']} (making sure the file arrived whole)…"})
+                return
             if total:
                 eng.emit({"type": "progress", "image": 1, "images": 1, "step": int(got / 1e6), "steps": max(1, int(total / 1e6))})
             eng.emit({"type": "status", "msg": f"Downloading {info['name']}: {got / 1e6:.0f}"
@@ -2230,59 +2237,74 @@ def set_images_dir(new, move_existing):
     return result
 
 
+def _handle_line(line):
+    """One message from the app."""
+    line = line.strip()
+    if not line:
+        return
+    try:
+        msg = json.loads(line)
+    except json.JSONDecodeError:
+        log("bad message", line[:200])
+        return
+    mid, cmd, a = msg.get("id"), msg.get("cmd"), msg.get("args") or {}
+    if cmd == "cancel_job":
+        emit({"type": "result", "id": mid, "data": jobs.cancel(a.get("job_id"))})
+        return
+    if cmd == "queue_move":  # ▲ / ▼ beside a waiting job: change which one starts next
+        emit({"type": "result", "id": mid, "data": jobs.move(a.get("job_id"), a.get("delta") or 0)})
+        return
+    if cmd == "pause":  # Pause / Resume generating (args: {"on": true|false})
+        jobs.set_paused(bool(a.get("on", True)))
+        emit({"type": "result", "id": mid, "data": {"paused": PAUSED.is_set()}})
+        return
+    if cmd == "skip_image":  # stop just the image being made now; the job goes on to its next image
+        if _engine is not None and jobs.running and jobs.running.get("cmd") == "generate":
+            _engine.skip_event.set()
+        emit({"type": "result", "id": mid, "data": True})
+        return
+    if cmd in ("cancel", "cancel_all"):  # "cancel" kept for compatibility: stops everything
+        jobs.cancel_all()
+        emit({"type": "result", "id": mid, "data": True})
+        return
+    if cmd == "queue_get":
+        emit({"type": "result", "id": mid, "data": jobs.snapshot()})
+        return
+    if cmd == "preload" and jobs.busy_with_work():
+        emit({"type": "result", "id": mid, "data": {"skipped": "busy"}})  # only uses idle time
+        return
+    # Quick Tools jobs don't wait behind a long generation, but only on Macs with room for a second model:
+    # on 8-12 GB, two models at once pushes macOS into heavy swapping and the whole computer can freeze.
+    # 🩹 Remove is the exception: LaMa is small (~1 GB while it works, a few seconds), so it never waits, even on 8 GB
+    # (like HitPaw's remover, which is the same kind of model)
+    if cmd in SIDE_LANE and jobs.running and (SIDE_LANE_RAM_OK or cmd == "heal"):
+        threading.Thread(target=run_side, args=(mid, cmd, a), daemon=True).start()
+        return
+    if cmd in HEAVY:
+        job = {"id": mid, "cmd": cmd, "args": a, "label": job_label(cmd, a), "model": a.get("model")}
+        jobs.make_way(None if cmd == "preload" else (a.get("model") or (a.get("base") or {}).get("model")))
+        # Image -> prompt is quick and the user is waiting on it, so it jumps the queue.
+        jobs.put(job, front=cmd in ("interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))
+        return
+    if cmd in NET_QUICK:  # these wait on the internet: never hold up the other buttons while they do
+        threading.Thread(target=run_quick, args=(mid, cmd, a), daemon=True).start()
+        return
+    run_quick(mid, cmd, a)
+
+
 def reader():
     for line in sys.stdin:
-        line = line.strip()
-        if not line:
-            continue
         try:
-            msg = json.loads(line)
-        except json.JSONDecodeError:
-            log("bad message", line[:200])
-            continue
-        mid, cmd, a = msg.get("id"), msg.get("cmd"), msg.get("args") or {}
-        if cmd == "cancel_job":
-            emit({"type": "result", "id": mid, "data": jobs.cancel(a.get("job_id"))})
-            continue
-        if cmd == "queue_move":  # ▲ / ▼ beside a waiting job: change which one starts next
-            emit({"type": "result", "id": mid, "data": jobs.move(a.get("job_id"), a.get("delta") or 0)})
-            continue
-        if cmd == "pause":  # Pause / Resume generating (args: {"on": true|false})
-            jobs.set_paused(bool(a.get("on", True)))
-            emit({"type": "result", "id": mid, "data": {"paused": PAUSED.is_set()}})
-            continue
-        if cmd == "skip_image":  # stop just the image being made now; the job goes on to its next image
-            if _engine is not None and jobs.running and jobs.running.get("cmd") == "generate":
-                _engine.skip_event.set()
-            emit({"type": "result", "id": mid, "data": True})
-            continue
-        if cmd in ("cancel", "cancel_all"):  # "cancel" kept for compatibility: stops everything
-            jobs.cancel_all()
-            emit({"type": "result", "id": mid, "data": True})
-            continue
-        if cmd == "queue_get":
-            emit({"type": "result", "id": mid, "data": jobs.snapshot()})
-            continue
-        if cmd == "preload" and jobs.busy_with_work():
-            emit({"type": "result", "id": mid, "data": {"skipped": "busy"}})  # only uses idle time
-            continue
-        # Quick Tools jobs don't wait behind a long generation, but only on Macs with room for a second model:
-        # on 8-12 GB, two models at once pushes macOS into heavy swapping and the whole computer can freeze.
-        # 🩹 Remove is the exception: LaMa is small (~1 GB while it works, a few seconds), so it never waits, even on 8 GB
-        # (like HitPaw's remover, which is the same kind of model)
-        if cmd in SIDE_LANE and jobs.running and (SIDE_LANE_RAM_OK or cmd == "heal"):
-            threading.Thread(target=run_side, args=(mid, cmd, a), daemon=True).start()
-            continue
-        if cmd in HEAVY:
-            job = {"id": mid, "cmd": cmd, "args": a, "label": job_label(cmd, a), "model": a.get("model")}
-            jobs.make_way(None if cmd == "preload" else (a.get("model") or (a.get("base") or {}).get("model")))
-            # Image -> prompt is quick and the user is waiting on it, so it jumps the queue.
-            jobs.put(job, front=cmd in ("interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))
-            continue
-        if cmd in NET_QUICK:  # these wait on the internet: never hold up the other buttons while they do
-            threading.Thread(target=run_quick, args=(mid, cmd, a), daemon=True).start()
-            continue
-        run_quick(mid, cmd, a)
+            _handle_line(line)
+        except Exception as e:  # noqa: BLE001  one bad message must never stop the engine listening (every button
+            # would spin forever with nothing to recover): answer that message with the error and carry on
+            log("message failed:", repr(e)[:300])
+            try:
+                mid = json.loads(line).get("id")
+            except Exception:  # noqa: BLE001
+                mid = None
+            if mid is not None:
+                emit({"type": "error", "id": mid, "msg": friendly_error(e)})
     jobs.close()  # stdin closed: the app quit
 
 
@@ -2330,7 +2352,7 @@ def run_side(mid, cmd, a):
         emit({"type": "error", "id": mid, "msg": str(e)})
     except Exception as e:
         log(traceback.format_exc())
-        emit({"type": "error", "id": mid, "msg": f"{type(e).__name__}: {e}"})
+        emit({"type": "error", "id": mid, "msg": friendly_error(e)})
 
 
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
@@ -2346,7 +2368,8 @@ def run_quick(mid, cmd, a):
         emit({"type": "error", "id": mid, "msg": f"Unknown command {cmd}"})
     except Exception as e:
         log(traceback.format_exc())
-        emit({"type": "error", "id": mid, "msg": str(e)})
+        plain = isinstance(e, ValueError) or type(e).__name__ == "UserError"  # the commands' own messages: plain words
+        emit({"type": "error", "id": mid, "msg": str(e) if plain else friendly_error(e)})
 
 
 _convert_picked = set()  # files and folders picked in Tools → Convert this session (their .tdict files may be converted)
@@ -2402,6 +2425,35 @@ def sfw_check(kind, a):
         mark = (marks.get("models") or {}).get(mid)
         if mark is True or (mark is None and content.name_flag(mid)):
             raise UserError("This model is marked NSFW, so it can't be used." + off)
+
+
+def friendly_error(e):
+    """Any error, in plain words: the known kinds get what to do; the rest stays short (the details are in
+    Settings → Backend log), never "RuntimeError: MPS backend out of memory (MPS allocated: …)"."""
+    t = f"{type(e).__name__}: {e}"
+    low = t.lower()
+    known = net.hf_auth_problem(e) if hasattr(net, "hf_auth_problem") else None
+    known = known or download_problem(e) or ckpt_problem(e)
+    if known:
+        return known
+    if any(k in low for k in ("insufficient memory", "outofmemory", "out of memory", "failed to allocate",
+                              "kiogpucommandbuffercallbackerroroutofmemory", "cannot allocate memory")):
+        return ("Your Mac ran out of memory for this. Try a smaller size or fewer pictures, close other apps "
+                "(browsers use a lot), and try again.")
+    if "errno 28" in low or "no space left" in low:
+        return ("Your Mac's drive is full, so this couldn't be saved. Free some space (empty the Bin, or move big files "
+                "elsewhere), then try again.")
+    if "gpu timeout" in low or "kiogpucommandbuffercallbackerrortimeout" in low:
+        return "The graphics chip took too long and macOS stopped it. Close other apps and try again, or use a smaller size."
+    if "permission denied" in low or "operation not permitted" in low:
+        return ("macOS didn't let the app open a file or folder it needs. If it's on an external drive, check the drive "
+                "is connected; otherwise allow Protoart Studio in System Settings → Privacy & Security → Files and Folders.")
+    if isinstance(e, FileNotFoundError) or "no such file or directory" in low:
+        name = os.path.basename(str(getattr(e, "filename", "") or "")) or "a file it needs"
+        return (f"The app couldn't find {name}. If it's on an external drive, check the drive is connected, then try "
+                "again.")
+    first = str(e).strip().splitlines()[0][:200] if str(e).strip() else type(e).__name__
+    return f"Something went wrong: {first}. (Details are in Settings → Backend log.)"
 
 
 def ckpt_problem(e):
@@ -2666,7 +2718,38 @@ def tmp_cleanup(max_age_h=24):
     return freed
 
 
+IDLE_FREE_S = 10 * 60  # Macs under 16 GB: a model left loaded this long with nothing to do is let go
+
+
+def idle_free():
+    """Macs under 16 GB: after 10 minutes with nothing to do, let the loaded model go. Left in memory, macOS swaps it out
+    while you use other apps, and the next picture then starts deep in swap (slower than loading it again)."""
+    ram = _ram_gb()
+    if not 0 < ram < 15.5:
+        return
+    while not jobs.closed:
+        time.sleep(30)
+        try:
+            with jobs._cv:
+                eng = _engine
+                if eng is None or jobs.running or jobs._waiting or PAUSED.is_set() \
+                        or time.time() - getattr(jobs, "last_active", time.time()) < IDLE_FREE_S:
+                    continue
+                holding = eng.pipe is not None or getattr(eng, "loaded_key", None) is not None \
+                    or (getattr(eng, "mlx", None) is not None and getattr(eng.mlx, "proc", None) is not None)
+                if not holding:
+                    continue
+                eng.unload()
+                eng.drop_helpers()
+                jobs.last_active = time.time()
+            log("idle for 10 minutes: model let go to free memory")
+            emit({"type": "model_unloaded", "why": "idle"})
+        except Exception as e:  # noqa: BLE001
+            log("idle free failed:", repr(e)[:200])
+
+
 def main():
+    threading.Thread(target=idle_free, daemon=True).start()  # small Macs: free memory when nothing is happening
     threading.Thread(target=tmp_cleanup, daemon=True).start()  # old working files (never your own files)
     make_default_type_folders()
     try:
@@ -2718,8 +2801,7 @@ def main():
             emit({"type": "error", "id": mid, "msg": str(e)})
         except Exception as e:
             log(traceback.format_exc())
-            problem = net.hf_auth_problem(e) or download_problem(e) or ckpt_problem(e)  # say what to do
-            emit({"type": "error", "id": mid, "msg": problem or f"{type(e).__name__}: {e}"})
+            emit({"type": "error", "id": mid, "msg": friendly_error(e)})  # say what to do, in plain words
         finally:
             if forced:
                 net.set_online(False)

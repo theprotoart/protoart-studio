@@ -195,6 +195,14 @@ hdiutil verify "$DMG" >/dev/null 2>&1 && echo "DMG checked OK."
 SHA="$(cut -d' ' -f1 "$DMG.sha256")"
 echo "SHA-256: $SHA"
 echo "(saved next to the DMG as $(basename "$DMG").sha256: publish it with the download so people can check it)"
+# 🔏 the signature the app checks before it installs an update (packaging/release_key.js)
+if [ -f "$HOME/.protoart-release/update-signing-key.pem" ]; then
+  node "$ROOT/packaging/release_key.js" sign "$DMG" || fail "couldn't sign the DMG (see above)."
+elif [ -f "$ROOT/app/update_key.pub" ]; then
+  fail "the app checks updates against a signing key, but the key isn't on this Mac (~/.protoart-release). Restore it from your backup, then make the DMG again."
+else
+  echo "Note: not signed (no signing key yet). Double-click 'Make signing key.command' in packaging once."
+fi
 
 SIZE="$(du -h "$DMG" | cut -f1)"
 printf '\n\033[32mReady to share: %s (%s)\033[0m\n' "$DMG" "$SIZE"

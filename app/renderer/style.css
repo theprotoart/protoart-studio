@@ -655,3 +655,4 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 .choice-thumb { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px; display: block; }
 .choice-emoji { display: flex; align-items: center; justify-content: center; font-size: 24px; background: rgba(255, 255, 255, .05); }
 .tf-layout > *:has(.tf-dirs.thumbs) { grid-column: 1 / -1; width: auto; max-width: none; height: auto; aspect-ratio: auto; }
+.hint.h3-time.slow { color: #f0b44c; font-weight: 600; }

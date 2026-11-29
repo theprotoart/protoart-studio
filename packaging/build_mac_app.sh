@@ -73,6 +73,7 @@ rm -f "$RES/default_app.asar"
 step "3/7 App files"
 mkdir -p "$RES/app/node_modules/vue/dist"
 cp "$ROOT/app/main.js" "$ROOT/app/preload.js" "$ROOT/app/package.json" "$RES/app/"
+[ -f "$ROOT/app/update_key.pub" ] && cp "$ROOT/app/update_key.pub" "$RES/app/"  # 🔏 updates are checked against it
 cp -R "$ROOT/app/renderer" "$ROOT/app/build" "$RES/app/"
 cp "$ROOT/app/node_modules/vue/dist/vue.global.prod.js" "$RES/app/node_modules/vue/dist/"
 mkdir -p "$RES/backend"

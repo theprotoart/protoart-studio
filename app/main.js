@@ -56,7 +56,9 @@ function startBackend() {
     // Apps opened from Finder get a minimal PATH; add the usual places for command-line tools
     env.PATH = ["/opt/homebrew/bin", "/usr/local/bin", env.PATH || "/usr/bin:/bin:/usr/sbin:/sbin"].join(":");
   }
-  const proc = spawn(python, [BACKEND], { cwd: path.dirname(BACKEND), env });
+  // detached: the engine leads its own process group, so stopping it also stops its helper processes (the fast engine,
+  // MiniMax, MOSS), even one that Pause has frozen; a frozen helper never notices the app closing on its own
+  const proc = spawn(python, [BACKEND], { cwd: path.dirname(BACKEND), env, detached: true });
   proc.expectedExit = false;
   backend = proc;
 
@@ -94,13 +96,19 @@ function startBackend() {
 }
 
 // Stop a backend process right away (used by Force stop / restart). SIGKILL if it doesn't exit quickly.
+function signalEngine(proc, sig) {
+  // the engine and every helper process it started (its process group); paused (frozen) ones are woken first so
+  // they can end
+  try { process.kill(-proc.pid, "SIGCONT"); } catch {}
+  try { process.kill(-proc.pid, sig); } catch { try { proc.kill(sig); } catch {} }
+}
 function stopBackend() {
   const proc = backend;
   if (!proc) return;
   proc.expectedExit = true;
   backend = null;
-  try { proc.kill("SIGTERM"); } catch {}
-  setTimeout(() => { try { if (proc.exitCode === null) proc.kill("SIGKILL"); } catch {} }, 2000);
+  signalEngine(proc, "SIGTERM");
+  setTimeout(() => signalEngine(proc, "SIGKILL"), 2000); // anything still there (a no-op once they've all ended)
 }
 
 // Window size/position is remembered between launches.
@@ -239,6 +247,12 @@ function newer(a, b) {  // a newer than b
   return false;
 }
 let updateInfo = null;
+function updateKey() {  // 🔏 the public half of the release signing key (packaging/release_key.js), when there is one
+  try { return require("crypto").createPublicKey(fs.readFileSync(path.join(__dirname, "update_key.pub"))); } catch { return null; }
+}
+function updateMessage(name, sha) {  // the same text packaging/release_key.js signs
+  return Buffer.from(`protoart-studio-update\n${path.basename(name)}\n${String(sha).toLowerCase()}\n`, "utf8");
+}
 handle("update:check", async () => {
   const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`,
     { headers: { "User-Agent": "ProtoartStudio", Accept: "application/vnd.github+json" } });
@@ -247,10 +261,11 @@ handle("update:check", async () => {
   const tag = String(j.tag_name || "").replace(/^v/, "");
   const dmg = (j.assets || []).find((x) => /\.dmg$/i.test(x.name));
   const sum = (j.assets || []).find((x) => /\.dmg\.sha256$/i.test(x.name));
+  const sig = (j.assets || []).find((x) => /\.dmg\.sig$/i.test(x.name));
   updateInfo = { version: tag, current: app.getVersion(), newer: newer(tag, app.getVersion()), name: j.name || tag,
                  notes: String(j.body || "").slice(0, 6000), url: j.html_url, published: j.published_at,
                  dmg: dmg ? { name: dmg.name, url: dmg.browser_download_url, size: dmg.size } : null,
-                 sha: sum ? sum.browser_download_url : null };
+                 sha: sum ? sum.browser_download_url : null, sig: sig ? sig.browser_download_url : null };
   return updateInfo;
 });
 handle("update:download", async (e) => {
@@ -261,20 +276,57 @@ handle("update:download", async (e) => {
   const dest = path.join(UPDATE_DIR, path.basename(u.dmg.name));
   const want = u.sha ? (await (await fetch(u.sha, { headers: { "User-Agent": "ProtoartStudio" } })).text()).trim().split(/\s+/)[0].toLowerCase() : "";
   if (!/^[0-9a-f]{64}$/.test(want)) throw new Error("The release has no checksum file, so it can't be checked: download it from the release page instead.");
+  // 🔏 signed by Protoart Studio's own key (built into this app): a release someone else put on the page is refused
+  const pub = updateKey();
+  if (pub) {
+    if (!u.sig || !/^https:\/\/github\.com\//.test(u.sig)) throw new Error("This update isn't signed, so it wasn't downloaded (it may not be from Protoart Studio). Get it from the release page instead.");
+    const sigTxt = (await (await fetch(u.sig, { headers: { "User-Agent": "ProtoartStudio" } })).text()).trim();
+    let ok = false;
+    try { ok = require("crypto").verify(null, updateMessage(u.dmg.name, want), pub, Buffer.from(sigTxt, "base64")); } catch {}
+    if (!ok) throw new Error("This update's signature doesn't match Protoart Studio's, so it wasn't downloaded (it may not be from Protoart Studio).");
+  }
   const crypto = require("crypto");
   const hashOf = (f) => new Promise((ok, bad) => { const h = crypto.createHash("sha256"); fs.createReadStream(f).on("data", (d) => h.update(d)).on("end", () => ok(h.digest("hex"))).on("error", bad); });
   if (fs.existsSync(dest) && (await hashOf(dest)) === want) return { path: dest, verified: true };
-  const r = await fetch(u.dmg.url, { headers: { "User-Agent": "ProtoartStudio" } });
-  if (!r.ok || !r.body) throw new Error(`The download didn't start (${r.status}).`);
-  const total = Number(r.headers.get("content-length")) || u.dmg.size || 0;
-  const tmp = dest + ".part", out = fs.createWriteStream(tmp);
-  let got = 0, last = 0;
-  for await (const chunk of r.body) {
-    got += chunk.length;
-    if (!out.write(chunk)) await new Promise((ok) => out.once("drain", ok));
-    if (Date.now() - last > 400) { last = Date.now(); e.sender.send("update:progress", { got, total }); }
+  const total0 = u.dmg.size || 0;
+  try {  // room for it first (a full drive used to leave "Downloading…" stuck forever)
+    const st = fs.statfsSync(UPDATE_DIR);
+    const free = st.bavail * st.bsize;
+    if (total0 && free < total0 * 1.1 + 200e6)
+      throw new Error(`Not enough space on your Mac for the update: it needs about ${(total0 / 1e9 + 0.3).toFixed(1)} GB free. Free some space (empty the Bin), then press Download again.`);
+  } catch (err) { if (/Not enough space/.test(err.message)) throw err; }
+  const ctl = new AbortController();
+  let stall = setTimeout(() => ctl.abort(), 60000);  // nothing arriving for a minute: stop (a stalled connection)
+  const tmp = dest + ".part";
+  let out = null;
+  try {
+    const r = await fetch(u.dmg.url, { headers: { "User-Agent": "ProtoartStudio" }, signal: ctl.signal });
+    if (!r.ok || !r.body) throw new Error(`The download didn't start (${r.status}).`);
+    const total = Number(r.headers.get("content-length")) || total0;
+    out = fs.createWriteStream(tmp);
+    let writeErr = null;
+    out.on("error", (err) => { writeErr = err; ctl.abort(); });
+    let got = 0, last = 0;
+    for await (const chunk of r.body) {
+      clearTimeout(stall); stall = setTimeout(() => ctl.abort(), 60000);
+      if (writeErr) throw writeErr;
+      got += chunk.length;
+      if (!out.write(chunk)) await new Promise((ok, bad) => { out.once("drain", ok); out.once("error", bad); });
+      if (Date.now() - last > 400) { last = Date.now(); e.sender.send("update:progress", { got, total }); }
+    }
+    await new Promise((ok, bad) => { out.once("error", bad); out.end(ok); });
+    if (writeErr) throw writeErr;
+  } catch (err) {
+    try { if (out) out.destroy(); } catch {}
+    fs.rmSync(tmp, { force: true });
+    if (err && (err.code === "ENOSPC" || /ENOSPC|no space/i.test(String(err.message))))
+      throw new Error("Your Mac ran out of space while downloading the update. Free some space (empty the Bin), then press Download again.");
+    if (err && (err.name === "AbortError" || /abort/i.test(String(err.message))))
+      throw new Error("The download stopped (nothing arrived for a minute). Check the internet connection, then press Download again.");
+    throw err;
+  } finally {
+    clearTimeout(stall);
   }
-  await new Promise((ok) => out.end(ok));
   if ((await hashOf(tmp)) !== want) { fs.rmSync(tmp, { force: true }); throw new Error("The download didn't match its checksum, so it was thrown away. Try again."); }
   fs.renameSync(tmp, dest);
   e.sender.send("update:progress", { got: total, total });
@@ -321,8 +373,15 @@ handle("update:install", async (_e, dmgPath) => {
   });
   if (code !== 0) {  // couldn't copy it (no permission, a damaged download…): nothing has changed; the installer opens instead
     try { fs.rmSync(next, { recursive: true, force: true }); } catch {}
-    await shell.openPath(dmg);
-    return { manual: true, reason: "no-permission" };
+    let said = "";
+    try { said = fs.readFileSync(log, "utf8"); } catch {}
+    // the real reason (it's also in install.log): a full drive and a damaged download aren't permission problems
+    const reason = /No space left|ENOSPC/i.test(said) ? "disk-full"
+      : code === 3 || /no app in the update|image not recognized|corrupt|checksum|attach failed/i.test(said) ? "damaged"
+      : "no-permission";
+    if (reason === "damaged") { try { fs.rmSync(dmg, { force: true }); } catch {} return { manual: true, reason }; }
+    if (reason !== "disk-full") await shell.openPath(dmg);
+    return { manual: true, reason };
   }
   // 2 · a tiny script that waits for this app to close, swaps the folders (instant) and opens the new app
   const script = [
@@ -361,7 +420,7 @@ handle("app:forceQuit", () => {
   quitting = true;
   const proc = backend;
   backend = null;
-  try { if (proc) proc.kill("SIGKILL"); } catch {}
+  if (proc) signalEngine(proc, "SIGKILL");
   saveBounds();
   setTimeout(() => app.exit(0), 50);
   return true;

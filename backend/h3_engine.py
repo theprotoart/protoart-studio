@@ -347,12 +347,19 @@ def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_e
         if cached.exists():
             shutil.copy(cached, work / "embedding.safetensors")
             stages.remove("text")
+        # the reference pictures, read once: more seeds or more pictures of the same edit skip this stage
+        refs_cached = cache_dir / f"refs-{_cache_key(json.dumps(sides), refs)}.safetensors" if refs else None
+        if refs_cached is not None and refs_cached.exists():
+            shutil.copy(refs_cached, work / "references.safetensors")
+            stages.remove("refs")
         for s in stages:
             on_event({"type": "stage", "stage": s})
             done = _run(python, ["stage", s, work], on_event, cancel_event)
             timings[s] = (done or {}).get("seconds")
             if s == "text":
                 shutil.copy(work / "embedding.safetensors", cached)
+            if s == "refs" and refs_cached is not None:
+                shutil.copy(work / "references.safetensors", refs_cached)
         shutil.copy(work / "image.png", out)
     return timings
 
