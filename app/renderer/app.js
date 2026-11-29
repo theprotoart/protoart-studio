@@ -1873,6 +1873,7 @@ const protoartApp = createApp({
               "🍬 Sweet treat's <b>Made of</b> buttons are picture tiles: each treat shows its own example (all six treats).",
               "🎭 If you edited a look's prompt and its line for the picked button is gone, clicking another button puts the look's own wording back with the new pick (↩ undo brings your edited prompt back), so the prompt always matches the buttons.",
               "🎭 A look's buttons (🍬 Made of, 💥 How much and Which way, 🎨 How much style and Keep) now write their line into the prompt box, and clicking another one swaps it, so the prompt you see is what's sent.",
+              "Create: a picture it uses that's gone (🎚 Denoise's start picture, 🦴 Pose, 🖼 Instant look: e.g. a word picture from a day ago, cleared from the app's working folder) is taken off with a note, and the picture is made, instead of stopping with “Couldn't open the start image”. 🎚 Denoise has an ON / OFF switch in its title too.",
               "<b>🔁 Face swap</b>: no tick box each time any more; you agree once, in a short box before the first swap (and its download).",
               "<b>🗺 Regions</b> has an <b>ON / OFF</b> switch in its title: off, only a one-line note shows, so it's clear it isn't being used.",
               "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, above the Transform looks): your picture redrawn in the style of another picture (or a style you describe), with How much style (Subtle, Balanced, Strong) and Keep (Exact layout or Freer). <b>Made with</b>: ✨ the edit model, or 🖌 <b>SDXL · InstantStyle</b> (any SDXL model: the image-prompt adapter on the style part only, plus ControlNet outlines for Exact layout), quick and light for drawn and painted styles.",
@@ -7406,8 +7407,18 @@ const protoartApp = createApp({
       const what = bad.map((x) => { const l = this.loras.find((y) => y.name === x.name); return `${x.name} (${names[l.family] || l.family})`; });
       this.status = `Left out ${what.join(", ")}: made for another model type than ${this.familyLabel}`;
     },
+    async createPicsCheck() {  // Create's own pictures (🎚 Denoise, 🦴 Pose & ControlNet, 🖼 Instant look) that are gone
+      const f = this.form, gone = [];  // (a working copy cleared after a day, a moved file): they're taken off, so a
+      const missing = async (p) => p && !(await call("file_exists", { path: p }).catch(() => true));  // picture starts
+      if (await missing(f.dn && f.dn.image)) { f.dn.image = ""; gone.push("🎚 Denoise's start picture (Denoise is off now)"); }  // from scratch
+      if (await missing(f.cc && f.cc.image)) { f.cc.image = ""; gone.push("🦴 the Pose & ControlNet picture"); }
+      if (await missing(f.ip_adapter && f.ip_adapter.image)) { f.ip_adapter.image = ""; gone.push("🖼 Instant look's picture"); }
+      if (gone.length) this.status = `Not there any more, so taken off: ${gone.join(", ")}. Add it again if you want it.`;
+      return gone.length;
+    },
     async generate() {
       if (!(await this.slowCheck("create"))) return;
+      await this.createPicsCheck();
       this.dropMismatchedLoras();
       if (this.rnd.every) this.randomPrompt();  // 🎲 a new random prompt each time
       if (this.loraRand.every && this.randomPool.length) await this.randomLoras(true);

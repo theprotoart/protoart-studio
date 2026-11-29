@@ -829,7 +829,7 @@
 
       <!-- 🎚 Denoise, like ComfyUI's KSampler: 1.00 = a new picture from noise; lower starts from a picture and keeps more of it -->
       <section v-if="denoiseOk" class="cc-sec ipa cfold adv dn-sec" :class="{shut: cfShut('dn')}">
-        <label @click="cfToggle('dn', $event)">🎚 Denoise <span class="hint">start from a picture, like ComfyUI's KSampler denoise</span><span v-if="cfShut('dn')" class="cfold-sum">{{ form.dn.image && form.dn.value < 1 ? Number(form.dn.value).toFixed(2) : '1.00 · off' }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
+        <label @click="cfToggle('dn', $event)">🎚 Denoise <button class="onoff" :class="{on: !!form.dn.image && form.dn.value < 1}" @click.stop="form.dn.image && form.dn.value < 1 ? (form.dn.image = '') : cfToggle('dn', $event)" :title="form.dn.image && form.dn.value < 1 ? 'ON: Create starts from your picture. Click to switch it off (the picture is taken off)' : 'OFF: Create makes a new picture from scratch. Click to open and drop a picture to start from'">{{ form.dn.image && form.dn.value < 1 ? 'ON' : 'OFF' }}</button> <span class="hint">start from a picture, like ComfyUI's KSampler denoise</span><span v-if="cfShut('dn')" class="cfold-sum">{{ form.dn.image && form.dn.value < 1 ? Number(form.dn.value).toFixed(2) : '1.00 · off' }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
         <div v-if="!form.dn.image" class="ipa-drop" :class="{over: dnDragOver}" @dragover.prevent="dnDragOver = true"
              @dragleave="dnDragOver = false" @drop.prevent="onDnDrop" @click="$refs.dnPick.click()">
           Drop a picture to start from <span class="hint">(or click to choose) · without one, every picture starts from noise (denoise 1.00)</span></div>
