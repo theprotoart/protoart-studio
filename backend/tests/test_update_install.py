@@ -44,7 +44,7 @@ def test_style_transfer():
 
 def test_style_transfer_instantstyle():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
-    body = app[app.index("    async styleSdxl() {"):][:3000]
+    body = app[app.index("    styleSdxlArgs(m) {"):][:3000]
     assert 'take: "style"' in body and 'type: "union:canny"' in body and 'i2i_mode: "change"' in body
     assert '(f.tf.words || {}).engine === "sdxl") return this.styleSdxl()' in app
     eng = (ROOT / "backend" / "engine.py").read_text()
@@ -94,3 +94,49 @@ def test_style_transfer_reads_the_style_and_stays_3d():
     assert '"style": ("Describe only the visual style' in (root / "backend" / "vlm.py").read_text()
     html = (root / "app" / "renderer" / "index.html").read_text()
     assert '<div id="sx-card-here"></div>' in html and 'to="#sx-card-here"' in html
+
+
+def test_keep_the_face_wiring():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    app = (root / "app" / "renderer" / "app.js").read_text()
+    eng = (root / "backend" / "engine.py").read_text()
+    assert '["face", "👤 Keep the face", ""]' in app
+    assert '(this.sys.ram_gb || 8) >= 15.5 && this.sdxlForStyle() ? "instantid" : "faceid"' in app
+    assert "face_id: { image: f.init_image" in app and "instant_id: { image: f.init_image" in app
+    assert "self._face_id_embeds(pipe, face_pack, ip_image, cfg > 1)" in eng
+    assert "self._instantid_embeds(pipe, iid_pack, cfg > 1)" in eng
+    assert 'weight_name=_iid.ADAPTER, image_encoder_folder=None' in eng
+
+
+def test_instantid_helpers():
+    import sys, pathlib
+    import numpy as np
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+    import instant_id as iid
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        return
+    img = iid.draw_kps((256, 320), np.array([[90, 120], [160, 120], [125, 160], [100, 200], [150, 200]], np.float32))
+    assert img.size == (256, 320) and np.asarray(img).max() > 0
+
+    class FakeCN:
+        def forward(self, *a, encoder_hidden_states=None, **kw):
+            return encoder_hidden_states
+    cn = FakeCN()
+    holder = {}
+    iid.feed_face_tokens(cn, holder)
+    assert cn.forward(1, encoder_hidden_states=np.zeros((2, 77, 8))).shape == (2, 77, 8)  # no tokens: the prompt
+
+    class T:  # tokens with .shape and .to
+        shape = (2, 16, 8)
+        def to(self, dt): return self
+    class E:
+        shape = (2, 77, 8)
+        dtype = None
+    holder["tokens"] = T()
+    assert isinstance(cn.forward(1, encoder_hidden_states=E()), T)
+    h2 = {"tokens": None}
+    iid.feed_face_tokens(cn, h2)  # a new picture's holder is read, not the first one
+    assert isinstance(cn.forward(1, encoder_hidden_states=E()), E)

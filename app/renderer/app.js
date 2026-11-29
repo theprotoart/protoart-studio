@@ -312,7 +312,7 @@ const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for ea
 };
 // 🎚 Denoise in Create works with the model types that can start from a picture
 const DENOISE_FAMILIES = ["sd15", "sdxl", "anima", "zimage", "ernie", "flux", "qwen21", "krea2"];
-const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "MiniMax-H3-Image (MiniMax; INT8 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}];
+const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "MiniMax-H3-Image (MiniMax; INT8 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}];
 const LINKS = { discord: "https://discord.gg/zRC6zrufYE", issues: "https://github.com/theprotoart/protoart-studio/issues/new", repo: "https://github.com/theprotoart/protoart-studio", notices: "https://github.com/theprotoart/protoart-studio/blob/main/THIRD_PARTY_NOTICES.md", civitai: "https://civitai.com/user/theprotoartent677", zpower: "https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes", ernie_gallery: "https://ernieimageprompt.com",
   youtube: "https://www.youtube.com/@theprotoart", tut_create: "https://www.youtube.com/watch?v=rqVMhQy5Jf4",
   tut_i2i: "https://www.youtube.com/watch?v=nylugZEY3oM", tut_tools: "https://www.youtube.com/watch?v=7hDtAgGweO4" };
@@ -840,7 +840,7 @@ const EDIT_RECIPES = [
                         ["loose", "Freer", "Keep the subject, the pose and the overall layout of Picture 1, but small details may change to suit the style."]] },
             { id: "words", kind: "item", label: "Or describe the style (optional)", add: "The style: {x}." },
             { id: "engine", kind: "choice", label: "Made with", dflt: "edit",
-              options: [["edit", "✨ Edit model", ""], ["sdxl", "🖌 SDXL · InstantStyle", ""]] }],
+              options: [["edit", "✨ Edit model", ""], ["sdxl", "🖌 SDXL · InstantStyle", ""], ["face", "👤 Keep the face", ""]] }],
     prompt: "Style transfer: redraw Picture 1 in the style of the style reference, keeping the content and characteristics of Picture 1.\nTake from the style reference only its style: the medium (paint, ink, pencil, 3D, photo), the brushwork or line, the way shapes are simplified, the colour palette, the lighting and the finish. Never copy its subject, its people, its objects or its layout.\nIf the style is three-dimensional (stop-motion clay, plasticine, felt, plastic toys, a 3D render), the result is three-dimensional too: real sculpted volumes with the material's own texture (fingerprints and tool marks on clay), physical studio light with soft shadows, and a shallow depth of field, as a photo of a handmade model; never a flat drawing or 2D cartoon.\nFrom Picture 1 keep everything that is there: the same people with the same faces, identity and expressions, the same clothes, objects, background and composition.",
     licence: "no LoRA: the edit model alone" },
   { id: "tf_outfit", label: "👗 Change outfit", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
@@ -1917,6 +1917,7 @@ const protoartApp = createApp({
               "<b>Safer downloads and updates</b>: Civitai downloads are checked against the checksum Civitai lists (a damaged or swapped file is deleted), and your Civitai key no longer shows in the Mac's process list. Updates are signed with Protoart Studio's own key and the app refuses one that isn't. A full disk during an update says so (it used to stay on Downloading…), and a failed install says why.",
               "<b>Clearer names</b>: one name for one setting: <b>How much to change</b> (it was Denoise, Change strength, or both), with the same Light touch / Restyle / Mostly new buttons in Create, Image to image and Tools. Basic view folds 🖼 Instant look and 🎛 ControlNet (still there, one click to open) and hides the model sort, kind and fix-a-type extras. Presets and hints describe looks in plain words instead of brand names (film looks like “Warm portrait 400” and “Square instant”).",
               "<b>🎨 Style transfer copies 3D looks</b>: with a style picture and nothing typed in <i>Or describe the style</i>, the picture reader first describes the style picture’s look (its medium, material, light and finish, never what it shows) and puts the words in that box, where you can change them. A claymation or 3D-render style now comes out as sculpted 3D, not a flat cartoon. Its boxes also open right under the Style transfer button.",
+              "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
             ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
@@ -3317,7 +3318,7 @@ const protoartApp = createApp({
               "<b>🍬 Sweet treat</b> (🎭 Transform): drop a picture of an object or a simple shape (a plain cube, a logo, a toy) in the first box and pick what it's made of: 🍬 Peppermint, 🍑 Sugared gummy, 🍒 Jelly, 🧁 Cupcake, 🍰 Layer cake or 🍫 Chocolate; or type your own treat in the last box (that picks ✏️ My own by itself). The shape keeps its exact form, on a soft pastel background.",
               "<b>🖼 Instant look</b> (Create, right under the prompt; IP-Adapter; SD 1.5 and SDXL models): open it and drop a picture. <b>Style</b> borrows its overall look, <b>Stronger</b> its outfit, colours and details too, <b>Face</b> the same person (a close-up of the face). With SDXL, <b>🎨 Style only</b> takes only its colours, brushwork and mood (InstantStyle) while your prompt decides what's in the picture. <b>How much to borrow</b>: 0.4–0.6 mixes it with your prompt, 0.8+ follows the picture closely. To restyle a picture you already have, use Image to image → 🎨 Style transfer.",
               "<b>👗 Change outfit</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): drop the person in the first box, then the pieces to try on in their own boxes: a top or jacket, trousers or skirt, shoes, a hat, bag or jewellery, or a whole outfit (clothes on someone, on a hanger, a shop photo), as pictures, words or both. Only those pieces change; their face, hair, pose and the background stay the same. FLUX.2 Klein takes 3 pictures, MiniMax-H3 up to 15: describe the rest in words. Next to it: 🏞 Into a scene (the place as a picture or words), 👥 Put them together (the second person), 🚶 Remove people, 🧍 Remove one person (say which), 🪄 Tidy the background and 🎮 Game cover collage (up to four pictures).",
-              "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, the wide button above the Transform looks): drop your picture in the first box and the style picture (a painting, an illustration, a film still) in the Style box, or describe the style in words. <b>How much style</b>: Subtle (mostly colours, light and texture), Balanced, or Strong (as if the style's artist drew it). <b>Keep</b>: Exact layout (the same faces, poses and places) or Freer. Only the style is taken from the style picture, never its people or objects. <b>Made with</b>: ✨ Edit model (MiniMax-H3 gives the closest result; FLUX.2 Klein is quicker) or 🖌 <b>SDXL · InstantStyle</b>: an SDXL model (the one picked at the top, or one on this Mac) redraws your picture while the image-prompt adapter copies the Style picture's look into the style part of the model only, so its subject doesn't leak in; Exact layout adds ControlNet outlines. It needs a Style picture; words in “Or describe the style” become its prompt. The first time it downloads the adapter (about 2.6 GB) and the ControlNet (2.5 GB). The boxes open right under the button. With a style picture and no words, the style picture’s look is described for you first (in Or describe the style): if a 3D or claymation style still comes out flat, add words like “stop-motion clay, sculpted 3D, studio light” there, or pick Strong.",
+              "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, the wide button above the Transform looks): drop your picture in the first box and the style picture (a painting, an illustration, a film still) in the Style box, or describe the style in words. <b>How much style</b>: Subtle (mostly colours, light and texture), Balanced, or Strong (as if the style's artist drew it). <b>Keep</b>: Exact layout (the same faces, poses and places) or Freer. Only the style is taken from the style picture, never its people or objects. <b>Made with</b>: ✨ Edit model (MiniMax-H3 gives the closest result; FLUX.2 Klein is quicker) or 🖌 <b>SDXL · InstantStyle</b>: an SDXL model (the one picked at the top, or one on this Mac) redraws your picture while the image-prompt adapter copies the Style picture's look into the style part of the model only, so its subject doesn't leak in; Exact layout adds ControlNet outlines. It needs a Style picture; words in “Or describe the style” become its prompt. The first time it downloads the adapter (about 2.6 GB) and the ControlNet (2.5 GB). The boxes open right under the button. With a style picture and no words, the style picture’s look is described for you first (in Or describe the style): if a 3D or claymation style still comes out flat, add words like “stop-motion clay, sculpted 3D, studio light” there, or pick Strong. <b>👤 Keep the face</b> (Made with) keeps the person's face: SD 1.5 with IP-Adapter FaceID on Macs under 16 GB (download an SD 1.5 model such as epiCRealism first), InstantID with an SDXL model on 16 GB+ Macs; the first time it downloads its face models (about 0.3 GB, or 4.5 GB for InstantID). Non-commercial use only.",
               "<b>🛠 Restore &amp; technical</b> (Image to image → ✨ Edit with words, under the 🎭 Transform looks): drop the picture in the first box and press a tile: 🧽 Repair &amp; colourize, 🧹 Repair keeping black &amp; white, 🎨 Colourize or 🔍 Sharpen an old photo (with 🙂 Faces or the brush, only the parts you select change); 🔩 Exploded view, 📐 Blueprint, 🛠 CAD views or 🛍 Product shot of an object; 🎞 a grey 3D render as a film still; 🗺 an illustrated map as a game view.",
               "<b>🙂 Select faces</b> (Image to image, the painting tools under the picture, or F): the faces are found and outlined in yellow; click one to add it with its hair to the area, ⌥ Option-click to take it away. With 🧹 Repair &amp; colourize or any edit, only the selected faces change.",
               "<b>🎭 Transform a person</b> (✨ Edit with words): pick a look, drop a clear photo of the person in the first box, then optionally a style picture and the items (pictures, words or both). The [BRACKETS] in the prompt are filled in from the boxes when you press Generate. FLUX.2 Klein takes 3 extra pictures; for more, type some items or pick FLUX 3 (9) or MiniMax-H3 (15) as the edit model.",
@@ -8229,6 +8230,45 @@ const protoartApp = createApp({
         s.pts.forEach((q, i) => { ctx.beginPath(); ctx.arc(q.x, q.y, (i ? 2.5 : 5) * k, 0, Math.PI * 2); ctx.fillStyle = i ? "#fff" : "rgba(255,200,80,.95)"; ctx.fill(); });
       }
     },
+    sd15ForStyle() {  // 👤 Keep the face: the SD 1.5 model it uses: the one picked at the top, or one on this Mac
+      const ok = (m) => m && m.family === "sd15" && m.engine !== "mlx" && !/inpaint/i.test(m.id + " " + (m.label || ""));
+      return ok(this.currentModel) ? this.currentModel : this.installedModels.find((m) => ok(m) && this.isInstalled(m)) || null;
+    },
+    faceEngine() {  // 👤 Keep the face: InstantID (SDXL) on 16 GB+ Macs with an SDXL model, else FaceID (SD 1.5)
+      return (this.sys.ram_gb || 8) >= 15.5 && this.sdxlForStyle() ? "instantid" : "faceid";
+    },
+    async styleFace() {
+      const f = this.form, w = f.tf.words || {}, style = (f.tf.pics || {}).style;
+      if (!f.init_image) return (this.error = "Drop your picture (with the person's face) in the first box.");
+      if (!style && !String(w.words || "").trim()) return (this.error = "👤 Keep the face needs a style: drop a Style picture, or describe the style in words.");
+      if (this.faceEngine() === "instantid") return this.styleInstantId();
+      // SD 1.5 + IP-Adapter FaceID Plus v2 (the person's identity from your picture) + IP-Adapter Plus (the Style
+      // picture) + Change it (and the outlines for Exact layout). Light enough for 8 GB.
+      const m = this.sd15ForStyle();
+      if (!m) return (this.error = "👤 Keep the face uses an SD 1.5 model (e.g. epiCRealism, Photon, DreamShaper): download one in Models, or pick ✨ Edit model.");
+      const amt = { subtle: [0.45, 0.5], balanced: [0.6, 0.65], strong: [0.75, 0.8] }[w.amount || "balanced"] || [0.6, 0.65];
+      const d = m.defaults || {};
+      const args = JSON.parse(JSON.stringify(f));
+      for (const k of ["cc", "dn", "hires", "inpaint", "outpaint", "regions", "face_detailer", "pose_image", "loras", "edit_refs", "tf", "mask"]) delete args[k];
+      Object.assign(args, {
+        model: m.id, i2i_mode: "change", init_image: f.init_image, i2i_use_init: true, use_init_size: true, fast: false,
+        strength: amt[0], num_images: 1, sampler: "", vae: "", steps: d.steps || 30, cfg: d.cfg || 6,
+        prompt: [String(w.words || "").trim(), "a portrait, masterpiece, best quality, highly detailed"].filter(Boolean).join(", "),
+        negative_prompt: "blurry, low quality, deformed face, extra fingers, watermark, text, signature",
+        face_id: { image: f.init_image, scale: 0.8 },
+        recipe: "tf_style_transfer", recipe_opts: { "How much style": w.amount || "balanced", Keep: w.keep || "exact", "Made with": "👤 Keep the face (FaceID)" },
+      });
+      if (style) args.ip_adapter = { image: style, kind: "plus", scale: amt[1] };
+      else delete args.ip_adapter;
+      if ((w.keep || "exact") === "exact") {  // the outlines hold the layout and the pose
+        args.control = { type: "lineart", scale: 0.6, start: 0, end: 0.8, already_map: false };
+        args.control_image = f.init_image;
+      } else delete args.control;
+      this.error = "";
+      this.status = `🎨 Style transfer, keeping the face, with ${m.label} (FaceID)…`;
+      const res = await this.runJob("generate", args);
+      if (res) this.models = await call("list_models");
+    },
     sdxlForStyle() {  // 🎨 the SDXL model Style transfer's InstantStyle uses: the one picked at the top, or one on this Mac
       const ok = (m) => m && m.family === "sdxl" && m.engine !== "mlx" && !/inpaint/i.test(m.id + " " + (m.label || ""));
       return ok(this.currentModel) ? this.currentModel : this.installedModels.find((m) => ok(m) && this.isInstalled(m)) || null;
@@ -8258,11 +8298,50 @@ const protoartApp = createApp({
       return true;
     },
     async styleSdxl() {  // 🎨 Style transfer with SDXL: InstantStyle (the IP-Adapter on the style block only) + Change it
-      const f = this.form, w = f.tf.words || {}, style = (f.tf.pics || {}).style;
+      const f = this.form, style = (f.tf.pics || {}).style;
       if (!f.init_image) return (this.error = "Drop your picture in the first box.");
       if (!style) return (this.error = "🖌 SDXL · InstantStyle copies the style from a picture: drop one in the Style picture box (or pick ✨ Edit model to describe a style in words).");
       const m = this.sdxlForStyle();
       if (!m) return (this.error = "🖌 SDXL · InstantStyle needs an SDXL model (e.g. SDXL Base, Juggernaut, an Illustrious or Pony model): download one in Models, or pick ✨ Edit model.");
+      const args = this.styleSdxlArgs(m);
+      this.error = "";
+      this.status = `🎨 Style transfer with ${m.label} (InstantStyle)…`;
+      const res = await this.runJob("generate", args);
+      if (res) this.models = await call("list_models");
+      return res;
+    },
+    async styleInstantId() {
+      // 👤 Keep the face on 16 GB+ Macs: the style first (SDXL · InstantStyle, as above; or straight from your picture
+      // when the style is only in words), then InstantID redraws it lightly with the person's identity.
+      const f = this.form, w = f.tf.words || {}, style = (f.tf.pics || {}).style, m = this.sdxlForStyle();
+      let start = f.init_image;
+      if (style) {
+        this.status = `🎨 1 of 2: the style, with ${m.label} (InstantStyle)…`;
+        const first = await this.runJob("generate", this.styleSdxlArgs(m));
+        if (!first || !first[0] || !first[0].path) return;
+        start = first[0].path;
+      }
+      const d = m.defaults || {}, fast = /lightning|turbo|hyper|dmd|lcm/i.test(m.id + " " + (m.label || ""));
+      const strength = style ? { subtle: 0.4, balanced: 0.5, strong: 0.55 }[w.amount || "balanced"] || 0.5
+                             : { subtle: 0.55, balanced: 0.7, strong: 0.8 }[w.amount || "balanced"] || 0.7;
+      const args = JSON.parse(JSON.stringify(f));
+      for (const k of ["cc", "dn", "hires", "inpaint", "outpaint", "regions", "face_detailer", "pose_image", "loras", "edit_refs", "tf", "mask", "ip_adapter", "control"]) delete args[k];
+      Object.assign(args, {
+        model: m.id, i2i_mode: "change", init_image: start, i2i_use_init: true, use_init_size: true, fast: false,
+        strength, num_images: 1, sampler: "", vae: "",
+        steps: fast ? Math.max(6, d.steps || 8) : d.steps || 30, cfg: fast ? d.cfg || 2 : Math.min(d.cfg || 5, 5),
+        prompt: [String(w.words || "").trim(), "a portrait, masterpiece, best quality, highly detailed"].filter(Boolean).join(", "),
+        negative_prompt: "blurry, low quality, deformed face, watermark, text, signature",
+        instant_id: { image: f.init_image, scale: 0.8, cn_scale: 0.8 },
+        recipe: "tf_style_transfer", recipe_opts: { "How much style": w.amount || "balanced", Keep: w.keep || "exact", "Made with": "👤 Keep the face (InstantID)" },
+      });
+      this.error = "";
+      this.status = style ? "👤 2 of 2: bringing the face back (InstantID)…" : `👤 Style transfer, keeping the face, with ${m.label} (InstantID)…`;
+      const res = await this.runJob("generate", args);
+      if (res) this.models = await call("list_models");
+    },
+    styleSdxlArgs(m) {
+      const f = this.form, w = f.tf.words || {}, style = (f.tf.pics || {}).style;
       const amt = { subtle: [0.45, 0.65], balanced: [0.6, 0.85], strong: [0.75, 1.0] }[w.amount || "balanced"] || [0.6, 0.85];
       const d = m.defaults || {}, fast = /lightning|turbo|hyper|dmd|lcm/i.test(m.id + " " + (m.label || ""));
       const args = JSON.parse(JSON.stringify(f));
@@ -8280,10 +8359,7 @@ const protoartApp = createApp({
         args.control = { type: "union:canny", scale: 0.45, start: 0, end: 0.7, already_map: false };
         args.control_image = f.init_image;
       } else delete args.control;
-      this.error = "";
-      this.status = `🎨 Style transfer with ${m.label} (InstantStyle)…`;
-      const res = await this.runJob("generate", args);
-      if (res) this.models = await call("list_models");
+      return args;
     },
     async selFindFaces() {  // 🙂 Faces: find them once per picture (the face swap's finder)
       const src = this.maskTarget();
@@ -11766,6 +11842,10 @@ const protoartApp = createApp({
       if (f.i2i_mode === "edit") {  // ✨ FLUX.2 Klein, whatever model Create has
         if (f.edit_recipe === "tf_pattern") return this.patternRun();  // 🔁 its own card and wording
         if (f.edit_recipe === "tf_style_transfer" && (f.tf.words || {}).engine === "sdxl") return this.styleSdxl();  // 🎨 InstantStyle
+        if (f.edit_recipe === "tf_style_transfer" && (f.tf.words || {}).engine === "face") {  // 👤 the person's face kept
+          await this.styleWords();
+          return this.styleFace();
+        }
         if (f.edit_recipe === "tf_style_transfer" && !(await this.styleWords())) return;  // 🎨 the style picture, in words
         if (!(f.prompt || "").trim() && !(this.editModelId() === "flux3_klein_mlx_q4" && this.mvReady().length))
           return (this.error = "Describe the change in the prompt, e.g. “make the jacket red” or “turn it into a watercolour”.");

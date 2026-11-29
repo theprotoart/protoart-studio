@@ -3588,6 +3588,14 @@
             <button class="style-xfer-btn" :class="{on: form.edit_recipe === 'tf_style_transfer'}" @click="pickEditRecipe('tf_style_transfer')">
               <span class="sx-icon">🎨</span><span><b>Style transfer</b><br><span class="hint">your picture redrawn in the style of another picture: a painting, an illustration, a film still</span></span>
             </button>
+            <div v-if="form.edit_recipe === 'tf_style_transfer' && (form.tf.words || {}).engine === 'face'" class="hint sx-note">
+              👤 <b>Keep the face</b>: the person's face from your picture is kept (its identity, read from the face) while the
+              picture is redrawn in the style,
+              <template v-if="faceEngine() === 'instantid'">with InstantID and {{ sdxlForStyle().label }} (SDXL, for 16 GB+ Macs): first the style (SDXL · InstantStyle), then the face is brought back. The first time it downloads InstantID (about 4.5 GB).</template>
+              <template v-else>with {{ sd15ForStyle() ? sd15ForStyle().label : 'an SD 1.5 model (none on this Mac yet: download one in Models)' }} (SD 1.5 and IP-Adapter FaceID, light enough for 8 GB Macs). The first time it downloads the face models (about 0.3 GB, plus the image-prompt adapter, about 2.6 GB, if you haven't used Instant look).</template>
+              Best for one person, face clearly visible.
+              <b>Licence:</b> the face models are for non-commercial use only, and only use faces you have permission to use.
+            </div>
             <div v-if="form.edit_recipe === 'tf_style_transfer' && (form.tf.words || {}).engine === 'sdxl'" class="hint sx-note">
               🖌 <b>SDXL · InstantStyle</b>: copies only the style of the Style picture (its brushwork, palette and finish) with
               {{ sdxlForStyle() ? sdxlForStyle().label : 'an SDXL model (none on this Mac yet: download one in Models)' }}.

@@ -3197,6 +3197,50 @@ class Engine:
             if not is_sd:
                 raise UserError("Image prompts (IP-Adapter) work with SD 1.5 and SDXL models.")
             ip_image = open_image(ip["image"], "image prompt picture")
+        # 👤 Keep the face (Style transfer, SD 1.5): IP-Adapter FaceID Plus v2 with the person's identity
+        fid = args.get("face_id") if isinstance(args.get("face_id"), dict) and args["face_id"].get("image") else None
+        face_pack = None
+        if fid:
+            if family != "sd15" or not is_sd:
+                raise UserError("👤 Keep the face works with SD 1.5 models here: pick one (or ✨ Edit model).")
+            det = None  # (the face detailer would redraw the face without the identity)
+            import detailer
+            import face_id as _fid
+            if self.face_finder is None:
+                self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+            try:
+                emb, face_crop, _box = _fid.identity(self.face_finder.net, open_image(fid["image"], "face picture"),
+                                                     emit=self.emit)
+            except ValueError as e:
+                raise UserError(str(e))
+            face_pack = {"emb": emb, "crop": face_crop, "scale": max(0.0, min(1.5, float(fid.get("scale", 0.8))))}
+        # 👤 Keep the face on 16 GB+ Macs (SDXL): InstantID redraws the picture lightly with the person's identity
+        iid = args.get("instant_id") if isinstance(args.get("instant_id"), dict) and args["instant_id"].get("image") else None
+        iid_pack = None
+        if iid:
+            if family != "sdxl" or not is_sd:
+                raise UserError("InstantID works with SDXL models: pick one (or ✨ Edit model).")
+            if ip or fid:
+                raise UserError("InstantID can't be combined with an image prompt here.")
+            det = None
+            import detailer
+            import instant_id as _iid
+            if self.face_finder is None:
+                self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+            person = open_image(iid["image"], "face picture")
+            try:
+                emb, kps = _iid.face_info(self.face_finder.net, person, emit=self.emit)
+            except ValueError as e:
+                raise UserError(str(e))
+            import numpy as _np
+            kps = kps * _np.array([width / person.width, height / person.height], _np.float32)  # into the new picture
+            iid_pack = {"emb": emb, "kps": _iid.draw_kps((width, height), kps),
+                        "scale": max(0.0, min(1.5, float(iid.get("scale", 0.8)))),
+                        "cn_scale": max(0.0, min(1.5, float(iid.get("cn_scale", 0.8)))), "holder": {}}
+            control = None  # (IdentityNet is the ControlNet)
+            cnet_union, cnet_mode = False, None
 
         # per-image prompts: wildcards ({a|b}, __file__) pick from each image's seed
         seeds = [(seed + i) % 2**32 for i in range(n)]
@@ -3257,7 +3301,8 @@ class Engine:
         extra = [(FAST_ADAPTER, self._fast_lora_file(family), 1.0, "Fast mode (LCM)")] if fast else None
         self.apply_loras(args.get("loras") or [], extra=extra)
         if is_sd:
-            self._set_ip_adapter(ip.get("kind", "style") if ip else None)
+            self._set_ip_adapter(ip.get("kind", "style") if ip else None, face=face_pack is not None,
+                                 instantid=iid_pack is not None)
         for i in range(n):
             prompts[i], negatives[i] = self.apply_embeddings(prompts[i], negatives[i])
         sampler_req = "lcm" if fast else args.get("sampler")
@@ -3265,7 +3310,13 @@ class Engine:
 
         pipe = self.pipe
         control_map = None
-        if control:
+        if iid_pack is not None:  # 👤 InstantID: IdentityNet on the face points
+            pipe = self._instantid_pipe(init_image is not None, iid_pack["holder"])
+            control_map = iid_pack["kps"]
+            control = {"type": "instantid", "scale": iid_pack["cn_scale"], "start": 0.0, "end": 1.0}
+            if init_image is not None:
+                init_image = init_image.resize((width, height))
+        elif control:
             pipe, control_map = self._controlnet_pipe(control, control_src, init_image is not None, width, height)
             if init_image is not None:
                 init_image = init_image.resize((width, height))
@@ -3280,7 +3331,17 @@ class Engine:
             pipe.scheduler = scheduler
         self._tune_for_size(pipe, width, height)
         self._warn_if_short_of_memory(family)
-        if ip:
+        if iid_pack is not None:
+            try:
+                self.pipe.set_ip_adapter_scale(iid_pack["scale"])
+            except Exception as e:
+                print("[engine] couldn't set the InstantID strength:", e, flush=True)
+        elif face_pack is not None:  # 👤 the style picture's adapter first (if any), then FaceID
+            try:
+                self.pipe.set_ip_adapter_scale(([float(ip.get("scale", 0.6))] if ip else []) + [face_pack["scale"]])
+            except Exception as e:
+                print("[engine] couldn't set the FaceID strength:", e, flush=True)
+        elif ip:
             try:
                 self.pipe.set_ip_adapter_scale(ip_scale(family, float(ip.get("scale", 0.6)), ip.get("take")))
             except Exception as e:
@@ -3417,7 +3478,11 @@ class Engine:
                 ch = int(pipe.unet.config.in_channels)
                 call["latents"] = variation_noise(img_seed, (var_seed + i) % 2**32, var_strength,
                                                   (1, ch, height // 8, width // 8), pipe.unet.dtype).to(self.device())
-            if ip_image is not None:
+            if iid_pack is not None:  # 👤 InstantID: the identity to the face adapter, its 16 tokens to IdentityNet
+                call.update(self._instantid_embeds(pipe, iid_pack, cfg > 1))
+            elif face_pack is not None:  # 👤 FaceID: its identity and face picture (+ the style picture) as embeddings
+                call.update(self._face_id_embeds(pipe, face_pack, ip_image, cfg > 1))
+            elif ip_image is not None:
                 call["ip_adapter_image"] = ip_image
             if control_map is not None:
                 call.update(controlnet_conditioning_scale=float(control.get("scale", 1.0)),
@@ -3568,12 +3633,20 @@ class Engine:
                 settings["inpaint"] = ({"outpaint": {k: outpaint.get(k, 0) for k in ("left", "right", "top", "bottom")}}
                                        if outpaint else {"only_masked": bool(args.get("only_masked")),
                                                          "mask_blur": args.get("mask_blur", 4)})
-            if control:
+            if control and iid_pack is None:
                 settings["control"] = {k: control.get(k) for k in ("type", "scale", "start", "end", "already_map")}
                 settings["control_image"] = str(args.get("control_image") or args.get("init_image"))
             if ip:
                 settings["ip_adapter"] = {"image": str(ip["image"]), "scale": float(ip.get("scale", 0.6)),
                                           "kind": ip.get("kind", "style"), "take": ip.get("take") or "all"}
+            if iid_pack is not None:
+                import instant_id as _iid
+                settings["instant_id"] = {"image": str(iid["image"]), "scale": iid_pack["scale"], "cn_scale": iid_pack["cn_scale"]}
+                settings["licence"] = _iid.LICENCE
+            if face_pack is not None:
+                import face_id as _fid
+                settings["face_id"] = {"image": str(fid["image"]), "scale": face_pack["scale"]}
+                settings["licence"] = _fid.LICENCE
             if is_sd and args.get("freeu"):
                 settings["freeu"] = True
             if is_sd and float(args.get("cfg_rescale") or 0) > 0:
@@ -3676,9 +3749,10 @@ class Engine:
     }
     IP_REPO = "h94/IP-Adapter"
 
-    def _set_ip_adapter(self, kind):
-        """Load / switch / remove the image prompt adapter on the loaded SD 1.5 / SDXL model."""
-        key = (self.loaded_key, kind) if kind else None
+    def _set_ip_adapter(self, kind, face=False, instantid=False):
+        """Load / switch / remove the image prompt adapter on the loaded SD 1.5 / SDXL model. face: 👤 FaceID Plus v2
+        too (SD 1.5), after the style picture's adapter. instantid: 👤 InstantID's face adapter instead (SDXL)."""
+        key = (self.loaded_key, kind, bool(face), bool(instantid)) if (kind or face or instantid) else None
         if key == self.ip_key:
             return
         if self.ip_key is not None:
@@ -3693,8 +3767,25 @@ class Engine:
         self.inp_pipe = None
         self.cn_pipes = {}
         self._tuning = None
-        if not kind:
+        if not kind and not face and not instantid:
             self.release_memory()
+            return
+        if instantid:
+            import instant_id as _iid
+            try:
+                from diffusers.models.attention_processor import AttnProcessor2_0
+                self.pipe.unet.set_attn_processor(AttnProcessor2_0())
+            except Exception as e:  # noqa: BLE001
+                print("[engine] couldn't reset attention before InstantID:", e, flush=True)
+            self.emit({"type": "status", "msg": "Loading InstantID's face adapter"
+                                               + ("" if _iid.is_cached() else f" (first time, with IdentityNet ~{_iid.DOWNLOAD_GB:.1f} GB)") + "…"})
+            with _quantized_unet_ok(self.pipe.unet):
+                self.pipe.load_ip_adapter(_iid.REPO, subfolder=None, weight_name=_iid.ADAPTER, image_encoder_folder=None)
+            self.ip_key = key
+            return
+        if face:
+            self._load_face_id(kind)
+            self.ip_key = key
             return
         sd15_w, sdxl_w = self.IP_FILES.get(kind, self.IP_FILES["style"])
         # Attention slicing from an earlier picture must go first: the adapter is built on top of the
@@ -3714,6 +3805,76 @@ class Engine:
             else:
                 self.pipe.load_ip_adapter(self.IP_REPO, subfolder="models", weight_name=sd15_w)
         self.ip_key = key
+
+    def _load_face_id(self, kind):
+        """👤 IP-Adapter FaceID Plus v2 (SD 1.5), after the style picture's adapter when there is one. The CLIP image
+        encoder (the one the image prompt already uses) is set up here, since the FaceID repo has none."""
+        import face_id as _fid
+        t = self.torch()
+        try:
+            from diffusers.models.attention_processor import AttnProcessor2_0
+            self.pipe.unet.set_attn_processor(AttnProcessor2_0())
+        except Exception as e:  # noqa: BLE001
+            print("[engine] couldn't reset attention before FaceID:", e, flush=True)
+        enc_cached = _hf_file_cached(self.IP_REPO, "models/image_encoder/model.safetensors")
+        self.emit({"type": "status", "msg": "Loading 👤 Keep the face (FaceID)"
+                                           + ("" if enc_cached and _fid.is_cached() else " (first time up to ~2.8 GB)") + "…"})
+        if getattr(self.pipe, "image_encoder", None) is None:
+            from transformers import CLIPImageProcessor, CLIPVisionModelWithProjection
+            enc = CLIPVisionModelWithProjection.from_pretrained(self.IP_REPO, subfolder="models/image_encoder",
+                                                                torch_dtype=self.pipe.unet.dtype).to(self.device())
+            self.pipe.register_modules(image_encoder=enc, feature_extractor=CLIPImageProcessor())
+        repos, subs, names = [], [], []
+        if kind:
+            repos.append(self.IP_REPO); subs.append("models"); names.append(self.IP_FILES.get(kind, self.IP_FILES["style"])[0])
+        repos.append(_fid.REPO); subs.append(None); names.append(_fid.WEIGHT)
+        with _quantized_unet_ok(self.pipe.unet):
+            self.pipe.load_ip_adapter(repos, subfolder=subs, weight_name=names, image_encoder_folder=None)
+        del t
+
+    def _instantid_pipe(self, img2img, holder):
+        """👤 InstantID: SDXL with IdentityNet (kept with the ControlNets; its forward fed the face tokens)."""
+        import diffusers
+        import instant_id as _iid
+        if "instantid" not in self.controlnets:
+            if 0 < total_ram_gb() < 16:
+                self.controlnets = {}
+                self.cn_pipes = {}
+                self.release_memory()
+            self.controlnets["instantid"] = _iid.load_identitynet(self.pipe.unet.dtype, self.device())
+            self.release_memory()
+        cn = self.controlnets["instantid"]
+        _iid.feed_face_tokens(cn, holder)
+        key = ("instantid", img2img)
+        if key not in self.cn_pipes:
+            cls = diffusers.StableDiffusionXLControlNetImg2ImgPipeline if img2img else diffusers.StableDiffusionXLControlNetPipeline
+            self.cn_pipes[key] = cls.from_pipe(self.pipe, controlnet=cn, **_keep_dtype(self.pipe))
+        return self.cn_pipes[key]
+
+    def _instantid_embeds(self, pipe, pack, cfg_on):
+        import instant_id as _iid
+        t = self.torch()
+        dev, dt = self.device(), pipe.unet.dtype
+        ids = _iid.id_embeds(t, pack["emb"], cfg_on, dev, dt)  # (2, 1, 1, 512)
+        with t.no_grad():
+            layer = pipe.unet.encoder_hid_proj.image_projection_layers[0]
+            tokens = layer(ids.reshape((ids.shape[0],) + ids.shape[2:]))  # (2, 16, 2048): what IdentityNet looks at
+        pack["holder"]["tokens"] = tokens  # (the same dict IdentityNet's wrapped forward reads)
+        return {"ip_adapter_image_embeds": [ids]}
+
+    def _face_id_embeds(self, pipe, pack, style_image, cfg_on):
+        """The FaceID call: the face picture's CLIP features go on FaceID's projection layer (Plus v2 'shortcut'), the
+        identity and (with a style picture) its features go in as ip_adapter_image_embeds, style first."""
+        import face_id as _fid
+        t = self.torch()
+        dev, dt = self.device(), pipe.unet.dtype
+        pics = ([style_image] if style_image is not None else []) + [pack["crop"]]
+        embs = pipe.prepare_ip_adapter_image_embeds(ip_adapter_image=pics, ip_adapter_image_embeds=None, device=dev,
+                                                     num_images_per_prompt=1, do_classifier_free_guidance=cfg_on)
+        layer = pipe.unet.encoder_hid_proj.image_projection_layers[len(pics) - 1]
+        layer.clip_embeds = embs[-1].to(dtype=dt)
+        layer.shortcut = True  # Plus v2
+        return {"ip_adapter_image_embeds": embs[:-1] + [_fid.id_embeds(t, pack["emb"], cfg_on, dev, dt)]}
 
     # ------------------------------------------------------------ Hi-res fix
     def _hires_fix(self, image, opts, text_kw, ip_image, img_seed, scheduler, steps, cfg, on_step):
