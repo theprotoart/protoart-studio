@@ -3603,7 +3603,7 @@
               Words in “Or describe the style” become the prompt.
             </div>
             <div v-if="form.edit_recipe === 'tf_style_transfer' && ['sdxl', 'face'].includes((form.tf.words || {}).engine)" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
-          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" :key="s[0]" :class="{on: (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true">{{ s[1] }}</button>
+          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" class="size-pie-btn" :title="s[1] + ': the lit part is how much of the size you get'" :key="s[0]" :class="{on: (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true"><span class="size-pie" :style="{'--p': s[0] * 100 + '%'}"></span>{{ s[1] }}</button>
         </div></div>
             <div id="sx-card-here"></div>
           </div>
@@ -4557,7 +4557,7 @@
         </template>
         <label v-if="form.i2i_mode !== 'edit' && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>
         <div v-if="form.i2i_mode !== 'edit' && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
-          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" :key="s[0]" :class="{on: form.use_init_size && (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true">{{ s[1] }}</button>
+          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" class="size-pie-btn" :title="s[1] + ': the lit part is how much of the size you get'" :key="s[0]" :class="{on: form.use_init_size && (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true"><span class="size-pie" :style="{'--p': s[0] * 100 + '%'}"></span>{{ s[1] }}</button>
         </div></div>
       </div>
 
