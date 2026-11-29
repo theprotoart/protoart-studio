@@ -179,7 +179,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -251,6 +251,10 @@ def job_label(cmd, a):
         return "Download from Civitai · " + str(a.get("name") or a.get("url") or "")
     if cmd == "link_install":
         return "Install from a workflow · " + str(a.get("name") or a.get("url") or "")
+    if cmd == "addon_install":
+        return "Install the add-on · " + str(a.get("name") or a.get("repo") or "")
+    if cmd == "addon_run":
+        return "🧩 " + str(a.get("name") or a.get("id") or "Add-on")
     if cmd == "model_keep":
         return ("Keep on this Mac · " if a.get("keep", True) else "Remove the copy on this Mac · ") + str(a.get("label") or a.get("id"))
     if cmd == "model_keep_local":
@@ -1020,8 +1024,23 @@ def handle_quick(cmd, a):
         if net.strict:
             raise ValueError("Strict offline mode is on (Settings → Privacy), so links can't be checked.")
         net.ensure_downloads_work()
-        return link_import.check(str(a.get("url") or "").strip(), str(paths.HOME / "tmp" / "links"), _have_file,
-                                 settings_import.read)
+        r = link_import.check(str(a.get("url") or "").strip(), str(paths.HOME / "tmp" / "links"), _have_file,
+                              settings_import.read)
+        if r.get("kind") == "addon":  # 🧩 a Protoart add-on: its summary, at the exact commit Install will use
+            import addons
+            try:
+                r = addons.inspect(r["owner"], r["repo"], link_import.curl_json)
+            except (ValueError, KeyError) as e:
+                raise ValueError(f"That's a Protoart add-on, but {e}.")
+        return r
+    if cmd == "addon_list":  # Tools → 🧩 Add-ons
+        import addons
+        return {"addons": [{"id": k, "manifest": v["manifest"], "sha": v.get("sha"), "from": v.get("from"),
+                            "installed_at": v.get("installed_at")} for k, v in addons.installed().items()]}
+    if cmd == "addon_remove":
+        import addons
+        addons.remove(str(a.get("id") or ""))
+        return {"removed": a.get("id")}
     if cmd == "civitai_inspect":  # Settings → Models → From Civitai → Check
         if net.strict:
             raise ValueError("Strict offline mode is on (Settings → Privacy), so Civitai can't be checked.")
@@ -2013,6 +2032,100 @@ def link_install_job(a, eng):
     return {"path": final, "store": store}
 
 
+def addon_install_job(a, eng):
+    """🧩 Install a Protoart add-on at the exact commit its summary showed (📥 Add from link → Install)."""
+    import addons
+    from engine import UserError
+    owner, repo, sha = (str(a.get(k) or "") for k in ("owner", "repo", "sha"))
+    if not (re.fullmatch(r"[\w.\-]{1,100}", owner) and re.fullmatch(r"[\w.\-]{1,100}", repo)
+            and re.fullmatch(r"[0-9a-f]{40}", sha)):
+        raise UserError("Check the link again, then press Install.")
+    if net.strict:
+        raise UserError("Strict offline mode is on (Settings → Privacy): turn it off to install.")
+    was = net.is_online()
+    net.set_online(True)
+    try:
+        rec = addons.install(owner, repo, sha, emit=eng.emit, curl=net.CURL)
+    except (ValueError, RuntimeError, ConnectionError) as e:
+        raise UserError(str(e))
+    finally:
+        net.set_online(was)
+    eng.emit({"type": "status", "msg": f"{rec['manifest']['name']} is installed: it's in Tools → 🧩 Add-ons"})
+    return {"id": rec["id"], "manifest": rec["manifest"], "sha": rec["sha"]}
+
+
+def addon_run_job(a, eng):
+    """🧩 Run an installed add-on (Tools → 🧩 Add-ons): its pictures go in, what it makes goes to the Library."""
+    import addons
+    import thumbs
+    from engine import UserError
+    aid = str(a.get("id") or "")
+    rec = addons.installed().get(aid)
+    if not rec:
+        raise UserError("That add-on isn't installed any more.")
+    m = rec["manifest"]
+    out_dir = paths.HOME / "tmp" / "addons" / f"{aid}-{int(time.time() * 1000)}"
+    (out_dir / "in").mkdir(parents=True, exist_ok=True)
+    given = a.get("inputs") or {}
+    inputs, parent = {}, None
+    for i in m["inputs"]:
+        v = given.get(i["id"], i.get("default"))
+        if i["type"] == "image":
+            if not v:
+                raise UserError(f"Pick a picture for {i.get('label') or i['id']}.")
+            src, image = eng._source_picture(v if isinstance(v, dict) else {"path": str(v)})
+            parent = parent or src.get("id")
+            path = out_dir / "in" / f"{i['id']}.png"
+            image.save(path)
+            v = str(path)
+        elif i["type"] == "number":
+            try:
+                v = float(v if v is not None else 0)
+            except (TypeError, ValueError):
+                v = 0.0
+            lo, hi = i.get("min"), i.get("max")
+            v = max(float(lo), v) if lo is not None else v
+            v = min(float(hi), v) if hi is not None else v
+            v = int(v) if float(v).is_integer() and float(i.get("step") or 1).is_integer() else v
+        elif i["type"] == "choice":
+            opts = [str(o) for o in i.get("options") or []]
+            v = str(v) if str(v) in opts else (opts[0] if opts else "")
+        elif i["type"] == "toggle":
+            v = bool(v)
+        else:
+            v = str(v or "")[:2000]
+        inputs[i["id"]] = v
+    started = time.time()
+    eng.emit({"type": "status", "msg": f"Running {m['name']}…"})
+    try:
+        r = addons.run(aid, inputs, str(out_dir), emit=eng.emit, cancel_event=eng.cancel_event)
+    except InterruptedError:
+        raise
+    except (ValueError, RuntimeError) as e:
+        raise UserError(str(e))
+    from PIL import Image
+    records = []
+    shown = {k: v for k, v in inputs.items() if not str(v).startswith(str(out_dir))}
+    for p in r["images"][:20]:
+        try:
+            img = Image.open(p)
+            img.load()
+        except Exception:  # noqa: BLE001
+            continue
+        settings = {"addon": {"id": aid, "name": m["name"], "version": m["version"], "sha": rec.get("sha"),
+                              "inputs": shown}, "width": img.width, "height": img.height,
+                    "seconds": round(time.time() - started, 1)}
+        path = eng._save(img, settings, suffix=aid)
+        record = eng.library.add_image(path, settings, parent_id=parent, kind="addon")
+        record["thumb"] = str(thumbs.make(record["id"], path, img) or "") or None
+        eng.emit({"type": "image", "record": record})
+        records.append(record)
+    shutil.rmtree(out_dir, ignore_errors=True)
+    if not records and not r["text"]:
+        raise UserError(f"{m['name']} finished but made nothing.")
+    return {"records": records, "text": r["text"], "sandboxed": r["sandboxed"]}
+
+
 def civitai_destinations(info):
     """Where a Civitai download can go, best first: LoRAs into a folder set to their type (yours before
     Protoart's own), checkpoints into your checkpoints folder or a watched models folder."""
@@ -2602,6 +2715,10 @@ def run_job(kind, a):
         return civitai_job(a, eng)
     if kind == "link_install":
         return link_install_job(a, eng)
+    if kind == "addon_install":
+        return addon_install_job(a, eng)
+    if kind == "addon_run":
+        return addon_run_job(a, eng)
     if kind == "model_keep_local":
         return keep_local_job(a, eng)
     if kind == "model_keep":

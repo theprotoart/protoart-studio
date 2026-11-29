@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["link_install", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -887,6 +887,12 @@ const EDIT_RECIPES = [
     tip: "Clears clutter, wires, signs and passers-by from the background; the main subject stays as it is.",
     slots: [],
     prompt: "Remove the clutter, stray objects, wires, signs and passers-by from the background and fill those areas in naturally. Keep the main subject, the light and the framing exactly the same.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_expand_bg", label: "↔ Expand the background", group: "transform", sec: "fix", by: "", files: null, p1: "the photo",
+    nostyle: true, head: "Picture 1 is the photo.",
+    tip: "Zooms out: more of the place around the subject, filled in to match, with the subject kept the same (just smaller in the frame). Say what's around it if you like. To add an exact number of pixels to one side instead, use the ↔ Expand mode.",
+    slots: [{ id: "around", kind: "item", noun: "place", label: "What's around it (optional: a picture, words or both)", ph: "[AROUND]", dflt: "more of the same setting" }],
+    prompt: "Zoom out from this picture to show much more of the scene around the main subject: extend the background naturally on every side with [AROUND], matching the light, colours, perspective, style and grain, with no borders, frames or seams. Keep the main subject exactly the same (face, pose, clothes and colours), just smaller in the frame.",
     licence: "no LoRA: the edit model alone" },
   { id: "tf_game_cover", label: "🎮 Game cover collage", group: "transform", sec: "fix", by: "", files: null, p1: "the first picture",
     nostyle: true, head: "Picture 1 is the first picture for the collage.",
@@ -1924,6 +1930,8 @@ const protoartApp = createApp({
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
               "<b>Smaller, quicker Image to image</b>: pick <b>Size: Full · ¾ · ½</b> (little pies: the lit slice is how much of the size you get) (Change it, ControlNet, Inpaint, and Style transfer with SDXL · InstantStyle or 👤 Keep the face): the picture keeps its shape at a smaller size (½ is about 4× quicker).",
+              "<b>🧩 Add-ons</b>: small tools other people make. Paste the link of an add-on's GitHub page in <b>Models → 📥 Add from link</b>, press Check, read who made it and what it needs, then press <b>Install</b>: it appears as a card in <b>Tools</b> with its own settings and a Run button, and what it makes goes to the Library. Each add-on gets its own space: it can't change your files or the app, has no internet unless it says it needs it, and Remove deletes it. Want to make one? See docs/ADDONS.md (there's an example: Pixel art).",
+              "<b>↔ Expand the background</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): zooms out to show more of the place around your subject, filled in to match. Say what's around it if you like (words or a picture).",
               "<b>📥 Add from link</b> (Models, at the top): paste any link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside, on GitHub, Hugging Face, Civitai or anywhere) is read, never run: <b>Use its settings in Create</b> puts in its prompt, model (or one of the same kind), LoRAs, size, steps, sampler, guidance and seed; its models and LoRAs are listed as ✓ on this Mac, ⬇ Install (when the workflow says where to get them, from Hugging Face or Civitai) or ✗ with why; ComfyUI-only custom nodes are named. Workflows the app already has built in (like the BFS head swap) offer <b>Open it</b>. A GitHub repository full of workflows lists them to pick from; Civitai and Hugging Face links open in their own panels.",
               "<b>⚡ Fast mode on the fast engine</b>: Fast mode (6 steps with the LCM LoRA) now runs on the Apple GPU too, for SDXL, Pony and SD 1.5: about an SDXL picture a minute on an 8 GB Mac.",
               "<b>More shapes for SDXL</b>: 21:9 (1536 × 640) and 9:21 (640 × 1536), the cinema and tall-phone shapes Civitai offers, at Medium and Large.",
@@ -2662,7 +2670,11 @@ const protoartApp = createApp({
               "If the result still has a seam, try another seed: each one fills the space differently." ] },
             { h: "The Image to image layout", items: [
               "From the top: <b>1 · Picture</b> (your picture and the mode: Edit with words, Change it, Inpaint, Expand, Remove), then <b>Sampler, steps &amp; guidance</b> and <b>LoRAs</b> (both fold up; hidden when FLUX.2 Klein does the work), <b>2 · ControlNet</b> and <b>3 · Prompt</b>. The preview and results are on the right." ] },
+            { h: "🧩 Add-ons", items: [
+              "An add-on is a small tool someone made for Protoart Studio. To add one: <b>Models → 📥 Add from link</b>, paste its GitHub link, press <b>Check</b>. You'll see what it does, who made it, its licence and whether it uses the internet. Install only add-ons from people you trust.",
+              "Press <b>Install</b> (it downloads the version you saw and whatever it needs, in its own space). It then has a card in <b>Tools</b>: open a picture, set its options, press <b>🧩 Run</b>. Results go to the Library. <b>Remove</b> on the card deletes it; Check its link again to see if there's an update." ] },
             { h: "↔ Expand (outpaint)", items: [
+              "Just want more room around the subject? The <b>↔ Expand the background</b> tile (✨ Edit with words → 🛠 Edit, restore &amp; technical) zooms out with the edit model in one step: the picture stays the same size, with more of the place around the subject.",
               "Choose <b>Expand</b> and how many pixels to add on each side (or use <i>make it wider / taller</i>). The new area is filled in to match.",
               "<b>Fill the new area with ✨ FLUX.2 + outpaint LoRA</b> (the default): works on any picture, whatever model made it (SD 1.5, SDXL, FLUX, a photo). It uses FLUX.2 Klein (the Edit with words model) with <b>fal's outpaint LoRA</b> (Apache-2.0, free to use, 76 MB, downloaded once). The picture goes in with a green border where the new area will be, and the model fills it in. The prompt is optional: add what should appear around the picture. Your picture itself is kept exactly as it was.",
               "Choosing ✨ FLUX.2 + outpaint LoRA puts <b>FLUX.2 Klein</b> in the model menu at the top for you (picking another model there switches Expand to that model). Its <b>✨ enhance now</b> link (under the prompt) turns a quick note like “more of the street” into a clear description of what should fill the new space. The result appears in Image to image, next to your picture, and in the Library.",
@@ -3435,6 +3447,7 @@ const protoartApp = createApp({
       shop: { family: "all", search: "", fav: false }, // Models tab
       mpanels: { link: true, own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
       link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add from link
+      addons: { list: [], values: {}, text: {}, running: null, installing: false },  // 🧩 Tools → Add-ons
       loraTags: loadJSON("protoart.loraTags", {}),
       loraWeights: loadJSON("protoart.loraWeights", {}),  // ★ default weight per LoRA: { "name": 0.6 }
       modelDefaults: loadJSON("protoart.modelDefaults", {}),  // your own starting sampler / steps / guidance per model  // your own tags on LoRAs: { "LoRA name": ["pencil", "ink"] }
@@ -4923,6 +4936,7 @@ const protoartApp = createApp({
     }
     window.bee.onMenu && window.bee.onMenu((what) => this.menuAction(what));  // Help menu in the Mac menu bar
     if (this.splatOn) this.splStatus();  // 🧊 Make 3D: is this Mac big enough, is it set up
+    this.addonRefresh();  // 🧩 installed add-ons (Tools shows their cards)
     setupPanelFolds();  // every panel with a title folds (click the title)
     installTypeIn();  // double-click a slider's number (Tools' modules) to type an exact value
     // while you paint, drag or draw on a picture, the holiday looks' animations hold still (every frame for the brush)
@@ -5555,13 +5569,58 @@ const protoartApp = createApp({
           this.link.res = { note: "That's a Hugging Face model: it's opened in Add from Hugging Face below." };
           this.$nextTick(() => document.getElementById("mp-hub")?.scrollIntoView({ behavior: "smooth" }));
           await this.hubInspect();
-        } else if (r.kind === "addon") {
-          this.link.res = r;
-          if (this.addonInspect) await this.addonInspect(r);
-          else this.link.res = { ...r, note: `${r.owner}/${r.repo} is a Protoart add-on.` };
-        } else this.link.res = r;
+        } else this.link.res = r;  // (a 🧩 add-on comes with its summary: the card shows it with Install)
       } catch (e) { this.link.error = e.message; }
       this.link.busy = false;
+    },
+    // 🧩 Add-ons: installed from a GitHub link (📥 Add from link), run from Tools
+    async addonInstall() {
+      const r = this.link.res;
+      if (!r || r.kind !== "addon" || this.addons.installing) return;
+      this.addons.installing = true;
+      this.link.error = "";
+      try {
+        await this.runJob("addon_install", { owner: r.owner, repo: r.repo, sha: r.sha, name: r.manifest.name });
+        await this.addonRefresh();
+        this.link.res = { ...r, installed: r.sha, update: false };
+        this.status = `${r.manifest.name} is installed: it's in Tools → 🧩 Add-ons`;
+      } catch (e) { if (!e.cancelled) this.link.error = e.message; }
+      this.addons.installing = false;
+    },
+    async addonRefresh() {
+      try {
+        this.addons.list = (await call("addon_list")).addons;
+        for (const a of this.addons.list) {  // each control starts at its default (kept while the app is open)
+          const v = this.addons.values[a.id] || {};
+          for (const i of a.manifest.inputs) if (!(i.id in v) && i.type !== "image") v[i.id] = i.default ?? (i.type === "toggle" ? false : i.type === "number" ? (i.min ?? 0) : i.type === "choice" ? (i.options || [])[0] : "");
+          this.addons.values[a.id] = v;
+        }
+      } catch (e) { this.addons.list = []; }
+    },
+    async addonRun(a) {
+      if (this.addons.running) return;
+      const needsPic = a.manifest.inputs.some((i) => i.type === "image");
+      if (needsPic && !this.tool.source) { this.status = "Open a picture in Tools first"; return; }
+      const inputs = { ...(this.addons.values[a.id] || {}) };
+      for (const i of a.manifest.inputs) if (i.type === "image") inputs[i.id] = this.toolArgs();
+      this.addons.running = a.id;
+      this.addons.text = { ...this.addons.text, [a.id]: "" };
+      this.tool.working = { label: a.manifest.name, started: Date.now() };
+      this.tool.latest = null;
+      try {
+        const r = await this.runJob("addon_run", { id: a.id, name: a.manifest.name, inputs });
+        if (r) {
+          this.addons.text = { ...this.addons.text, [a.id]: r.text || "" };
+          const rec = (r.records || []).slice(-1)[0];
+          if (rec) { this.tool.latest = rec; this.afterPost(rec); }
+        }
+      } catch (e) { if (!e.cancelled) this.status = e.message; }
+      finally { this.tool.working = null; this.addons.running = null; }
+    },
+    async addonRemove(a) {
+      if (!confirm(`Remove ${a.manifest.name}? Its folder is deleted (pictures it made stay in the Library).`)) return;
+      try { await call("addon_remove", { id: a.id }); } catch (e) { this.status = e.message; }
+      await this.addonRefresh();
     },
     linkClear() { Object.assign(this.link, { url: "", busy: false, error: "", res: null, installing: {} }); },
     linkDirLabel(d) {

@@ -1429,7 +1429,7 @@
     <div class="model-panels">
       <!-- 📥 one box for any link: a ComfyUI workflow, a Civitai / Hugging Face model page, a GitHub repository -->
       <section class="mpanel" id="mp-link" :class="{open: mpanels.link}">
-        <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a GitHub repository</span></h3>
+        <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a 🧩 add-on on GitHub</span></h3>
         <div v-if="mpanels.link" class="mpanel-body">
           <p class="hint">Paste a link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside) is read,
             never run: its model, LoRAs, prompt and settings go into Create, and anything missing can be installed here.</p>
@@ -1467,6 +1467,20 @@
               {{ link.res.custom.map(c => c.type + (c.pack ? ' (' + c.pack + ')' : '')).join(', ') }}</div>
             <div class="row"><button class="primary" @click="linkUseInCreate" :disabled="!link.res.settings || !Object.keys(link.res.settings).length">Use its settings in Create</button>
               <span class="hint" v-if="link.res.family">made for {{ familyName(link.res.family) }}</span></div>
+          </div>
+          <div v-if="link.res && link.res.kind === 'addon'" class="hub-card link-card addon-card">
+            <div><b>🧩 {{ link.res.manifest.name }}</b> <span class="hint">· add-on<template v-if="link.res.manifest.version"> {{ link.res.manifest.version }}</template>
+              · by {{ link.res.manifest.author || link.res.owner }} · licence: {{ link.res.manifest.licence }}</span></div>
+            <div v-if="link.res.manifest.description">{{ link.res.manifest.description }}</div>
+            <div class="hint">From <a :href="link.res.url" target="_blank">{{ link.res.owner }}/{{ link.res.repo }}</a>, at its newest version ({{ link.res.sha.slice(0, 7) }}).
+              <template v-if="link.res.manifest.requirements.length"> It also installs: {{ link.res.manifest.requirements.join(', ') }}.</template></div>
+            <div class="addon-trust">⚠ An add-on is someone else's code. Install it only if you trust who made it.
+              It runs in its own space: it can't change your files (only what it makes is saved) and
+              <b v-if="link.res.manifest.network">it can use the internet (it says it needs it)</b><template v-else>it has no internet</template>.</div>
+            <div class="row">
+              <button class="primary" @click="addonInstall" :disabled="addons.installing || (link.res.installed && !link.res.update)">
+                {{ addons.installing ? 'Installing…' : link.res.installed ? (link.res.update ? 'Update' : '✓ Installed') : 'Install' }}</button>
+              <span v-if="link.res.installed && !link.res.update" class="hint">It's in Tools → 🧩 Add-ons</span></div>
           </div>
         </div>
       </section>
@@ -3025,6 +3039,33 @@
           <div class="mod-foot">
             <button class="primary mod-go" :disabled="!tool.source || filmJob" @click="toolFilm">{{ filmJob ? 'Developing…' : '🎞 Make it' }}</button>
             <span class="mod-plate">Film lab · FL-5</span>
+          </div>
+        </div>
+
+        <div v-for="ad in addons.list" :key="'addon-' + ad.id" :id="'rack-addon-' + ad.id" class="card rack-module addon-module" :class="{active: addons.running === ad.id}">
+          <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🧩</span>
+            <h3>{{ ad.manifest.name }}</h3><span class="mod-sub">add-on<template v-if="ad.manifest.author"> · {{ ad.manifest.author }}</template></span></div>
+          <p v-if="ad.manifest.description" class="mod-desc">{{ ad.manifest.description }}</p>
+          <template v-for="i in ad.manifest.inputs" :key="ad.id + i.id">
+            <div v-if="i.type === 'image'" class="hint">{{ i.label || 'Picture' }}: the picture open in Tools</div>
+            <template v-else-if="i.type === 'number'">
+              <label :title="i.hint">{{ i.label || i.id }}: {{ addons.values[ad.id][i.id] }}</label>
+              <input type="range" :min="i.min ?? 0" :max="i.max ?? 100" :step="i.step ?? 1" v-model.number="addons.values[ad.id][i.id]">
+            </template>
+            <template v-else-if="i.type === 'choice'">
+              <label :title="i.hint">{{ i.label || i.id }}</label>
+              <div class="seg mod-seg"><button v-for="o in i.options" :key="o" :class="{on: String(addons.values[ad.id][i.id]) === String(o)}" @click="addons.values[ad.id][i.id] = o">{{ o }}</button></div>
+            </template>
+            <label v-else-if="i.type === 'toggle'" class="check" :title="i.hint"><input type="checkbox" v-model="addons.values[ad.id][i.id]"> {{ i.label || i.id }}</label>
+            <template v-else>
+              <label :title="i.hint">{{ i.label || i.id }}</label>
+              <input type="text" v-model="addons.values[ad.id][i.id]">
+            </template>
+          </template>
+          <div v-if="addons.text[ad.id]" class="hint">{{ addons.text[ad.id] }}</div>
+          <div class="mod-foot">
+            <button class="primary mod-go" :disabled="!!addons.running || (ad.manifest.inputs.some(i => i.type === 'image') && !tool.source)" @click="addonRun(ad)">{{ addons.running === ad.id ? 'Working…' : '🧩 Run' }}</button>
+            <button class="ghost small" @click="addonRemove(ad)" :disabled="!!addons.running" title="Delete this add-on (pictures it made stay)">Remove</button>
           </div>
         </div>
 

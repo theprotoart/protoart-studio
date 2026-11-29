@@ -1,0 +1,17 @@
+{
+  "id": "pixel-art",
+  "name": "Pixel art",
+  "version": "1.0.0",
+  "author": "Protoart Studio (example)",
+  "description": "Turns a picture into pixel art: big square pixels and a small colour palette, like an old video game.",
+  "licence": "MIT",
+  "entry": "addon.py",
+  "requirements": ["pillow==11.0.0"],
+  "network": false,
+  "inputs": [
+    {"id": "image", "type": "image", "label": "Picture"},
+    {"id": "size", "type": "number", "label": "Pixel size", "min": 2, "max": 48, "step": 1, "default": 8},
+    {"id": "colours", "type": "choice", "label": "Colours", "options": ["8", "16", "32", "64"], "default": "16"},
+    {"id": "dither", "type": "toggle", "label": "Dithering (a checkered blend between colours)", "default": false}
+  ]
+}
