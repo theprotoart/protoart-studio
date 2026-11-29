@@ -104,12 +104,24 @@ def parse_comfy(graph):
         out["negative_prompt"] = text_of(inp.get("negative"))
     for n in nodes.values():
         ct, inp = n["class_type"], n.get("inputs", {})
-        if ct in ("CheckpointLoaderSimple", "CheckpointLoader", "UNETLoader") and not out.get("model_name"):
+        if ct in ("CheckpointLoaderSimple", "CheckpointLoader", "UNETLoader", "UnetLoaderGGUF") and not out.get("model_name"):
             out["model_name"] = inp.get("ckpt_name") or inp.get("unet_name")
         elif "LoraLoader" in ct and inp.get("lora_name"):
             out["loras"].append({"name": Path(str(inp["lora_name"])).stem, "weight": _num(inp.get("strength_model")) or 1.0})
-        elif ct in ("EmptyLatentImage", "EmptySD3LatentImage") and not out.get("width"):
+        elif ct in ("EmptyLatentImage", "EmptySD3LatentImage", "EmptyFlux2LatentImage", "EmptyHunyuanLatentVideo",
+                    "EmptyChromaRadianceLatentImage") and not out.get("width"):
             out["width"], out["height"] = _num(inp.get("width"), int), _num(inp.get("height"), int)
+        # newer workflows (FLUX, Klein, Qwen) split the sampler into parts: steps, sampler, guidance and seed nodes
+        elif ct in ("BasicScheduler", "Flux2Scheduler", "SDTurboScheduler", "AlignYourStepsScheduler") and out.get("steps") is None:
+            out["steps"] = _num(inp.get("steps"), int)
+        elif ct == "KSamplerSelect" and not out.get("sampler"):
+            out["sampler"] = inp.get("sampler_name")
+        elif ct == "FluxGuidance" and out.get("cfg") is None:
+            out["cfg"] = _num(inp.get("guidance"))
+        elif ct in ("CFGGuider", "DualCFGGuider") and out.get("cfg") is None:
+            out["cfg"] = _num(inp.get("cfg"))
+        elif ct == "RandomNoise" and out.get("seed") is None:
+            out["seed"] = _num(inp.get("noise_seed"), int)
         elif ct == "CLIPSetLastLayer" and inp.get("stop_at_clip_layer") is not None:
             out["clip_skip"] = abs(_num(inp.get("stop_at_clip_layer"), int) or 1)
     if not out.get("prompt"):  # no sampler hooked up the usual way: take the longest text box

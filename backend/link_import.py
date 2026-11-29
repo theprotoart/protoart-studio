@@ -1,0 +1,286 @@
+"""📥 Add from link (Models): one box for any link.
+
+  * a ComfyUI workflow (.json, or a picture with its workflow inside) on GitHub, Hugging Face, Civitai or anywhere:
+    read (never run), turned into Create's settings, with a report of the models and LoRAs it uses (found on this
+    Mac / missing, with an Install button when the workflow says where to get them) and the ComfyUI-only custom
+    nodes it needs;
+  * a Civitai or Hugging Face model page: handed to those panels;
+  * a GitHub repository: a Protoart add-on (addons.py), or a ComfyUI custom-node pack (named, can't run here).
+"""
+import json
+import os
+import re
+from pathlib import Path
+from urllib.parse import urlparse
+
+MAX_MB = 20
+# ComfyUI's own nodes (newer workflows also say so: properties.cnr_id == "comfy-core"); anything else is a custom node
+CORE = set("""KSampler KSamplerAdvanced CheckpointLoaderSimple CheckpointLoader CLIPTextEncode CLIPTextEncodeSDXL
+CLIPTextEncodeSDXLRefiner CLIPTextEncodeFlux EmptyLatentImage EmptySD3LatentImage EmptyFlux2LatentImage VAEDecode
+VAEEncode VAEDecodeTiled VAEEncodeTiled SaveImage PreviewImage LoadImage LoadImageMask LoraLoader LoraLoaderModelOnly
+UNETLoader DualCLIPLoader TripleCLIPLoader CLIPLoader VAELoader FluxGuidance ControlNetLoader DiffControlNetLoader
+ControlNetApply ControlNetApplyAdvanced ControlNetApplySD3 SetUnionControlNetType ImageScale ImageScaleBy
+ImageScaleToTotalPixels LatentUpscale LatentUpscaleBy UpscaleModelLoader ImageUpscaleWithModel CLIPSetLastLayer
+ConditioningCombine ConditioningSetArea ConditioningConcat ConditioningZeroOut ConditioningAverage ModelSamplingFlux
+ModelSamplingSD3 ModelSamplingAuraFlow ModelSamplingDiscrete SamplerCustom SamplerCustomAdvanced BasicGuider CFGGuider
+DualCFGGuider BasicScheduler KarrasScheduler KSamplerSelect RandomNoise DisableNoise SplitSigmas Note MarkdownNote
+Reroute PrimitiveNode PrimitiveString PrimitiveInt PrimitiveFloat CLIPVisionLoader CLIPVisionEncode unCLIPConditioning
+StyleModelLoader StyleModelApply InpaintModelConditioning SetLatentNoiseMask VAEEncodeForInpaint ImageInvert
+ImagePadForOutpaint ReferenceLatent TextEncodeQwenImageEdit TextEncodeQwenImageEditPlus Flux2Scheduler ImageStitch
+FluxKontextImageScale GetImageSize ImageBatch ImageCrop LatentBatch RepeatLatentBatch EmptyImage SolidMask
+MaskToImage ImageToMask GrowMask FeatherMask InvertMask CropMask ImageCompositeMasked LatentComposite
+SaveAnimatedWEBP SaveLatent LoadLatent PerturbedAttentionGuidance FreeU FreeU_V2 HypernetworkLoader
+CLIPMergeSimple ModelMergeSimple LoraModelLoader EmptyHunyuanLatentVideo EmptyQwenImageLayeredLatentImage Canny
+InstructPixToPixConditioning DifferentialDiffusion SamplerEulerAncestral SamplerDPMPP_2M_SDE SamplerDPMPP_SDE
+SamplerDPMPP_3M_SDE SDTurboScheduler AlignYourStepsScheduler ExponentialScheduler PolyexponentialScheduler VPScheduler
+BetaSamplingScheduler ModelSamplingContinuousEDM ImageQuantize ImageBlur ImageSharpen Morphology ImageFromBatch
+LoadImageOutput ConditioningSetTimestepRange ConditioningSetMask ThresholdMask CLIPTextEncodeHunyuanDiT
+TextEncodeHunyuanVideo_ImageToVideo PatchModelAddDownscale RescaleCFG SelfAttentionGuidance TomePatchModel
+UpscaleModelLoader ImageScaleToMaxDimension ResizeAndPadImage EmptyChromaRadianceLatentImage""".split())
+DIRS = {"checkpoints": "models", "loras": "loras", "vae": "vaes", "controlnet": "controlnets"}  # (paths.STORE names)
+SAFE_HOSTS = ("huggingface.co", "civitai.com", "civitai.red")
+
+
+# ------------------------------------------------------------------ links
+def kind_of(url):
+    """civitai | huggingface | github_repo | file (a .json / picture to read) | unknown"""
+    u = urlparse(url.strip())
+    host, path = (u.netloc or "").lower().removeprefix("www."), u.path
+    if u.scheme not in ("http", "https") or not host:
+        return "unknown"
+    if re.search(r"\.(json|png|webp|jpe?g)$", path, re.I) or host == "raw.githubusercontent.com" \
+            or (host == "gist.githubusercontent.com"):
+        return "file"
+    if host in ("civitai.com", "civitai.red"):
+        return "civitai"
+    if host == "huggingface.co":
+        return "huggingface"
+    if host == "github.com" and len([p for p in path.split("/") if p]) >= 2:
+        return "github_repo"
+    return "unknown"
+
+
+def direct_url(url):
+    """The link to the file itself: GitHub 'blob' pages -> raw, Hugging Face 'blob' -> 'resolve'."""
+    u = urlparse(url.strip())
+    host, parts = u.netloc.lower().removeprefix("www."), [p for p in u.path.split("/") if p]
+    if host == "github.com" and len(parts) > 4 and parts[2] in ("blob", "raw"):
+        return f"https://raw.githubusercontent.com/{parts[0]}/{parts[1]}/{'/'.join(parts[3:])}"
+    if host == "huggingface.co" and "blob" in parts:
+        i = parts.index("blob")
+        return "https://huggingface.co/" + "/".join(parts[:i] + ["resolve"] + parts[i + 1:])
+    return url.strip()
+
+
+def fetch(url, dest_dir):
+    """Download a workflow file (at most MAX_MB) with curl; -> its path."""
+    import subprocess
+    import net
+    name = re.sub(r"[^\w.\-]+", "_", os.path.basename(urlparse(url).path) or "workflow.json")[:80] or "workflow.json"
+    dest = Path(dest_dir) / name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([net.CURL, "-sS", "-L", "--fail", "--proto", "=https", "--proto-redir", "=https",
+                        "--max-filesize", str(MAX_MB * 1024 * 1024), "--max-time", "120", "-A", "ProtoartStudio",
+                        "-o", str(dest), direct_url(url)], capture_output=True, text=True)
+    if r.returncode != 0:
+        msg = (r.stderr or "").strip().splitlines()[-1:] or [""]
+        if "maximum file size" in msg[0].lower():
+            raise ValueError(f"That file is over {MAX_MB} MB: too big to be a workflow.")
+        raise ConnectionError(f"Couldn't download it ({msg[0][:160] or 'error ' + str(r.returncode)}).")
+    return str(dest)
+
+
+# ------------------------------------------------------------------ what a ComfyUI workflow uses
+def graph_from_file(path):
+    """The workflow inside a .json or a ComfyUI picture: the UI format ({"nodes": …}) or the API one."""
+    p = Path(path)
+    if p.suffix.lower() == ".json":
+        return json.loads(p.read_text(encoding="utf-8", errors="replace"))
+    from PIL import Image
+    with Image.open(p) as im:
+        info = dict(im.info or {})
+    for key in ("workflow", "prompt"):
+        if isinstance(info.get(key), str):
+            try:
+                return json.loads(info[key])
+            except ValueError:
+                pass
+    return None
+
+
+def _nodes(graph):
+    """-> [(type, values dict-or-list, properties)] for both formats."""
+    if isinstance(graph, dict) and isinstance(graph.get("nodes"), list):
+        out = []
+        for n in graph["nodes"]:
+            out.append((str(n.get("type") or ""), n.get("widgets_values") or [], n.get("properties") or {}))
+        for sg in (graph.get("definitions") or {}).get("subgraphs") or []:  # newer workflows: nodes inside subgraphs
+            out += _nodes(sg)
+        return out
+    if isinstance(graph, dict):
+        return [(str(v.get("class_type")), v.get("inputs") or {}, (v.get("_meta") or {}))
+                for v in graph.values() if isinstance(v, dict) and "class_type" in v]
+    return []
+
+
+FILE_KEYS = {"ckpt_name": "checkpoints", "unet_name": "diffusion_models", "lora_name": "loras", "vae_name": "vae",
+             "control_net_name": "controlnet", "clip_name": "text_encoders", "clip_name1": "text_encoders",
+             "clip_name2": "text_encoders", "clip_name3": "text_encoders", "model_name": "upscale_models",
+             "style_model_name": "style_models"}
+TYPE_DIR = {"CheckpointLoaderSimple": "checkpoints", "CheckpointLoader": "checkpoints", "UNETLoader": "diffusion_models",
+            "LoraLoader": "loras", "LoraLoaderModelOnly": "loras", "VAELoader": "vae", "ControlNetLoader": "controlnet",
+            "DiffControlNetLoader": "controlnet", "CLIPLoader": "text_encoders", "DualCLIPLoader": "text_encoders",
+            "TripleCLIPLoader": "text_encoders", "UpscaleModelLoader": "upscale_models", "CLIPVisionLoader": "clip_vision",
+            "StyleModelLoader": "style_models"}
+
+
+def analyse(graph):
+    """-> {"files": [{"name", "directory", "url"?}], "custom": [{"type", "pack"?}], "family": hint or None}"""
+    files, custom, seen = [], {}, set()
+    models_listed = {}
+    for m in (graph.get("models") or []) if isinstance(graph, dict) else []:  # top-level "models" (with download links)
+        if isinstance(m, dict) and m.get("name"):
+            models_listed[str(m["name"])] = m
+    for t, vals, props in _nodes(graph):
+        for m in props.get("models") or []:  # per node (ComfyUI's template workflows)
+            if isinstance(m, dict) and m.get("name"):
+                models_listed.setdefault(str(m["name"]), m)
+        pack = props.get("cnr_id") or props.get("aux_id")
+        if (pack and pack != "comfy-core") or (not pack and t not in CORE and t):
+            custom[t] = pack or ""
+        names = []
+        if isinstance(vals, dict):  # API format: named inputs
+            names = [(v, FILE_KEYS[k]) for k, v in vals.items() if k in FILE_KEYS and isinstance(v, str)]
+        elif t in TYPE_DIR:  # UI format: file names are the text values ending in a model extension
+            names = [(v, TYPE_DIR[t]) for v in vals if isinstance(v, str) and re.search(r"\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$", v, re.I)]
+        for name, d in names:
+            key = (os.path.basename(name), d)
+            if key in seen:
+                continue
+            seen.add(key)
+            files.append({"name": os.path.basename(name), "directory": d})
+    for f in files:
+        m = models_listed.get(f["name"])
+        if m and isinstance(m.get("url"), str):
+            f["url"] = m["url"]
+    for name, m in models_listed.items():  # listed but not found in a node (e.g. inside a subgraph we don't read)
+        if not any(f["name"] == name for f in files):
+            files.append({"name": name, "directory": str(m.get("directory") or ""), **({"url": m["url"]} if m.get("url") else {})})
+    return {"files": files, "custom": [{"type": k, "pack": v} for k, v in sorted(custom.items())],
+            "family": family_hint([f["name"] for f in files])}
+
+
+FAMILY_WORDS = [("flux2", r"flux[._-]?2|klein"), ("flux3", r"flux[._-]?3"), ("flux", r"flux1|flux[._-]?dev|flux[._-]?schnell|flux"),
+                ("zimage", r"z[._-]?image"), ("qwen21", r"qwen[._-]?image"), ("krea2", r"krea"),
+                ("sdxl", r"sdxl|pony|illustrious|noob|xl[._-]"), ("sd15", r"sd[._-]?1[._-]?5|v1-5|sd15")]
+
+
+def family_hint(names):
+    text = " ".join(names).lower()
+    for fam, pat in FAMILY_WORDS:
+        if re.search(pat, text):
+            return fam
+    return None
+
+
+RECIPES = [(r"bfs_head", "head_swap", "🧑 Head swap (Image to image → ✨ Edit with words → 🧩 Two pictures → one)")]
+
+
+def recipe_for(files):
+    for pat, rid, label in RECIPES:
+        if any(re.search(pat, f["name"], re.I) for f in files):
+            return {"id": rid, "label": label}
+    return None
+
+
+def install_target(f):
+    """Where a missing file can go (Protoart folder name) and from where, or None with why not."""
+    url = f.get("url") or ""
+    store = DIRS.get(f.get("directory"))
+    if not store:
+        return None, ("a part in ComfyUI's own format: not needed, the app uses its own version of this kind of model "
+                      "(pick it in Create, or get it in Models)")
+    if not url:
+        return None, "the workflow doesn't say where to download it: search for its name on Civitai or Hugging Face"
+    host = urlparse(url).netloc.lower().removeprefix("www.")
+    if host not in SAFE_HOSTS:
+        return None, f"it's on {host}: only Hugging Face and Civitai links are installed from the app"
+    if not re.search(r"\.safetensors(\?|$)", url, re.I) and host == "huggingface.co":
+        return None, "only .safetensors files are installed (other kinds can hold hidden code)"
+    return store, None
+
+
+# ------------------------------------------------------------------ a GitHub repository
+def github_repo(url):
+    parts = [p for p in urlparse(url).path.split("/") if p]
+    return parts[0], parts[1].removesuffix(".git")
+
+
+def comfy_pack_note(owner, repo, files):
+    """files: the repo's top-level names. A ComfyUI custom-node pack can't run here: say so plainly."""
+    names = {f.lower() for f in files}
+    if "__init__.py" in names or ("pyproject.toml" in names and "comfy" in repo.lower()) or "nodes.py" in names:
+        return (f"{owner}/{repo} is a ComfyUI custom-node pack: it adds nodes to ComfyUI and needs ComfyUI itself to run, "
+                "so it can't be installed here. If a workflow you want uses it, paste the workflow's link instead: the "
+                "app takes what it can (model, prompt, LoRAs, settings) and tells you which parts need these nodes.")
+    return None
+
+
+def curl_json(url):
+    import subprocess
+    import net
+    r = subprocess.run([net.CURL, "-sS", "-L", "--fail", "--proto", "=https", "--max-time", "60", "-A", "ProtoartStudio",
+                        "-H", "Accept: application/vnd.github+json", url], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise ConnectionError(f"Couldn't reach {urlparse(url).netloc} ({(r.stderr or '').strip()[:120]}).")
+    return json.loads(r.stdout)
+
+
+def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch):
+    """What a link is and what installing it means. have(directory, file name) -> True if it's on this Mac;
+    read_settings(path) -> Create's settings from a workflow file (settings_import.read). Nothing is installed here."""
+    kind = kind_of(url)
+    if kind in ("civitai", "huggingface"):
+        return {"kind": kind}
+    if kind == "github_repo":
+        owner, repo = github_repo(url)
+        items = get_json(f"https://api.github.com/repos/{owner}/{repo}/contents")
+        names = [i.get("name", "") for i in items if isinstance(i, dict)]
+        if "protoart-addon.json" in names:
+            return {"kind": "addon", "owner": owner, "repo": repo}
+        found = [i.get("html_url") for i in items if isinstance(i, dict) and str(i.get("name", "")).lower().endswith(".json")
+                 and i.get("type") == "file" and "package" not in str(i.get("name")).lower()]
+        for folder in ("workflows", "workflow", "example_workflows", "examples"):
+            if any(n.lower() == folder for n in names):
+                sub = get_json(f"https://api.github.com/repos/{owner}/{repo}/contents/{folder}")
+                found += [i.get("html_url") for i in sub if isinstance(i, dict) and i.get("type") == "file"
+                          and str(i.get("name", "")).lower().endswith((".json", ".png"))]
+        note = comfy_pack_note(owner, repo, names)
+        if found:
+            return {"kind": "workflow_list", "owner": owner, "repo": repo, "workflows": found[:40],
+                    **({"note": note} if note else {})}
+        if note:
+            return {"kind": "comfy_pack", "note": note}
+        return {"kind": "unknown", "note": f"Nothing to install was found in {owner}/{repo}: no Protoart add-on "
+                                           "(protoart-addon.json) and no workflows."}
+    if kind != "file":
+        return {"kind": "unknown", "note": "That link isn't one the app can use: paste a link to a ComfyUI workflow "
+                                           "(.json or a picture), a Civitai or Hugging Face model page, or a GitHub repository."}
+    path = get_file(url, tmp_dir)
+    try:
+        graph = graph_from_file(path)
+    except Exception:  # noqa: BLE001
+        graph = None
+    try:
+        settings = read_settings(path)
+    except Exception:  # noqa: BLE001
+        settings = {}
+    if not graph and not settings:
+        return {"kind": "unknown", "note": "No ComfyUI workflow or picture settings were found in that file."}
+    info = analyse(graph) if graph else {"files": [], "custom": [], "family": None}
+    for f in info["files"]:
+        f["have"] = bool(have(f["directory"], f["name"]))
+        if not f["have"]:
+            f["store"], f["why"] = install_target(f)
+    return {"kind": "workflow", "name": os.path.basename(path), "settings": settings, **info,
+            "recipe": recipe_for(info["files"])}

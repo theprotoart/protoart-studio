@@ -179,7 +179,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -249,6 +249,8 @@ def job_label(cmd, a):
         return f"Download LoRA · {a.get('file') or ''}"
     if cmd == "civitai_download":
         return "Download from Civitai · " + str(a.get("name") or a.get("url") or "")
+    if cmd == "link_install":
+        return "Install from a workflow · " + str(a.get("name") or a.get("url") or "")
     if cmd == "model_keep":
         return ("Keep on this Mac · " if a.get("keep", True) else "Remove the copy on this Mac · ") + str(a.get("label") or a.get("id"))
     if cmd == "model_keep_local":
@@ -1012,6 +1014,14 @@ def handle_quick(cmd, a):
         r = trainer.save_square_copies(folder, res, framing)
         _train_folders.add(os.path.realpath(r["folder"]))
         return r
+    if cmd == "link_check":  # Models → 📥 Add from link → Check (reads; installs nothing)
+        import link_import
+        import settings_import
+        if net.strict:
+            raise ValueError("Strict offline mode is on (Settings → Privacy), so links can't be checked.")
+        net.ensure_downloads_work()
+        return link_import.check(str(a.get("url") or "").strip(), str(paths.HOME / "tmp" / "links"), _have_file,
+                                 settings_import.read)
     if cmd == "civitai_inspect":  # Settings → Models → From Civitai → Check
         if net.strict:
             raise ValueError("Strict offline mode is on (Settings → Privacy), so Civitai can't be checked.")
@@ -1950,6 +1960,59 @@ def make_default_type_folders():
         log("couldn't make the LoRA type folders:", e)
 
 
+def _have_file(directory, name):
+    """Is a file a workflow names (by its file name) already on this Mac, in the folders for its kind?"""
+    want = os.path.basename(str(name)).lower()
+    stem = os.path.splitext(want)[0]
+    try:
+        if directory == "loras":
+            return any(os.path.basename(str(l.get("file") or "")).lower() == want or l.get("name", "").lower() == stem
+                       for l in loras.all_loras(paths.LORAS_DIR))
+        if directory == "checkpoints":
+            import engine
+            return any(os.path.basename(str(m.get("file") or "")).lower() == want for m in engine.all_models().values())
+        if directory == "vae":
+            return any(os.path.basename(str(v.get("file") or "")).lower() == want for v in _vaes.list_vaes())
+        if directory == "controlnet":
+            return any(os.path.basename(str(c.get("file") or c.get("path") or "")).lower() == want for c in _cn.user_files())
+    except Exception as e:  # noqa: BLE001
+        log("have-file check failed:", repr(e)[:160])
+    return False
+
+
+def link_install_job(a, eng):
+    """Install a file a ComfyUI workflow names (📥 Add from link): Hugging Face .safetensors with curl, Civitai through
+    its own download (API key, checks). Only into Protoart's folder for its kind (loras, models, vaes, controlnets)."""
+    import link_import
+    from engine import UserError
+    if net.strict:
+        raise UserError("Strict offline mode is on (Settings → Privacy): turn it off to install.")
+    f = {"name": str(a.get("name") or ""), "directory": str(a.get("directory") or ""), "url": str(a.get("url") or "")}
+    store, why = link_import.install_target(f)
+    if not store:
+        raise UserError(f"{f['name']} can't be installed from here: {why}.")
+    dest = {"loras": paths.LORAS_DIR, "models": paths.MODELS_DIR, "vaes": paths.VAE_DIR, "controlnets": paths.CONTROLNET_DIR}[store]
+    from urllib.parse import urlparse
+    host = urlparse(f["url"]).netloc.lower().removeprefix("www.")
+    if host in ("civitai.com", "civitai.red"):
+        return civitai_job({"url": f["url"], "dest": str(dest), "name": f["name"], "skip_existing": True}, eng)
+    name = link_import.re.sub(r"[^\w.\- ]+", "_", os.path.basename(f["name"])) or "model.safetensors"
+    if not name.lower().endswith(".safetensors"):
+        raise UserError("Only .safetensors files are installed (other kinds can hold hidden code).")
+    os.makedirs(dest, exist_ok=True)
+    final = os.path.join(str(dest), name)
+    if os.path.exists(final):
+        return {"path": final, "had": True}
+    net.set_online(True)
+    try:
+        net.curl_download(link_import.direct_url(f["url"]), final, label=name, emit=eng.emit, cancel_event=eng.cancel_event)
+    finally:
+        net.set_online(False)
+    model_hub.invalidate()
+    eng.emit({"type": "status", "msg": f"{name} installed in {dest}"})
+    return {"path": final, "store": store}
+
+
 def civitai_destinations(info):
     """Where a Civitai download can go, best first: LoRAs into a folder set to their type (yours before
     Protoart's own), checkpoints into your checkpoints folder or a watched models folder."""
@@ -2537,6 +2600,8 @@ def run_job(kind, a):
         return lora_hf_job(a, eng)
     if kind == "civitai_download":
         return civitai_job(a, eng)
+    if kind == "link_install":
+        return link_install_job(a, eng)
     if kind == "model_keep_local":
         return keep_local_job(a, eng)
     if kind == "model_keep":

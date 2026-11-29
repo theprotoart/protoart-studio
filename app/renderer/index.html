@@ -1427,6 +1427,49 @@
   <!-- ============================ MODELS ============================ -->
   <main v-if="tab==='models'" class="models-tab">
     <div class="model-panels">
+      <!-- 📥 one box for any link: a ComfyUI workflow, a Civitai / Hugging Face model page, a GitHub repository -->
+      <section class="mpanel" id="mp-link" :class="{open: mpanels.link}">
+        <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a GitHub repository</span></h3>
+        <div v-if="mpanels.link" class="mpanel-body">
+          <p class="hint">Paste a link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside) is read,
+            never run: its model, LoRAs, prompt and settings go into Create, and anything missing can be installed here.</p>
+          <div class="row">
+            <input v-model="link.url" placeholder="https://… (GitHub, Hugging Face, Civitai, or a link to a workflow .json / picture)"
+                   @keydown.enter="linkCheck()" style="flex:1">
+            <button @click="linkCheck()" :disabled="link.busy || !link.url.trim()">{{ link.busy ? 'Checking…' : 'Check' }}</button>
+            <button v-if="link.url || link.res || link.error" class="ghost" @click="linkClear" :disabled="link.busy">Clear</button>
+          </div>
+          <div v-if="link.error" class="error-box">{{ link.error }}</div>
+          <div v-if="link.res && link.res.note" class="hint link-note">{{ link.res.note }}</div>
+          <div v-if="link.res && link.res.kind === 'workflow_list'" class="hub-card">
+            <b>Workflows in {{ link.res.owner }}/{{ link.res.repo }}</b> <span class="hint">· pick one to read it</span>
+            <div v-for="w in link.res.workflows" :key="w" class="row"><button class="link" @click="link.url = w; linkCheck()">{{ decodeURIComponent(w.split('/').pop()) }}</button></div>
+          </div>
+          <div v-if="link.res && link.res.kind === 'workflow'" class="hub-card link-card">
+            <div><b>ComfyUI workflow</b> <span class="hint">· {{ link.res.name }}</span></div>
+            <div v-if="link.res.recipe" class="link-recipe">✨ The app has its own version of this: <b>{{ link.res.recipe.label }}</b>
+              <button class="primary small" @click="linkOpenRecipe(link.res.recipe)">Open it</button></div>
+            <div v-if="link.res.settings && (link.res.settings.prompt || link.res.settings.steps)" class="hint">
+              {{ [link.res.settings.steps && link.res.settings.steps + ' steps', link.res.settings.cfg && 'CFG ' + link.res.settings.cfg,
+                  link.res.settings.sampler, link.res.settings.width && link.res.settings.width + ' × ' + link.res.settings.height].filter(Boolean).join(' · ') }}
+              <span v-if="link.res.settings.prompt"> · “{{ String(link.res.settings.prompt).slice(0, 90) }}{{ link.res.settings.prompt.length > 90 ? '…' : '' }}”</span></div>
+            <table v-if="link.res.files.length" class="link-files">
+              <tr v-for="f in link.res.files" :key="f.directory + f.name">
+                <td>{{ f.have ? '✓' : f.store ? '⬇' : '✗' }}</td>
+                <td><b>{{ f.name }}</b> <span class="hint">{{ linkDirLabel(f.directory) }}</span></td>
+                <td class="hint">
+                  <template v-if="f.have">on this Mac</template>
+                  <template v-else-if="f.store"><button class="small" :disabled="link.installing[f.name]" @click="linkInstall(f)">{{ link.installing[f.name] || 'Install' }}</button></template>
+                  <template v-else>{{ f.why }}</template></td>
+              </tr>
+            </table>
+            <div v-if="link.res.custom.length" class="hint">✗ Needs ComfyUI-only custom nodes (they can't run here, so those parts are left out):
+              {{ link.res.custom.map(c => c.type + (c.pack ? ' (' + c.pack + ')' : '')).join(', ') }}</div>
+            <div class="row"><button class="primary" @click="linkUseInCreate" :disabled="!link.res.settings || !Object.keys(link.res.settings).length">Use its settings in Create</button>
+              <span class="hint" v-if="link.res.family">made for {{ familyName(link.res.family) }}</span></div>
+          </div>
+        </div>
+      </section>
       <section class="mpanel" id="mp-civitai" :class="{open: mpanels.civitai}">
         <h3 @click="toggleModelsPanel('civitai')"><i class="led" :class="{on: mpanels.civitai}"></i>Add from Civitai <span class="hint">· LoRAs, embeddings, VAEs, SD 1.5 / SDXL ControlNets and SD 1.5 / SDXL / Pony checkpoints · {{ civ.keySet ? 'signed in (API key saved)' : 'needs a free account for most downloads' }}</span></h3>
         <div v-if="mpanels.civitai" class="mpanel-body">

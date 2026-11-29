@@ -1,0 +1,86 @@
+"""📥 Add from link: what a link is, what a ComfyUI workflow uses, and what can be installed (no network here)."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+UI_WORKFLOW = {
+    "nodes": [
+        {"type": "CheckpointLoaderSimple", "widgets_values": ["ponyDiffusionV6XL.safetensors"], "properties": {"cnr_id": "comfy-core"}},
+        {"type": "LoraLoader", "widgets_values": ["styles/pencil_pony_2.0.safetensors", 0.8, 1.0], "properties": {}},
+        {"type": "LoraLoaderModelOnly", "widgets_values": ["bfs_head_v1_flux-klein_4b.safetensors", 1.0]},
+        {"type": "UNETLoader", "widgets_values": ["flux-2-klein-4b.safetensors", "default"]},
+        {"type": "CLIPTextEncode", "title": "Positive", "widgets_values": ["a fox in the snow"]},
+        {"type": "KSampler", "widgets_values": [42, "fixed", 25, 6.0, "dpmpp_2m", "karras", 1.0]},
+        {"type": "ReActorFaceSwap", "widgets_values": [], "properties": {"cnr_id": "comfyui-reactor"}},
+        {"type": "SomeOldCustomNode", "widgets_values": []},
+    ],
+    "models": [{"name": "pencil_pony_2.0.safetensors", "url": "https://huggingface.co/x/y/resolve/main/pencil_pony_2.0.safetensors",
+                "directory": "loras"},
+               {"name": "flux-2-klein-4b.safetensors", "url": "https://huggingface.co/a/b/resolve/main/k.safetensors",
+                "directory": "diffusion_models"}],
+}
+
+
+def test_kinds_and_direct_links():
+    import link_import as L
+    assert L.kind_of("https://civitai.com/models/148131/x?modelVersionId=1") == "civitai"
+    assert L.kind_of("https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap") == "huggingface"
+    assert L.kind_of("https://huggingface.co/a/b/blob/main/workflows/Head%20Swap.json") == "file"
+    assert L.kind_of("https://github.com/someone/some-workflows") == "github_repo"
+    assert L.kind_of("https://github.com/o/r/blob/main/flow.json") == "file"
+    assert L.kind_of("ftp://x/y.json") == "unknown" and L.kind_of("not a link") == "unknown"
+    assert L.direct_url("https://github.com/o/r/blob/main/w/flow.json") == "https://raw.githubusercontent.com/o/r/main/w/flow.json"
+    assert L.direct_url("https://huggingface.co/a/b/blob/main/x.json") == "https://huggingface.co/a/b/resolve/main/x.json"
+
+
+def test_what_a_workflow_uses():
+    import link_import as L
+    info = L.analyse(UI_WORKFLOW)
+    files = {f["name"]: f for f in info["files"]}
+    assert files["ponyDiffusionV6XL.safetensors"]["directory"] == "checkpoints"
+    assert files["pencil_pony_2.0.safetensors"]["url"].endswith("pencil_pony_2.0.safetensors")  # from "models"
+    assert files["flux-2-klein-4b.safetensors"]["directory"] == "diffusion_models"
+    assert {c["type"] for c in info["custom"]} == {"ReActorFaceSwap", "SomeOldCustomNode"}  # core nodes aren't listed
+    assert L.recipe_for(info["files"])["id"] == "head_swap"                                # BFS → the app's Head swap
+    api = {"4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "sd_xl_base_1.0.safetensors"}},
+           "9": {"class_type": "LoraLoader", "inputs": {"lora_name": "detail.safetensors", "strength_model": 0.7}}}
+    a = L.analyse(api)
+    assert [(f["name"], f["directory"]) for f in a["files"]] == [("sd_xl_base_1.0.safetensors", "checkpoints"),
+                                                                  ("detail.safetensors", "loras")]
+    assert a["family"] == "sdxl" and L.family_hint(["flux-2-klein-4b.safetensors"]) == "flux2"
+
+
+def test_only_safe_installs():
+    import link_import as L
+    ok = {"name": "a.safetensors", "directory": "loras", "url": "https://huggingface.co/x/y/resolve/main/a.safetensors"}
+    assert L.install_target(ok) == ("loras", None)
+    assert L.install_target(dict(ok, url="https://example.com/a.safetensors"))[0] is None          # other sites: no
+    assert L.install_target(dict(ok, url="https://huggingface.co/x/y/resolve/main/a.ckpt"))[0] is None  # pickles: no
+    assert L.install_target(dict(ok, url=""))[0] is None                                             # no link given
+    assert L.install_target(dict(ok, directory="diffusion_models"))[0] is None                       # ComfyUI parts
+    assert L.install_target(dict(ok, directory="checkpoints", url="https://civitai.com/api/download/models/1"))[0] == "models"
+
+
+def test_check_a_link(tmp_path):
+    import link_import as L
+    wf = tmp_path / "flow.json"
+    wf.write_text(json.dumps(UI_WORKFLOW))
+    have = lambda d, n: n == "ponyDiffusionV6XL.safetensors"
+    r = L.check("https://github.com/o/r/blob/main/flow.json", str(tmp_path), have, lambda p: {"prompt": "a fox in the snow"},
+                get_file=lambda url, d: str(wf))
+    assert r["kind"] == "workflow" and r["settings"]["prompt"] == "a fox in the snow" and r["recipe"]["id"] == "head_swap"
+    files = {f["name"]: f for f in r["files"]}
+    assert files["ponyDiffusionV6XL.safetensors"]["have"] and files["pencil_pony_2.0.safetensors"]["store"] == "loras"
+    assert files["bfs_head_v1_flux-klein_4b.safetensors"]["store"] is None  # (no link in the workflow: says where to look)
+    listing = {"https://api.github.com/repos/o/packs/contents": [{"name": "__init__.py", "type": "file"}, {"name": "nodes.py", "type": "file"}],
+               "https://api.github.com/repos/o/flows/contents": [{"name": "workflows", "type": "dir"}],
+               "https://api.github.com/repos/o/flows/contents/workflows": [{"name": "a.json", "type": "file", "html_url": "https://github.com/o/flows/blob/main/workflows/a.json"}],
+               "https://api.github.com/repos/o/addon/contents": [{"name": "protoart-addon.json", "type": "file"}]}
+    g = lambda url: listing[url]
+    assert L.check("https://github.com/o/packs", str(tmp_path), have, dict, get_json=g)["kind"] == "comfy_pack"
+    assert L.check("https://github.com/o/flows", str(tmp_path), have, dict, get_json=g)["workflows"] == \
+        ["https://github.com/o/flows/blob/main/workflows/a.json"]
+    assert L.check("https://github.com/o/addon", str(tmp_path), have, dict, get_json=g)["kind"] == "addon"
+    assert L.check("https://civitai.com/models/1", str(tmp_path), have, dict)["kind"] == "civitai"

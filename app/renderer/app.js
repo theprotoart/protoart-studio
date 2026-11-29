@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["link_install", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -1924,6 +1924,7 @@ const protoartApp = createApp({
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
               "<b>Smaller, quicker Image to image</b>: pick <b>Size: Full · ¾ · ½</b> (little pies: the lit slice is how much of the size you get) (Change it, ControlNet, Inpaint, and Style transfer with SDXL · InstantStyle or 👤 Keep the face): the picture keeps its shape at a smaller size (½ is about 4× quicker).",
+              "<b>📥 Add from link</b> (Models, at the top): paste any link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside, on GitHub, Hugging Face, Civitai or anywhere) is read, never run: <b>Use its settings in Create</b> puts in its prompt, model (or one of the same kind), LoRAs, size, steps, sampler, guidance and seed; its models and LoRAs are listed as ✓ on this Mac, ⬇ Install (when the workflow says where to get them, from Hugging Face or Civitai) or ✗ with why; ComfyUI-only custom nodes are named. Workflows the app already has built in (like the BFS head swap) offer <b>Open it</b>. A GitHub repository full of workflows lists them to pick from; Civitai and Hugging Face links open in their own panels.",
               "<b>⚡ Fast mode on the fast engine</b>: Fast mode (6 steps with the LCM LoRA) now runs on the Apple GPU too, for SDXL, Pony and SD 1.5: about an SDXL picture a minute on an 8 GB Mac.",
               "<b>More shapes for SDXL</b>: 21:9 (1536 × 640) and 9:21 (640 × 1536), the cinema and tall-phone shapes Civitai offers, at Medium and Large.",
               "<b>⚡ SD 1.5 on the fast engine too</b>, and <b>🔍 Hi-res fix</b>: SD 1.5 models (your own files, SD 1.5 itself and its 8-bit copy) now make Create and Change it pictures on the Apple GPU like SDXL, with LoRAs, embeddings, CLIP skip, FreeU and Hi-res fix; Hi-res fix also runs on the fast engine for SDXL and Pony. DiffusionBee's own model files and inpainting models still use the standard engine.",
@@ -3432,7 +3433,8 @@ const protoartApp = createApp({
       embMsg: "",
       modelFilter: "all",
       shop: { family: "all", search: "", fav: false }, // Models tab
-      mpanels: { own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
+      mpanels: { link: true, own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
+      link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add from link
       loraTags: loadJSON("protoart.loraTags", {}),
       loraWeights: loadJSON("protoart.loraWeights", {}),  // ★ default weight per LoRA: { "name": 0.6 }
       modelDefaults: loadJSON("protoart.modelDefaults", {}),  // your own starting sampler / steps / guidance per model  // your own tags on LoRAs: { "LoRA name": ["pencil", "ink"] }
@@ -5533,6 +5535,71 @@ const protoartApp = createApp({
         this.civ.error = e.message;
       }
       this.civ.busy = false;
+    },
+    // 📥 Add from link: what the link is; a workflow's report; Civitai / Hugging Face links go to their own panels
+    async linkCheck() {
+      const url = (this.link.url || "").trim();
+      if (!url) return;
+      Object.assign(this.link, { busy: true, error: "", res: null, installing: {} });
+      try {
+        const r = await callWithin(150000, "link_check", { url });
+        if (r.kind === "civitai") {
+          Object.assign(this.mpanels, { civitai: true });
+          this.civ.url = url;
+          this.link.res = { note: "That's a Civitai link: it's opened in Add from Civitai below." };
+          this.$nextTick(() => document.getElementById("mp-civitai")?.scrollIntoView({ behavior: "smooth" }));
+          await this.civInspect();
+        } else if (r.kind === "huggingface") {
+          Object.assign(this.mpanels, { hub: true });
+          this.hub.source = url;
+          this.link.res = { note: "That's a Hugging Face model: it's opened in Add from Hugging Face below." };
+          this.$nextTick(() => document.getElementById("mp-hub")?.scrollIntoView({ behavior: "smooth" }));
+          await this.hubInspect();
+        } else if (r.kind === "addon") {
+          this.link.res = r;
+          if (this.addonInspect) await this.addonInspect(r);
+          else this.link.res = { ...r, note: `${r.owner}/${r.repo} is a Protoart add-on.` };
+        } else this.link.res = r;
+      } catch (e) { this.link.error = e.message; }
+      this.link.busy = false;
+    },
+    linkClear() { Object.assign(this.link, { url: "", busy: false, error: "", res: null, installing: {} }); },
+    linkDirLabel(d) {
+      return { checkpoints: "base model", loras: "LoRA", vae: "VAE", controlnet: "ControlNet", diffusion_models: "ComfyUI model part",
+               text_encoders: "ComfyUI text encoder", clip_vision: "ComfyUI image encoder", upscale_models: "upscaler" }[d] || d || "";
+    },
+    async linkInstall(f) {
+      this.link.installing = { ...this.link.installing, [f.name]: "Installing…" };
+      try {
+        await call("link_install", { url: f.url, name: f.name, directory: f.directory });
+        f.have = true;
+        this.models = await call("list_models");
+        await this.refreshLoras();
+        await this.refreshExtras();
+        this.status = `${f.name} installed`;
+      } catch (e) {
+        if (!e.cancelled) this.link.error = `${f.name}: ${e.message}`;
+      }
+      const left = { ...this.link.installing };
+      delete left[f.name];
+      this.link.installing = left;
+    },
+    linkUseInCreate() {  // the workflow's settings into Create (its model if you have it, else one of the same kind)
+      const r = this.link.res;
+      if (!r || !r.settings) return;
+      this.tab = "create";
+      this.applyImported(r.settings);
+      if (r.family && this.family !== r.family) {
+        const m = this.models.find((x) => this.isInstalled(x) && x.family === r.family);
+        if (m) { this.selectModel(m.id); this.status += ` · using ${m.label} (the workflow is for ${this.familyName(r.family)})`; }
+      }
+    },
+    linkOpenRecipe(rc) {
+      if (rc.id) {
+        this.tab = "i2i";
+        this.setI2iMode("edit");
+        this.$nextTick(() => { if (this.form.edit_recipe !== rc.id) this.pickEditRecipe(rc.id); });
+      }
     },
     civJob() {
       return this.queue.find((j) => j.cmd === "civitai_download");

@@ -668,3 +668,10 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 /* ⚡ SDXL fast engine note above Generate */
 .fast-engine-note { margin: 4px 0 2px; }
 .fast-engine-note.slow { color: var(--warn, #e0b050); }
+
+/* Models → 📥 Add from link */
+.link-card .link-files { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.link-card .link-files td { padding: 3px 6px; vertical-align: top; }
+.link-card .link-files td:first-child { width: 1.4em; }
+.link-recipe { margin: 6px 0; }
+.link-note { margin: 6px 0; }
