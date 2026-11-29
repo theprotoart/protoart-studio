@@ -140,3 +140,10 @@ def test_instantid_helpers():
     h2 = {"tokens": None}
     iid.feed_face_tokens(cn, h2)  # a new picture's holder is read, not the first one
     assert isinstance(cn.forward(1, encoder_hidden_states=E()), E)
+
+
+def test_from_pipe_keeps_quantized_parts():
+    import pathlib
+    eng = (pathlib.Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    assert eng.count(".from_pipe(") == 2  # only inside _from_pipe (and its docstring)
+    assert 'if getattr(m, "is_quantized", False) and isinstance(m, torch.nn.Module):' in eng

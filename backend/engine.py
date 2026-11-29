@@ -784,6 +784,33 @@ def _keep_dtype(pipe):
     return {"torch_dtype": dt} if dt is not None else {}
 
 
+def _from_pipe(cls, pipe, **kw):
+    """cls.from_pipe(pipe) keeping each part's precision. from_pipe always casts the new pipeline to one dtype, and a
+    quantized part (the 8-bit SDXL, SDNQ models) refuses any cast ("Casting a quantized model to a new dtype is
+    unsupported"): while it runs, those parts only move device, and their precision stays as it was loaded."""
+    import torch
+    patched = []
+    for m in (getattr(pipe, "components", {}) or {}).values():
+        if getattr(m, "is_quantized", False) and isinstance(m, torch.nn.Module):
+            orig = m.to
+
+            def to(*a, _orig=orig, _m=m, **k):
+                a = tuple(x for x in a if x is not None and not isinstance(x, torch.dtype))
+                k.pop("dtype", None)
+                return _orig(*a, **k) if (a or k) else _m
+
+            m.to = to
+            patched.append(m)
+    try:
+        return cls.from_pipe(pipe, **kw, **_keep_dtype(pipe))
+    finally:
+        for m in patched:
+            try:
+                del m.to
+            except AttributeError:
+                pass
+
+
 def _from_tdict(cls, path, **kw):
     """Build a pipeline (or model) from a DiffusionBee .tdict via diffusers' single-file loader.
     The loader normally reads .safetensors/.ckpt; we hand it the tdict's weights instead."""
@@ -1586,7 +1613,7 @@ class Engine:
                 cls = diffusers.StableDiffusionXLControlNetImg2ImgPipeline if img2img else diffusers.StableDiffusionXLControlNetPipeline
             else:
                 cls = diffusers.StableDiffusionControlNetImg2ImgPipeline if img2img else diffusers.StableDiffusionControlNetPipeline
-            self.cn_pipes[key] = cls.from_pipe(self.pipe, controlnet=self.controlnets[ck], **_keep_dtype(self.pipe))
+            self.cn_pipes[key] = _from_pipe(cls, self.pipe, controlnet=self.controlnets[ck])
         return self.cn_pipes[key], cmap
 
     def control_preview(self, args):
@@ -3726,7 +3753,7 @@ class Engine:
     def _i2i_pipe(self):
         if self.i2i_pipe is None:
             from diffusers import AutoPipelineForImage2Image
-            self.i2i_pipe = AutoPipelineForImage2Image.from_pipe(self.pipe, **_keep_dtype(self.pipe))  # shares weights
+            self.i2i_pipe = _from_pipe(AutoPipelineForImage2Image, self.pipe)  # shares weights
             self._quiet(self.i2i_pipe)
         return self.i2i_pipe
 
@@ -3736,7 +3763,7 @@ class Engine:
             from diffusers import AutoPipelineForInpainting
             if "Inpaint" in type(self.pipe).__name__:
                 return self.pipe  # an inpainting model is already an inpainting pipeline
-            self.inp_pipe = AutoPipelineForInpainting.from_pipe(self.pipe, **_keep_dtype(self.pipe))
+            self.inp_pipe = _from_pipe(AutoPipelineForInpainting, self.pipe)
             self._quiet(self.inp_pipe)
         return self.inp_pipe
 
@@ -3848,7 +3875,7 @@ class Engine:
         key = ("instantid", img2img)
         if key not in self.cn_pipes:
             cls = diffusers.StableDiffusionXLControlNetImg2ImgPipeline if img2img else diffusers.StableDiffusionXLControlNetPipeline
-            self.cn_pipes[key] = cls.from_pipe(self.pipe, controlnet=cn, **_keep_dtype(self.pipe))
+            self.cn_pipes[key] = _from_pipe(cls, self.pipe, controlnet=cn)
         return self.cn_pipes[key]
 
     def _instantid_embeds(self, pipe, pack, cfg_on):
