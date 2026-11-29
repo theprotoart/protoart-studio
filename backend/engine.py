@@ -3441,7 +3441,10 @@ class Engine:
             phase = {"name": ""}
             first_step, slow_warned = [0.0], [False]
 
+            first_step = threading.Event()
+
             def on_step(p, step, timestep, kw, _i=i):
+                first_step.set()
                 self.wait_if_paused()
                 if self.cancel_event.is_set():
                     raise Cancelled()
@@ -3564,8 +3567,21 @@ class Engine:
             kv_on = (is_sd and not self.ip_key and getattr(pipe, "unet", None) is not None
                      and not os.environ.get("PROTOART_NO_KV_CACHE") and kv_cache.install(pipe.unet) > 0)
             reg_orig = regions.install(pipe.unet, reg_proc) if reg_proc is not None else None
+
+            def slow_start():  # the first step not done after 90 s: almost always the Mac out of memory (swapping)
+                if first_step.is_set() or self.cancel_event.is_set():
+                    return
+                sw = _swap_used_gb()
+                self.emit({"type": "status", "msg": (
+                    f"The first step is very slow: this Mac is short of memory (swap {sw:.1f} GB in use). Quit other "
+                    "apps (browsers use a lot) and it speeds up; or Stop and try a smaller size"
+                    + (" or Freer (no ControlNet)" if control else "") + ".")})
+            watch = threading.Timer(90, slow_start)
+            watch.daemon = True
+            watch.start()
             try:
                 image = pipe(**call).images[0]
+                watch.cancel()
                 if _looks_blank(image) and control:
                     import controlnet as cnet
                     if cnet.LAST_SOURCE.get(control["type"]) == "diffusionbee":
@@ -3621,6 +3637,7 @@ class Engine:
                 self.emit({"type": "skipped", "image": i + 1, "images": n})
                 continue
             finally:
+                watch.cancel()
                 if reg_orig is not None:
                     regions.remove(pipe.unet, reg_orig)
                 if kv_on:
@@ -3896,11 +3913,22 @@ class Engine:
         t = self.torch()
         dev, dt = self.device(), pipe.unet.dtype
         pics = ([style_image] if style_image is not None else []) + [pack["crop"]]
-        embs = pipe.prepare_ip_adapter_image_embeds(ip_adapter_image=pics, ip_adapter_image_embeds=None, device=dev,
-                                                     num_images_per_prompt=1, do_classifier_free_guidance=cfg_on)
+        if "embs" not in pack:  # once per job: the pictures don't change between seeds
+            enc = getattr(pipe, "image_encoder", None)
+            if enc is not None:
+                enc.to(dev)
+            with t.no_grad():
+                pack["embs"] = pipe.prepare_ip_adapter_image_embeds(
+                    ip_adapter_image=pics, ip_adapter_image_embeds=None, device=dev, num_images_per_prompt=1,
+                    do_classifier_free_guidance=cfg_on)
+            if enc is not None and 0 < total_ram_gb() < 16:
+                enc.to("cpu")  # 8 GB Macs: the picture encoder (~1.3 GB) isn't needed while it draws
+                self.release_memory()
+        embs = pack["embs"]
         layer = pipe.unet.encoder_hid_proj.image_projection_layers[len(pics) - 1]
         layer.clip_embeds = embs[-1].to(dtype=dt)
         layer.shortcut = True  # Plus v2
+        self.emit({"type": "status", "msg": "👤 Drawing, keeping the face…"})
         return {"ip_adapter_image_embeds": embs[:-1] + [_fid.id_embeds(t, pack["emb"], cfg_on, dev, dt)]}
 
     # ------------------------------------------------------------ Hi-res fix
