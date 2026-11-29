@@ -1903,6 +1903,7 @@ const protoartApp = createApp({
           sections: [
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
+              "A job that hasn't done its first step yet says “still getting ready: loading the model (and any first-time download)…” instead of “almost done”.",
               "📈 Download numbers: <i>Download stats.command</i> in the ProtoartStudio folder adds today's GitHub and Hugging Face download counts to download-stats.csv, so they're kept even if an old release is deleted.",
             ] },
             { h: "1.6.32: a sturdier ↻ Install and restart", items: [
@@ -4688,9 +4689,11 @@ const protoartApp = createApp({
           }
         }
         const over = j.state === "running" && est - elapsed < 3;  // still running past the estimate
+        const pr0 = this.progress;  // no step done yet: it's still loading (a model, a ControlNet, a first download)
+        const loading = over && !(pr0 && pr0.job === j.id && pr0.step > 0);
         const remaining = Math.max(1, est - elapsed);
         clock += remaining;
-        return { id: j.id, remaining, finishIn: clock, measured, over };
+        return { id: j.id, remaining, finishIn: clock, measured, over, loading };
       });
     },
     elapsedText() {
@@ -10517,6 +10520,7 @@ const protoartApp = createApp({
       if (!e) return "";
       const guess = e.measured ? "" : " (rough guess until the first run)";
       if (job.state === "running" && this.paused) return `❚❚ Paused · ~${this.formatDuration(e.remaining)} left when resumed`;
+      if (job.state === "running" && e.loading) return "still getting ready: loading the model (and any first-time download)…";
       if (job.state === "running" && e.over) return "taking longer than usual: almost done…";
       return job.state === "running"
         ? `~${this.formatDuration(e.remaining)} left`
