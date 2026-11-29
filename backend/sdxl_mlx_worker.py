@@ -82,6 +82,22 @@ class Tok:
 TOKENS = "text_model.embeddings.token_embedding.weight"
 
 
+def _load_some(path, skip=()):
+    """The tensors of a .safetensors file whose names don't start with `skip`, read one by one (not the whole file)."""
+    import mlx.core as mx
+    try:
+        from safetensors import safe_open
+        out = {}
+        with safe_open(path, framework="mlx") as f:
+            for k in f.keys():
+                if not k.startswith(skip):
+                    out[k] = f.get_tensor(k)
+        return out
+    except Exception as e:  # noqa: BLE001  (e.g. a bfloat16 file): the whole file, as before
+        print(f"[sdxl-mlx] reading parts of the file didn't work ({e}); reading all of it", file=sys.stderr, flush=True)
+        return {k: v for k, v in mx.load(path).items() if not k.startswith(skip)}
+
+
 def _one_file(folder):
     files = sorted(glob.glob(os.path.join(folder, "*.safetensors")))
     fp16 = [f for f in files if ".fp16." in f]
@@ -124,8 +140,13 @@ class Engine:
                 "force_zeros_for_empty_prompt", True))
         except OSError:
             self.zeros_for_empty = True
-        parts = convert.split(mx.load(m["file"])) if m.get("file") else {}
         started = time.time()
+        # a single-file checkpoint: read only the parts used (not the picture model when its 8-bit copy is used,
+        # which was ~5 GB more to read from the drive)
+        skip = ("model.diffusion_model.",) if m.get("unet_sdnq") else ()
+        if m.get("vae_file"):
+            skip += ("first_stage_model.", "vae.")
+        parts = convert.split(_load_some(m["file"], skip)) if m.get("file") else {}
 
         send({"type": "status", "msg": "Loading the text readers…"})
         te1 = mx.load(_one_file(dirs["text_encoder"])) if dirs.get("text_encoder") else parts["te1"]
@@ -134,6 +155,8 @@ class Engine:
         self.te2 = CLIPText(dict(te2), _cfg(os.path.join(rec, "text_encoder_2")), bits=m.get("te_bits"))
         self.tok1, self.tok2 = Tok(os.path.join(rec, "tokenizer")), Tok(os.path.join(rec, "tokenizer_2"))
         mx.eval(list(self.te1.w.values()), list(self.te2.w.values()))
+        del te1, te2
+        parts.pop("te1", None), parts.pop("te2", None)
         self.vocab = {1: self.te1.w[TOKENS], 2: self.te2.w[TOKENS]}  # (embeddings add rows after these)
 
         send({"type": "status", "msg": "Loading the image decoder…"})
@@ -144,6 +167,8 @@ class Engine:
             vw = mx.load(_one_file(dirs["vae"])) if dirs.get("vae") else parts["vae"]
         self.vae = VAE(convert.vae(dict(vw), vcfg), vcfg)
         mx.eval(list(self.vae.w.values()))
+        del vw
+        parts.pop("vae", None)
 
         send({"type": "status", "msg": "Loading the picture model" + (" (8-bit)…" if m.get("bits") else "…")})
         if m.get("unet_sdnq"):
@@ -154,6 +179,7 @@ class Engine:
                     continue
                 s = raw.get(k[: -len(".weight")] + ".scale") if k.endswith(".weight") else None
                 uw[k] = ("sdnq", v, s) if s is not None and v.dtype == mx.int8 else v
+            del raw  # (each layer's 8-bit original goes as soon as it's converted)
         elif dirs.get("unet"):
             uw = dict(mx.load(_one_file(dirs["unet"])))
         else:
@@ -161,9 +187,14 @@ class Engine:
         parts = None
         self.unet = UNet(uw, self.ucfg, bits=m.get("bits"), attn_mb=m.get("attn_mb") or 0)
         mx.eval(list(self.unet.w.values()))
+        del uw
+        import gc
+        gc.collect()
+        mx.clear_cache()
         self.key = m.get("key")
-        print(f"[sdxl-mlx] loaded in {time.time() - started:.1f}s; memory {mx.get_active_memory() / 2**30:.1f} GB",
-              file=sys.stderr, flush=True)
+        print(f"[sdxl-mlx] loaded in {time.time() - started:.1f}s; memory {mx.get_active_memory() / 2**30:.1f} GB "
+              f"(peak while loading {mx.get_peak_memory() / 2**30:.1f} GB)", file=sys.stderr, flush=True)
+        mx.reset_peak_memory()  # (the picture's own peak is reported after it)
 
     # ------------------------------------------------------------------ LoRAs
     def set_loras(self, loras):

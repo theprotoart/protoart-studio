@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- ⚡ SDXL fast engine, lighter loading: a single-file checkpoint is read part by part (`_load_some`, safetensors `framework="mlx"`; the whole file only if that fails), skipping the picture model when its 8-bit copy is used (Pony read all 6.9 GB from the drive: 51 s); each source is let go as soon as it's converted; the log gives memory after loading and the loading peak, and the picture's own peak.
+- Time left: learned per model *and* engine (`perfKey`; Create's ⚡ jobs carry `ui_engine: "mlx"`), so SDXL's estimate no longer comes from PyTorch's speed (1 h 13 min shown for a 5-minute picture).
+- Civitai ⤓ All N in this pack: embeddings you already have are skipped (`skip_existing`), not an error.
 - ⚡ SDXL fast engine: ✨ FreeU (`UNet._freeu`, diffusers' `apply_freeu`: half the backbone channels × b, the skip's centre 2×2 of the spectrum × s, on up blocks 0 and 1; the mask is ifftshifted instead of shifting the spectrum, checked equal) — your FreeU setting no longer sends SDXL to PyTorch. Create shows above Generate whether SDXL / Pony runs on the fast engine (`fastEngineBlockers`: Fast mode, other samplers, Hi-res fix, face detailer, Instant look, Pose & ControlNet, Small change, Seamless, regions, [a:b] edits) with ⚡ turn them off (`fastEngineFix`).
 - Preload (picking a model) for SDXL / Pony / Illustrious loads it on the fast engine (`_sdxl_mlx_preload`) instead of PyTorch, which Create then had to unload again (the log showed `loaded sdxl_int8` in PyTorch before an MLX job). `_sdxl_mlx_load` and `_sdxl_vae_file` are shared by preload and Create.
 - Civitai: after an embedding download, Models → Embeddings, VAEs & ControlNets opens on Embeddings with the new one searched (`showEmbeddings`; a pack shows its type); the status says where it is.

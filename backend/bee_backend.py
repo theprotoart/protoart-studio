@@ -383,6 +383,7 @@ class JobQueue:
                         height=a.get("height"), strength=a.get("strength") if a.get("init_image") else None,
                         enhance=bool(a.get("enhance_prompt")), faces=bool(a.get("restore_faces")),
                         fast=bool(a.get("fast")), nsfw_prompt=content.prompt_flag(a.get("prompt")),
+                        engine=a.get("ui_engine") or None,  # ⚡ the SDXL fast engine: its own time-left figures
                         # which tab made it: the live preview shows only there (Create or Image to image)
                         i2i=bool(a.get("init_image") or (isinstance(a.get("control"), dict) and a["control"].get("type"))),
                         loras=[{"name": l.get("name"), "weight": l.get("weight", 1.0)} for l in (a.get("loras") or [])
@@ -2004,6 +2005,12 @@ def civitai_job(a, eng):
             eng.emit({"type": "status", "msg": f"Downloading {info['name']}: {got / 1e6:.0f}"
                                                + (f" of {total / 1e6:.0f} MB" if total else " MB")})
         try:
+            f = info.get("file") or {}
+            have = os.path.join(dest, civitai.safe_filename(f.get("name"), civitai.allowed_extensions(info.get("kind"))))
+            if a.get("skip_existing") and f.get("name") and os.path.exists(have):  # (a pack: the ones you have stay)
+                eng.emit({"type": "status", "msg": f"{os.path.basename(have)} is already there"})
+                return {"path": have, "name": os.path.splitext(os.path.basename(have))[0], "kind": info["kind"],
+                        "family": info.get("family"), "dest": dest, "had": True}
             path = civitai.download(info, dest, token, progress, cancelled=eng.cancel_event.is_set)
             if info.get("vae_file"):  # the VAE its page offers: fetched with it, used with it automatically
                 eng.emit({"type": "status", "msg": f"Downloading the VAE that comes with {info['name']}…"})

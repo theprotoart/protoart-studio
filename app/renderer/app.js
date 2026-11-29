@@ -5,6 +5,8 @@ const { createApp } = Vue;
 let nextId = 1;
 const pending = new Map();
 const listeners = [];
+// time-left figures are learned per model, and separately when the ⚡ fast engine makes it (SDXL / Pony)
+const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras"];
 const HEAVY = new Set(["store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
@@ -4701,7 +4703,7 @@ const protoartApp = createApp({
         if (j.cmd === "generate") {
           const fam = this.models.find((m) => m.id === j.model)?.family || "sdxl";
           const mp = ((j.width || 1024) * (j.height || 1024)) / 1e6;
-          const p = this.perf.models[j.model] || {};
+          const p = this.perf.models[perfKey(j)] || {};
           if (!p.sps) measured = false;
           const sps = (p.sps || DEFAULT_SPS_PER_MP[fam]) * mp;
           const steps = Math.max(1, Math.ceil((j.steps || 25) * (j.strength || 1)));
@@ -5055,7 +5057,7 @@ const protoartApp = createApp({
         if (run && run.cmd === "generate" && run.id === m.job && this.timing.job === m.job && this.timing.lastAt) {
           const tail = (Date.now() - this.timing.lastAt) / 1000;
           if (tail > 0 && tail < 600) {
-            const pm = (this.perf.models[run.model] ||= {});
+            const pm = (this.perf.models[perfKey(run)] ||= {});
             pm.tail = pm.tail == null ? tail : pm.tail * 0.6 + tail * 0.4;
             saveJSON(PERF_KEY, this.perf);
           }
@@ -5594,17 +5596,19 @@ const protoartApp = createApp({
       const dest = this.civ.dest, pack = f.pack;
       Object.assign(this.civ, { msg: `${pack.length} embeddings from ${f.name} added to the downloads below`, error: "",
                                 found: null, url: "", last: "" });
-      const got = [], failed = [];
+      const got = [], had = [], failed = [];
       await Promise.all(pack.map(async (v) => {
         try {
-          await call("civitai_download", { url: v.url, dest, name: `${f.name} · ${v.version}` });
-          got.push(v.version);
+          const r = await call("civitai_download", { url: v.url, dest, name: `${f.name} · ${v.version}`, skip_existing: true });
+          (r && r.had ? had : got).push(v.version);
         } catch (e) {
-          if (!e.cancelled) failed.push(`${v.version} (${e.message || e})`);
+          if (/is already in/.test(String(e.message || e))) had.push(v.version);  // you have it: nothing to do
+          else if (!e.cancelled) failed.push(`${v.version} (${e.message || e})`);
         }
       }));
       await this.refreshEmbeddings();
-      this.civ.msg = `${got.length} of ${pack.length} embeddings from ${f.name} are ready`
+      this.civ.msg = `${got.length + had.length} of ${pack.length} embeddings from ${f.name} are ready`
+        + (had.length ? ` (${had.length} you already had)` : "")
         + (failed.length ? ` · not downloaded: ${failed.join("; ")}` : "") + " · click them above the negative prompt (with an SDXL model)";
       this.showEmbeddings("", f.family);
       this.status = this.civ.msg;
@@ -7582,7 +7586,9 @@ const protoartApp = createApp({
       this.dropMismatchedLoras();
       if (this.rnd.every) this.randomPrompt();  // 🎲 a new random prompt each time
       if (this.loraRand.every && this.randomPool.length) await this.randomLoras(true);
-      const res = await this.runJob("generate", this.createArgs());
+      const ga = this.createArgs();
+      if (this.fastEngineBlockers && !this.fastEngineBlockers.length) ga.ui_engine = "mlx";  // (its own time-left figures)
+      const res = await this.runJob("generate", ga);
       if (res) this.models = await call("list_models"); // refresh "downloaded" flags
     },
 
@@ -10746,7 +10752,7 @@ const protoartApp = createApp({
         if (t.job === job.id && t.stepTimes.length >= 3) {
           const sorted = [...t.stepTimes].sort((a, b) => a - b);
           const mp = ((job.width || 1024) * (job.height || 1024)) / 1e6;
-          const p = (this.perf.models[job.model] ||= {});
+          const p = (this.perf.models[perfKey(job)] ||= {});
           p.sps = ema(p.sps, sorted[Math.floor(sorted.length / 2)] / 1000 / mp);
           if (this.firstStepAt && job.model !== this.lastModel) {
             p.load = ema(p.load, (this.firstStepAt - this.jobStartedAt) / 1000);
@@ -10785,7 +10791,7 @@ const protoartApp = createApp({
       const sorted = [...times].sort((a, b) => a - b);
       const perStep = sorted[Math.floor(sorted.length / 2)] / 1000;
       const job = this.queue.find((x) => x.id === pr.job);
-      const tail = (job && this.perf.models[job.model]?.tail) ?? Math.min(2 * perStep, 12);
+      const tail = (job && this.perf.models[perfKey(job)]?.tail) ?? Math.min(2 * perStep, 12);
       const stepsLeft = (pr.steps - pr.step) + (pr.images - pr.image) * pr.steps;
       const since = Math.max(0, (this.clockNow() - this.timing.lastAt) / 1000);
       const stepPart = Math.max(stepsLeft ? 1 : 0, stepsLeft * perStep - since);
