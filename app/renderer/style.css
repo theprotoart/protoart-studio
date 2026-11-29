@@ -649,3 +649,9 @@ details.fine summary { cursor: pointer; }
 .onoff.on { background: #f5c04a; color: #1b1b1b; border-color: #f5c04a; }
 .regions.reg-off > :not(label:first-child):not(.reg-offnote) { display: none !important; }
 section.cfold.shut > label:first-child > button.onoff { display: inline-block; }  /* the ON / OFF switch shows folded too */
+/* 🍬 choice buttons with their own example pictures (Sweet treat → Made of) */
+.tf-dirs.thumbs { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.tf-dirs.thumbs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 3px 5px; font-size: 10.5px; line-height: 1.15; }
+.choice-thumb { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px; display: block; }
+.choice-emoji { display: flex; align-items: center; justify-content: center; font-size: 24px; background: rgba(255, 255, 255, .05); }
+.tf-layout > *:has(.tf-dirs.thumbs) { grid-column: 1 / -1; width: auto; max-width: none; height: auto; aspect-ratio: auto; }

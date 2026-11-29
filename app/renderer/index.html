@@ -3766,8 +3766,11 @@
                   <input type="text" v-model="form.tf.words[sl.id]" placeholder="e.g. PASTA" maxlength="40" title="A word or two (three short lines at most). Leave it empty to use the shape in box 1">
                 </template>
                 <div v-else-if="sl.kind === 'choice'" class="pair-empty tf-word tf-choice"><b>{{ tfSlotLabel(sl) }}</b>
-                  <div class="tf-dirs">
-                    <button v-for="o in sl.options" :key="o[0]" :class="{on: (form.tf.words[sl.id] || sl.dflt) === o[0]}" @click="tfChoose(sl, o[0])">{{ o[1] }}</button>
+                  <div class="tf-dirs" :class="{thumbs: !!sl.thumbs}">
+                    <button v-for="o in sl.options" :key="o[0]" :class="{on: (form.tf.words[sl.id] || sl.dflt) === o[0], 'has-thumb': !!sl.thumbs}" @click="tfChoose(sl, o[0])">
+                      <img v-if="sl.thumbs && choiceThumb(sl, o[0])" :src="choiceThumb(sl, o[0])" alt="" class="choice-thumb">
+                      <span v-else-if="sl.thumbs" class="choice-thumb choice-emoji">{{ o[1].split(' ')[0] }}</span>
+                      <span>{{ sl.thumbs ? o[1].split(' ').slice(1).join(' ') : o[1] }}</span></button>
                   </div>
                 </div>
                 <div v-else class="pair-slot" :class="{over: pairOver === sl.id, filled: !!form.tf.pics[sl.id]}" @dragover.prevent="pairOver = sl.id" @dragleave="pairOver = ''"

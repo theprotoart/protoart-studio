@@ -6,6 +6,7 @@
 - Models: a model that runs on less memory in parts (Krea 2 Turbo) shows "needs 16 GB RAM (32 GB+ is faster)" (`needRamText`), not 32 GB.
 - What's new: the 1.6.31 list no longer names the ★ starred looks twice.
 - 🍬 Sweet treat (`tf_sweet`, Transform): an object or simple shape rebuilt as peppermint candy, sugared gummy, jelly, cupcake, layer cake or chocolate (a `choice` slot whose options carry their own wording), or your own treat; text in an item box picks ✏️ My own (a choice with an `own` option gives way to a filled-in box). Prompt only, no LoRA.
+- 🍬 Sweet treat: Made of is a row of picture tiles (`thumbs: "tf_sweet"` on the choice slot, `CHOICE_THUMBS`, `choiceThumb`, assets/presets/tf_sweet_<treat>.jpg); Peppermint and Sugared gummy have their pictures, the others show their emoji until theirs are made; the Sweet treat tile uses the peppermint one.
 - 🎭 Choice buttons write their wording into the prompt box (`tfStartPrompt`, `tfChoose`, `tfChoiceText`): a look starts with each choice's line, a click swaps it; `tfBuild` adds a line only if it isn't there already (and the ✏️ own-treat switch replaces the picked line). Before, the lines were only added when it ran, so the prompt box never changed.
 - 🔁 Face swap: the "I have permission" tick box is gone; a one-time box (licence, permission, about 0.5 GB to download) asks before the first swap, remembered in `protoart.swapConsent`.
 - 🗺 Create → Regions: an ON / OFF switch (`.onoff`) in the section's title replaces the "Use regional prompts" tick; switched off, only a one-line note shows.
