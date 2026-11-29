@@ -633,6 +633,7 @@ details.fine summary { cursor: pointer; }
 .tf-star.on { color: #f5c04a; }
 .tf-dirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin-top: 4px; }
 .tf-dirs button { padding: 4px 2px; font-size: 11px; }
+.tf-dirs button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; min-width: 0; line-height: 1.2; }  /* a long choice (🖌 SDXL · InstantStyle) wraps inside its button, never past it */
 .tf-dirs button.on { border-color: #f5c04a; color: #f5c04a; }
 .tf-sec { margin-top: 12px; }
 .style-xfer { margin: 6px 0 10px; }
