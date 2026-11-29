@@ -3242,7 +3242,7 @@ class Engine:
                 req = {"cmd": "generate", "prompt": prompts[i], "negative_prompt": negatives[i], "width": width,
                        "height": height, "steps": steps, "cfg": cfg, "seed": seeds[i], "sampler": sampler_id,
                        "clip_skip": clip_skip, "loras": loras, "cfg_rescale": float(args.get("cfg_rescale") or 0),
-                       "embeddings": list(embs),
+                       "embeddings": list(embs), **({"freeu": FREEU["sdxl"]} if args.get("freeu") else {}),
                        "preview": self.previews, "out": str(out)}
                 if init_path:
                     req.update(init_image=str(init_path), strength=strength)
@@ -3287,6 +3287,8 @@ class Engine:
                     settings.update(init_image=str(args["init_image"]), strength=strength)
                 if float(args.get("cfg_rescale") or 0) > 0:
                     settings["cfg_rescale"] = float(args["cfg_rescale"])
+                if args.get("freeu"):
+                    settings["freeu"] = True
                 if face_info:
                     settings["face_restore"] = face_info
                 if args.get("grid_cell"):
@@ -3550,7 +3552,7 @@ class Engine:
                 "ControlNet": control, "an image prompt": ip, "Keep the face": fid or iid,
                 "inpaint/expand": mask is not None, "Hi-res fix": hires, "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
-                "Seamless": args.get("seamless"), "Fast mode": args.get("fast"), "FreeU": args.get("freeu"),
+                "Seamless": args.get("seamless"), "Fast mode": args.get("fast"),
                 "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
                 "a .pt embedding": not embs_ok})
             if why is None:

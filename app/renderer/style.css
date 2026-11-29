@@ -664,3 +664,7 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
   --lit: #f5c04a; --rest: rgba(255, 255, 255, .08);
   background: conic-gradient(var(--lit) 0 var(--p), var(--rest) var(--p) 100%); }
 .size-pie-btn.on .size-pie { --lit: #3a2400; --rest: rgba(255, 255, 255, .55); border-color: #3a2400; }  /* on the lit button */
+
+/* ⚡ SDXL fast engine note above Generate */
+.fast-engine-note { margin: 4px 0 2px; }
+.fast-engine-note.slow { color: var(--warn, #e0b050); }

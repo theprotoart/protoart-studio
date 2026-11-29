@@ -1138,6 +1138,12 @@
 
       <div v-if="createSkips.length" class="hint skip-note" title="These are switched on but can't be used with this model or together, so this picture is made without them">
         ⓘ Left out this time: {{ createSkips.join(' · ') }}</div>
+      <div v-if="fastEngineBlockers" class="hint fast-engine-note" :class="{slow: fastEngineBlockers.length}">
+        <template v-if="!fastEngineBlockers.length">⚡ Runs on the fast engine (Apple GPU)</template>
+        <template v-else>🐢 Standard engine (much slower on 8 GB) because of {{ fastEngineBlockers.map(b => b.label).join(', ') }}
+          <button v-if="fastEngineBlockers.some(b => b.fix)" class="link" @click="fastEngineFix"
+                  title="Switch these off so SDXL / Pony runs on the fast engine">⚡ turn {{ fastEngineBlockers.filter(b => b.fix).length > 1 ? 'them' : 'it' }} off</button></template>
+      </div>
       <div class="actions" :class="{busy}">
         <button class="primary" @click="generate" :disabled="backendDead">{{ busy ? 'Add to queue' : 'Generate' }} ⌘↵</button>
         <div v-if="busy" class="stop-group">

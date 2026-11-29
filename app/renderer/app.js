@@ -5,6 +5,8 @@ const { createApp } = Vue;
 let nextId = 1;
 const pending = new Map();
 const listeners = [];
+// samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
+const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras"];
 const HEAVY = new Set(["store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
@@ -1920,6 +1922,7 @@ const protoartApp = createApp({
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
               "<b>Smaller, quicker Image to image</b>: pick <b>Size: Full · ¾ · ½</b> (little pies: the lit slice is how much of the size you get) (Change it, ControlNet, Inpaint, and Style transfer with SDXL · InstantStyle or 👤 Keep the face): the picture keeps its shape at a smaller size (½ is about 4× quicker).",
+              "<b>⚡ or 🐢 above Generate</b> (SDXL, Pony, Illustrious): Create says whether the next picture runs on the fast engine. If something switched on keeps it on the standard engine (Hi-res fix, Seamless, ⚡ Fast mode, a sampler it doesn't have…), it names them, with <b>⚡ turn them off</b> to switch them all off in one click. <b>FreeU</b> now works on the fast engine too.",
               "<b>Large sizes for SDXL</b> (and Pony, Illustrious, Anima, FLUX 3): with the Max size dial on <b>Large (1280)</b> there are now Large buttons for every shape (square, 2:3, 3:4, 9:16 and their landscape versions), so you can pick a shape at that size. Large is slower: about 1.6× the time of Medium.",
               "<b>Embedding packs from Civitai</b>: when a Civitai page holds several embeddings (each one a version, like the SDXL style and negative packs), Check shows <b>⤓ All N in this pack</b> next to ⤓ Download (which gets only the one the link points to) to download every one at once; afterwards Models opens on Embeddings to show them. Type an embedding's name in the prompt (or the negative prompt for the ones ending in _Neg), or click it above the negative prompt.",
               "<b>ControlNet, clearer choice</b>: “When it guides the picture” is now <b>What to copy from the map</b>: <b>Exactly</b>, <b>Closely</b>, <b>Just the layout</b> or <b>Just the fine lines</b>, each with one plain sentence on what you get.",
@@ -2611,8 +2614,9 @@ const protoartApp = createApp({
               "It's saved with every image (shown in the image's details and in its embedded settings, as “Clip skip: 2”), and in presets. ERNIE and the fast engine don't use it, so it's hidden for them." ] },
             { h: "⚡ SDXL and Pony on the fast engine", items: [
               "<b>What it is</b>: SDXL, Pony and Illustrious models make pictures on the Apple GPU with MLX, the way DiffusionBee does: the model is read straight from its file (no conversion), the big layers stay 8-bit on Macs under 16 GB, and attention runs in one fused step. You don't switch anything on: Create and 🔄 Change it use it by themselves, and a picture's details say <i>engine: mlx</i>.",
-              "<b>It works with</b>: your LoRAs (the usual kind from Civitai), SDXL embeddings (.safetensors), long prompts and (word:1.2) weights, CLIP skip, the VAE you pick, CFG rescale, the live preview, and the samplers Euler, Euler Karras, Euler a, DPM++ 2M, DPM++ 2M Karras and DPM++ 2M SDE Karras.",
-              "<b>Not yet</b> (these use the standard engine, as before): ControlNet, image prompts and 👤 Keep the face, Inpaint and Expand, Hi-res fix, the face detailer, regions, FreeU, Seamless, ⚡ Fast mode, older .pt embeddings, [a:b] prompt editing, LoHa / LoKr LoRAs, other samplers, and v-prediction models.",
+              "<b>Which one will it use?</b> Above Generate, Create shows ⚡ <i>Runs on the fast engine</i>, or 🐢 <i>Standard engine because of …</i> with <b>⚡ turn them off</b>.",
+              "<b>It works with</b>: your LoRAs (the usual kind from Civitai), SDXL embeddings (.safetensors), ✨ FreeU, long prompts and (word:1.2) weights, CLIP skip, the VAE you pick, CFG rescale, the live preview, and the samplers Euler, Euler Karras, Euler a, DPM++ 2M, DPM++ 2M Karras and DPM++ 2M SDE Karras.",
+              "<b>Not yet</b> (these use the standard engine, as before): ControlNet, image prompts and 👤 Keep the face, Inpaint and Expand, Hi-res fix, the face detailer, regions, Seamless, ⚡ Fast mode, older .pt embeddings, [a:b] prompt editing, LoHa / LoKr LoRAs, other samplers, and v-prediction models.",
               "<b>If something goes wrong</b> it isn't lost: that picture is made with the standard engine instead, and the Backend log says why. The same seed gives a different picture than the standard engine (each makes its starting noise its own way)." ] },
           ] },
         { id: "i2i", go: "i2i", icon: "🖼", title: "Image to image", summary: "Change a picture, or follow its structure with ControlNet",
@@ -4281,6 +4285,26 @@ const protoartApp = createApp({
       }
       return out;
     },
+    fastEngineBlockers() {  // ⚡ SDXL / Pony: what makes Create use the standard engine instead of the fast one
+      if (this.family !== "sdxl" || this.currentModel?.engine === "mlx" || this.currentModel?.inpaint) return null;
+      const f = this.form, out = [];
+      const add = (label, fix) => out.push({ label, fix });
+      if (f.fast) add("⚡ Fast mode", () => this.toggleFast(false));
+      else if (f.sampler && !FAST_SDXL_SAMPLERS.includes(f.sampler))
+        add("the " + ((this.samplers.find((x) => x.id === f.sampler) || {}).label || f.sampler) + " sampler",
+            () => { this.form.sampler = "dpmpp_2m_karras"; this.onSamplerChange(); });
+      if (f.hires && f.hires.on) add("Hi-res fix", () => { this.form.hires.on = false; });
+      if (f.face_detailer && f.face_detailer.on) add("the face detailer", () => { this.form.face_detailer.on = false; });
+      if (f.ip_adapter && f.ip_adapter.image) add("the 🖼 Instant look", () => { this.form.ip_adapter.image = ""; });
+      if (f.cc && f.cc.image && f.cc.type) add("🦴 Pose & ControlNet", () => { this.form.cc.image = ""; });
+      if (Number(f.var_strength) > 0) add("🎲 Small change", () => { this.form.var_strength = 0; });
+      if (f.seamless) add("🧱 Seamless", () => { this.form.seamless = false; });
+      const rp = ((f.regions || {}).prompts || []).filter((x) => String(x || "").trim());
+      if (f.regions && f.regions.on && rp.length >= 2) add("🗺 regions", () => { this.form.regions.on = false; });
+      if (/\[[^\[\]:]*:[^\[\]:]*:\s*\d+(\.\d+)?\s*\]|\[[^\[\]:]+:\s*\d+(\.\d+)?\s*\]/.test(f.prompt || ""))
+        add("[a:b:0.5] prompt editing", null);
+      return out;
+    },
     createSkips() {  // what Create will leave out of the next picture, and why (instead of skipping it silently)
       const f = this.form, out = [];
       const sd = ["sd15", "sdxl"].includes(this.family) && this.currentModel?.engine !== "mlx";
@@ -5640,6 +5664,11 @@ const protoartApp = createApp({
     swapSize() {
       [this.form.width, this.form.height] = [this.form.height, this.form.width];
       if (this.form.size_ratio) this.form.size_ratio = 1 / this.form.size_ratio;
+    },
+    fastEngineFix() {  // turn off everything that keeps SDXL off the fast engine (prompt editing stays: it's your text)
+      const b = this.fastEngineBlockers || [];
+      b.forEach((x) => x.fix && x.fix());
+      this.status = b.some((x) => x.fix) ? "Switched off: " + b.filter((x) => x.fix).map((x) => x.label).join(", ") + ". This picture runs on the fast engine." : "";
     },
     toggleFast(on) {
       if (on) {

@@ -28,6 +28,7 @@ class UNet(Weights):
         tl = cfg.get("transformer_layers_per_block", 1)
         self.tlayers = list(tl) if isinstance(tl, (list, tuple)) else [tl] * nb
         self.kv = {}
+        self.freeu = None  # {"b1", "b2", "s1", "s2"}: FreeU (Si et al. 2023), as diffusers' enable_freeu
 
     # ---------- building blocks ----------
     def _resnet(self, x, temb, name):
@@ -158,7 +159,10 @@ class UNet(Weights):
             n = f"up_blocks.{i}"
             j = 0
             while f"{n}.resnets.{j}.conv1.weight" in self.w:
-                h = mx.concatenate([h, skips.pop()], axis=-1)
+                skip = skips.pop()
+                if self.freeu and i < 2:  # FreeU on the two lowest-resolution up blocks
+                    h, skip = self._freeu(h, skip, i)
+                h = mx.concatenate([h, skip], axis=-1)
                 h = self._resnet(h, temb, f"{n}.resnets.{j}")
                 if f"{n}.attentions.{j}.proj_in.weight" in self.w:
                     h = self._transformer(h, f"{n}.attentions.{j}", self._heads_for(f"{n}.x"), self._layers_for("up", i))
@@ -169,6 +173,20 @@ class UNet(Weights):
                 h = self._conv(h, f"{n}.upsamplers.0.conv")
         h = self._conv(nn_silu(self._gn(h, "conv_norm_out")), "conv_out")
         return h
+
+    def _freeu(self, h, skip, i):
+        """diffusers' apply_freeu: boost half the backbone channels (b) and damp the skip's lowest frequencies (s)."""
+        import numpy as np
+        b, s = self.freeu["b1" if i == 0 else "b2"], self.freeu["s1" if i == 0 else "s2"]
+        half = h.shape[-1] // 2
+        h = mx.concatenate([h[..., :half] * b, h[..., half:]], axis=-1)
+        _, hh, ww, _ = skip.shape
+        m = np.ones((hh, ww), np.float32)  # fourier_filter(threshold=1): the centre 2x2 of the shifted spectrum
+        m[hh // 2 - 1:hh // 2 + 1, ww // 2 - 1:ww // 2 + 1] = s
+        m = mx.array(np.fft.ifftshift(m))[None, :, :, None]  # (the same place without shifting the spectrum)
+        f = mx.fft.fft2(skip.astype(mx.float32), axes=(1, 2)) * m
+        skip = mx.real(mx.fft.ifft2(f, axes=(1, 2))).astype(skip.dtype)
+        return h, skip
 
     def _time_ids_embedding(self, time_ids):
         dim = self.cfg.get("addition_time_embed_dim", 256)

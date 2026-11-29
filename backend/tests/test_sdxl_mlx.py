@@ -152,3 +152,12 @@ def test_preload_readies_the_fast_engine_not_pytorch():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     pre = src[src.index("    def preload(self"):src.index("    def _sdxl_mlx_preload(")]
     assert pre.index('spec.get("family") == "sdxl" and self._sdxl_mlx_preload(') < pre.index("self.load(model_id, force=force")
+
+
+def test_freeu_runs_on_the_fast_engine():
+    src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    gen = src[src.index('why = sdxl_mlx.why_not(args, {'):src.index('if why is None:', src.index('why = sdxl_mlx.why_not(args, {'))]
+    assert "FreeU" not in gen                                   # no longer a reason for PyTorch
+    assert '**({"freeu": FREEU["sdxl"]} if args.get("freeu") else {})' in src
+    unet = (Path(__file__).resolve().parents[1] / "mlx_sd" / "unet.py").read_text()
+    assert "if self.freeu and i < 2:" in unet and "np.fft.ifftshift(m)" in unet

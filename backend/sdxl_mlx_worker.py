@@ -272,6 +272,7 @@ class Engine:
         else:
             ctx, pooled = enc["pe"], enc["pp"]
         self.unet.prepare(ctx)
+        self.unet.freeu = a.get("freeu") or None
         tids = mx.array([[h, w, 0, 0, h, w]] * ctx.shape[0], dtype=mx.float32)
         added = (pooled.astype(mx.float16), tids)
         method, karras = sampling.SUPPORTED[a.get("sampler") or "dpmpp_2m_karras"]
