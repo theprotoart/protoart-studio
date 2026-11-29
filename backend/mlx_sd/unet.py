@@ -124,10 +124,8 @@ class UNet(Weights):
         emb = mx.concatenate([mx.cos(args), mx.sin(args)], axis=-1)  # flip_sin_to_cos
         return emb.astype(self.dtype)
 
-    def __call__(self, x, t, added=None):
-        """x: (B, H, W, C) latents NHWC; t: timestep (scalar or (B,)); added: SDXL (text_embeds, time_ids)."""
-        b = x.shape[0]
-        x = x.astype(self.dtype)
+    def _temb(self, t, added, b):
+        """The step's embedding: the timestep, plus SDXL's pooled prompt and size (added = (text_embeds, time_ids))."""
         te = self.time_embedding(t)
         if te.shape[0] != b:
             te = mx.broadcast_to(te, (b, te.shape[1]))
@@ -137,24 +135,50 @@ class UNet(Weights):
             tid = self._time_ids_embedding(time_ids)
             aug = mx.concatenate([text_embeds.astype(self.dtype), tid], axis=-1)
             temb = temb + self._lin(nn_silu(self._lin(aug, "add_embedding.linear_1")), "add_embedding.linear_2")
-        h = self._conv(x, "conv_in")
+        return temb
+
+    def _tlayers_at(self, name):
+        """How many transformer layers a block has, from its weights (a ControlNet can have fewer than the UNet)."""
+        n = 0
+        while f"{name}.transformer_blocks.{n}.norm1.weight" in self.w:
+            n += 1
+        return n
+
+    def _down(self, h, temb):
+        """conv_in's output -> (h, the skip connections in diffusers' down_block_res_samples order)."""
         skips = [h]
-        nb = len(self.cfg["block_out_channels"])
-        for i in range(nb):
+        for i in range(len(self.cfg["block_out_channels"])):
             n = f"down_blocks.{i}"
             j = 0
             while f"{n}.resnets.{j}.conv1.weight" in self.w:
                 h = self._resnet(h, temb, f"{n}.resnets.{j}")
                 if f"{n}.attentions.{j}.proj_in.weight" in self.w:
-                    h = self._transformer(h, f"{n}.attentions.{j}", self.heads[i], self._layers_for("down", i))
+                    h = self._transformer(h, f"{n}.attentions.{j}", self.heads[i], self._tlayers_at(f"{n}.attentions.{j}"))
                 skips.append(h)
                 j += 1
             if f"{n}.downsamplers.0.conv.weight" in self.w:
                 h = self._conv(h, f"{n}.downsamplers.0.conv", stride=2)
                 skips.append(h)
+        return h, skips
+
+    def _mid(self, h, temb):
         h = self._resnet(h, temb, "mid_block.resnets.0")
-        h = self._transformer(h, "mid_block.attentions.0", self.heads[-1], self.tlayers[-1])
-        h = self._resnet(h, temb, "mid_block.resnets.1")
+        if "mid_block.attentions.0.proj_in.weight" in self.w:  # (small ControlNets have a plain middle block)
+            h = self._transformer(h, "mid_block.attentions.0", self.heads[-1], self._tlayers_at("mid_block.attentions.0"))
+        return self._resnet(h, temb, "mid_block.resnets.1")
+
+    def __call__(self, x, t, added=None, control=None):
+        """x: (B, H, W, C) latents NHWC; t: timestep (scalar or (B,)); added: SDXL (text_embeds, time_ids);
+        control: a ControlNet's (down residuals, middle residual), added as diffusers' UNet does."""
+        x = x.astype(self.dtype)
+        temb = self._temb(t, added, x.shape[0])
+        h, skips = self._down(self._conv(x, "conv_in"), temb)
+        h = self._mid(h, temb)
+        if control is not None:
+            downs, mid = control
+            skips = [s + c.astype(s.dtype) for s, c in zip(skips, downs)]
+            h = h + mid.astype(h.dtype)
+        nb = len(self.cfg["block_out_channels"])
         for i in range(nb):
             n = f"up_blocks.{i}"
             j = 0

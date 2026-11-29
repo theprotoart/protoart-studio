@@ -157,6 +157,7 @@ class Engine:
         self.lora_key = None
         self.emb_key = None
         self.writer = None  # the prompt writer's small model (mlx_text), kept once used
+        self.cn, self.cn_key = None, None  # the ControlNet in use (one at a time)
         self.enc_cache = {}
         self.sd15 = False
 
@@ -170,6 +171,7 @@ class Engine:
         if m.get("key") == self.key and self.unet is not None:
             return
         self.unet = self.te1 = self.te2 = self.vae = None
+        self.cn, self.cn_key = None, None
         self.key, self.lora_key, self.emb_key, self.enc_cache = None, None, None, {}
         mx.clear_cache()
         if m.get("cache_gb"):
@@ -263,6 +265,30 @@ class Engine:
         return text
 
     # ------------------------------------------------------------------ LoRAs
+    def set_controlnet(self, c):
+        """c: {"file", "bits"?} -> the ControlNet loaded (kept for the next picture), or None (let go: its memory
+        goes back). diffusers-named weights: SD 1.5 / SDXL ControlNets and Union ProMax."""
+        import mlx.core as mx
+        from mlx_sd.controlnet import ControlNet
+        key = (c["file"], c.get("bits")) if c else None
+        if key == self.cn_key:
+            return
+        self.cn, self.cn_key = None, None
+        mx.clear_cache()
+        if not c:
+            return
+        t0 = time.time()
+        send({"type": "status", "msg": "Loading the ControlNet" + (" (8-bit)…" if c.get("bits") else "…")})
+        w = dict(mx.load(c["file"]))
+        if "conv_in.weight" not in w or "controlnet_mid_block.weight" not in w:
+            raise RuntimeError("that ControlNet file isn't in the layout the fast engine reads")
+        self.cn = ControlNet(w, self.ucfg, bits=c.get("bits"), attn_mb=self.unet.attn_mb)
+        del w
+        mx.eval(list(self.cn.w.values()) + [t for q in self.cn.q.values() for t in q])
+        self.cn_key = key
+        print(f"[sdxl-mlx] ControlNet {os.path.basename(c['file'])}{' (Union)' if self.cn.union else ''} loaded in "
+              f"{time.time() - t0:.1f}s; in use {mx.get_active_memory() / 2**30:.1f} GB", file=sys.stderr, flush=True)
+
     def set_loras(self, loras):
         import mlx.core as mx
         from mlx_sd import lora as L
@@ -386,6 +412,17 @@ class Engine:
         ctx = mx.concatenate([enc["ne"], enc["pe"]]) if use_cfg else enc["pe"]
         self.unet.prepare(ctx)
         self.unet.freeu = a.get("freeu") or None
+        ctl = a.get("control")
+        if ctl or a.get("drop_controlnet"):
+            self.set_controlnet(ctl)
+        cmap = None
+        if ctl:  # the map at the picture's size, 0..1 RGB, once per row of the batch
+            self.cn.prepare(ctx)
+            im = Image.open(ctl["map"]).convert("RGB").resize((w, h), Image.LANCZOS)
+            cmap = mx.array(np.asarray(im, dtype=np.float32) / 255.0)[None]
+            cmap = mx.broadcast_to(cmap, (ctx.shape[0],) + cmap.shape[1:]).astype(mx.float16)
+            c_scale, c_start, c_end = float(ctl.get("scale", 1.0)), float(ctl.get("start", 0.0)), float(ctl.get("end", 1.0))
+            c_mode = ctl.get("mode")
         added = None
         if not self.sd15:  # SDXL: the pooled prompt and the size it's made at
             pooled = mx.concatenate([enc["np"], enc["pp"]]) if use_cfg else enc["pp"]
@@ -434,7 +471,12 @@ class Engine:
             xin = (xt if lcm else xt / math.sqrt(sig[i] * sig[i] + 1)).astype(mx.float16)
             if use_cfg:
                 xin = mx.concatenate([xin, xin])
-            eps = self.unet(xin, tsl[i], added).astype(mx.float32)
+            control = None
+            if cmap is not None:  # diffusers' controlnet_keep: on for the steps between start and end
+                on = not (i / total < c_start or (i + 1) / total > c_end)
+                if on and c_scale > 0:
+                    control = self.cn(xin, tsl[i], added, cond=cmap, scale=c_scale, mode=c_mode)
+            eps = self.unet(xin, tsl[i], added, control=control).astype(mx.float32)
             if use_cfg:
                 eu, ec = eps[:1], eps[1:]
                 eps = eu + cfg * (ec - eu)

@@ -196,3 +196,41 @@ def test_fast_mode_lcm_sampler():
     assert np.allclose(out, x0, atol=1e-4)
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     assert '"Fast mode": args.get("fast")' not in src and 'sampler_id = "lcm" if fast else' in src
+
+
+def test_controlnet_on_the_fast_engine_wiring():
+    """🕹 ControlNet (SD 1.5 / SDXL files in diffusers' layout, Union ProMax) runs in the MLX worker; others: PyTorch."""
+    root = Path(__file__).resolve().parents[1]
+    eng = (root / "engine.py").read_text()
+    assert '"a ControlNet the fast engine can\'t read yet": control and not cn_file' in eng
+    assert 'req["control"] = ctl_req' in eng and 'req["drop_controlnet"] = True' in eng
+    w = (root / "sdxl_mlx_worker.py").read_text()
+    assert "on = not (i / total < c_start or (i + 1) / total > c_end)" in w  # diffusers' controlnet_keep
+    assert "self.unet(xin, tsl[i], added, control=control)" in w
+    cn = (root / "mlx_sd" / "controlnet.py").read_text()
+    for s in ("stride=2 if i % 2 else 1", "self.task[mode]", "1.702 * y", "xt = x.transpose(1, 0, 2)"):
+        assert s in cn, s
+    u = (root / "mlx_sd" / "unet.py").read_text()
+    assert "skips = [s + c.astype(s.dtype) for s, c in zip(skips, downs)]" in u
+
+
+def test_controlnet_fast_file(tmp_path):
+    import types
+    import controlnet as cnet
+    f = tmp_path / "w.safetensors"
+    f.write_bytes(b"x")
+    fake = types.ModuleType("huggingface_hub")
+    fake.try_to_load_from_cache = lambda repo, name: str(f) if name in (cnet.UNION_FILES[1], "diffusion_pytorch_model.safetensors") else None
+    old = sys.modules.get("huggingface_hub")
+    sys.modules["huggingface_hub"] = fake
+    try:
+        assert cnet.mlx_file("union:depth", checked={"union"}) == str(f)
+        assert cnet.mlx_file("canny", checked={"sd15"}) == str(f)
+        assert cnet.mlx_file("canny", checked={"union"}) is None  # (not checked on this Mac yet: PyTorch)
+        assert cnet.mlx_file("canny", checked=False) == str(f)
+        assert cnet.mlx_file("nonsense", checked=False) is None
+    finally:
+        if old is None:
+            sys.modules.pop("huggingface_hub", None)
+        else:
+            sys.modules["huggingface_hub"] = old

@@ -3228,7 +3228,7 @@ class Engine:
         print(f"[timing] fast engine loaded {model_id} in {time.time() - started:.1f}s", flush=True)
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
-                           cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None):
+                           cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None, control=None):
         """SDXL / Pony / Illustrious and SD 1.5 on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
@@ -3266,6 +3266,32 @@ class Engine:
         if init_image is not None:
             init_path = tmp / f"sdxl_init_{os.getpid()}.png"
             init_image.resize((width, height), Image.LANCZOS).save(init_path)
+        map_path, ctl_req = None, None
+        if control:
+            if tried + (control["file"],) in self._sdxl_mlx_failed:
+                return None
+            import controlnet as cnet
+            if (0 < ram < 16 and not control.get("already_map") and cnet.map_kind(control["type"]) == "depth"
+                    and cnet.depth_size(control.get("depth_model") or "small") == "large"):
+                # 8 GB Macs: the Large depth model (1.3 GB) needs the picture model out of memory while it works
+                if self.sdxl_mlx is not None:
+                    self.sdxl_mlx.stop()
+                if self.pipe is not None:
+                    self.unload(keep_sdxl=True)
+            cmap = self.control_map(control["type"], control["src"], width, height, bool(control.get("already_map")),
+                                    control.get("depth_model") or "small")
+            if 0 < ram < 16 and (self.depth_estimator is not None or self.pose_detector is not None):
+                self.depth_estimator = None  # (8 GB Macs: the map is made; the depth / pose model would crowd the GPU)
+                self.pose_detector = None
+                self.release_memory()
+            map_path = tmp / f"sdxl_map_{os.getpid()}.png"
+            cmap.convert("RGB").resize((width, height), Image.LANCZOS).save(map_path)
+            ctl_req = {"file": control["file"], "map": str(map_path), "mode": control.get("mode"),
+                       "scale": float(control.get("scale") if control.get("scale") is not None else 1.0),
+                       "start": float(control.get("start") or 0.0),
+                       "end": float(control.get("end") if control.get("end") is not None else 1.0),
+                       **({"bits": 8} if spec["family"] == "sdxl" and 0 < ram < 16 else {})}
+            tried = tried + (control["file"],)
         results = []
         n = len(seeds)
         try:
@@ -3295,6 +3321,10 @@ class Engine:
                        "preview": self.previews, "out": str(out)}
                 if init_path:
                     req.update(init_image=str(init_path), strength=strength)
+                if ctl_req:
+                    req["control"] = ctl_req
+                elif 0 < ram < 16:
+                    req["drop_controlnet"] = True  # (8 GB Macs: a ControlNet from an earlier picture gives its memory back)
                 try:
                     self.sdxl_mlx.request(req, on_event=on_event, skip_event=self.skip_event)
                 except mlx_engine.CancelledError:
@@ -3314,7 +3344,8 @@ class Engine:
                         hw, hh = plan["size"]
                         self.emit({"type": "status", "msg": f"Hi-res fix: redrawing at {hw}×{hh} (fast engine)…"})
                         image.resize((hw, hh), Image.LANCZOS).save(out)
-                        self.sdxl_mlx.request(dict(req, width=hw, height=hh, init_image=str(out), strength=plan["strength"],
+                        self.sdxl_mlx.request(dict({k: v for k, v in req.items() if k not in ("control", "drop_controlnet")},
+                                                   width=hw, height=hh, init_image=str(out), strength=plan["strength"],
                                                    steps=int(math.ceil(plan["steps"] / plan["strength"]))),
                                               on_event=on_event, skip_event=self.skip_event)
                         image = Image.open(out).convert("RGB")
@@ -3354,13 +3385,15 @@ class Engine:
                     settings["freeu"] = True
                 if hires_info:
                     settings["hires"] = hires_info
+                if control:
+                    settings["control"] = {k: control.get(k) for k in ("type", "scale", "start", "end", "already_map")}
                 if face_info:
                     settings["face_restore"] = face_info
                 if args.get("grid_cell"):
                     settings["grid_cell"] = args["grid_cell"]
                 path = self._save(image, settings)
                 settings.update(look_info(args))
-                record = self.library.add_image(path, settings, kind="img2img" if init_path else "generated")
+                record = self.library.add_image(path, settings, kind="img2img" if (init_path or control) else "generated")
                 record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
                 record = self._people_check(self._content_check(record, image), image)
                 results.append(record)
@@ -3377,11 +3410,12 @@ class Engine:
             self.emit({"type": "status", "msg": "The fast engine couldn't make this one; using the standard engine…"})
             return None
         finally:
-            if init_path:
-                try:
-                    init_path.unlink()
-                except OSError:
-                    pass
+            for f in (init_path, map_path):
+                if f:
+                    try:
+                        f.unlink()
+                    except OSError:
+                        pass
 
     def generate(self, args, force=False, low_memory=False, keep=None):
         """Make images. Modes: text to image (Create), image to image, ControlNet, inpaint (mask), outpaint
@@ -3613,16 +3647,27 @@ class Engine:
             # or any picture where it fails, is made with PyTorch below.
             import sdxl_mlx
             embs, embs_ok = self._sdxl_embeddings(prompts + negatives, family)
+            cn_file = None
+            if control:
+                import controlnet as cnet
+                cn_file = cnet.mlx_file(control["type"])
             why = sdxl_mlx.why_not(args, {
-                "ControlNet": control, "an image prompt": ip, "Keep the face": fid or iid,
+                "a ControlNet the fast engine can't read yet": control and not cn_file, "an image prompt": ip, "Keep the face": fid or iid,
                 "inpaint/expand": mask is not None, "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
                 "Seamless": args.get("seamless"),
                 "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
                 "a .pt embedding": not embs_ok})
             if why is None:
+                ctl = None
+                if control:  # 🕹 the map is made here (depth / pose models run in PyTorch), the ControlNet runs there
+                    import controlnet as cnet
+                    ctl = {"file": cn_file, "type": control["type"], "src": control_src,
+                           "mode": cnet.union_mode(control["type"]) if cnet.is_union(control["type"]) else None}
+                    ctl.update({k: control.get(k) for k in ("scale", "start", "end", "already_map", "depth_model")})
                 res = self._generate_sdxl_mlx(args, model_id, spec, prompts, negatives, originals, prompt_t, width, height,
-                                              steps, cfg, seeds, init_image, strength, clip_skip, keep, embs, hires)
+                                              steps, cfg, seeds, init_image, strength, clip_skip, keep, embs, hires,
+                                              control=ctl)
                 if res is not None:
                     return res
             else:

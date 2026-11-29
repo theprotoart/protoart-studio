@@ -57,11 +57,15 @@ DOWNLOAD_GB = 1.45
 def list_types():
     found = _dbee_items()  # scan DiffusionBee's folders once, not once per type
     out = []
+    # "fast": the fast engine (Apple GPU) runs it (its weights are here in a layout it reads, and checked on this Mac)
+    ok = fast_checked()
     for k, (label, repo, hint, what) in TYPES.items():
-        out.append({"id": k, "label": label, "map": what, "diffusionbee": bool(_dbee_file(hint, found)), "family": "sd15"})
+        out.append({"id": k, "label": label, "map": what, "diffusionbee": bool(_dbee_file(hint, found)), "family": "sd15",
+                    "fast": bool(mlx_file(k, ok))})
+    union_fast = bool(mlx_file("union:canny", ok))
     for k, (_mode, label) in UNION_MODES.items():
         out.append({"id": "union:" + k, "label": "Union ProMax · " + label, "map": TYPES[k][3], "family": "sdxl",
-                    "union": True, "makes_map": k, "size_mb": int(UNION_GB * 1024)})
+                    "union": True, "makes_map": k, "size_mb": int(UNION_GB * 1024), "fast": union_fast})
     for u in user_files():
         if u.get("problem"):
             continue  # listed in the Models tab with the reason; it can't be picked
@@ -69,7 +73,8 @@ def list_types():
         fam = {"sd15": "SD 1.5", "sdxl": "SDXL"}.get(u["family"], "")
         out.append({"id": "user:" + u["name"], "label": f"{u['name']} (your {fam} ControlNet)".replace("  ", " "),
                     "map": TYPES[m][3] if m in TYPES and m != "tile" else "your picture as it is",
-                    "user": True, "size_mb": u["size_mb"], "family": u["family"], "makes_map": m})
+                    "user": True, "size_mb": u["size_mb"], "family": u["family"], "makes_map": m,
+                    "fast": u["layout"] == "diffusers" and u["family"] in ok})
     return out
 
 
@@ -433,6 +438,54 @@ def load_union(dtype, emit=lambda m: None):
     emit({"type": "status", "msg": "Loading ControlNet Union ProMax…"})
     LAST_SOURCE["union"] = "official"
     return diffusers.ControlNetUnionModel.from_pretrained(str(folder), torch_dtype=dtype)
+
+
+FAST_OK = "fast_controlnet_ok.json"  # written by check_fast_controlnet.py: the kinds whose outputs matched diffusers'
+
+
+def fast_checked():
+    """The kinds of ControlNet ("union", "sdxl", "sd15") checked on this Mac (Check fast ControlNet.command)."""
+    import json
+    import paths
+    if os.environ.get("PROTOART_FAST_CONTROLNET") == "1":
+        return {"union", "sdxl", "sd15"}
+    try:
+        return set(json.loads((Path(paths.HOME) / FAST_OK).read_text()).get("ok") or [])
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def fast_kind(kind):
+    if is_union(kind):
+        return "union"
+    if str(kind).startswith("user:"):
+        return family_of(kind)
+    return "sd15" if kind in TYPES else None
+
+
+def mlx_file(kind, checked=None):
+    """The ControlNet's weights as one diffusers-named .safetensors file already on this Mac, for the fast engine
+    (sdxl_mlx_worker), or None (then it's made with PyTorch as before: downloads, DiffusionBee and older-layout files,
+    .bin-only models like Tile). Only once that kind has been checked on this Mac (checked=False: don't ask)."""
+    if checked is not False and fast_kind(kind) not in (checked if checked is not None else fast_checked()):
+        return None
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        if is_union(kind):
+            f = try_to_load_from_cache(UNION_REPO, UNION_FILES[1])
+            return f if isinstance(f, str) and os.path.exists(f) else None
+        if str(kind).startswith("user:"):
+            u = next((u for u in user_files() if "user:" + u["name"] == kind), None)
+            return u["file"] if u and not u["problem"] and u["layout"] == "diffusers" else None
+        if kind in TYPES:
+            repo = TYPES[kind][1]
+            for name in ("diffusion_pytorch_model.safetensors", "diffusion_pytorch_model.fp16.safetensors"):
+                f = try_to_load_from_cache(repo, name)
+                if isinstance(f, str) and os.path.exists(f):
+                    return f
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 def _official_cached(repo):
