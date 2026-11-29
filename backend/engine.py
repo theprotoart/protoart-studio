@@ -2175,10 +2175,12 @@ class Engine:
             elif ev.get("type") == "progress" and ev.get("stage") == "dit":
                 self.emit({"type": "progress", "image": image, "images": images,
                            "step": min(steps, ev["step"]), "steps": total})
+            elif ev.get("type") == "preview":
+                self.emit({"type": "preview", "image": image, "src": ev["src"]})
 
         try:
             return h3_engine.picture(py, prompt, out, width, height, seed, refs, on_event, self.cancel_event, ref_sides,
-                                     loras=loras, steps=steps)
+                                     loras=loras, steps=steps, preview=getattr(self, "previews", False))
         except h3_engine.Cancelled:
             raise Cancelled()
         except h3_engine.H3Error as e:
@@ -2381,6 +2383,8 @@ class Engine:
                 def on_event(ev, _i=i):
                     if ev.get("type") == "progress":
                         self.emit({"type": "progress", "image": _i + 1, "images": n, "step": ev["step"], "steps": ev["steps"]})
+                    elif ev.get("type") == "preview":
+                        self.emit({"type": "preview", "image": _i + 1, "src": ev["src"]})
                     elif ev.get("type") == "status":
                         self.emit(ev)
 
@@ -2389,7 +2393,8 @@ class Engine:
                     # MOSS-Image's own guide: this negative prompt when none is given
                     self.moss.request({"cmd": "generate", "prompt": p_i,
                                        "negative_prompt": n_i or "nsfw, worst quality, bad anatomy, watermark, jpeg artifact", "width": width,
-                                       "height": height, "steps": steps, "cfg": cfg, "seed": img_seed, "out": str(out)},
+                                       "height": height, "steps": steps, "cfg": cfg, "seed": img_seed, "out": str(out),
+                                       "preview": self.previews},
                                       on_event=on_event, skip_event=self.skip_event)
                 except moss_engine.CancelledError:
                     if self.skip_event.is_set() and not self.cancel_event.is_set():

@@ -65,6 +65,47 @@ def latent_to_rgb(lat, family):
     return (np.clip((rgb + 1.0) / 2.0, 0, 1) * 255).astype(np.uint8)
 
 
+def x0_guess(prev, cur, s0, s1):
+    """Where a flow-matching picture is heading: two latents in a row (at noise levels s0 then s1) give the step's
+    direction, and following it to noise 0 gives the finished picture's guess. Early steps show the picture, not noise."""
+    if prev is None or s0 is None or s1 is None or abs(float(s1) - float(s0)) < 1e-6:
+        return cur
+    prev = np.asarray(prev, dtype=np.float32)
+    cur = np.asarray(cur, dtype=np.float32)
+    if prev.shape != cur.shape:
+        return cur
+    guess = cur - float(s1) * (cur - prev) / (float(s1) - float(s0))
+    return guess if np.isfinite(guess).all() else cur
+
+
+def fit_factors(lat, rgb):
+    """A latent-to-colour mix learned from one finished picture: lat (C, h, w), rgb uint8 (h, w, 3) the picture shrunk
+    to the latent's size. Returns (factors C x 3, bias 3) in the -1..1 range latent_to_rgb uses."""
+    lat = np.asarray(lat, dtype=np.float32)
+    c = lat.shape[0]
+    x = np.concatenate([lat.reshape(c, -1).T, np.ones((lat[0].size, 1), np.float32)], axis=1)
+    y = np.asarray(rgb, dtype=np.float32).reshape(-1, 3) / 127.5 - 1.0
+    sol = np.linalg.lstsq(x, y, rcond=None)[0]
+    return sol[:c].tolist(), sol[c].tolist()
+
+
+def rgb_from_factors(lat, factors, bias):
+    lat = np.asarray(lat, dtype=np.float32)
+    rgb = np.einsum("chw,cr->hwr", lat, np.asarray(factors, dtype=np.float32)) + np.asarray(bias, dtype=np.float32)
+    return (np.clip((rgb + 1.0) / 2.0, 0, 1) * 255).astype(np.uint8)
+
+
+def rgb_to_data_url(rgb, max_side=384, quality=72):
+    from PIL import Image
+    img = Image.fromarray(rgb)
+    scale = max_side / max(img.size)
+    if scale > 1:
+        img = img.resize((round(img.width * scale), round(img.height * scale)), Image.BICUBIC)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=quality)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def latent_to_data_url(lat, family, max_side=384, quality=72):
     from PIL import Image
     img = Image.fromarray(latent_to_rgb(lat, family))

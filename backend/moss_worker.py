@@ -17,6 +17,7 @@ import os
 import sys
 import threading
 import time
+import numpy as np
 import traceback
 
 _out_lock = threading.Lock()
@@ -194,12 +195,16 @@ class Worker:
         started = time.time()
         send({"type": "status", "msg": "Reading the prompt (MOSS-Image's text encoder)…"})
 
+        live = _LivePreview(req) if a.get("preview") else None
+
         def on_step(i, n):
             if cancel.is_set():
                 raise Cancelled()
             if i == 0:
                 send({"type": "status", "msg": "Drawing the picture…"})
             send({"type": "progress", "step": i + 1, "steps": n, "elapsed": round(time.time() - started, 1)})
+            if live:
+                live.step(i, n)
 
         if getattr(self, "cpu_encode", False):
             # 8 GB Macs: the 9B text encoder (~7 GB) doesn't fit beside the system: held whole, it swaps, the GPU
@@ -223,13 +228,81 @@ class Worker:
                     self.pipe.free_text_encoder()
                     if cancel.is_set():
                         raise Cancelled()
-        image = self.pipe(req, on_step=on_step)
+        try:
+            image = self.pipe(req, on_step=on_step)
+        finally:
+            if live:
+                live.close()
         if cancel.is_set():
             raise Cancelled()
         Image.fromarray(image).save(a["out"])
         print(f"[moss] {req.width}x{req.height} turbo={turbo} in {time.time() - started:.1f}s "
               f"{json.dumps(self.pipe.timings)}", file=sys.stderr, flush=True)
         return a["out"]
+
+
+class _LivePreview:
+    """A small live preview after each step, without changing moss-image-mlx: the sampler's `mx.eval(latents)` after
+    each step and its starting noise are watched, and the preview is the finished picture's guess (preview.x0_guess)
+    in the FLUX.2 autoencoder's colours (MOSS-Image uses the same 128-channel latents)."""
+
+    def __init__(self, req):
+        import mlx.core as mx
+        from moss_image_mlx import pipeline, turbo
+        self.mods, self.mx, self.lat, self.prev, self.last = (pipeline, turbo), mx, None, None, 0.0
+        if req.turbo:
+            prefix, finish = turbo.schedule()
+            self.sigmas = [float(v) for v in prefix][:len(turbo.ACTORS) + 1] + [float(v) for v in finish[1:]]
+        else:
+            self.sigmas = [float(v) for v in (req.sigmas or pipeline.sigmas_for(req.steps, req.shift))]
+        spy, saved = self, []
+
+        class Mx:
+            def __getattr__(self, name):
+                return getattr(mx, name)
+
+            def eval(self, *a):
+                mx.eval(*a)
+                if len(a) == 1 and len(getattr(a[0], "shape", ())) == 4:
+                    spy.lat = a[0]
+
+        for m in self.mods:
+            saved.append((m, getattr(m, "mx", None), getattr(m, "randn", None)))
+            if getattr(m, "mx", None) is mx:
+                m.mx = Mx()
+            if getattr(m, "randn", None):
+                def rn(*args, _f=m.randn, **kw):
+                    r = _f(*args, **kw)
+                    try:
+                        spy.prev = np.array(r, dtype=np.float32)[0]
+                    except Exception:  # noqa: BLE001
+                        pass
+                    return r
+                m.randn = rn
+        self.saved = saved
+
+    def step(self, i, n):
+        if self.lat is None or i + 1 >= n or time.time() - self.last < 1.5:
+            if self.lat is not None:
+                self.prev = np.array(self.lat.astype(self.mx.float32))[0]
+            return
+        try:
+            import preview
+            cur = np.array(self.lat.astype(self.mx.float32))[0]
+            s = self.sigmas
+            guess = preview.x0_guess(self.prev, cur, *(s[i:i + 2] if len(s) > i + 1 else (None, None)))
+            self.prev = cur
+            send({"type": "preview", "src": preview.latent_to_data_url(guess, "ernie")})
+            self.last = time.time()
+        except Exception as e:  # noqa: BLE001
+            print("[moss] preview failed:", e, file=sys.stderr, flush=True)
+
+    def close(self):
+        for m, mx_, rn in self.saved:
+            if mx_ is not None:
+                m.mx = mx_
+            if rn is not None:
+                m.randn = rn
 
 
 def main():

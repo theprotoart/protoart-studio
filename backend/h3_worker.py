@@ -205,6 +205,98 @@ def size_refs(sides):
     ref_vae.reference_image = reference_image
 
 
+# ------------------------------------------------------------------------------------------------- live preview
+class LivePreview:
+    """A small live preview after each drawing step, without changing h3-image-mlx: its `mx.eval(patches)` after each
+    step is watched (the picture's 96-channel patches), and so is the noise schedule it steps through. The preview is
+    the finished picture's guess (preview.x0_guess) in colours learned from earlier pictures (learn_colours)."""
+
+    def __init__(self, dit_module, req):
+        import itertools
+        import mlx.core as mx
+        self.m, self.mx, self.itertools = dit_module, mx, itertools
+        self.rows, self.cols = req["height"] // 32, req["width"] // 32
+        self.sigmas, self.patches = None, None
+        self.factors = None
+        try:
+            f = json.loads(Path(req["preview_factors"]).read_text())
+            if len(f["factors"]) == 24:
+                self.factors = f
+        except Exception:  # noqa: BLE001  (no colours learned yet: the first MiniMax picture has no preview)
+            pass
+        rng = np.random.default_rng(req["seed"])  # the same starting noise h3-image-mlx draws (its first random numbers)
+        noise = rng.standard_normal((24, self.rows * 2, self.cols * 2), dtype=np.float32)
+        self.prev = self.to_patches(noise)
+        spy = self
+
+        class Mx:
+            def __getattr__(self, name):
+                return getattr(mx, name)
+
+            def eval(self, *a):
+                mx.eval(*a)
+                if a and tuple(getattr(a[0], "shape", ())) == (spy.rows * spy.cols, 96):
+                    spy.patches = a[0]
+
+        class It:
+            def __getattr__(self, name):
+                return getattr(itertools, name)
+
+            def pairwise(self, seq):
+                vals = list(seq)
+                if len(vals) >= 2 and all(isinstance(v, float) for v in vals) and 0.5 < vals[0] <= 1.5:
+                    spy.sigmas = vals
+                return itertools.pairwise(vals)
+
+        if self.factors:
+            dit_module.mx, dit_module.itertools = Mx(), It()
+
+    def to_patches(self, lat):
+        return lat.reshape(24, self.rows, 2, self.cols, 2).transpose(1, 3, 0, 2, 4).reshape(self.rows * self.cols, 96)
+
+    def step(self, step, steps):
+        if not self.factors or self.patches is None or step >= steps:
+            return
+        try:
+            import preview
+            cur = np.array(self.patches.astype(self.mx.float32))
+            s = self.sigmas or []
+            guess = preview.x0_guess(self.prev, cur, *(s[step - 1:step + 1] if len(s) > step else (None, None)))
+            self.prev = cur
+            lat = guess.reshape(self.rows, self.cols, 24, 2, 2).transpose(2, 0, 3, 1, 4).reshape(24, self.rows * 2,
+                                                                                                    self.cols * 2)
+            rgb = preview.rgb_from_factors(lat, self.factors["factors"], self.factors["bias"])
+            out(type="preview", src=preview.rgb_to_data_url(rgb))
+        except Exception as e:  # noqa: BLE001
+            print("[h3] preview failed:", e, file=sys.stderr, flush=True)
+
+    def close(self):
+        self.m.mx, self.m.itertools = self.mx, self.itertools
+
+
+def learn_colours(latent, image, path):
+    """After each MiniMax picture: the latent-to-colour mix its live preview uses, fitted to this picture (and averaged
+    with the ones before), so previews get the colours right without a table made in advance."""
+    try:
+        import preview
+        from PIL import Image
+        c, h, w = latent.shape
+        small = np.asarray(image.convert("RGB").resize((w, h), Image.BOX))
+        factors, bias = preview.fit_factors(latent, small)
+        f = Path(path)
+        try:
+            old = json.loads(f.read_text())
+            n = min(int(old.get("n", 1)), 9)
+            factors = (np.asarray(old["factors"]) * n / (n + 1) + np.asarray(factors) / (n + 1)).tolist()
+            bias = (np.asarray(old["bias"]) * n / (n + 1) + np.asarray(bias) / (n + 1)).tolist()
+            n += 1
+        except Exception:  # noqa: BLE001
+            n = 1
+        f.write_text(json.dumps({"factors": factors, "bias": bias, "n": n}))
+    except Exception as e:  # noqa: BLE001
+        print("[h3] preview colours not learned:", e, file=sys.stderr, flush=True)
+
+
 def stage(name, work):
     import mlx.core as mx
     core = patch()
@@ -243,14 +335,28 @@ def stage(name, work):
         if refs:
             images = mx.load(str(work / "references.safetensors"))
             zs = [images[str(i)] for i in range(len(refs))]
-        z, _ = denoise(p["dit"], e["embedding"], req["width"], req["height"], req["seed"], False, zs, e["tags"],
-                       progress=lambda step, secs: out(type="progress", stage="dit", step=step, steps=steps,
-                                                       seconds=round(secs, 1)))
+        live = LivePreview(_dit, req) if req.get("preview") else None
+
+        def progress(step, secs):
+            out(type="progress", stage="dit", step=step, steps=steps, seconds=round(secs, 1))
+            if live:
+                live.step(step, steps)
+
+        try:
+            z, _ = denoise(p["dit"], e["embedding"], req["width"], req["height"], req["seed"], False, zs, e["tags"],
+                           progress=progress)
+        finally:
+            if live:
+                live.close()
         mx.save_safetensors(str(work / "latent.safetensors"), {"latent": z})
     elif name == "vae":
         from h3_image_mlx.vae import decode
         stats = json.loads(p["vae_config"].read_text())
-        decode(p["vae"], mx.load(str(work / "latent.safetensors"))["latent"], stats).save(work / "image.png")
+        latent = mx.load(str(work / "latent.safetensors"))["latent"]
+        image = decode(p["vae"], latent, stats)
+        image.save(work / "image.png")
+        if req.get("preview_factors"):
+            learn_colours(np.array(latent.astype(mx.float32)), image, req["preview_factors"])
     else:
         raise SystemExit(f"unknown stage {name}")
     mx.synchronize()

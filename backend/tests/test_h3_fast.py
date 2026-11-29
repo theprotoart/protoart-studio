@@ -37,7 +37,7 @@ def test_few_step_lora_never_doubles():
     import h3_engine
     real = h3_engine.picture
 
-    def fake(py, prompt, out, width, height, seed, refs, on_event=None, cancel_event=None, ref_sides=None, loras=None, steps=6):
+    def fake(py, prompt, out, width, height, seed, refs, on_event=None, cancel_event=None, ref_sides=None, loras=None, steps=6, preview=False):
         seen["loras"], seen["steps"] = list(loras or []), steps
         return {}
     h3_engine.picture = fake
