@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Layout: long choice buttons wrap inside their box (🖌 SDXL · InstantStyle in Style transfer ran past it); the selection tools' Polygon label fits (it ran 3–5 px out, then showed "POLYG…"); 🏆 Gold game title → 🏆 Gold title (cut off).
+- UI check (`packaging/ui_smoke/smoke.js`) now also finds words running out of a button with visible overflow, words cut short with "…" (measured to a part of a pixel), and opens all 80 Transform looks and 🛠 edits in Image to image, at each width; run it before every build, also in other looks (`UI_LOOKS=powder:light`).
+
 ## 1.6.34
 
 - 👗 Change outfit (`tf_outfit`): five boxes instead of one (top or jacket, trousers or skirt, shoes, hat / bag / jewellery, whole outfit), each a picture, words or both, added as its own line ("Shoes: the shoes shown in Picture 3."); only the pieces given change.
@@ -15,11 +20,6 @@
   - Image to image: `i2iPicsCheck` takes off pictures that are gone (your picture, ControlNet picture, More pictures, the face photo, a look's boxes) with a plain note.
   - Updates: free-space check before downloading, write errors and a 60 s stall end the download with a plain message (the `.part` is removed); a failed install reports `disk-full` / `damaged` / `no-permission` from `install.log`.
   - Words: one name, **How much to change**, for Denoise / Change strength (with Light touch / Restyle / Mostly new chips in Image to image too); Create's 🎚 section is **Start from a picture**. Basic view folds Instant look and ControlNet and hides the model sort / kind / fix-a-type. Film looks, Z-Image style presets and hints no longer use brand names (Kodak, Fujifilm, Polaroid, Ilford, CineStill, Holga, Lomo, Studio Ghibli, Pixar, Instagram) or "like Photoshop / ComfyUI" comparisons; factual compatibility notes (files that open in other apps, model folders of other apps) stay.
-
-## Unreleased
-
-- Layout: long choice buttons wrap inside their box (🖌 SDXL · InstantStyle in Style transfer ran past it); the selection tools' Polygon label fits (it ran 3–5 px out, then showed "POLYG…"); 🏆 Gold game title → 🏆 Gold title (cut off).
-- UI check (`packaging/ui_smoke/smoke.js`) now also finds words running out of a button with visible overflow, words cut short with "…" (measured to a part of a pixel), and opens all 80 Transform looks and 🛠 edits in Image to image, at each width; run it before every build, also in other looks (`UI_LOOKS=powder:light`).
 
 ## 1.6.33
 
