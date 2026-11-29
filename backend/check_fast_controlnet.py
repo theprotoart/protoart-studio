@@ -11,6 +11,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import paths  # noqa: E402
+
+paths.apply_hub_cache()  # (the downloads folder you chose, e.g. on an external drive: where Union ProMax is)
 OUT = Path.home() / ".protoartstudio" / "tmp" / "cncheck"
 CFG = json.loads((HERE / "mlx_sd" / "unet_configs.json").read_text())
 SIZE = 512
@@ -123,6 +126,8 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     which = sys.argv[1]
     if which == "torch":
+        if paths.HUB_CACHE_MISSING:
+            print(f"(Your downloads folder {paths.HUB_CACHE_MISSING} isn't connected: plug its drive in to check Union ProMax.)")
         cs = cases()
         (OUT / "cases.json").write_text(json.dumps(cs))
         print(f"ControlNets to check: {', '.join(c['label'] for c in cs) or 'none found'}", flush=True)
@@ -142,7 +147,12 @@ if __name__ == "__main__":
                     traceback.print_exc()
                     print(f"  ✗ {c['label']}: the fast engine failed ({e})", flush=True)
                     bad.add(c["group"])
-        ok = sorted(good - bad)
         import controlnet as cnet
-        (Path.home() / ".protoartstudio" / cnet.FAST_OK).write_text(json.dumps({"ok": ok}))
+        f = Path.home() / ".protoartstudio" / cnet.FAST_OK
+        try:  # (kinds checked on an earlier run stay on, unless this run found a problem with them)
+            had = set(json.loads(f.read_text()).get("ok") or [])
+        except (OSError, ValueError):
+            had = set()
+        ok = sorted((had | good) - bad)
+        f.write_text(json.dumps({"ok": ok}))
         print(f"\nThe app will use the fast engine for: {', '.join(ok) or 'none of them (the standard engine stays)'}", flush=True)
