@@ -3599,7 +3599,7 @@
               <span class="tf-star" :class="{on: tfStars.includes(r.id)}" role="button" @click.stop="tfStar(r.id)" :title="tfStars.includes(r.id) ? 'Starred: click to unstar' : 'Star this look (▶ Run every look can run just the starred ones)'">{{ tfStars.includes(r.id) ? '★' : '☆' }}</span>
             </button>
           </div>
-          <div v-if="!i2iShut('transform')" class="shape-step tf-sec">🛠 Restore &amp; technical <span class="hint">repair, colourize and sharpen old photos · turn an object into a blueprint, CAD views, an exploded view or a product shot</span></div>
+          <div v-if="!i2iShut('transform')" class="shape-step tf-sec">🛠 Edit, restore &amp; technical <span class="hint">change an outfit, put someone into a scene, remove people · repair, colourize and sharpen old photos · blueprints, CAD views, exploded views and product shots</span></div>
           <div v-if="!i2iShut('transform')" class="tf-tiles tf-fix">
             <button v-for="r in EDIT_RECIPES().filter((x) => x.slots && x.group !== 'shape' && x.sec === 'fix')" :key="r.id" class="tf-tile" :class="{on: form.edit_recipe === r.id}" @click="pickEditRecipe(r.id)" :title="r.tip">
               <img v-if="tfThumb(r.id)" :src="tfThumb(r.id)" alt="" loading="lazy">
@@ -3940,8 +3940,8 @@
           </div>
           <div v-if="(form.edit_refs || []).length && !editRecipe()" class="hint"><template v-if="editModelId() === 'h3_image'">Your picture is &lt;Picture 1&gt;; these are &lt;Picture 2&gt;, &lt;Picture 3&gt;… in the order shown: name them in the prompt.</template><template v-else>Refer to them in the prompt as “the second picture”, “the third picture”.</template></div>
           <button v-if="editModelId() === 'h3_image'" class="primary small h3-write" @click="h3ComposePrompt" title="Writes the instruction from what each picture brings; anything already in the prompt is kept after it as details">✍ Write the prompt from the pictures</button>
-          <label>Quick edits <span class="hint">a ready-made instruction in the prompt; edit it if you like</span></label>
-          <div class="seg seg-wrap edit-recipes">
+          <label v-if="EDIT_QUICK().length">Quick edits <span class="hint">a ready-made instruction in the prompt; edit it if you like</span></label>
+          <div v-if="EDIT_QUICK().length" class="seg seg-wrap edit-recipes">
             <button v-for="q in EDIT_QUICK()" :key="q.label" @click="useEditQuick(q)" :title="(q.tip ? q.tip + '\n\n' : '') + q.prompt">{{ q.label }}</button>
           </div>
           </template>

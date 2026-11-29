@@ -63,3 +63,14 @@ def test_fast_models_and_controlnet():
     body = app[app.index("    async generateI2I() {"):][:24000]
     assert "let skipCN = false" in body and "pose_image: f.init_image" in body and "if (!f.control.type || skipCN)" in body
     assert "changes your picture with Change it only: tick “Start from this picture” and take the ControlNet off" not in body
+
+
+def test_quick_edits_are_tiles_and_stats_script():
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    for rid in ["tf_outfit", "tf_into_scene", "tf_together", "tf_remove_people", "tf_remove_one", "tf_tidy_bg", "tf_game_cover"]:
+        blk = app[app.index(f'id: "{rid}"'):][:600]
+        assert 'sec: "fix"' in blk, rid
+    assert "const EDIT_QUICK = [];" in app and "const H3_QUICK = [];" in app
+    assert app.index("const LOADING_ART") < app.index("const EDIT_RECIPES")
+    src = (ROOT / "packaging" / "download_stats.py").read_text()
+    assert "api.github.com/repos/" in src and "downloadsAllTime" in src and "download-stats.csv" in src

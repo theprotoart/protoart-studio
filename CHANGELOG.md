@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.33
+
+- 🛠 Edit, restore & technical (was Restore & technical): the remaining Quick edits are tiles (`tf_outfit` 👗 Change outfit, `tf_into_scene`, `tf_together`, `tf_remove_people`, `tf_remove_one`, `tf_tidy_bg`, `tf_game_cover`) with boxes for the second picture or words (an item slot's `noun` names what it holds: "the outfit shown in Picture 2"); `EDIT_QUICK` and `H3_QUICK` are empty and the Quick edits row hides; 🎨 Style of picture 2 is covered by 🎨 Style transfer. `LOADING_ART` moved above the recipes.
+- 📈 `packaging/download_stats.py` and `Download stats.command`: today's GitHub download counts per release (and Hugging Face's last-30-days and all-time) added to download-stats.csv, so the numbers stay even if a release is deleted; no account needed.
+
 ## 1.6.32
 
 - ↻ Install and restart (`update:install`): the slow part (mount the DMG, `ditto` the new app to `….app.updating`, clear quarantine) now runs while the app is still open and shows Installing…; only then does the app quit and a tiny script swap the folders and open the new app. Before, the copy ran after quitting, and a friend who reopened the app during it stayed on the old version (the script's `open` just brought the running old app forward). If the copy fails nothing changes and the installer opens. `install.log` in the updates folder records each step.

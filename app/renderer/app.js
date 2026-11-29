@@ -417,6 +417,7 @@ const SHAPES = [
 const CHOICE_THUMBS = new Set(["tf_sweet_peppermint", "tf_sweet_gummy", "tf_sweet_jelly", "tf_sweet_chocolate", "tf_sweet_cupcake", "tf_sweet_cake"]);  // 🍬 each Made of button's own example picture
 const TF_THUMBS = new Set(["tf_sweet", "tf_fx_winter", "tf_fx_statue", "tf_fx_dispersion", "tf_fx_double", "tf_fx_glitch", "tf_fx_ink", "tf_fx_lowpoly", "tf_fx_hologram", "tf_fx_stained", "tf_fx_embroidered", "tf_fx_papercut", "tf_fx_rain", "tf_fx_dramatic", "tf_fx_concept", "tf_fx_water", "tf_fx_apocalypse", "tf_fx_smoke", "tf_fx_pencil", "tf_fx_watercolour", "tf_fx_cartoon", "tf_fx_torn", "tf_fx_sparkler", "tf_fx_glass", "tf_action_figure", "tf_ultra_detail", "tf_pop_art", "tf_editorial", "tf_graffiti", "tf_surreal", "tf_claymation", "tf_crime_game", "tf_pixel_sprite", "tf_fighter_select", "tf_movie_hero", "tf_oil_portrait", "tf_trading_card", "tf_retro_console",
   "tf_crochet", "tf_vinyl_toy", "tf_figurine_desk", "tf_caricature", "tf_anime", "tf_sticker_pack", "tf_half_anime", "tf_90s_film", "tf_anime_still", "tf_comic_cover", "tf_bobblehead", "tf_brick_fig", "tf_miniature", "tf_turnaround"]);
+const LOADING_ART = "bold clean ink outlines, cel-shaded skin and clothes with hard-edged graphic shadows and highlights, slightly stylised realistic faces and proportions, a saturated sunset palette of lavender, violet, magenta, peach and warm gold with teal accents, a hazy Miami-style Art Deco skyline and palm trees, strong warm rim light, poster-like composition, highly detailed hand-drawn digital painting";
 // 🎭 A look's choice buttons (💥 how much / which way, 🍬 made of, 🎨 how much style…) write their wording into the prompt
 // box, so what you see there is what's sent; picking another button swaps that line.
 function tfChoiceText(sl, v) {
@@ -842,6 +843,51 @@ const EDIT_RECIPES = [
               options: [["edit", "✨ Edit model", ""], ["sdxl", "🖌 SDXL · InstantStyle", ""]] }],
     prompt: "Style transfer: redraw Picture 1 in the style of the style reference, keeping the content and characteristics of Picture 1.\nTake from the style reference only its style: the medium (paint, ink, pencil, 3D, photo), the brushwork or line, the way shapes are simplified, the colour palette, the lighting and the finish. Never copy its subject, its people, its objects or its layout.\nFrom Picture 1 keep everything that is there: the same people with the same faces, identity and expressions, the same clothes, objects, background and composition.",
     licence: "no LoRA: the edit model alone" },
+  { id: "tf_outfit", label: "👗 Change outfit", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
+    nostyle: true, head: "Picture 1 is the reference photo of the person.",
+    tip: "Dresses the person in another outfit: drop a picture of the outfit (clothes on a person, a hanger, a shop photo), or describe it, or both. Their face, hair, pose and the background stay the same.",
+    slots: [{ id: "outfit", kind: "item", noun: "outfit", label: "The outfit (a picture, words or both)", ph: "[OUTFIT]", dflt: "a smart navy suit with a white shirt and brown leather shoes" }],
+    prompt: "Dress the person in Picture 1 in [OUTFIT]: the clothes, shoes and accessories, fitted naturally to their body and pose, with realistic folds, fit and light. Keep their face, identity, hair, skin tone, pose, body shape and the background of Picture 1 exactly the same.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_into_scene", label: "🏞 Into a scene", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
+    nostyle: true, head: "Picture 1 is the reference photo of the person (or character).",
+    tip: "Puts the person (or a character, a pet) into another place: drop a picture of the place, or describe it. Their face, outfit and proportions stay the same; the light and shadows match the place.",
+    slots: [{ id: "place", kind: "item", noun: "place", label: "The place (a picture, words or both)", ph: "[PLACE]", dflt: "a sunny beach at golden hour" }],
+    prompt: "Put the person (or character) from Picture 1 into [PLACE], standing naturally in the middle of it. Keep their face, identity, outfit and proportions exactly as in Picture 1; match the light, colours, perspective and shadows of the place.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_together", label: "👥 Put them together", group: "transform", sec: "fix", by: "", files: null, p1: "the first person",
+    nostyle: true, head: "Picture 1 is the reference photo of the first person.",
+    tip: "Makes one natural photo of two people (or characters) together: drop the second person in their box, and a place if you like.",
+    slots: [{ id: "person2", kind: "item", noun: "person", label: "The second person", ph: "[PERSON 2]", dflt: "a friend" },
+            { id: "place", kind: "item", noun: "place", label: "Where (optional: a picture, words or both)", ph: "[PLACE]", dflt: "the setting of Picture 1" }],
+    prompt: "Make one natural photo of the person from Picture 1 and [PERSON 2] standing together side by side, smiling at the camera, in [PLACE]. Keep each person's face, hair, body and clothes exactly as in their own picture, with matching light and shadows.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_remove_people", label: "🚶 Remove people", group: "transform", sec: "fix", by: "", files: null, p1: "the photo",
+    nostyle: true, head: "Picture 1 is the photo.",
+    tip: "Takes everyone out of the photo and fills in what was behind them (with 🙂 Faces, 🖌 or ▭ only the parts you select change).",
+    slots: [],
+    prompt: "Remove all the people from this picture and fill in what was behind them naturally (the floor, walls, scenery, shadows and reflections), as if they were never there. Keep everything else exactly the same: the place, the light, the colours and the framing.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_remove_one", label: "🧍 Remove one person", group: "transform", sec: "fix", by: "", files: null, p1: "the photo",
+    nostyle: true, head: "Picture 1 is the photo.",
+    tip: "Takes one person out: say which one in the box (or paint over them on the picture).",
+    slots: [{ id: "who", kind: "item", label: "Which person", ph: "[WHO]", dflt: "the person on the left" }],
+    prompt: "Remove [WHO] from this picture and fill in what was behind them naturally, with matching light and shadows. Keep everyone and everything else exactly the same.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_tidy_bg", label: "🪄 Tidy the background", group: "transform", sec: "fix", by: "", files: null, p1: "the photo",
+    nostyle: true, head: "Picture 1 is the photo.",
+    tip: "Clears clutter, wires, signs and passers-by from the background; the main subject stays as it is.",
+    slots: [],
+    prompt: "Remove the clutter, stray objects, wires, signs and passers-by from the background and fill those areas in naturally. Keep the main subject, the light and the framing exactly the same.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_game_cover", label: "🎮 Game cover collage", group: "transform", sec: "fix", by: "", files: null, p1: "the first picture",
+    nostyle: true, head: "Picture 1 is the first picture for the collage.",
+    tip: "A video-game cover made of your pictures (up to four), each one a panel in a crime-game loading-screen style, with a big title.",
+    slots: [{ id: "p2", kind: "item", noun: "picture", label: "Picture 2 (optional)", add: "Make a panel of {x} too." },
+            { id: "p3", kind: "item", noun: "picture", label: "Picture 3 (optional)", add: "Make a panel of {x} too." },
+            { id: "p4", kind: "item", noun: "picture", label: "Picture 4 (optional)", add: "Make a panel of {x} too." }],
+    prompt: "Make a video-game cover collage from these pictures: each picture becomes its own rectangular panel, redrawn as a modern crime-game loading-screen illustration (" + LOADING_ART + "), panels separated by thin dark purple borders, with a big bold white game title that reads 'PROTOART CITY' in the centre over the panels. Keep each person's face and identity.",
+    licence: "no LoRA: the edit model alone" },
   { id: "tf_repair_colour", label: "🧽 Repair & colourize", group: "transform", sec: "fix", by: "", files: null, p1: "the photo",
     nostyle: true, head: "Picture 1 is the reference: an old photo.",
     tip: "Repair and colourize this old photo.",
@@ -926,12 +972,7 @@ const EDIT_RECIPES = [
 ];
 // ✨ Edit with words: ready-made instructions (no download), e.g. old photo repair
 // 🧠 MiniMax-H3-Image's multi-picture edits (shown when it's the edit model): your picture is <Picture 1>, More pictures are <Picture 2>…
-const H3_QUICK = [
-  { label: "👥 Put them together", prompt: "Make one natural photo with the people from <Picture 1> and <Picture 2> standing together side by side, smiling at the camera, in the setting of <Picture 1>. Keep each person's face, hair, body and clothes exactly as in their own picture, with matching light and shadows." },
-  { label: "🏞 Into this scene", prompt: "Put the person (or character) from <Picture 2> into the scene of <Picture 1>, standing naturally in the middle. Keep their face, outfit and proportions as in <Picture 2>; match the light, colours, perspective and shadows of <Picture 1>." },
-  { label: "👗 Outfit from picture 2", prompt: "Dress the person in <Picture 1> in the outfit from <Picture 2> (the clothes, shoes and accessories). Keep their face, hair, pose, body and the background of <Picture 1> exactly the same." },
-  { label: "🎨 Style of picture 2", prompt: "Redraw <Picture 1> in the art style of <Picture 2>: its medium, brushwork or line, colour palette and lighting. Keep the composition, the people and the objects of <Picture 1>." },
-];
+const H3_QUICK = [];  // (they're 🛠 tiles now)
 // 🧩 Compose with pictures (MiniMax-H3-Image): what each picture brings. "who": a person / character; the rest are parts
 const H3_ROLES = [
   { id: "person", label: "🙂 Person", who: true }, { id: "character", label: "🧚 Character", who: true },
@@ -1027,13 +1068,7 @@ const H3_SUBJECTS = {
   scene: ["two mandarin ducks on a misty lake", "a fruit market at sunrise", "a fisherman's boat at dawn", "a quiet cafe interior with afternoon light", "a vase of peonies on a windowsill"],
   nature: ["a pelican looking into a mirror", "a pair of cranes among pine trees", "a koi fish under lotus leaves", "a white tiger beside a waterfall", "a magpie on a plum blossom branch"],
 };
-const LOADING_ART = "bold clean ink outlines, cel-shaded skin and clothes with hard-edged graphic shadows and highlights, slightly stylised realistic faces and proportions, a saturated sunset palette of lavender, violet, magenta, peach and warm gold with teal accents, a hazy Miami-style Art Deco skyline and palm trees, strong warm rim light, poster-like composition, highly detailed hand-drawn digital painting";
-const EDIT_QUICK = [
-  { label: "🎮 Game cover collage", prompt: "Make a video-game cover collage from these pictures: each picture becomes its own rectangular panel, redrawn as a modern crime-game loading-screen illustration (" + LOADING_ART + "), panels separated by thin dark purple borders, with a big bold white game title that reads 'PROTOART CITY' in the centre over the panels. Keep each person's face and identity." },
-  { label: "🚶 Remove people", prompt: "Remove all the people from this picture and fill in what was behind them naturally (the floor, walls, scenery, shadows and reflections), as if they were never there. Keep everything else exactly the same: the place, the light, the colours and the framing." },
-  { label: "🧍 Remove one person", prompt: "Remove the person on the left from this picture and fill in what was behind them naturally, with matching light and shadows. Keep everyone and everything else exactly the same." },
-  { label: "🧹 Tidy the background", prompt: "Remove the clutter, stray objects, wires, signs and passers-by from the background and fill those areas in naturally. Keep the main subject, the light and the framing exactly the same." },
-];
+const EDIT_QUICK = [];  // (they're 🛠 tiles now: Change outfit, Into a scene, Put them together, Remove people…)
 const I2I_FORM_KEYS = [...I2I_PICTURE_KEYS, "strength", "use_init_size", "size_link", "size_ratio", "i2i_use_init", "control",
   "heal_method", "keep_faces", "cam", "combine", "i2i_mode", "inpaint", "outpaint", "outpaint_engine", "swap", "i2i_loras"];
 const I2I_KINDS = ["img2img", "healed", "word_edit", "combined", "camera_angle", "inpaint", "outpaint", "controlnet", "faceswap", "relit"];  // pictures made in Image to image
@@ -1395,7 +1430,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.32";
+const APP_VERSION = "1.6.33";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -1866,6 +1901,10 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.33: everything in one place", items: [
+              "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
+              "📈 Download numbers: <i>Download stats.command</i> in the ProtoartStudio folder adds today's GitHub and Hugging Face download counts to download-stats.csv, so they're kept even if an old release is deleted.",
+            ] },
             { h: "1.6.32: a sturdier ↻ Install and restart", items: [
               "↻ Install and restart: the new version is now copied in while the app is still open (it says Installing…, about a minute), then the app closes, the new one is swapped in at once and opens. Before, the copy happened after the app closed, so opening it again too soon left you on the old version.",
               "Models: Krea 2 Turbo's card says it needs 16 GB (32 GB+ is faster) instead of 32 GB.",
@@ -3257,6 +3296,7 @@ const protoartApp = createApp({
             { h: "Image to image, inpainting and ControlNet", items: [
               "<b>🍬 Sweet treat</b> (🎭 Transform): drop a picture of an object or a simple shape (a plain cube, a logo, a toy) in the first box and pick what it's made of: 🍬 Peppermint, 🍑 Sugared gummy, 🍒 Jelly, 🧁 Cupcake, 🍰 Layer cake or 🍫 Chocolate; or type your own treat in the last box (that picks ✏️ My own by itself). The shape keeps its exact form, on a soft pastel background.",
               "<b>🖼 Instant look</b> (Create, right under the prompt; IP-Adapter; SD 1.5 and SDXL models): open it and drop a picture. <b>Style</b> borrows its overall look, <b>Stronger</b> its outfit, colours and details too, <b>Face</b> the same person (a close-up of the face). With SDXL, <b>🎨 Style only</b> takes only its colours, brushwork and mood (InstantStyle) while your prompt decides what's in the picture. <b>How much to borrow</b>: 0.4–0.6 mixes it with your prompt, 0.8+ follows the picture closely. To restyle a picture you already have, use Image to image → 🎨 Style transfer.",
+              "<b>👗 Change outfit</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): drop the person in the first box and the outfit (clothes on someone, on a hanger, a shop photo) in the outfit box, or describe it, or both; their face, hair, pose and the background stay the same. Next to it: 🏞 Into a scene (the place as a picture or words), 👥 Put them together (the second person), 🚶 Remove people, 🧍 Remove one person (say which), 🪄 Tidy the background and 🎮 Game cover collage (up to four pictures).",
               "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, the wide button above the Transform looks): drop your picture in the first box and the style picture (a painting, an illustration, a film still) in the Style box, or describe the style in words. <b>How much style</b>: Subtle (mostly colours, light and texture), Balanced, or Strong (as if the style's artist drew it). <b>Keep</b>: Exact layout (the same faces, poses and places) or Freer. Only the style is taken from the style picture, never its people or objects. <b>Made with</b>: ✨ Edit model (MiniMax-H3 gives the closest result; FLUX.2 Klein is quicker) or 🖌 <b>SDXL · InstantStyle</b>: an SDXL model (the one picked at the top, or one on this Mac) redraws your picture while the image-prompt adapter copies the Style picture's look into the style part of the model only, so its subject doesn't leak in; Exact layout adds ControlNet outlines. It needs a Style picture; words in “Or describe the style” become its prompt. The first time it downloads the adapter (about 2.6 GB) and the ControlNet (2.5 GB).",
               "<b>🛠 Restore &amp; technical</b> (Image to image → ✨ Edit with words, under the 🎭 Transform looks): drop the picture in the first box and press a tile: 🧽 Repair &amp; colourize, 🧹 Repair keeping black &amp; white, 🎨 Colourize or 🔍 Sharpen an old photo (with 🙂 Faces or the brush, only the parts you select change); 🔩 Exploded view, 📐 Blueprint, 🛠 CAD views or 🛍 Product shot of an object; 🎞 a grey 3D render as a film still; 🗺 an illustrated map as a game view.",
               "<b>🙂 Select faces</b> (Image to image, the painting tools under the picture, or F): the faces are found and outlined in yellow; click one to add it with its hair to the area, ⌥ Option-click to take it away. With 🧹 Repair &amp; colourize or any edit, only the selected faces change.",
@@ -12101,8 +12141,9 @@ const protoartApp = createApp({
           if (n) roles.push(`Picture ${n} is the style reference`);
           continue;
         }
-        const what = w && n ? `${w} (as shown in Picture ${n})` : w || (n ? `the object shown in Picture ${n}` : "");
-        if (n) roles.push(`Picture ${n} shows ${w || "an item to include"}`);
+        const noun = sl.noun || "object";  // what the box holds (👗 the outfit, 🏞 the place, 👥 the person…)
+        const what = w && n ? `${w} (as shown in Picture ${n})` : w || (n ? `the ${noun} shown in Picture ${n}` : "");
+        if (n) roles.push(`Picture ${n} shows ${w || (sl.noun ? "the " + sl.noun : "an item to include")}`);
         if (sl.ph && text.includes(sl.ph)) text = text.split(sl.ph).join(what || sl.dflt || "");
         else if (what && sl.add) adds.push(sl.add.replace("{x}", what));
       }
