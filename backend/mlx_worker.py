@@ -502,6 +502,39 @@ class Worker:
         return a["out"]
 
 
+def _keep_latents(st, latents):
+    """Keep this step's latents (about 1 MB) so the next live preview can show the finished picture's guess."""
+    if not st or not st.get("preview"):
+        return
+    try:
+        import numpy as np
+        import mlx.core as mx
+        st["prev"] = np.array(latents[0].astype(mx.float32))
+    except Exception:  # noqa: BLE001
+        st["prev"] = None
+
+
+def _finished_guess(st, lat, config, t, fam):
+    """The live preview shows where the picture is heading, not the half-noisy step itself.
+    FLUX / FLUX.2 / ERNIE step with Euler: latents(t+1) = latents(t) + (sigma(t+1) - sigma(t)) * v, so v comes from two
+    steps in a row and the finished picture is about latents - sigma * v. With only 4 steps the raw step is mostly
+    noise until the end; this guess shows the picture from the first step."""
+    prev = st.get("prev")
+    if fam not in ("flux", "flux2", "ernie") or prev is None or prev.shape != lat.shape:
+        return lat
+    try:
+        import numpy as np
+        sig = np.array(config.scheduler.sigmas, dtype=np.float32).reshape(-1)
+        s0, s1 = float(sig[t]), float(sig[t + 1])
+        if abs(s1 - s0) < 1e-6:
+            return lat
+        v = (lat - prev) / (s1 - s0)
+        guess = lat - s1 * v
+        return guess if np.isfinite(guess).all() else lat
+    except Exception:  # noqa: BLE001
+        return lat
+
+
 class _Hooks:
     """mflux callbacks: progress, live preview, Stop, and freeing the text encoder on small Macs."""
 
@@ -509,6 +542,7 @@ class _Hooks:
         self.w = worker
 
     def call_before_loop(self, seed, prompt, latents, config, **kw):
+        _keep_latents(getattr(self.w, "hooks_state", None), latents)
         if self.w.low_ram and self.w.model is not None:
             import mlx.core as mx
             # The prompt is encoded and cached: drop the text encoder(s) while the picture is made, so the
@@ -551,6 +585,7 @@ class _Hooks:
                 import preview
                 lat = np.array(latents[0].astype(mx.float32))
                 fam = getattr(self.w, "family", "ernie")
+                lat = _finished_guess(st, lat, config, t, fam)
                 if fam == "flux":
                     lat = preview.unpack_flux_tokens(lat, st.get("height", 1024), st.get("width", 1024))
                 elif fam == "flux2":
@@ -559,6 +594,7 @@ class _Hooks:
                 st["last"] = now
             except Exception as e:
                 print("[mlx] preview failed:", e, file=sys.stderr, flush=True)
+        _keep_latents(st, latents)
 
     def call_after_loop(self, seed, prompt, latents, config):
         pass

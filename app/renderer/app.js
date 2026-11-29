@@ -1908,6 +1908,7 @@ const protoartApp = createApp({
             { h: "1.6.34: try on a whole outfit", items: [
               "<b>👗 Change outfit</b> takes separate pieces: a top or jacket, trousers or skirt, shoes, a hat, bag or jewellery, or a whole outfit, each in its own box as a picture, words or both. Only the pieces you add change.",
               "ControlNet depth (and the others) no longer spends a minute or more converting DiffusionBee's copy when the official one is already downloaded, and a copy that didn't work with your model isn't tried again: a depth map in Change it starts much sooner on 8 GB Macs.",
+              "<b>Live preview</b> on FLUX.2 Klein, FLUX and ERNIE shows where the picture is heading from the first step, instead of a screen of noise until the end (it costs no extra time).",
             ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
