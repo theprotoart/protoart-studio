@@ -60,6 +60,6 @@ def test_choice_lines_in_prompt_box():
 
 def test_fast_models_and_controlnet():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
-    body = app[app.index("    async generateI2I() {"):][:16000]
+    body = app[app.index("    async generateI2I() {"):][:24000]
     assert "let skipCN = false" in body and "pose_image: f.init_image" in body and "if (!f.control.type || skipCN)" in body
     assert "changes your picture with Change it only: tick “Start from this picture” and take the ControlNet off" not in body
