@@ -146,3 +146,9 @@ def test_engine_falls_back_and_frees_memory():
     assert "res = self._generate_sdxl_mlx(" in src and "if res is not None:\n                    return res" in src
     assert "self.sdxl_mlx.stop()  # only one copy of a big model in memory" in src
     assert "self._sdxl_mlx_failed.add(tried)" in src
+
+
+def test_preload_readies_the_fast_engine_not_pytorch():
+    src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    pre = src[src.index("    def preload(self"):src.index("    def _sdxl_mlx_preload(")]
+    assert pre.index('spec.get("family") == "sdxl" and self._sdxl_mlx_preload(') < pre.index("self.load(model_id, force=force")

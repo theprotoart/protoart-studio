@@ -2570,6 +2570,8 @@ class Engine:
                     raise Cancelled()
                 except mlx_engine.EngineError as e:
                     return {"skipped": str(e)}
+            elif spec.get("family") == "sdxl" and self._sdxl_mlx_preload(args, model_id, spec):
+                pass  # ⚡ SDXL / Pony: the fast engine is what Create will use
             else:
                 if self.is_lean(spec):
                     return {"skipped": "loaded with each picture to save memory"}
@@ -2586,6 +2588,28 @@ class Engine:
         self.emit({"type": "status", "msg": f"{spec['label']} is ready"})
         self.emit({"type": "model_ready", "model": model_id})
         return {"ready": model_id, "seconds": secs}
+
+    def _sdxl_mlx_preload(self, args, model_id, spec):
+        """Preload for SDXL / Pony: load it on the fast engine (not PyTorch, which Create would only unload again).
+        False when this model is made with PyTorch (then the normal preload runs)."""
+        import mlx_engine
+        import sdxl_mlx
+        if sdxl_mlx.why_not(args, {}) is not None or any(t[0] == model_id for t in self._sdxl_mlx_failed):
+            return False
+        _vae, vae_file = self._sdxl_vae_file(args, spec)
+        msg = sdxl_mlx.load_msg(spec, _slug, total_ram_gb(), vae_file or None) if vae_file is not False else None
+        if msg is None:
+            return False
+        try:
+            self._sdxl_mlx_load(spec, model_id, msg)
+        except mlx_engine.CancelledError:
+            raise Cancelled()
+        except mlx_engine.EngineError as e:
+            print(f"[sdxl-mlx] preload failed on {model_id}: {e}", flush=True)
+            self._sdxl_mlx_failed.add((model_id, (), vae_file or None, ()))
+            self.sdxl_mlx.stop()
+            return False
+        return True
 
     # ------------------------------------------------------------ content filter
     def _get_nsfw_checker(self):
@@ -3127,6 +3151,37 @@ class Engine:
         ok = all(str(r["file"]).lower().endswith(".safetensors") and r.get("source") != "diffusionbee" for r in used)
         return [{"name": r["name"], "file": str(r["file"])} for r in used], ok
 
+    def _sdxl_vae_file(self, args, spec):
+        """(name of the VAE to use or None, its file or None; False when the MLX engine can't read it)."""
+        vae_used, _why = self._pick_vae(args.get("vae"), spec, "sdxl")
+        if not vae_used:
+            return None, None
+        import vaes
+        v = vaes.find(vae_used)
+        if v is None or v["family"] != "sdxl" or not str(v["file"]).endswith(".safetensors"):
+            return vae_used, False
+        return vae_used, str(v["file"])
+
+    def _sdxl_mlx_load(self, spec, model_id, msg):
+        """Get the SDXL fast engine's worker ready with this model (the PyTorch model and other engines let go first)."""
+        import sdxl_mlx
+        if self.pipe is not None or self.enhancer is not None:
+            self.unload(keep_sdxl=True)  # one big model in memory at a time
+            self.enhancer = None
+        for other in (self.mlx, self.moss):
+            if other is not None:
+                other.stop()
+        if 0 < total_ram_gb() < 16:
+            self.drop_helpers()
+        if self.sdxl_mlx is None:
+            self.sdxl_mlx = sdxl_mlx.SdxlMlxEngine(self.emit, self.cancel_event, self.pause_event)
+        self.emit({"type": "status", "msg": f"Loading {spec['label']} on the fast engine (Apple GPU)…"})
+        started = time.time()
+        self.sdxl_mlx.request({"cmd": "load", **msg}, on_event=lambda ev: ev.get("type") == "status" and self.emit(ev))
+        self.loaded_key = None  # (no PyTorch model loaded now)
+        self.family = "sdxl"
+        print(f"[timing] fast engine loaded {model_id} in {time.time() - started:.1f}s", flush=True)
+
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
                            cfg, seeds, init_image, strength, clip_skip, keep=None, embs=()):
         """SDXL / Pony / Illustrious on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
@@ -3135,14 +3190,9 @@ class Engine:
         import sdxl_mlx
         from PIL import Image
         ram = total_ram_gb()
-        vae_used, _why = self._pick_vae(args.get("vae"), spec, "sdxl")
-        vae_file = None
-        if vae_used:
-            import vaes
-            v = vaes.find(vae_used)
-            if v is None or v["family"] != "sdxl" or not str(v["file"]).endswith(".safetensors"):
-                return None
-            vae_file = str(v["file"])
+        vae_used, vae_file = self._sdxl_vae_file(args, spec)
+        if vae_file is False:
+            return None
         loras = []
         available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
         for r in args.get("loras") or []:
@@ -3160,16 +3210,6 @@ class Engine:
             print(f"[sdxl-mlx] PyTorch for {model_id}: " + ("its files aren't a kind it reads" if msg is None
                                                              else "it failed on this model earlier"), flush=True)
             return None
-        if self.pipe is not None or self.enhancer is not None:
-            self.unload(keep_sdxl=True)  # one big model in memory at a time
-            self.enhancer = None
-        for other in (self.mlx, self.moss):
-            if other is not None:
-                other.stop()
-        if 0 < ram < 16:
-            self.drop_helpers()
-        if self.sdxl_mlx is None:
-            self.sdxl_mlx = sdxl_mlx.SdxlMlxEngine(self.emit, self.cancel_event, self.pause_event)
         sampler_id = args.get("sampler") or sdxl_mlx.DEFAULT_SAMPLER
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
@@ -3180,12 +3220,7 @@ class Engine:
         results = []
         n = len(seeds)
         try:
-            self.emit({"type": "status", "msg": f"Loading {spec['label']} on the fast engine (Apple GPU)…"})
-            started = time.time()
-            self.sdxl_mlx.request({"cmd": "load", **msg}, on_event=lambda ev: ev.get("type") == "status" and self.emit(ev))
-            self.loaded_key = None  # (no PyTorch model loaded now)
-            self.family = "sdxl"
-            print(f"[timing] fast engine loaded {model_id} in {time.time() - started:.1f}s", flush=True)
+            self._sdxl_mlx_load(spec, model_id, msg)
             for i in range(n):
                 self.wait_if_paused()
                 if self.cancel_event.is_set():

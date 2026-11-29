@@ -1921,7 +1921,7 @@ const protoartApp = createApp({
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
               "<b>Smaller, quicker Image to image</b>: pick <b>Size: Full · ¾ · ½</b> (little pies: the lit slice is how much of the size you get) (Change it, ControlNet, Inpaint, and Style transfer with SDXL · InstantStyle or 👤 Keep the face): the picture keeps its shape at a smaller size (½ is about 4× quicker).",
               "<b>Large sizes for SDXL</b> (and Pony, Illustrious, Anima, FLUX 3): with the Max size dial on <b>Large (1280)</b> there are now Large buttons for every shape (square, 2:3, 3:4, 9:16 and their landscape versions), so you can pick a shape at that size. Large is slower: about 1.6× the time of Medium.",
-              "<b>Embedding packs from Civitai</b>: when a Civitai page holds several embeddings (each one a version, like the SDXL style and negative packs), Check shows <b>⤓ All N in this pack</b> to download every one at once. Type an embedding's name in the prompt (or the negative prompt for the ones ending in _Neg), or click it above the negative prompt.",
+              "<b>Embedding packs from Civitai</b>: when a Civitai page holds several embeddings (each one a version, like the SDXL style and negative packs), Check shows <b>⤓ All N in this pack</b> next to ⤓ Download (which gets only the one the link points to) to download every one at once; afterwards Models opens on Embeddings to show them. Type an embedding's name in the prompt (or the negative prompt for the ones ending in _Neg), or click it above the negative prompt.",
               "<b>ControlNet, clearer choice</b>: “When it guides the picture” is now <b>What to copy from the map</b>: <b>Exactly</b>, <b>Closely</b>, <b>Just the layout</b> or <b>Just the fine lines</b>, each with one plain sentence on what you get.",
               "Fix: ControlNet depth with the <b>Large</b> depth model on 8 GB Macs stopped with “'NoneType' object has no attribute 'unet'”: the depth map is now made before the picture model loads (the two don't fit in memory together).",
               "<b>⚡ SDXL and Pony on the fast engine</b> (Apple GPU, like DiffusionBee): Create and Change it with SDXL, Pony and Illustrious models now run on MLX instead of PyTorch, reading the 8-bit copies already on your Mac (or your own model file), with your LoRAs, embeddings, long and (word:1.2) prompts, CLIP skip and your VAE. Anything it can't do yet (ControlNet, image prompts, Inpaint, Hi-res fix and a few others) uses the standard engine as before, and so does any picture where it runs into a problem. The same seed gives a different picture than before.",
@@ -5546,14 +5546,22 @@ const protoartApp = createApp({
       }
       if (!r) return;
       this.civ.msg = `${f.name} is ready · saved in ${r.dest}`;
+      if (r.kind === "embedding") this.showEmbeddings(r.name);
       this.models = await call("list_models");
       await this.refreshLoras();
       await this.refreshEmbeddings();
       await this.refreshExtras();
       this.status = this.civ.msg + (r.kind === "lora" ? " · it's in the LoRA list"
-        : r.kind === "embedding" ? " · click it above the negative prompt (with a model of its type)"
+        : r.kind === "embedding" ? " · it's listed below (Embeddings); in Create, pick a model of its type and click it above the negative prompt"
         : r.kind === "vae" ? " · pick it in Create → Extras → VAE"
         : r.kind === "controlnet" ? " · pick it in Image to image → ControlNet" : " · it's in Create's model list");
+    },
+    // after an embedding download: open Models → Embeddings, VAEs & ControlNets on the embeddings, showing the new one(s)
+    showEmbeddings(name = "", family = "") {
+      this.shopFolds = { ...this.shopFolds, extras: false };
+      saveJSON("protoart.shopFolds", this.shopFolds);
+      Object.assign(this.extras, { tab: "emb", q: name || "", family: name ? "" : (family || "") });
+      this.$nextTick(() => document.querySelector(".extras-card")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     },
     // an embedding pack (each embedding is a version on one Civitai page): every one into the downloads, one by one
     async civDownloadPack() {
@@ -5574,6 +5582,7 @@ const protoartApp = createApp({
       await this.refreshEmbeddings();
       this.civ.msg = `${got.length} of ${pack.length} embeddings from ${f.name} are ready`
         + (failed.length ? ` · not downloaded: ${failed.join("; ")}` : "") + " · click them above the negative prompt (with an SDXL model)";
+      this.showEmbeddings("", f.family);
       this.status = this.civ.msg;
     },
     async civSaveKey(clear, thenDownload = false) {

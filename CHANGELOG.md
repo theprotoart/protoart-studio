@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preload (picking a model) for SDXL / Pony / Illustrious loads it on the fast engine (`_sdxl_mlx_preload`) instead of PyTorch, which Create then had to unload again (the log showed `loaded sdxl_int8` in PyTorch before an MLX job). `_sdxl_mlx_load` and `_sdxl_vae_file` are shared by preload and Create.
+- Civitai: after an embedding download, Models → Embeddings, VAEs & ControlNets opens on Embeddings with the new one searched (`showEmbeddings`; a pack shows its type); the status says where it is.
 - Create → Size: SDXL's shapes (shared by Anima and FLUX / FLUX.2 / FLUX 3) get a Large row at about 1280² (1280², 1056×1536, 1120×1440, 960×1680 and their landscape versions, multiples of 16, ratios matching the Medium columns), so the Max size dial's Large has buttons; MOSS keeps its own Large square.
 - Civitai: an embedding page with several versions (a pack) lists them in `inspect` (`pack`: each downloadable version's name, size and link); Check shows ⤓ All N in this pack (`civDownloadPack`, one queued `civitai_download` per version).
 - ⚡ SDXL fast engine: SDXL embeddings (.safetensors with clip_l / clip_g) work: `engine._sdxl_embeddings` finds the ones the prompts name and passes them; the worker (`set_embeddings`) adds their vectors as new token rows in both text readers and `Tok.set_extra` turns each name into its tokens; the pooled vector is taken at the first end token (`clip.CLIPText(ids, eos=)`), not the highest id. .pt and DiffusionBee embeddings still use PyTorch.
