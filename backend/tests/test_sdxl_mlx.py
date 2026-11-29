@@ -1,0 +1,148 @@
+"""⚡ SDXL / Pony on the Apple GPU (MLX): the parts that don't need MLX itself (MLX only runs on a Mac): reading
+single-file checkpoints, LoRA names, the samplers, and when the fast engine is used."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+SDXL = {"block_out_channels": [320, 640, 1280], "layers_per_block": 2,
+        "down_block_types": ["DownBlock2D", "CrossAttnDownBlock2D", "CrossAttnDownBlock2D"],
+        "up_block_types": ["CrossAttnUpBlock2D", "CrossAttnUpBlock2D", "UpBlock2D"]}
+SD15 = {"block_out_channels": [320, 640, 1280, 1280], "layers_per_block": 2,
+        "down_block_types": ["CrossAttnDownBlock2D"] * 3 + ["DownBlock2D"],
+        "up_block_types": ["UpBlock2D"] + ["CrossAttnUpBlock2D"] * 3}
+
+
+def test_checkpoint_names_to_diffusers():
+    from mlx_sd import convert as C
+    want = {  # (original name, diffusers name), as diffusers' own converter gives them
+        "input_blocks.1.0.in_layers.2": "down_blocks.0.resnets.0.conv1",
+        "input_blocks.3.0.op": "down_blocks.0.downsamplers.0.conv",
+        "input_blocks.4.0.skip_connection": "down_blocks.1.resnets.0.conv_shortcut",
+        "input_blocks.8.1.transformer_blocks.9.attn2.to_k": "down_blocks.2.attentions.1.transformer_blocks.9.attn2.to_k",
+        "middle_block.1.proj_in": "mid_block.attentions.0.proj_in",
+        "middle_block.2.emb_layers.1": "mid_block.resnets.1.time_emb_proj",
+        "output_blocks.2.2.conv": "up_blocks.0.upsamplers.0.conv",
+        "output_blocks.5.2.conv": "up_blocks.1.upsamplers.0.conv",
+        "output_blocks.8.0.out_layers.3": "up_blocks.2.resnets.2.conv2",
+        "label_emb.0.2": "add_embedding.linear_2", "time_embed.0": "time_embedding.linear_1", "out.2": "conv_out",
+    }
+    t = C.unet_prefixes(SDXL)
+    for ldm, diff in want.items():
+        assert C._map(ldm, t, 0, 1) == diff, ldm
+        assert C._map(diff, t, 1, 0) == ldm, diff
+    assert C._map("output_blocks.2.1.conv", C.unet_prefixes(SD15), 0, 1) == "up_blocks.0.upsamplers.0.conv"
+    sd = {"model.diffusion_model.out.2.weight": np.zeros((4, 320, 3, 3)), "first_stage_model.decoder.up.0.block.1.nin_shortcut.bias": np.zeros(3),
+          "conditioner.embedders.0.transformer.text_model.final_layer_norm.weight": np.zeros(768),
+          "conditioner.embedders.1.model.ln_final.bias": np.zeros(1280)}
+    parts = C.split(sd)
+    assert list(C.unet(parts["unet"], SDXL)) == ["conv_out.weight"]
+    assert list(C.vae(parts["vae"], {"block_out_channels": [128, 256, 512, 512]})) == ["decoder.up_blocks.3.resnets.1.conv_shortcut.bias"]
+    assert list(parts["te1"]) == ["text_model.final_layer_norm.weight"]
+
+
+def test_open_clip_split_and_vae_attention():
+    from mlx_sd import convert as C
+    qkv = np.arange(12 * 4, dtype=np.float32).reshape(12, 4)
+    proj = np.arange(4 * 3, dtype=np.float32).reshape(4, 3)
+    out = C.open_clip({"transformer.resblocks.0.attn.in_proj_weight": qkv, "text_projection": proj,
+                       "transformer.resblocks.0.mlp.c_fc.weight": np.zeros(1), "transformer.resblocks.0.ln_2.bias": np.zeros(1)})
+    assert (out["text_model.encoder.layers.0.self_attn.k_proj.weight"] == qkv[4:8]).all()
+    assert (out["text_projection.weight"] == proj.T).all()
+    assert "text_model.encoder.layers.0.mlp.fc1.weight" in out and "text_model.encoder.layers.0.layer_norm2.bias" in out
+    v = C.vae({"encoder.mid.attn_1.proj_out.weight": 0, "decoder.mid.block_2.conv1.bias": 0, "encoder.norm_out.weight": 0,
+               "encoder.down.1.downsample.conv.weight": 0}, {"block_out_channels": [1, 2, 3, 4]})
+    assert set(v) == {"encoder.mid_block.attentions.0.to_out.0.weight", "decoder.mid_block.resnets.1.conv1.bias",
+                      "encoder.conv_norm_out.weight", "encoder.down_blocks.1.downsamplers.0.conv.weight"}
+
+
+def test_kohya_loras_find_their_layers():
+    from mlx_sd import lora as L
+    mods = {"unet": ["down_blocks.2.attentions.1.transformer_blocks.9.attn2.to_k", "up_blocks.0.resnets.0.conv1"],
+            "te2": ["text_model.encoder.layers.3.self_attn.q_proj"]}
+    where = L.targets(mods, SDXL)
+    d, u = np.zeros((4, 8)), np.zeros((8, 4))
+    sd = {"lora_unet_input_blocks_8_1_transformer_blocks_9_attn2_to_k.lora_down.weight": d,       # original names
+          "lora_unet_input_blocks_8_1_transformer_blocks_9_attn2_to_k.lora_up.weight": u,
+          "lora_unet_input_blocks_8_1_transformer_blocks_9_attn2_to_k.alpha": np.array(2.0),
+          "lora_unet_up_blocks_0_resnets_0_conv1.lora_down.weight": d,                             # diffusers names
+          "lora_unet_up_blocks_0_resnets_0_conv1.lora_up.weight": u,
+          "lora_te2_text_model_encoder_layers_3_self_attn_q_proj.lora_down.weight": d,
+          "lora_te2_text_model_encoder_layers_3_self_attn_q_proj.lora_up.weight": u}
+    got = L.read(sd, 0.5, where)
+    assert got["unet"]["down_blocks.2.attentions.1.transformer_blocks.9.attn2.to_k"][0][2] == 0.5 * 2.0 / 4
+    assert got["unet"]["up_blocks.0.resnets.0.conv1"][0][2] == 0.5  # no alpha: alpha = rank
+    assert "text_model.encoder.layers.3.self_attn.q_proj" in got["te2"]
+    extra = dict(sd, **{"lora_unet_nothere.lora_down.weight": d, "lora_unet_nothere.lora_up.weight": u})
+    assert len(L.read(extra, 1.0, where)["unet"]) == 2  # a layer the model doesn't have is skipped, as diffusers does
+    for bad in ({"lora_unet_x.hada_w1_a": d}, {"lora_unet_nothere.lora_down.weight": d, "lora_unet_nothere.lora_up.weight": u}):
+        try:
+            L.read(bad, 1.0, where)
+            raise AssertionError("should be refused")
+        except L.Unsupported:
+            pass
+
+
+def test_samplers_reach_the_picture():
+    from mlx_sd import sampling as S
+    x0 = np.full((1, 4, 4, 4), 0.3)
+    for sid, (method, karras) in S.SUPPORTED.items():
+        sig, ts = S.schedule(20, karras)
+        assert len(sig) == 21 and sig[-1] == 0.0 and len(ts) == 20 and sig[0] > 10 and ts[0] > 900
+        assert all(a > b for a, b in zip(sig, sig[1:]))
+        rng = np.random.default_rng(0)
+        x = x0 + rng.standard_normal(x0.shape) * sig[0]
+        out = S.sample(method, lambda xt, i: x0, x, sig, noise=lambda xt: rng.standard_normal(xt.shape))
+        assert np.allclose(out, x0, atol=1e-6), sid  # a perfect denoiser ends at the picture
+    assert S.schedule(25)[1][-1] == 1.0  # "leading" spacing with SD's step offset
+
+
+def test_when_the_fast_engine_is_used(monkeypatch=None):
+    import mlx_engine
+    import sdxl_mlx
+    old = mlx_engine.supported, mlx_engine.installed
+    mlx_engine.supported = mlx_engine.installed = lambda: True
+    try:
+        assert sdxl_mlx.why_not({}, {"ControlNet": None}) is None
+        assert sdxl_mlx.why_not({"sampler": "euler_a"}, {}) is None
+        assert "sampler" in sdxl_mlx.why_not({"sampler": "unipc"}, {})
+        assert sdxl_mlx.why_not({}, {"Hi-res fix": {"on": True}, "FreeU": False}) == "uses Hi-res fix"
+    finally:
+        mlx_engine.supported, mlx_engine.installed = old
+    mlx_engine.installed = lambda: False
+    try:
+        assert "installed" in sdxl_mlx.why_not({}, {})
+    finally:
+        mlx_engine.installed = old[1]
+
+
+def test_where_the_weights_come_from(tmp_path):
+    import paths
+    import sdxl_mlx
+    old = paths.QUANT_DIR
+    paths.QUANT_DIR = tmp_path
+    try:
+        base = tmp_path / "sdxl_base_1.0_int8"
+        for p in ("unet", "text_encoder", "text_encoder_2", "vae"):
+            (base / p).mkdir(parents=True)
+        (base / "unet" / "diffusion_pytorch_model.safetensors").write_bytes(b"")
+        m = sdxl_mlx.load_msg({"quantize_unet": "int8", "local_name": "sdxl_base_1.0_int8"}, str, 8)
+        assert m["unet_sdnq"].endswith("unet/diffusion_pytorch_model.safetensors") and m["bits"] == 8 and m["recipe"] == str(base)
+        assert sdxl_mlx.load_msg({"quantize_unet": "int8", "local_name": "sdxl_base_1.0_int8"}, str, 32)["bits"] is None
+        hdr = json.dumps({"v_pred": {"dtype": "F32", "shape": [], "data_offsets": [0, 0]}}).encode()
+        vp = tmp_path / "noob_vpred.safetensors"
+        vp.write_bytes(len(hdr).to_bytes(8, "little") + hdr)
+        assert sdxl_mlx.load_msg({"file": str(vp)}, str, 8) is None   # v-prediction: PyTorch
+        assert sdxl_mlx.load_msg({"tdict": "x.tdict"}, str, 8) is None  # DiffusionBee files: PyTorch
+    finally:
+        paths.QUANT_DIR = old
+
+
+def test_engine_falls_back_and_frees_memory():
+    src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    assert "res = self._generate_sdxl_mlx(" in src and "if res is not None:\n                    return res" in src
+    assert "self.sdxl_mlx.stop()  # only one copy of a big model in memory" in src
+    assert "self._sdxl_mlx_failed.add(tried)" in src

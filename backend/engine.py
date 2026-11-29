@@ -953,6 +953,8 @@ class Engine:
         self._torch = None
         self.mlx = None             # fast ERNIE engine (separate process), started on demand
         self.moss = None            # MOSS-Image's engine (its own process), started on demand
+        self.sdxl_mlx = None        # SDXL / Pony on the Apple GPU (MLX worker, sdxl_mlx.py), started on demand
+        self._sdxl_mlx_failed = set()  # models (with their LoRAs) it failed on this session: PyTorch for those
         self.controlnets = {}       # ControlNet models by type (share the loaded SD 1.5 model)
         self.cn_pipes = {}          # (type, img2img) -> pipeline sharing the loaded model's weights
         self.depth_estimator = None
@@ -1131,9 +1133,11 @@ class Engine:
         self.emit({"type": "status", "msg": f"{spec['label']} downloaded: ready to use offline"})
         return {"model": model_id, "downloaded": True}
 
-    def unload(self, keep_mlx=False):
+    def unload(self, keep_mlx=False, keep_sdxl=False):
         if not keep_mlx and self.mlx is not None:
             self.mlx.stop()  # the fast engine holds its own copy of a model in memory
+        if not keep_sdxl and self.sdxl_mlx is not None:
+            self.sdxl_mlx.stop()
         if self.moss is not None:
             self.moss.stop()
         self.pipe = None
@@ -1596,8 +1600,8 @@ class Engine:
         import controlnet as cnet
         import diffusers
         kind = control["type"]
-        cmap = self.control_map(kind, control_src, width, height, bool(control.get("already_map")),
-                                control.get("depth_model") or "small")
+        cmap = control.get("_map") or self.control_map(kind, control_src, width, height, bool(control.get("already_map")),
+                                                       control.get("depth_model") or "small")
         if 0 < total_ram_gb() < 16 and (self.depth_estimator is not None or self.pose_detector is not None):
             # 8 GB Macs: the map is made; the depth / pose model would only crowd the image model while it draws
             self.depth_estimator = None
@@ -2484,6 +2488,8 @@ class Engine:
         if self.pipe is not None or self.enhancer is not None:
             self.unload(keep_mlx=True)  # only one big model in memory at a time
             self.enhancer = None
+        if self.sdxl_mlx is not None:
+            self.sdxl_mlx.stop()
         ram = total_ram_gb()
         if 0 < ram < 16:
             self.drop_helpers()
@@ -3108,6 +3114,169 @@ class Engine:
                     del self.embed_cache[k]
         return [self.embed_cache[(repo, x)] for x in texts]
 
+    def _mentions_embedding(self, texts):
+        """True if any prompt names one of your SDXL embeddings (the MLX engine can't read those yet)."""
+        try:
+            import embeddings as emb_scan
+            names = [e["name"] for e in emb_scan.for_family("sdxl")]
+        except Exception:  # noqa: BLE001
+            return False
+        return any(re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", t or "", re.IGNORECASE)
+                   for n in names for t in texts)
+
+    def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
+                           cfg, seeds, init_image, strength, clip_skip, keep=None):
+        """SDXL / Pony / Illustrious on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
+        with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
+        import mlx_engine
+        import sdxl_mlx
+        from PIL import Image
+        ram = total_ram_gb()
+        vae_used, _why = self._pick_vae(args.get("vae"), spec, "sdxl")
+        vae_file = None
+        if vae_used:
+            import vaes
+            v = vaes.find(vae_used)
+            if v is None or v["family"] != "sdxl" or not str(v["file"]).endswith(".safetensors"):
+                return None
+            vae_file = str(v["file"])
+        loras = []
+        available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
+        for r in args.get("loras") or []:
+            info = available.get(r.get("name"))
+            if info is None:
+                raise UserError(f"LoRA not found: {r.get('name')} (looked in {paths.LORAS_DIR})")
+            if info["family"] not in ("sdxl", "unknown"):
+                raise UserError(f"LoRA '{r['name']}' is for {info['family'].upper()}, but the model is SDXL.")
+            if not str(info["file"]).endswith(".safetensors"):
+                return None
+            loras.append([str(info["file"]), float(r.get("weight", 1.0))])
+        msg = sdxl_mlx.load_msg(spec, _slug, ram, vae_file)
+        tried = (model_id, tuple(f for f, _w in loras), vae_file)
+        if msg is None or tried in self._sdxl_mlx_failed:
+            print(f"[sdxl-mlx] PyTorch for {model_id}: " + ("its files aren't a kind it reads" if msg is None
+                                                             else "it failed on this model earlier"), flush=True)
+            return None
+        if self.pipe is not None or self.enhancer is not None:
+            self.unload(keep_sdxl=True)  # one big model in memory at a time
+            self.enhancer = None
+        for other in (self.mlx, self.moss):
+            if other is not None:
+                other.stop()
+        if 0 < ram < 16:
+            self.drop_helpers()
+        if self.sdxl_mlx is None:
+            self.sdxl_mlx = sdxl_mlx.SdxlMlxEngine(self.emit, self.cancel_event, self.pause_event)
+        sampler_id = args.get("sampler") or sdxl_mlx.DEFAULT_SAMPLER
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        init_path = None
+        if init_image is not None:
+            init_path = tmp / f"sdxl_init_{os.getpid()}.png"
+            init_image.resize((width, height), Image.LANCZOS).save(init_path)
+        results = []
+        n = len(seeds)
+        try:
+            self.emit({"type": "status", "msg": f"Loading {spec['label']} on the fast engine (Apple GPU)…"})
+            started = time.time()
+            self.sdxl_mlx.request({"cmd": "load", **msg}, on_event=lambda ev: ev.get("type") == "status" and self.emit(ev))
+            self.loaded_key = None  # (no PyTorch model loaded now)
+            self.family = "sdxl"
+            print(f"[timing] fast engine loaded {model_id} in {time.time() - started:.1f}s", flush=True)
+            for i in range(n):
+                self.wait_if_paused()
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                out = tmp / f"sdxl_mlx_{os.getpid()}_{i}.png"
+                self.emit({"type": "status", "msg": f"Generating image {i + 1} of {n} (fast engine)…"})
+                started = time.time()
+
+                def on_event(ev, _i=i):
+                    t = ev.get("type")
+                    if t == "progress":
+                        self.emit({"type": "progress", "image": _i + 1, "images": n, "step": ev["step"], "steps": ev["steps"]})
+                    elif t == "preview":
+                        self.emit({"type": "preview", "image": _i + 1, "src": ev["src"]})
+                    elif t == "status":
+                        self.emit(ev)
+
+                self.skip_event.clear()
+                req = {"cmd": "generate", "prompt": prompts[i], "negative_prompt": negatives[i], "width": width,
+                       "height": height, "steps": steps, "cfg": cfg, "seed": seeds[i], "sampler": sampler_id,
+                       "clip_skip": clip_skip, "loras": loras, "cfg_rescale": float(args.get("cfg_rescale") or 0),
+                       "preview": self.previews, "out": str(out)}
+                if init_path:
+                    req.update(init_image=str(init_path), strength=strength)
+                try:
+                    self.sdxl_mlx.request(req, on_event=on_event, skip_event=self.skip_event)
+                except mlx_engine.CancelledError:
+                    if self.skip_event.is_set() and not self.cancel_event.is_set():
+                        self.skip_event.clear()
+                        self.emit({"type": "status", "msg": f"Skipped image {i + 1} of {n}"})
+                        self.emit({"type": "skipped", "image": i + 1, "images": n})
+                        continue
+                    raise
+                image = Image.open(out).convert("RGB")
+                image.load()
+                try:
+                    out.unlink()
+                except OSError:
+                    pass
+                secs = time.time() - started
+                print(f"[timing] fast engine image {i + 1}/{n}: {secs:.1f}s for {steps} steps at {width}x{height} "
+                      f"({secs / max(1, steps):.2f}s/step)", flush=True)
+                face_info = None
+                if args.get("restore_faces"):
+                    image, face_info = self._restore_faces(image, args)
+                if keep is not None:
+                    keep.append(image)
+                settings = {
+                    "model": model_id, "prompt": prompts[i], "negative_prompt": negatives[i],
+                    "width": image.width, "height": image.height, "steps": steps, "cfg": cfg,
+                    "sampler": sampler_id, "seed": seeds[i], "engine": "mlx", "clip_skip": clip_skip,
+                    **({"vae": vae_used} if vae_used else {}), **({"vae_auto": True} if not args.get("vae") else {}),
+                    "loras": [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in args.get("loras") or []],
+                    "seconds": round(secs, 1),
+                }
+                if originals[i] != prompts[i]:
+                    settings["original_prompt"] = originals[i]
+                if args.get("enhance_prompt"):
+                    settings["enhance_prompt"] = True
+                if prompt_t != originals[i]:
+                    settings["prompt_template"] = prompt_t
+                if init_path:
+                    settings.update(init_image=str(args["init_image"]), strength=strength)
+                if float(args.get("cfg_rescale") or 0) > 0:
+                    settings["cfg_rescale"] = float(args["cfg_rescale"])
+                if face_info:
+                    settings["face_restore"] = face_info
+                if args.get("grid_cell"):
+                    settings["grid_cell"] = args["grid_cell"]
+                path = self._save(image, settings)
+                settings.update(look_info(args))
+                record = self.library.add_image(path, settings, kind="img2img" if init_path else "generated")
+                record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
+                record = self._people_check(self._content_check(record, image), image)
+                results.append(record)
+                self.emit({"type": "image", "record": record})
+            return results
+        except mlx_engine.CancelledError:
+            raise Cancelled()
+        except mlx_engine.EngineError as e:
+            print(f"[sdxl-mlx] failed on {model_id}, using PyTorch instead: {e}", flush=True)
+            self._sdxl_mlx_failed.add(tried)
+            self.sdxl_mlx.stop()  # give its memory back before PyTorch loads the model
+            if results:
+                raise UserError(f"The fast engine stopped after {len(results)} picture(s): {e}")
+            self.emit({"type": "status", "msg": "The fast engine couldn't make this one; using the standard engine…"})
+            return None
+        finally:
+            if init_path:
+                try:
+                    init_path.unlink()
+                except OSError:
+                    pass
+
     def generate(self, args, force=False, low_memory=False, keep=None):
         """Make images. Modes: text to image (Create), image to image, ControlNet, inpaint (mask), outpaint
         (expand the canvas). Extras: Hi-res fix, face detailer, image prompt (IP-Adapter), wildcards,
@@ -3332,6 +3501,32 @@ class Engine:
         if family == "anima":
             return self._generate_anima(args, model_id, spec, prompts, negatives, originals, width, height, steps, cfg,
                                         seeds, init_image, strength, force=force)
+
+        if family == "sdxl" and is_sd and not args.get("_raw"):
+            # ⚡ SDXL / Pony on the Apple GPU (MLX), like DiffusionBee: Create and Change it. Whatever it can't do yet,
+            # or any picture where it fails, is made with PyTorch below.
+            import sdxl_mlx
+            why = sdxl_mlx.why_not(args, {
+                "ControlNet": control, "an image prompt": ip, "Keep the face": fid or iid,
+                "inpaint/expand": mask is not None, "Hi-res fix": hires, "the face detailer": det, "Small change": var_on,
+                "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
+                "Seamless": args.get("seamless"), "Fast mode": args.get("fast"), "FreeU": args.get("freeu"),
+                "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
+                "an embedding": self._mentions_embedding(prompts + negatives)})
+            if why is None:
+                res = self._generate_sdxl_mlx(args, model_id, spec, prompts, negatives, originals, prompt_t, width, height,
+                                              steps, cfg, seeds, init_image, strength, clip_skip, keep)
+                if res is not None:
+                    return res
+            else:
+                print(f"[sdxl-mlx] PyTorch for this picture: {why}", flush=True)
+        if self.sdxl_mlx is not None:
+            self.sdxl_mlx.stop()  # only one copy of a big model in memory
+        if control and not control.get("already_map") and 0 < total_ram_gb() < 16:
+            import controlnet as cnet
+            if cnet.map_kind(control["type"]) == "depth" and cnet.depth_size(control.get("depth_model") or "small") == "large":
+                # 8 GB Macs: the Large depth model needs the image model out of memory, so the map is made first
+                control = dict(control, _map=self.control_map(control["type"], control_src, width, height, False, "large"))
 
         lean = self.is_lean(spec)
         lean_enc = {}

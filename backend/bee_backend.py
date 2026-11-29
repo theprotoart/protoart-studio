@@ -2736,7 +2736,7 @@ def idle_free():
                         or time.time() - getattr(jobs, "last_active", time.time()) < IDLE_FREE_S:
                     continue
                 holding = eng.pipe is not None or getattr(eng, "loaded_key", None) is not None \
-                    or (getattr(eng, "mlx", None) is not None and getattr(eng.mlx, "proc", None) is not None)
+                    or any(getattr(getattr(eng, w, None), "proc", None) is not None for w in ("mlx", "sdxl_mlx"))
                 if not holding:
                     continue
                 eng.unload()

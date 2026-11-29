@@ -4,71 +4,32 @@ A plain functional version: the weights stay a dict of MLX arrays (loaded lazily
 engine), activations are NHWC, attention uses MLX's fused scaled_dot_product_attention (Metal FlashAttention-style),
 and the prompt's cross-attention keys/values are worked out once per picture (see `prepare`).
 Written from the published diffusers UNet2DConditionModel architecture (Apache-2.0); no DiffusionBee code.
+LoRAs and 8-bit layers: see ops.py.
 """
 import math
 
 import mlx.core as mx
 
+from .ops import Weights, gelu as nn_gelu, silu as nn_silu
 
-class UNet:
+
+class UNet(Weights):
     def __init__(self, weights, cfg, bits=None, group_size=64, attn_mb=0):
         """weights: {diffusers name: mx.array (torch layout)}; cfg: the diffusers unet config.json dict.
-        bits=8 or 4 keeps the big linear layers compressed (unpacked on the GPU as they're used)."""
+        bits=8 keeps the big linear layers compressed (unpacked on the GPU as they're used)."""
+        super().__init__(weights, bits=bits, group_size=group_size)
         self.cfg = cfg
-        self.dtype = mx.float16
-        self.w = {}
-        self.q = {}  # name -> (packed weight, scales, biases)
-        self.bits, self.group_size = bits, group_size
         self.attn_mb = attn_mb
-        for k in list(weights):
-            v = weights.pop(k)
-            if v.ndim == 4:  # conv OIHW -> OHWI
-                v = v.transpose(0, 2, 3, 1)
-            if v.dtype != self.dtype and v.dtype in (mx.float32, mx.bfloat16):
-                v = v.astype(self.dtype)
-            if bits and v.ndim == 2 and k.endswith(".weight") and v.shape[1] % group_size == 0 and v.shape[0] >= 256:
-                self.q[k[: -len(".weight")]] = mx.quantize(v, group_size=group_size, bits=bits)
-                mx.eval(self.q[k[: -len(".weight")]])
-                self.w[k] = mx.zeros((v.shape[0], 0), dtype=self.dtype)  # placeholder: keeps the shape lookups working
-                continue
-            self.w[k] = v
         heads = cfg.get("attention_head_dim", 8)
         nb = len(cfg["block_out_channels"])
         self.heads = list(heads) if isinstance(heads, (list, tuple)) else [heads] * nb
-        # SDXL gives head *dim* through num_attention_heads=None + attention_head_dim list = number of heads
+        # (diffusers' attention_head_dim is the number of heads for SD 1.5 / SDXL)
         self.linear_proj = bool(cfg.get("use_linear_projection"))
         tl = cfg.get("transformer_layers_per_block", 1)
         self.tlayers = list(tl) if isinstance(tl, (list, tuple)) else [tl] * nb
         self.kv = {}
 
     # ---------- building blocks ----------
-    def _lin(self, x, name, bias=True):
-        q = self.q.get(name)
-        if q is not None:
-            y = mx.quantized_matmul(x, *q, transpose=True, group_size=self.group_size, bits=self.bits)
-        else:
-            y = x @ self.w[name + ".weight"].T
-        b = self.w.get(name + ".bias") if bias else None
-        return y + b if b is not None else y
-
-    def _conv(self, x, name, stride=1):
-        wt = self.w[name + ".weight"]
-        pad = wt.shape[1] // 2
-        y = mx.conv2d(x, wt, stride=stride, padding=pad)
-        b = self.w.get(name + ".bias")
-        return y + b if b is not None else y
-
-    def _gn(self, x, name, groups=32, eps=1e-5):
-        b, h, w, c = x.shape
-        xf = x.astype(mx.float32).reshape(b, h * w, groups, c // groups)
-        mean = xf.mean(axis=(1, 3), keepdims=True)
-        var = xf.var(axis=(1, 3), keepdims=True)
-        xf = ((xf - mean) * mx.rsqrt(var + eps)).reshape(b, h, w, c).astype(x.dtype)
-        return xf * self.w[name + ".weight"] + self.w[name + ".bias"]
-
-    def _ln(self, x, name, eps=1e-5):
-        return mx.fast.layer_norm(x, self.w[name + ".weight"], self.w[name + ".bias"], eps)
-
     def _resnet(self, x, temb, name):
         h = self._conv(nn_silu(self._gn(x, name + ".norm1")), name + ".conv1")
         h = h + self._lin(nn_silu(temb), name + ".time_emb_proj")[:, None, None, :]
@@ -218,10 +179,3 @@ class UNet:
         emb = mx.concatenate([mx.cos(args), mx.sin(args)], axis=-1)
         return emb.reshape(b, -1).astype(self.dtype)
 
-
-def nn_silu(x):
-    return x * mx.sigmoid(x)
-
-
-def nn_gelu(x):
-    return 0.5 * x * (1 + mx.erf(x / math.sqrt(2.0)))
