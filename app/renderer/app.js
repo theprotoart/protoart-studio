@@ -423,6 +423,7 @@ function tfChoiceText(sl, v) {
   const o = (sl.options || []).find((x) => x[0] === v);
   return o && o[2] ? o[2] : v && sl.add ? sl.add.split("{x}").join(v) : "";
 }
+function tfChoiceLabel(sl, v) { const o = (sl.options || []).find((x) => x[0] === v); return o ? o[1] : v; }
 function tfStartPrompt(r, words = {}) {  // the look's wording with each choice's line (the picked one, or its default)
   if (!r) return "";
   const lines = (r.slots || []).filter((sl) => sl.kind === "choice")
@@ -1870,6 +1871,7 @@ const protoartApp = createApp({
               "Models: Krea 2 Turbo's card says it needs 16 GB (32 GB+ is faster) instead of 32 GB.",
               "<b>🖼 Instant look</b> (it was called Image prompt; IP-Adapter) is easier to find: it's right under the prompt in Create, also in the simple view, and with a model it doesn't work with it points to 🎨 Style transfer.",
               "🍬 Sweet treat's <b>Made of</b> buttons are picture tiles: each treat shows its own example (Peppermint, Sugared gummy, Jelly and Chocolate so far).",
+              "🎭 If you edited a look's prompt and its line for the picked button is gone, clicking another button puts the look's own wording back with the new pick (↩ undo brings your edited prompt back), so the prompt always matches the buttons.",
               "🎭 A look's buttons (🍬 Made of, 💥 How much and Which way, 🎨 How much style and Keep) now write their line into the prompt box, and clicking another one swaps it, so the prompt you see is what's sent.",
               "<b>🔁 Face swap</b>: no tick box each time any more; you agree once, in a short box before the first swap (and its download).",
               "<b>🗺 Regions</b> has an <b>ON / OFF</b> switch in its title: off, only a one-line note shows, so it's clear it isn't being used.",
@@ -11960,9 +11962,15 @@ const protoartApp = createApp({
       const f = this.form, words = f.tf.words || {}, untouched = f.prompt === f.recipe_prompt;
       const was = tfChoiceText(sl, String(words[sl.id] || sl.dflt || "")), now = tfChoiceText(sl, v);
       f.tf.words = { ...words, [sl.id]: v };
-      const p = String(f.prompt || "");
+      const p = String(f.prompt || ""), r = this.editRecipe();
       if (was && p.includes(was)) f.prompt = p.split(was).join(now);
-      else if (now && !p.includes(now)) f.prompt = (p.trim() ? p.replace(/\s+$/, "") + "\n" : "") + now;
+      else if (now && !p.includes(now) && r) {  // the old line was edited away: the box goes back to the look's wording
+        this.undoPrompt = p;                     // with the new pick (↩ undo puts yours back), so a click always shows
+        f.prompt = tfStartPrompt(r, f.tf.words);  // in the prompt what's sent
+        f.recipe_prompt = f.prompt;
+        this.status = `🎭 The prompt is the look's own wording again, with ${tfChoiceLabel(sl, v)} (↩ undo puts your edited prompt back)`;
+        return;
+      }
       if (untouched) f.recipe_prompt = f.prompt;  // still the look's own wording
     },
     tfStar(id) {  // ★ star or unstar a Transform look (for the batch run's ★ Starred choice)
