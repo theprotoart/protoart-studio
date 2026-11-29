@@ -3767,7 +3767,7 @@
                 </template>
                 <div v-else-if="sl.kind === 'choice'" class="pair-empty tf-word tf-choice"><b>{{ tfSlotLabel(sl) }}</b>
                   <div class="tf-dirs">
-                    <button v-for="o in sl.options" :key="o[0]" :class="{on: (form.tf.words[sl.id] || sl.dflt) === o[0]}" @click="form.tf.words = { ...form.tf.words, [sl.id]: o[0] }">{{ o[1] }}</button>
+                    <button v-for="o in sl.options" :key="o[0]" :class="{on: (form.tf.words[sl.id] || sl.dflt) === o[0]}" @click="tfChoose(sl, o[0])">{{ o[1] }}</button>
                   </div>
                 </div>
                 <div v-else class="pair-slot" :class="{over: pairOver === sl.id, filled: !!form.tf.pics[sl.id]}" @dragover.prevent="pairOver = sl.id" @dragleave="pairOver = ''"

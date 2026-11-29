@@ -416,6 +416,18 @@ const SHAPES = [
 ];
 const TF_THUMBS = new Set(["tf_fx_winter", "tf_fx_statue", "tf_fx_dispersion", "tf_fx_double", "tf_fx_glitch", "tf_fx_ink", "tf_fx_lowpoly", "tf_fx_hologram", "tf_fx_stained", "tf_fx_embroidered", "tf_fx_papercut", "tf_fx_rain", "tf_fx_dramatic", "tf_fx_concept", "tf_fx_water", "tf_fx_apocalypse", "tf_fx_smoke", "tf_fx_pencil", "tf_fx_watercolour", "tf_fx_cartoon", "tf_fx_torn", "tf_fx_sparkler", "tf_fx_glass", "tf_action_figure", "tf_ultra_detail", "tf_pop_art", "tf_editorial", "tf_graffiti", "tf_surreal", "tf_claymation", "tf_crime_game", "tf_pixel_sprite", "tf_fighter_select", "tf_movie_hero", "tf_oil_portrait", "tf_trading_card", "tf_retro_console",
   "tf_crochet", "tf_vinyl_toy", "tf_figurine_desk", "tf_caricature", "tf_anime", "tf_sticker_pack", "tf_half_anime", "tf_90s_film", "tf_anime_still", "tf_comic_cover", "tf_bobblehead", "tf_brick_fig", "tf_miniature", "tf_turnaround"]);
+// 🎭 A look's choice buttons (💥 how much / which way, 🍬 made of, 🎨 how much style…) write their wording into the prompt
+// box, so what you see there is what's sent; picking another button swaps that line.
+function tfChoiceText(sl, v) {
+  const o = (sl.options || []).find((x) => x[0] === v);
+  return o && o[2] ? o[2] : v && sl.add ? sl.add.split("{x}").join(v) : "";
+}
+function tfStartPrompt(r, words = {}) {  // the look's wording with each choice's line (the picked one, or its default)
+  if (!r) return "";
+  const lines = (r.slots || []).filter((sl) => sl.kind === "choice")
+    .map((sl) => tfChoiceText(sl, String(words[sl.id] || sl.dflt || ""))).filter(Boolean);
+  return [r.prompt, ...lines].join("\n");
+}
 const EDIT_RECIPES = [
   // two-picture recipes without a LoRA (files: null): they work with any edit model (Klein, FLUX 3, MiniMax-H3)
   { id: "anime_to_real", label: "📸 Anime → Real", by: "", files: null, p1: "the anime picture", p2: "a real photo (the look)",
@@ -1639,8 +1651,9 @@ const protoartApp = createApp({
           const r = f.edit_recipe && EDIT_RECIPES.find((x) => x.id === f.edit_recipe);
           const untouched = r && (f.recipe_prompt != null ? f.prompt === f.recipe_prompt
             : r.group === "transform" && String(f.prompt || "").slice(0, 80) === r.prompt.slice(0, 80));
-          if (untouched && f.prompt !== r.prompt) f.prompt = r.prompt;
-          if (r) f.recipe_prompt = f.prompt === r.prompt ? r.prompt : f.recipe_prompt;
+          const start = r ? tfStartPrompt(r, f.tf.words) : "";
+          if (untouched && f.prompt !== start) f.prompt = start;
+          if (r) f.recipe_prompt = f.prompt === start ? start : f.recipe_prompt;
         }
         f.cc = { ...defaultForm().cc, ...(f.cc || {}) };  // permission is asked again each time the app opens
         if (!loadJSON("protoart.cfDefault", false)) {  // 1.2: CodeFormer became the default face model (once)
@@ -1855,6 +1868,7 @@ const protoartApp = createApp({
               "↻ Install and restart: the new version is now copied in while the app is still open (it says Installing…, about a minute), then the app closes, the new one is swapped in at once and opens. Before, the copy happened after the app closed, so opening it again too soon left you on the old version.",
               "Models: Krea 2 Turbo's card says it needs 16 GB (32 GB+ is faster) instead of 32 GB.",
               "<b>🖼 Instant look</b> (it was called Image prompt; IP-Adapter) is easier to find: it's right under the prompt in Create, also in the simple view, and with a model it doesn't work with it points to 🎨 Style transfer.",
+              "🎭 A look's buttons (🍬 Made of, 💥 How much and Which way, 🎨 How much style and Keep) now write their line into the prompt box, and clicking another one swaps it, so the prompt you see is what's sent.",
               "<b>🔁 Face swap</b>: no tick box each time any more; you agree once, in a short box before the first swap (and its download).",
               "<b>🗺 Regions</b> has an <b>ON / OFF</b> switch in its title: off, only a one-line note shows, so it's clear it isn't being used.",
               "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, above the Transform looks): your picture redrawn in the style of another picture (or a style you describe), with How much style (Subtle, Balanced, Strong) and Keep (Exact layout or Freer). <b>Made with</b>: ✨ the edit model, or 🖌 <b>SDXL · InstantStyle</b> (any SDXL model: the image-prompt adapter on the style part only, plus ControlNet outlines for Exact layout), quick and light for drawn and painted styles.",
@@ -10060,8 +10074,8 @@ const protoartApp = createApp({
       const r = this.editRecipe();
       // the recipe's own wording (it was trained on it); a prompt you wrote yourself is kept unless it was the last recipe's
       const mine = (f.prompt || "").trim() && !(old && f.prompt === old.prompt) && f.prompt !== f.recipe_prompt && !EDIT_QUICK.some((q) => q.prompt === f.prompt);
-      if (r && !mine) f.prompt = r.prompt;
-      f.recipe_prompt = r && f.prompt === r.prompt ? r.prompt : null;  // the wording as the look gave it (so it's updated, not kept as yours)
+      if (r && !mine) f.prompt = tfStartPrompt(r, f.tf.words);  // with its buttons' lines (🍬 made of…)
+      f.recipe_prompt = r && f.prompt === tfStartPrompt(r, f.tf.words) ? f.prompt : null;  // the wording as the look gave it (so it's updated, not kept as yours)
       // a few looks take their own settings (🔬 Ultra-detail: keep faces and colours), only while they're picked
       if (this._recipeSaved) { Object.assign(f, this._recipeSaved); this._recipeSaved = null; }
       if (r && r.set) { this._recipeSaved = Object.fromEntries(Object.keys(r.set).map((k) => [k, f[k]])); Object.assign(f, r.set); }
@@ -11936,6 +11950,15 @@ const protoartApp = createApp({
     tfThumb(id) {  // the look's example picture (built into the app)
       return TF_THUMBS.has(id) ? `assets/presets/${id}.jpg` : "";
     },
+    tfChoose(sl, v) {  // a choice button: its line in the prompt box is swapped for the new one (or added)
+      const f = this.form, words = f.tf.words || {}, untouched = f.prompt === f.recipe_prompt;
+      const was = tfChoiceText(sl, String(words[sl.id] || sl.dflt || "")), now = tfChoiceText(sl, v);
+      f.tf.words = { ...words, [sl.id]: v };
+      const p = String(f.prompt || "");
+      if (was && p.includes(was)) f.prompt = p.split(was).join(now);
+      else if (now && !p.includes(now)) f.prompt = (p.trim() ? p.replace(/\s+$/, "") + "\n" : "") + now;
+      if (untouched) f.recipe_prompt = f.prompt;  // still the look's own wording
+    },
     tfStar(id) {  // ★ star or unstar a Transform look (for the batch run's ★ Starred choice)
       this.tfStars = this.tfStars.includes(id) ? this.tfStars.filter((x) => x !== id) : [...this.tfStars, id];
       saveJSON("protoart.tfstars", this.tfStars);
@@ -11958,12 +11981,8 @@ const protoartApp = createApp({
         for (const r of todo) {
           if (this.tileMaking.stop) break;
           this.tileMaking.now = r.label;
-          let text = r.prompt;  // its own wording with the boxes' examples: the look as it comes
+          let text = tfStartPrompt(r);  // its own wording (and its buttons' default lines) with the boxes' examples
           for (const sl of r.slots || []) if (sl.ph) text = text.split(sl.ph).join(sl.dflt || "");
-          for (const sl of r.slots || []) if (sl.kind === "choice") {  // its default (💥 Medium, ← Left)
-            const o = (sl.options || []).find((x) => x[0] === sl.dflt);
-            if (o) text += "\n" + (o[2] || (sl.add || "").split("{x}").join(o[0]));
-          }
           const head = r.head || "Picture 1 is the reference photo of the person.";
           const lora = r.files ? this.editRecipeLora(r) : null, file = r.files ? this.editRecipeFile(r) : null;
           const own = lora ? { loras: [{ name: lora.name, weight: 1.0 }], edit_model: file === r.files["9b"] ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" } : {};
@@ -12022,9 +12041,9 @@ const protoartApp = createApp({
           let v = String(words[sl.id] || sl.dflt || "");
           // 🍬 typing your own treat picks ✏️ My own (a choice with an "own" option gives way to a filled-in box)
           if ((sl.options || []).some((x) => x[0] === "own") && (r.slots || []).some((x) => x.kind === "item" && String(words[x.id] || "").trim())) v = "own";
-          const o = (sl.options || []).find((x) => x[0] === v);
-          if (o && o[2]) adds.push(o[2]);  // the option's own wording (💥 Subtle / Medium / Extreme)
-          else if (v && sl.add) adds.push(sl.add.split("{x}").join(v));
+          const line = tfChoiceText(sl, v), was = tfChoiceText(sl, String(words[sl.id] || sl.dflt || ""));
+          if (was && was !== line) text = text.split(was).join(line);  // ✏️ own treat typed: its line replaces the picked one
+          if (line && !text.includes(line)) adds.push(line);  // (usually it's in the prompt box already)
           continue;
         }
         const pic = pics[sl.id], w = String(words[sl.id] || "").trim();

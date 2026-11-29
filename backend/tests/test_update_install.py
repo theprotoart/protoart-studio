@@ -49,3 +49,10 @@ def test_style_transfer_instantstyle():
     assert '(f.tf.words || {}).engine === "sdxl") return this.styleSdxl()' in app
     eng = (ROOT / "backend" / "engine.py").read_text()
     assert 'return {"up": {"block_0": [0.0, scale, 0.0]}}' in eng   # InstantStyle: the style block only
+
+
+def test_choice_lines_in_prompt_box():
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert "function tfStartPrompt(r, words = {})" in app and "    tfChoose(sl, v) {" in app
+    assert 'if (line && !text.includes(line)) adds.push(line)' in app and '@click="tfChoose(sl, o[0])"' in html
