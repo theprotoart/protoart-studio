@@ -1873,6 +1873,7 @@ const protoartApp = createApp({
               "🍬 Sweet treat's <b>Made of</b> buttons are picture tiles: each treat shows its own example (all six treats).",
               "🎭 If you edited a look's prompt and its line for the picked button is gone, clicking another button puts the look's own wording back with the new pick (↩ undo brings your edited prompt back), so the prompt always matches the buttons.",
               "🎭 A look's buttons (🍬 Made of, 💥 How much and Which way, 🎨 How much style and Keep) now write their line into the prompt box, and clicking another one swaps it, so the prompt you see is what's sent.",
+              "<b>🎛 ControlNet</b> and <b>🦴 Follow a pose</b> are easier to find in Create: right under 🖼 Instant look, also in the Basic view, each with an ON / OFF switch (as Instant look, Regions and Denoise have now). With a model they don't work with, one line says which models do.",
               "Create: a picture it uses that's gone (🎚 Denoise's start picture, 🦴 Pose, 🖼 Instant look: e.g. a word picture from a day ago, cleared from the app's working folder) is taken off with a note, and the picture is made, instead of stopping with “Couldn't open the start image”. 🎚 Denoise has an ON / OFF switch in its title too.",
               "<b>🔁 Face swap</b>: no tick box each time any more; you agree once, in a short box before the first swap (and its download).",
               "<b>🗺 Regions</b> has an <b>ON / OFF</b> switch in its title: off, only a one-line note shows, so it's clear it isn't being used.",
@@ -13141,7 +13142,7 @@ const protoartApp = createApp({
       if (k === "loras") return f.loras.length ? cut(f.loras.map((l) => l.name).join(", "), 46) : "none";
       if (k === "ipa") return f.ip_adapter && f.ip_adapter.image  // 🖼 folded: what it's doing, or what it's for
         ? `on · ${({ face: "face", plus: "stronger", style: "look" })[f.ip_adapter.kind] || f.ip_adapter.kind}${this.family === "sdxl" && f.ip_adapter.take === "style" ? " · style only" : ""} · ${Number(f.ip_adapter.scale || 0).toFixed(2)}`
-        : "off · open to drop a picture and borrow its style, outfit or face";
+        : "open to drop a picture and borrow its style, outfit or face";
       if (k === "regions") return f.regions && f.regions.on ? `${f.regions.prompts.filter((x) => x.trim()).length} areas · ${f.regions.layout}` : "";
       if (k === "size") return `${f.width}×${f.height} · ${f.fast && this.currentModel?.fast_mode ? "⚡ fast" : f.steps + " steps"} · CFG ${f.cfg} · ${f.num_images} image${f.num_images === 1 ? "" : "s"}`;
       if (k === "extras") {
