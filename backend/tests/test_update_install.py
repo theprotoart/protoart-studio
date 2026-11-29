@@ -147,3 +147,14 @@ def test_from_pipe_keeps_quantized_parts():
     eng = (pathlib.Path(__file__).resolve().parents[1] / "engine.py").read_text()
     assert eng.count(".from_pipe(") == 2  # only inside _from_pipe (and its docstring)
     assert 'if getattr(m, "is_quantized", False) and isinstance(m, torch.nn.Module):' in eng
+
+
+def test_8gb_style_jobs_lighter():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    eng = (root / "backend" / "engine.py").read_text()
+    app = (root / "app" / "renderer" / "app.js").read_text()
+    assert 'net.set_attention_slice("auto" if slice_attn else None)' in eng  # the ControlNet sliced too
+    assert "step_seen = threading.Event()" in eng and "first_step = threading.Event()" not in eng
+    assert 'cap = min(cap, max(384, int(args["max_side"])))' in eng
+    assert "{ max_side: 640 }" in app and "{ max_side: 832 }" in app

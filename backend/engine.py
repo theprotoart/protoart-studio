@@ -2699,7 +2699,8 @@ class Engine:
         # (with an image prompt adapter only the self-attention layers are sliced: the adapter lives in the
         # cross-attention layers. Leaving slicing off with one made 8 GB Macs swap: 90+ s a step)
         tile_vae = (ram < 12 and mp > 0.7) or (ram < 24 and mp > 1.1) or mp > 2.5
-        want = (slice_attn, tile_vae, self.ip_key)
+        cn = getattr(pipe, "controlnet", None)
+        want = (slice_attn, tile_vae, self.ip_key, id(cn) if cn is not None else None)
         if self._tuning == want:
             return
         def call(names):
@@ -2718,6 +2719,19 @@ class Engine:
             # an image prompt adapter is loaded: pipe-wide slicing would swap out its layers (and the next picture
             # fails), so only the self-attention layers (attn1, where the big tables are) are sliced
             _slice_self_attention(getattr(pipe, "unet", None))
+        # The ControlNet has the same big attention tables as the image model (its first blocks work at full size), and
+        # pipe-wide slicing never reached it: at 768 px on an 8 GB Mac a ControlNet step needed ~1.7 GB more and the Mac
+        # froze swapping (15 minutes for one step). Slice it too.
+        if cn is not None and self.family in ("sd15", "sdxl"):
+            for net in getattr(cn, "nets", None) or [cn]:
+                try:
+                    net.set_attention_slice("auto" if slice_attn else None)
+                except Exception as e:  # noqa: BLE001
+                    try:
+                        if slice_attn:
+                            _slice_self_attention(net)
+                    except Exception:  # noqa: BLE001
+                        print("[engine] ControlNet attention slicing skipped:", e, flush=True)
         call(["enable_vae_tiling", "enable_tiling"] if tile_vae else ["disable_vae_tiling", "disable_tiling"])
         call(["enable_vae_slicing", "enable_slicing"])  # only matters for several images at once; no speed cost
         self._tuning = want
@@ -3170,7 +3184,10 @@ class Engine:
                 raise UserError("Paint over the part you want to change first.")
             mask = detailer.soften(mask, float(args.get("mask_blur", 4)))
         if init_image is not None and (args.get("use_init_size") or outpaint):
-            scale = min(1.0, _max_side(family) / max(init_image.size))
+            cap = _max_side(family)
+            if args.get("max_side"):  # a job that asks for a smaller size (👤 Keep the face / InstantStyle on 8 GB Macs)
+                cap = min(cap, max(384, int(args["max_side"])))
+            scale = min(1.0, cap / max(init_image.size))
             width, height = int(init_image.width * scale), int(init_image.height * scale)
 
         # ControlNet (Image to image tab): follow a control map made from an image
@@ -3441,10 +3458,10 @@ class Engine:
             phase = {"name": ""}
             first_step, slow_warned = [0.0], [False]
 
-            first_step = threading.Event()
+            step_seen = threading.Event()
 
             def on_step(p, step, timestep, kw, _i=i):
-                first_step.set()
+                step_seen.set()
                 self.wait_if_paused()
                 if self.cancel_event.is_set():
                     raise Cancelled()
@@ -3569,7 +3586,7 @@ class Engine:
             reg_orig = regions.install(pipe.unet, reg_proc) if reg_proc is not None else None
 
             def slow_start():  # the first step not done after 90 s: almost always the Mac out of memory (swapping)
-                if first_step.is_set() or self.cancel_event.is_set():
+                if step_seen.is_set() or self.cancel_event.is_set():
                     return
                 sw = _swap_used_gb()
                 self.emit({"type": "status", "msg": (

@@ -1918,6 +1918,7 @@ const protoartApp = createApp({
               "<b>Clearer names</b>: one name for one setting: <b>How much to change</b> (it was Denoise, Change strength, or both), with the same Light touch / Restyle / Mostly new buttons in Create, Image to image and Tools. Basic view folds 🖼 Instant look and 🎛 ControlNet (still there, one click to open) and hides the model sort, kind and fix-a-type extras. Presets and hints describe looks in plain words instead of brand names (film looks like “Warm portrait 400” and “Square instant”).",
               "<b>🎨 Style transfer copies 3D looks</b>: with a style picture and nothing typed in <i>Or describe the style</i>, the picture reader first describes the style picture’s look (its medium, material, light and finish, never what it shows) and puts the words in that box, where you can change them. A claymation or 3D-render style now comes out as sculpted 3D, not a flat cartoon. Its boxes also open right under the Style transfer button.",
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
+              "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
             ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
@@ -8256,6 +8257,7 @@ const protoartApp = createApp({
         prompt: [String(w.words || "").trim(), "a portrait, masterpiece, best quality, highly detailed"].filter(Boolean).join(", "),
         negative_prompt: "blurry, low quality, deformed face, extra fingers, watermark, text, signature",
         face_id: { image: f.init_image, scale: 0.8 },
+        ...((this.sys.ram_gb || 8) < 15.5 ? { max_side: 640 } : {}),  // 8 GB: near SD 1.5's own size (768 froze the Mac)
         recipe: "tf_style_transfer", recipe_opts: { "How much style": w.amount || "balanced", Keep: w.keep || "exact", "Made with": "👤 Keep the face (FaceID)" },
       });
       if (style) args.ip_adapter = { image: style, kind: "plus", scale: amt[1] };
@@ -8353,6 +8355,7 @@ const protoartApp = createApp({
         prompt: [String(w.words || "").trim(), "masterpiece, best quality, highly detailed"].filter(Boolean).join(", "),
         negative_prompt: "blurry, low quality, deformed, watermark, text, signature",
         ip_adapter: { image: style, kind: "style", take: "style", scale: amt[1] },
+        ...((this.sys.ram_gb || 8) < 15.5 ? { max_side: 832 } : {}),  // 8 GB: SDXL + ControlNet + image prompt at full size froze the Mac
         recipe: "tf_style_transfer", recipe_opts: { "How much style": w.amount || "balanced", Keep: w.keep || "exact", "Made with": "SDXL · InstantStyle" },
       });
       if ((w.keep || "exact") === "exact") {  // the outlines hold the layout, faces and poses (ControlNet Union, SDXL)
