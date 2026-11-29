@@ -16,4 +16,4 @@ def test_size_scale_makes_it_smaller():
 
 def test_buttons_send_it():
     app = (Path(__file__).resolve().parents[2] / "app" / "renderer").joinpath("index.html").read_text()
-    assert "form.size_scale = s[0]" in app
+    assert app.count("form.size_scale = s[0]; form.use_init_size = true") == 2  # Image to image and Style transfer

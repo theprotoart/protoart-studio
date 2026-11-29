@@ -3602,6 +3602,9 @@
               Quick and light, best for drawn and painted styles. The first time it downloads the image-prompt adapter (about 2.6 GB){{ (form.tf.words || {}).keep === 'loose' ? '' : ' and, for Exact layout, the SDXL ControlNet Union (2.5 GB) that holds the outlines' }}.
               Words in “Or describe the style” become the prompt.
             </div>
+            <div v-if="form.edit_recipe === 'tf_style_transfer' && ['sdxl', 'face'].includes((form.tf.words || {}).engine)" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
+          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" :key="s[0]" :class="{on: (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true">{{ s[1] }}</button>
+        </div></div>
             <div id="sx-card-here"></div>
           </div>
           <label class="pair-head pair-fold" :class="{shut: i2iShut('transform')}" @click="i2iFoldToggle('transform', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('transform') ? '▸' : '▾' }}</span> 🎭 Transform a person <span v-if="i2iShut('transform') && editRecipe() && (editRecipe().slots && editRecipe().group !== 'shape')" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a look, drop a photo of the person, and optionally a style picture and the items it asks for (a picture, words, or both)</span></label>
@@ -4553,9 +4556,9 @@
           <div class="hint" v-if="outpaintSize">New size: {{ outpaintSize }}.<template v-if="form.outpaint_engine === 'model'"> Describe the whole scene in the prompt (what should appear around it).</template></div>
         </template>
         <label v-if="form.i2i_mode !== 'edit' && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>
-        <div v-if="form.use_init_size && form.i2i_mode !== 'edit'" class="seg" title="Smaller is quicker: ½ is about 4× faster">
-          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" :key="s[0]" :class="{on: (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]">{{ s[1] }}</button>
-        </div>
+        <div v-if="form.i2i_mode !== 'edit' && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
+          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" :key="s[0]" :class="{on: form.use_init_size && (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true">{{ s[1] }}</button>
+        </div></div>
       </div>
 
       <div v-if="form.i2i_mode === 'edit'" class="card edit-model-card i2ifold" :class="{shut: i2iShut('editinfo')}">
