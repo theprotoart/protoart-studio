@@ -414,7 +414,7 @@ const SHAPES = [
   { id: "drop", label: "💧", tip: "A drop", path: "M50 2 C50 2 86 44 86 64 C86 84 70 98 50 98 C30 98 14 84 14 64 C14 44 50 2 50 2 Z" },
   { id: "flower", label: "✿", tip: "A four-petal flower", path: "M27 27 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z M50 50 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z M27 73 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z M4 50 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z" },
 ];
-const CHOICE_THUMBS = new Set(["tf_sweet_peppermint", "tf_sweet_gummy", "tf_sweet_jelly"]);  // 🍬 each Made of button's own example picture
+const CHOICE_THUMBS = new Set(["tf_sweet_peppermint", "tf_sweet_gummy", "tf_sweet_jelly", "tf_sweet_chocolate"]);  // 🍬 each Made of button's own example picture
 const TF_THUMBS = new Set(["tf_sweet", "tf_fx_winter", "tf_fx_statue", "tf_fx_dispersion", "tf_fx_double", "tf_fx_glitch", "tf_fx_ink", "tf_fx_lowpoly", "tf_fx_hologram", "tf_fx_stained", "tf_fx_embroidered", "tf_fx_papercut", "tf_fx_rain", "tf_fx_dramatic", "tf_fx_concept", "tf_fx_water", "tf_fx_apocalypse", "tf_fx_smoke", "tf_fx_pencil", "tf_fx_watercolour", "tf_fx_cartoon", "tf_fx_torn", "tf_fx_sparkler", "tf_fx_glass", "tf_action_figure", "tf_ultra_detail", "tf_pop_art", "tf_editorial", "tf_graffiti", "tf_surreal", "tf_claymation", "tf_crime_game", "tf_pixel_sprite", "tf_fighter_select", "tf_movie_hero", "tf_oil_portrait", "tf_trading_card", "tf_retro_console",
   "tf_crochet", "tf_vinyl_toy", "tf_figurine_desk", "tf_caricature", "tf_anime", "tf_sticker_pack", "tf_half_anime", "tf_90s_film", "tf_anime_still", "tf_comic_cover", "tf_bobblehead", "tf_brick_fig", "tf_miniature", "tf_turnaround"]);
 // 🎭 A look's choice buttons (💥 how much / which way, 🍬 made of, 🎨 how much style…) write their wording into the prompt
@@ -1869,7 +1869,7 @@ const protoartApp = createApp({
               "↻ Install and restart: the new version is now copied in while the app is still open (it says Installing…, about a minute), then the app closes, the new one is swapped in at once and opens. Before, the copy happened after the app closed, so opening it again too soon left you on the old version.",
               "Models: Krea 2 Turbo's card says it needs 16 GB (32 GB+ is faster) instead of 32 GB.",
               "<b>🖼 Instant look</b> (it was called Image prompt; IP-Adapter) is easier to find: it's right under the prompt in Create, also in the simple view, and with a model it doesn't work with it points to 🎨 Style transfer.",
-              "🍬 Sweet treat's <b>Made of</b> buttons are picture tiles: each treat shows its own example (Peppermint, Sugared gummy and Jelly so far).",
+              "🍬 Sweet treat's <b>Made of</b> buttons are picture tiles: each treat shows its own example (Peppermint, Sugared gummy, Jelly and Chocolate so far).",
               "🎭 A look's buttons (🍬 Made of, 💥 How much and Which way, 🎨 How much style and Keep) now write their line into the prompt box, and clicking another one swaps it, so the prompt you see is what's sent.",
               "<b>🔁 Face swap</b>: no tick box each time any more; you agree once, in a short box before the first swap (and its download).",
               "<b>🗺 Regions</b> has an <b>ON / OFF</b> switch in its title: off, only a one-line note shows, so it's clear it isn't being used.",
