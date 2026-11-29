@@ -3595,6 +3595,14 @@ class Engine:
                 if step_seen.is_set() or self.cancel_event.is_set():
                     return
                 sw = _swap_used_gb()
+                try:  # where it's stuck, for the Backend log (a first step this slow isn't normal)
+                    import faulthandler
+                    import sys as _sys
+                    print(f"[engine] first step not done after 90 s (swap {sw:.1f} GB); where each thread is:",
+                          file=_sys.stderr, flush=True)
+                    faulthandler.dump_traceback(file=_sys.stderr, all_threads=True)
+                except Exception:  # noqa: BLE001
+                    pass
                 self.emit({"type": "status", "msg": (
                     f"The first step is very slow: this Mac is short of memory (swap {sw:.1f} GB in use). Quit other "
                     "apps (browsers use a lot) and it speeds up; or Stop and try a smaller size"

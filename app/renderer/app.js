@@ -10724,7 +10724,7 @@ const protoartApp = createApp({
       if (!e) return "";
       const guess = e.measured ? "" : " (rough guess until the first run)";
       if (job.state === "running" && this.paused) return `❚❚ Paused · ~${this.formatDuration(e.remaining)} left when resumed`;
-      if (job.state === "running" && e.loading) return "still getting ready: loading the model (and any first-time download)…";
+      if (job.state === "running" && e.loading) return "getting ready: loading, or working on the first step…";
       if (job.state === "running" && e.over) return "taking longer than usual: almost done…";
       return job.state === "running"
         ? `~${this.formatDuration(e.remaining)} left`
