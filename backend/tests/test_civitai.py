@@ -259,3 +259,22 @@ class DuplicateTests(unittest.TestCase):
             self.assertEqual(civitai.find_duplicates(info, [tmp])[0]["why"], "a file of the same size")
             info = {"kind": "lora", "version_id": 1, "file": {"name": "new.safetensors", "size_mb": 5}}
             self.assertEqual(civitai.find_duplicates(info, [tmp]), [])
+
+
+def test_embedding_pack_lists_every_embedding():
+    """An embedding pack (each style is a version of one page, like "Ultimate text embeddings SDXL pack"): Check lists
+    them all, so ⤓ All N in this pack can fetch each one."""
+    import civitai
+
+    def ver(i, name, fname):
+        return {"id": i, "name": name, "baseModel": "SDXL 1.0",
+                "files": [{"name": fname, "sizeKB": 576, "primary": True, "hashes": {}}]}
+    model = {"id": 148131, "name": "Ultimate pack", "type": "TextualInversion",
+             "modelVersions": [ver(1, "SK_3D", "SK_3D.safetensors"), ver(2, "ZipRealism_Neg", "ZipRealism_Neg.safetensors"),
+                               ver(3, "old", "old.zip")]}
+    info = civitai.inspect("https://civitai.com/models/148131?modelVersionId=2", get=lambda u, t=None: model)
+    assert info["version"] == "ZipRealism_Neg" and info["kind"] == "embedding"
+    assert [v["version"] for v in info["pack"]] == ["SK_3D", "ZipRealism_Neg"]  # (the .zip one can't be downloaded)
+    assert info["pack"][0]["url"] == "https://civitai.com/models/148131?modelVersionId=1"
+    lora = dict(model, type="LORA")
+    assert "pack" not in civitai.inspect("https://civitai.com/models/148131", get=lambda u, t=None: lora)

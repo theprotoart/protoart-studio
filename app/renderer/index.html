@@ -1454,6 +1454,8 @@
         <div class="row"><button class="primary" @click="civDownload(civ.dupAsk)" :disabled="!civ.dest"
                   :title="civ.dupAsk ? 'Download it anyway (a file with the same name is never overwritten)' : 'Add it to the downloads below; you can paste the next link straight away'">{{ civ.dupAsk ? '⤓ Download anyway' : '⤓ Download' }}</button>
           <button v-if="civ.dupAsk" class="ghost" @click="civClear" title="Don't download it">Skip it</button>
+          <button v-if="civ.found.pack && !civ.dupAsk" @click="civDownloadPack" :disabled="!civ.dest"
+                  :title="'This page has ' + civ.found.pack.length + ' embeddings (' + civ.found.pack.map(v => v.version).join(', ') + '): download every one'">⤓ All {{ civ.found.pack.length }} in this pack</button>
           <a class="hint" :href="civ.found.page" target="_blank">open on civitai.com</a></div>
         <div v-if="civ.needKey || !civ.keySet" class="civ-key-inline" :class="{soft: !civ.needKey}">
           <b>{{ civ.needKey === 'refused' ? 'Civitai didn\'t accept your API key' : civ.needKey ? 'This one needs your Civitai API key' : 'Sign in to Civitai first (once): most downloads need a free account' }}</b>
@@ -4759,15 +4761,14 @@
           <label>How closely to follow the map <span class="hint">{{ form.control.scale.toFixed(2) }}</span></label>
           <input type="range" min="0" max="2" step="0.05" v-model.number="form.control.scale">
           <div class="hint slider-help">0.5 = loose suggestion · 1.0 = follow it (normal) · 1.5+ = follow it very strictly</div>
-          <label>When it guides the picture</label>
+          <label>What to copy from the map</label>
           <div class="chips">
             <button v-for="p in controlTimings" :key="p.id" class="chip" :class="{on: form.control.start === p.start && form.control.end === p.end}"
                     @click="form.control.start = p.start; form.control.end = p.end" :title="p.tip">{{ p.label }}</button>
           </div>
-          <div class="hint slider-help">A picture is made in steps, rough shapes first and fine detail last.
-            {{ controlTimingText }}</div>
+          <div class="hint slider-help">{{ controlTimingText }}</div>
           <details class="fine">
-            <summary class="hint">fine-tune ({{ Math.round(form.control.start*100) }}–{{ Math.round(form.control.end*100) }}% of the steps)</summary>
+            <summary class="hint">fine-tune (advanced: guides {{ Math.round(form.control.start*100) }}–{{ Math.round(form.control.end*100) }}% of the steps)</summary>
             <label>Starts at <span class="hint">{{ Math.round(form.control.start*100) }}%</span></label>
             <input type="range" min="0" max="1" step="0.05" v-model.number="form.control.start">
             <label>Stops at <span class="hint">{{ Math.round(form.control.end*100) }}%</span></label>

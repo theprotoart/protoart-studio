@@ -213,7 +213,17 @@ def inspect(text, token=None, get=_get_json):
     if not versions:
         raise ValueError("That model has no versions to download.")
     version = next((v for v in versions if v.get("id") == version_id), versions[0])
-    return describe(model, version)
+    info = describe(model, version)
+    if info["kind"] == "embedding" and len(versions) > 1:  # a pack: each embedding is a version of one page
+        pack = []
+        for v in versions:
+            d = describe(model, v)
+            if d["ok"] and d["file"]:
+                pack.append({"version_id": d["version_id"], "version": d["version"], "size_mb": d["file"]["size_mb"],
+                             "url": f"https://civitai.com/models/{info['model_id']}?modelVersionId={d['version_id']}"})
+        if len(pack) > 1:
+            info["pack"] = pack
+    return info
 
 
 def find_duplicates(info, dirs, max_files=20000, limit=5):

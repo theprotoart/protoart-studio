@@ -26,8 +26,9 @@ class CLIPText(Weights):
         o = mx.fast.scaled_dot_product_attention(q, k, v, scale=1.0 / math.sqrt(hd), mask=mask)
         return self._lin(o.transpose(0, 2, 1, 3).reshape(b, n, c), f"{name}.out_proj")
 
-    def __call__(self, ids):
-        """ids: (B, 77) int. -> (hidden states after each layer [list], pooled projected vector or None)."""
+    def __call__(self, ids, eos=None):
+        """ids: (B, 77) int. -> (hidden states after each layer [list], pooled projected vector or None).
+        eos: the end token's id (pooled from its first place; embeddings' extra tokens have higher ids than it)."""
         b, n = ids.shape
         tm = "text_model"
         x = self.w[f"{tm}.embeddings.token_embedding.weight"][ids] + self.w[f"{tm}.embeddings.position_embedding.weight"][:n]
@@ -42,6 +43,6 @@ class CLIPText(Weights):
         pooled = None
         if "text_projection.weight" in self.w:
             last = self._ln(x, f"{tm}.final_layer_norm")
-            eos = mx.argmax(ids, axis=-1)  # the end token has the highest id
+            eos = mx.argmax((ids == eos).astype(mx.int32), axis=-1) if eos is not None else mx.argmax(ids, axis=-1)
             pooled = self._lin(last[mx.arange(b), eos], "text_projection", bias=False)
         return outs, pooled

@@ -1171,28 +1171,28 @@ const CN_GUIDES = {
     picture: "Any picture with clear shapes (a photo, a product, a building, a drawing). Preview the map: you should see clean white outlines.",
     models: null, modelsText: "Any SD 1.5 model: pick the one with the style you want the result in.",
     steps: ["Put the picture in 1 · Picture. Switch <b>Start from this picture</b> on to keep its colours too, off for a fresh look.",
-      "Describe the new version (“the same room as a cosy watercolour”).", "Strength 0.8–1.0, The whole time."],
+      "Describe the new version (“the same room as a cosy watercolour”).", "Strength 0.8–1.0, Copy from the map: Exactly."],
     set: { scale: 0.9, start: 0, end: 1 } },
   depth: { title: "Depth", what: "Keeps the 3-D layout (what's near and far) and lets shapes, materials and style change more freely than Canny.",
     picture: "Any photo or render with depth. Bigger depth models (Base, Large) read fine detail better but are slower.",
-    models: null, modelsText: "Any SD 1.5 model.", steps: ["Put the picture in 1 · Picture.", "Describe the new scene in the same layout.", "Strength 0.8–1.0, Mostly."],
+    models: null, modelsText: "Any SD 1.5 model.", steps: ["Put the picture in 1 · Picture.", "Describe the new scene in the same layout.", "Strength 0.8–1.0, Copy from the map: Closely."],
     set: { scale: 0.9, start: 0, end: 0.8 } },
   lineart: { title: "Line art", what: "Colours and renders a drawing while keeping its lines.", picture: "A clean drawing or sketch (dark lines on white).",
     models: /(anime|anything|counterfeit|toon|cartoon|dream ?shaper)/i, modelsText: "Anime or illustration SD 1.5 models for comics and cartoons; realistic ones to turn a drawing into a photo.",
-    steps: ["Put the drawing in 1 · Picture, <b>Start from this picture</b> off.", "Describe colours and style (“flat colours, cel shading”).", "Strength 1.0, The whole time."],
+    steps: ["Put the drawing in 1 · Picture, <b>Start from this picture</b> off.", "Describe colours and style (“flat colours, cel shading”).", "Strength 1.0, Copy from the map: Exactly."],
     set: { scale: 1, start: 0, end: 1, use_init: false } },
   scribble: { title: "Scribble", what: "Turns a rough doodle into a finished picture.", picture: "A quick sketch: dark strokes on a light background (a few lines is enough).",
-    models: null, modelsText: "Any SD 1.5 model.", steps: ["Put the scribble in 1 · Picture, <b>Start from this picture</b> off.", "Describe what the doodle is.", "Strength 0.8–1.0, Layout only for freer results."],
+    models: null, modelsText: "Any SD 1.5 model.", steps: ["Put the scribble in 1 · Picture, <b>Start from this picture</b> off.", "Describe what the doodle is.", "Strength 0.8–1.0, Copy from the map: Just the layout, for freer results."],
     set: { scale: 0.9, start: 0, end: 0.8, use_init: false } },
   softedge: { title: "Soft edges", what: "Like Canny but looser: keeps the main shapes and lets small details change.", picture: "Any picture.",
-    models: null, modelsText: "Any SD 1.5 model.", steps: ["Put the picture in 1 · Picture.", "Describe the new version.", "Strength 0.8, Mostly."],
+    models: null, modelsText: "Any SD 1.5 model.", steps: ["Put the picture in 1 · Picture.", "Describe the new version.", "Strength 0.8, Copy from the map: Closely."],
     set: { scale: 0.8, start: 0, end: 0.8 } },
   openpose: { title: "OpenPose", what: "Copies a person's pose (body, arms, legs) into a new picture; faces, clothes and setting come from your prompt.",
     picture: "A photo with the whole person visible. Preview the map to check the stick figure found everyone.",
-    models: null, modelsText: "Any SD 1.5 model with people in it (realistic or anime).", steps: ["Put the photo in 1 · Picture, <b>Start from this picture</b> off.", "Describe the person and setting.", "Strength 1.0, The whole time."],
+    models: null, modelsText: "Any SD 1.5 model with people in it (realistic or anime).", steps: ["Put the photo in 1 · Picture, <b>Start from this picture</b> off.", "Describe the person and setting.", "Strength 1.0, Copy from the map: Exactly."],
     set: { scale: 1, start: 0, end: 1, use_init: false } },
   tile: { title: "Tile", what: "Adds detail while keeping the picture: sharpening, upscaling, cleaning up a blurry picture.", picture: "The picture you want more detail in.",
-    models: null, modelsText: "The model that made the picture (or one in the same style).", steps: ["Put the picture in 1 · Picture with <b>Start from this picture</b> on.", "Change strength 0.3–0.5 (low keeps it the same).", "ControlNet strength 1.0, The whole time; describe the picture briefly."],
+    models: null, modelsText: "The model that made the picture (or one in the same style).", steps: ["Put the picture in 1 · Picture with <b>Start from this picture</b> on.", "Change strength 0.3–0.5 (low keeps it the same).", "ControlNet strength 1.0, Copy from the map: Exactly; describe the picture briefly."],
     set: { scale: 1, start: 0, end: 1, use_init: true, strength: 0.4 } },
 };
 const CN_NAME_GUIDES = [];  // your own ControlNets matched to a guide by name
@@ -1920,8 +1920,11 @@ const protoartApp = createApp({
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
               "<b>Smaller, quicker Image to image</b>: pick <b>Size: Full · ¾ · ½</b> (little pies: the lit slice is how much of the size you get) (Change it, ControlNet, Inpaint, and Style transfer with SDXL · InstantStyle or 👤 Keep the face): the picture keeps its shape at a smaller size (½ is about 4× quicker).",
+              "<b>Large sizes for SDXL</b> (and Pony, Illustrious, Anima, FLUX 3): with the Max size dial on <b>Large (1280)</b> there are now Large buttons for every shape (square, 2:3, 3:4, 9:16 and their landscape versions), so you can pick a shape at that size. Large is slower: about 1.6× the time of Medium.",
+              "<b>Embedding packs from Civitai</b>: when a Civitai page holds several embeddings (each one a version, like the SDXL style and negative packs), Check shows <b>⤓ All N in this pack</b> to download every one at once. Type an embedding's name in the prompt (or the negative prompt for the ones ending in _Neg), or click it above the negative prompt.",
+              "<b>ControlNet, clearer choice</b>: “When it guides the picture” is now <b>What to copy from the map</b>: <b>Exactly</b>, <b>Closely</b>, <b>Just the layout</b> or <b>Just the fine lines</b>, each with one plain sentence on what you get.",
               "Fix: ControlNet depth with the <b>Large</b> depth model on 8 GB Macs stopped with “'NoneType' object has no attribute 'unet'”: the depth map is now made before the picture model loads (the two don't fit in memory together).",
-              "<b>⚡ SDXL and Pony on the fast engine</b> (Apple GPU, like DiffusionBee): Create and Change it with SDXL, Pony and Illustrious models now run on MLX instead of PyTorch, reading the 8-bit copies already on your Mac (or your own model file), with your LoRAs, long and (word:1.2) prompts, CLIP skip and your VAE. Anything it can't do yet (ControlNet, image prompts, Inpaint, Hi-res fix and a few others) uses the standard engine as before, and so does any picture where it runs into a problem. The same seed gives a different picture than before.",
+              "<b>⚡ SDXL and Pony on the fast engine</b> (Apple GPU, like DiffusionBee): Create and Change it with SDXL, Pony and Illustrious models now run on MLX instead of PyTorch, reading the 8-bit copies already on your Mac (or your own model file), with your LoRAs, embeddings, long and (word:1.2) prompts, CLIP skip and your VAE. Anything it can't do yet (ControlNet, image prompts, Inpaint, Hi-res fix and a few others) uses the standard engine as before, and so does any picture where it runs into a problem. The same seed gives a different picture than before.",
             ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
@@ -2608,8 +2611,8 @@ const protoartApp = createApp({
               "It's saved with every image (shown in the image's details and in its embedded settings, as “Clip skip: 2”), and in presets. ERNIE and the fast engine don't use it, so it's hidden for them." ] },
             { h: "⚡ SDXL and Pony on the fast engine", items: [
               "<b>What it is</b>: SDXL, Pony and Illustrious models make pictures on the Apple GPU with MLX, the way DiffusionBee does: the model is read straight from its file (no conversion), the big layers stay 8-bit on Macs under 16 GB, and attention runs in one fused step. You don't switch anything on: Create and 🔄 Change it use it by themselves, and a picture's details say <i>engine: mlx</i>.",
-              "<b>It works with</b>: your LoRAs (the usual kind from Civitai), long prompts and (word:1.2) weights, CLIP skip, the VAE you pick, CFG rescale, the live preview, and the samplers Euler, Euler Karras, Euler a, DPM++ 2M, DPM++ 2M Karras and DPM++ 2M SDE Karras.",
-              "<b>Not yet</b> (these use the standard engine, as before): ControlNet, image prompts and 👤 Keep the face, Inpaint and Expand, Hi-res fix, the face detailer, regions, FreeU, Seamless, ⚡ Fast mode, embeddings, [a:b] prompt editing, LoHa / LoKr LoRAs, other samplers, and v-prediction models.",
+              "<b>It works with</b>: your LoRAs (the usual kind from Civitai), SDXL embeddings (.safetensors), long prompts and (word:1.2) weights, CLIP skip, the VAE you pick, CFG rescale, the live preview, and the samplers Euler, Euler Karras, Euler a, DPM++ 2M, DPM++ 2M Karras and DPM++ 2M SDE Karras.",
+              "<b>Not yet</b> (these use the standard engine, as before): ControlNet, image prompts and 👤 Keep the face, Inpaint and Expand, Hi-res fix, the face detailer, regions, FreeU, Seamless, ⚡ Fast mode, older .pt embeddings, [a:b] prompt editing, LoHa / LoKr LoRAs, other samplers, and v-prediction models.",
               "<b>If something goes wrong</b> it isn't lost: that picture is made with the standard engine instead, and the Backend log says why. The same seed gives a different picture than the standard engine (each makes its starting noise its own way)." ] },
           ] },
         { id: "i2i", go: "i2i", icon: "🖼", title: "Image to image", summary: "Change a picture, or follow its structure with ControlNet",
@@ -2660,7 +2663,7 @@ const protoartApp = createApp({
               "<b>Your own ControlNets</b> (SD 1.5 or SDXL), e.g. an SD 1.5 or SDXL canny / depth / openpose from Civitai: paste the Civitai link in Models → Add from Civitai, then pick it in the ControlNet list. The list shows the ones that fit the model you picked: SD 1.5 models get the built-in ones and your SD 1.5 files, SDXL / Pony / Illustrious / NoobAI models get your SDXL files. If its name says <i>canny, depth, lineart, openpose, softedge, scribble</i> or <i>tile</i>, that map is made from your picture; otherwise it follows your picture as it is. SDXL ControlNets are big, so they're slow on 8 GB Macs. Control-LoRA, LLLite and Union files, and QR code / pattern ControlNets, can't be used in this version (the Models tab says so next to them).",
               "<b>Tile</b> adds detail but keeps the picture: great with a low “How much to change” for sharpening.",
               "<b>Canny / Line art / Soft edges</b> keep the outlines; <b>Depth</b> keeps the 3-D layout; <b>Scribble</b> turns a sketch into a picture.",
-              "<b>How closely to follow the map</b>: 1.0 is normal. <b>When it guides</b>: <i>Layout only</i> sets composition and leaves details free.",
+              "<b>How closely to follow the map</b>: 1.0 is normal. <b>What to copy from the map</b>: <i>Exactly</i> matches it closely, <i>Closely</i> (the usual) gives a more natural finish, <i>Just the layout</i> keeps where things are and lets the model invent the details, <i>Just the fine lines</i> frees the layout but keeps textures and small shapes.",
               "<b>Preview the map</b> shows what the ControlNet sees. Your DiffusionBee ControlNets are used when you have them.",
               "<b>Depth</b> uses <b>Depth Anything V2</b>: pick Small (fast, ~100 MB), Base or Large (more detail; non-commercial licence).",
               "<b>OpenPose</b> copies a person's pose: it finds each person and their joints (~550 MB the first time) and draws the stick figure the ControlNet follows. Preview the map to check it found everyone. Already have a pose image? Tick <i>My picture is already a control map</i>." ] },
@@ -3358,10 +3361,10 @@ const protoartApp = createApp({
       i2iCompare: false,
       logPath: "",
       controlTimings: [
-        { id: "all", label: "The whole time", start: 0, end: 1, tip: "Follows the map from start to finish (normal)" },
-        { id: "layout", label: "Layout only", start: 0, end: 0.5, tip: "Sets composition and shapes, then lets the model add its own details" },
-        { id: "mostly", label: "Mostly", start: 0, end: 0.8, tip: "Follows the map, but frees the last steps for natural detail" },
-        { id: "details", label: "Details only", start: 0.4, end: 1, tip: "Leaves the layout free and uses the map for the finer structure" },
+        { id: "all", label: "Exactly", start: 0, end: 1, tip: "The result matches the map closely: its layout, shapes and fine lines" },
+        { id: "mostly", label: "Closely", start: 0, end: 0.8, tip: "Matches the map's layout and shapes; the finishing touches look more natural" },
+        { id: "layout", label: "Just the layout", start: 0, end: 0.5, tip: "Copies where things are and their rough shapes; the model invents the details" },
+        { id: "details", label: "Just the fine lines", start: 0.4, end: 1, tip: "The layout is free; textures and small shapes follow the map" },
       ],
       libLoraOpen: false,
       modelDirs: { dirs: [], local: [] },
@@ -4245,10 +4248,11 @@ const protoartApp = createApp({
     },
     controlTimingText() {
       const { start, end } = this.form.control;
-      if (start === 0 && end === 1) return "Now: it guides every step, so the result keeps the map's structure closely.";
-      if (start === 0) return `Now: it guides the first ${Math.round(end * 100)}% (the layout) and then lets go, so details are freer.`;
-      if (end === 1) return `Now: it starts after ${Math.round(start * 100)}%, so the overall layout is free but the finer structure follows the map.`;
-      return `Now: it guides only between ${Math.round(start * 100)}% and ${Math.round(end * 100)}% of the steps.`;
+      const p = this.controlTimings.find((t) => t.start === start && t.end === end);
+      if (p) return p.tip + ".";
+      if (start === 0) return end >= 0.7 ? "Matches the map's layout and shapes; the finishing touches are freer."
+        : "Copies the layout; the model invents more of the details.";
+      return end === 1 ? "The layout is free; textures and small shapes follow the map." : "Your own mix (see fine-tune).";
     },
     recommendedVae() {
       const r = { sd15: { name: "vae-ft-mse-840000-ema-pruned", label: "vae-ft-mse (SD 1.5)", mb: 335 },
@@ -4354,7 +4358,7 @@ const protoartApp = createApp({
       if (t.makes_map && CN_GUIDES[t.makes_map]) return CN_GUIDES[t.makes_map];
       return { title: "Your ControlNet", what: "A ControlNet you added. It follows your picture as it is (no map is made from it), so give it the kind of picture it was trained on: its Civitai page says which.",
                picture: "The picture it expects (a pattern, a map, a sketch…).", models: null, modelsText: "Models of the same type as the ControlNet.",
-               steps: ["Put the picture in 1 · Picture.", "Start with strength 1.0 and Mostly, then adjust."], set: { scale: 1, start: 0, end: 0.8 } };
+               steps: ["Put the picture in 1 · Picture.", "Start with strength 1.0 and Copy from the map: Closely, then adjust."], set: { scale: 1, start: 0, end: 0.8 } };
     },
     cnRecSize() {  // the guide's picture size on this Mac (512 under 16 GB: a ControlNet doubles each step's work)
       const c = this.cnGuide && this.cnGuide.set;
@@ -4367,7 +4371,7 @@ const protoartApp = createApp({
       if (!c) return "";
       const timing = (this.controlTimings.find((p) => p.start === c.start && p.end === c.end) || {}).label
         || `${Math.round(c.start * 100)}–${Math.round(c.end * 100)}%`;
-      return [`strength ${c.scale}`, `guides: ${timing}`, c.steps ? `${c.steps} steps` : "", c.cfg ? `guidance ${c.cfg}` : "",
+      return [`strength ${c.scale}`, `copies: ${timing}`, c.steps ? `${c.steps} steps` : "", c.cfg ? `guidance ${c.cfg}` : "",
               this.cnRecSize ? `${this.cnRecSize} × ${this.cnRecSize}` : "",
               c.use_init === false ? "Start from this picture: off" : ""].filter(Boolean).join(" · ");
     },
@@ -4488,7 +4492,10 @@ const protoartApp = createApp({
                ["Tall 704 × 1024", 704, 1024], ["Tall 768 × 1024", 768, 1024], ["Wide 1024 × 704", 1024, 704]],
         sdxl: [["Square 1:1", 1024, 1024], ["Portrait 2:3", 832, 1216], ["Landscape 3:2", 1216, 832],
                ["Portrait 3:4", 896, 1152], ["Landscape 4:3", 1152, 896], ["Tall 9:16", 768, 1344],
-               ["Wide 16:9", 1344, 768], ["Small square", 768, 768]],
+               ["Wide 16:9", 1344, 768], ["Small square", 768, 768],
+               // Large (the dial's 1280): the same shapes at about 1280 × 1280 worth of pixels (multiples of 16)
+               ["Large square", 1280, 1280], ["Large 2:3", 1056, 1536], ["Large 3:2", 1536, 1056], ["Large 3:4", 1120, 1440],
+               ["Large 4:3", 1440, 1120], ["Large 9:16", 960, 1680], ["Large 16:9", 1680, 960]],
       };
       sets.ernie = [["Square 1:1", 1024, 1024], ["Portrait 2:3", 848, 1264], ["Landscape 3:2", 1264, 848],
                     ["Portrait 3:4", 896, 1200], ["Landscape 4:3", 1200, 896], ["Tall 9:16", 768, 1376],
@@ -4521,7 +4528,7 @@ const protoartApp = createApp({
       sets.krea2 = [["Square 1:1", 1024, 1024], ["Portrait 2:3", 1024, 1536], ["Landscape 3:2", 1536, 1024],  // 1024–2048 px a side
                     ["Portrait 3:4", 1024, 1360], ["Landscape 4:3", 1360, 1024], ["Tall 9:16", 1024, 1824], ["Wide 16:9", 1824, 1024],
                     ["Large square", 1536, 1536], ["2K square", 2048, 2048], ["2K 9:16", 1152, 2048], ["2K 16:9", 2048, 1152]];
-      sets.moss = [...sets.sdxl.filter(([l]) => l !== "Small square"), ["Small square", 768, 768], ["Large square", 1456, 1456]];  // 1456: its README's example
+      sets.moss = [...sets.sdxl.filter(([l]) => l !== "Small square" && !l.startsWith("Large")), ["Small square", 768, 768], ["Large square", 1456, 1456]];  // 1456: its README's example
       return (sets[this.family] || sets.sdxl).map(([label, w, h]) => ({ label, w, h }));
     },
     sizeGrid() {  // the shape buttons lined up: Portrait and Landscape share columns (2:3 over 3:2…), a row per size (Draft, Medium…)
@@ -5547,6 +5554,27 @@ const protoartApp = createApp({
         : r.kind === "embedding" ? " · click it above the negative prompt (with a model of its type)"
         : r.kind === "vae" ? " · pick it in Create → Extras → VAE"
         : r.kind === "controlnet" ? " · pick it in Image to image → ControlNet" : " · it's in Create's model list");
+    },
+    // an embedding pack (each embedding is a version on one Civitai page): every one into the downloads, one by one
+    async civDownloadPack() {
+      const f = this.civ.found;
+      if (!f || !f.pack) return;
+      const dest = this.civ.dest, pack = f.pack;
+      Object.assign(this.civ, { msg: `${pack.length} embeddings from ${f.name} added to the downloads below`, error: "",
+                                found: null, url: "", last: "" });
+      const got = [], failed = [];
+      await Promise.all(pack.map(async (v) => {
+        try {
+          await call("civitai_download", { url: v.url, dest, name: `${f.name} · ${v.version}` });
+          got.push(v.version);
+        } catch (e) {
+          if (!e.cancelled) failed.push(`${v.version} (${e.message || e})`);
+        }
+      }));
+      await this.refreshEmbeddings();
+      this.civ.msg = `${got.length} of ${pack.length} embeddings from ${f.name} are ready`
+        + (failed.length ? ` · not downloaded: ${failed.join("; ")}` : "") + " · click them above the negative prompt (with an SDXL model)";
+      this.status = this.civ.msg;
     },
     async civSaveKey(clear, thenDownload = false) {
       try {

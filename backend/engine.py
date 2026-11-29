@@ -3114,18 +3114,21 @@ class Engine:
                     del self.embed_cache[k]
         return [self.embed_cache[(repo, x)] for x in texts]
 
-    def _mentions_embedding(self, texts):
-        """True if any prompt names one of your SDXL embeddings (the MLX engine can't read those yet)."""
+    def _sdxl_embeddings(self, texts):
+        """Your SDXL embeddings that the prompts name -> ([{"name", "file"}], True if the MLX engine can read them all:
+        .safetensors files; .pt ones and DiffusionBee's use PyTorch)."""
         try:
             import embeddings as emb_scan
-            names = [e["name"] for e in emb_scan.for_family("sdxl")]
+            rows = emb_scan.for_family("sdxl")
         except Exception:  # noqa: BLE001
-            return False
-        return any(re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", t or "", re.IGNORECASE)
-                   for n in names for t in texts)
+            return [], True
+        used = [r for r in rows if any(re.search(r"(?<![\w-])" + re.escape(r["name"]) + r"(?![\w-])", t or "", re.IGNORECASE)
+                                       for t in texts)]
+        ok = all(str(r["file"]).lower().endswith(".safetensors") and r.get("source") != "diffusionbee" for r in used)
+        return [{"name": r["name"], "file": str(r["file"])} for r in used], ok
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
-                           cfg, seeds, init_image, strength, clip_skip, keep=None):
+                           cfg, seeds, init_image, strength, clip_skip, keep=None, embs=()):
         """SDXL / Pony / Illustrious on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
@@ -3152,7 +3155,7 @@ class Engine:
                 return None
             loras.append([str(info["file"]), float(r.get("weight", 1.0))])
         msg = sdxl_mlx.load_msg(spec, _slug, ram, vae_file)
-        tried = (model_id, tuple(f for f, _w in loras), vae_file)
+        tried = (model_id, tuple(f for f, _w in loras), vae_file, tuple(e["file"] for e in embs))
         if msg is None or tried in self._sdxl_mlx_failed:
             print(f"[sdxl-mlx] PyTorch for {model_id}: " + ("its files aren't a kind it reads" if msg is None
                                                              else "it failed on this model earlier"), flush=True)
@@ -3204,6 +3207,7 @@ class Engine:
                 req = {"cmd": "generate", "prompt": prompts[i], "negative_prompt": negatives[i], "width": width,
                        "height": height, "steps": steps, "cfg": cfg, "seed": seeds[i], "sampler": sampler_id,
                        "clip_skip": clip_skip, "loras": loras, "cfg_rescale": float(args.get("cfg_rescale") or 0),
+                       "embeddings": list(embs),
                        "preview": self.previews, "out": str(out)}
                 if init_path:
                     req.update(init_image=str(init_path), strength=strength)
@@ -3506,16 +3510,17 @@ class Engine:
             # ⚡ SDXL / Pony on the Apple GPU (MLX), like DiffusionBee: Create and Change it. Whatever it can't do yet,
             # or any picture where it fails, is made with PyTorch below.
             import sdxl_mlx
+            embs, embs_ok = self._sdxl_embeddings(prompts + negatives)
             why = sdxl_mlx.why_not(args, {
                 "ControlNet": control, "an image prompt": ip, "Keep the face": fid or iid,
                 "inpaint/expand": mask is not None, "Hi-res fix": hires, "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
                 "Seamless": args.get("seamless"), "Fast mode": args.get("fast"), "FreeU": args.get("freeu"),
                 "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
-                "an embedding": self._mentions_embedding(prompts + negatives)})
+                "a .pt embedding": not embs_ok})
             if why is None:
                 res = self._generate_sdxl_mlx(args, model_id, spec, prompts, negatives, originals, prompt_t, width, height,
-                                              steps, cfg, seeds, init_image, strength, clip_skip, keep)
+                                              steps, cfg, seeds, init_image, strength, clip_skip, keep, embs)
                 if res is not None:
                     return res
             else:

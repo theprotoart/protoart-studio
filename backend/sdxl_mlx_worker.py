@@ -59,12 +59,27 @@ class Tok:
         self.bos_token_id = tok_id("bos_token", self.t.token_to_id("<|startoftext|>"))
         self.eos_token_id = tok_id("eos_token", self.t.token_to_id("<|endoftext|>"))
         self.pad_token_id = tok_id("pad_token", self.eos_token_id)
+        self.extra, self._pat = {}, None  # embeddings: name -> their new token ids
+
+    def set_extra(self, extra):
+        import re
+        self.extra = {k.lower(): v for k, v in extra.items()}
+        self._pat = re.compile("|".join(r"(?<![\w-])" + re.escape(k) + r"(?![\w-])" for k in extra), re.I) if extra else None
 
     def __call__(self, text, add_special_tokens=False, truncation=False):
-        return self._Out(self.t.encode(text, add_special_tokens=False).ids)
+        if self._pat is None:
+            return self._Out(self.t.encode(text, add_special_tokens=False).ids)
+        ids, at = [], 0
+        for m in self._pat.finditer(text):  # an embedding's name becomes its own vectors
+            ids += self.t.encode(text[at:m.start()], add_special_tokens=False).ids + self.extra[m.group(0).lower()]
+            at = m.end()
+        return self._Out(ids + self.t.encode(text[at:], add_special_tokens=False).ids)
 
     def convert_tokens_to_ids(self, tok):
         return self.t.token_to_id(tok)
+
+
+TOKENS = "text_model.embeddings.token_embedding.weight"
 
 
 def _one_file(folder):
@@ -84,6 +99,7 @@ class Engine:
         self.key = None
         self.unet = self.te1 = self.te2 = self.vae = None
         self.lora_key = None
+        self.emb_key = None
         self.enc_cache = {}
 
     # ------------------------------------------------------------------ load
@@ -96,7 +112,7 @@ class Engine:
         if m.get("key") == self.key and self.unet is not None:
             return
         self.unet = self.te1 = self.te2 = self.vae = None
-        self.key, self.lora_key, self.enc_cache = None, None, {}
+        self.key, self.lora_key, self.emb_key, self.enc_cache = None, None, None, {}
         mx.clear_cache()
         if m.get("cache_gb"):
             mx.set_cache_limit(int(float(m["cache_gb"]) * 2**30))
@@ -118,6 +134,7 @@ class Engine:
         self.te2 = CLIPText(dict(te2), _cfg(os.path.join(rec, "text_encoder_2")), bits=m.get("te_bits"))
         self.tok1, self.tok2 = Tok(os.path.join(rec, "tokenizer")), Tok(os.path.join(rec, "tokenizer_2"))
         mx.eval(list(self.te1.w.values()), list(self.te2.w.values()))
+        self.vocab = {1: self.te1.w[TOKENS], 2: self.te2.w[TOKENS]}  # (embeddings add rows after these)
 
         send({"type": "status", "msg": "Loading the image decoder…"})
         if m.get("vae_file"):
@@ -170,13 +187,37 @@ class Engine:
                  for t in (d, u)])
         self.lora_key, self.enc_cache = key, {}
 
+    # ------------------------------------------------------------------ embeddings
+    def set_embeddings(self, embs):
+        """embs: [{"name", "file"}] (SDXL .safetensors: clip_l (n, 768) and clip_g (n, 1280)). Each name gets n new
+        tokens whose vectors are the file's, in both text readers."""
+        import mlx.core as mx
+        key = tuple((e["name"], e["file"]) for e in embs or [])
+        if key == self.emb_key:
+            return
+        rows = {1: [self.vocab[1]], 2: [self.vocab[2]]}
+        extra, nxt = {}, self.vocab[1].shape[0]
+        for e in embs or []:
+            d = mx.load(e["file"])
+            l, g = d["clip_l"], d["clip_g"]
+            l, g = (l if l.ndim == 2 else l[None]), (g if g.ndim == 2 else g[None])
+            extra[e["name"]] = list(range(nxt, nxt + l.shape[0]))
+            nxt += l.shape[0]
+            rows[1].append(l.astype(self.vocab[1].dtype))
+            rows[2].append(g.astype(self.vocab[2].dtype))
+        self.te1.w[TOKENS] = mx.concatenate(rows[1]) if len(rows[1]) > 1 else self.vocab[1]
+        self.te2.w[TOKENS] = mx.concatenate(rows[2]) if len(rows[2]) > 1 else self.vocab[2]
+        self.tok1.set_extra(extra)
+        self.tok2.set_extra(extra)
+        self.emb_key, self.enc_cache = key, {}
+
     # ------------------------------------------------------------------ prompts
     def _run(self, c1, c2, layer):
         import mlx.core as mx
 
         def enc(te, chunks):
             ids = mx.array([c[0] for c in chunks])
-            outs, pooled = te(ids)
+            outs, pooled = te(ids, eos=self.tok1.eos_token_id)
             z = outs[-layer]
             w = mx.array([c[1] for c in chunks], dtype=mx.float32)[..., None]
             zf = z.astype(mx.float32)
@@ -220,6 +261,7 @@ class Engine:
         from PIL import Image
         from mlx_sd import sampling
         self.set_loras(a.get("loras"))
+        self.set_embeddings(a.get("embeddings"))
         w, h = int(a["width"]) // 8 * 8, int(a["height"]) // 8 * 8
         cfg = float(a.get("cfg") or 0)
         use_cfg = cfg > 1
