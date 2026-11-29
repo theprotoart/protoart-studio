@@ -435,6 +435,35 @@ def load_union(dtype, emit=lambda m: None):
     return diffusers.ControlNetUnionModel.from_pretrained(str(folder), torch_dtype=dtype)
 
 
+def _official_cached(repo):
+    """Is the official ControlNet already on this Mac (then it's used: it loads in seconds)?"""
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        return all(isinstance(try_to_load_from_cache(repo, f), str) for f in ("config.json",)) and any(
+            isinstance(try_to_load_from_cache(repo, f), str)
+            for f in ("diffusion_pytorch_model.safetensors", "diffusion_pytorch_model.fp16.safetensors", "diffusion_pytorch_model.bin"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _dbee_failed(add=None):
+    """The ControlNet kinds whose DiffusionBee file didn't load once: remembered so they're skipped next time."""
+    import json
+    import paths
+    f = Path(paths.HOME) / "controlnet_dbee_failed.json"
+    try:
+        kinds = set(json.loads(f.read_text())) if f.exists() else set()
+    except Exception:  # noqa: BLE001
+        kinds = set()
+    if add and add not in kinds:
+        kinds.add(add)
+        try:
+            f.write_text(json.dumps(sorted(kinds)))
+        except OSError:
+            pass
+    return kinds
+
+
 def load(kind, unet, dtype, emit=lambda m: None):
     """Return a diffusers ControlNetModel for this kind (SD 1.5)."""
     import diffusers
@@ -443,9 +472,11 @@ def load(kind, unet, dtype, emit=lambda m: None):
     if str(kind).startswith("user:"):
         return _load_user(kind, unet, dtype, emit)
     label, repo, hint, _ = TYPES[kind]
-    dbee = None if kind in SKIP_DBEE else _dbee_file(hint)
-    if dbee:
+    dbee = None if kind in SKIP_DBEE or _official_cached(repo) or kind in _dbee_failed() else _dbee_file(hint)
+    if dbee:  # (the official one, once downloaded, loads in seconds: DiffusionBee's file is converted each time)
         try:
+            import torch
+            cn = clean_from_unet(unet)  # first: with some models' extras this fails at once (no point reading 1.4 GB)
             import tdict_reader
             from diffusers.loaders.single_file_utils import convert_controlnet_checkpoint
             emit({"type": "status", "msg": f"Loading ControlNet {kind} from DiffusionBee…"})
@@ -454,8 +485,6 @@ def load(kind, unet, dtype, emit=lambda m: None):
                     if "_split_" not in k and not k.endswith(".bias_by_weight")
                     and not k.startswith(("zeros_", "ones_", "temb_coefficients", "causal_mask", "aux_output_conv",
                                           "alphas_cumprod"))}
-            import torch
-            cn = clean_from_unet(unet)
             state = convert_controlnet_checkpoint(ckpt, cn.config)
             missing, unexpected = cn.load_state_dict(state, strict=False)
             print(f"[controlnet] DiffusionBee {kind}: {len(state)} weights, {len(missing)} missing, "
@@ -473,6 +502,9 @@ def load(kind, unet, dtype, emit=lambda m: None):
             return cn.to(dtype=dtype)
         except Exception as e:
             print(f"[controlnet] DiffusionBee {kind} model didn't load ({e}); using the official one", flush=True)
+            _dbee_failed(add=kind)  # not tried again (it cost a minute or more each time)
+            import gc
+            gc.collect()  # the file's 1.4 GB of weights, read for nothing
     emit({"type": "status", "msg": f"Loading ControlNet {kind}…"})
     LAST_SOURCE[kind] = "official"
     # .safetensors where the publisher has one; some official ControlNets (Tile) only come as .bin

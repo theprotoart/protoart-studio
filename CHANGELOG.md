@@ -3,6 +3,7 @@
 ## 1.6.34
 
 - 👗 Change outfit (`tf_outfit`): five boxes instead of one (top or jacket, trousers or skirt, shoes, hat / bag / jewellery, whole outfit), each a picture, words or both, added as its own line ("Shoes: the shoes shown in Picture 3."); only the pieces given change.
+- ControlNet (`controlnet.load`): the official ControlNet is used when it's already in the Hugging Face cache (`_official_cached`), and a kind whose DiffusionBee file failed to convert is remembered in `controlnet_dbee_failed.json` (`_dbee_failed`) and skipped; `clean_from_unet` runs before the 1.4 GB file is read, so a model with extras (an IP-Adapter projection) fails at once. Before, a depth map on an 8 GB Mac spent about 1.5 minutes converting the file, failed, then loaded the official one with almost no memory left.
 
 ## 1.6.33
 
