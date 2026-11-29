@@ -258,7 +258,9 @@ class PromptEnhancer:
             if "Stopped" in str(e) or type(e).__name__ in ("Cancelled", "CancelledError"):
                 raise
             print("[enhance] the fast writer didn't work, using PyTorch:", e, flush=True)
-            self.fast = None  # (not again this session)
+            self.fast_failed = getattr(self, "fast_failed", 0) + 1
+            if self.fast_failed >= 2:
+                self.fast = None  # (twice: not again this session)
             return None
 
     def _load(self):

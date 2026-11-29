@@ -93,6 +93,22 @@ class Tok:
 TOKENS = "text_model.embeddings.token_embedding.weight"
 
 
+def _mac_memory():
+    """Free memory and swap in use (macOS), for the log: a slow picture is usually a Mac short of memory."""
+    try:
+        import subprocess
+        sw = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True, timeout=3).stdout
+        used = sw.split("used =")[1].split()[0] if "used =" in sw else "?"
+        vm = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=3).stdout
+        page = 16384 if "16384" in vm.splitlines()[0] else 4096
+        val = {l.split(":")[0]: int(l.split(":")[1].strip().rstrip(".")) for l in vm.splitlines()[1:] if ":" in l
+               and l.split(":")[1].strip().rstrip(".").isdigit()}
+        free = (val.get("Pages free", 0) + val.get("Pages inactive", 0)) * page / 2**30
+        return f"Mac free {free:.1f} GB, swap used {used}"
+    except Exception:  # noqa: BLE001
+        return "Mac memory unknown"
+
+
 def _sdnq(raw):
     """{name: array} from a file that may hold SDNQ 8-bit layers (int8 weight + its .scale) -> names with those as
     ("sdnq", int8, scale) for ops.Weights to unpack."""
@@ -228,7 +244,9 @@ class Engine:
     def write(self, a):
         import mlx_text
         if self.writer is None or self.writer.folder != a["folder"]:
+            import mlx.core as mx
             self.writer = None
+            mx.clear_cache()  # (memory the picture model's last picture left for reuse)
             started = time.time()
             self.writer = mlx_text.Writer(a["folder"], bits=a.get("bits"), block_file=a.get("block_file"))
             print(f"[writer] loaded {os.path.basename(a['folder'].rstrip('/'))} in {time.time() - started:.1f}s",
@@ -258,6 +276,11 @@ class Engine:
         for path, w in loras or []:
             send({"type": "status", "msg": f"Loading LoRA {os.path.basename(path).rsplit('.', 1)[0]}…"})
             got.append(L.read(mx.load(path), float(w), where))
+            layers = [it for part in got[-1].values() for items in part.values() for it in items]
+            conv = sum(1 for d, _u, _s in layers if d.ndim == 4 and d.shape[2] > 1)
+            ranks = sorted({int(d.shape[0]) for d, _u, _s in layers})
+            print(f"[sdxl-mlx] LoRA {os.path.basename(path)}: {len(layers)} layers, {conv} 3x3 conv, rank {ranks}",
+                  file=sys.stderr, flush=True)
         allp = L.merge(got)
         self.unet.set_loras(allp.get("unet", {}))
         self.te1.set_loras(allp.get("te1", {}))
@@ -370,11 +393,17 @@ class Engine:
             added = (pooled.astype(mx.float16), tids)
         method, karras = sampling.SUPPORTED[a.get("sampler") or "dpmpp_2m_karras"]
         steps = max(1, int(a["steps"]))
-        sigmas, ts = sampling.schedule(steps, karras)
+        lcm = method == "lcm"  # ⚡ Fast mode (with the LCM LoRA): its own schedule and steps
+        if lcm:
+            ts, sigmas = sampling.lcm_timesteps(steps), None
+            ac = sampling.train_alphas()
+        else:
+            sigmas, ts = sampling.schedule(steps, karras)
         key = mx.random.key(int(a["seed"]) % 2**32)
         k_init, key = mx.random.split(key)
         shape = (1, h // 8, w // 8, 4)
         start = 0
+        n0 = mx.random.normal(shape, key=k_init)
         if a.get("init_image"):
             img = Image.open(a["init_image"]).convert("RGB").resize((w, h), Image.LANCZOS)
             arr = mx.array(np.asarray(img, dtype=np.float32) / 127.5 - 1.0)[None]
@@ -382,21 +411,27 @@ class Engine:
             strength = max(0.01, min(1.0, float(a.get("strength", 0.6))))
             start = steps - min(steps, int(steps * strength))
             start = min(start, steps - 1)
-            x = x0 + mx.random.normal(shape, key=k_init) * sigmas[start]
+            if lcm:  # (the DDPM way: √ᾱ·picture + √(1-ᾱ)·noise)
+                at = float(ac[ts[start]])
+                x = x0 * math.sqrt(at) + n0 * math.sqrt(1 - at)
+            else:
+                x = x0 + n0 * sigmas[start]
         else:
-            x = mx.random.normal(shape, key=k_init) * sigmas[0]
+            x = n0 if lcm else n0 * sigmas[0]
         x = x.astype(mx.float32)
-        sig, tsl = sigmas[start:], ts[start:]
-        total = len(sig) - 1
+        tsl = ts[start:]
+        sig = sigmas[start:] if not lcm else None
+        total = len(tsl) if lcm else len(sig) - 1
         rescale = max(0.0, min(1.0, float(a.get("cfg_rescale") or 0)))
         keys = list(mx.random.split(key, total + 1))
         st = {"last": 0.0, "t0": time.time()}
+        print(f"[sdxl-mlx] starting {w}x{h}, {total} steps; in use {mx.get_active_memory() / 2**30:.1f} GB, "
+              f"{_mac_memory()}", file=sys.stderr, flush=True)
 
-        def model(xt, i):
+        def eps_at(xt, i):
             if cancel.is_set():
                 raise Cancelled()
-            s = sig[i]
-            xin = (xt / math.sqrt(s * s + 1)).astype(mx.float16)
+            xin = (xt if lcm else xt / math.sqrt(sig[i] * sig[i] + 1)).astype(mx.float16)
             if use_cfg:
                 xin = mx.concatenate([xin, xin])
             eps = self.unet(xin, tsl[i], added).astype(mx.float32)
@@ -406,7 +441,11 @@ class Engine:
                 if rescale > 0:  # CFG rescale (Lin et al. 2023), as diffusers' guidance_rescale
                     fixed = eps * (ec.std() / eps.std())
                     eps = rescale * fixed + (1 - rescale) * eps
-            den = xt - eps * s
+            mx.eval(eps)
+            return eps
+
+        def model(xt, i):
+            den = xt - eps_at(xt, i) * sig[i]
             mx.eval(den)
             return den
 
@@ -421,14 +460,17 @@ class Engine:
                 try:
                     import preview
                     lat = np.array(den[0].astype(mx.float32)).transpose(2, 0, 1)
-                    send({"type": "preview", "src": preview.latent_to_data_url(lat, "sdxl")})
+                    send({"type": "preview", "src": preview.latent_to_data_url(lat, "sd15" if self.sd15 else "sdxl")})
                 except Exception as e:  # noqa: BLE001
                     print("[sdxl-mlx] preview failed:", e, file=sys.stderr, flush=True)
                 st["last"] = now
             if i == 0:
                 print(f"[sdxl-mlx] first step {now - st['t0']:.1f}s", file=sys.stderr, flush=True)
 
-        x = sampling.sample(method, model, x, sig, noise=noise, callback=on_step)
+        if lcm:
+            x = sampling.lcm_sample(eps_at, x, tsl, noise, callback=on_step, ac=ac)
+        else:
+            x = sampling.sample(method, model, x, sig, noise=noise, callback=on_step)
         send({"type": "status", "msg": "Finishing the picture…"})
         img = self.vae.decode(x)
         mx.eval(img)

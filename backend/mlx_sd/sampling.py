@@ -11,7 +11,7 @@ import numpy as np
 # app sampler id -> (method, karras sigmas)
 SUPPORTED = {"euler": ("euler", False), "euler_karras": ("euler", True), "euler_a": ("euler_a", False),
              "dpmpp_2m": ("dpmpp_2m", False), "dpmpp_2m_karras": ("dpmpp_2m", True),
-             "dpmpp_2m_sde_karras": ("dpmpp_2m_sde", True)}
+             "dpmpp_2m_sde_karras": ("dpmpp_2m_sde", True), "lcm": ("lcm", False)}
 
 
 def train_sigmas(beta_start=0.00085, beta_end=0.012, n=1000):
@@ -85,6 +85,44 @@ def sample(method, model, x, sigmas, noise=None, callback=None):
         else:
             raise ValueError(method)
         old = den
+        if callback:
+            callback(i, x, den)
+    return x
+
+
+# ---- LCM (⚡ Fast mode, with the LCM LoRA): diffusers' LCMScheduler, which works in the "VP" form x = √ᾱ·x0 + √(1-ᾱ)·ε
+def train_alphas(beta_start=0.00085, beta_end=0.012, n=1000):
+    betas = np.linspace(beta_start ** 0.5, beta_end ** 0.5, n, dtype=np.float64) ** 2
+    return np.cumprod(1.0 - betas)
+
+
+def lcm_timesteps(steps, original=50, n=1000):
+    """LCMScheduler.set_timesteps: evenly spaced picks from the distillation schedule (k·i - 1), largest first."""
+    origin = (np.arange(1, original + 1) * (n // original) - 1)[::-1]
+    idx = np.floor(np.linspace(0, len(origin), num=steps, endpoint=False)).astype(np.int64)
+    return [int(t) for t in origin[idx]]
+
+
+def lcm_scalings(t, sigma_data=0.5, timestep_scaling=10.0):
+    s = t * timestep_scaling
+    return sigma_data ** 2 / (s ** 2 + sigma_data ** 2), s / math.sqrt(s ** 2 + sigma_data ** 2)
+
+
+def lcm_sample(model_eps, x, timesteps, noise, callback=None, ac=None):
+    """model_eps(x, i) -> predicted noise at timesteps[i]. Each step: the consistency guess of the picture, then (except
+    the last) noise added back to the next timestep's level."""
+    ac = train_alphas() if ac is None else ac
+    for i, t in enumerate(timesteps):
+        a = float(ac[t])
+        eps = model_eps(x, i)
+        x0 = (x - eps * math.sqrt(1 - a)) / math.sqrt(a)
+        c_skip, c_out = lcm_scalings(t)
+        den = x0 * c_out + x * c_skip
+        if i < len(timesteps) - 1:
+            ap = float(ac[timesteps[i + 1]])
+            x = den * math.sqrt(ap) + noise(den) * math.sqrt(1 - ap)
+        else:
+            x = den
         if callback:
             callback(i, x, den)
     return x

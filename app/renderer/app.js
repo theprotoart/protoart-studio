@@ -8,7 +8,7 @@ const listeners = [];
 // time-left figures are learned per model, and separately when the ⚡ fast engine makes it (SDXL / Pony)
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
-const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras"];
+const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
 const HEAVY = new Set(["store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
@@ -1924,6 +1924,8 @@ const protoartApp = createApp({
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
               "<b>Smaller, quicker Image to image</b>: pick <b>Size: Full · ¾ · ½</b> (little pies: the lit slice is how much of the size you get) (Change it, ControlNet, Inpaint, and Style transfer with SDXL · InstantStyle or 👤 Keep the face): the picture keeps its shape at a smaller size (½ is about 4× quicker).",
+              "<b>⚡ Fast mode on the fast engine</b>: Fast mode (6 steps with the LCM LoRA) now runs on the Apple GPU too, for SDXL, Pony and SD 1.5: about an SDXL picture a minute on an 8 GB Mac.",
+              "<b>More shapes for SDXL</b>: 21:9 (1536 × 640) and 9:21 (640 × 1536), the cinema and tall-phone shapes Civitai offers, at Medium and Large.",
               "<b>⚡ SD 1.5 on the fast engine too</b>, and <b>🔍 Hi-res fix</b>: SD 1.5 models (your own files, SD 1.5 itself and its 8-bit copy) now make Create and Change it pictures on the Apple GPU like SDXL, with LoRAs, embeddings, CLIP skip, FreeU and Hi-res fix; Hi-res fix also runs on the fast engine for SDXL and Pony. DiffusionBee's own model files and inpainting models still use the standard engine.",
               "<b>⇄ Convert and ✨ Enhance are much quicker</b>: the small prompt writer now runs on the Apple GPU (MLX) in the fast engine, the same model with the same instructions, so converting to natural sentences or tags takes seconds instead of about 2 minutes on 8 GB Macs. The region planner and edit rewrites use it too. If it ever can't, the standard engine writes it as before.",
               "<b>⚡ or 🐢 above Generate</b> (SDXL, Pony, Illustrious): Create says whether the next picture runs on the fast engine. If something switched on keeps it on the standard engine (Seamless, ⚡ Fast mode, a sampler it doesn't have…), it names them, with <b>⚡ turn them off</b> to switch them all off in one click. <b>FreeU</b> and <b>🔍 Hi-res fix</b> now work on the fast engine too.",
@@ -4294,8 +4296,7 @@ const protoartApp = createApp({
           || String(this.currentModel?.id || "").startsWith("tdict:")) return null;  // (DiffusionBee's files: the standard engine)
       const f = this.form, out = [];
       const add = (label, fix) => out.push({ label, fix });
-      if (f.fast) add("⚡ Fast mode", () => this.toggleFast(false));
-      else if (f.sampler && !FAST_SDXL_SAMPLERS.includes(f.sampler))
+      if (!f.fast && f.sampler && !FAST_SDXL_SAMPLERS.includes(f.sampler))
         add("the " + ((this.samplers.find((x) => x.id === f.sampler) || {}).label || f.sampler) + " sampler",
             () => { this.form.sampler = "dpmpp_2m_karras"; this.onSamplerChange(); });
       if (f.face_detailer && f.face_detailer.on) add("the face detailer", () => { this.form.face_detailer.on = false; });
@@ -4520,10 +4521,11 @@ const protoartApp = createApp({
                ["Tall 704 × 1024", 704, 1024], ["Tall 768 × 1024", 768, 1024], ["Wide 1024 × 704", 1024, 704]],
         sdxl: [["Square 1:1", 1024, 1024], ["Portrait 2:3", 832, 1216], ["Landscape 3:2", 1216, 832],
                ["Portrait 3:4", 896, 1152], ["Landscape 4:3", 1152, 896], ["Tall 9:16", 768, 1344],
-               ["Wide 16:9", 1344, 768], ["Small square", 768, 768],
+               ["Wide 16:9", 1344, 768], ["Tall 9:21", 640, 1536], ["Cinema 21:9", 1536, 640], ["Small square", 768, 768],
                // Large (the dial's 1280): the same shapes at about 1280 × 1280 worth of pixels (multiples of 16)
                ["Large square", 1280, 1280], ["Large 2:3", 1056, 1536], ["Large 3:2", 1536, 1056], ["Large 3:4", 1120, 1440],
-               ["Large 4:3", 1440, 1120], ["Large 9:16", 960, 1680], ["Large 16:9", 1680, 960]],
+               ["Large 4:3", 1440, 1120], ["Large 9:16", 960, 1680], ["Large 16:9", 1680, 960],
+               ["Large 9:21", 832, 1984], ["Large 21:9", 1984, 832]],
       };
       sets.ernie = [["Square 1:1", 1024, 1024], ["Portrait 2:3", 848, 1264], ["Landscape 3:2", 1264, 848],
                     ["Portrait 3:4", 896, 1200], ["Landscape 4:3", 1200, 896], ["Tall 9:16", 768, 1376],

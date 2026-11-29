@@ -3250,13 +3250,16 @@ class Engine:
             if not str(info["file"]).endswith(".safetensors"):
                 return None
             loras.append([str(info["file"]), float(r.get("weight", 1.0))])
+        fast = bool(args.get("fast")) and spec["family"] in FAST_LORAS
+        if fast:  # ⚡ Fast mode: the LCM LoRA and its sampler, on the fast engine too
+            loras.append([str(self._fast_lora_file(spec["family"])), 1.0])
         msg = sdxl_mlx.load_msg(spec, _slug, ram, vae_file)
         tried = (model_id, tuple(f for f, _w in loras), vae_file, tuple(e["file"] for e in embs))
         if msg is None or tried in self._sdxl_mlx_failed:
             print(f"[sdxl-mlx] PyTorch for {model_id}: " + ("its files aren't a kind it reads" if msg is None
                                                              else "it failed on this model earlier"), flush=True)
             return None
-        sampler_id = args.get("sampler") or sdxl_mlx.DEFAULT_SAMPLER
+        sampler_id = "lcm" if fast else (args.get("sampler") or sdxl_mlx.DEFAULT_SAMPLER)
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
         init_path = None
@@ -3332,6 +3335,7 @@ class Engine:
                     "model": model_id, "prompt": prompts[i], "negative_prompt": negatives[i],
                     "width": image.width, "height": image.height, "steps": steps, "cfg": cfg,
                     "sampler": sampler_id, "seed": seeds[i], "engine": "mlx", "clip_skip": clip_skip,
+                    **({"fast": True} if fast else {}),
                     **({"vae": vae_used} if vae_used else {}), **({"vae_auto": True} if not args.get("vae") else {}),
                     "loras": [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in args.get("loras") or []],
                     "seconds": round(secs, 1),
@@ -3613,7 +3617,7 @@ class Engine:
                 "ControlNet": control, "an image prompt": ip, "Keep the face": fid or iid,
                 "inpaint/expand": mask is not None, "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
-                "Seamless": args.get("seamless"), "Fast mode": args.get("fast"),
+                "Seamless": args.get("seamless"),
                 "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
                 "a .pt embedding": not embs_ok})
             if why is None:

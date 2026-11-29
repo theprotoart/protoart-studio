@@ -46,4 +46,9 @@ def test_enhancer_uses_the_fast_writer_and_falls_back():
         pe.enhance("fox, snow", family="to_natural")
     except Exception:  # noqa: BLE001  (PyTorch isn't installed here: it got as far as trying it)
         pass
-    assert pe.fast is None  # fell back, and won't try the fast writer again this session
+    assert pe.fast is broken  # fell back once: tried again next time
+    try:
+        pe.enhance("fox, snow", family="to_natural")
+    except Exception:  # noqa: BLE001
+        pass
+    assert pe.fast is None  # twice: not again this session

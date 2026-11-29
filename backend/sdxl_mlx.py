@@ -7,7 +7,7 @@ from pathlib import Path
 import mlx_engine
 import paths
 
-SAMPLERS = ("euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras")
+SAMPLERS = ("euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm")
 DEFAULT_SAMPLER = "dpmpp_2m_karras"
 
 

@@ -90,6 +90,8 @@ def test_samplers_reach_the_picture():
     from mlx_sd import sampling as S
     x0 = np.full((1, 4, 4, 4), 0.3)
     for sid, (method, karras) in S.SUPPORTED.items():
+        if method == "lcm":
+            continue  # (its own schedule: test_fast_mode_lcm_sampler)
         sig, ts = S.schedule(20, karras)
         assert len(sig) == 21 and sig[-1] == 0.0 and len(ts) == 20 and sig[0] > 10 and ts[0] > 900
         assert all(a > b for a, b in zip(sig, sig[1:]))
@@ -174,3 +176,23 @@ def test_freeu_runs_on_the_fast_engine():
     assert '**({"freeu": FREEU[spec["family"]]} if args.get("freeu") else {})' in src
     unet = (Path(__file__).resolve().parents[1] / "mlx_sd" / "unet.py").read_text()
     assert "if self.freeu and i < 2:" in unet and "np.fft.ifftshift(m)" in unet
+
+
+def test_fast_mode_lcm_sampler():
+    """⚡ Fast mode on the fast engine: diffusers' LCMScheduler timesteps, and a perfect noise guess ends at the picture."""
+    import math
+    from mlx_sd import sampling as S
+    assert S.lcm_timesteps(6) == [999, 839, 679, 499, 339, 179] and S.lcm_timesteps(4) == [999, 759, 499, 259]
+    ac = S.train_alphas()
+    x0 = np.full((1, 4, 4, 4), 0.3)
+    rng = np.random.default_rng(1)
+    ts = S.lcm_timesteps(6)
+    x = rng.standard_normal(x0.shape)
+
+    def eps(xt, i):
+        a = ac[ts[i]]
+        return (xt - math.sqrt(a) * x0) / math.sqrt(1 - a)
+    out = S.lcm_sample(eps, x, ts, lambda d: rng.standard_normal(d.shape), ac=ac)
+    assert np.allclose(out, x0, atol=1e-4)
+    src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    assert '"Fast mode": args.get("fast")' not in src and 'sampler_id = "lcm" if fast else' in src

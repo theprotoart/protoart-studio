@@ -56,7 +56,8 @@ class Qwen2:
         for f in sorted(glob.glob(os.path.join(folder, "*.safetensors"))):
             w.update(mx.load(f))
         self.w = Weights(w, dtype=mx.float16, bits=bits)
-        mx.eval(list(self.w.w.values()))
+        for v in self.w.w.values():  # one layer at a time: a single big GPU job timed out on a busy 8 GB Mac
+            mx.eval(v)
         c = self.cfg
         self.heads, self.kv_heads = c["num_attention_heads"], c["num_key_value_heads"]
         self.dim = c["hidden_size"]
