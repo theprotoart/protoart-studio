@@ -66,6 +66,18 @@ const CHECK = `
     if (!visible(el)) continue;
     if (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== "visible" && el.tagName !== "SELECT")
       bad.push({ kind: "text cut off", what: label(el) });
+    else if (el.tagName === "BUTTON" && el.textContent.trim()) {  // words running out of the button's box (overflow visible)
+      const rg = document.createRange(); rg.selectNodeContents(el);
+      const t = rg.getBoundingClientRect(), r = el.getBoundingClientRect();
+      if (t.width && (t.right > r.right + 2 || t.left < r.left - 2))
+        bad.push({ kind: "words out of the button", what: label(el), by: Math.round(Math.max(t.right - r.right, r.left - t.left)) + " px" });
+    }
+    if (el.tagName === "BUTTON")  // a word cut short inside the button ("POLYG…")
+      for (const k of el.querySelectorAll("*"))
+        if (getComputedStyle(k).overflow !== "visible" && k.textContent.trim()) {
+          const rg = document.createRange(); rg.selectNodeContents(k);  // (scrollWidth rounds: a part of a pixel already shows "…")
+          if (rg.getBoundingClientRect().width > k.getBoundingClientRect().width + 0.05) { bad.push({ kind: "text cut off", what: label(el) }); break; }
+        }
     const box = el.closest(".rack-module, .card, .mod-card, .i2i-panel");
     if (box) {
       const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
@@ -132,6 +144,26 @@ const CHECK = `
         } else console.log(`${name}: ok`);
       }
     }
+    // every Transform look and quick edit (each has its own boxes and choice buttons): open each one and check it
+    const ids = await page.evaluate(() => {
+      const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy;
+      document.querySelectorAll("nav > button")[1].click();
+      vm.form.i2i_mode = "edit";
+      return (typeof vm.EDIT_RECIPES === "function" ? vm.EDIT_RECIPES() : vm.EDIT_RECIPES || []).map((r) => r.id).filter(Boolean);
+    }).catch((e) => { console.log("  (looks not listed: " + e.message.slice(0, 200) + ")"); return []; });
+    let lookBad = 0;
+    for (const id of ids) {
+      await page.evaluate((id) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; vm.pickEditRecipe(id); }, id);
+      await page.waitForTimeout(120);
+      const bad = await page.evaluate(CHECK);
+      if (bad.length) {
+        problems += bad.length; lookBad += bad.length;
+        await page.screenshot({ path: path.join(OUT, `${width}-look-${id}.png`), fullPage: true });
+        console.log(`${width}-look-${id}: ${bad.length} problem${bad.length > 1 ? "s" : ""}`);
+        for (const b of bad.slice(0, 8)) console.log(`   · ${b.kind}${b.by ? " (" + b.by + ")" : ""}: ${b.what}`);
+      }
+    }
+    console.log(`${width}-looks: ${ids.length} looks checked${lookBad ? "" : ", ok"}`);
     const errs = await page.evaluate(() => window.__errors);
     if (errs.length) console.log("  page errors:", errs.slice(0, 5));
     await page.close();

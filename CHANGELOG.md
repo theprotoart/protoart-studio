@@ -16,6 +16,11 @@
   - Updates: free-space check before downloading, write errors and a 60 s stall end the download with a plain message (the `.part` is removed); a failed install reports `disk-full` / `damaged` / `no-permission` from `install.log`.
   - Words: one name, **How much to change**, for Denoise / Change strength (with Light touch / Restyle / Mostly new chips in Image to image too); Create's 🎚 section is **Start from a picture**. Basic view folds Instant look and ControlNet and hides the model sort / kind / fix-a-type. Film looks, Z-Image style presets and hints no longer use brand names (Kodak, Fujifilm, Polaroid, Ilford, CineStill, Holga, Lomo, Studio Ghibli, Pixar, Instagram) or "like Photoshop / ComfyUI" comparisons; factual compatibility notes (files that open in other apps, model folders of other apps) stay.
 
+## Unreleased
+
+- Layout: long choice buttons wrap inside their box (🖌 SDXL · InstantStyle in Style transfer ran past it); the selection tools' Polygon label fits (it ran 3–5 px out, then showed "POLYG…"); 🏆 Gold game title → 🏆 Gold title (cut off).
+- UI check (`packaging/ui_smoke/smoke.js`) now also finds words running out of a button with visible overflow, words cut short with "…" (measured to a part of a pixel), and opens all 80 Transform looks and 🛠 edits in Image to image, at each width; run it before every build, also in other looks (`UI_LOOKS=powder:light`).
+
 ## 1.6.33
 
 - 🛠 Edit, restore & technical (was Restore & technical): the remaining Quick edits are tiles (`tf_outfit` 👗 Change outfit, `tf_into_scene`, `tf_together`, `tf_remove_people`, `tf_remove_one`, `tf_tidy_bg`, `tf_game_cover`) with boxes for the second picture or words (an item slot's `noun` names what it holds: "the outfit shown in Picture 2"); `EDIT_QUICK` and `H3_QUICK` are empty and the Quick edits row hides; 🎨 Style of picture 2 is covered by 🎨 Style transfer. `LOADING_ART` moved above the recipes.

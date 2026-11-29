@@ -1601,12 +1601,12 @@ button.gen-key.on { color: var(--lit-ink); border-color: var(--lit-edge);
 /* painting & selection toolbar (Brush, Erase, Lasso, Polygon, Wand, Object): small square hardware keys */
 .sel-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 6px 0 4px; }
 button.sel-tool {
-  display: grid; justify-items: center; gap: 1px; padding: 5px 2px 4px; min-height: 42px; border-radius: 4px; border: 1px solid #050506;
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1px; padding: 5px 1px 4px; min-width: 0; min-height: 42px; border-radius: 4px; border: 1px solid #050506;
   color: #ece7da; background: linear-gradient(180deg, #46484d, #2a2c30 55%, #24262a);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -2px 0 rgba(0, 0, 0, .5), 0 2px 0 #0b0b0c;
 }
 button.sel-tool span { font-size: 15px; line-height: 1.1; }
-button.sel-tool small { font: 600 8.5px var(--f-eng); letter-spacing: .05em; text-transform: uppercase; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+button.sel-tool small { font: 600 8px var(--f-eng); letter-spacing: -.02em; text-transform: uppercase; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.sel-tool.on { color: var(--lit-ink); border-color: var(--lit-edge);
   background: radial-gradient(ellipse at 50% 30%, var(--lit-hi), var(--lit-mid) 55%, var(--lit-lo));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 2px 0 #4f2b00, 0 0 10px rgba(var(--glow-rgb), .4); }
