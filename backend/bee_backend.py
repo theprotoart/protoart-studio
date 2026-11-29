@@ -1024,15 +1024,25 @@ def handle_quick(cmd, a):
         if net.strict:
             raise ValueError("Strict offline mode is on (Settings → Privacy), so links can't be checked.")
         net.ensure_downloads_work()
-        r = link_import.check(str(a.get("url") or "").strip(), str(paths.HOME / "tmp" / "links"), _have_file,
-                              settings_import.read)
-        if r.get("kind") == "addon":  # 🧩 a Protoart add-on: its summary, at the exact commit Install will use
-            import addons
-            try:
-                r = addons.inspect(r["owner"], r["repo"], link_import.curl_json, host=r.get("host") or "github.com")
-            except (ValueError, KeyError) as e:
-                raise ValueError(f"That's a Protoart add-on, but {e}.")
-        return r
+        try:  # (connection problems are said as they are: not as a Hugging Face download problem)
+            r = link_import.check(str(a.get("url") or "").strip(), str(paths.HOME / "tmp" / "links"), _have_file,
+                                  settings_import.read)
+            if r.get("kind") == "addon":  # 🧩 a Protoart add-on: its summary, at the exact commit Install will use
+                import addons
+                try:
+                    r = addons.inspect(r["owner"], r["repo"], link_import.curl_json, host=r.get("host") or "github.com",
+                                       get_text=link_import.curl_text)
+                except (ValueError, KeyError, LookupError) as e:
+                    raise ValueError(f"That's a Protoart add-on, but {e}.")
+        except link_import.RateLimited:
+            problem = "GitHub's limit of checks per hour was reached (about 60 an hour without signing in): try again in an hour."
+        except ConnectionError as e:
+            problem = f"{e} Check the internet connection, then press Check again."
+        except LookupError:
+            problem = "That wasn't found (it may be private, or the link has a typo)."
+        else:
+            return r
+        raise ValueError(problem)  # (outside the except: not read as a Hugging Face download problem)
     if cmd == "addon_list":  # Tools → 🧩 Add-ons
         import addons
         return {"addons": [{"id": k, "manifest": v["manifest"], "sha": v.get("sha"), "from": v.get("from"),

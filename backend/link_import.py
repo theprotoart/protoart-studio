@@ -239,17 +239,55 @@ def comfy_pack_note(owner, repo, files):
     return None
 
 
+class RateLimited(ConnectionError):
+    """GitHub's API answers only about 60 checks an hour from one computer without signing in."""
+
+
 def curl_json(url):
     import subprocess
     import net
-    r = subprocess.run([net.CURL, "-sS", "-L", "--fail", "--proto", "=https", "--max-time", "60", "-A", "ProtoartStudio",
-                        "-H", "Accept: application/vnd.github+json", url], capture_output=True, text=True)
+    r = subprocess.run([net.CURL, "-sS", "-L", "--proto", "=https", "--max-time", "60", "-A", "ProtoartStudio",
+                        "-H", "Accept: application/vnd.github+json", "-w", "\n%{http_code}", url],
+                       capture_output=True, text=True)
+    body, _, code = (r.stdout or "").rpartition("\n")
     if r.returncode != 0:
         raise ConnectionError(f"Couldn't reach {urlparse(url).netloc} ({(r.stderr or '').strip()[:120]}).")
-    return json.loads(r.stdout)
+    if code in ("403", "429") and ("rate limit" in body.lower() or urlparse(url).netloc == "api.github.com"):
+        raise RateLimited("GitHub's limit of checks per hour was reached")
+    if code == "404":
+        raise LookupError("not found")
+    if not code.startswith("2"):
+        raise ConnectionError(f"{urlparse(url).netloc} answered with error {code}.")
+    return json.loads(body)
 
 
-def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch):
+def curl_text(url, limit=2_000_000):
+    """A small public file's text (raw.githubusercontent.com, github.com pages): -> text, or None if it isn't there."""
+    import subprocess
+    import net
+    r = subprocess.run([net.CURL, "-sS", "-L", "--proto", "=https", "--max-time", "60", "-A", "ProtoartStudio",
+                        "--max-filesize", str(limit), "-w", "\n%{http_code}", url], capture_output=True, text=True)
+    body, _, code = (r.stdout or "").rpartition("\n")
+    if r.returncode != 0:
+        raise ConnectionError(f"Couldn't reach {urlparse(url).netloc} ({(r.stderr or '').strip()[:120]}).")
+    return body if code.startswith("2") else None
+
+
+def _github_without_api(owner, repo, get_text):
+    """When GitHub's API limit is reached: look for the files that matter on raw.githubusercontent.com (no limit)."""
+    raw = f"https://raw.githubusercontent.com/{owner}/{repo}/HEAD/"
+    if get_text(raw + "protoart-addon.json") is not None:
+        return {"kind": "addon", "host": "github.com", "owner": owner, "repo": repo}
+    names = [n for n in ("__init__.py", "nodes.py", "pyproject.toml") if get_text(raw + n) is not None]
+    note = comfy_pack_note(owner, repo, names)
+    if note:
+        return {"kind": "comfy_pack", "note": note}
+    return {"kind": "unknown", "note": f"GitHub's limit of checks per hour was reached, so {owner}/{repo} couldn't be "
+                                       "listed. Paste the link of the workflow file itself (it opens straight away), "
+                                       "or try again in an hour."}
+
+
+def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch, get_text=curl_text):
     """What a link is and what installing it means. have(directory, file name) -> True if it's on this Mac;
     read_settings(path) -> Create's settings from a workflow file (settings_import.read). Nothing is installed here."""
     kind = kind_of(url)
@@ -259,7 +297,14 @@ def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch)
         owner, repo = github_repo(url)
         host = forge_of(url)
         api = repo_api(host, owner, repo)
-        items = get_json(f"{api}/contents")
+        try:
+            items = get_json(f"{api}/contents")
+        except RateLimited:
+            if host != "github.com":
+                raise
+            return _github_without_api(owner, repo, get_text)
+        except LookupError:
+            return {"kind": "unknown", "note": f"{owner}/{repo} wasn't found on {host} (or it's private)."}
         names = [i.get("name", "") for i in items if isinstance(i, dict)]
         if "protoart-addon.json" in names:
             return {"kind": "addon", "host": host, "owner": owner, "repo": repo}

@@ -99,3 +99,25 @@ def test_codeberg_links():
     assert r == {"kind": "addon", "host": "codeberg.org", "owner": "o", "repo": "addon"}
     assert L.check("https://codeberg.org/o/flows", "/tmp", lambda d, n: False, dict, get_json=listing.__getitem__)["workflows"] == \
         ["https://codeberg.org/o/flows/src/branch/main/workflows/a.json"]
+
+
+def test_github_limit_falls_back_to_raw_files():
+    import link_import as L
+
+    def limited(url):
+        raise L.RateLimited("GitHub's limit of checks per hour was reached")
+    raw = "https://raw.githubusercontent.com/o/{}/HEAD/"
+    files = {raw.format("pack") + "__init__.py": "x", raw.format("pack") + "nodes.py": "x", raw.format("ad") + "protoart-addon.json": "{}"}
+    r = L.check("https://github.com/o/pack", "/tmp", lambda d, n: False, dict, get_json=limited, get_text=files.get)
+    assert r["kind"] == "comfy_pack" and "custom-node pack" in r["note"]
+    r = L.check("https://github.com/o/ad", "/tmp", lambda d, n: False, dict, get_json=limited, get_text=files.get)
+    assert r["kind"] == "addon"
+    r = L.check("https://github.com/o/none", "/tmp", lambda d, n: False, dict, get_json=limited, get_text=files.get)
+    assert r["kind"] == "unknown" and "limit" in r["note"]
+
+
+def test_link_check_errors_are_not_called_hugging_face_problems():
+    src = (Path(__file__).resolve().parents[1] / "bee_backend.py").read_text()
+    i = src.index('if cmd == "link_check"')
+    block = src[i:i + 2500]
+    assert "raise ValueError(problem)" in block and "except link_import.RateLimited" in block

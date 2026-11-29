@@ -112,3 +112,16 @@ def test_codeberg_inspect_and_archive():
         raise AssertionError("other hosts accepted")
     except ValueError:
         pass
+
+
+def test_github_limit_reads_public_pages():
+    import link_import
+    import addons
+
+    def limited(url):
+        raise link_import.RateLimited("GitHub's limit of checks per hour was reached")
+    sha = "c" * 40
+    pages = {"https://github.com/o/px/commits.atom": f"<id>tag:github.com,2008:Grit::Commit/{sha}</id>",
+             f"https://raw.githubusercontent.com/o/px/{sha}/protoart-addon.json": (EXAMPLE / "protoart-addon.json").read_text()}
+    r = addons.inspect("o", "px", limited, get_text=pages.get)
+    assert r["sha"] == sha and r["manifest"]["id"] == "pixel-art"

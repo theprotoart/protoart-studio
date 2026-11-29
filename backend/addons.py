@@ -75,27 +75,47 @@ def archive_url(host, owner, repo, sha):
     return f"https://codeberg.org/{owner}/{repo}/archive/{sha}.tar.gz"
 
 
-def inspect(owner, repo, get_json, host="github.com"):
+def inspect(owner, repo, get_json, host="github.com", get_text=None):
     """The add-on at the repo's newest commit: its manifest and what installing it means (nothing downloaded yet).
     GitHub, or Codeberg (Forgejo: the same contents API; the newest commit comes from the branch)."""
     if host not in FORGES:
         raise ValueError("add-ons install from GitHub or Codeberg")
     api = _api(host, owner, repo)
-    info = get_json(api)
-    branch = info.get("default_branch") or "main"
-    if host == "github.com":
-        sha = get_json(f"{api}/commits/{branch}")["sha"]
-    else:
-        sha = get_json(f"{api}/branches/{branch}")["commit"]["id"]
-    meta = get_json(f"{api}/contents/{MANIFEST}?ref={sha}")
-    import base64
-    m = check_manifest(json.loads(base64.b64decode(meta.get("content") or "").decode("utf-8")))
+    try:
+        info = get_json(api)
+        branch = info.get("default_branch") or "main"
+        if host == "github.com":
+            sha = get_json(f"{api}/commits/{branch}")["sha"]
+        else:
+            sha = get_json(f"{api}/branches/{branch}")["commit"]["id"]
+        meta = get_json(f"{api}/contents/{MANIFEST}?ref={sha}")
+        import base64
+        text = base64.b64decode(meta.get("content") or "").decode("utf-8")
+    except ConnectionError as e:  # GitHub's API limit (60 an hour): its public pages say the same
+        if host != "github.com" or get_text is None or "limit" not in str(e):
+            raise
+        info, sha, text = _github_public(owner, repo, get_text)
+    m = check_manifest(json.loads(text))
     have = installed().get(m["id"])
     return {"kind": "addon", "host": host, "owner": owner, "repo": repo, "sha": sha, "manifest": m,
             "size_mb": round(float(info.get("size") or 0) / 1024, 1),
             "stars": info.get("stargazers_count", info.get("stars_count")),
             "updated": info.get("pushed_at") or info.get("updated_at"), "url": f"https://{host}/{owner}/{repo}",
             **({"installed": have.get("sha"), "update": have.get("sha") != sha} if have else {})}
+
+
+def _github_public(owner, repo, get_text):
+    """The newest commit (from the repo's public commits feed) and its manifest (raw.githubusercontent.com), when
+    GitHub's API has said no for the hour."""
+    feed = get_text(f"https://github.com/{owner}/{repo}/commits.atom") or ""
+    found = re.search(r"Commit/([0-9a-f]{40})", feed)
+    if not found:
+        raise ValueError("GitHub's limit of checks per hour was reached; try again in an hour")
+    sha = found.group(1)
+    text = get_text(f"https://raw.githubusercontent.com/{owner}/{repo}/{sha}/{MANIFEST}")
+    if text is None:
+        raise ValueError("its protoart-addon.json couldn't be read")
+    return {}, sha, text
 
 
 def _safe_extract(tar_path, dest):
