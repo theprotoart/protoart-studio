@@ -126,17 +126,30 @@ def test_where_the_weights_come_from(tmp_path):
     paths.QUANT_DIR = tmp_path
     try:
         base = tmp_path / "sdxl_base_1.0_int8"
-        for p in ("unet", "text_encoder", "text_encoder_2", "vae"):
+        for p in ("unet", "text_encoder", "text_encoder_2", "vae", "tokenizer", "tokenizer_2"):
             (base / p).mkdir(parents=True)
         (base / "unet" / "diffusion_pytorch_model.safetensors").write_bytes(b"")
-        m = sdxl_mlx.load_msg({"quantize_unet": "int8", "local_name": "sdxl_base_1.0_int8"}, str, 8)
+        (base / "unet" / "quantization_config.json").write_text('{"quant_method": "sdnq", "weights_dtype": "int8"}')
+        spec = {"family": "sdxl", "quantize_unet": "int8", "local_name": "sdxl_base_1.0_int8"}
+        m = sdxl_mlx.load_msg(spec, str, 8)
         assert m["unet_sdnq"].endswith("unet/diffusion_pytorch_model.safetensors") and m["bits"] == 8 and m["recipe"] == str(base)
-        assert sdxl_mlx.load_msg({"quantize_unet": "int8", "local_name": "sdxl_base_1.0_int8"}, str, 32)["bits"] is None
+        assert sdxl_mlx.load_msg(spec, str, 32)["bits"] is None
+        # SD 1.5: a Quantize copy (SDNQ 8-bit) read as it is, kept in half precision on 8 GB too
+        sd = tmp_path / "Stable_Diffusion_1_5_8bit"
+        for p in ("unet", "text_encoder", "vae", "tokenizer"):
+            (sd / p).mkdir(parents=True)
+        (sd / "unet" / "diffusion_pytorch_model.safetensors").write_bytes(b"")
+        (sd / "unet" / "quantization_config.json").write_text('{"quant_method": "sdnq", "weights_dtype": "int8"}')
+        m = sdxl_mlx.load_msg({"family": "sd15", "local_dir": str(sd)}, str, 8)
+        assert m["family"] == "sd15" and m["bits"] is None and "text_encoder_2" not in m["dirs"] and m["unet_sdnq"]
+        (sd / "unet" / "quantization_config.json").write_text('{"quant_method": "sdnq", "weights_dtype": "uint4"}')
+        assert sdxl_mlx.load_msg({"family": "sd15", "local_dir": str(sd)}, str, 8) is None  # another compression: PyTorch
         hdr = json.dumps({"v_pred": {"dtype": "F32", "shape": [], "data_offsets": [0, 0]}}).encode()
         vp = tmp_path / "noob_vpred.safetensors"
         vp.write_bytes(len(hdr).to_bytes(8, "little") + hdr)
-        assert sdxl_mlx.load_msg({"file": str(vp)}, str, 8) is None   # v-prediction: PyTorch
-        assert sdxl_mlx.load_msg({"tdict": "x.tdict"}, str, 8) is None  # DiffusionBee files: PyTorch
+        assert sdxl_mlx.load_msg({"family": "sdxl", "file": str(vp)}, str, 8) is None   # v-prediction: PyTorch
+        assert sdxl_mlx.load_msg({"family": "sdxl", "tdict": "x.tdict"}, str, 8) is None  # DiffusionBee files: PyTorch
+        assert sdxl_mlx.load_msg({"family": "flux", "file": str(vp)}, str, 8) is None    # other model types
     finally:
         paths.QUANT_DIR = old
 
@@ -151,13 +164,13 @@ def test_engine_falls_back_and_frees_memory():
 def test_preload_readies_the_fast_engine_not_pytorch():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     pre = src[src.index("    def preload(self"):src.index("    def _sdxl_mlx_preload(")]
-    assert pre.index('spec.get("family") == "sdxl" and self._sdxl_mlx_preload(') < pre.index("self.load(model_id, force=force")
+    assert pre.index('spec.get("family") in ("sd15", "sdxl") and self._sdxl_mlx_preload(') < pre.index("self.load(model_id, force=force")
 
 
 def test_freeu_runs_on_the_fast_engine():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     gen = src[src.index('why = sdxl_mlx.why_not(args, {'):src.index('if why is None:', src.index('why = sdxl_mlx.why_not(args, {'))]
     assert "FreeU" not in gen                                   # no longer a reason for PyTorch
-    assert '**({"freeu": FREEU["sdxl"]} if args.get("freeu") else {})' in src
+    assert '**({"freeu": FREEU[spec["family"]]} if args.get("freeu") else {})' in src
     unet = (Path(__file__).resolve().parents[1] / "mlx_sd" / "unet.py").read_text()
     assert "if self.freeu and i < 2:" in unet and "np.fft.ifftshift(m)" in unet

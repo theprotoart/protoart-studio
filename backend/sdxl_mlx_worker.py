@@ -37,15 +37,27 @@ class Cancelled(Exception):
 
 
 class Tok:
-    """The few tokenizer calls prompt_weights needs, on the plain `tokenizers` library (tokenizer.json)."""
+    """The few tokenizer calls prompt_weights needs: the plain `tokenizers` library (tokenizer.json), or transformers'
+    CLIPTokenizer for folders with only vocab.json + merges.txt (SD 1.5's)."""
 
     class _Out:
         def __init__(self, ids):
             self.input_ids = ids
 
     def __init__(self, folder):
+        self.extra, self._pat = {}, None  # embeddings: name -> their new token ids
+        if not os.path.exists(os.path.join(folder, "tokenizer.json")):
+            from transformers import CLIPTokenizer
+            h = CLIPTokenizer.from_pretrained(folder)
+            self._enc = lambda t: list(h(t, add_special_tokens=False).input_ids)
+            self._tid = h.convert_tokens_to_ids
+            self.bos_token_id, self.eos_token_id = h.bos_token_id, h.eos_token_id
+            self.pad_token_id = h.pad_token_id if h.pad_token_id is not None else h.eos_token_id
+            return
         from tokenizers import Tokenizer
         self.t = Tokenizer.from_file(os.path.join(folder, "tokenizer.json"))
+        self._enc = lambda t: self.t.encode(t, add_special_tokens=False).ids
+        self._tid = self.t.token_to_id
         try:
             conf = json.load(open(os.path.join(folder, "tokenizer_config.json")))
         except OSError:
@@ -59,7 +71,6 @@ class Tok:
         self.bos_token_id = tok_id("bos_token", self.t.token_to_id("<|startoftext|>"))
         self.eos_token_id = tok_id("eos_token", self.t.token_to_id("<|endoftext|>"))
         self.pad_token_id = tok_id("pad_token", self.eos_token_id)
-        self.extra, self._pat = {}, None  # embeddings: name -> their new token ids
 
     def set_extra(self, extra):
         import re
@@ -68,18 +79,31 @@ class Tok:
 
     def __call__(self, text, add_special_tokens=False, truncation=False):
         if self._pat is None:
-            return self._Out(self.t.encode(text, add_special_tokens=False).ids)
+            return self._Out(self._enc(text))
         ids, at = [], 0
         for m in self._pat.finditer(text):  # an embedding's name becomes its own vectors
-            ids += self.t.encode(text[at:m.start()], add_special_tokens=False).ids + self.extra[m.group(0).lower()]
+            ids += self._enc(text[at:m.start()]) + self.extra[m.group(0).lower()]
             at = m.end()
-        return self._Out(ids + self.t.encode(text[at:], add_special_tokens=False).ids)
+        return self._Out(ids + self._enc(text[at:]))
 
     def convert_tokens_to_ids(self, tok):
-        return self.t.token_to_id(tok)
+        return self._tid(tok)
 
 
 TOKENS = "text_model.embeddings.token_embedding.weight"
+
+
+def _sdnq(raw):
+    """{name: array} from a file that may hold SDNQ 8-bit layers (int8 weight + its .scale) -> names with those as
+    ("sdnq", int8, scale) for ops.Weights to unpack."""
+    import mlx.core as mx
+    out = {}
+    for k, v in raw.items():
+        if k.endswith(".scale") and k[: -len(".scale")] + ".weight" in raw:
+            continue
+        s = raw.get(k[: -len(".weight")] + ".scale") if k.endswith(".weight") else None
+        out[k] = ("sdnq", v, s) if s is not None and v.dtype == mx.int8 else v
+    return out
 
 
 def _load_some(path, skip=()):
@@ -118,6 +142,7 @@ class Engine:
         self.emb_key = None
         self.writer = None  # the prompt writer's small model (mlx_text), kept once used
         self.enc_cache = {}
+        self.sd15 = False
 
     # ------------------------------------------------------------------ load
     def load(self, m):
@@ -134,13 +159,14 @@ class Engine:
         if m.get("cache_gb"):
             mx.set_cache_limit(int(float(m["cache_gb"]) * 2**30))
         rec, dirs = m["recipe"], m.get("dirs") or {}
+        self.sd15 = m.get("family") == "sd15"
         self.ucfg = _cfg(os.path.join(rec, "unet"))
         vcfg = _cfg(os.path.join(rec, "vae"))
         try:
             self.zeros_for_empty = bool(json.load(open(os.path.join(rec, "model_index.json"))).get(
-                "force_zeros_for_empty_prompt", True))
+                "force_zeros_for_empty_prompt", False))  # (SDXL's says true; SD 1.5 encodes an empty negative)
         except OSError:
-            self.zeros_for_empty = True
+            self.zeros_for_empty = not self.sd15
         started = time.time()
         # a single-file checkpoint: read only the parts used (not the picture model when its 8-bit copy is used,
         # which was ~5 GB more to read from the drive)
@@ -150,22 +176,30 @@ class Engine:
         parts = convert.split(_load_some(m["file"], skip)) if m.get("file") else {}
 
         send({"type": "status", "msg": "Loading the text readers…"})
-        te1 = mx.load(_one_file(dirs["text_encoder"])) if dirs.get("text_encoder") else parts["te1"]
-        te2 = mx.load(_one_file(dirs["text_encoder_2"])) if dirs.get("text_encoder_2") else convert.open_clip(parts["te2"])
+        te1 = _sdnq(mx.load(_one_file(dirs["text_encoder"]))) if dirs.get("text_encoder") else parts["te1"]
         self.te1 = CLIPText(dict(te1), _cfg(os.path.join(rec, "text_encoder")))
-        self.te2 = CLIPText(dict(te2), _cfg(os.path.join(rec, "text_encoder_2")), bits=m.get("te_bits"))
-        self.tok1, self.tok2 = Tok(os.path.join(rec, "tokenizer")), Tok(os.path.join(rec, "tokenizer_2"))
-        mx.eval(list(self.te1.w.values()), list(self.te2.w.values()))
-        del te1, te2
+        self.tok1 = Tok(os.path.join(rec, "tokenizer"))
+        if self.sd15:
+            self.te2 = self.tok2 = None
+        else:
+            te2 = _sdnq(mx.load(_one_file(dirs["text_encoder_2"]))) if dirs.get("text_encoder_2") \
+                else convert.open_clip(parts["te2"])
+            self.te2 = CLIPText(dict(te2), _cfg(os.path.join(rec, "text_encoder_2")), bits=m.get("te_bits"))
+            self.tok2 = Tok(os.path.join(rec, "tokenizer_2"))
+            del te2
+        mx.eval(list(self.te1.w.values()), list(self.te2.w.values()) if self.te2 else [])
+        del te1
         parts.pop("te1", None), parts.pop("te2", None)
-        self.vocab = {1: self.te1.w[TOKENS], 2: self.te2.w[TOKENS]}  # (embeddings add rows after these)
+        self.vocab = {1: self.te1.w[TOKENS]}  # (embeddings add rows after these)
+        if self.te2:
+            self.vocab[2] = self.te2.w[TOKENS]
 
         send({"type": "status", "msg": "Loading the image decoder…"})
         if m.get("vae_file"):
             v = mx.load(m["vae_file"])
             vw = convert.split(v)["vae"] or v
         else:
-            vw = mx.load(_one_file(dirs["vae"])) if dirs.get("vae") else parts["vae"]
+            vw = _sdnq(mx.load(_one_file(dirs["vae"]))) if dirs.get("vae") else parts["vae"]
         self.vae = VAE(convert.vae(dict(vw), vcfg), vcfg)
         mx.eval(list(self.vae.w.values()))
         del vw
@@ -173,14 +207,7 @@ class Engine:
 
         send({"type": "status", "msg": "Loading the picture model" + (" (8-bit)…" if m.get("bits") else "…")})
         if m.get("unet_sdnq"):
-            raw = mx.load(m["unet_sdnq"])
-            uw = {}
-            for k, v in raw.items():
-                if k.endswith(".scale"):
-                    continue
-                s = raw.get(k[: -len(".weight")] + ".scale") if k.endswith(".weight") else None
-                uw[k] = ("sdnq", v, s) if s is not None and v.dtype == mx.int8 else v
-            del raw  # (each layer's 8-bit original goes as soon as it's converted)
+            uw = _sdnq(mx.load(m["unet_sdnq"]))  # (each layer's 8-bit original goes as soon as it's converted)
         elif dirs.get("unet"):
             uw = dict(mx.load(_one_file(dirs["unet"])))
         else:
@@ -226,7 +253,7 @@ class Engine:
             return
         where = L.targets({"unet": [k[:-7] for k in self.unet.w if k.endswith(".weight")],
                            "te1": [k[:-7] for k in self.te1.w if k.endswith(".weight")],
-                           "te2": [k[:-7] for k in self.te2.w if k.endswith(".weight")]}, self.ucfg)
+                           "te2": [k[:-7] for k in self.te2.w if k.endswith(".weight")] if self.te2 else []}, self.ucfg)
         got = []
         for path, w in loras or []:
             send({"type": "status", "msg": f"Loading LoRA {os.path.basename(path).rsplit('.', 1)[0]}…"})
@@ -234,8 +261,9 @@ class Engine:
         allp = L.merge(got)
         self.unet.set_loras(allp.get("unet", {}))
         self.te1.set_loras(allp.get("te1", {}))
-        self.te2.set_loras(allp.get("te2", {}))
-        mx.eval([t for mod in (self.unet, self.te1, self.te2) for items in mod.lora.values() for d, u, _ in items
+        if self.te2:
+            self.te2.set_loras(allp.get("te2", {}))
+        mx.eval([t for mod in (self.unet, self.te1, self.te2) if mod for items in mod.lora.values() for d, u, _ in items
                  for t in (d, u)])
         self.lora_key, self.enc_cache = key, {}
 
@@ -247,20 +275,28 @@ class Engine:
         key = tuple((e["name"], e["file"]) for e in embs or [])
         if key == self.emb_key:
             return
-        rows = {1: [self.vocab[1]], 2: [self.vocab[2]]}
+        rows = {i: [v] for i, v in self.vocab.items()}
         extra, nxt = {}, self.vocab[1].shape[0]
         for e in embs or []:
             d = mx.load(e["file"])
-            l, g = d["clip_l"], d["clip_g"]
-            l, g = (l if l.ndim == 2 else l[None]), (g if g.ndim == 2 else g[None])
+            if self.sd15:  # SD 1.5: one 768-wide table (usually "emb_params")
+                l = d.get("emb_params")
+                if l is None:
+                    l = next(v for v in d.values() if v.ndim in (1, 2) and v.shape[-1] == 768)
+                g = None
+            else:
+                l, g = d["clip_l"], d["clip_g"]
+            l = l if l.ndim == 2 else l[None]
             extra[e["name"]] = list(range(nxt, nxt + l.shape[0]))
             nxt += l.shape[0]
             rows[1].append(l.astype(self.vocab[1].dtype))
-            rows[2].append(g.astype(self.vocab[2].dtype))
+            if g is not None:
+                rows[2].append((g if g.ndim == 2 else g[None]).astype(self.vocab[2].dtype))
         self.te1.w[TOKENS] = mx.concatenate(rows[1]) if len(rows[1]) > 1 else self.vocab[1]
-        self.te2.w[TOKENS] = mx.concatenate(rows[2]) if len(rows[2]) > 1 else self.vocab[2]
         self.tok1.set_extra(extra)
-        self.tok2.set_extra(extra)
+        if self.te2:
+            self.te2.w[TOKENS] = mx.concatenate(rows[2]) if len(rows[2]) > 1 else self.vocab[2]
+            self.tok2.set_extra(extra)
         self.emb_key, self.enc_cache = key, {}
 
     # ------------------------------------------------------------------ prompts
@@ -271,6 +307,8 @@ class Engine:
             ids = mx.array([c[0] for c in chunks])
             outs, pooled = te(ids, eos=self.tok1.eos_token_id)
             z = outs[-layer]
+            if self.sd15:  # SD 1.5 reads the last layer (or an earlier one with CLIP skip) after the final norm
+                z = te._ln(z, "text_model.final_layer_norm")
             w = mx.array([c[1] for c in chunks], dtype=mx.float32)[..., None]
             zf = z.astype(mx.float32)
             if any(x != 1.0 for c in chunks for x in c[1]):  # A1111: weight the words, keep the chunk's average
@@ -280,6 +318,8 @@ class Engine:
                 zf = zf * mx.where(new != 0, orig / new, 1.0)
             return zf.reshape(1, -1, z.shape[-1]), pooled
         a, _ = enc(self.te1, c1)
+        if self.sd15:
+            return a, None
         b, pooled = enc(self.te2, c2)
         return mx.concatenate([a, b], axis=-1), pooled[:1].astype(mx.float32)
 
@@ -289,20 +329,22 @@ class Engine:
         key = (prompt, negative, clip_skip, use_cfg)
         if key in self.enc_cache:
             return self.enc_cache[key]
-        layer = 2 + max(0, int(clip_skip or 2) - 2)
-        p1, p2 = pw.tokenize_chunks(None, self.tok1, prompt), pw.tokenize_chunks(None, self.tok2, prompt)
-        n1, n2 = pw.tokenize_chunks(None, self.tok1, negative), pw.tokenize_chunks(None, self.tok2, negative)
+        # A1111 numbering: SDXL always reads the second-to-last layer (its "2"); SD 1.5's 1 is the last layer
+        layer = max(1, int(clip_skip or 1)) if self.sd15 else 2 + max(0, int(clip_skip or 2) - 2)
+        tok2 = self.tok2 or self.tok1  # (SD 1.5: one tokenizer; the second set of chunks isn't used)
+        p1, p2 = pw.tokenize_chunks(None, self.tok1, prompt), pw.tokenize_chunks(None, tok2, prompt)
+        n1, n2 = pw.tokenize_chunks(None, self.tok1, negative), pw.tokenize_chunks(None, tok2, negative)
         n = max(len(p1), len(p2), len(n1), len(n2)) if use_cfg else max(len(p1), len(p2))
-        e1, e2 = pw.tokenize_chunks(None, self.tok1, "")[0], pw.tokenize_chunks(None, self.tok2, "")[0]
+        e1, e2 = pw.tokenize_chunks(None, self.tok1, "")[0], pw.tokenize_chunks(None, tok2, "")[0]
         pe, pp = self._run(pw._pad_to(p1, n, e1), pw._pad_to(p2, n, e2), layer)
         out = {"pe": pe, "pp": pp}
         if use_cfg:
             if not (negative or "").strip() and self.zeros_for_empty:
-                ne, npool = mx.zeros_like(pe), mx.zeros_like(pp)
+                ne, npool = mx.zeros_like(pe), (mx.zeros_like(pp) if pp is not None else None)
             else:
                 ne, npool = self._run(pw._pad_to(n1, n, e1), pw._pad_to(n2, n, e2), layer)
             out.update(ne=ne, np=npool)
-        mx.eval(list(out.values()))
+        mx.eval([v for v in out.values() if v is not None])
         self.enc_cache = {key: out}
         return out
 
@@ -318,15 +360,14 @@ class Engine:
         cfg = float(a.get("cfg") or 0)
         use_cfg = cfg > 1
         enc = self.encode(a.get("prompt") or "", a.get("negative_prompt") or "", a.get("clip_skip"), use_cfg)
-        if use_cfg:
-            ctx = mx.concatenate([enc["ne"], enc["pe"]])
-            pooled = mx.concatenate([enc["np"], enc["pp"]])
-        else:
-            ctx, pooled = enc["pe"], enc["pp"]
+        ctx = mx.concatenate([enc["ne"], enc["pe"]]) if use_cfg else enc["pe"]
         self.unet.prepare(ctx)
         self.unet.freeu = a.get("freeu") or None
-        tids = mx.array([[h, w, 0, 0, h, w]] * ctx.shape[0], dtype=mx.float32)
-        added = (pooled.astype(mx.float16), tids)
+        added = None
+        if not self.sd15:  # SDXL: the pooled prompt and the size it's made at
+            pooled = mx.concatenate([enc["np"], enc["pp"]]) if use_cfg else enc["pp"]
+            tids = mx.array([[h, w, 0, 0, h, w]] * ctx.shape[0], dtype=mx.float32)
+            added = (pooled.astype(mx.float16), tids)
         method, karras = sampling.SUPPORTED[a.get("sampler") or "dpmpp_2m_karras"]
         steps = max(1, int(a["steps"]))
         sigmas, ts = sampling.schedule(steps, karras)

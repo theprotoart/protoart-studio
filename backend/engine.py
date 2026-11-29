@@ -557,6 +557,21 @@ def _shareable(value, key=""):
     return value
 
 
+def _hires_plan(width, height, opts, steps, family):
+    """Hi-res fix's bigger size, strength and steps: {"size": [w, h], "strength", "steps", "scale"} or {"skipped": why}."""
+    scale = max(1.1, min(2.5, float(opts.get("scale", 1.5))))
+    cap = _hires_cap(family)
+    w, h = width * scale, height * scale
+    if max(w, h) > cap:
+        f = cap / max(w, h)
+        w, h = w * f, h * f
+    w, h = int(w) // 8 * 8, int(h) // 8 * 8
+    if w <= width:
+        return {"skipped": f"already at the largest size for this Mac ({cap}px)"}
+    return {"scale": round(scale, 2), "strength": max(0.1, min(0.9, float(opts.get("strength", 0.45)))),
+            "steps": max(4, int(opts.get("steps") or max(8, steps // 2))), "size": [w, h]}
+
+
 def _hires_cap(family):
     """Largest side Hi-res fix goes to on this Mac."""
     ram = total_ram_gb() or 8
@@ -2570,7 +2585,7 @@ class Engine:
                     raise Cancelled()
                 except mlx_engine.EngineError as e:
                     return {"skipped": str(e)}
-            elif spec.get("family") == "sdxl" and self._sdxl_mlx_preload(args, model_id, spec):
+            elif spec.get("family") in ("sd15", "sdxl") and self._sdxl_mlx_preload(args, model_id, spec):
                 pass  # ⚡ SDXL / Pony: the fast engine is what Create will use
             else:
                 if self.is_lean(spec):
@@ -3168,12 +3183,12 @@ class Engine:
                     del self.embed_cache[k]
         return [self.embed_cache[(repo, x)] for x in texts]
 
-    def _sdxl_embeddings(self, texts):
+    def _sdxl_embeddings(self, texts, family="sdxl"):
         """Your SDXL embeddings that the prompts name -> ([{"name", "file"}], True if the MLX engine can read them all:
         .safetensors files; .pt ones and DiffusionBee's use PyTorch)."""
         try:
             import embeddings as emb_scan
-            rows = emb_scan.for_family("sdxl")
+            rows = emb_scan.for_family(family)
         except Exception:  # noqa: BLE001
             return [], True
         used = [r for r in rows if any(re.search(r"(?<![\w-])" + re.escape(r["name"]) + r"(?![\w-])", t or "", re.IGNORECASE)
@@ -3183,12 +3198,12 @@ class Engine:
 
     def _sdxl_vae_file(self, args, spec):
         """(name of the VAE to use or None, its file or None; False when the MLX engine can't read it)."""
-        vae_used, _why = self._pick_vae(args.get("vae"), spec, "sdxl")
+        vae_used, _why = self._pick_vae(args.get("vae"), spec, spec["family"])
         if not vae_used:
             return None, None
         import vaes
         v = vaes.find(vae_used)
-        if v is None or v["family"] != "sdxl" or not str(v["file"]).endswith(".safetensors"):
+        if v is None or v["family"] != spec["family"] or not str(v["file"]).endswith(".safetensors"):
             return vae_used, False
         return vae_used, str(v["file"])
 
@@ -3209,12 +3224,12 @@ class Engine:
         started = time.time()
         self.sdxl_mlx.request({"cmd": "load", **msg}, on_event=lambda ev: ev.get("type") == "status" and self.emit(ev))
         self.loaded_key = None  # (no PyTorch model loaded now)
-        self.family = "sdxl"
+        self.family = spec["family"]
         print(f"[timing] fast engine loaded {model_id} in {time.time() - started:.1f}s", flush=True)
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
-                           cfg, seeds, init_image, strength, clip_skip, keep=None, embs=()):
-        """SDXL / Pony / Illustrious on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
+                           cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None):
+        """SDXL / Pony / Illustrious and SD 1.5 on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
         import sdxl_mlx
@@ -3229,8 +3244,9 @@ class Engine:
             info = available.get(r.get("name"))
             if info is None:
                 raise UserError(f"LoRA not found: {r.get('name')} (looked in {paths.LORAS_DIR})")
-            if info["family"] not in ("sdxl", "unknown"):
-                raise UserError(f"LoRA '{r['name']}' is for {info['family'].upper()}, but the model is SDXL.")
+            if info["family"] not in (spec["family"], "unknown"):
+                raise UserError(f"LoRA '{r['name']}' is for {info['family'].upper()}, but the model is "
+                                f"{FAMILY_NAMES.get(spec['family'], spec['family'])}.")
             if not str(info["file"]).endswith(".safetensors"):
                 return None
             loras.append([str(info["file"]), float(r.get("weight", 1.0))])
@@ -3272,7 +3288,7 @@ class Engine:
                 req = {"cmd": "generate", "prompt": prompts[i], "negative_prompt": negatives[i], "width": width,
                        "height": height, "steps": steps, "cfg": cfg, "seed": seeds[i], "sampler": sampler_id,
                        "clip_skip": clip_skip, "loras": loras, "cfg_rescale": float(args.get("cfg_rescale") or 0),
-                       "embeddings": list(embs), **({"freeu": FREEU["sdxl"]} if args.get("freeu") else {}),
+                       "embeddings": list(embs), **({"freeu": FREEU[spec["family"]]} if args.get("freeu") else {}),
                        "preview": self.previews, "out": str(out)}
                 if init_path:
                     req.update(init_image=str(init_path), strength=strength)
@@ -3287,6 +3303,19 @@ class Engine:
                     raise
                 image = Image.open(out).convert("RGB")
                 image.load()
+                hires_info = None
+                if hires and not init_path:  # 🔍 Hi-res fix: the picture made bigger, then redrawn at that size
+                    plan = _hires_plan(image.width, image.height, hires, steps, spec["family"])
+                    hires_info = plan
+                    if "skipped" not in plan:
+                        hw, hh = plan["size"]
+                        self.emit({"type": "status", "msg": f"Hi-res fix: redrawing at {hw}×{hh} (fast engine)…"})
+                        image.resize((hw, hh), Image.LANCZOS).save(out)
+                        self.sdxl_mlx.request(dict(req, width=hw, height=hh, init_image=str(out), strength=plan["strength"],
+                                                   steps=int(math.ceil(plan["steps"] / plan["strength"]))),
+                                              on_event=on_event, skip_event=self.skip_event)
+                        image = Image.open(out).convert("RGB")
+                        image.load()
                 try:
                     out.unlink()
                 except OSError:
@@ -3319,6 +3348,8 @@ class Engine:
                     settings["cfg_rescale"] = float(args["cfg_rescale"])
                 if args.get("freeu"):
                     settings["freeu"] = True
+                if hires_info:
+                    settings["hires"] = hires_info
                 if face_info:
                     settings["face_restore"] = face_info
                 if args.get("grid_cell"):
@@ -3573,21 +3604,21 @@ class Engine:
             return self._generate_anima(args, model_id, spec, prompts, negatives, originals, width, height, steps, cfg,
                                         seeds, init_image, strength, force=force)
 
-        if family == "sdxl" and is_sd and not args.get("_raw"):
-            # ⚡ SDXL / Pony on the Apple GPU (MLX), like DiffusionBee: Create and Change it. Whatever it can't do yet,
+        if family in ("sd15", "sdxl") and is_sd and not args.get("_raw"):
+            # ⚡ SDXL / Pony and SD 1.5 on the Apple GPU (MLX), like DiffusionBee: Create and Change it. Whatever it can't do yet,
             # or any picture where it fails, is made with PyTorch below.
             import sdxl_mlx
-            embs, embs_ok = self._sdxl_embeddings(prompts + negatives)
+            embs, embs_ok = self._sdxl_embeddings(prompts + negatives, family)
             why = sdxl_mlx.why_not(args, {
                 "ControlNet": control, "an image prompt": ip, "Keep the face": fid or iid,
-                "inpaint/expand": mask is not None, "Hi-res fix": hires, "the face detailer": det, "Small change": var_on,
+                "inpaint/expand": mask is not None, "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
                 "Seamless": args.get("seamless"), "Fast mode": args.get("fast"),
                 "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
                 "a .pt embedding": not embs_ok})
             if why is None:
                 res = self._generate_sdxl_mlx(args, model_id, spec, prompts, negatives, originals, prompt_t, width, height,
-                                              steps, cfg, seeds, init_image, strength, clip_skip, keep, embs)
+                                              steps, cfg, seeds, init_image, strength, clip_skip, keep, embs, hires)
                 if res is not None:
                     return res
             else:
@@ -4233,17 +4264,10 @@ class Engine:
     def _hires_fix(self, image, opts, text_kw, ip_image, img_seed, scheduler, steps, cfg, on_step):
         """Make it bigger, then redraw it at the bigger size (image to image) so the detail is real."""
         from PIL import Image
-        scale = max(1.1, min(2.5, float(opts.get("scale", 1.5))))
-        cap = _hires_cap(self.family)
-        w, h = image.width * scale, image.height * scale
-        if max(w, h) > cap:
-            f = cap / max(w, h)
-            w, h = w * f, h * f
-        w, h = int(w) // 8 * 8, int(h) // 8 * 8
-        if w <= image.width:
-            return image, {"skipped": f"already at the largest size for this Mac ({cap}px)"}
-        strength = max(0.1, min(0.9, float(opts.get("strength", 0.45))))
-        hsteps = max(4, int(opts.get("steps") or max(8, steps // 2)))
+        plan = _hires_plan(image.width, image.height, opts, steps, self.family)
+        if "skipped" in plan:
+            return image, plan
+        w, h, strength, hsteps, scale = plan["size"][0], plan["size"][1], plan["strength"], plan["steps"], plan["scale"]
         self.emit({"type": "status", "msg": f"Hi-res fix: redrawing at {w}×{h}…"})
         up = image.resize((w, h), Image.LANCZOS)
         pipe = self._i2i_pipe()

@@ -26,6 +26,8 @@ def targets(parts, unet_cfg):
         for m in parts.get(part, ()):
             out[kohya + m.replace(".", "_")] = (part, m)
             out[peft + m] = (part, m)
+            if part == "te1":  # SD 1.5's kohya LoRAs have one text reader: lora_te_
+                out["lora_te_" + m.replace(".", "_")] = (part, m)
     return out
 
 
