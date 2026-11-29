@@ -4553,6 +4553,9 @@
           <div class="hint" v-if="outpaintSize">New size: {{ outpaintSize }}.<template v-if="form.outpaint_engine === 'model'"> Describe the whole scene in the prompt (what should appear around it).</template></div>
         </template>
         <label v-if="form.i2i_mode !== 'edit' && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>
+        <div v-if="form.use_init_size && form.i2i_mode !== 'edit'" class="seg" title="Smaller is quicker: ½ is about 4× faster">
+          <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" :key="s[0]" :class="{on: (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]">{{ s[1] }}</button>
+        </div>
       </div>
 
       <div v-if="form.i2i_mode === 'edit'" class="card edit-model-card i2ifold" :class="{shut: i2iShut('editinfo')}">

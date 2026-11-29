@@ -156,5 +156,5 @@ def test_8gb_style_jobs_lighter():
     app = (root / "app" / "renderer" / "app.js").read_text()
     assert 'net.set_attention_slice("auto" if slice_attn else None)' in eng  # the ControlNet sliced too
     assert "step_seen = threading.Event()" in eng and "first_step = threading.Event()" not in eng
-    assert 'cap = min(cap, max(384, int(args["max_side"])))' in eng
+    assert "cap = min(cap, max(384, int(max_side)))" in eng
     assert "{ max_side: 640 }" in app and "{ max_side: 832 }" in app

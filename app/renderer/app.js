@@ -1073,7 +1073,7 @@ const H3_SUBJECTS = {
   nature: ["a pelican looking into a mirror", "a pair of cranes among pine trees", "a koi fish under lotus leaves", "a white tiger beside a waterfall", "a magpie on a plum blossom branch"],
 };
 const EDIT_QUICK = [];  // (they're 🛠 tiles now: Change outfit, Into a scene, Put them together, Remove people…)
-const I2I_FORM_KEYS = [...I2I_PICTURE_KEYS, "strength", "use_init_size", "size_link", "size_ratio", "i2i_use_init", "control",
+const I2I_FORM_KEYS = [...I2I_PICTURE_KEYS, "strength", "use_init_size", "size_scale", "size_link", "size_ratio", "i2i_use_init", "control",
   "heal_method", "keep_faces", "cam", "combine", "i2i_mode", "inpaint", "outpaint", "outpaint_engine", "swap", "i2i_loras"];
 const I2I_KINDS = ["img2img", "healed", "word_edit", "combined", "camera_angle", "inpaint", "outpaint", "controlnet", "faceswap", "relit"];  // pictures made in Image to image
 // Tools → Tiled upscale presets (size, how much new detail, steps)
@@ -1919,6 +1919,7 @@ const protoartApp = createApp({
               "<b>🎨 Style transfer copies 3D looks</b>: with a style picture and nothing typed in <i>Or describe the style</i>, the picture reader first describes the style picture’s look (its medium, material, light and finish, never what it shows) and puts the words in that box, where you can change them. A claymation or 3D-render style now comes out as sculpted 3D, not a flat cartoon. Its boxes also open right under the Style transfer button.",
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
+              "<b>Smaller, quicker Image to image</b>: with <i>Use the picture's size</i> ticked, pick <b>Full · ¾ · ½</b>: the picture keeps its shape at a smaller size (½ is about 4× quicker).",
             ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",

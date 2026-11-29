@@ -590,6 +590,15 @@ def _max_side(family):
     return 1024 if ram < 24 else 1536
 
 
+def init_size(w, h, family, max_side=None, scale=1.0):
+    """The picture's own size for image to image: capped for this Mac (and by max_side), then Full · ¾ · ½ (scale)."""
+    cap = _max_side(family)
+    if max_side:  # a job that asks for a smaller size (👤 Keep the face / InstantStyle on 8 GB Macs)
+        cap = min(cap, max(384, int(max_side)))
+    k = min(1.0, cap / max(w, h)) * max(0.25, min(1.0, scale))
+    return int(w * k), int(h * k)
+
+
 def _slice_self_attention(unet, slice_size=2):
     """Attention slicing for the self-attention layers only (the image prompt adapter's cross-attention layers stay
     as they are). Same pictures, much less memory for the big attention tables."""
@@ -3184,11 +3193,8 @@ class Engine:
                 raise UserError("Paint over the part you want to change first.")
             mask = detailer.soften(mask, float(args.get("mask_blur", 4)))
         if init_image is not None and (args.get("use_init_size") or outpaint):
-            cap = _max_side(family)
-            if args.get("max_side"):  # a job that asks for a smaller size (👤 Keep the face / InstantStyle on 8 GB Macs)
-                cap = min(cap, max(384, int(args["max_side"])))
-            scale = min(1.0, cap / max(init_image.size))
-            width, height = int(init_image.width * scale), int(init_image.height * scale)
+            width, height = init_size(init_image.width, init_image.height, family, args.get("max_side"),
+                                      float(args.get("size_scale") or 1))
 
         # ControlNet (Image to image tab): follow a control map made from an image
         control = args.get("control") if isinstance(args.get("control"), dict) and (args.get("control") or {}).get("type") else None
