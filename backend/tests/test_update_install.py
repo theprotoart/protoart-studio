@@ -56,3 +56,10 @@ def test_choice_lines_in_prompt_box():
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert "function tfStartPrompt(r, words = {})" in app and "    tfChoose(sl, v) {" in app
     assert 'if (line && !text.includes(line)) adds.push(line)' in app and '@click="tfChoose(sl, o[0])"' in html
+
+
+def test_fast_models_and_controlnet():
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    body = app[app.index("    async generateI2I() {"):][:16000]
+    assert "let skipCN = false" in body and "pose_image: f.init_image" in body and "if (!f.control.type || skipCN)" in body
+    assert "changes your picture with Change it only: tick “Start from this picture” and take the ControlNet off" not in body

@@ -1873,6 +1873,7 @@ const protoartApp = createApp({
               "🍬 Sweet treat's <b>Made of</b> buttons are picture tiles: each treat shows its own example (all six treats).",
               "🎭 If you edited a look's prompt and its line for the picked button is gone, clicking another button puts the look's own wording back with the new pick (↩ undo brings your edited prompt back), so the prompt always matches the buttons.",
               "🎭 A look's buttons (🍬 Made of, 💥 How much and Which way, 🎨 How much style and Keep) now write their line into the prompt box, and clicking another one swaps it, so the prompt you see is what's sent.",
+              "Image to image → Change it with ⚡ Z-Image, ERNIE, FLUX.1, Qwen-Image or Krea 2 no longer stops when a ControlNet is picked: it changes your picture without the ControlNet (a note says so; ControlNets need SD 1.5 or SDXL). With a 🦴 Pose ControlNet and “Start from this picture” off, FLUX.2 Klein and ERNIE follow the pose their own way.",
               "<b>🎛 ControlNet</b> and <b>🦴 Follow a pose</b> are easier to find in Create: right under 🖼 Instant look, also in the Basic view, each with an ON / OFF switch (as Instant look, Regions and Denoise have now). With a model they don't work with, one line says which models do.",
               "Create: a picture it uses that's gone (🎚 Denoise's start picture, 🦴 Pose, 🖼 Instant look: e.g. a word picture from a day ago, cleared from the app's working folder) is taken off with a note, and the picture is made, instead of stopping with “Couldn't open the start image”. 🎚 Denoise has an ON / OFF switch in its title too.",
               "<b>🔁 Face swap</b>: no tick box each time any more; you agree once, in a short box before the first swap (and its download).",
@@ -11652,12 +11653,31 @@ const protoartApp = createApp({
         f.i2i_use_init = true;  // ⚡ fast-engine models always start from the picture
       if (f.i2i_mode === "change" && !f.i2i_use_init && !f.control.type) return (this.error = "Press “Start from this picture”, pick a ControlNet, or both.");
       const fastChange = f.i2i_mode === "change" && this.currentModel?.engine === "mlx" && FAST_I2I.includes(this.family);
-      if (fastChange && (f.control.type || !f.i2i_use_init))
-        return (this.error = `${this.currentModel.label} changes your picture with Change it only: tick “Start from this picture” and take the ControlNet off, or pick an SD 1.5 / SDXL model.`);
+      let skipCN = false;  // ⚡ the fast-engine models (Z-Image, ERNIE, FLUX.2 Klein…) can't use a ControlNet
+      if ((fastChange || this.poseFast) && f.i2i_mode === "change" && f.control.type) {
+        const label = this.currentModel.label.split(" · ")[0];
+        if (!fastChange && !/openpose/.test(f.control.type))  // FLUX.2 Klein: poses only; the rest is ✨ Edit with words
+          return (this.error = `${label} follows a 🦴 pose here; for outlines, depth or a drawing use ✨ Edit with words (“keep the outlines of the picture, make it…”) or pick an SD 1.5 / SDXL model for the ControlNet.`);
+        if (/openpose/.test(f.control.type) && this.poseFast && !f.i2i_use_init) {  // 🦴 a pose: Klein follows it without ControlNet
+          if (!(await this.slowCheck("i2i"))) return;
+          this.error = "";
+          this.status = `🦴 ${label} follows the pose of your picture (its own pose method, not a ControlNet)`;
+          const pa = this.createArgs({ pose_image: f.init_image, init_image: "", control: undefined, control_image: undefined, denoise: undefined });
+          if (this.family === "ernie") pa.pose_ernie_change = (f.cc && f.cc.ernie_change) ?? 0.55;
+          const res = await this.runJob("generate", pa);
+          if (res) this.models = await call("list_models");
+          return;
+        }
+        skipCN = true;  // anything else: Change it from the picture, without the ControlNet (said in the status)
+        f.i2i_use_init = true;
+        this.status = `⚡ ${label} can't use a ControlNet (that needs an SD 1.5 or SDXL model): it changes your picture without it.`;
+      }
+      if (fastChange && !f.i2i_use_init)
+        return (this.error = `${this.currentModel.label} changes your picture with Change it only: tick “Start from this picture”, or pick an SD 1.5 / SDXL model to use a ControlNet.`);
       if (fastChange && /^\s*(replace|make|turn|change|add|remove|give|put|swap)\b/i.test(f.prompt || ""))
         this.status = `Tip: ${this.currentModel.label} draws what the prompt describes, it doesn't follow instructions: write the result (“Santa Claus in a red suit lifting a barbell in a gym”), use a change strength of 0.65 or more for big changes, or use ✨ Edit with words for instructions.`;
       if (!fastChange && !["sd15", "sdxl"].includes(this.family)) return (this.error = "Image to image works with SD 1.5 and SDXL models (and ⚡ Z-Image, ERNIE… for Change it): pick one at the top.");
-      const cnFam = f.i2i_mode === "change" && f.control.type ? (this.controlTypeInfo?.family || "sd15") : null;
+      const cnFam = f.i2i_mode === "change" && f.control.type && !skipCN ? (this.controlTypeInfo?.family || "sd15") : null;
       if (cnFam && cnFam !== this.family) return (this.error = `This ControlNet is made for ${cnFam === "sdxl" ? "SDXL (Pony, Illustrious, NoobAI)" : "SD 1.5"} models: pick one in the model list at the top, or another ControlNet.`);
       if (!(await this.slowCheck("i2i"))) return;
       this.error = "";
@@ -11680,7 +11700,7 @@ const protoartApp = createApp({
         delete args.outpaint;
         args.control_image = f.init_image;
         if (!f.i2i_use_init) args.init_image = "";
-        if (!f.control.type) delete args.control;
+        if (!f.control.type || skipCN) { delete args.control; if (skipCN) delete args.control_image; }
       }
       delete args.inpaint;
       const im = this.inpaintModel;
