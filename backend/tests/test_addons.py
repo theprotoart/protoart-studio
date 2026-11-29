@@ -89,7 +89,26 @@ def test_install_run_remove_from_a_folder(tmp_path):
 def test_backend_wiring():
     src = (Path(__file__).resolve().parents[1] / "bee_backend.py").read_text()
     for s in ('"addon_install", "addon_run"', 'cmd == "addon_list"', 'cmd == "addon_remove"', 'kind == "addon_run"',
-              "addons.inspect(r[\"owner\"], r[\"repo\"], link_import.curl_json)"):
+              "addons.inspect(r[\"owner\"], r[\"repo\"], link_import.curl_json, host="):
         assert s in src, s
     ui = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
     assert '"addon_install", "addon_run"' in ui and "addonRun(a)" in ui
+
+
+def test_codeberg_inspect_and_archive():
+    import base64
+    import addons
+    m = (EXAMPLE / "protoart-addon.json").read_bytes()
+    api = "https://codeberg.org/api/v1/repos/o/px"
+    data = {api: {"default_branch": "main", "size": 2048, "stars_count": 3, "updated_at": "2026-11-01"},
+            api + "/branches/main": {"commit": {"id": "b" * 40}},
+            api + "/contents/protoart-addon.json?ref=" + "b" * 40: {"content": base64.b64encode(m).decode()}}
+    r = addons.inspect("o", "px", data.__getitem__, host="codeberg.org")
+    assert r["sha"] == "b" * 40 and r["host"] == "codeberg.org" and r["url"] == "https://codeberg.org/o/px"
+    assert r["stars"] == 3 and r["manifest"]["id"] == "pixel-art"
+    assert addons.archive_url("codeberg.org", "o", "px", "b" * 40) == "https://codeberg.org/o/px/archive/" + "b" * 40 + ".tar.gz"
+    try:
+        addons.inspect("o", "px", data.__getitem__, host="evil.example")
+        raise AssertionError("other hosts accepted")
+    except ValueError:
+        pass

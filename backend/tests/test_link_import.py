@@ -84,3 +84,18 @@ def test_check_a_link(tmp_path):
         ["https://github.com/o/flows/blob/main/workflows/a.json"]
     assert L.check("https://github.com/o/addon", str(tmp_path), have, dict, get_json=g)["kind"] == "addon"
     assert L.check("https://civitai.com/models/1", str(tmp_path), have, dict)["kind"] == "civitai"
+
+
+def test_codeberg_links():
+    import link_import as L
+    assert L.kind_of("https://codeberg.org/someone/flows") == "github_repo"
+    assert L.direct_url("https://codeberg.org/o/r/src/branch/main/w/flow.json") == "https://codeberg.org/o/r/raw/branch/main/w/flow.json"
+    api = "https://codeberg.org/api/v1/repos/o"
+    listing = {api + "/addon/contents": [{"name": "protoart-addon.json", "type": "file"}],
+               api + "/flows/contents": [{"name": "workflows", "type": "dir"}],
+               api + "/flows/contents/workflows": [{"name": "a.json", "type": "file",
+                                                     "html_url": "https://codeberg.org/o/flows/src/branch/main/workflows/a.json"}]}
+    r = L.check("https://codeberg.org/o/addon", "/tmp", lambda d, n: False, dict, get_json=listing.__getitem__)
+    assert r == {"kind": "addon", "host": "codeberg.org", "owner": "o", "repo": "addon"}
+    assert L.check("https://codeberg.org/o/flows", "/tmp", lambda d, n: False, dict, get_json=listing.__getitem__)["workflows"] == \
+        ["https://codeberg.org/o/flows/src/branch/main/workflows/a.json"]

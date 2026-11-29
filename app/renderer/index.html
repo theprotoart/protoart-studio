@@ -1429,12 +1429,12 @@
     <div class="model-panels">
       <!-- 📥 one box for any link: a ComfyUI workflow, a Civitai / Hugging Face model page, a GitHub repository -->
       <section class="mpanel" id="mp-link" :class="{open: mpanels.link}">
-        <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a 🧩 add-on on GitHub</span></h3>
+        <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a 🧩 add-on on GitHub or Codeberg</span></h3>
         <div v-if="mpanels.link" class="mpanel-body">
           <p class="hint">Paste a link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside) is read,
             never run: its model, LoRAs, prompt and settings go into Create, and anything missing can be installed here.</p>
           <div class="row">
-            <input v-model="link.url" placeholder="https://… (GitHub, Hugging Face, Civitai, or a link to a workflow .json / picture)"
+            <input v-model="link.url" placeholder="https://… (GitHub, Codeberg, Hugging Face, Civitai, or a link to a workflow .json / picture)"
                    @keydown.enter="linkCheck()" style="flex:1">
             <button @click="linkCheck()" :disabled="link.busy || !link.url.trim()">{{ link.busy ? 'Checking…' : 'Check' }}</button>
             <button v-if="link.url || link.res || link.error" class="ghost" @click="linkClear" :disabled="link.busy">Clear</button>

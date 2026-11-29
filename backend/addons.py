@@ -1,4 +1,4 @@
-"""🧩 Protoart add-ons: small tools other people write, installed from a GitHub link (Models → 📥 Add from link) and
+"""🧩 Protoart add-ons: small tools other people write, installed from a GitHub or Codeberg link (Models → 📥 Add from link) and
 shown as cards in Tools. Format: docs/ADDONS.md. An add-on is a folder with protoart-addon.json:
 
   {"id": "pixel-art", "name": "Pixel art", "version": "1.0.0", "author": "…", "description": "…", "licence": "MIT",
@@ -61,18 +61,40 @@ def check_manifest(m):
 
 
 # ------------------------------------------------------------------ from GitHub
-def inspect(owner, repo, get_json):
-    """The add-on at the repo's newest commit: its manifest and what installing it means (nothing downloaded yet)."""
-    info = get_json(f"https://api.github.com/repos/{owner}/{repo}")
+FORGES = ("github.com", "codeberg.org")
+
+
+def _api(host, owner, repo):
+    return (f"https://api.github.com/repos/{owner}/{repo}" if host == "github.com"
+            else f"https://codeberg.org/api/v1/repos/{owner}/{repo}")
+
+
+def archive_url(host, owner, repo, sha):
+    if host == "github.com":
+        return f"https://codeload.github.com/{owner}/{repo}/tar.gz/{sha}"
+    return f"https://codeberg.org/{owner}/{repo}/archive/{sha}.tar.gz"
+
+
+def inspect(owner, repo, get_json, host="github.com"):
+    """The add-on at the repo's newest commit: its manifest and what installing it means (nothing downloaded yet).
+    GitHub, or Codeberg (Forgejo: the same contents API; the newest commit comes from the branch)."""
+    if host not in FORGES:
+        raise ValueError("add-ons install from GitHub or Codeberg")
+    api = _api(host, owner, repo)
+    info = get_json(api)
     branch = info.get("default_branch") or "main"
-    sha = get_json(f"https://api.github.com/repos/{owner}/{repo}/commits/{branch}")["sha"]
-    meta = get_json(f"https://api.github.com/repos/{owner}/{repo}/contents/{MANIFEST}?ref={sha}")
+    if host == "github.com":
+        sha = get_json(f"{api}/commits/{branch}")["sha"]
+    else:
+        sha = get_json(f"{api}/branches/{branch}")["commit"]["id"]
+    meta = get_json(f"{api}/contents/{MANIFEST}?ref={sha}")
     import base64
     m = check_manifest(json.loads(base64.b64decode(meta.get("content") or "").decode("utf-8")))
     have = installed().get(m["id"])
-    return {"kind": "addon", "owner": owner, "repo": repo, "sha": sha, "manifest": m,
-            "size_mb": round(float(info.get("size") or 0) / 1024, 1), "stars": info.get("stargazers_count"),
-            "updated": info.get("pushed_at"), "url": f"https://github.com/{owner}/{repo}",
+    return {"kind": "addon", "host": host, "owner": owner, "repo": repo, "sha": sha, "manifest": m,
+            "size_mb": round(float(info.get("size") or 0) / 1024, 1),
+            "stars": info.get("stargazers_count", info.get("stars_count")),
+            "updated": info.get("pushed_at") or info.get("updated_at"), "url": f"https://{host}/{owner}/{repo}",
             **({"installed": have.get("sha"), "update": have.get("sha") != sha} if have else {})}
 
 
@@ -81,7 +103,7 @@ def _safe_extract(tar_path, dest):
     dest = Path(dest).resolve()
     with tarfile.open(tar_path, "r:gz") as t:
         for m in t.getmembers():
-            parts = Path(m.name).parts[1:]  # (GitHub puts everything in "<repo>-<sha>/")
+            parts = Path(m.name).parts[1:]  # (GitHub puts everything in "<repo>-<sha>/", Codeberg in "<repo>/")
             if not parts:
                 continue
             target = (dest / Path(*parts)).resolve()
@@ -96,9 +118,11 @@ def _safe_extract(tar_path, dest):
             # links, devices and the rest are left out
 
 
-def install(owner, repo, sha, emit=lambda m: None, curl="curl", folder=None, base_python=None):
+def install(owner, repo, sha, emit=lambda m: None, curl="curl", folder=None, base_python=None, host="github.com"):
     """Download that exact commit (or copy a local folder: for add-on authors), make its own Python, install its
     packages. -> the installed record."""
+    if host not in FORGES:
+        raise ValueError("add-ons install from GitHub or Codeberg")
     root().mkdir(parents=True, exist_ok=True)
     work = root() / f".installing-{int(time.time())}"
     shutil.rmtree(work, ignore_errors=True)
@@ -112,7 +136,7 @@ def install(owner, repo, sha, emit=lambda m: None, curl="curl", folder=None, bas
             tar = work / "src.tar.gz"
             r = subprocess.run([curl, "-sS", "-L", "--fail", "--proto", "=https", "--proto-redir", "=https",
                                 "--max-filesize", str(MAX_MB * 2**20), "--max-time", "600", "-A", "ProtoartStudio",
-                                "-o", str(tar), f"https://codeload.github.com/{owner}/{repo}/tar.gz/{sha}"],
+                                "-o", str(tar), archive_url(host, owner, repo, sha)],
                                capture_output=True, text=True)
             if r.returncode != 0:
                 raise ConnectionError(f"Couldn't download the add-on ({(r.stderr or '').strip()[:160]}).")
@@ -128,8 +152,8 @@ def install(owner, repo, sha, emit=lambda m: None, curl="curl", folder=None, bas
             emit({"type": "status", "msg": f"Installing what {m['name']} needs: {', '.join(m['requirements'][:6])}…"})
             _run([str(work / "venv" / "bin" / "python"), "-m", "pip", "install", "--disable-pip-version-check",
                   "--only-binary", ":all:", *m["requirements"]], "installing its packages")
-        record = {"id": m["id"], "manifest": m, "owner": owner, "repo": repo, "sha": sha,
-                  "from": folder or f"https://github.com/{owner}/{repo}", "installed_at": time.time()}
+        record = {"id": m["id"], "manifest": m, "host": host, "owner": owner, "repo": repo, "sha": sha,
+                  "from": folder or f"https://{host}/{owner}/{repo}", "installed_at": time.time()}
         (work / "installed.json").write_text(json.dumps(record, indent=1))
         dest = root() / m["id"]
         old = root() / f".old-{m['id']}-{int(time.time())}"

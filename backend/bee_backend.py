@@ -1029,7 +1029,7 @@ def handle_quick(cmd, a):
         if r.get("kind") == "addon":  # 🧩 a Protoart add-on: its summary, at the exact commit Install will use
             import addons
             try:
-                r = addons.inspect(r["owner"], r["repo"], link_import.curl_json)
+                r = addons.inspect(r["owner"], r["repo"], link_import.curl_json, host=r.get("host") or "github.com")
             except (ValueError, KeyError) as e:
                 raise ValueError(f"That's a Protoart add-on, but {e}.")
         return r
@@ -2037,7 +2037,8 @@ def addon_install_job(a, eng):
     import addons
     from engine import UserError
     owner, repo, sha = (str(a.get(k) or "") for k in ("owner", "repo", "sha"))
-    if not (re.fullmatch(r"[\w.\-]{1,100}", owner) and re.fullmatch(r"[\w.\-]{1,100}", repo)
+    host = str(a.get("host") or "github.com")
+    if host not in addons.FORGES or not (re.fullmatch(r"[\w.\-]{1,100}", owner) and re.fullmatch(r"[\w.\-]{1,100}", repo)
             and re.fullmatch(r"[0-9a-f]{40}", sha)):
         raise UserError("Check the link again, then press Install.")
     if net.strict:
@@ -2045,7 +2046,7 @@ def addon_install_job(a, eng):
     was = net.is_online()
     net.set_online(True)
     try:
-        rec = addons.install(owner, repo, sha, emit=eng.emit, curl=net.CURL)
+        rec = addons.install(owner, repo, sha, emit=eng.emit, curl=net.CURL, host=host)
     except (ValueError, RuntimeError, ConnectionError) as e:
         raise UserError(str(e))
     finally:

@@ -1,13 +1,13 @@
 # Writing a Protoart Studio add-on
 
 An add-on is a small tool that shows up as a card in **Tools → 🧩 Add-ons**. People install it by pasting your
-GitHub repository's link into **Models → 📥 Add from link** and pressing **Install**.
+GitHub or Codeberg repository's link into **Models → 📥 Add from link** and pressing **Install**.
 
 A complete example is in [`addon-example/pixel-art`](addon-example/pixel-art).
 
 ## The files
 
-Put these at the top of a GitHub repository:
+Put these at the top of a GitHub or [Codeberg](https://codeberg.org) repository:
 
 - `protoart-addon.json`: what the add-on is and what it asks for (below).
 - your Python file (`addon.py` unless you name another in `entry`).

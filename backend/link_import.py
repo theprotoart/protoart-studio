@@ -5,7 +5,7 @@
     Mac / missing, with an Install button when the workflow says where to get them) and the ComfyUI-only custom
     nodes it needs;
   * a Civitai or Hugging Face model page: handed to those panels;
-  * a GitHub repository: a Protoart add-on (addons.py), or a ComfyUI custom-node pack (named, can't run here).
+  * a GitHub or Codeberg repository: a Protoart add-on (addons.py), or a ComfyUI custom-node pack (named, can't run here).
 """
 import json
 import os
@@ -39,6 +39,8 @@ TextEncodeHunyuanVideo_ImageToVideo PatchModelAddDownscale RescaleCFG SelfAttent
 UpscaleModelLoader ImageScaleToMaxDimension ResizeAndPadImage EmptyChromaRadianceLatentImage""".split())
 DIRS = {"checkpoints": "models", "loras": "loras", "vae": "vaes", "controlnet": "controlnets"}  # (paths.STORE names)
 SAFE_HOSTS = ("huggingface.co", "civitai.com", "civitai.red")
+# where code repositories can come from: host -> its API for a repository ({o}/{r}). Codeberg runs Forgejo (Gitea's API)
+FORGES = {"github.com": "https://api.github.com/repos/{o}/{r}", "codeberg.org": "https://codeberg.org/api/v1/repos/{o}/{r}"}
 
 
 # ------------------------------------------------------------------ links
@@ -55,8 +57,8 @@ def kind_of(url):
         return "civitai"
     if host == "huggingface.co":
         return "huggingface"
-    if host == "github.com" and len([p for p in path.split("/") if p]) >= 2:
-        return "github_repo"
+    if host in FORGES and len([p for p in path.split("/") if p]) >= 2:
+        return "github_repo"  # (GitHub or Codeberg)
     return "unknown"
 
 
@@ -66,6 +68,8 @@ def direct_url(url):
     host, parts = u.netloc.lower().removeprefix("www."), [p for p in u.path.split("/") if p]
     if host == "github.com" and len(parts) > 4 and parts[2] in ("blob", "raw"):
         return f"https://raw.githubusercontent.com/{parts[0]}/{parts[1]}/{'/'.join(parts[3:])}"
+    if host == "codeberg.org" and len(parts) > 4 and parts[2] in ("src", "raw"):  # /src/branch/main/x.json -> /raw/…
+        return f"https://codeberg.org/{parts[0]}/{parts[1]}/raw/{'/'.join(parts[3:])}"
     if host == "huggingface.co" and "blob" in parts:
         i = parts.index("blob")
         return "https://huggingface.co/" + "/".join(parts[:i] + ["resolve"] + parts[i + 1:])
@@ -216,6 +220,15 @@ def github_repo(url):
     return parts[0], parts[1].removesuffix(".git")
 
 
+def forge_of(url):
+    """github.com | codeberg.org"""
+    return urlparse(url.strip()).netloc.lower().removeprefix("www.")
+
+
+def repo_api(host, owner, repo):
+    return FORGES[host].format(o=owner, r=repo)
+
+
 def comfy_pack_note(owner, repo, files):
     """files: the repo's top-level names. A ComfyUI custom-node pack can't run here: say so plainly."""
     names = {f.lower() for f in files}
@@ -244,15 +257,17 @@ def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch)
         return {"kind": kind}
     if kind == "github_repo":
         owner, repo = github_repo(url)
-        items = get_json(f"https://api.github.com/repos/{owner}/{repo}/contents")
+        host = forge_of(url)
+        api = repo_api(host, owner, repo)
+        items = get_json(f"{api}/contents")
         names = [i.get("name", "") for i in items if isinstance(i, dict)]
         if "protoart-addon.json" in names:
-            return {"kind": "addon", "owner": owner, "repo": repo}
+            return {"kind": "addon", "host": host, "owner": owner, "repo": repo}
         found = [i.get("html_url") for i in items if isinstance(i, dict) and str(i.get("name", "")).lower().endswith(".json")
                  and i.get("type") == "file" and "package" not in str(i.get("name")).lower()]
         for folder in ("workflows", "workflow", "example_workflows", "examples"):
             if any(n.lower() == folder for n in names):
-                sub = get_json(f"https://api.github.com/repos/{owner}/{repo}/contents/{folder}")
+                sub = get_json(f"{api}/contents/{folder}")
                 found += [i.get("html_url") for i in sub if isinstance(i, dict) and i.get("type") == "file"
                           and str(i.get("name", "")).lower().endswith((".json", ".png"))]
         note = comfy_pack_note(owner, repo, names)
@@ -265,7 +280,7 @@ def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch)
                                            "(protoart-addon.json) and no workflows."}
     if kind != "file":
         return {"kind": "unknown", "note": "That link isn't one the app can use: paste a link to a ComfyUI workflow "
-                                           "(.json or a picture), a Civitai or Hugging Face model page, or a GitHub repository."}
+                                           "(.json or a picture), a Civitai or Hugging Face model page, or a GitHub or Codeberg repository."}
     path = get_file(url, tmp_dir)
     try:
         graph = graph_from_file(path)
