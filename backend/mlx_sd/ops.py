@@ -33,7 +33,7 @@ class Weights:
             if v.dtype != dtype and v.dtype in (mx.float32, mx.bfloat16, mx.float16):
                 v = v.astype(dtype)
             if bits and v.ndim == 2 and k.endswith(".weight") and v.shape[1] % group_size == 0 \
-                    and v.shape[0] >= quant_min_rows and "embedding" not in k:
+                    and v.shape[0] >= quant_min_rows and "embed" not in k:
                 q = mx.quantize(v, group_size=group_size, bits=bits)
                 mx.eval(q)
                 self.q[k[: -len(".weight")]] = q

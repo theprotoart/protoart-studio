@@ -2997,8 +2997,38 @@ class Engine:
                 if free < gb + 2:
                     raise UserError(f"The prompt enhancer is a ~{gb} GB download but only {free} GB is free.")
                 self.emit({"type": "status", "msg": f"Downloading the prompt enhancer (first time only, ~{gb:g} GB)…"})
+            import mlx_engine
+            if mlx_engine.supported() and mlx_engine.installed() and not os.environ.get("PROTOART_NO_MLX_WRITER"):
+                pe.fast = self._mlx_write  # ⚡ the same model on the Apple GPU (PyTorch if that fails)
             self.prompt_enhancer = pe
         return self.prompt_enhancer
+
+    def _mlx_write(self, messages, max_tokens, temperature, top_p, rep, ngram=0):
+        """The prompt writer's small model on the Apple GPU, in the SDXL fast engine's worker (mlx_text.py): a Convert
+        took ~2 minutes with PyTorch on 8 GB Macs. Raises when it can't (the caller then uses PyTorch)."""
+        import mlx_engine
+        import sdxl_mlx
+        from huggingface_hub import snapshot_download
+        pe = self.prompt_enhancer
+        folder = snapshot_download(pe.repo, local_files_only=True)  # (not downloaded yet: PyTorch's path fetches it)
+        if self.sdxl_mlx is None:
+            self.sdxl_mlx = sdxl_mlx.SdxlMlxEngine(self.emit, self.cancel_event, self.pause_event)
+
+        def on_event(ev):
+            if ev.get("type") == "progress":
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]})
+            elif ev.get("type") == "status":
+                self.emit(ev)
+        started = time.time()
+        try:
+            ev = self.sdxl_mlx.request({"cmd": "write", "folder": folder, "messages": messages, "max_tokens": max_tokens,
+                                        "temperature": temperature, "top_p": top_p, "rep": rep, "ngram": ngram,
+                                        "bits": None, "block_file": str(paths.HOME / "cache" / f"writer_block_{_slug(pe.repo)}.json")},
+                                       on_event=on_event, finish=("done",))
+        except mlx_engine.CancelledError:
+            raise Cancelled()
+        print(f"[timing] prompt writer (fast engine): {time.time() - started:.1f}s", flush=True)
+        return ev.get("text") or ""
 
     def _holds_model(self):
         """An image model is in memory: the PyTorch pipeline, or the fast engine / MOSS-Image worker process."""

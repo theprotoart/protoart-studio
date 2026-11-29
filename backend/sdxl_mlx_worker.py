@@ -116,6 +116,7 @@ class Engine:
         self.unet = self.te1 = self.te2 = self.vae = None
         self.lora_key = None
         self.emb_key = None
+        self.writer = None  # the prompt writer's small model (mlx_text), kept once used
         self.enc_cache = {}
 
     # ------------------------------------------------------------------ load
@@ -195,6 +196,26 @@ class Engine:
         print(f"[sdxl-mlx] loaded in {time.time() - started:.1f}s; memory {mx.get_active_memory() / 2**30:.1f} GB "
               f"(peak while loading {mx.get_peak_memory() / 2**30:.1f} GB)", file=sys.stderr, flush=True)
         mx.reset_peak_memory()  # (the picture's own peak is reported after it)
+
+    # ------------------------------------------------------------------ the prompt writer
+    def write(self, a):
+        import mlx_text
+        if self.writer is None or self.writer.folder != a["folder"]:
+            self.writer = None
+            started = time.time()
+            self.writer = mlx_text.Writer(a["folder"], bits=a.get("bits"), block_file=a.get("block_file"))
+            print(f"[writer] loaded {os.path.basename(a['folder'].rstrip('/'))} in {time.time() - started:.1f}s",
+                  file=sys.stderr, flush=True)
+        started = time.time()
+        text = self.writer.write(a["messages"], max_tokens=int(a.get("max_tokens") or 150),
+                                 temperature=float(a.get("temperature") or 0.8), top_p=float(a.get("top_p") or 0.92),
+                                 rep=float(a.get("rep") or 1.0), ngram=int(a.get("ngram") or 0),
+                                 progress=lambda n, m: send({"type": "progress", "step": n, "steps": m}),
+                                 cancelled=cancel.is_set)
+        if cancel.is_set():
+            raise Cancelled()
+        print(f"[writer] {len(text.split())} words in {time.time() - started:.1f}s", file=sys.stderr, flush=True)
+        return text
 
     # ------------------------------------------------------------------ LoRAs
     def set_loras(self, loras):
@@ -418,6 +439,8 @@ def main():
                 send({"type": "loaded"})
             elif cmd == "generate":
                 send({"type": "done", "path": eng.generate(msg)})
+            elif cmd == "write":  # ⇄ Convert / ✨ Enhance with the small writer, on the Apple GPU
+                send({"type": "done", "text": eng.write(msg)})
         except Cancelled:
             send({"type": "error", "cancelled": True, "msg": "Stopped"})
         except Exception as e:  # noqa: BLE001

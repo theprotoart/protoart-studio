@@ -245,6 +245,21 @@ class PromptEnhancer:
         self.repo = LARGE_REPO if ram_gb >= 16 else SMALL_REPO
         self._model = None
         self._tok = None
+        # fast(messages, max_tokens, temperature, top_p, rep, ngram) -> text: the same model on the Apple GPU (MLX),
+        # set by the engine; any failure falls back to the PyTorch model below
+        self.fast = None
+
+    def _fast(self, messages, limit, temperature, top_p, rep, ngram=0):
+        if self.fast is None:
+            return None
+        try:
+            return self.fast(messages, limit, temperature, top_p, rep, ngram)
+        except Exception as e:  # noqa: BLE001
+            if "Stopped" in str(e) or type(e).__name__ in ("Cancelled", "CancelledError"):
+                raise
+            print("[enhance] the fast writer didn't work, using PyTorch:", e, flush=True)
+            self.fast = None  # (not again this session)
+            return None
 
     def _load(self):
         if self._model is None:
@@ -268,10 +283,7 @@ class PromptEnhancer:
         return result
 
     def _enhance_once(self, prompt, width, height, cancel_event, style, angle=None, bolder=False):
-        import torch
-        from transformers import LogitsProcessor, LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
 
-        tok, model = self._load()
         shape = "portrait" if height > width * 1.1 else "landscape" if width > height * 1.1 else "square"
         ex_in, ex_out = EXAMPLES[style]
         extra = f" This time, {angle}." if angle else ""
@@ -281,11 +293,20 @@ class PromptEnhancer:
             {"role": "assistant", "content": ex_out},
             {"role": "user", "content": f"{prompt}\n(The image is {shape}.{extra} Answer in English.)"},
         ]
+        limit = {"lettering": 190, "to_tags": 120, "to_natural": 150, "tags": 110, "contrast_tags": 110, "edit": 80, "outpaint": 80, "region": 80, "region_tags": 60}.get(style, 170)
+        convert = style.startswith("to_") or style in ("edit", "outpaint")
+        temp, rep, ngram = (0.3 if convert else (0.95 if bolder else 0.85)), (1.1 if convert else 1.2), (0 if convert else 3)
+        self.emit({"type": "status", "msg": "Enhancing prompt…"})
+        quick = self._fast(messages, limit, temp, 0.92, rep, ngram)
+        if quick is not None:
+            return clean(quick, prompt, style)
+        import torch
+        from transformers import LogitsProcessor, LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
+        tok, model = self._load()
         text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         inputs = tok(text, return_tensors="pt").to(self.device)
         start = inputs["input_ids"].shape[1]
         emit = self.emit
-        limit = {"lettering": 190, "to_tags": 120, "to_natural": 150, "tags": 110, "contrast_tags": 110, "edit": 80, "outpaint": 80, "region": 80, "region_tags": 60}.get(style, 170)
 
         class Watch(StoppingCriteria):
             def __call__(self, input_ids, scores, **kw):
@@ -309,11 +330,9 @@ class PromptEnhancer:
                 return scores.masked_fill(m.unsqueeze(0), float("-inf"))
 
         with torch.no_grad():
-            convert = style.startswith("to_") or style in ("edit", "outpaint")
             out = model.generate(**inputs, max_new_tokens=limit, do_sample=True,
-                                 temperature=0.3 if convert else (0.95 if bolder else 0.85), top_p=0.92,
-                                 repetition_penalty=1.1 if convert else 1.2,
-                                 no_repeat_ngram_size=0 if convert else 3, pad_token_id=tok.eos_token_id,
+                                 temperature=temp, top_p=0.92, repetition_penalty=rep,
+                                 no_repeat_ngram_size=ngram, pad_token_id=tok.eos_token_id,
                                  logits_processor=LogitsProcessorList([BlockForeign()]),
                                  stopping_criteria=StoppingCriteriaList([Watch()]))
         result = tok.decode(out[0][start:], skip_special_tokens=True)
@@ -322,14 +341,17 @@ class PromptEnhancer:
     def plan_layout(self, sentence, cancel_event=None):
         """✨ Plan the layout (Create → Regions): the model's raw answer, one "PLACE: subject" line per area
         (read by region_plan.parse_lines)."""
-        import torch
-        from transformers import LogitsProcessor, LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
         import region_plan
-        tok, model = self._load()
         messages = [{"role": "system", "content": region_plan.SYSTEM}]
         for q, a in region_plan.EXAMPLES:
             messages += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
         messages.append({"role": "user", "content": f"{sentence}\n(Answer in English, in the line format.)"})
+        quick = self._fast(messages, 150, 0.3, 0.9, 1.05)
+        if quick is not None:
+            return quick
+        import torch
+        from transformers import LogitsProcessor, LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
+        tok, model = self._load()
         text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         inputs = tok(text, return_tensors="pt").to(self.device)
         start, limit, emit = inputs["input_ids"].shape[1], 150, self.emit

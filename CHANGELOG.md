@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ⇄ Convert / ✨ Enhance (small model) / edit rewrites / ✨ Plan the layout: the prompt writer (Qwen2.5 0.5B / 1.5B Instruct, the same files) runs on MLX in the SDXL fast engine's worker (`mlx_text.py`: Qwen2 with GQA, q/k/v biases, rotate-half RoPE, SwiGLU, tied output, KV cache; `pick` = transformers' sampling: repetition penalty over prompt + answer, blocked non-English ids (worked out once, kept in `cache/writer_block_*.json`), no-repeat n-grams, temperature, top-p; `chatml`). `PromptEnhancer.fast` (set by `engine._mlx_write`, worker command `write`) is tried first with the same settings; any failure falls back to PyTorch for the session. A Convert took ~2 minutes on an 8 GB Mac with PyTorch. `PROTOART_NO_MLX_WRITER=1` turns it off.
 - ⚡ SDXL fast engine, lighter loading: a single-file checkpoint is read part by part (`_load_some`, safetensors `framework="mlx"`; the whole file only if that fails), skipping the picture model when its 8-bit copy is used (Pony read all 6.9 GB from the drive: 51 s); each source is let go as soon as it's converted; the log gives memory after loading and the loading peak, and the picture's own peak.
 - Time left: learned per model *and* engine (`perfKey`; Create's ⚡ jobs carry `ui_engine: "mlx"`), so SDXL's estimate no longer comes from PyTorch's speed (1 h 13 min shown for a 5-minute picture).
 - Civitai ⤓ All N in this pack: embeddings you already have are skipped (`skip_existing`), not an error.
