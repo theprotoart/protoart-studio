@@ -845,9 +845,13 @@ const EDIT_RECIPES = [
     licence: "no LoRA: the edit model alone" },
   { id: "tf_outfit", label: "👗 Change outfit", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
     nostyle: true, head: "Picture 1 is the reference photo of the person.",
-    tip: "Dresses the person in another outfit: drop a picture of the outfit (clothes on a person, a hanger, a shop photo), or describe it, or both. Their face, hair, pose and the background stay the same.",
-    slots: [{ id: "outfit", kind: "item", noun: "outfit", label: "The outfit (a picture, words or both)", ph: "[OUTFIT]", dflt: "a smart navy suit with a white shirt and brown leather shoes" }],
-    prompt: "Dress the person in Picture 1 in [OUTFIT]: the clothes, shoes and accessories, fitted naturally to their body and pose, with realistic folds, fit and light. Keep their face, identity, hair, skin tone, pose, body shape and the background of Picture 1 exactly the same.",
+    tip: "Try clothes on the person: drop separate pieces in their own boxes (a jacket, trousers, shoes, a hat or bag), or a whole outfit, as pictures, words or both (FLUX.2 Klein takes 3 pictures, MiniMax-H3 up to 15: type the rest). Only the pieces you add change; their face, hair, pose and the background stay the same.",
+    slots: [{ id: "top", kind: "item", noun: "top", label: "Top or jacket (optional)", add: "A top or jacket: {x}." },
+            { id: "bottom", kind: "item", noun: "trousers or skirt", label: "Trousers or skirt (optional)", add: "Trousers or skirt: {x}." },
+            { id: "shoes", kind: "item", noun: "shoes", label: "Shoes (optional)", add: "Shoes: {x}." },
+            { id: "extra", kind: "item", noun: "accessory", label: "Hat, bag or jewellery (optional)", add: "An accessory: {x}." },
+            { id: "outfit", kind: "item", noun: "outfit", label: "Or a whole outfit (optional)", add: "A whole outfit: {x}." }],
+    prompt: "Dress the person in Picture 1 in the new clothes listed below: each piece fitted naturally to their body and pose, with realistic folds, fit and light, and styled together as one outfit. Change only the pieces listed; everything else they wear stays as it is. Keep their face, identity, hair, skin tone, pose, body shape and the background of Picture 1 exactly the same.",
     licence: "no LoRA: the edit model alone" },
   { id: "tf_into_scene", label: "🏞 Into a scene", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
     nostyle: true, head: "Picture 1 is the reference photo of the person (or character).",
@@ -1430,7 +1434,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.33";
+const APP_VERSION = "1.6.34";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -1901,6 +1905,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.34: try on a whole outfit", items: [
+              "<b>👗 Change outfit</b> takes separate pieces: a top or jacket, trousers or skirt, shoes, a hat, bag or jewellery, or a whole outfit, each in its own box as a picture, words or both. Only the pieces you add change.",
+            ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
               "A job that hasn't done its first step yet says “still getting ready: loading the model (and any first-time download)…” instead of “almost done”.",
@@ -3297,7 +3304,7 @@ const protoartApp = createApp({
             { h: "Image to image, inpainting and ControlNet", items: [
               "<b>🍬 Sweet treat</b> (🎭 Transform): drop a picture of an object or a simple shape (a plain cube, a logo, a toy) in the first box and pick what it's made of: 🍬 Peppermint, 🍑 Sugared gummy, 🍒 Jelly, 🧁 Cupcake, 🍰 Layer cake or 🍫 Chocolate; or type your own treat in the last box (that picks ✏️ My own by itself). The shape keeps its exact form, on a soft pastel background.",
               "<b>🖼 Instant look</b> (Create, right under the prompt; IP-Adapter; SD 1.5 and SDXL models): open it and drop a picture. <b>Style</b> borrows its overall look, <b>Stronger</b> its outfit, colours and details too, <b>Face</b> the same person (a close-up of the face). With SDXL, <b>🎨 Style only</b> takes only its colours, brushwork and mood (InstantStyle) while your prompt decides what's in the picture. <b>How much to borrow</b>: 0.4–0.6 mixes it with your prompt, 0.8+ follows the picture closely. To restyle a picture you already have, use Image to image → 🎨 Style transfer.",
-              "<b>👗 Change outfit</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): drop the person in the first box and the outfit (clothes on someone, on a hanger, a shop photo) in the outfit box, or describe it, or both; their face, hair, pose and the background stay the same. Next to it: 🏞 Into a scene (the place as a picture or words), 👥 Put them together (the second person), 🚶 Remove people, 🧍 Remove one person (say which), 🪄 Tidy the background and 🎮 Game cover collage (up to four pictures).",
+              "<b>👗 Change outfit</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): drop the person in the first box, then the pieces to try on in their own boxes: a top or jacket, trousers or skirt, shoes, a hat, bag or jewellery, or a whole outfit (clothes on someone, on a hanger, a shop photo), as pictures, words or both. Only those pieces change; their face, hair, pose and the background stay the same. FLUX.2 Klein takes 3 pictures, MiniMax-H3 up to 15: describe the rest in words. Next to it: 🏞 Into a scene (the place as a picture or words), 👥 Put them together (the second person), 🚶 Remove people, 🧍 Remove one person (say which), 🪄 Tidy the background and 🎮 Game cover collage (up to four pictures).",
               "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, the wide button above the Transform looks): drop your picture in the first box and the style picture (a painting, an illustration, a film still) in the Style box, or describe the style in words. <b>How much style</b>: Subtle (mostly colours, light and texture), Balanced, or Strong (as if the style's artist drew it). <b>Keep</b>: Exact layout (the same faces, poses and places) or Freer. Only the style is taken from the style picture, never its people or objects. <b>Made with</b>: ✨ Edit model (MiniMax-H3 gives the closest result; FLUX.2 Klein is quicker) or 🖌 <b>SDXL · InstantStyle</b>: an SDXL model (the one picked at the top, or one on this Mac) redraws your picture while the image-prompt adapter copies the Style picture's look into the style part of the model only, so its subject doesn't leak in; Exact layout adds ControlNet outlines. It needs a Style picture; words in “Or describe the style” become its prompt. The first time it downloads the adapter (about 2.6 GB) and the ControlNet (2.5 GB).",
               "<b>🛠 Restore &amp; technical</b> (Image to image → ✨ Edit with words, under the 🎭 Transform looks): drop the picture in the first box and press a tile: 🧽 Repair &amp; colourize, 🧹 Repair keeping black &amp; white, 🎨 Colourize or 🔍 Sharpen an old photo (with 🙂 Faces or the brush, only the parts you select change); 🔩 Exploded view, 📐 Blueprint, 🛠 CAD views or 🛍 Product shot of an object; 🎞 a grey 3D render as a film still; 🗺 an illustrated map as a game view.",
               "<b>🙂 Select faces</b> (Image to image, the painting tools under the picture, or F): the faces are found and outlined in yellow; click one to add it with its hair to the area, ⌥ Option-click to take it away. With 🧹 Repair &amp; colourize or any edit, only the selected faces change.",
