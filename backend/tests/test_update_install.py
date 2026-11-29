@@ -82,3 +82,15 @@ def test_controlnet_skips_slow_dbee_copy():
     i = src.index("if dbee:")
     assert src.index("cn = clean_from_unet(unet)", i) < src.index("tdict_reader.TDict(dbee)", i)
     assert "_dbee_failed(add=kind)" in src
+
+
+def test_style_transfer_reads_the_style_and_stays_3d():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[2]
+    app = (root / "app" / "renderer" / "app.js").read_text()
+    assert 'this.runJob("interrogate", { path: style, mode: "style" })' in app
+    assert 'f.edit_recipe === "tf_style_transfer" && !(await this.styleWords())' in app
+    assert "never a flat drawing or 2D cartoon" in app
+    assert '"style": ("Describe only the visual style' in (root / "backend" / "vlm.py").read_text()
+    html = (root / "app" / "renderer" / "index.html").read_text()
+    assert '<div id="sx-card-here"></div>' in html and 'to="#sx-card-here"' in html

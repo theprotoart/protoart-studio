@@ -39,6 +39,14 @@ STYLES = {
     # shorter, for quick ideas
     "short": ("Describe this image as a short prompt for an AI image generator: one or two sentences with the "
               "subject, setting, lighting and style. Do not start with 'This image'. No preamble."),
+    # 🎨 Style transfer: only the look, never the subject (the edit model is told what to copy, in words)
+    "style": ("Describe only the visual style of this image, not what it shows, so an artist could redraw a different "
+              "picture in exactly this style. Start with the medium (for example stop-motion clay animation, oil "
+              "painting, ink drawing, watercolour, 3D render, vintage photo). Then: whether it is flat or "
+              "three-dimensional, the materials and surface texture, how shapes and faces are sculpted, simplified or "
+              "exaggerated, the line or brushwork, the lighting, the colour palette, depth of field and the finish. "
+              "One paragraph under 80 words. Never name the people, characters, artists, studios or brands. No "
+              "preamble."),
 }
 
 

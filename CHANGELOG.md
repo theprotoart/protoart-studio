@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Layout: long choice buttons wrap inside their box (🖌 SDXL · InstantStyle in Style transfer ran past it); the selection tools' Polygon label fits (it ran 3–5 px out, then showed "POLYG…"); 🏆 Gold game title → 🏆 Gold title (cut off).
+- 🎨 Style transfer: with a style picture and nothing in "Or describe the style", `styleWords` runs `interrogate` in the new `style` mode first (`vlm.STYLES["style"]`: the medium, 3D or flat, material, sculpting, light, palette, finish; never the subject, artists or brands) and fills that box (once per style picture; replaced when the picture changes). The prompt says a 3D style (clay, plasticine, felt, toys, a render) stays sculpted 3D, never a flat cartoon. Its boxes show right under the Style transfer button (`<Teleport defer to="#sx-card-here">`), not after all the looks.
 - UI check (`packaging/ui_smoke/smoke.js`) now also finds words running out of a button with visible overflow, words cut short with "…" (measured to a part of a pixel), and opens all 80 Transform looks and 🛠 edits in Image to image, at each width; run it before every build, also in other looks (`UI_LOOKS=powder:light`).
 
 ## 1.6.34

@@ -3915,7 +3915,9 @@ class Engine:
             raise UserError("That file isn't an image Protoart Studio can read.")
         mode = args.get("mode") or "describe"
         import vlm
-        if mode == "describe" and vlm.supported():
+        if mode == "style" and not vlm.supported():  # Florence-2 describes the subject, not the style: no words then
+            raise UserError("The style picture reader needs the detailed picture reader, which this Mac can't run.")
+        if mode in ("describe", "style") and vlm.supported():
             import net
             # the picture reader runs as its own process: free the image model first on small Macs
             if 0 < total_ram_gb() < 16:
@@ -3924,7 +3926,7 @@ class Engine:
                 self.enhancer = None
                 self.interrogator = None
             try:
-                text = vlm.describe(p, style="short" if args.get("detail") == "short" else "natural", emit=self.emit,
+                text = vlm.describe(p, style="style" if mode == "style" else "short" if args.get("detail") == "short" else "natural", emit=self.emit,
                                     cancel_event=self.cancel_event, allow_download=net.is_online())
             except vlm.Cancelled:
                 raise Cancelled()
@@ -3933,6 +3935,8 @@ class Engine:
                 # the small Florence-2 reader instead of failing with the graphics chip's "Insufficient Memory".
                 if not _out_of_memory(e):
                     raise UserError(str(e)) if isinstance(e, vlm.VlmError) else e
+                if mode == "style":
+                    raise UserError("Not enough free memory to read the style picture; it's used without words.")
                 print("[engine] picture reader out of memory, using Quick describe instead:", e, flush=True)
                 self.emit({"type": "status", "msg": "Not enough free memory for the detailed picture reader: using Quick describe instead (close other apps for the detailed one)."})
                 gc.collect()

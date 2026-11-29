@@ -3594,6 +3594,7 @@
               Quick and light, best for drawn and painted styles. The first time it downloads the image-prompt adapter (about 2.6 GB){{ (form.tf.words || {}).keep === 'loose' ? '' : ' and, for Exact layout, the SDXL ControlNet Union (2.5 GB) that holds the outlines' }}.
               Words in “Or describe the style” become the prompt.
             </div>
+            <div id="sx-card-here"></div>
           </div>
           <label class="pair-head pair-fold" :class="{shut: i2iShut('transform')}" @click="i2iFoldToggle('transform', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('transform') ? '▸' : '▾' }}</span> 🎭 Transform a person <span v-if="i2iShut('transform') && editRecipe() && (editRecipe().slots && editRecipe().group !== 'shape')" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a look, drop a photo of the person, and optionally a style picture and the items it asks for (a picture, words, or both)</span></label>
           <div v-if="!i2iShut('transform')" class="tf-tiles">
@@ -3761,6 +3762,8 @@
               <div class="pattern-tiles" :style="{backgroundImage: 'url(&quot;' + fileUrl(patLast) + '&quot;)'}" title="Your latest pattern, repeated 3 × 3: there should be no lines where the copies meet"></div>
             </template>
           </div>
+          <!-- Style transfer: its boxes appear right under its button (not after all the looks below it) -->
+          <Teleport defer to="#sx-card-here" :disabled="form.edit_recipe !== 'tf_style_transfer'">
           <div v-if="editRecipe() && editRecipe().slots && editRecipe().group !== 'shape'" class="recipe-card">
             <div class="tf-layout">
               <div class="pair-slot" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"
@@ -3803,6 +3806,7 @@
             <div v-if="tfBuild().refs.length > editRefMax()" class="hint warn">{{ tfBuild().refs.length }} pictures in the boxes, and this edit model takes {{ editRefMax() }}: type some items instead, or pick FLUX 3 or MiniMax-H3 as the edit model.</div>
             <div v-if="!form.init_image && !(editRecipe().group === 'shape' && (form.tf.words.word || '').trim())" class="hint warn">{{ editRecipe().group === 'shape' ? 'Type a word, or drop a black shape on white in the first box.' : 'Drop ' + (editRecipe().p1 === 'the photo' ? 'the photo' : editRecipe().p1 === 'the shape' ? 'a picture of the object or shape' : editRecipe().p1 === 'your picture' ? 'your picture' : 'a photo of the person') + ' in the first box.' }}</div>
           </div>
+          </Teleport>
           <div v-if="editRecipe() && !editRecipe().slots && !editRecipe().group" class="recipe-card">
             <div class="pair-layout" title="Drop a picture on each box (or click to pick one)">
               <div class="pair-slot" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"

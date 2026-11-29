@@ -841,7 +841,7 @@ const EDIT_RECIPES = [
             { id: "words", kind: "item", label: "Or describe the style (optional)", add: "The style: {x}." },
             { id: "engine", kind: "choice", label: "Made with", dflt: "edit",
               options: [["edit", "✨ Edit model", ""], ["sdxl", "🖌 SDXL · InstantStyle", ""]] }],
-    prompt: "Style transfer: redraw Picture 1 in the style of the style reference, keeping the content and characteristics of Picture 1.\nTake from the style reference only its style: the medium (paint, ink, pencil, 3D, photo), the brushwork or line, the way shapes are simplified, the colour palette, the lighting and the finish. Never copy its subject, its people, its objects or its layout.\nFrom Picture 1 keep everything that is there: the same people with the same faces, identity and expressions, the same clothes, objects, background and composition.",
+    prompt: "Style transfer: redraw Picture 1 in the style of the style reference, keeping the content and characteristics of Picture 1.\nTake from the style reference only its style: the medium (paint, ink, pencil, 3D, photo), the brushwork or line, the way shapes are simplified, the colour palette, the lighting and the finish. Never copy its subject, its people, its objects or its layout.\nIf the style is three-dimensional (stop-motion clay, plasticine, felt, plastic toys, a 3D render), the result is three-dimensional too: real sculpted volumes with the material's own texture (fingerprints and tool marks on clay), physical studio light with soft shadows, and a shallow depth of field, as a photo of a handmade model; never a flat drawing or 2D cartoon.\nFrom Picture 1 keep everything that is there: the same people with the same faces, identity and expressions, the same clothes, objects, background and composition.",
     licence: "no LoRA: the edit model alone" },
   { id: "tf_outfit", label: "👗 Change outfit", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
     nostyle: true, head: "Picture 1 is the reference photo of the person.",
@@ -1916,6 +1916,7 @@ const protoartApp = createApp({
               "<b>Missing pictures in Image to image</b>: a picture that was moved, deleted or is on an unplugged drive (your picture, More pictures, the face photo, a look's boxes) is taken off with a plain note, as Create already did.",
               "<b>Safer downloads and updates</b>: Civitai downloads are checked against the checksum Civitai lists (a damaged or swapped file is deleted), and your Civitai key no longer shows in the Mac's process list. Updates are signed with Protoart Studio's own key and the app refuses one that isn't. A full disk during an update says so (it used to stay on Downloading…), and a failed install says why.",
               "<b>Clearer names</b>: one name for one setting: <b>How much to change</b> (it was Denoise, Change strength, or both), with the same Light touch / Restyle / Mostly new buttons in Create, Image to image and Tools. Basic view folds 🖼 Instant look and 🎛 ControlNet (still there, one click to open) and hides the model sort, kind and fix-a-type extras. Presets and hints describe looks in plain words instead of brand names (film looks like “Warm portrait 400” and “Square instant”).",
+              "<b>🎨 Style transfer copies 3D looks</b>: with a style picture and nothing typed in <i>Or describe the style</i>, the picture reader first describes the style picture’s look (its medium, material, light and finish, never what it shows) and puts the words in that box, where you can change them. A claymation or 3D-render style now comes out as sculpted 3D, not a flat cartoon. Its boxes also open right under the Style transfer button.",
             ] },
             { h: "1.6.33: everything in one place", items: [
               "<b>👗 Change outfit</b>, 🏞 Into a scene, 👥 Put them together, 🚶 Remove people, 🧍 Remove one person, 🪄 Tidy the background and 🎮 Game cover collage are tiles now too, in <b>🛠 Edit, restore &amp; technical</b> (the Quick edits list is gone): each has its own boxes for the second picture (the outfit, the place, the other person) or words, and works with every edit model. 🎨 Style of picture 2 is 🎨 Style transfer.",
@@ -3316,7 +3317,7 @@ const protoartApp = createApp({
               "<b>🍬 Sweet treat</b> (🎭 Transform): drop a picture of an object or a simple shape (a plain cube, a logo, a toy) in the first box and pick what it's made of: 🍬 Peppermint, 🍑 Sugared gummy, 🍒 Jelly, 🧁 Cupcake, 🍰 Layer cake or 🍫 Chocolate; or type your own treat in the last box (that picks ✏️ My own by itself). The shape keeps its exact form, on a soft pastel background.",
               "<b>🖼 Instant look</b> (Create, right under the prompt; IP-Adapter; SD 1.5 and SDXL models): open it and drop a picture. <b>Style</b> borrows its overall look, <b>Stronger</b> its outfit, colours and details too, <b>Face</b> the same person (a close-up of the face). With SDXL, <b>🎨 Style only</b> takes only its colours, brushwork and mood (InstantStyle) while your prompt decides what's in the picture. <b>How much to borrow</b>: 0.4–0.6 mixes it with your prompt, 0.8+ follows the picture closely. To restyle a picture you already have, use Image to image → 🎨 Style transfer.",
               "<b>👗 Change outfit</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): drop the person in the first box, then the pieces to try on in their own boxes: a top or jacket, trousers or skirt, shoes, a hat, bag or jewellery, or a whole outfit (clothes on someone, on a hanger, a shop photo), as pictures, words or both. Only those pieces change; their face, hair, pose and the background stay the same. FLUX.2 Klein takes 3 pictures, MiniMax-H3 up to 15: describe the rest in words. Next to it: 🏞 Into a scene (the place as a picture or words), 👥 Put them together (the second person), 🚶 Remove people, 🧍 Remove one person (say which), 🪄 Tidy the background and 🎮 Game cover collage (up to four pictures).",
-              "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, the wide button above the Transform looks): drop your picture in the first box and the style picture (a painting, an illustration, a film still) in the Style box, or describe the style in words. <b>How much style</b>: Subtle (mostly colours, light and texture), Balanced, or Strong (as if the style's artist drew it). <b>Keep</b>: Exact layout (the same faces, poses and places) or Freer. Only the style is taken from the style picture, never its people or objects. <b>Made with</b>: ✨ Edit model (MiniMax-H3 gives the closest result; FLUX.2 Klein is quicker) or 🖌 <b>SDXL · InstantStyle</b>: an SDXL model (the one picked at the top, or one on this Mac) redraws your picture while the image-prompt adapter copies the Style picture's look into the style part of the model only, so its subject doesn't leak in; Exact layout adds ControlNet outlines. It needs a Style picture; words in “Or describe the style” become its prompt. The first time it downloads the adapter (about 2.6 GB) and the ControlNet (2.5 GB).",
+              "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, the wide button above the Transform looks): drop your picture in the first box and the style picture (a painting, an illustration, a film still) in the Style box, or describe the style in words. <b>How much style</b>: Subtle (mostly colours, light and texture), Balanced, or Strong (as if the style's artist drew it). <b>Keep</b>: Exact layout (the same faces, poses and places) or Freer. Only the style is taken from the style picture, never its people or objects. <b>Made with</b>: ✨ Edit model (MiniMax-H3 gives the closest result; FLUX.2 Klein is quicker) or 🖌 <b>SDXL · InstantStyle</b>: an SDXL model (the one picked at the top, or one on this Mac) redraws your picture while the image-prompt adapter copies the Style picture's look into the style part of the model only, so its subject doesn't leak in; Exact layout adds ControlNet outlines. It needs a Style picture; words in “Or describe the style” become its prompt. The first time it downloads the adapter (about 2.6 GB) and the ControlNet (2.5 GB). The boxes open right under the button. With a style picture and no words, the style picture’s look is described for you first (in Or describe the style): if a 3D or claymation style still comes out flat, add words like “stop-motion clay, sculpted 3D, studio light” there, or pick Strong.",
               "<b>🛠 Restore &amp; technical</b> (Image to image → ✨ Edit with words, under the 🎭 Transform looks): drop the picture in the first box and press a tile: 🧽 Repair &amp; colourize, 🧹 Repair keeping black &amp; white, 🎨 Colourize or 🔍 Sharpen an old photo (with 🙂 Faces or the brush, only the parts you select change); 🔩 Exploded view, 📐 Blueprint, 🛠 CAD views or 🛍 Product shot of an object; 🎞 a grey 3D render as a film still; 🗺 an illustrated map as a game view.",
               "<b>🙂 Select faces</b> (Image to image, the painting tools under the picture, or F): the faces are found and outlined in yellow; click one to add it with its hair to the area, ⌥ Option-click to take it away. With 🧹 Repair &amp; colourize or any edit, only the selected faces change.",
               "<b>🎭 Transform a person</b> (✨ Edit with words): pick a look, drop a clear photo of the person in the first box, then optionally a style picture and the items (pictures, words or both). The [BRACKETS] in the prompt are filled in from the boxes when you press Generate. FLUX.2 Klein takes 3 extra pictures; for more, type some items or pick FLUX 3 (9) or MiniMax-H3 (15) as the edit model.",
@@ -8232,6 +8233,30 @@ const protoartApp = createApp({
       const ok = (m) => m && m.family === "sdxl" && m.engine !== "mlx" && !/inpaint/i.test(m.id + " " + (m.label || ""));
       return ok(this.currentModel) ? this.currentModel : this.installedModels.find((m) => ok(m) && this.isInstalled(m)) || null;
     },
+    async styleWords() {
+      // 🎨 Style transfer with the edit model: FLUX.2 Klein copies a style much better when it's also told what the style
+      // is (a claymation picture otherwise often comes out as a flat cartoon). With a style picture and nothing typed in
+      // "Or describe the style", the picture reader describes its style first (only the look, never its subject) and the
+      // words go in that box, where you can see and change them. Once per style picture.
+      const f = this.form, w = f.tf.words || (f.tf.words = {}), style = (f.tf.pics || {}).style;
+      this._styleDesc = this._styleDesc || {};
+      const auto = Object.entries(this._styleDesc).find(([, t]) => t === w.words);  // words it wrote for another picture
+      if (auto && auto[0] !== style) w.words = "";
+      if (!style || String(w.words || "").trim()) return true;
+      let text = this._styleDesc[style];
+      if (!text) {
+        this.status = "🎨 Reading the style picture's style first (a few seconds; the first time it downloads the picture reader)…";
+        const res = await this.runJob("interrogate", { path: style, mode: "style" });
+        if (!res) { this.error = ""; return true; }  // couldn't: carry on with the picture alone
+        text = String(res.prompt || "").trim();
+        if (text) this._styleDesc[style] = text;
+      }
+      if (text) {
+        w.words = text;
+        this.status = "🎨 The style picture's style is described in “Or describe the style” (change it there if you like).";
+      }
+      return true;
+    },
     async styleSdxl() {  // 🎨 Style transfer with SDXL: InstantStyle (the IP-Adapter on the style block only) + Change it
       const f = this.form, w = f.tf.words || {}, style = (f.tf.pics || {}).style;
       if (!f.init_image) return (this.error = "Drop your picture in the first box.");
@@ -11741,6 +11766,7 @@ const protoartApp = createApp({
       if (f.i2i_mode === "edit") {  // ✨ FLUX.2 Klein, whatever model Create has
         if (f.edit_recipe === "tf_pattern") return this.patternRun();  // 🔁 its own card and wording
         if (f.edit_recipe === "tf_style_transfer" && (f.tf.words || {}).engine === "sdxl") return this.styleSdxl();  // 🎨 InstantStyle
+        if (f.edit_recipe === "tf_style_transfer" && !(await this.styleWords())) return;  // 🎨 the style picture, in words
         if (!(f.prompt || "").trim() && !(this.editModelId() === "flux3_klein_mlx_q4" && this.mvReady().length))
           return (this.error = "Describe the change in the prompt, e.g. “make the jacket red” or “turn it into a watercolour”.");
         this.error = "";
