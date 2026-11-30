@@ -54,6 +54,7 @@ def run_torch():
     from diffusers import UNet2DConditionModel
     from safetensors.torch import load_file
     from transformers import CLIPVisionModelWithProjection
+    torch.set_grad_enabled(False)  # (only working things out: nothing here is trained)
     dev = "mps" if torch.backends.mps.is_available() else "cpu"
     dt = torch.float16 if dev == "mps" else torch.float32
     if not cached(IP_REPO, "models/image_encoder/model.safetensors"):
@@ -84,7 +85,7 @@ def run_torch():
             e = pipe.prepare_ip_adapter_image_embeds(ip_adapter_image=picture(), ip_adapter_image_embeds=None, device=dev,
                                                      num_images_per_prompt=1, do_classifier_free_guidance=True)
             mine = np.concatenate([emb[kind == "plus"][1], emb[kind == "plus"][0]])
-            theirs = e[0].float().cpu().numpy().reshape(mine.shape)
+            theirs = e[0].detach().float().cpu().numpy().reshape(mine.shape)
             d = float(np.linalg.norm(mine - theirs) / (np.linalg.norm(theirs) + 1e-6))
             print(f"  {'✓' if d < 0.02 else '✗'} picture embeddings ({kind}): difference {d * 100:.2f}%", flush=True)
             with torch.no_grad():
@@ -183,6 +184,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "torch":
         (OUT / "cases.json").write_text(json.dumps(run_torch()))
     else:
+        if not (OUT / "cases.json").exists():
+            print("The standard engine's part didn't finish (see above), so there's nothing to compare yet.")
+            sys.exit(1)
         cases = json.loads((OUT / "cases.json").read_text())
         results = []
         for c in cases:
