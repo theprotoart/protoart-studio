@@ -171,7 +171,10 @@ function call(cmd, args = {}) {
   // Vue's reactive objects can't cross Electron's process boundary, so always send a plain copy.
   const plainArgs = JSON.parse(JSON.stringify(args ?? {}));
   if (HEAVY.has(cmd)) jobArgs.set(id, { cmd, args: plainArgs });
-  jobTab.set(id, currentTab);
+  // the tab the job belongs to. An edit of a picture (✨ Edit with words, 🎭 looks, 🩹 Remove, 🧅 Peel) is Image to
+  // image's (or Tools', when sent from there) even when a run of looks queues it after you've moved to Create
+  const edit = ["edit_words", "heal", "peel"].includes(cmd) && plainArgs.init_image;
+  jobTab.set(id, edit ? (plainArgs.from_tools ? "tools" : "i2i") : currentTab);
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
     window.bee.send({ id, cmd, args: plainArgs }).then(
@@ -1917,6 +1920,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "Since 1.6.35", items: [
+              "Fix: <b>▶ Run every look</b> kept putting its next looks in <b>Create</b>'s queue once you moved to Create. They stay in Image to image's queue now, where their pictures go.",
+            ] },
             { h: "1.6.35: SDXL, Pony and ControlNet on the fast engine · 🧩 add-ons · 📥 add from a link", items: [
               "<b>🎨 Style transfer copies 3D looks</b>: with a style picture and nothing typed in <i>Or describe the style</i>, the picture reader first describes the style picture’s look (its medium, material, light and finish, never what it shows) and puts the words in that box, where you can change them. A claymation or 3D-render style now comes out as sculpted 3D, not a flat cartoon. Its boxes also open right under the Style transfer button.",
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",

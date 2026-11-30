@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: a ▶ Run every look (or any run of edits) that queued its next look after you moved to Create showed that job in Create's queue. `call()` files `edit_words` / `heal` / `peel` with a picture under Image to image (Tools with `from_tools`), whatever tab is open when it's queued.
+
 ## 1.6.35
 
 - Models → Fix a type: Pony, Illustrious and NoobAI buttons (after SDXL) for LoRAs and base model files: family `sdxl` plus the kind (`loras.NAME_FLAVOR` / `model_hub.MODEL_FLAVOR`, saved as `lora_flavors` / `model_flavors`, rows marked `flavor_set`), so quality tags and the LoRA list's matching follow your pick.
