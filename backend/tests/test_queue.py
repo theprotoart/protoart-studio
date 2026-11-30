@@ -127,12 +127,17 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.outcome(2)["type"], "result")  # next job not affected by the stop
 
     def test_preload_uses_idle_time_only(self):
-        # a 5 s picture: on a Mac busy building the app, a half-second one could finish before the preload arrives
-        self.send(1, "generate", prompt="a", fake_step_s=0.5)
+        self.send(1, "generate", prompt="a", fake_step_s=0.2)  # 2 s: still running when the preload arrives
         self.wait_for(lambda m: m["type"] == "progress" and m.get("job") == 1)
         self.send(2, "preload", model="sd15")           # busy: skipped straight away
         self.assertEqual(self.outcome(2)["data"], {"skipped": "busy"})
         self.assertEqual(self.outcome(1)["type"], "result")
+        # the job's ⏱ report (macOS vm_stat) runs after its result is sent: wait for the queue to say it's empty
+        start = next(i for i, m in enumerate(self.msgs) if m.get("id") == 1 and m["type"] == "result")
+        end = time.time() + 10
+        while not any(m["type"] == "queue" and not m["jobs"] for m in self.msgs[start:]):
+            self.assertLess(time.time(), end, "the queue never said it was empty")
+            time.sleep(0.02)
         self.send(3, "preload", model="sd15")           # idle: runs
         self.assertEqual(self.outcome(3)["data"], {"ready": "sd15"})
 
