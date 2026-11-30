@@ -7233,7 +7233,8 @@ class Engine:
         started = time.time()
         self.mlx.request({"cmd": "steppe", "image": str(tmp), "out": str(out_tmp), "times": times, "file": weights,
                           "hff": max(0.0, min(1.0, float(args.get("sharpness", 0.9)))), "seed": seed,
-                          "vae_repo": vae_spec["mlx_repo"], "vae_family": vae_spec["family"]},
+                          "vae_repo": vae_spec["mlx_repo"], "vae_family": vae_spec["family"],
+                          "vae_revision": vae_spec.get("mlx_revision")},
                          on_event=on_event or self.emit)
         out = Image.open(out_tmp)
         out.load()

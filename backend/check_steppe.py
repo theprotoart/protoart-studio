@@ -46,6 +46,9 @@ def run_mlx():
     worst = 0.0
     for dtype in (mx.float32, mx.float16):
         st = steppe_mlx.Steppe(str(d["weights_path"]), dtype=dtype)
+        # the reference ran in float32, where PyTorch's RMS norm epsilon is float32's (the app follows the files'
+        # bfloat16, as Steppe itself loads them)
+        st.cond_eps = float(np.finfo(np.float32).eps)
         src = mx.array(d["src"]).transpose(0, 2, 3, 1)
         noise = mx.array(d["noise"][:, :, 0]).transpose(0, 2, 3, 1)
         cond = st.condition(1.0, HFF, 1.0)
@@ -61,6 +64,46 @@ def run_mlx():
         import json
         (Path.home() / ".protoartstudio" / "fast_steppe_ok.json").write_text(json.dumps({"ok": True}))
         print("The fast engine's Steppe matches TensorForger's own code.")
+    whole_picture(str(d["weights_path"]))
+
+
+# FLUX.2 VAE sources the app uses (FLUX.2 Klein 4B, FLUX 3 Klein), with the revisions engine.py pins
+VAE_SOURCES = (("ar9av/FLUX.2-klein-4B-mflux-4bit", "86214a1c1caaea43b7c25b452b74ec08cd33d3e7", "flux2"),
+               ("mflux-community/flux-3-image-klein-mflux-q4", "79c0034de040c460e9685bf0127f40af042a2abe", "flux3"))
+
+
+def whole_picture(weights):
+    """The app's own path (mlx_worker.Worker.steppe): only the VAE of a FLUX.2 Klein / FLUX 3 on this Mac, a picture
+    in, the picture 2× out."""
+    import numpy as np
+    from PIL import Image
+    from huggingface_hub import snapshot_download
+    import mlx_worker
+    src = None
+    for repo, rev, fam in VAE_SOURCES:
+        try:
+            snapshot_download(repo, revision=rev, local_files_only=True, allow_patterns=["vae/*"])
+            src = (repo, rev, fam)
+            break
+        except Exception:  # noqa: BLE001
+            continue
+    if src is None:
+        print("– whole picture: skipped (neither FLUX.2 Klein 4B nor FLUX 3 Klein is on this Mac)")
+        return
+    rng = np.random.default_rng(0)
+    yy, xx = np.mgrid[0:384, 0:512]
+    pic = np.stack([xx / 2, yy / 1.5, 128 + 60 * np.sin(xx / 17.0)], -1) + rng.normal(0, 6, (384, 512, 3))
+    inp, out = OUT / "picture.png", OUT / "steppe_2x.png"
+    Image.fromarray(pic.clip(0, 255).astype("uint8")).save(inp)
+    w = mlx_worker.Worker()
+    w.steppe({"image": str(inp), "out": str(out), "times": 1, "file": weights, "hff": 0.9, "seed": 0,
+              "vae_repo": src[0], "vae_family": src[2], "vae_revision": src[1]})
+    res = np.asarray(Image.open(out).convert("RGB"), dtype=np.float32)
+    small = np.asarray(Image.open(out).convert("RGB").resize((512, 384), Image.BICUBIC), dtype=np.float32)
+    diff = float(np.abs(small - pic.clip(0, 255)).mean())
+    ok = res.shape == (768, 1024, 3) and np.isfinite(res).all() and res.std() > 5 and diff < 25
+    print(f"{'✓' if ok else '✗'} whole picture with {src[0].split('/')[1]}'s decoder: {res.shape[1]}×{res.shape[0]}, "
+          f"{diff:.1f} levels from the original on average (saved: {out})")
 
 
 if __name__ == "__main__":

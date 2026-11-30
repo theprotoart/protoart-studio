@@ -522,13 +522,14 @@ class Worker:
         from mflux.models.flux2.latent_creator.flux2_latent_creator import Flux2LatentCreator
         vae = getattr(self.model, "vae", None) if self.family in ("flux2", "flux3") else None
         if vae is None:
-            key = (a.get("vae_repo"), a.get("vae_family"))
+            key = (a.get("vae_repo"), a.get("vae_family"), a.get("vae_revision"))
             if getattr(self, "_vae_key", None) != key or getattr(self, "_vae", None) is None:
                 self._vae, self._vae_key = None, None
                 path = a["vae_repo"]
                 if "/" in path and not os.path.exists(path):
                     from huggingface_hub import snapshot_download
-                    path = snapshot_download(path, local_files_only=True, allow_patterns=["vae/*"])
+                    path = snapshot_download(path, local_files_only=True, revision=a.get("vae_revision"),
+                                             allow_patterns=["vae/*"])
                 send({"type": "status", "msg": "Loading the picture decoder…"})
                 self._vae, self._vae_key = _flux2_vae_only(path, a.get("vae_family") or "flux2"), key
             vae = self._vae
@@ -818,10 +819,13 @@ def _flux2_vae_only(path, family):
         def get_download_patterns():
             return ["vae/*.safetensors", "vae/*.json"]
 
+        quantization_predicate = staticmethod(Full.quantization_predicate)
+
     weights = WeightLoader.load(weight_definition=VaeOnly, model_path=path)
     vae = Flux2VAE()
     vae.decode_mode = VAEBlockDecoder.LOW_MEMORY
-    WeightApplier.apply_and_quantize_single(weights, vae, comp[0], None)
+    # the same way the whole model applies its weights (a 4-bit folder may keep parts of the VAE quantized)
+    WeightApplier.apply_and_quantize(weights=weights, models={"vae": vae}, quantize_arg=None, weight_definition=VaeOnly)
     return vae
 
 def main():
