@@ -80,6 +80,8 @@ def run_torch():
             name = FILES[("sd15", kind)]
             if not cached(IP_REPO, name):
                 continue
+            from transformers import CLIPImageProcessor  # (unload_ip_adapter takes the picture reader off the pipeline)
+            pipe.register_modules(image_encoder=enc, feature_extractor=pipe.feature_extractor or CLIPImageProcessor())
             pipe.load_ip_adapter(IP_REPO, subfolder="models", weight_name=name.split("/")[-1], image_encoder_folder=None)
             pipe.set_ip_adapter_scale(0.7)
             e = pipe.prepare_ip_adapter_image_embeds(ip_adapter_image=picture(), ip_adapter_image_embeds=None, device=dev,
