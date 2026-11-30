@@ -347,6 +347,29 @@ class LoraTypeOverrideTests(unittest.TestCase):
                 loras.NAME_FAMILY.clear(); loras.NAME_FAMILY.update(old_n)
 
 
+class LoraFlavorOverrideTests(unittest.TestCase):
+    def test_pony_pick(self):
+        """Fix a type → Pony: an SDXL LoRA of the Pony kind (family sdxl, flavor pony, both marked as yours)."""
+        import tempfile as _tf
+        old = dict(loras.NAME_FLAVOR), dict(loras.NAME_FAMILY)
+        with _tf.TemporaryDirectory() as d:
+            write_fake_safetensors(Path(d) / "amanda_x.safetensors", ["lora_unet_down_blocks_0_attentions_0_proj_in.lora_down.weight", "lora_te_text_model.x"])
+            try:
+                loras.NAME_FLAVOR.clear(); loras.NAME_FAMILY.clear()
+                loras.NAME_FAMILY["amanda_x"] = "sdxl"
+                loras.NAME_FLAVOR["amanda_x"] = "pony"
+                r = {x["name"]: x for x in loras.all_loras(d)}["amanda_x"]
+                self.assertEqual((r["family"], r["flavor"]), ("sdxl", "pony"))
+                self.assertTrue(r["family_set"] and r["flavor_set"])
+            finally:
+                loras.NAME_FLAVOR.clear(); loras.NAME_FLAVOR.update(old[0])
+                loras.NAME_FAMILY.clear(); loras.NAME_FAMILY.update(old[1])
+
+    def test_backend_accepts_flavors(self):
+        src = (Path(__file__).resolve().parents[1] / "bee_backend.py").read_text()
+        self.assertEqual(src.count('fam = "sdxl" if fl else fam'), 2)  # lora_family and model_family
+
+
 class ModelTypeOverrideTests(unittest.TestCase):
     def test_you_can_retype_a_model_file(self):
         import engine

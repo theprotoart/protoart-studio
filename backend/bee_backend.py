@@ -127,6 +127,8 @@ model_hub.LOCAL_MODELS[:] = [m for m in (library.get_setting("local_models", [])
 model_hub.MODEL_DIRS[:] = [d for d in (library.get_setting("model_dirs", []) or []) if isinstance(d, str)]
 model_hub.MODEL_FAMILY.update({k: v for k, v in (library.get_setting("model_families", {}) or {}).items()
                                if isinstance(k, str) and v in ("sd15", "sdxl")})
+model_hub.MODEL_FLAVOR.update({k: v for k, v in (library.get_setting("model_flavors", {}) or {}).items()
+                               if isinstance(k, str) and v in loras.FLAVORS})
 model_hub.USER_MODELS[:] = [m for m in (library.get_setting("user_models", []) or []) if isinstance(m, dict)]
 import local_copy  # noqa: E402
 local_copy.KEPT.update({k: v for k, v in (library.get_setting("kept_copies", {}) or {}).items()
@@ -143,6 +145,8 @@ loras.FOLDER_FAMILY.update({k: v for k, v in (library.get_setting("lora_dir_fami
                             if isinstance(k, str) and v in loras.FAMILIES})
 loras.NAME_FAMILY.update({k: v for k, v in (library.get_setting("lora_families", {}) or {}).items()
                           if isinstance(k, str) and v in loras.FAMILIES})
+loras.NAME_FLAVOR.update({k: v for k, v in (library.get_setting("lora_flavors", {}) or {}).items()
+                          if isinstance(k, str) and v in loras.FLAVORS})
 _store = library.get_setting("model_store")  # 📦 model files moved to another drive (Settings → Model files)
 STORE_MISSING = None
 if _store:
@@ -831,6 +835,13 @@ def handle_quick(cmd, a):
         mid, fam = str(a.get("id") or ""), a.get("family")
         if ":" not in mid:
             raise ValueError("Only your own model files can be re-typed.")
+        fl = fam if fam in loras.FLAVORS else None  # Pony / Illustrious / NoobAI: an SDXL model of that kind
+        fam = "sdxl" if fl else fam
+        if fl:
+            model_hub.MODEL_FLAVOR[mid] = fl
+        else:
+            model_hub.MODEL_FLAVOR.pop(mid, None)
+        library.set_setting("model_flavors", dict(model_hub.MODEL_FLAVOR))
         if fam in ("sd15", "sdxl"):
             model_hub.MODEL_FAMILY[mid] = fam
         else:
@@ -843,6 +854,13 @@ def handle_quick(cmd, a):
         name, fam = str(a.get("name") or ""), a.get("family")
         if not name:
             raise ValueError("Which LoRA?")
+        fl = fam if fam in loras.FLAVORS else None  # Pony / Illustrious / NoobAI: an SDXL LoRA made for that kind
+        fam = "sdxl" if fl else fam
+        if fl:
+            loras.NAME_FLAVOR[name] = fl
+        else:
+            loras.NAME_FLAVOR.pop(name, None)
+        library.set_setting("lora_flavors", dict(loras.NAME_FLAVOR))
         moved = None
         if fam in loras.FAMILIES and a.get("move", True):
             moved = move_lora_to_type_folder(name, fam)  # into the LoRA folder set to that type, if there is one

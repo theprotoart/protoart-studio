@@ -900,6 +900,9 @@ def all_models():
                           min_ram_gb=16 if fam == "sdxl" else 8, low_memory_min_ram_gb=8 if fam == "sdxl" else None)
         elif spec and spec.get("family") == fam:
             m[mid] = dict(spec, family_set=True)
+    for mid, fl in model_hub.MODEL_FLAVOR.items():  # … and Pony / Illustrious / NoobAI for an SDXL file
+        if mid in m and m[mid].get("family") == "sdxl" and fl in lora_scan.FLAVORS:
+            m[mid] = dict(m[mid], flavor=fl, flavor_set=True)
     _tell_apart(m)
     return m
 

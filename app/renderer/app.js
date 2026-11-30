@@ -1166,6 +1166,8 @@ const FAMILY_LABEL = { sd15: "SD 1.5", sdxl: "SDXL", ernie: "ERNIE", flux: "FLUX
 // The "Fix a type" and LoRA-folder type buttons are built from it, so a new base model shows up there by adding it
 // to both lists (and a name in FAMILY_LABEL).
 const LORA_FAMILIES = ["sd15", "sdxl", "flux", "flux2", "flux3", "ernie", "zimage", "qwen21", "krea2", "fibo2", "moss", "h3", "ideogram4"];
+const TYPE_FLAVORS = [{ id: "pony", label: "Pony", flavor: true }, { id: "illustrious", label: "Illustrious", flavor: true },
+                      { id: "noobai", label: "NoobAI", flavor: true }];  // Fix a type: SDXL kinds
 const LORA_TYPE_LABEL = { flux2: "Klein", moss: "MOSS", h3: "MiniMax-H3", ideogram4: "Ideogram 4" };  // shorter button names where FAMILY_LABEL is long
 const SD_FAMILIES = ["sd15", "sdxl", "sd2"];
 const NEW_FAST = ["zimage", "qwen21", "krea2", "fibo2", "ideogram4"];  // FLUX.2 [klein] 4B: named by the model, so its LoRAs and models match
@@ -1676,7 +1678,7 @@ const protoartApp = createApp({
       selWords: "",        // 🔍 Select by words: what to select
       soundsOn: window.ProtoSound ? window.ProtoSound.enabled : true,
       TAG_DICT: window.TAG_DICT || {}, ideas: { cat: Object.keys(window.TAG_DICT || {})[0] || "", q: "" },
-      FAMILY_LABEL, LICENCES, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
+      FAMILY_LABEL, TYPE_FLAVORS, LICENCES, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
       loraSort: loadJSON("protoart.loraSort", "az"),   // LoRA list order
       modelKind: loadJSON("protoart.modelKind", ""),  // Create's model list filter ('' = all kinds)
       loraKind: "",                                      // LoRA list filter ('' = all)   // the brush-size ring that follows the pointer while painting
@@ -1930,6 +1932,7 @@ const protoartApp = createApp({
               "<b>👤 Keep the face</b> (Style transfer → Made with): the person in your picture keeps their face while the picture takes on the style. On Macs under 16 GB it uses an SD 1.5 model with IP-Adapter FaceID (light enough for 8 GB); on 16 GB+ Macs with an SDXL model it uses InstantID (the style first with SDXL · InstantStyle, then the face is brought back). Best for one person with a clear face. Its face models are for non-commercial use only; only use faces you have permission to use.",
               "<b>No more freezes on 8 GB</b> with ControlNet and Style transfer: the ControlNet now saves memory the same way the image model does (one step at 768 px took 15 minutes and froze the Mac), and on Macs under 16 GB 👤 Keep the face works at up to 640 px and SDXL · InstantStyle at up to 832 px. ✨ Edit model is still the quickest Style transfer on 8 GB (about 3 minutes).",
               "<b>Smaller, quicker Image to image</b>: pick <b>Size: Full · ¾ · ½</b> (little pies: the lit slice is how much of the size you get) (Change it, ControlNet, Inpaint, and Style transfer with SDXL · InstantStyle or 👤 Keep the face): the picture keeps its shape at a smaller size (½ is about 4× quicker).",
+              "<b>Fix a type: Pony, Illustrious and NoobAI</b> (Models → Fix a type): mark a LoRA or a model file as that kind of SDXL when the app didn't spot it from the name. Its quality tags and the LoRA list's ⚠ matching then follow your pick.",
               "<b>⚡ ControlNet on the fast engine</b>: 🦴 Pose &amp; ControlNet in Create and ControlNet in Image to image now run on the fast engine (Apple GPU) with SDXL, Pony, Illustrious and SD 1.5 models, so they're several times faster: Union ProMax, your own ControlNet files, and the standard SD 1.5 ones once downloaded. The map (depth, pose, edges) is made first, as before. Older-style files and DiffusionBee's ControlNets still use the standard engine.",
               "<b>Codeberg links</b> work in <b>📥 Add from link</b> like GitHub ones: an add-on's page (Install), a repository of ComfyUI workflows (pick one) or a workflow file.",
               "<b>🧩 Add-ons</b>: small tools other people make. Paste the link of an add-on's GitHub or Codeberg page in <b>Models → 📥 Add from link</b>, press Check, read who made it and what it needs, then press <b>Install</b>: it appears as a card in <b>Tools</b> with its own settings and a Run button, and what it makes goes to the Library. Each add-on gets its own space: it can't change your files or the app, has no internet unless it says it needs it, and Remove deletes it. Want to make one? See docs/ADDONS.md (there's an example: Pixel art).",
@@ -3505,7 +3508,9 @@ const protoartApp = createApp({
       return this.currentModel?.family || "sdxl";
     },
     loraTypeChoices() {
-      return [{ id: "", label: "Auto" }, ...LORA_FAMILIES.map((id) => ({ id, label: LORA_TYPE_LABEL[id] || FAMILY_LABEL[id] || id }))];
+      const out = [{ id: "", label: "Auto" }, ...LORA_FAMILIES.map((id) => ({ id, label: LORA_TYPE_LABEL[id] || FAMILY_LABEL[id] || id }))];
+      out.splice(3, 0, ...TYPE_FLAVORS);  // Pony / Illustrious / NoobAI right after SDXL (they're SDXL models)
+      return out;
     },
     familyLabel() {
       return FAMILY_LABEL[this.family];
@@ -6382,7 +6387,8 @@ const protoartApp = createApp({
         .map(([d, f]) => ({ path: d, name: d.slice(pre.length), family: f }));
     },
     loraTypeText(l) {
-      const t = (l.kind === "model" ? "base model · " : "LoRA · ") + (FAMILY_LABEL[l.family] || "type unknown");
+      const t = (l.kind === "model" ? "base model · " : "LoRA · ") + (FAMILY_LABEL[l.family] || "type unknown")
+        + (l.family === "sdxl" && FLAVOR_LABEL[l.flavor] ? " · " + FLAVOR_LABEL[l.flavor] : "");
       if (l.family_set) return `${t} · you picked it` + (l.detected_family && l.detected_family !== l.family ? ` (file looked like ${FAMILY_LABEL[l.detected_family] || "?"})` : "");
       if (l.detected_family && l.detected_family !== l.family) return `${t} · from its folder (file looked like ${FAMILY_LABEL[l.detected_family] || "?"})`;
       return `${t} · read from the file`;
@@ -6392,7 +6398,7 @@ const protoartApp = createApp({
       try {
         await call("model_family", { id: m.id, family: family || null });
         this.models = await call("list_models");
-        this.loraFix.msg = `${m.label} → ${family ? FAMILY_LABEL[family] : "automatic"}` + (m.id === this.form.model ? " · loads as that next time" : "");
+        this.loraFix.msg = `${m.label} → ${family ? FAMILY_LABEL[family] || FLAVOR_LABEL[family] : "automatic"}` + (m.id === this.form.model ? " · loads as that next time" : "");
         this.status = this.loraFix.msg;
         if (m.id === this.form.model) this.onModelChange();
       } catch (e) {
@@ -6419,7 +6425,7 @@ const protoartApp = createApp({
       try {
         const r = await call("lora_family", { name: l.name, family: family || null, move: this.loraFix.move });
         await this.refreshLoras();
-        const t = family ? FAMILY_LABEL[family] : "automatic";
+        const t = family ? FAMILY_LABEL[family] || FLAVOR_LABEL[family] : "automatic";
         const m = r.moved;
         this.loraFix.msg = `${l.name} → ${t}` + (m && m.to ? ` · moved to ${m.to}` : m && m.skipped && family && this.loraFix.move ? ` · not moved: ${m.skipped}` : "");
         this.status = this.loraFix.msg;

@@ -143,6 +143,7 @@ def _flux_generation(joined):
 EXTRA_DIRS = []  # more folders to look in (Settings -> LoRA folders), set by the backend
 FOLDER_FAMILY = {}  # folder -> "sd15" / "sdxl" / "flux" / "ernie": every LoRA in it counts as that type
 NAME_FAMILY = {}    # LoRA name -> type you picked for that one LoRA (wins over its folder and the file)
+NAME_FLAVOR = {}    # LoRA name -> "pony" / "illustrious" / "noobai" you picked (an SDXL LoRA made for that kind)
 _header_cache = {}  # path -> (mtime, size, family, is_lora, meta)
 LORA_KEY_MARKERS = ("lora", "lokr", "hada", "oft_", "dora_scale")
 
@@ -240,8 +241,11 @@ def all_loras(lora_dir):
     """Your LoRA folders and DiffusionBee's, with each folder's assigned type applied (Settings → LoRA folders)."""
     # LoRAs the app uses by itself (Expand's outpaint LoRA) aren't for picking in Create
     out = [r for r in _all_loras(lora_dir) if not _internal(r)]
-    if FOLDER_FAMILY or NAME_FAMILY:
+    if FOLDER_FAMILY or NAME_FAMILY or NAME_FLAVOR:
         for row in out:
+            fl = NAME_FLAVOR.get(row["name"])
+            if fl in FLAVORS:
+                row["flavor"], row["flavor_set"] = fl, True
             fam = NAME_FAMILY.get(row["name"]) if NAME_FAMILY.get(row["name"]) in FAMILIES else None
             if fam:
                 row["family_set"] = True  # you picked it for this LoRA

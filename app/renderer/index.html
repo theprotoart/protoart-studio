@@ -1633,14 +1633,15 @@
         <td class="lf-type"><button class="ghost small lock-btn" :class="{on: typeLocked(l)}" @click="toggleTypeLock(l)"
                   :title="typeLocked(l) ? 'Locked: this type can\'t be changed by accident. Click to unlock.' : 'Unlocked. Click to lock this type (picking a type locks it too).'">{{ typeLocked(l) ? '🔒' : '🔓' }}</button>
           <div class="seg" :class="{locked: typeLocked(l)}">
-          <button v-for="f in (l.kind === 'model' ? [{id: '', label: 'Auto'}, {id: 'sd15', label: 'SD 1.5'}, {id: 'sdxl', label: 'SDXL'}] : loraTypeChoices)" :key="f.id"
-                  :class="{on: f.id ? (l.family_set && l.family === f.id) : !l.family_set}" :disabled="typeLocked(l)" @click="setLoraFamily(l, f.id)">{{ f.label }}</button>
+          <button v-for="f in (l.kind === 'model' ? [{id: '', label: 'Auto'}, {id: 'sd15', label: 'SD 1.5'}, {id: 'sdxl', label: 'SDXL'}, ...TYPE_FLAVORS] : loraTypeChoices)" :key="f.id"
+                  :class="{on: f.flavor ? (l.flavor_set && l.flavor === f.id) : f.id ? (l.family_set && l.family === f.id && !l.flavor_set) : !l.family_set && !l.flavor_set}"
+                  :disabled="typeLocked(l)" @click="setLoraFamily(l, f.id)" :title="f.flavor ? 'An SDXL ' + (l.kind === 'model' ? 'model' : 'LoRA') + ' of the ' + f.label + ' kind (its own quality tags; its LoRAs match it best)' : ''">{{ f.label }}</button>
         </div></td></tr>
     </table>
     <p v-else-if="loraFix.q.trim()" class="hint">No LoRA or model names contain “{{ loraFix.q }}”{{ loraFix.unknownOnly ? ' among those of unknown type' : '' }}.</p>
     <p v-else-if="loraFix.unknownOnly" class="hint">Every LoRA and model file has a type.</p>
     <p v-if="loraFixList.length" class="hint">{{ loraFixList.length }} listed · 🔒 = locked (a type you picked locks itself; click the lock to change it).</p>
-    <p class="hint">Base model <b>files</b> (.safetensors / .ckpt / DiffusionBee) can only be SD 1.5 or SDXL (Pony, Illustrious and NoobAI are SDXL):
+    <p class="hint">Base model <b>files</b> (.safetensors / .ckpt / DiffusionBee) can only be SD 1.5 or SDXL (Pony, Illustrious and NoobAI are SDXL: picking one of them marks the file as that kind of SDXL):
       that's all a single file can be loaded as. FLUX and ERNIE come as whole model folders, and their type is read from the folder.</p>
     <p v-if="loraFix.msg" class="hint">{{ loraFix.msg }}</p>
         </div>

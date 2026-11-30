@@ -242,6 +242,7 @@ def to_spec(m):
 
 
 # ------------------------------------------------------------------ models from your own files (offline)
+MODEL_FLAVOR = {}   # saved setting "model_flavors": model id -> "pony" / "illustrious" / "noobai" you picked (SDXL)
 MODEL_FAMILY = {}   # saved setting "model_families": model id -> "sd15"/"sdxl" you picked for a model file
 LOCAL_MODELS = []   # saved setting "local_models": files or diffusers folders you added
 MODEL_DIRS = []     # saved setting "model_dirs": folders scanned for checkpoints
