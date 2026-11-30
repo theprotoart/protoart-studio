@@ -98,6 +98,7 @@ import loras  # noqa: E402
 import nsfw as content  # noqa: E402
 import civitai  # noqa: E402
 import diffusionbee  # noqa: E402
+import jobclock  # noqa: E402
 import embeddings  # noqa: E402
 import model_hub  # noqa: E402
 from library import Library  # noqa: E402
@@ -1061,6 +1062,8 @@ def handle_quick(cmd, a):
         else:
             return r
         raise ValueError(problem)  # (outside the except: not read as a Hugging Face download problem)
+    if cmd == "speed_report":  # ⏱ picture info → where the time went (the job that made this picture)
+        return jobclock.for_record(a.get("record"))
     if cmd == "addon_list":  # Tools → 🧩 Add-ons
         import addons
         return {"addons": [{"id": k, "manifest": v["manifest"], "sha": v.get("sha"), "from": v.get("from"),
@@ -2986,6 +2989,7 @@ def main():
         try:
             eng = engine()
             eng.current_job = mid
+            jobclock.start(mid, kind, a)  # ⏱ where this job's time goes (job_report at the end)
             eng.output_format = ("jpeg" if settings["image_format"] == "jpeg" else "png",
                                  max(50, min(100, int(settings["jpeg_quality"] or 92))))
             eng.previews = bool(settings.get("previews", True))
@@ -3023,6 +3027,12 @@ def main():
         finally:
             if forced:
                 net.set_online(False)
+            try:
+                rep = jobclock.finish()
+                if rep and rep.get("total", 0) >= 3 and (rep.get("steps") or rep.get("load")):
+                    emit(dict(rep, type="job_report", job=mid))
+            except Exception:  # noqa: BLE001
+                log(traceback.format_exc())
             if eng is not None:
                 eng.current_job = None
                 try:

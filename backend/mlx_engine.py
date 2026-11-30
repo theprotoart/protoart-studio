@@ -213,10 +213,17 @@ class MlxEngine:
             self.emit({"type": "job_engine", "engine": "mlx"})
         self.proc.stdin.write(json.dumps(msg) + "\n")
         self.proc.stdin.flush()
+        t0 = time.time()
         try:
-            return self._request_loop(on_event, finish, skip_event)
+            ev = self._request_loop(on_event, finish, skip_event)
         finally:
             self._freeze(False)
+            if self._cmd == "load":  # ⏱ this job's loading time
+                import jobclock
+                jobclock.loading(time.time() - t0, msg.get("repo") or msg.get("model") or msg.get("dir") or "fast engine")
+        if isinstance(ev, dict) and ev.get("peak_gb"):
+            self.emit({"type": "peak_memory", "gb": ev["peak_gb"]})
+        return ev
 
     def _request_loop(self, on_event, finish, skip_event):
         sent_cancel = False

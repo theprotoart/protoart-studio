@@ -648,6 +648,18 @@ class Engine:
         return a["out"]
 
 
+
+def _peak_gb(reset=False):
+    """⏱ The most memory the Apple GPU held for this picture (GB), for the app's "where the time went"."""
+    try:
+        import mlx.core as mx
+        if reset:
+            mx.reset_peak_memory()
+            return None
+        return round(mx.get_peak_memory() / 2**30, 2)
+    except Exception:  # noqa: BLE001
+        return None
+
 def main():
     eng = Engine()
     jobs, cv = [], threading.Condition()
@@ -685,7 +697,9 @@ def main():
                 eng.load(msg)
                 send({"type": "loaded"})
             elif cmd == "generate":
-                send({"type": "done", "path": eng.generate(msg)})
+                _peak_gb(reset=True)
+                out = eng.generate(msg)
+                send({"type": "done", "path": out, "peak_gb": _peak_gb()})
             elif cmd == "write":  # ⇄ Convert / ✨ Enhance with the small writer, on the Apple GPU
                 send({"type": "done", "text": eng.write(msg)})
         except Cancelled:

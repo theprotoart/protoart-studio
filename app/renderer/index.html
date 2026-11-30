@@ -6485,6 +6485,7 @@
             <button v-if="detail.seed != null" class="link small-link" @click="findSeed(detail.seed)" title="Show every picture in the Library made with this seed">find all with this seed</button></td></tr>
           <tr v-if="detail.settings?.clip_skip"><td>CLIP skip</td><td>{{ detail.settings.clip_skip }}</td></tr>
           <tr><td>Made with</td><td>{{ madeWith(detail) }}</td></tr>
+          <tr v-if="detailSpeed?.summary"><td>Time</td><td>{{ detailSpeed.summary }}</td></tr>
           <tr v-if="enhanceInfo(detail)"><td>Upscaled</td><td>{{ enhanceInfo(detail) }}</td></tr>
           <tr v-if="lookInfo(detail)"><td>Style</td><td>{{ lookInfo(detail) }}</td></tr>
           <tr v-if="pickedInfo(detail).length"><td>Picked</td><td><ul class="picked-list"><li v-for="(x, i) in pickedInfo(detail)" :key="i">{{ x }}</li></ul></td></tr>

@@ -702,6 +702,18 @@ class _Hooks:
         pass
 
 
+
+def _peak_gb(reset=False):
+    """⏱ The most memory the Apple GPU held for this picture (GB), for the app's "where the time went"."""
+    try:
+        import mlx.core as mx
+        if reset:
+            mx.reset_peak_memory()
+            return None
+        return round(mx.get_peak_memory() / 2**30, 2)
+    except Exception:  # noqa: BLE001
+        return None
+
 def main():
     worker = Worker()
     jobs = []
@@ -756,7 +768,9 @@ def main():
                             save_copy=bool(msg.get("save_copy")))
                 send({"type": "loaded"})
             elif cmd == "generate":
-                send({"type": "done", "path": worker.generate(msg)})
+                _peak_gb(reset=True)
+                out = worker.generate(msg)
+                send({"type": "done", "path": out, "peak_gb": _peak_gb()})
         except Cancelled:
             send({"type": "error", "cancelled": True, "msg": "Stopped"})
         except Exception as e:

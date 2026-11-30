@@ -1808,6 +1808,8 @@ const protoartApp = createApp({
       toolsUndo: null,
       libLoras: [],
       detail: null,
+      detailSpeed: null,  // ⏱ the job report of the picture open in picture info
+      lastReport: null,   // ⏱ the last finished job's report (Create's line under Generate)
       selectMode: false,
       selected: [],
       confirmDel: null,   // {ids, count, versions, include_versions}
@@ -1930,6 +1932,7 @@ const protoartApp = createApp({
               "<b>Quicker loading from an external drive</b>: an SDXL, Pony or SD 1.5 file kept on an external drive is read from it once, then the fast engine keeps a copy of what it needs on your Mac (only when there's 10 GB to spare), so the next loads don't wait for the drive.",
               "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
               "<b>👤 Face detailer on the fast engine</b> with SD 1.5, SDXL and Pony models: faces are redrawn several times faster, and it no longer sends the picture to the standard engine (🐌).",
+              "<b>⏱ Where the time went</b>: picture info now has a <b>Time</b> row (how long the picture took: loading, drawing, seconds a step), and if your Mac ran out of memory while making it, the app says so and what helps (a smaller size, or closing other apps).",
               "<b>♻️ FLUX 3 and other FLUX-type models about 25% quicker</b> in ⚡ Fast mode: on runs of 10 steps or more (FLUX 3 Klein's 16, ✨ Edit with words), a quarter of the steps reuse the model's last answer instead of working it out again. Fine detail can change a little; switch ⚡ Fast mode off in Create to work out every step. 4-step models (FLUX.2 Klein) are already as short as they go.",
               "<b>FLUX 3 on 8 GB Macs</b>: on Macs that use the low-memory mode, pictures are now encoded and decoded in tiles, so a big picture or extra picture no longer asks for one huge block of memory (the “maximum allowed buffer size” error).",
               "<b>🔁 Face swap, cleaner</b> (Image to image → 🔁 Face swap): <b>Keep what's in front of the face</b> (hair, hands, glasses stay in front; on by default), <b>Only the face itself</b> (the hairline, ears and neck stay as they are), a <b>Likeness</b> slider (softer or stronger), and <b>Keep their expression</b> (the person's own smile or open mouth comes back on the new face). Each downloads a small model the first time.",
@@ -3307,6 +3310,7 @@ const protoartApp = createApp({
               "The first picture after opening the app is slower (the model loads into memory); the next ones are faster.",
               "<b>“Your Mac is short of memory”</b> above the pictures: other apps (a browser with many tabs, Discord, other image apps) are holding the memory, so the Mac moves the model to the disk and every step waits for it. Quitting them makes SDXL several times faster (on an 8 GB Mac, about 30–100 s a step with browsers open, a handful without). The note's ✕ hides it.",
               "<b>Inpaint or Camera angle takes 10+ minutes</b> (the preview says 40–70 s a step): the Mac is out of memory (the engine's log showed 0.3 GB free and the disk in use). Inpaint at 768 px normally takes well under a minute on an 8 GB M1, and 📷 Camera angle a minute or two. Quit other apps (web browsers, video and chat apps), don't mix many jobs with different models in the queue (each switch reloads a model), and use a smaller picture.",
+              "<b>Why was that slow?</b> Open the picture's info: the <b>Time</b> row splits loading from drawing, and says when memory was full (macOS moved some to disk, the biggest slowdown on 8 GB Macs) or when it used the standard engine 🐌 and why.",
               "On 8 GB Macs: <b>SD 1.5 at 512 px</b> is quickest, <b>⚡ Fast mode</b> cuts steps to 6, ERNIE runs best on the fast engine at <b>Medium (768)</b>. Quit other apps so macOS doesn't swap.",
               "Hi-res fix, the face detailer and the image prompt each add time; turn them off for quick drafts. Turning off the live preview (Settings) helps a little." ] },
             { h: "🎚 Adjust: “No handler registered” or the preview stays black", items: [
@@ -4847,6 +4851,12 @@ const protoartApp = createApp({
   },
 
   watch: {
+    detail(d) {  // ⏱ picture info: where the time went making it (kept by the backend for its last 2000 jobs)
+      this.detailSpeed = null;
+      if (!d || d.id == null) return;
+      const id = d.id;
+      call("speed_report", { record: id }).then((r) => { if (this.detail && this.detail.id === id) this.detailSpeed = r || null; }).catch(() => {});
+    },
     currentModel(m, old) {  // ⚡ the first model the app opens on: Fast mode on by default (unless you've turned it off)
       if (!old && m && m.fast_mode && this.fastDefault && !this.form.fast) this.toggleFast(true, false);
     },
@@ -5071,6 +5081,10 @@ const protoartApp = createApp({
       if (m.type === "status") { this.status = m.msg; this.engineStatus = m.msg; }
       if (m.type === "progress") this.onProgress(m);
       if (m.type === "job_engine" && m.job != null) this.jobEngines = { ...this.jobEngines, [m.job]: m.engine };  // 🔥 / 🐌
+      if (m.type === "job_report" && m.job != null) {  // ⏱ where the finished job's time went
+        this.lastReport = m;
+        if ((m.swap_mb || 0) >= 500) this.status = "⏱ " + m.summary;  // memory ran out: say so (it's what to fix)
+      }
       if (m.type === "enhanced_prompt") this.lastEnhanced = { prompt: m.prompt, original: m.original };
       if (m.type === "model_ready") this.readyModel = m.model;
       if (m.type === "model_unloaded") this.readyModel = ""; // let go after 10 idle minutes (Macs under 16 GB)

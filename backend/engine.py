@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 import nsfw as nsfw_words
+import jobclock
 import kept
 import paths
 import kv_cache
@@ -1009,6 +1010,7 @@ class Engine:
     def emit(self, msg):
         if self.current_job is not None:
             msg = dict(msg, job=self.current_job)
+            jobclock.note(msg)  # ⏱ where this job's time goes
         self._emit(msg)
 
     # ------------------------------------------------------------ info
@@ -1377,6 +1379,7 @@ class Engine:
             self.family = "anima"
             self.loaded_key = key
             print(f"[timing] loaded {model_id} in {time.time() - load_started:.1f}s", flush=True)
+            jobclock.loading(time.time() - load_started, model_id)
             self.emit({"type": "status", "msg": f"{spec['label']} loaded"})
             return
         if spec.get("hub_file"):  # single checkpoint file from Hugging Face: download, then load like a local file
@@ -1535,6 +1538,7 @@ class Engine:
         self.family = family
         self.loaded_key = key
         self.base_scheduler_config = dict(pipe.scheduler.config)
+        jobclock.loading(time.time() - load_started, model_id)
         print(f"[timing] loaded {model_id} in {time.time() - load_started:.1f}s "
               f"(lean={lean}, low_memory={low_memory}, ram={ram} GB, free {_free_ram_gb():.1f} GB, "
               f"swap {_swap_used_gb():.1f} GB)", flush=True)
@@ -3762,6 +3766,7 @@ class Engine:
                     return res
             else:
                 print(f"[sdxl-mlx] PyTorch for this picture: {why}", flush=True)
+                self.emit({"type": "job_engine", "engine": "torch", "why": why})
         if self.sdxl_mlx is not None:
             self.sdxl_mlx.stop()  # only one copy of a big model in memory
         if control and not control.get("already_map") and 0 < total_ram_gb() < 16:
