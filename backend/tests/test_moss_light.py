@@ -2,8 +2,6 @@
 import sys
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import moss_light  # noqa: E402
@@ -24,8 +22,11 @@ def test_key_must_fit():
     assert moss_light.check_meta({})
     for bad in ({"plato.target_preset": "krea2"}, {"plato.source_layer": "-2"}, {"plato.num_layers": "12"},
                 {"plato.source_layer_norm": "false"}):
-        with pytest.raises(ValueError):
+        try:
             moss_light.check_meta(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted a key it can't use: {bad}")
 
 
 def test_wired_in():
