@@ -7056,13 +7056,19 @@ class Engine:
         try:
             image, n = self.face_swapper.swap(face_pic, target, which=args.get("which") or "all",
                                               source_index=args.get("face_index") or 0, boost=args.get("boost") or 1,
-                                              extra_faces=extra, marks=marks)
+                                              extra_faces=extra, marks=marks, occlusion=bool(args.get("occlusion")),
+                                              region=bool(args.get("region")),
+                                              strength=max(0.0, min(1.0, float(args.get("strength", 0.5)))),
+                                              expression=max(0.0, min(1.0, float(args.get("expression") or 0))))
         except ValueError as e:
             msg = str(e)
             raise UserError(msg[:1].upper() + msg[1:] + ".")
         info = {"faces": n, "boost": int(args.get("boost") or 1), "licence": self.face_swapper.licence,
                 "swapper": self.face_swapper.label,
-                "likeness_photos": getattr(self.face_swapper, "photos_used", 1), "marked_by_hand": bool(marks)}
+                "likeness_photos": getattr(self.face_swapper, "photos_used", 1), "marked_by_hand": bool(marks),
+                **{k: args[k] for k in ("occlusion", "region", "strength", "expression") if args.get(k) not in (None, False, 0)}}
+        if getattr(self.face_swapper, "skipped", None):
+            info["skipped"] = list(self.face_swapper.skipped)
         if args.get("restore", True):  # tidy the new face (CodeFormer, blended so skin texture survives)
             image, finfo = self._restore_faces(image, {"face_model": args.get("face_model") or "codeformer",
                                                        "face_strength": args.get("face_strength", 0.6),

@@ -251,7 +251,8 @@ function defaultForm() {
     var_seed: -1, var_strength: 0,  // 🎲 Small change (variation seed): 0 = off
     seamless: false,  // 🧱 Seamless: the picture tiles
     regions: { on: false, layout: "cols", ratios: "1,1", prompts: ["", ""], base: 0.2, add_main: false, refine: 0.5, boxes: [] },  // 🗺 Regional prompts (boxes: 📦 drawn areas)
-    swap: { face: "", more: [], which: "all", picks: [], marks: [], boost: 1, restore: true, consent: false, model: "hyperswap" },  // 🔁 Face swap (Image to image)
+    swap: { face: "", more: [], which: "all", picks: [], marks: [], boost: 1, restore: true, consent: false, model: "hyperswap",
+            occlusion: true, region: false, strength: 0.5, expression: 0 },  // 🔁 Face swap (Image to image)
     vae: "",
     restore_faces: false, face_strength: 0.8, face_model: "codeformer", face_fidelity: 0.5, enhance_prompt: false, clip_skip: 1, quality_tags: true,
     init_image: "", strength: 0.6, use_init_size: false, size_link: false, size_ratio: 1,
@@ -1923,6 +1924,7 @@ const protoartApp = createApp({
             { h: "Since 1.6.35", items: [
               "<b>Quicker loading from an external drive</b>: an SDXL, Pony or SD 1.5 file kept on an external drive is read from it once, then the fast engine keeps a copy of what it needs on your Mac (only when there's 10 GB to spare), so the next loads don't wait for the drive.",
               "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
+              "<b>🔁 Face swap, cleaner</b> (Image to image → 🔁 Face swap): <b>Keep what's in front of the face</b> (hair, hands, glasses stay in front; on by default), <b>Only the face itself</b> (the hairline, ears and neck stay as they are), a <b>Likeness</b> slider (softer or stronger), and <b>Keep their expression</b> (the person's own smile or open mouth comes back on the new face). Each downloads a small model the first time.",
               "<b>👤 Keep the face on the fast engine</b> (Style transfer → Made with → 👤 Keep the face, with SD 1.5 on Macs under 16 GB): switched on together with the Instant look, by the same check.",
               "<b>🖼 Instant look on the fast engine</b> (SD 1.5, SDXL, Pony): once <i>Check fast image prompt.command</i> (in the ProtoartStudio folder) has matched it with the standard engine on your Mac, pictures with an Instant look run on the fast engine too.",
               "<b>⚡ Fast mode is on by default</b> for SD 1.5, SDXL, Pony and Illustrious models (6 steps). Switch it off and it stays off for every model until you switch it back on.",
@@ -4329,6 +4331,10 @@ const protoartApp = createApp({
         if (t) out.push({ id: t.id, map, label, tip });
       }
       return out;
+    },
+    swapStrengthText() {  // 🔁 Face swap's likeness slider, in words
+      const v = Number(this.form.swap?.strength ?? 0.5);
+      return Math.abs(v - 0.5) < 0.03 ? "as the model makes it" : v < 0.5 ? `softer (${Math.round(v * 100)}%)` : `stronger (${Math.round(v * 100)}%)`;
     },
     fastEngineBlockers() {  // ⚡ SDXL / Pony / SD 1.5: what makes Create use the standard engine instead of the fast one
       if (!["sd15", "sdxl"].includes(this.family) || this.currentModel?.engine === "mlx" || this.currentModel?.inpaint
@@ -12049,7 +12055,8 @@ const protoartApp = createApp({
           which = "all";
         }
         await this.runJob("faceswap", { init_image: f.init_image, face: sw.face, which, boost: sw.boost || 1, swapper: sw.model || "hyperswap",
-                                        restore: sw.restore !== false, consent: true, ...extra });
+                                        restore: sw.restore !== false, consent: true, occlusion: sw.occlusion !== false,
+                                        region: !!sw.region, strength: sw.strength ?? 0.5, expression: sw.expression || 0, ...extra });
         return;
       }
       if (f.i2i_mode === "text") return this.txIn("i2i") ? this.txSave() : this.i2iTxClear();  // 🔤 Replace text

@@ -4310,6 +4310,14 @@
             <button :class="{on: form.swap.boost === 1}" @click="form.swap.boost = 1" :title="(form.swap.model === 'inswapper' ? '128' : '256') + ' px swap: quick; fine for most faces'">Normal</button>
             <button :class="{on: form.swap.boost === 2}" @click="form.swap.boost = 2" :title="'“Pixel boost” ' + (form.swap.model === 'inswapper' ? '256' : '512') + ' px: sharper for big, close-up faces (4× the work)'">Sharper ({{ form.swap.model === 'inswapper' ? '256' : '512' }} px)</button>
           </div>
+          <label>Likeness: {{ swapStrengthText }}</label>
+          <input type="range" min="0" max="1" step="0.05" :value="form.swap.strength ?? 0.5" @input="form.swap.strength = +$event.target.value"
+                 title="How strongly the new face replaces the old one. The middle is the model as it is; left keeps a little of the person in the picture, right pushes the new likeness harder">
+          <label class="check" title="Hair, hands, glasses or a microphone in front of the face stay in front (FaceFusion's occlusion finder, XSeg; ~70 MB the first time)"><input type="checkbox" :checked="form.swap.occlusion !== false" @change="form.swap.occlusion = $event.target.checked"> Keep what's in front of the face (hair, hands, glasses)</label>
+          <label class="check" title="Swap only the face itself: skin, eyes, eyebrows, nose and mouth. The hairline, ears and neck stay as they are, for cleaner edges (BiSeNet face parser; ~90 MB the first time)"><input type="checkbox" v-model="form.swap.region"> Only the face itself (not the hairline, ears or neck)</label>
+          <label>Keep their expression: {{ form.swap.expression ? Math.round(form.swap.expression * 100) + '%' : 'off' }}</label>
+          <input type="range" min="0" max="1" step="0.05" v-model.number="form.swap.expression"
+                 title="The person's own expression (smile, open mouth, raised eyebrows) brought back onto the new face with LivePortrait. Off: the swapped face as it comes. ~330 MB the first time">
           <label class="check" title="Restore faces (CodeFormer, fidelity 0.7, blended 60% so skin texture survives) after the swap"><input type="checkbox" v-model="form.swap.restore"> Tidy the new face (CodeFormer · 0.7 · 60%)</label>
           <p class="hint">{{ form.swap.model === 'inswapper' ? 'inswapper_128 is licensed for non-commercial research use only' : 'HyperSwap 1c is licensed for research use (FaceFusion’s ResearchRAIL)' }}, and every result is checked: explicit results aren't saved. First use downloads ~{{ form.swap.model === 'inswapper' ? '450' : '570' }} MB.</p>
         </template>

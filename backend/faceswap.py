@@ -31,6 +31,42 @@ DOWNLOAD_MB = ARCFACE_MB + MODELS[DEFAULT]["mb"]
 LICENCE = MODELS[DEFAULT]["licence"]
 
 
+# ✨ Extras (FaceFusion's models, downloaded on first use; run the way FaceFusion's documentation describes them, with
+# this app's own code). Licences as FaceFusion publishes its models.
+EXTRAS = {
+    "occluder": {"repo": "facefusion/models-3.1.0", "file": "xseg_1.onnx", "mb": 70,
+                 "label": "the occlusion finder (XSeg)"},
+    "parser": {"repo": "facefusion/models-3.0.0", "file": "bisenet_resnet_34.onnx", "mb": 90,
+               "label": "the face parser (BiSeNet)"},
+    "lp_feature": {"repo": "facefusion/models-3.0.0", "file": "live_portrait_feature_extractor.onnx", "mb": 3,
+                   "label": "LivePortrait"},
+    "lp_motion": {"repo": "facefusion/models-3.0.0", "file": "live_portrait_motion_extractor.onnx", "mb": 110,
+                  "label": "LivePortrait"},
+    "lp_generator": {"repo": "facefusion/models-3.0.0", "file": "live_portrait_generator.onnx", "mb": 220,
+                     "label": "LivePortrait"},
+}
+# the face parser's classes kept by "Only the face itself": skin, eyebrows, eyes, glasses, nose, mouth and lips
+# (not hair, ears, neck or the background)
+FACE_PARTS = (1, 2, 3, 4, 5, 6, 10, 11, 12, 13)
+EXPRESSION_MODELS = ("lp_feature", "lp_motion", "lp_generator")
+
+
+def _soft(mask, sigma=5):
+    """A 0..1 mask with its edge softened the way FaceFusion's are: blurred, then only the inner half kept."""
+    import cv2
+    m = cv2.GaussianBlur(np.clip(mask, 0, 1).astype(np.float32), (0, 0), sigma)
+    return (np.clip(m, 0.5, 1) - 0.5) * 2
+
+
+def _rotation(pitch, yaw, roll):
+    """Degrees -> 3×3 rotation, x then y then z about fixed axes (R = Rz · Ry · Rx)."""
+    p, y, r = np.radians([pitch, yaw, roll])
+    rx = np.array([[1, 0, 0], [0, np.cos(p), -np.sin(p)], [0, np.sin(p), np.cos(p)]])
+    ry = np.array([[np.cos(y), 0, np.sin(y)], [0, 1, 0], [-np.sin(y), 0, np.cos(y)]])
+    rz = np.array([[np.cos(r), -np.sin(r), 0], [np.sin(r), np.cos(r), 0], [0, 0, 1]])
+    return (rz @ ry @ rx).astype(np.float32)
+
+
 def model_of(name):
     return name if name in MODELS else DEFAULT
 
@@ -106,6 +142,7 @@ class FaceSwapper:
         self.emap = self._emap(swapper_path) if self.model == "inswapper" else None  # HyperSwap takes ArcFace as it is
         self.in_names = [i.name for i in self.swapper.get_inputs()]
         self.in_types = {i.name: i.type for i in self.swapper.get_inputs()}
+        self._extra = {}  # extra models, loaded on first use
 
     @staticmethod
     def _emap(path):
@@ -160,6 +197,95 @@ class FaceSwapper:
         latent = emb.reshape(1, -1) @ self.emap
         return (latent / (np.linalg.norm(latent) + 1e-8)).astype(np.float32)
 
+    # ---------------------------------------------------------------- extras
+    def _net(self, key):
+        """One of the extra models (EXTRAS), downloaded the first time it's needed."""
+        if key not in self._extra:
+            import onnxruntime as ort
+            from huggingface_hub import hf_hub_download, try_to_load_from_cache
+            spec = EXTRAS[key]
+            if not isinstance(try_to_load_from_cache(spec["repo"], spec["file"]), str):
+                self.emit({"type": "status", "msg": f"Downloading {spec['label']} (first time only, ~{spec['mb']} MB)…"})
+            opts = ort.SessionOptions()
+            opts.log_severity_level = 3
+            self._extra[key] = ort.InferenceSession(hf_hub_download(spec["repo"], spec["file"]), sess_options=opts,
+                                                    providers=["CPUExecutionProvider"])
+        return self._extra[key]
+
+    def _try(self, what, fn, *a):
+        """An extra that fails (a download that didn't happen, a model file that answers differently) is left out: the
+        swap still finishes, and the picture's details say what was skipped."""
+        try:
+            return fn(*a)
+        except Exception as e:  # noqa: BLE001
+            print(f"[faceswap] {what} skipped: {e}", flush=True)
+            self.skipped = sorted(set(getattr(self, "skipped", [])) | {what})
+            self.emit({"type": "status", "msg": f"Face swap: {what} was skipped ({str(e)[:80]})"})
+            return None
+
+    def occlusion_mask(self, crop_bgr):
+        """1 where the face shows, 0 where something is in front of it (hair, a hand, glasses, a microphone), on the
+        aligned face before it's swapped: XSeg, BGR 0..1 at 256 px (NHWC)."""
+        import cv2
+        n = crop_bgr.shape[0]
+        net = self._net("occluder")
+        x = cv2.resize(crop_bgr, (256, 256)).astype(np.float32)[None] / 255.0
+        m = np.asarray(net.run(None, {net.get_inputs()[0].name: x})[0][0], np.float32).squeeze()
+        return _soft(cv2.resize(np.clip(m, 0, 1), (n, n)))
+
+    def region_mask(self, crop_bgr):
+        """1 on the face itself (skin, eyebrows, eyes, glasses, nose, mouth, lips), 0 on hair, ears, neck and the
+        background, on the swapped face: BiSeNet, RGB normalised like ImageNet at 512 px (NCHW), 19 classes."""
+        import cv2
+        n = crop_bgr.shape[0]
+        net = self._net("parser")
+        x = cv2.resize(crop_bgr, (512, 512))[:, :, ::-1].astype(np.float32) / 255.0
+        x = (x - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
+        logits = net.run(None, {net.get_inputs()[0].name: x.transpose(2, 0, 1)[None]})[0][0]
+        keep = np.isin(np.argmax(logits, 0), FACE_PARTS).astype(np.float32)
+        return _soft(cv2.resize(keep, (n, n)))
+
+    def restore_expression(self, original_bgr, swapped_bgr, face, amount=0.8):
+        """😊 The person's own expression back on the swapped face (LivePortrait): both faces lined up at 512 px; the
+        swapped face is redrawn with its keypoints moved by `amount` of the way to the original's expression.
+        -> the swapped picture with the face redrawn."""
+        import cv2
+        if amount <= 0:
+            return swapped_bgr
+        orig, _ = align(original_bgr, face["landmarks"], 512)
+        swp, M = align(swapped_bgr, face["landmarks"], 512)
+
+        def prep(c):  # RGB 0..1 at 256 px, NCHW
+            return (cv2.resize(c, (256, 256), interpolation=cv2.INTER_AREA)[:, :, ::-1].astype(np.float32) / 255.0) \
+                .transpose(2, 0, 1)[None]
+        fe, mo, ge = (self._net(k) for k in EXPRESSION_MODELS)
+        a, b = prep(orig), prep(swp)
+        volume = fe.run(None, {fe.get_inputs()[0].name: b})[0]
+        exp_orig = mo.run(None, {mo.get_inputs()[0].name: a})[5]
+        pitch, yaw, roll, scale, trans, exp_swp, points = mo.run(None, {mo.get_inputs()[0].name: b})
+        rot = _rotation(float(np.ravel(pitch)[0]), float(np.ravel(yaw)[0]), float(np.ravel(roll)[0]))
+        exp = exp_orig * amount + exp_swp * (1 - amount)
+        trans = np.asarray(trans, np.float32).reshape(1, 1, -1)
+        if trans.shape[-1] == 2:
+            trans = np.concatenate([trans, np.zeros_like(trans[..., :1])], -1)
+        scale = np.asarray(scale, np.float32).reshape(1, 1, 1)
+        drive = (scale * (points @ rot.T + exp) + trans).astype(np.float32)
+        still = (scale * (points @ rot.T + exp_swp) + trans).astype(np.float32)
+        names = [i.name for i in ge.get_inputs()]
+        feed = {names[0]: volume, names[1]: drive, names[2]: still}
+        if set(names) >= {"feature_volume", "source", "target"}:
+            feed = {"feature_volume": volume, "source": drive, "target": still}
+        out = np.asarray(ge.run(None, feed)[0][0], np.float32).transpose(1, 2, 0).clip(0, 1)
+        new = (cv2.resize(out, (512, 512)) * 255).astype(np.uint8)[:, :, ::-1]
+        # paste it back with a soft square edge
+        h, w = swapped_bgr.shape[:2]
+        IM = cv2.invertAffineTransform(M)
+        warped = cv2.warpAffine(new, IM, (w, h), borderValue=0.0)
+        m = np.zeros((512, 512), np.float32)
+        m[24:-24, 24:-24] = 1
+        m = cv2.warpAffine(cv2.GaussianBlur(m, (0, 0), 12), IM, (w, h), borderValue=0.0)[:, :, None]
+        return (m * warped + (1 - m) * swapped_bgr.astype(np.float32)).clip(0, 255).astype(np.uint8)
+
     # ---------------------------------------------------------------- swap
     def _run(self, crop_bgr, latent):
         """One aligned face (BGR, the model's size) -> the swapped face (BGR uint8)."""
@@ -181,11 +307,13 @@ class FaceSwapper:
         out = np.clip(out * 255.0, 0, 255).astype(np.uint8)
         return out[:, :, ::-1]  # → BGR
 
-    def swap_face(self, bgr, face, latent, boost=1):
-        """Swap one face in a BGR image (in place copy). boost 1 = the model's size (256 / 128 px), 2 = twice that (4 tiles)."""
+    def swap_face(self, bgr, face, latent, boost=1, occlusion=False, region=False):
+        """Swap one face in a BGR image (in place copy). boost 1 = the model's size (256 / 128 px), 2 = twice that (4 tiles).
+        occlusion: keep what's in front of the face; region: only the face itself (not hair, ears or neck)."""
         import cv2
         size = self.size * boost
         crop, M = align(bgr, face["landmarks"], size)
+        keep = self._try("occlusion", self.occlusion_mask, crop) if occlusion else None
         if boost == 1:
             fake = self._run(crop, latent)
         else:
@@ -194,6 +322,10 @@ class FaceSwapper:
                 for x in range(boost):
                     tile = crop[y::boost, x::boost]
                     fake[y::boost, x::boost] = self._run(np.ascontiguousarray(tile), latent)
+        if region:
+            r = self._try("region", self.region_mask, fake)
+            if r is not None:
+                keep = r if keep is None else np.minimum(keep, r)
         h, w = bgr.shape[:2]
         IM = cv2.invertAffineTransform(M)
         warped = cv2.warpAffine(fake, IM, (w, h), borderValue=0.0)
@@ -211,9 +343,21 @@ class FaceSwapper:
         mask = cv2.erode(mask, np.ones((k, k), np.uint8), iterations=1)
         k = max(msize // 20, 5)
         mask = cv2.GaussianBlur(mask, (2 * k + 1, 2 * k + 1), 0)[:, :, None] / 255.0
+        if keep is not None:  # (the occlusion / face-region mask, from the aligned face back onto the picture)
+            mask = mask * cv2.warpAffine(keep.astype(np.float32), IM, (w, h), borderValue=0.0)[:, :, None]
         return (mask * warped.astype(np.float32) + (1 - mask) * bgr.astype(np.float32)).clip(0, 255).astype(np.uint8)
 
-    def swap(self, source_image, target_image, which="all", source_index=0, boost=1, extra_faces=(), marks=None):
+    def balanced(self, latent, target_image, face, strength):
+        """🎚 Swap strength 0..1 (0.5 = as the model makes it): FaceFusion's “face swapper weight”. Below 0.5 the
+        identity leans toward the person already in the picture, above it away from them (a stronger likeness)."""
+        if abs(strength - 0.5) < 1e-3:
+            return latent
+        x = float(np.interp(strength, [0, 1], [0.35, -0.35]))
+        tgt = self._arc(target_image, face).reshape(1, -1)  # (normalised)
+        return (latent * (1 - x) + tgt * x).astype(np.float32)
+
+    def swap(self, source_image, target_image, which="all", source_index=0, boost=1, extra_faces=(), marks=None,
+             occlusion=False, region=False, strength=0.5, expression=0.0):
         """Swap the source picture's face onto the target picture.
         which: "all" faces, "biggest", an index (0 = biggest) or a list of indexes (the faces you picked).
         extra_faces: more photos of the same person (their likeness is averaged in).
@@ -223,6 +367,7 @@ class FaceSwapper:
         import cv2
         from PIL import Image
         latent, self.photos_used = self.identity_of([source_image, *extra_faces], source_index)
+        self.skipped = []
         if marks:
             chosen = []
             for pts in marks:
@@ -246,8 +391,13 @@ class FaceSwapper:
             else:
                 chosen = tgt_faces
         bgr = cv2.cvtColor(np.asarray(target_image.convert("RGB")), cv2.COLOR_RGB2BGR)
+        original = bgr.copy()
         for n, f in enumerate(chosen):
             self.emit({"type": "status", "msg": f"Swapping face {n + 1} of {len(chosen)}…"})
             self.emit({"type": "progress", "image": 1, "images": 1, "step": n, "steps": len(chosen)})
-            bgr = self.swap_face(bgr, f, latent, boost=max(1, min(2, int(boost or 1))))
+            lat = self.balanced(latent, target_image, f, float(strength)) if not marks else latent
+            bgr = self.swap_face(bgr, f, lat, boost=max(1, min(2, int(boost or 1))), occlusion=occlusion, region=region)
+            if expression > 0:
+                self.emit({"type": "status", "msg": f"Bringing back the expression on face {n + 1}…"})
+                bgr = self._try("expression", self.restore_expression, original, bgr, f, float(expression)) or bgr
         return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), len(chosen)

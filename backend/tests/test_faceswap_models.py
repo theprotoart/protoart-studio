@@ -64,5 +64,5 @@ def test_template_matches_facefusion_arcface_128():
 def test_wired_up():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     eng = (ROOT / "backend" / "engine.py").read_text()
-    assert 'swapper: sw.model || "hyperswap"' in app and 'model: "hyperswap" },' in app
+    assert 'swapper: sw.model || "hyperswap"' in app and 'model: "hyperswap",' in app
     assert 'fsw.model_of(args.get("swapper"))' in eng and '"licence": self.face_swapper.licence' in eng
