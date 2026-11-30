@@ -57,4 +57,4 @@ def test_edit_pictures_go_in_at_the_working_size():
     small = Image.new("RGB", (300, 400))
     assert fit(small, 1024 * 1024) is small
     eng = (ROOT / "backend" / "engine.py").read_text()
-    assert "self._edit_fit(image, width * height).save(first)" in eng and "self._edit_fit(im.convert(\"RGB\"), ref_area).save(p)" in eng
+    assert "self._edit_fit(image, ew * eh).save(first)" in eng and "self._edit_fit(im.convert(\"RGB\"), ref_area).save(p)" in eng

@@ -3396,32 +3396,33 @@
         </div>
         <div class="card rack-module tiled-module" :class="{active: !!tiledJob}">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🧩</span>
-            <h3>Tiled upscale</h3><button class="mod-reset" @click.stop="resetToolPart('tiled')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">{{ tup.engine === 'z' ? '⚡ Z-Image Turbo' + (tup.flow_dpo ? ' + ✨ Flow-DPO' : '') : 'MultiDiffusion · ' + (currentModel && ['sd15', 'sdxl'].includes(family) ? currentModel.label : 'needs an SD 1.5 / SDXL model in Create') }}</span></div>
+            <h3>Tiled upscale</h3><button class="mod-reset" @click.stop="resetToolPart('tiled')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">{{ tup.engine === 'steppe' ? '🌾 Steppe · seconds, no prompt' : tup.engine === 'z' ? '⚡ Z-Image Turbo' + (tup.flow_dpo ? ' + ✨ Flow-DPO' : '') : 'MultiDiffusion · ' + (currentModel && ['sd15', 'sdxl'].includes(family) ? currentModel.label : 'needs an SD 1.5 / SDXL model in Create') }}</span></div>
           <p class="mod-desc" title="The picture is enlarged, then the Create model redraws it lightly in overlapping tiles, averaged at every step so there are no seams. It uses a short detail prompt, not Create's (each tile would redraw that whole scene).">Enlarges the picture and lets your Create model add real detail, tile by tile, with no seams.</p>
           <label>Redraw with</label>
           <div class="seg mod-seg">
-            <button :class="{on: tup.engine === 'z'}" @click="tup.engine = 'z'" title="Z-Image Turbo redraws each tile lightly: photoreal detail, fits 8 GB Macs. Downloads Z-Image Turbo the first time">⚡ Z-Image Turbo</button>
-            <button :class="{on: tup.engine !== 'z'}" @click="tup.engine = 'sd'" title="Your Create model (SD 1.5 or SDXL), MultiDiffusion: good for drawings and anime with an anime model">SD model</button>
+            <button :class="{on: tup.engine === 'steppe'}" @click="tup.engine = 'steppe'; if (tup.scale !== 2 && tup.scale !== 4) tup.scale = 2" title="🌾 Steppe (TensorForger, MIT): a small model doubles the picture in one step on the fast engine, in seconds. It sharpens and adds fine detail but doesn't redraw. Borrows FLUX.2 Klein's or FLUX 3's picture decoder; downloads 0.45 GB the first time">🌾 Steppe</button>
+            <button :class="{on: tup.engine === 'z'}" @click="tup.engine = 'z'" title="Z-Image Turbo redraws each tile lightly: photoreal detail, fits 8 GB Macs. Downloads Z-Image Turbo the first time">⚡ Z-Image</button>
+            <button :class="{on: !['z', 'steppe'].includes(tup.engine)}" @click="tup.engine = 'sd'" title="Your Create model (SD 1.5 or SDXL), MultiDiffusion: good for drawings and anime with an anime model">SD model</button>
           </div>
           <label v-if="tup.engine === 'z'" class="check" title="Flow-DPO (a 170 MB LoRA for Z-Image Turbo, Apache-2.0) gives richer, less flat light and texture. Downloaded the first time"><input type="checkbox" v-model="tup.flow_dpo"> ✨ Flow-DPO <span class="hint">(richer light; downloads 170 MB once)</span></label>
-          <label v-if="tup.engine !== 'z'">Preset</label>
-          <div v-if="tup.engine !== 'z'" class="seg mod-seg tup-presets">
+          <label v-if="!['z', 'steppe'].includes(tup.engine)">Preset</label>
+          <div v-if="!['z', 'steppe'].includes(tup.engine)" class="seg mod-seg tup-presets">
             <button v-for="pr in TILED_PRESETS" :key="pr.id" :class="{on: tupPreset() === pr.id}" @click="Object.assign(tup, pr.set)" :title="pr.tip">{{ pr.label }}</button>
           </div>
           <label>Size</label>
           <div class="seg mod-seg">
-            <button v-for="x in [1.5, 2, 3]" :key="'tu' + x" :class="{on: tup.scale === x}" @click="tup.scale = x"
+            <button v-for="x in (tup.engine === 'steppe' ? [2, 4] : [1.5, 2, 3])" :key="'tu' + x" :class="{on: tup.scale === x}" @click="tup.scale = x"
                     :title="'Make the picture ' + x + ' times as wide and tall' + (x === 3 ? ' (the slowest; best for print)' : '')">{{ x }}×</button>
           </div>
-          <label title="How much the model may redraw: 0.25–0.4 adds detail and keeps the picture">New detail <span class="mod-val">{{ Number(tup.strength).toFixed(2) }}</span></label>
-          <input type="range" min="0.15" max="0.6" step="0.05" v-model.number="tup.strength" title="0.2–0.3 adds detail and keeps the picture; higher redraws more (and can add new things)">
-          <label v-if="tup.engine !== 'z'">Steps <span class="mod-val">{{ tup.steps }}</span></label>
-          <input v-if="tup.engine !== 'z'" type="range" min="10" max="40" step="1" v-model.number="tup.steps" title="Only the last part of the steps is used (as in image to image)">
-          <label title="Optional: words for the texture or style to add (oil paint, film grain, skin pores…). Don't describe the whole scene: each tile would try to draw it again">Detail prompt <span class="hint">optional</span></label>
-          <input v-model="tup.prompt" class="mod-input" placeholder="empty = just sharper detail · or e.g. oil painting texture, film grain">
-          <p class="mod-note">{{ !tool.source ? 'Pick a picture above.' : tup.engine === 'z' ? 'Tile by tile at ' + (sys.ram_gb && sys.ram_gb < 12 ? 768 : 1024) + ' px: about 2 minutes a tile on an 8 GB Mac (a 1024 picture at 1.5× or 2×: 9 tiles, ~20 min). Lower New detail = fewer steps a tile.' : tiledEstimate }}</p>
+          <label v-if="tup.engine !== 'steppe'" title="How much the model may redraw: 0.25–0.4 adds detail and keeps the picture">New detail <span class="mod-val">{{ Number(tup.strength).toFixed(2) }}</span></label>
+          <input v-if="tup.engine !== 'steppe'" type="range" min="0.15" max="0.6" step="0.05" v-model.number="tup.strength" title="0.2–0.3 adds detail and keeps the picture; higher redraws more (and can add new things)">
+          <label v-if="!['z', 'steppe'].includes(tup.engine)">Steps <span class="mod-val">{{ tup.steps }}</span></label>
+          <input v-if="!['z', 'steppe'].includes(tup.engine)" type="range" min="10" max="40" step="1" v-model.number="tup.steps" title="Only the last part of the steps is used (as in image to image)">
+          <label v-if="tup.engine !== 'steppe'" title="Optional: words for the texture or style to add (oil paint, film grain, skin pores…). Don't describe the whole scene: each tile would try to draw it again">Detail prompt <span class="hint">optional</span></label>
+          <input v-if="tup.engine !== 'steppe'" v-model="tup.prompt" class="mod-input" placeholder="empty = just sharper detail · or e.g. oil painting texture, film grain">
+          <p class="mod-note">{{ !tool.source ? 'Pick a picture above.' : tup.engine === 'steppe' ? 'Seconds, not minutes: 2× in one step (4× is two). It keeps the picture exactly and sharpens it; to add new detail, use Z-Image Turbo.' : tup.engine === 'z' ? 'Tile by tile at ' + (sys.ram_gb && sys.ram_gb < 12 ? 768 : 1024) + ' px: about 2 minutes a tile on an 8 GB Mac (a 1024 picture at 1.5× or 2×: 9 tiles, ~20 min). Lower New detail = fewer steps a tile.' : tiledEstimate }}</p>
           <div class="mod-foot">
-            <button class="primary mod-go" :disabled="!tool.source || !!tiledJob || (tup.engine !== 'z' && !['sd15', 'sdxl'].includes(family))" @click="toolTiled">{{ tiledJob ? 'Upscaling…' : 'Upscale' }}</button>
+            <button class="primary mod-go" :disabled="!tool.source || !!tiledJob || (!['z', 'steppe'].includes(tup.engine) && !['sd15', 'sdxl'].includes(family))" @click="toolTiled">{{ tiledJob ? 'Upscaling…' : 'Upscale' }}</button>
             <span class="mod-plate">Tiler · TD-8</span>
           </div>
         </div>

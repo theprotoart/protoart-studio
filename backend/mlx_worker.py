@@ -117,8 +117,8 @@ def _reusing_predict(worker, make):
 
 
 def _vae_tiles(model):
-    """Low memory: the picture decoder / encoder works in tiles, as mflux's own --low-ram does. Unasked, FLUX 3 turned a
-    big picture into one 8.4 GB buffer on an 8 GB Mac ([metal::malloc] … greater than the maximum allowed buffer size)."""
+    """Low memory: the picture decoder / encoder works in tiles, as mflux's own --low-ram does (where the VAE allows it: the FLUX.2 VAE opts out and decodes in strips instead), so a
+    big picture never becomes one buffer over Metal's limit ([metal::malloc] … greater than the maximum allowed buffer size)."""
     try:
         if getattr(model, "tiling_config", 0) is not None:
             return False  # no such setting, or already set
@@ -492,6 +492,59 @@ class Worker:
         del weights
         m.text_encoder = te
 
+    def steppe(self, a):
+        """🌾 Make a picture 2× (or 4×) bigger with Steppe: FLUX.2 VAE latents -> Steppe -> FLUX.2 VAE.
+        a: image, out, times (1 or 2 doublings), file (the Steppe model), hff (sharpness 0-1), seed, and when no
+        FLUX.2 Klein / FLUX 3 model is in memory: vae_repo + vae_family (only its VAE is loaded)."""
+        import numpy as np
+        import mlx.core as mx
+        from PIL import Image
+        import steppe_mlx
+        from mflux.models.flux2.latent_creator.flux2_latent_creator import Flux2LatentCreator
+        vae = getattr(self.model, "vae", None) if self.family in ("flux2", "flux3") else None
+        if vae is None:
+            key = (a.get("vae_repo"), a.get("vae_family"))
+            if getattr(self, "_vae_key", None) != key or getattr(self, "_vae", None) is None:
+                self._vae, self._vae_key = None, None
+                path = a["vae_repo"]
+                if "/" in path and not os.path.exists(path):
+                    from huggingface_hub import snapshot_download
+                    path = snapshot_download(path, local_files_only=True, allow_patterns=["vae/*"])
+                send({"type": "status", "msg": "Loading the picture decoder…"})
+                self._vae, self._vae_key = _flux2_vae_only(path, a.get("vae_family") or "flux2"), key
+            vae = self._vae
+        if getattr(self, "_steppe_file", None) != a["file"]:
+            send({"type": "status", "msg": "Loading Steppe…"})
+            self._steppe, self._steppe_file = steppe_mlx.Steppe(a["file"]), a["file"]
+        img = Image.open(a["image"]).convert("RGB")
+        w0, h0 = img.size
+        w16, h16 = max(16, round(w0 / 16) * 16), max(16, round(h0 / 16) * 16)  # the VAE + 2×2 packing want 16s
+        src = img if (w16, h16) == (w0, h0) else img.resize((w16, h16), Image.LANCZOS)
+        x = mx.array(np.asarray(src, dtype=np.float32) / 127.5 - 1.0).transpose(2, 0, 1)[None]
+        times = max(1, min(2, int(a.get("times") or 1)))
+        send({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": times + 2})
+        lat = vae.normalize_latents(vae.encode(x))  # (1, 32, h, w), Steppe's space
+        mx.eval(lat)
+        send({"type": "progress", "image": 1, "images": 1, "step": 1, "steps": times + 2})
+        z = lat.transpose(0, 2, 3, 1)
+        for i in range(times):
+            if cancel.is_set():
+                raise Cancelled()
+            z = self._steppe.upscale(z, seed=int(a.get("seed") or 0) + i, hff=a.get("hff", 0.9))
+            mx.eval(z)
+            send({"type": "progress", "image": 1, "images": 1, "step": 2 + i, "steps": times + 2})
+        packed = Flux2LatentCreator.patchify_latents(z.transpose(0, 3, 1, 2))
+        mx.clear_cache()
+        out = vae.decode_packed_latents(packed)
+        pic = np.asarray(((mx.clip(out[0].astype(mx.float32), -1, 1) + 1) * 127.5).transpose(1, 2, 0)).round().astype(np.uint8)
+        res = Image.fromarray(pic)
+        W, H = w0 * 2 ** times, h0 * 2 ** times
+        if res.size != (W, H):
+            res = res.resize((W, H), Image.LANCZOS)
+        res.save(a["out"])
+        send({"type": "progress", "image": 1, "images": 1, "step": times + 2, "steps": times + 2})
+        return a["out"]
+
     def generate(self, a):
         import mlx.core as mx
         m = self.model
@@ -714,6 +767,38 @@ def _peak_gb(reset=False):
     except Exception:  # noqa: BLE001
         return None
 
+
+def _flux2_vae_only(path, family):
+    """Only the FLUX.2 VAE of a FLUX.2 Klein / FLUX 3 model folder (~170 MB instead of the whole model)."""
+    from mflux.models.common.vae.block_decoder import VAEBlockDecoder
+    from mflux.models.common.weights.loading.weight_applier import WeightApplier
+    from mflux.models.common.weights.loading.weight_loader import WeightLoader
+    from mflux.models.flux2.model.flux2_vae.vae import Flux2VAE
+    if family == "flux3":
+        from mflux.models.flux3.weights.flux3_weight_definition import Flux3KleinWeightDefinition as Full
+    else:
+        from mflux.models.flux2.weights.flux2_weight_definition import Flux2KleinWeightDefinition as Full
+    comp = [c for c in Full.get_components() if c.name == "vae"]
+
+    class VaeOnly:
+        @staticmethod
+        def get_components():
+            return comp
+
+        @staticmethod
+        def get_tokenizers():
+            return []
+
+        @staticmethod
+        def get_download_patterns():
+            return ["vae/*.safetensors", "vae/*.json"]
+
+    weights = WeightLoader.load(weight_definition=VaeOnly, model_path=path)
+    vae = Flux2VAE()
+    vae.decode_mode = VAEBlockDecoder.LOW_MEMORY
+    WeightApplier.apply_and_quantize_single(weights, vae, comp[0], None)
+    return vae
+
 def main():
     worker = Worker()
     jobs = []
@@ -770,6 +855,10 @@ def main():
             elif cmd == "generate":
                 _peak_gb(reset=True)
                 out = worker.generate(msg)
+                send({"type": "done", "path": out, "peak_gb": _peak_gb()})
+            elif cmd == "steppe":  # 🌾 2× / 4× bigger in the FLUX.2 VAE's latent space
+                _peak_gb(reset=True)
+                out = worker.steppe(msg)
                 send({"type": "done", "path": out, "peak_gb": _peak_gb()})
         except Cancelled:
             send({"type": "error", "cancelled": True, "msg": "Stopped"})

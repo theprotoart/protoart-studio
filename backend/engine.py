@@ -1962,6 +1962,18 @@ class Engine:
             self.family = fam
             out_dir = paths.HOME / "tmp"
             out_dir.mkdir(parents=True, exist_ok=True)
+            # 📐 Bigger than this Mac draws without running out of memory: draw at half the size, then 🌾 Steppe
+            # makes it twice as big in seconds (FLUX.2 Klein / FLUX 3, which have the decoder Steppe works with).
+            draw_w, draw_h = width, height
+            if (fam in ("flux2", "flux3") and not mlx_init and not pose and args.get("fit_memory", True) is not False
+                    and not args.get("_raw")):
+                import memory
+                fit = memory.fits_px(model_id, "generate")
+                if width * height > fit and self._steppe_available():
+                    draw_w, draw_h = max(256, round(width / 32) * 16), max(256, round(height / 32) * 16)
+                    self.emit({"type": "drawn_size", "width": draw_w, "height": draw_h})
+                    self.emit({"type": "status", "msg": f"📐 Drawing at {draw_w}×{draw_h} (what fits in this Mac's "
+                                                        f"memory), then 🌾 Steppe makes it {width}×{height}"})
             results = []
             for i in range(n):
                 if self.cancel_event.is_set():
@@ -1992,7 +2004,7 @@ class Engine:
                         out = Path(pose_files[i])
                         raise _PoseDone()
                     req = {"cmd": "generate", "prompt": p_i, "negative_prompt": n_i,
-                           "width": width, "height": height, "steps": steps, "cfg": cfg, "seed": img_seed,
+                           "width": draw_w, "height": draw_h, "steps": steps, "cfg": cfg, "seed": img_seed,
                            "out": str(out), "preview": self.previews, "step_reuse": step_reuse(args, steps)}
                     if mlx_init:  # start from a picture (model chain, image to image): FLUX.1 and ERNIE
                         req.update(init_image=mlx_init, image_strength=mlx_strength)
@@ -2015,8 +2027,19 @@ class Engine:
                     out.unlink()
                 except OSError:
                     pass
+                if (draw_w, draw_h) != (width, height) and image.size == (draw_w, draw_h):
+                    try:  # 🌾 to the size you asked for
+                        image = self.steppe_upscale({"scale": 2, "seed": img_seed, "_return_image": True}, image=image,
+                                                    on_event=on_event)
+                        if image.size != (width, height):
+                            image = image.resize((width, height), Image.LANCZOS)
+                    except (Cancelled, mlx_engine.CancelledError):
+                        raise
+                    except Exception as e:  # noqa: BLE001  (Steppe failed: the smaller picture, made bigger plainly)
+                        print("[steppe] fit upscale failed:", e, flush=True)
+                        image = image.resize((width, height), Image.LANCZOS)
                 secs = time.time() - started
-                print(f"[timing] fast engine image {i + 1}/{n}: {secs:.1f}s for {steps} steps at {width}x{height} "
+                print(f"[timing] fast engine image {i + 1}/{n}: {secs:.1f}s for {steps} steps at {draw_w}x{draw_h} "
                       f"({secs / max(1, steps):.2f}s/step)", flush=True)
                 face_info = None
                 if args.get("restore_faces"):
@@ -2030,6 +2053,8 @@ class Engine:
                 }
                 if step_reuse(args, steps) and spec["family"] in ("flux2", "flux3", "qwen21", "fibo2"):
                     settings["step_reuse"] = step_reuse(args, steps)  # ♻️ (the same seed without it differs a little)
+                if (draw_w, draw_h) != (width, height):
+                    settings["drawn_at"] = [draw_w, draw_h]  # 📐 then 🌾 Steppe 2×
                 if o_i and o_i != p_i:
                     settings.update(original_prompt=o_i)
                     if args.get("enhance_prompt"):
@@ -6371,6 +6396,7 @@ class Engine:
             edit_id, spec = self.EDIT_MODEL, all_models().get(self.EDIT_MODEL)  # only Klein models (FLUX.2, FLUX 3) edit
         if spec is None:
             raise UserError("Edit with words needs the FLUX.2 Klein model, which isn't in this version.")
+        self.emit({"type": "job_model", "model": edit_id})  # ⏱ / 📐 measured per model
         prompt = (args.get("prompt") or "").strip()
         moves = args.get("move_boxes") if isinstance(args.get("move_boxes"), list) and spec.get("family") == "flux3" and not h3 else None
         if moves:  # 📦 FLUX 3: move / remove / add things with boxes (its edit layout, written into the prompt)
@@ -6477,9 +6503,19 @@ class Engine:
                 # the pictures go in at about the size the edit works at: FLUX 3 reads them at the size they come in, and
                 # a 1536 × 2048 picture plus a style picture asked an 8 GB Mac for one 8.4 GB block (more than any Mac
                 # allows in one piece, 4 GB) (1.6.31)
-                self._edit_fit(image, width * height).save(first)
+                # 📐 bigger than this Mac edits without running out of memory: edit at half the size, then 🌾 Steppe
+                ew, eh = width, height
+                if mask is None and args.get("fit_memory", True) is not False:
+                    import memory
+                    if width * height > memory.fits_px(edit_id, "edit_words") \
+                            and self._steppe_available():
+                        ew, eh = max(256, round(width / 32) * 16), max(256, round(height / 32) * 16)
+                        self.emit({"type": "drawn_size", "width": ew, "height": eh})
+                        self.emit({"type": "status", "msg": f"📐 Editing at {ew}×{eh} (what fits in this Mac's memory), "
+                                                            f"then 🌾 Steppe makes it {width}×{height}"})
+                self._edit_fit(image, ew * eh).save(first)
                 ref_files = [str(first)]
-                ref_area = min(width * height, (640 * 640) if 0 < ram < 12 else (1024 * 1024))
+                ref_area = min(ew * eh, (640 * 640) if 0 < ram < 12 else (1024 * 1024))
                 for i, im in enumerate(ref_imgs):
                     p = tmp / f"edit_ref_{os.getpid()}_{i}.png"
                     self._edit_fit(im.convert("RGB"), ref_area).save(p)
@@ -6507,8 +6543,8 @@ class Engine:
                         self.emit(ev)
 
                 try:
-                    self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": width,
-                                      "height": height, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
+                    self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": ew,
+                                      "height": eh, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
                                       "preview": self.previews, "image_paths": ref_files,
                                       "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                     result = Image.open(out).convert("RGB")
@@ -6523,7 +6559,7 @@ class Engine:
                             seed = (seed + 7919) % 2**32
                             self.mlx.request({"cmd": "generate", "prompt": prompt + " The whole frame is one single photograph "
                                               "of one moment: one person shown once, no grid, no split, no second view.",
-                                              "negative_prompt": None, "width": width, "height": height, "steps": steps,
+                                              "negative_prompt": None, "width": ew, "height": eh, "steps": steps,
                                               "cfg": 1.0, "seed": seed, "out": str(out), "preview": self.previews,
                                               "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             result = Image.open(out).convert("RGB")
@@ -6541,7 +6577,7 @@ class Engine:
                             seed = (seed + 104729) % 2**32
                             self.mlx.request({"cmd": "generate", "prompt": prompt + " In full colour, with exactly the colours "
                                               "of the original picture; not black and white, not monochrome, not greyscale.",
-                                              "negative_prompt": None, "width": width, "height": height, "steps": steps,
+                                              "negative_prompt": None, "width": ew, "height": eh, "steps": steps,
                                               "cfg": 1.0, "seed": seed, "out": str(out), "preview": self.previews,
                                               "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             again = Image.open(out).convert("RGB")
@@ -6555,6 +6591,15 @@ class Engine:
                         # 🙂 Keep faces: each face is edited again on its own, close up (it fills the picture, so Klein
                         # keeps its features), with the original face as a second picture, and blended into the result
                         result, faces_redone = self._klein_faces(image, result, prompt, seed, steps, tmp, on_event, face_files)
+                    if (ew, eh) != (width, height) and not self.cancel_event.is_set():
+                        try:  # 🌾 back to the size it works at
+                            result = self.steppe_upscale({"scale": 2, "seed": seed, "_return_image": True}, image=result,
+                                                         on_event=lambda ev: ev.get("type") == "status" and self.emit(ev))
+                        except mlx_engine.CancelledError:
+                            raise
+                        except Exception as e:  # noqa: BLE001
+                            print("[steppe] edit fit upscale failed:", e, flush=True)
+                        result = result.resize((width, height), Image.LANCZOS) if not panels_cropped else result
                 finally:
                     for f in [out, *map(Path, ref_files), *face_files]:
                         try:
@@ -7032,6 +7077,101 @@ class Engine:
                     "seconds": round(time.time() - started, 1)}
         path = self._save(out, settings, suffix="detail")
         record = self.library.add_image(path, settings, parent_id=src.get("id") if isinstance(src, dict) else None, kind="tiled")
+        record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
+        record = self._content_check(record, out)
+        self.emit({"type": "image", "record": record})
+        return record
+
+    # ------------------------------------------------------------ 🌾 Steppe: 2× / 4× bigger in one step
+    STEPPE_REPO = "TensorForger/Steppe-Flux.2"
+    STEPPE_FILE = "steppe_flux_2_200M_1step.safetensors"
+    STEPPE_GB = 0.45
+
+    def _steppe_vae(self):
+        """A FLUX.2 Klein / FLUX 3 model on this Mac: Steppe borrows its picture decoder (the FLUX.2 VAE)."""
+        found = []
+        for mid, sp in all_models().items():
+            if sp.get("family") in ("flux2", "flux3") and sp.get("mlx_repo") and not sp.get("mlx_class"):
+                try:
+                    if self.spec_cached(sp):
+                        found.append(sp)
+                except Exception:  # noqa: BLE001
+                    pass
+        found.sort(key=lambda sp: sp.get("download_gb") or 99)  # the smallest folder to read the VAE from
+        return found[0] if found else None
+
+    def _steppe_available(self):
+        """Steppe is on this Mac (or can be downloaded now) and a FLUX.2 decoder is here for it."""
+        try:
+            from huggingface_hub import try_to_load_from_cache
+            import net
+            have = isinstance(try_to_load_from_cache(self.STEPPE_REPO, self.STEPPE_FILE), str)
+            return (have or net.is_online()) and self._steppe_vae() is not None
+        except Exception:  # noqa: BLE001
+            return False
+
+    @staticmethod
+    def steppe_limit_px(ram=None):
+        """The largest picture (pixels) Steppe makes on this Mac: its decoder and the step at the new size must fit."""
+        ram = total_ram_gb() if ram is None else ram
+        return 4_200_000 if 0 < ram < 12 else (9_500_000 if ram < 24 else 16_800_000)
+
+    def steppe_upscale(self, args, image=None, record_src=None, on_event=None):
+        """🌾 Steppe (TensorForger, MIT): the picture 2× (or 4×) bigger, made in the FLUX.2 VAE's latent space by a small
+        generative model on the fast engine, in seconds. args: image_id / path (or image=), scale 2 or 4, sharpness."""
+        import mlx_engine
+        from huggingface_hub import hf_hub_download, try_to_load_from_cache
+        from PIL import Image
+        if image is None:
+            record_src, image = self._source_picture(args)
+        image = image.convert("RGB")
+        vae_spec = self._steppe_vae()
+        if vae_spec is None:
+            raise UserError("🌾 Steppe borrows the picture decoder of FLUX.2 Klein or FLUX 3 Klein: get one of them in "
+                            "Models first (it isn't used for anything else here).")
+        times = 2 if int(float(args.get("scale") or 2)) >= 4 else 1
+        limit = self.steppe_limit_px()
+        w, h = image.size
+        while times > 1 and w * h * 4 ** times > limit:
+            times -= 1
+        if w * h * 4 > limit:
+            side = int((limit / 4) ** 0.5)
+            raise UserError(f"That picture is too big to double on this Mac: up to about {side} × {side} px goes in.")
+        if not isinstance(try_to_load_from_cache(self.STEPPE_REPO, self.STEPPE_FILE), str):
+            self.emit({"type": "status", "msg": f"Downloading Steppe (first time only, ~{self.STEPPE_GB:.1f} GB)…"})
+        weights = hf_hub_download(self.STEPPE_REPO, self.STEPPE_FILE)
+        if self.pipe is not None or self.enhancer is not None:
+            self.unload(keep_mlx=True)  # one big thing in memory at a time
+        if self.sdxl_mlx is not None:
+            self.sdxl_mlx.stop()
+        if self.mlx is None:
+            self.mlx = mlx_engine.MlxEngine(self.emit, self.cancel_event, self.pause_event)
+        self.mlx.install()
+        tmp = paths.HOME / "tmp" / f"steppe_in_{os.getpid()}.png"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        image.save(tmp)
+        out_tmp = tmp.with_name(f"steppe_out_{os.getpid()}.png")
+        seed = int(args.get("seed") or 0)
+        started = time.time()
+        self.mlx.request({"cmd": "steppe", "image": str(tmp), "out": str(out_tmp), "times": times, "file": weights,
+                          "hff": max(0.0, min(1.0, float(args.get("sharpness", 0.9)))), "seed": seed,
+                          "vae_repo": vae_spec["mlx_repo"], "vae_family": vae_spec["family"]},
+                         on_event=on_event or self.emit)
+        out = Image.open(out_tmp)
+        out.load()
+        for f in (tmp, out_tmp):
+            try:
+                f.unlink()
+            except OSError:
+                pass
+        if args.get("_return_image"):
+            return out
+        settings = {"model": "steppe", "width": out.width, "height": out.height, "seed": seed,
+                    "steppe": {"scale": 2 ** times, "sharpness": args.get("sharpness", 0.9)},
+                    "seconds": round(time.time() - started, 1)}
+        path = self._save(out, settings, suffix="steppe")
+        record = self.library.add_image(path, settings, parent_id=record_src.get("id") if isinstance(record_src, dict) else None,
+                                        kind="enhanced")
         record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
         record = self._content_check(record, out)
         self.emit({"type": "image", "record": record})

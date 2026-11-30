@@ -1,0 +1,1 @@
+https://github.com/TensorForger/ComfyUI-Steppe @ df0ab4ba218e5b7509a6c30ecf0db55a0b17ab83 (steppe/ package, unchanged; MIT). Used as the PyTorch reference that check_steppe.py compares the app's MLX port (steppe_mlx.py) with.

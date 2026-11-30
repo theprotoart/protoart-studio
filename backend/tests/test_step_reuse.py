@@ -87,6 +87,6 @@ def test_engine_sends_it():
 
 def test_fast_mode_switch_follows_you():
     a = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
-    assert 'loadJSON("protoart.fastDefault", true) === false)\n    plainArgs.step_reuse = false;' in a
+    assert 'loadJSON("protoart.fastDefault", true) === false)\n    plainArgs.step_reuse = false, plainArgs.fit_memory = false;' in a
     h = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "index.html").read_text()
     assert 'v-if="stepReuseOk()"' in h

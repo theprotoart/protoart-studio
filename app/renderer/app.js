@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -173,7 +173,7 @@ function call(cmd, args = {}) {
   // ♻️ step reuse on the fast engine (FLUX-type models) follows ⚡ Fast mode: off when you switched Fast mode off
   if (["generate", "edit_words"].includes(cmd) && plainArgs.step_reuse === undefined
       && typeof loadJSON === "function" && loadJSON("protoart.fastDefault", true) === false)
-    plainArgs.step_reuse = false;
+    plainArgs.step_reuse = false, plainArgs.fit_memory = false;  // 📐 nor drawing smaller + 🌾 Steppe
   if (HEAVY.has(cmd)) jobArgs.set(id, { cmd, args: plainArgs });
   // the tab the job belongs to. An edit of a picture (✨ Edit with words, 🎭 looks, 🩹 Remove, 🧅 Peel) is Image to
   // image's (or Tools', when sent from there) even when a run of looks queues it after you've moved to Create
@@ -1928,13 +1928,18 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "Since 1.6.36", items: [
+              "<b>🌾 Steppe: 2× or 4× bigger in seconds</b> (Tools → Tiled upscale → 🌾 Steppe): a small model doubles the picture in one step on the fast engine. It keeps the picture exactly and sharpens it (to add new detail, use Z-Image). It borrows FLUX.2 Klein's or FLUX 3's picture decoder, so one of them needs to be on your Mac; Steppe itself downloads 0.45 GB the first time.",
+              "<b>📐 Pictures that fit your Mac's memory</b>: with FLUX.2 Klein and FLUX 3, a picture bigger than your Mac draws without running out of memory is drawn at half the size, then 🌾 Steppe makes it the size you asked for, in seconds instead of minutes of swapping. The app learns the size that fits from its own ⏱ timings. It follows ⚡ Fast mode (off = always the full size); the picture's info says when it happened.",
+              "<b>🧠 Room for Tools</b>: on Macs under 24 GB, a Tools job (remove, cut out, face swap, upscale…) that starts while memory is short first stops the engines it doesn't use, instead of crawling through swap. The ⏱ Time row says when it did.",
+            ] },
             { h: "1.6.36: 🔥 more on the fast engine · ♻️ FLUX 3 quicker · ⏱ where the time went · 🔁 cleaner face swap", items: [
               "<b>Quicker loading from an external drive</b>: an SDXL, Pony or SD 1.5 file kept on an external drive is read from it once, then the fast engine keeps a copy of what it needs on your Mac (only when there's 10 GB to spare), so the next loads don't wait for the drive.",
               "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
               "<b>👤 Face detailer on the fast engine</b> with SD 1.5, SDXL and Pony models: faces are redrawn several times faster, and it no longer sends the picture to the standard engine (🐌).",
               "<b>⏱ Where the time went</b>: picture info now has a <b>Time</b> row (how long the picture took: loading, drawing, seconds a step), and if your Mac ran out of memory while making it, the app says so and what helps (a smaller size, or closing other apps).",
               "<b>♻️ FLUX 3 and other FLUX-type models about 25% quicker</b> in ⚡ Fast mode: on runs of 10 steps or more (FLUX 3 Klein's 16, ✨ Edit with words), a quarter of the steps reuse the model's last answer instead of working it out again. Fine detail can change a little; switch ⚡ Fast mode off in Create to work out every step. 4-step models (FLUX.2 Klein) are already as short as they go.",
-              "<b>FLUX 3 on 8 GB Macs</b>: on Macs that use the low-memory mode, pictures are now encoded and decoded in tiles, so a big picture or extra picture no longer asks for one huge block of memory (the “maximum allowed buffer size” error).",
+              "<b>Less memory on 8 GB Macs</b>: in the low-memory mode, the fast engine's other models (FLUX.1, Z-Image, ERNIE and more) now encode and decode pictures in tiles, as the engine's own low-memory setting does, so a big picture no longer asks for one huge block of memory. (FLUX.2 and FLUX 3 already decode in strips, and FLUX 3 edits keep extra pictures small on 8 GB Macs.)",
               "<b>🔁 Face swap, cleaner</b> (Image to image → 🔁 Face swap): <b>Keep what's in front of the face</b> (hair, hands, glasses stay in front; on by default), <b>Only the face itself</b> (the hairline, ears and neck stay as they are), a <b>Likeness</b> slider (softer or stronger), and <b>Keep their expression</b> (the person's own smile or open mouth comes back on the new face). Each downloads a small model the first time.",
               "<b>👤 Keep the face on the fast engine</b> (Style transfer → Made with → 👤 Keep the face, with SD 1.5 on Macs under 16 GB): switched on together with the Instant look, by the same check.",
               "<b>🖼 Instant look on the fast engine</b> (SD 1.5, SDXL, Pony): once <i>Check fast image prompt.command</i> (in the ProtoartStudio folder) has matched it with the standard engine on your Mac, pictures with an Instant look run on the fast engine too.",
@@ -4116,7 +4121,7 @@ const protoartApp = createApp({
       return this.loras.filter((l) => l.family === this.mergeFamily && !/\.safetensors$/i.test(l.file || "")).length;
     },
     tiledJob() {
-      return this.queue.find((j) => j.cmd === "tiled_upscale" || j.cmd === "detail_upscale");
+      return this.queue.find((j) => j.cmd === "tiled_upscale" || j.cmd === "detail_upscale" || j.cmd === "steppe_upscale");
     },
     tiledEstimate() {  // the result's size and a rough count of the work
       const src = this.tool.source || {}, sc = this.tup.scale;
@@ -11114,6 +11119,8 @@ const protoartApp = createApp({
     },
     tiledJobArgs(cur) {  // 🧩 Tiled upscale: Z-Image Turbo (+ Flow-DPO) tile by tile, or the Create SD model (MultiDiffusion)
       const f = this.form;
+      if (this.tup.engine === "steppe")  // 🌾 Steppe: 2× (or 4×) in one step on the fast engine, no prompt
+        return ["steppe_upscale", { ...cur, scale: this.tup.scale >= 3 ? 4 : 2, seed: f.seed }];
       if (this.tup.engine === "z")
         return ["detail_upscale", { ...cur, prompt: (this.tup.prompt || "").trim(), scale: this.tup.scale, strength: this.tup.strength,
                                     flow_dpo: this.tup.flow_dpo !== false, seed: f.seed }];
@@ -11121,7 +11128,7 @@ const protoartApp = createApp({
                                  steps: this.tup.steps, cfg: Math.min(f.cfg || 6, 6), sampler: f.sampler, seed: f.seed }];
     },
     async toolTiled() {
-      if (this.tup.engine === "z") {
+      if (this.tup.engine === "z" || this.tup.engine === "steppe") {
         const r = await this.runJob(...this.tiledJobArgs(this.toolArgs()));
         if (r) this.afterPost(r);
         return;

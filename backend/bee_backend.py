@@ -99,6 +99,7 @@ import nsfw as content  # noqa: E402
 import civitai  # noqa: E402
 import diffusionbee  # noqa: E402
 import jobclock  # noqa: E402
+import memory  # noqa: E402
 import embeddings  # noqa: E402
 import model_hub  # noqa: E402
 from library import Library  # noqa: E402
@@ -184,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -309,6 +310,8 @@ def job_label(cmd, a):
         return f"Make a {a.get('bits', 8)}-bit copy"
     if cmd == "detail_upscale":
         return "Tiled upscale · Z-Image" + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
+    if cmd == "steppe_upscale":
+        return f"🌾 Steppe {int(float(a.get('scale') or 2))}×" + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
     if cmd == "tiled_upscale":
         return "Tiled upscale" + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
     if cmd == "ckpt_merge":
@@ -2813,6 +2816,8 @@ def run_job(kind, a):
         return eng.faceswap_faces(a)
     if kind == "faceswap":
         return eng.faceswap(a)
+    if kind == "steppe_upscale":
+        return eng.steppe_upscale(a)
     if kind == "tiled_upscale":
         return eng.tiled_upscale(a)
     if kind == "detail_upscale":  # ✨ Flow-DPO on by default: downloaded the first time (skipped offline)
@@ -2990,6 +2995,10 @@ def main():
             eng = engine()
             eng.current_job = mid
             jobclock.start(mid, kind, a)  # ⏱ where this job's time goes (job_report at the end)
+            try:  # 🧠 room in memory for this job (stops what it doesn't use when memory is short)
+                memory.make_room(eng, kind)
+            except Exception:  # noqa: BLE001
+                log(traceback.format_exc())
             eng.output_format = ("jpeg" if settings["image_format"] == "jpeg" else "png",
                                  max(50, min(100, int(settings["jpeg_quality"] or 92))))
             eng.previews = bool(settings.get("previews", True))

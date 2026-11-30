@@ -16,7 +16,7 @@ _lock = threading.Lock()
 _cur = None
 KEEP_LINES = 2000
 # the jobs that make pictures (a download's or a training's progress isn't "drawing")
-PICTURE_KINDS = {"generate", "edit_words", "heal", "peel", "postprocess", "faceswap", "tiled_upscale",
+PICTURE_KINDS = {"steppe_upscale", "generate", "edit_words", "heal", "peel", "postprocess", "faceswap", "tiled_upscale",
                  "detail_upscale", "relight", "harmonize", "interrogate", "enhance_prompt"}
 
 
@@ -60,7 +60,7 @@ def start(job_id, kind, args=None, now=None, vm=None):
                 "width": a.get("width"), "height": a.get("height"),
                 "t0": now if now is not None else time.time(), "vm0": vm if vm is not None else _vm(),
                 "load": 0.0, "loads": [], "draw": 0.0, "steps": 0, "phases": 0, "last": None,
-                "engine": None, "why_slow": None, "records": [], "peak_gb": None}
+                "engine": None, "why_slow": None, "records": [], "peak_gb": None, "freed": []}
 
 
 def note(msg, now=None):
@@ -88,6 +88,12 @@ def note(msg, now=None):
             rec = msg.get("record") or {}
             if isinstance(rec, dict) and rec.get("id") is not None:
                 c["records"].append(rec["id"])
+        elif typ == "job_model" and msg.get("model"):  # the model that really drew it (Edit with words picks its own)
+            c["model"] = msg["model"]
+        elif typ == "drawn_size" and msg.get("width"):  # 📐 drawn smaller than asked (then made bigger)
+            c["width"], c["height"] = int(msg["width"]), int(msg["height"])
+        elif typ == "memory" and msg.get("freed"):
+            c["freed"] += list(msg["freed"])
         elif typ == "peak_memory" and msg.get("gb"):
             c["peak_gb"] = max(c["peak_gb"] or 0.0, float(msg["gb"]))
 
@@ -124,6 +130,7 @@ def finish(ok=True, now=None, vm=None):
            "steps": c["steps"] + c["phases"], "per_step": round(per_step, 2) if per_step else None,
            "engine": c["engine"], "why_slow": c["why_slow"], "swap_mb": swap_mb, "peak_gb": c["peak_gb"],
            "width": c["width"], "height": c["height"], "records": c["records"], "loads": c["loads"],
+           "freed": c["freed"],
            "at": round(t)}
     rep["summary"] = summary(rep)
     _save(rep)
@@ -154,6 +161,8 @@ def summary(r):
     if (r.get("swap_mb") or 0) >= 500:
         out += (f". Memory was full: macOS moved {r['swap_mb'] / 1024:.1f} GB to disk, which slows every step "
                 "(a smaller size, or closing other apps, helps)")
+    if r.get("freed"):
+        out += ". Made room first: stopped " + ", ".join(r["freed"])
     if r.get("engine") == "torch":
         out += ". 🐌 Standard engine" + (f": {r['why_slow']}" if r.get("why_slow") else "")
     return out
