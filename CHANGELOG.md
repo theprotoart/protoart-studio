@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The picked 🎭 Transform look shows a faint yellow zigzag over its thumbnail (`.tf-tile.on::after`): the border alone was hard to see.
+- The picture boxes (👗 Change outfit's boxes, More pictures) show the whole picture (`object-fit: contain`) instead of cropping a full-length character to its middle.
+
 ## 1.6.36
 
 - ⚡ MOSS-Image's light prompt reader (Create, a tick under MOSS-Image): `moss_light.LightReader` reads the prompt with Qwen3.5-2B (Apache-2.0, 4-bit, moss_image_mlx's reference Qwen3.5 layers) and maps its last hidden states to Qwen3.5-9B's with a Plato's Key (`nynxz/PlatoKeys` moss_image ridge key: `(x − mu_x)·Wᵀ + mu_y`; ComfyUI-PlatoKeys by Nynxz, Apache-2.0; Hazy Research's closed-form map). The worker swaps it in for the 9B (`_load_text_encoder`), with its own prompt cache, and doesn't read it in pieces on 8 GB Macs. Off by default (close to, not the same as, the 9B). `Check light prompt reader.command` (`check_moss_light.py`) compares the two on this Mac.

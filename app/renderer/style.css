@@ -517,7 +517,7 @@ details.fine summary { cursor: pointer; }
 .h3-role-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; }
 .h3-write { margin: 8px 0 4px; }
 
-.edit-ref.h3-main img, .edit-ref.h3-empty-slot .h3-empty, .edit-ref.h3-main .h3-empty { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; }
+.edit-ref.h3-main img, .edit-ref.h3-empty-slot .h3-empty, .edit-ref.h3-main .h3-empty { width: 96px; height: 96px; object-fit: contain; background: #0b0b0d; border-radius: 6px; }
 .edit-ref .h3-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;
   border: 2px dashed rgba(255, 211, 107, 0.55); color: var(--muted, #aaa); font-size: 12px; padding: 4px; box-sizing: border-box; cursor: pointer; }
 .edit-ref .h3-empty b { color: #ffd36b; font-weight: 600; }
@@ -525,7 +525,7 @@ details.fine summary { cursor: pointer; }
 .edit-ref.h3-main { outline: 2px solid rgba(255, 211, 107, 0.6); border-radius: 8px; }
 /* the rack look makes More pictures fixed 84 px squares: H3's slots need room for their role menu */
 .edit-refs .edit-ref.h3-slot { width: 112px; height: auto; overflow: visible; box-shadow: none; }
-.edit-refs .edit-ref.h3-slot img, .edit-refs .edit-ref.h3-slot .h3-empty { width: 112px; height: 100px; object-fit: cover; border-radius: 6px; display: flex; }
+.edit-refs .edit-ref.h3-slot img, .edit-refs .edit-ref.h3-slot .h3-empty { width: 112px; height: 100px; object-fit: contain; background: #0b0b0d; border-radius: 6px; display: flex; }
 .edit-refs .edit-ref.h3-slot select.h3-role { width: 112px; max-width: 112px; }
 .edit-refs .edit-ref.h3-slot > button { position: absolute; top: 2px; right: 2px; }
 
@@ -546,7 +546,7 @@ details.fine summary { cursor: pointer; }
 .pair-slot.filled { border-style: solid; }
 .pair-slot.over { border-color: var(--accent, #f5c84c); background: rgba(245, 200, 76, .12); }
 .pair-slot.result { border-color: rgba(245, 200, 76, .55); }
-.pair-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pair-slot img { width: 100%; height: 100%; object-fit: contain; display: block; background: #0b0b0d; }  /* the whole picture, not its middle */
 .pair-empty { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; opacity: .8; text-align: center; padding: 4px; }
 .pair-cap { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10.5px; line-height: 1.2; padding: 3px 5px; background: rgba(0, 0, 0, .6); }
 .pair-op { font-size: 22px; font-weight: 800; color: #e8433a; text-shadow: 0 1px 2px #000; }
@@ -568,6 +568,7 @@ details.fine summary { cursor: pointer; }
   background: linear-gradient(transparent, rgba(0,0,0,.85) 45%); }
 .tf-tile:hover { border-color: rgba(245, 192, 74, .6); }
 .tf-tile.on { border-color: #f5c04a; box-shadow: 0 0 0 2px rgba(245, 192, 74, .35); }
+.tf-tile.on::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 133' preserveAspectRatio='none'><polyline points='14,12 86,30 14,52 86,74 14,96 86,120' fill='none' stroke='%23f5c04a' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' opacity='.35' vector-effect='non-scaling-stroke'/></svg>") center / 100% 100% no-repeat; }  /* the picked look: a faint zigzag */
 .tf-tile-name { white-space: normal; overflow-wrap: anywhere; }
 /* 🔽 queue rows: click the name (or ▾) to read the whole prompt; the row itself stays one line */
 .job-label.openable { cursor: pointer; }
