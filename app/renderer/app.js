@@ -1930,14 +1930,12 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "Since 1.6.36", items: [
+            { h: "1.6.36: 🌾 Steppe 2× in seconds · 📐 pictures that fit memory · ✂️ smart cut-out · 🔥 more on the fast engine · ⏱ where the time went", items: [
               "<b>🌾 Steppe: 2× or 4× bigger in seconds</b> (Tools → Tiled upscale → 🌾 Steppe): a small model doubles the picture in one step on the fast engine. It keeps the picture exactly and sharpens it (to add new detail, use Z-Image). It borrows FLUX.2 Klein's or FLUX 3's picture decoder, so one of them needs to be on your Mac; Steppe itself downloads 0.45 GB the first time.",
               "<b>📐 Pictures that fit your Mac's memory</b>: with FLUX.2 Klein and FLUX 3, a picture bigger than your Mac draws without running out of memory is drawn at half the size, then 🌾 Steppe makes it the size you asked for, in seconds instead of minutes of swapping. The app learns the size that fits from its own ⏱ timings. It follows ⚡ Fast mode (off = always the full size); the picture's info says when it happened.",
               "<b>✂️ Smart cut-out</b> (Macs with 16 GB or more; Tools → Cut out → ✂️ Smart): type what to cut out (“the glass vase with the flowers”) and FLUX.2 Klein 9B with AlphaAnything cuts it out, keeping see-through parts like glass, hair, smoke and lace. Works in Split into layers too. Downloads FLUX.2 Klein 9B (non-commercial licence) the first time.",
               "<b>⏱ How long, before you start</b>: under the model in Create, the time a picture like it took on your Mac last time (and a note when memory ran out, so you can pick a smaller size first).",
               "<b>🧠 Room for Tools</b>: on Macs under 24 GB, a Tools job (remove, cut out, face swap, upscale…) that starts while memory is short first stops the engines it doesn't use, instead of crawling through swap. The ⏱ Time row says when it did.",
-            ] },
-            { h: "1.6.36: 🔥 more on the fast engine · ♻️ FLUX 3 quicker · ⏱ where the time went · 🔁 cleaner face swap", items: [
               "<b>Quicker loading from an external drive</b>: an SDXL, Pony or SD 1.5 file kept on an external drive is read from it once, then the fast engine keeps a copy of what it needs on your Mac (only when there's 10 GB to spare), so the next loads don't wait for the drive.",
               "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
               "<b>👤 Face detailer on the fast engine</b> with SD 1.5, SDXL and Pony models: faces are redrawn several times faster, and it no longer sends the picture to the standard engine (🐌).",
