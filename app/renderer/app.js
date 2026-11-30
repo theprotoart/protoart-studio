@@ -1803,6 +1803,7 @@ const protoartApp = createApp({
                running: false, stopped: false, at: -1, done: 0 },  // 🔗 Model chain
       swapOver: false,
       swapView: { found: null, for: "", w: 0, h: 0, cur: null, busy: false, stroke: null },  // cur: the face being marked {step, eyes, nose, mouth}  // 🔁 the faces found / being marked
+      libPicker: { open: false, rows: [], text: "", more: false, onPick: null, title: "" },  // 📚 pick a picture from the Library for a box
       promptBox: null,       // the 📒 My prompts window: {name} = saving, {name: null} = managing
       undoNegative: null,
       lastAutoNegative: "",
@@ -1935,6 +1936,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.36", items: [
+              "<b>📚 Pick from the Library</b> in 👗 Change outfit and the other looks with picture boxes: each box (the person, a top, trousers, shoes, a hat or bag, a whole outfit…) has a 📚 button that opens your Library to pick from, with a search.",
               "<b>Library</b>: tall pictures (full-length characters) show whole in their square instead of cropped to the middle.",
               "Fix: <b>✨ Enhance on a cut-out</b> keeps it see-through (it came out on white).",
               "<b>✏️ PhotoCraft → Tools</b>: when you save an edit of the picture open in Tools, Tools switches to your edited version, so Enhance and the other tools work on it (they used the original).",
@@ -3413,7 +3415,7 @@ const protoartApp = createApp({
             { h: "Image to image, inpainting and ControlNet", items: [
               "<b>🍬 Sweet treat</b> (🎭 Transform): drop a picture of an object or a simple shape (a plain cube, a logo, a toy) in the first box and pick what it's made of: 🍬 Peppermint, 🍑 Sugared gummy, 🍒 Jelly, 🧁 Cupcake, 🍰 Layer cake or 🍫 Chocolate; or type your own treat in the last box (that picks ✏️ My own by itself). The shape keeps its exact form, on a soft pastel background.",
               "<b>🖼 Instant look</b> (Create, right under the prompt; IP-Adapter; SD 1.5 and SDXL models): open it and drop a picture. <b>Style</b> borrows its overall look, <b>Stronger</b> its outfit, colours and details too, <b>Face</b> the same person (a close-up of the face). With SDXL, <b>🎨 Style only</b> takes only its colours, brushwork and mood (InstantStyle) while your prompt decides what's in the picture. <b>How much to borrow</b>: 0.4–0.6 mixes it with your prompt, 0.8+ follows the picture closely. To restyle a picture you already have, use Image to image → 🎨 Style transfer.",
-              "<b>👗 Change outfit</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): drop the person in the first box, then the pieces to try on in their own boxes: a top or jacket, trousers or skirt, shoes, a hat, bag or jewellery, or a whole outfit (clothes on someone, on a hanger, a shop photo), as pictures, words or both. Only those pieces change; their face, hair, pose and the background stay the same. FLUX.2 Klein takes 3 pictures, MiniMax-H3 up to 15: describe the rest in words. Next to it: 🏞 Into a scene (the place as a picture or words), 👥 Put them together (the second person), 🚶 Remove people, 🧍 Remove one person (say which), 🪄 Tidy the background and 🎮 Game cover collage (up to four pictures).",
+              "<b>👗 Change outfit</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): drop the person in the first box, then the pieces to try on in their own boxes: a top or jacket, trousers or skirt, shoes, a hat, bag or jewellery, or a whole outfit (clothes on someone, on a hanger, a shop photo), as pictures, words or both. Each box also has a <b>📚</b> button (top left) to pick the picture from your Library. Only those pieces change; their face, hair, pose and the background stay the same. FLUX.2 Klein takes 3 pictures, MiniMax-H3 up to 15: describe the rest in words. Next to it: 🏞 Into a scene (the place as a picture or words), 👥 Put them together (the second person), 🚶 Remove people, 🧍 Remove one person (say which), 🪄 Tidy the background and 🎮 Game cover collage (up to four pictures).",
               "<b>🎨 Style transfer</b> (Image to image → ✨ Edit with words, the wide button above the Transform looks): drop your picture in the first box and the style picture (a painting, an illustration, a film still) in the Style box, or describe the style in words. <b>How much style</b>: Subtle (mostly colours, light and texture), Balanced, or Strong (as if the style's artist drew it). <b>Keep</b>: Exact layout (the same faces, poses and places) or Freer. Only the style is taken from the style picture, never its people or objects. <b>Made with</b>: ✨ Edit model (MiniMax-H3 gives the closest result; FLUX.2 Klein is quicker) or 🖌 <b>SDXL · InstantStyle</b>: an SDXL model (the one picked at the top, or one on this Mac) redraws your picture while the image-prompt adapter copies the Style picture's look into the style part of the model only, so its subject doesn't leak in; Exact layout adds ControlNet outlines. It needs a Style picture; words in “Or describe the style” become its prompt. The first time it downloads the adapter (about 2.6 GB) and the ControlNet (2.5 GB). The boxes open right under the button. With a style picture and no words, the style picture’s look is described for you first (in Or describe the style): if a 3D or claymation style still comes out flat, add words like “stop-motion clay, sculpted 3D, studio light” there, or pick Strong. <b>👤 Keep the face</b> (Made with) keeps the person's face: SD 1.5 with IP-Adapter FaceID on Macs under 16 GB (download an SD 1.5 model such as epiCRealism first), InstantID with an SDXL model on 16 GB+ Macs; the first time it downloads its face models (about 0.3 GB, or 4.5 GB for InstantID). Non-commercial use only.",
               "<b>🛠 Restore &amp; technical</b> (Image to image → ✨ Edit with words, under the 🎭 Transform looks): drop the picture in the first box and press a tile: 🧽 Repair &amp; colourize, 🧹 Repair keeping black &amp; white, 🎨 Colourize or 🔍 Sharpen an old photo (with 🙂 Faces or the brush, only the parts you select change); 🔩 Exploded view, 📐 Blueprint, 🛠 CAD views or 🛍 Product shot of an object; 🎞 a grey 3D render as a film still; 🗺 an illustrated map as a game view.",
               "<b>🙂 Select faces</b> (Image to image, the painting tools under the picture, or F): the faces are found and outlined in yellow; click one to add it with its hair to the area, ⌥ Option-click to take it away. With 🧹 Repair &amp; colourize or any edit, only the selected faces change.",
@@ -12683,6 +12685,33 @@ const protoartApp = createApp({
       if (file) this.preparePicture(window.bee.pathForFile(file)).then((p) => { if (p) this.form.tf.pics = { ...this.form.tf.pics, [sl.id]: p }; });
     },
     tfPick(sl) { this._tfSlot = sl; this.$refs.tfPick.click(); },
+    // 📚 a picture from the Library into a box (👗 Change outfit's pieces, the person, the other recipes' boxes)
+    openLibPicker(title, onPick) {
+      Object.assign(this.libPicker, { open: true, rows: [], text: "", more: false, onPick, title });
+      this.libPickerQuery();
+    },
+    async libPickerQuery(more = false) {
+      const PAGE = 60, lp = this.libPicker;
+      try {
+        const rows = await call("library_query", { hide_nsfw: this.hideNsfw, hide_people: !!this.opts.hide_people,
+                                                    text: lp.text.trim() || null, limit: PAGE, offset: more ? lp.rows.length : 0 });
+        lp.rows = more ? lp.rows.concat(rows) : rows;
+        lp.more = rows.length === PAGE;
+      } catch (e) { this.error = e.message; }
+    },
+    libPickerSearch() { clearTimeout(this._lpT); this._lpT = setTimeout(() => this.libPickerQuery(), 250); },
+    libPickerChoose(r) {
+      const f = this.libPicker.onPick;
+      this.libPicker.open = false;
+      this.libPicker.onPick = null;
+      if (f && r && r.path) f(r);
+    },
+    tfFromLibrary(sl) {
+      this.openLibPicker(this.tfSlotLabel(sl).replace(/ \(optional\)/, ""), (r) => { this.form.tf.pics = { ...this.form.tf.pics, [sl.id]: r.path }; });
+    },
+    personFromLibrary() {
+      this.openLibPicker("Picture 1", (r) => { this.form.init_image = r.path; this.controlMap = null; });
+    },
     tfPicked(e) {
       const file = [...(e.target.files || [])][0], sl = this._tfSlot;
       e.target.value = "";

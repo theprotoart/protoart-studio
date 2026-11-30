@@ -682,3 +682,13 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 /* 🔥 fast engine / 🐌 standard engine, in the queue */
 .job-engine { margin-right: 6px; font-size: 1.05em; }
 .job-engine { text-shadow: none !important; filter: none !important; }
+
+/* 📚 pick a picture from the Library for a recipe's box */
+.tf-lib { position: absolute; top: 3px; left: 3px; padding: 0 5px; font-size: 12px; line-height: 18px; border-radius: 8px; background: rgba(0,0,0,.65); color: #fff; border: 0; }
+.confirm.lib-picker { max-width: 860px; width: min(860px, calc(100vw - 48px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; gap: 8px; }
+.lib-picker .grow { flex: 1; margin: 0; }
+.lib-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; overflow-y: auto; min-height: 120px; }
+.lib-picker-grid figure { margin: 0; aspect-ratio: 1; background: #0b0b0d; border-radius: 6px; overflow: hidden; cursor: pointer; position: relative; }
+.lib-picker-grid figure:hover { outline: 2px solid var(--accent); }
+.lib-picker-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.lib-picker-grid figcaption { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; padding: 2px 4px; background: rgba(0,0,0,.6); color: #ddd; }

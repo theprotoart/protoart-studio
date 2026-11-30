@@ -28,6 +28,8 @@ const MOCK = `
     ],
     read_settings: {}, privacy_get: { strict: false }, main_folder_get: { path: "/Users/test/Protoart", subs: [], access: true },
     images_dir_get: { path: "/Users/test/Pictures/Protoart", access: true, default: true }, store_info: { kinds: [] }, log_tail: { text: "" },
+    library_query: Array.from({ length: 14 }, (_, i) => ({ id: i + 1, path: "/tmp/p" + i + ".png", kind: i % 3 ? "generated" : "cutout",
+                                                             width: 512, height: i % 2 ? 1024 : 512, prompt: "a picture " + i })),
     diffusionbee_info: { enabled: false, folder: "", loras: [], checkpoints: [], embeddings: [], skipped: [] },
     library_list: { rows: [], total: 0 }, queue_get: [], edit_pending: { pending: [], folder: "" },
     list_vaes: { vaes: [], folder: "" }, list_controlnets: { controlnets: [], folder: "" }, libraries_get: { offer: [], used: [], found: [] },
@@ -164,6 +166,24 @@ const CHECK = `
       }
     }
     console.log(`${width}-looks: ${ids.length} looks checked${lookBad ? "" : ", ok"}`);
+    // 📚 the Library picker of a recipe's box (👗 Change outfit's Top or jacket)
+    const picked = await page.evaluate(async () => {
+      const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy;
+      vm.pickEditRecipe("tf_outfit");
+      await new Promise((ok) => setTimeout(ok, 120));
+      if (!document.querySelector(".tf-lib")) return "no 📚 button";
+      vm.tfFromLibrary(vm.editRecipe().slots[0]);
+      await new Promise((ok) => setTimeout(ok, 200));
+      return document.querySelectorAll(".lib-picker-grid figure").length;
+    }).catch((e) => "error: " + e.message.slice(0, 200));
+    const pickBad = typeof picked === "number" ? await page.evaluate(CHECK) : [];
+    await page.screenshot({ path: path.join(OUT, `${width}-lib-picker.png`) });
+    if (picked !== 14 || pickBad.length) {
+      problems += 1 + pickBad.length;
+      console.log(`${width}-lib-picker: ${picked} pictures shown`);
+      for (const b of pickBad.slice(0, 8)) console.log(`   · ${b.kind}${b.by ? " (" + b.by + ")" : ""}: ${b.what}`);
+    } else console.log(`${width}-lib-picker: 14 pictures, ok`);
+    await page.evaluate(() => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; vm.libPicker.open = false; });
     const errs = await page.evaluate(() => window.__errors);
     if (errs.length) console.log("  page errors:", errs.slice(0, 5));
     await page.close();

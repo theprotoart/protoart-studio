@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 📚 Pick from the Library: every picture box of the ✨ Edit with words looks (👗 Change outfit's person, top, trousers, shoes, accessory, whole outfit, and the other looks' boxes) has a 📚 button opening a Library picker (`libPicker`: search, pages of 60, the whole picture in each tile). The UI smoke check opens it.
 - Library: the square tiles show the whole picture (`object-fit: contain`): tall full-length characters were cropped to their middle.
 - Fix: Tools → ✨ Enhance / 🙂 Restore faces on a see-through picture (a ✂ cut-out) came out on white: `postprocess` now uses `split_alpha` / `put_alpha` (not for depth maps).
 - Fix: an edit saved in ✏️ PhotoCraft (or another editor) of the picture open in Tools now becomes the picture there (`adoptEdits`: the new Library record whose parent is Tools' picture, or edited from its file); Enhance and the other tools used the original.

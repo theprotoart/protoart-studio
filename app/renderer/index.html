@@ -3895,6 +3895,7 @@
                 <img v-if="form.init_image" :src="fileUrl(form.init_image)" alt="">
                 <div v-else class="pair-empty"><b>{{ (editRecipe().p1 || 'the person').replace(/^t/, 'T').replace(/ \(.*/, '') }}</b><span>drop or click</span></div>
                 <span class="pair-cap">1 · {{ editRecipe().p1 || 'the person' }}</span>
+                <button class="tf-lib" @click.stop="personFromLibrary()" title="Pick it from your Library">📚</button>
               </div>
               <div v-for="sl in editRecipe().slots" :key="sl.id" class="tf-slot">
                 <template v-if="sl.kind === 'word'">
@@ -3915,6 +3916,7 @@
                   <div v-else class="pair-empty"><b>{{ tfSlotLabel(sl) }}</b><span>optional · drop or click</span></div>
                   <span class="pair-cap">{{ tfSlotLabel(sl) }}</span>
                   <button v-if="form.tf.pics[sl.id]" class="tf-x" @click.stop="tfClear(sl)" title="Take this picture out">✕</button>
+                  <button class="tf-lib" @click.stop="tfFromLibrary(sl)" title="Pick it from your Library">📚</button>
                 </div>
                 <input v-if="sl.kind === 'item'" type="text" v-model="form.tf.words[sl.id]" :placeholder="sl.dflt ? 'e.g. ' + sl.dflt.replace(/^an? /, '') : 'type it (optional)'"
                        :title="'Say what it is (works with or without a picture)' + (sl.dflt ? '. Left empty: ' + sl.dflt : '')">
@@ -6283,6 +6285,21 @@
         <button @click="confirmDel=null">Cancel</button>
         <button class="danger" @click="doDelete">{{ opts.trash ? 'Move to Trash' : 'Delete permanently' }}</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ============================ 📚 PICK FROM THE LIBRARY ============================ -->
+  <div v-if="libPicker.open" class="modal top" @click.self="libPicker.open = false">
+    <div class="confirm lib-picker">
+      <div class="row"><h3 class="grow">📚 {{ libPicker.title }}: pick a picture</h3><button class="ghost small" @click="libPicker.open = false">✕ Close</button></div>
+      <input type="text" v-model="libPicker.text" @input="libPickerSearch" placeholder="Search prompts…">
+      <div class="lib-picker-grid">
+        <figure v-for="r in libPicker.rows" :key="r.id" @click="libPickerChoose(r)" :title="(r.prompt || kindLabel(r.kind)) + ' · ' + r.width + '×' + r.height">
+          <img :src="thumbUrl(r)" alt="" loading="lazy"><figcaption>{{ kindLabel(r.kind) }}</figcaption>
+        </figure>
+        <p v-if="!libPicker.rows.length" class="hint">Nothing found.</p>
+      </div>
+      <div class="row center" v-if="libPicker.more"><button class="ghost small" @click="libPickerQuery(true)">Show more</button></div>
     </div>
   </div>
 
