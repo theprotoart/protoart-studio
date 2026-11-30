@@ -158,6 +158,7 @@ class Engine:
         self.emb_key = None
         self.writer = None  # the prompt writer's small model (mlx_text), kept once used
         self.cn, self.cn_key = None, None  # the ControlNet in use (one at a time)
+        self.ipa, self.ipa_key = None, None  # 🖼 the image prompt adapter in use
         self.enc_cache = {}
         self.sd15 = False
 
@@ -172,6 +173,7 @@ class Engine:
             return
         self.unet = self.te1 = self.te2 = self.vae = None
         self.cn, self.cn_key = None, None
+        self.ipa, self.ipa_key = None, None
         self.key, self.lora_key, self.emb_key, self.enc_cache = None, None, None, {}
         mx.clear_cache()
         if m.get("cache_gb"):
@@ -288,6 +290,33 @@ class Engine:
         self.cn_key = key
         print(f"[sdxl-mlx] ControlNet {os.path.basename(c['file'])}{' (Union)' if self.cn.union else ''} loaded in "
               f"{time.time() - t0:.1f}s; in use {mx.get_active_memory() / 2**30:.1f} GB", file=sys.stderr, flush=True)
+
+    def set_image_prompt(self, ip, use_cfg):
+        """🖼 ip: {"file": the adapter (.safetensors), "embeds": .npz with cond / uncond CLIP embeddings, "scale",
+        "take": all / style / layout, "bits"?} or None (no image prompt: the adapter's memory goes back)."""
+        import mlx.core as mx
+        import numpy as np
+        from mlx_sd import ip_adapter
+        if not ip:
+            self.unet.clear_ip()
+            if self.ipa is not None:
+                self.ipa, self.ipa_key = None, None
+                mx.clear_cache()
+            return
+        key = (ip["file"], ip.get("bits"))
+        if key != self.ipa_key:
+            self.ipa, self.ipa_key = None, None
+            mx.clear_cache()
+            send({"type": "status", "msg": "Loading the image prompt adapter…"})
+            self.ipa = ip_adapter.IPAdapter(dict(mx.load(ip["file"])), bits=ip.get("bits"))
+            self.ipa_key = key
+        e = np.load(ip["embeds"])
+        emb = mx.array(np.concatenate([e["uncond"], e["cond"]]) if use_cfg else e["cond"])
+        tokens = self.ipa.tokens(emb)
+        names = ip_adapter.attn2_names(self.unet.w)
+        scales = ip_adapter.layer_scales(names, float(ip.get("scale", 0.6)), ip.get("take"),
+                                         "sd15" if self.sd15 else "sdxl")
+        self.unet.set_ip(self.ipa, tokens, scales)
 
     def set_loras(self, loras):
         import mlx.core as mx
@@ -412,6 +441,7 @@ class Engine:
         ctx = mx.concatenate([enc["ne"], enc["pe"]]) if use_cfg else enc["pe"]
         self.unet.prepare(ctx)
         self.unet.freeu = a.get("freeu") or None
+        self.set_image_prompt(a.get("ip"), use_cfg)
         ctl = a.get("control")
         if ctl or a.get("drop_controlnet"):
             self.set_controlnet(ctl)

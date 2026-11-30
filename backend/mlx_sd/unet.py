@@ -28,6 +28,7 @@ class UNet(Weights):
         tl = cfg.get("transformer_layers_per_block", 1)
         self.tlayers = list(tl) if isinstance(tl, (list, tuple)) else [tl] * nb
         self.kv = {}
+        self.ip_kv = {}  # 🖼 image prompt: cross-attention layer -> (key, value, scale) from the picture's tokens
         self.freeu = None  # {"b1", "b2", "s1", "s2"}: FreeU (Si et al. 2023), as diffusers' enable_freeu
 
     # ---------- building blocks ----------
@@ -48,6 +49,9 @@ class UNet(Weights):
         else:
             k, v = self.kv[name]
         o = self._sdpa(q, k, v)
+        ip = self.ip_kv.get(name) if ctx is not None else None
+        if ip is not None:  # 🖼 IP-Adapter: + scale × attention over the image prompt's tokens (IPAdapterAttnProcessor)
+            o = o + ip[2] * self._sdpa(q, ip[0], ip[1])
         o = o.transpose(0, 2, 1, 3).reshape(b, n, c)
         return self._lin(o, name + ".to_out.0")
 
@@ -103,6 +107,29 @@ class UNet(Weights):
                 vv = self._lin(ctx, name + ".to_v", bias=False).reshape(b, -1, heads, hd).transpose(0, 2, 1, 3)
                 self.kv[name] = (kk, vv)
         mx.eval([t for p in self.kv.values() for t in p])
+
+    def set_ip(self, ipa, tokens, scales):
+        """🖼 ipa: mlx_sd.ip_adapter.IPAdapter; tokens: (B, T, cross) in the prompt's batch order; scales: {layer: s}."""
+        from .ip_adapter import attn2_names
+        names = attn2_names(self.w)
+        lw = ipa.layer_weights(names)
+        tokens = tokens.astype(self.dtype)
+        b = tokens.shape[0]
+        self.ip_kv = {}
+        for name in names:
+            s = float(scales.get(name, 0.0))
+            if not s:
+                continue
+            heads = self._heads_for(name)
+            hd = self.w[name + ".to_k.weight"].shape[0] // heads
+            kn, vn = lw[name]
+            k = ipa._lin(tokens, kn, bias=False).reshape(b, -1, heads, hd).transpose(0, 2, 1, 3)
+            v = ipa._lin(tokens, vn, bias=False).reshape(b, -1, heads, hd).transpose(0, 2, 1, 3)
+            self.ip_kv[name] = (k, v, s)
+        mx.eval([t for p in self.ip_kv.values() for t in p[:2]])
+
+    def clear_ip(self):
+        self.ip_kv = {}
 
     def _heads_for(self, name):
         if name.startswith("mid_block"):

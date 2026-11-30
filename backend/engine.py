@@ -329,6 +329,16 @@ def recipe_opts(args):
 FREEU = {"sd15": {"s1": 0.9, "s2": 0.2, "b1": 1.5, "b2": 1.6}, "sdxl": {"s1": 0.6, "s2": 0.4, "b1": 1.1, "b2": 1.2}}
 
 
+def fast_ip_checked():
+    """🖼 The image prompt runs on the fast engine once Check fast image prompt.command has matched it on this Mac."""
+    if os.environ.get("PROTOART_FAST_IP") == "1":
+        return True
+    try:
+        return bool(json.loads((paths.HOME / "fast_ip_ok.json").read_text()).get("ok"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def ip_scale(family, scale, take=None):
     """🖼 Image prompt strength, for all of the picture or (SDXL, as InstantStyle does) only its style (the up block that
     carries style) or only its layout (the down block that carries composition)."""
@@ -1004,7 +1014,7 @@ class Engine:
     def system_info(self):
         info = {"ram_gb": total_ram_gb(), "free_disk_gb": free_disk_gb(paths.HOME),
                 "data_dir": str(paths.HOME), "loras_dir": str(paths.LORAS_DIR),
-                "models_dir": str(paths.MODELS_DIR)}
+                "models_dir": str(paths.MODELS_DIR), "fast_ip": fast_ip_checked()}  # (🖼 on the fast engine)
         try:
             t = self.torch()
             import diffusers
@@ -3233,7 +3243,8 @@ class Engine:
         print(f"[timing] fast engine loaded {model_id} in {time.time() - started:.1f}s", flush=True)
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
-                           cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None, control=None):
+                           cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None, control=None,
+                           ip=None):
         """SDXL / Pony / Illustrious and SD 1.5 on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
@@ -3297,6 +3308,14 @@ class Engine:
                        "end": float(control.get("end") if control.get("end") is not None else 1.0),
                        **({"bits": 8} if spec["family"] == "sdxl" and 0 < ram < 16 else {})}
             tried = tried + (control["file"],)
+        ip_req = None
+        if ip:  # 🖼 the picture's CLIP embeddings are made here (once), its tokens and attention there
+            if tried + (ip["file"],) in self._sdxl_mlx_failed:
+                return None
+            ip_req = {"file": ip["file"], "embeds": str(self._ip_embeds(ip["picture"], ip["plus"])),
+                      "scale": float(ip.get("scale", 0.6)), "take": ip.get("take") or "all",
+                      **({"bits": 8} if spec["family"] == "sdxl" and 0 < ram < 16 else {})}
+            tried = tried + (ip["file"],)
         results = []
         n = len(seeds)
         try:
@@ -3326,6 +3345,8 @@ class Engine:
                        "preview": self.previews, "out": str(out)}
                 if init_path:
                     req.update(init_image=str(init_path), strength=strength)
+                if ip_req:
+                    req["ip"] = ip_req
                 if ctl_req:
                     req["control"] = ctl_req
                 elif 0 < ram < 16:
@@ -3392,6 +3413,9 @@ class Engine:
                     settings["hires"] = hires_info
                 if control:
                     settings["control"] = {k: control.get(k) for k in ("type", "scale", "start", "end", "already_map")}
+                if ip:
+                    settings["ip_adapter"] = {"image": str(ip["image"]), "scale": float(ip.get("scale", 0.6)),
+                                              "kind": ip.get("kind", "style"), "take": ip.get("take") or "all"}
                 if face_info:
                     settings["face_restore"] = face_info
                 if args.get("grid_cell"):
@@ -3656,8 +3680,10 @@ class Engine:
             if control:
                 import controlnet as cnet
                 cn_file = cnet.mlx_file(control["type"])
+            ip_fast = self._ip_mlx(ip, family) if ip else None
             why = sdxl_mlx.why_not(args, {
-                "a ControlNet the fast engine can't read yet": control and not cn_file, "an image prompt": ip, "Keep the face": fid or iid,
+                "a ControlNet the fast engine can't read yet": control and not cn_file,
+                "an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast, "Keep the face": fid or iid,
                 "inpaint/expand": mask is not None, "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
                 "Seamless": args.get("seamless"),
@@ -3672,7 +3698,7 @@ class Engine:
                     ctl.update({k: control.get(k) for k in ("scale", "start", "end", "already_map", "depth_model")})
                 res = self._generate_sdxl_mlx(args, model_id, spec, prompts, negatives, originals, prompt_t, width, height,
                                               steps, cfg, seeds, init_image, strength, clip_skip, keep, embs, hires,
-                                              control=ctl)
+                                              control=ctl, ip=dict(ip_fast, picture=ip_image) if ip_fast else None)
                 if res is not None:
                     return res
             else:
@@ -4175,6 +4201,61 @@ class Engine:
         "face": ("ip-adapter-plus-face_sd15.safetensors", "ip-adapter-plus-face_sdxl_vit-h.safetensors"),
     }
     IP_REPO = "h94/IP-Adapter"
+
+    def _ip_mlx(self, ip, family):
+        """🖼 The image prompt on the fast engine: its adapter file and the CLIP image encoder already on this Mac, and
+        the fast engine's version checked on this Mac (Check fast image prompt.command). -> {file, plus, …} or None."""
+        if not fast_ip_checked():
+            return None
+        kind = ip.get("kind", "style")
+        sd15_w, sdxl_w = self.IP_FILES.get(kind, self.IP_FILES["style"])
+        name = f"sdxl_models/{sdxl_w}" if family == "sdxl" else f"models/{sd15_w}"
+        try:
+            from huggingface_hub import try_to_load_from_cache
+            f = try_to_load_from_cache(self.IP_REPO, name)
+            enc = try_to_load_from_cache(self.IP_REPO, "models/image_encoder/model.safetensors")
+        except Exception:  # noqa: BLE001
+            return None
+        if not (isinstance(f, str) and os.path.exists(f) and isinstance(enc, str) and os.path.exists(enc)):
+            return None
+        return dict(ip, file=f, plus=kind in ("plus", "face"))
+
+    def _ip_embeds(self, picture, plus):
+        """🖼 The picture's CLIP ViT-H embeddings, as diffusers' encode_image makes them: image_embeds (basic) or the
+        second-to-last hidden states (Plus / Plus Face), and the "no picture" ones for the negative side (zeros; for
+        Plus, the encoder's output for an all-zero picture). Saved as .npz for the fast engine; kept for the same
+        picture. The encoder (1.2 GB) leaves memory straight after."""
+        import hashlib
+        import io
+        import numpy as np
+        buf = io.BytesIO()
+        picture.convert("RGB").save(buf, format="PNG")
+        h = hashlib.sha1(buf.getvalue() + (b"plus" if plus else b"basic")).hexdigest()[:20]
+        out = paths.HOME / "tmp" / "ip_embeds" / f"{h}.npz"
+        if out.exists():
+            return out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        t = self.torch()
+        from transformers import CLIPImageProcessor, CLIPVisionModelWithProjection
+        self.emit({"type": "status", "msg": "Reading the image prompt picture…"})
+        dev = self.device()
+        dt = t.float16 if dev == "mps" else t.float32
+        enc = CLIPVisionModelWithProjection.from_pretrained(self.IP_REPO, subfolder="models/image_encoder", torch_dtype=dt,
+                                                            local_files_only=True).to(dev)
+        try:
+            px = CLIPImageProcessor()(images=picture.convert("RGB"), return_tensors="pt").pixel_values.to(dev, dt)
+            with t.no_grad():
+                if plus:
+                    cond = enc(px, output_hidden_states=True).hidden_states[-2]
+                    uncond = enc(t.zeros_like(px), output_hidden_states=True).hidden_states[-2]
+                else:
+                    cond = enc(px).image_embeds
+                    uncond = t.zeros_like(cond)
+            np.savez(out, cond=cond.float().cpu().numpy(), uncond=uncond.float().cpu().numpy())
+        finally:
+            del enc
+            self.release_memory()
+        return out
 
     def _set_ip_adapter(self, kind, face=False, instantid=False):
         """Load / switch / remove the image prompt adapter on the loaded SD 1.5 / SDXL model. face: 👤 FaceID Plus v2

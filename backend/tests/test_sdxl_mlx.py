@@ -242,3 +242,36 @@ def test_unet_configs_have_no_paths():
     assert "/Users/" not in text and "_name_or_path" not in text
     cfg = json.loads(text)
     assert cfg["sdxl"]["cross_attention_dim"] == 2048 and cfg["sd15"]["cross_attention_dim"] == 768
+
+
+def test_image_prompt_on_the_fast_engine_wiring():
+    """🖼 Instant look (IP-Adapter) on MLX: embeddings in the app, tokens + attention in the worker, only once checked."""
+    root = Path(__file__).resolve().parents[1]
+    eng = (root / "engine.py").read_text()
+    assert '"an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast' in eng
+    assert "if not fast_ip_checked():" in eng and 'req["ip"] = ip_req' in eng
+    assert "hidden_states[-2]" in eng and "t.zeros_like(px)" in eng  # (Plus: the encoder's output for a blank picture)
+    ipa = (root / "mlx_sd" / "ip_adapter.py").read_text()
+    assert 'part = {"down_blocks": 0, "up_blocks": 1, "mid_block": 2}[p[0]]' in ipa  # diffusers' attn_processors order
+    assert "kid = 2 * n + 1" in ipa
+    u = (root / "mlx_sd" / "unet.py").read_text()
+    assert "o = o + ip[2] * self._sdpa(q, ip[0], ip[1])" in u
+    w = (root / "sdxl_mlx_worker.py").read_text()
+    assert 'np.concatenate([e["uncond"], e["cond"]]) if use_cfg' in w  # (the same order as the prompt: negative first)
+    assert (root.parent / "Check fast image prompt.command").exists()
+
+
+def test_fast_ip_checked(tmp_path):
+    import os
+    import engine
+    import paths
+    old, env = paths.HOME, os.environ.pop("PROTOART_FAST_IP", None)
+    paths.HOME = tmp_path
+    try:
+        assert engine.fast_ip_checked() is False
+        (tmp_path / "fast_ip_ok.json").write_text('{"ok": true}')
+        assert engine.fast_ip_checked() is True
+    finally:
+        paths.HOME = old
+        if env is not None:
+            os.environ["PROTOART_FAST_IP"] = env
