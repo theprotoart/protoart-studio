@@ -90,3 +90,10 @@ def test_create_says_it_before():
     root = Path(__file__).resolve().parents[1]
     assert 'cmd == "estimate"' in (root / "bee_backend.py").read_text()
     assert "createEta.text" in (root.parent / "app" / "renderer" / "index.html").read_text()
+
+
+def test_time_left_never_sits_frozen():
+    """A step taking longer than the ones before (MOSS-Image's quick first steps) raises the time left instead of the
+    clock sitting near zero for minutes."""
+    a = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
+    assert "const pace = Math.max(perStep, since);" in a and "stepsLeft * pace - since" in a

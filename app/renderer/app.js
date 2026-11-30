@@ -1932,6 +1932,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.36", items: [
+              "Fix: the <b>time left</b> no longer looks frozen (“19 s left” for minutes) when a step is slower than the ones before it, as with MOSS-Image Turbo: it goes up to match instead.",
               "<b>🎲 Small change and 🧱 Seamless on the fast engine 🔥</b> (SD 1.5, SDXL, Pony): pictures with a variation seed or that tile no longer go to the slower standard engine.",
             ] },
             { h: "1.6.36: 🌾 Steppe 2× in seconds · 📐 pictures that fit memory · ✂️ smart cut-out · 🔥 more on the fast engine · ⏱ where the time went", items: [
@@ -11060,9 +11061,13 @@ const protoartApp = createApp({
       const tail = (job && this.perf.models[perfKey(job)]?.tail) ?? Math.min(2 * perStep, 12);
       const stepsLeft = (pr.steps - pr.step) + (pr.images - pr.image) * pr.steps;
       const since = Math.max(0, (this.clockNow() - this.timing.lastAt) / 1000);
-      const stepPart = Math.max(stepsLeft ? 1 : 0, stepsLeft * perStep - since);
+      // a step already taking longer than the steps so far (MOSS-Image's first, quick steps; a Mac that started
+      // swapping): count the rest at least at this step's pace, so the clock keeps moving instead of sitting
+      // frozen near zero (it showed "19 s left" for minutes)
+      const pace = Math.max(perStep, since);
+      const stepPart = Math.max(stepsLeft ? 1 : 0, stepsLeft * pace - since);
       const tailPart = (pr.images - pr.image + 1) * tail - (stepsLeft ? 0 : since);
-      return { perStep, seconds: Math.max(1, stepPart + Math.max(0, tailPart)) };
+      return { perStep: pace, seconds: Math.max(1, stepPart + Math.max(0, tailPart)) };
     },
     etaText(job) {
       const e = this.jobEtas.find((x) => x.id === job.id);

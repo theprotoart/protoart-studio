@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: the time left no longer sits frozen near zero when a step takes longer than the ones before it (MOSS-Image Turbo's first steps are quick, the rest ~35 s each on an 8 GB Mac: it showed "19 s left" for minutes). `genLeft` counts the remaining steps at least at the current step's pace.
 - 🎲 Small change and 🧱 Seamless on the fast engine (SD 1.5 / SDXL / Pony): the worker blends the seed's starting noise towards the variation seed's (`slerp`, as `engine._slerp`; `var_seed` / `var_strength` per picture), and `Weights.circular` makes every convolution of the UNet, VAE and ControlNet wrap around the edges (`wrap_pad` then no padding, as PyTorch's `padding_mode="circular"`, LoRA convs too). Both left the capability table, so they no longer send a picture to PyTorch (🐌).
 
 ## 1.6.36
