@@ -372,6 +372,17 @@ class UserError(Exception):
     """An error with a message meant for the person using the app."""
 
 
+STEP_REUSE = 0.25  # ♻️ the fast engine's step reuse (mlx_worker.reuse_steps): on unless you switch Fast mode off
+
+
+def step_reuse(args, steps=None):
+    """How much of a fast-engine (FLUX-type) run reuses the model's last answer: 0 when you switched ⚡ Fast mode off
+    (step_reuse: false) or the run is too short for it (under 10 steps)."""
+    if (args or {}).get("step_reuse", True) is False or (steps is not None and int(steps) < 10):
+        return 0.0
+    return STEP_REUSE
+
+
 def total_ram_gb():
     try:
         return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1)
@@ -1978,7 +1989,7 @@ class Engine:
                         raise _PoseDone()
                     req = {"cmd": "generate", "prompt": p_i, "negative_prompt": n_i,
                            "width": width, "height": height, "steps": steps, "cfg": cfg, "seed": img_seed,
-                           "out": str(out), "preview": self.previews}
+                           "out": str(out), "preview": self.previews, "step_reuse": step_reuse(args, steps)}
                     if mlx_init:  # start from a picture (model chain, image to image): FLUX.1 and ERNIE
                         req.update(init_image=mlx_init, image_strength=mlx_strength)
                     if pose:  # ERNIE redraws Klein's posed picture: the pose stays, ERNIE's look takes over
@@ -2013,6 +2024,8 @@ class Engine:
                     "loras": [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in args.get("loras") or []],
                     "seconds": round(secs, 1),
                 }
+                if step_reuse(args, steps) and spec["family"] in ("flux2", "flux3", "qwen21", "fibo2"):
+                    settings["step_reuse"] = step_reuse(args, steps)  # ♻️ (the same seed without it differs a little)
                 if o_i and o_i != p_i:
                     settings.update(original_prompt=o_i)
                     if args.get("enhance_prompt"):
@@ -6491,7 +6504,8 @@ class Engine:
                 try:
                     self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": width,
                                       "height": height, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
-                                      "preview": self.previews, "image_paths": ref_files}, on_event=on_event)
+                                      "preview": self.previews, "image_paths": ref_files,
+                                      "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                     result = Image.open(out).convert("RGB")
                     cam = args.get("camera") if isinstance(args.get("camera"), dict) else None
                     if cam and (cam.get("layout") or "single") == "single" and not self.cancel_event.is_set():
@@ -6506,7 +6520,7 @@ class Engine:
                                               "of one moment: one person shown once, no grid, no split, no second view.",
                                               "negative_prompt": None, "width": width, "height": height, "steps": steps,
                                               "cfg": 1.0, "seed": seed, "out": str(out), "preview": self.previews,
-                                              "image_paths": ref_files}, on_event=on_event)
+                                              "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             result = Image.open(out).convert("RGB")
                             if comp.panel_seams(result):
                                 result = result.crop(comp.largest_panel(result))
@@ -6524,7 +6538,7 @@ class Engine:
                                               "of the original picture; not black and white, not monochrome, not greyscale.",
                                               "negative_prompt": None, "width": width, "height": height, "steps": steps,
                                               "cfg": 1.0, "seed": seed, "out": str(out), "preview": self.previews,
-                                              "image_paths": ref_files}, on_event=on_event)
+                                              "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             again = Image.open(out).convert("RGB")
                             if comp.colourfulness(again) > comp.colourfulness(result):
                                 result, panels_cropped = again, False

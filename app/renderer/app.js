@@ -170,6 +170,10 @@ function call(cmd, args = {}) {
   const id = nextId++;
   // Vue's reactive objects can't cross Electron's process boundary, so always send a plain copy.
   const plainArgs = JSON.parse(JSON.stringify(args ?? {}));
+  // ♻️ step reuse on the fast engine (FLUX-type models) follows ⚡ Fast mode: off when you switched Fast mode off
+  if (["generate", "edit_words"].includes(cmd) && plainArgs.step_reuse === undefined
+      && typeof loadJSON === "function" && loadJSON("protoart.fastDefault", true) === false)
+    plainArgs.step_reuse = false;
   if (HEAVY.has(cmd)) jobArgs.set(id, { cmd, args: plainArgs });
   // the tab the job belongs to. An edit of a picture (✨ Edit with words, 🎭 looks, 🩹 Remove, 🧅 Peel) is Image to
   // image's (or Tools', when sent from there) even when a run of looks queues it after you've moved to Create
@@ -1520,6 +1524,7 @@ const MODEL_GUIDES = {
 };  // keep in step with app/package.json
 const CLIP_KEY = "protoart.clipSkip"; // per-model CLIP skip you picked (overrides the recommendation)
 
+const STEP_REUSE_FAMILIES = ["flux2", "flux3", "qwen21", "fibo2"];  // ♻️ (mlx_worker.reuse_steps / mflux's StepCache)
 function loadJSON(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback;
@@ -1925,6 +1930,8 @@ const protoartApp = createApp({
               "<b>Quicker loading from an external drive</b>: an SDXL, Pony or SD 1.5 file kept on an external drive is read from it once, then the fast engine keeps a copy of what it needs on your Mac (only when there's 10 GB to spare), so the next loads don't wait for the drive.",
               "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
               "<b>👤 Face detailer on the fast engine</b> with SD 1.5, SDXL and Pony models: faces are redrawn several times faster, and it no longer sends the picture to the standard engine (🐌).",
+              "<b>♻️ FLUX 3 and other FLUX-type models about 25% quicker</b> in ⚡ Fast mode: on runs of 10 steps or more (FLUX 3 Klein's 16, ✨ Edit with words), a quarter of the steps reuse the model's last answer instead of working it out again. Fine detail can change a little; switch ⚡ Fast mode off in Create to work out every step. 4-step models (FLUX.2 Klein) are already as short as they go.",
+              "<b>FLUX 3 on 8 GB Macs</b>: on Macs that use the low-memory mode, pictures are now encoded and decoded in tiles, so a big picture or extra picture no longer asks for one huge block of memory (the “maximum allowed buffer size” error).",
               "<b>🔁 Face swap, cleaner</b> (Image to image → 🔁 Face swap): <b>Keep what's in front of the face</b> (hair, hands, glasses stay in front; on by default), <b>Only the face itself</b> (the hairline, ears and neck stay as they are), a <b>Likeness</b> slider (softer or stronger), and <b>Keep their expression</b> (the person's own smile or open mouth comes back on the new face). Each downloads a small model the first time.",
               "<b>👤 Keep the face on the fast engine</b> (Style transfer → Made with → 👤 Keep the face, with SD 1.5 on Macs under 16 GB): switched on together with the Instant look, by the same check.",
               "<b>🖼 Instant look on the fast engine</b> (SD 1.5, SDXL, Pony): once <i>Check fast image prompt.command</i> (in the ProtoartStudio folder) has matched it with the standard engine on your Mac, pictures with an Instant look run on the fast engine too.",
@@ -2637,7 +2644,7 @@ const protoartApp = createApp({
           sections: [
             { h: "Every model starts ready to use", items: [
               "Picking a model sets its own <b>size</b>, <b>steps</b>, <b>guidance (CFG)</b> and <b>sampler</b>: SD 1.5 at 512 px, SDXL at 1024 px, ERNIE at 768 px on 8 GB Macs (1024 on bigger ones), with the step count each one is made for.",
-              "Each sampler shows its <b>recommended steps</b>; <b>⚡ Fast mode</b> switches SD 1.5 / SDXL to 6 steps.",
+              "Each sampler shows its <b>recommended steps</b>; <b>⚡ Fast mode</b> switches SD 1.5 / SDXL to 6 steps. With FLUX 3 and other FLUX-type models on runs of 10 steps or more, ⚡ Fast mode instead reuses a quarter of the steps (♻️, about 25% quicker, tiny changes in fine detail).",
               "Everything can be changed. To get a model's defaults back, pick another model and then pick it again." ] },
             { h: "CLIP skip: what it is", items: [
               "The text encoder reads your prompt in layers, each one more refined than the last. <b>CLIP skip</b> takes the prompt's meaning from an earlier layer instead of the very last one.",
@@ -5849,6 +5856,15 @@ const protoartApp = createApp({
       if (m.engine === "mlx" || m.engine === "h3") return "mlx";
       if (["sd15", "sdxl"].includes(m.family)) return j.engine === "mlx" ? "mlx" : "torch";
       return null;
+    },
+    stepReuseOk() {  // ♻️ FLUX-type models on the fast engine with 10 steps or more reuse some steps in ⚡ Fast mode
+      const m = this.currentModel;
+      return !!(m && m.engine === "mlx" && STEP_REUSE_FAMILIES.includes(m.family) && Number(this.form.steps) >= 10);
+    },
+    toggleStepReuse(on) {
+      this.fastDefault = !!on;
+      saveJSON("protoart.fastDefault", this.fastDefault);
+      this.status = on ? "Fast mode on: FLUX-type models reuse a quarter of their steps (about 25% quicker)" : "Fast mode off: every step is worked out";
     },
     toggleFast(on, byYou = true) {
       if (byYou) {  // your choice sticks: on (the default) or off, for every SD 1.5 / SDXL model you pick from now on

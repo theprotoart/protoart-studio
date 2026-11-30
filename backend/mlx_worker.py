@@ -74,6 +74,64 @@ FAMILY_NAME = {"flux": "FLUX", "flux2": "FLUX.2", "flux3": "FLUX 3", "ernie": "E
                "krea2": "Krea 2", "fibo2": "FIBO 2", "ideogram4": "Ideogram 4", "generic": "the model"}
 
 
+# ♻️ Step reuse (TeaCache-style, as mflux's own StepCache): on some steps the model's last answer is used again
+# instead of running the model, and the sampler still takes its normal step with it. A quarter of the steps,
+# never two in a row, never the first or last tenth, and only in runs of 10 steps or more (FLUX 3's 16, a base
+# model's 30-50): about a quarter quicker, with small changes in fine detail. 4-step models (Klein, Schnell) skip nothing.
+STEP_REUSE = 0.25
+REUSE_MIN_STEPS = 10
+
+
+def reuse_steps(first, total, ratio=STEP_REUSE):
+    """Which steps (of first..total-1) reuse the last answer: evenly spread, never two in a row."""
+    steps = list(range(int(first or 0), int(total)))
+    n = len(steps)
+    if not ratio or ratio <= 0 or n < REUSE_MIN_STEPS:
+        return frozenset()
+    keep = max(1, int(n * 0.1))
+    eligible = steps[keep:n - keep]
+    count = min(round(ratio * n), (len(eligible) + 1) // 2)
+    if count <= 0:
+        return frozenset()
+    gap = len(eligible) / count
+    return frozenset(eligible[int(k * gap + gap / 2)] for k in range(count))
+
+
+def _reusing_predict(worker, make):
+    """Wrap a FLUX.2 / FLUX 3 model's _predict (one call per step, after guidance) so planned steps reuse the last answer."""
+    def wrapped(transformer):
+        predict = make(transformer)
+
+        def run(*args, **kw):
+            st = worker.reuse
+            i = st["next"]
+            st["next"] = i + 1
+            if i in st["skip"] and st["prev"] is not None:
+                st["reused"] += 1
+                return st["prev"]
+            out = predict(*args, **kw)
+            st["prev"] = out if st["skip"] else None
+            return out
+        return run
+    return wrapped
+
+
+def _vae_tiles(model):
+    """Low memory: the picture decoder / encoder works in tiles, as mflux's own --low-ram does. Unasked, FLUX 3 turned a
+    big picture into one 8.4 GB buffer on an 8 GB Mac ([metal::malloc] … greater than the maximum allowed buffer size)."""
+    try:
+        if getattr(model, "tiling_config", 0) is not None:
+            return False  # no such setting, or already set
+        from mflux.models.common.vae.tiling_config import TilingConfig
+        if not TilingConfig.may_tile_implicitly(model):
+            return False
+        model.tiling_config = TilingConfig()
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"[mlx] VAE tiling not set ({e})", file=sys.stderr, flush=True)
+        return False
+
+
 def total_ram_gb():
     try:
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
@@ -187,6 +245,7 @@ class Worker:
         self.k2_repo = None
         self.k2_tok = None
         self.path = None
+        self.reuse = {"skip": frozenset(), "next": 0, "prev": None, "reused": 0, "ratio": 0.0}
 
     def load(self, repo, base="ernie-image-turbo", loras=None, low_ram=False, force=False, allow_download=False,
              label=None, size_gb=None, revision=None, variant=None, quantize=None, patterns=None, cls=None, save_copy=False):
@@ -296,6 +355,9 @@ class Worker:
         self.low_ram = bool(low_ram)
         if self.low_ram:
             mx.set_cache_limit(1 << 30)
+            _vae_tiles(self.model)
+        if self.family in ("flux2", "flux3") and callable(getattr(self.model, "_predict", None)):
+            self.model._predict = _reusing_predict(self, type(self.model)._predict)
         self.model.callbacks.register(_Hooks(self))
         send({"type": "status", "msg": f"{name} ready ({time.time() - t0:.0f}s)"})
         print(f"[mlx] loaded {repo} in {time.time() - t0:.1f}s low_ram={self.low_ram}", file=sys.stderr, flush=True)
@@ -508,6 +570,12 @@ class Worker:
             preset = IDEOGRAM_PRESETS.get(int(a["steps"])) if "preset" in params else None
             if preset:  # Ideogram 4: its own sampler for 12 / 20 / 48 steps (guidance changes along the way)
                 kw.update(preset=preset, num_inference_steps=None, guidance=None)
+        ratio = float(a.get("step_reuse") or 0.0)
+        self.reuse = {"skip": frozenset(), "next": 0, "prev": None, "reused": 0, "ratio": ratio}
+        if ratio > 0 and self.family not in ("flux2", "flux3") and int(a["steps"]) >= REUSE_MIN_STEPS:
+            import inspect
+            if "step_cache_ratio" in inspect.signature(m.generate_image).parameters:  # mflux's own (Qwen 2.1, FIBO 2)
+                kw["step_cache_ratio"] = ratio
         if a.get("init_image"):  # start from a picture: how much of it to keep (mflux image strength)
             import inspect
             if "image_path" not in inspect.signature(m.generate_image).parameters:
@@ -519,6 +587,9 @@ class Worker:
                 raise RuntimeError("reference pictures need FLUX.2 or FLUX 3 loaded for editing")
             kw["image_paths"] = list(a["image_paths"])
         res = m.generate_image(**kw)
+        if self.reuse["reused"]:
+            print(f"[mlx] ♻️ reused {self.reuse['reused']} of {int(a['steps'])} steps", file=sys.stderr, flush=True)
+        self.reuse["prev"] = None
         res.image.save(a["out"])
         pc = getattr(m, "prompt_cache", None)
         if self.family != "flux2" and isinstance(pc, dict) and len(pc) > 16:
@@ -569,6 +640,11 @@ class _Hooks:
 
     def call_before_loop(self, seed, prompt, latents, config, **kw):
         _keep_latents(getattr(self.w, "hooks_state", None), latents)
+        st = getattr(self.w, "reuse", None)
+        if st is not None:  # ♻️ plan this picture's reused steps (FLUX.2 / FLUX 3: see _reusing_predict)
+            first = getattr(config, "init_time_step", 0) or 0
+            st.update(next=first, prev=None, reused=0,
+                      skip=reuse_steps(first, getattr(config, "num_inference_steps", 0) or 0, st.get("ratio") or 0.0))
         if self.w.low_ram and self.w.model is not None:
             import mlx.core as mx
             # The prompt is encoded and cached: drop the text encoder(s) while the picture is made, so the

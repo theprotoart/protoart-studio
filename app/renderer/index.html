@@ -948,6 +948,10 @@
           <label class="check"><input type="checkbox" :checked="form.fast" @change="toggleFast($event.target.checked)">
             ⚡ Fast mode <span class="hint">about 4× quicker, slightly softer detail</span></label>
         </div>
+        <div v-if="stepReuseOk()" class="span2 fast-row" :class="{on: fastDefault}">
+          <label class="check" title="On some steps the model's last answer is used again instead of working it out: a quarter of the steps, never two in a row, never the first or last ones. The same seed comes out a little different with it off"><input type="checkbox" :checked="fastDefault" @change="toggleStepReuse($event.target.checked)">
+            ⚡ Fast mode <span class="hint">♻️ reuses a quarter of the steps: about 25% quicker, tiny changes in fine detail</span></label>
+        </div>
         <div v-if="['sd15', 'sdxl'].includes(family) && currentModel?.engine !== 'mlx'" class="span2 adv fast-row seamless-row" :class="{on: form.seamless}">
           <label class="check" title="Every edge wraps around, so copies of the picture fit together with no seam: textures, patterns, wallpapers, game tiles">
             <input type="checkbox" v-model="form.seamless"> 🧱 Seamless <span class="hint">the picture tiles with no seam (textures, patterns)</span></label>
