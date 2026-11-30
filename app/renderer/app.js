@@ -174,6 +174,7 @@ function call(cmd, args = {}) {
   if (["generate", "edit_words"].includes(cmd) && plainArgs.step_reuse === undefined
       && typeof loadJSON === "function" && loadJSON("protoart.fastDefault", true) === false)
     plainArgs.step_reuse = false, plainArgs.fit_memory = false;  // 📐 nor drawing smaller + 🌾 Steppe
+  if (cmd === "generate" && plainArgs.fit_draw === false) plainArgs.fit_memory = false;  // (its own tick, under the size)
   if (HEAVY.has(cmd)) jobArgs.set(id, { cmd, args: plainArgs });
   // the tab the job belongs to. An edit of a picture (✨ Edit with words, 🎭 looks, 🩹 Remove, 🧅 Peel) is Image to
   // image's (or Tools', when sent from there) even when a run of looks queues it after you've moved to Create
@@ -254,6 +255,7 @@ function defaultForm() {
     sampler: "", seed: -1, num_images: 1, loras: [],
     var_seed: -1, var_strength: 0,  // 🎲 Small change (variation seed): 0 = off
     seamless: false,  // 🧱 Seamless: the picture tiles
+    fit_draw: true,  // 📐 big pictures: draw at half the size, 🌾 Steppe doubles it (FLUX.2 Klein, FLUX 3, MOSS-Image)
     moss_light: false,  // ⚡ MOSS-Image: read the prompt with Qwen3.5-2B through a Plato's Key (quicker, approximate)
     regions: { on: false, layout: "cols", ratios: "1,1", prompts: ["", ""], base: 0.2, add_main: false, refine: 0.5, boxes: [] },  // 🗺 Regional prompts (boxes: 📦 drawn areas)
     swap: { face: "", more: [], which: "all", picks: [], marks: [], boost: 1, restore: true, consent: false, model: "hyperswap",
@@ -1811,6 +1813,7 @@ const protoartApp = createApp({
       detail: null,
       detailSpeed: null,  // ⏱ the job report of the picture open in picture info
       createEta: null,    // ⏱ how long a picture like Create's took here before
+      createFit: null,    // 📐 {width, height}: Create's picture is drawn at this size, then 🌾 Steppe doubles it
       fastCheck: null,    // 📋 the backend's answer: what keeps the Create picture off the fast engine
       lastReport: null,   // ⏱ the last finished job's report (Create's line under Generate)
       selectMode: false,
@@ -1932,6 +1935,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.36", items: [
+              "<b>📐 Quick big picture</b> (FLUX.2 Klein, FLUX 3, MOSS-Image): pick the size you want as usual. When that size would take your Mac a long time, a line under the size says so: it's drawn at half the width and height, then 🌾 Steppe makes it the size you picked in a few seconds (MOSS-Image at 1024: about a quarter of the time). Untick it to draw at full size.",
               "Fix: the <b>time left</b> no longer looks frozen (“19 s left” for minutes) when a step is slower than the ones before it, as with MOSS-Image Turbo: it goes up to match instead.",
               "<b>🎲 Small change and 🧱 Seamless on the fast engine 🔥</b> (SD 1.5, SDXL, Pony): pictures with a variation seed or that tile no longer go to the slower standard engine.",
             ] },
@@ -5006,6 +5010,7 @@ const protoartApp = createApp({
   },
 
   async mounted() {
+    setTimeout(() => this.askFastCheck(), 2500);  // 📋 ⏱ 📐 Create's notes for the model picked when the app opens
     if (!this.opts.ui_mode) {  // new here: Basic; already using the app: Advanced (nothing disappears)
       let had = {};
       try { had = JSON.parse(localStorage.getItem(OPTS_KEY) || "{}") || {}; } catch (e) { had = {}; }
@@ -5902,8 +5907,9 @@ const protoartApp = createApp({
       clearTimeout(this._etaT);
       this._etaT = setTimeout(() => {  // ⏱ and how long one like it took on this Mac (said before it starts)
         const f = this.form;
-        call("estimate", { model: f.model, kind: "generate", width: f.width, height: f.height })
-          .then((r) => { this.createEta = r && r.text ? r : null; }).catch(() => {});
+        call("estimate", { model: f.model, kind: "generate", width: f.width, height: f.height,
+                           fit_memory: this.fastDefault !== false && f.fit_draw !== false })
+          .then((r) => { this.createEta = r && r.text ? r : null; this.createFit = (r && r.fit) || null; }).catch(() => {});
       }, 400);
       if (!["sd15", "sdxl"].includes(this.family) || this.currentModel?.engine === "mlx") { this.fastCheck = null; return; }
       this._fastCheckT = setTimeout(() => {

@@ -948,6 +948,10 @@
           <label class="check"><input type="checkbox" :checked="form.fast" @change="toggleFast($event.target.checked)">
             ⚡ Fast mode <span class="hint">about 4× quicker, slightly softer detail</span></label>
         </div>
+        <div v-if="['flux2', 'flux3', 'moss'].includes(family) && (createFit || form.fit_draw === false)" class="span2 fast-row" :class="{on: form.fit_draw !== false}">
+          <label class="check" title="This size takes your Mac a long time (or more memory than it has), so the picture is drawn at half the width and height, then 🌾 Steppe, a small model, makes it twice as big in a few seconds. You get the size you picked, in a fraction of the time. Untick to draw it at full size."><input type="checkbox" :checked="form.fit_draw !== false" @change="form.fit_draw = $event.target.checked">
+            📐 Quick big picture <span class="hint" v-if="createFit && form.fit_draw !== false">drawn at {{ createFit.width }}×{{ createFit.height }}, then 🌾 Steppe makes it {{ form.width }}×{{ form.height }}<template v-if="!createFit.steppe_here"> (downloads Steppe, 0.45 GB, once)</template></span><span class="hint" v-else>off: drawn at full size (slower)</span></label>
+        </div>
         <div v-if="family === 'moss'" class="span2 fast-row" :class="{on: form.moss_light}">
           <label class="check" title="MOSS-Image reads the prompt with a 9-billion-parameter model (about 7 GB; on 8 GB Macs it's read in pieces from the disk, once per new prompt). This reads it with the 2-billion one (Qwen3.5-2B, about 1.2 GB) and turns its answer into the 9B's with a Plato's Key: much quicker, close but not the same picture. Downloads Qwen3.5-2B (4.6 GB) and the key (17 MB) the first time"><input type="checkbox" v-model="form.moss_light">
             ⚡ Light prompt reader <span class="hint">quicker to start; close to, not the same as, the full reader</span></label>

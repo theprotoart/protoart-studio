@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 📐 Quick big picture for MOSS-Image too, and shown before it starts: past ~0.6 MP on Macs under 16 GB (each MOSS-Image step takes ~35 s at 768 on an 8 GB Mac), it draws at half the size and 🌾 Steppe doubles its latents right before its own decoder (`moss_worker.steppe_double`: MOSS-Image's packed latents are FLUX.2's), so the picture comes out at the size picked. Create shows "📐 Quick big picture: drawn at 512×512, then 🌾 Steppe makes it 1024×1024" under the size (the `estimate` command now says the size it's drawn at), with a tick to draw at full size instead (`fit_draw`). `engine.fit_size` is the one rule for FLUX.2 Klein / FLUX 3 / MOSS-Image.
 - Fix: the time left no longer sits frozen near zero when a step takes longer than the ones before it (MOSS-Image Turbo's first steps are quick, the rest ~35 s each on an 8 GB Mac: it showed "19 s left" for minutes). `genLeft` counts the remaining steps at least at the current step's pace.
 - 🎲 Small change and 🧱 Seamless on the fast engine (SD 1.5 / SDXL / Pony): the worker blends the seed's starting noise towards the variation seed's (`slerp`, as `engine._slerp`; `var_seed` / `var_strength` per picture), and `Weights.circular` makes every convolution of the UNet, VAE and ControlNet wrap around the edges (`wrap_pad` then no padding, as PyTorch's `padding_mode="circular"`, LoRA convs too). Both left the capability table, so they no longer send a picture to PyTorch (🐌).
 

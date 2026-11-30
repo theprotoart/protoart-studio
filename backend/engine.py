@@ -2493,6 +2493,15 @@ class Engine:
             self.family = "moss"
             out_dir = paths.HOME / "tmp"
             out_dir.mkdir(parents=True, exist_ok=True)
+            draw_w, draw_h, steppe_file = width, height, None
+            draw = self.fit_size(model_id, "moss", width, height, args)
+            if draw:
+                from huggingface_hub import hf_hub_download
+                steppe_file = hf_hub_download(self.STEPPE_REPO, self.STEPPE_FILE)
+                draw_w, draw_h = draw
+                self.emit({"type": "drawn_size", "width": draw_w, "height": draw_h})
+                self.emit({"type": "status", "msg": f"📐 Drawing at {draw_w}×{draw_h}, then 🌾 Steppe makes it "
+                                                    f"{width}×{height} (much quicker)"})
             results = []
             for i in range(n):
                 if self.cancel_event.is_set():
@@ -2516,11 +2525,13 @@ class Engine:
                 self.skip_event.clear()
                 try:
                     # MOSS-Image's own guide: this negative prompt when none is given
-                    self.moss.request({"cmd": "generate", "prompt": p_i,
-                                       "negative_prompt": n_i or "nsfw, worst quality, bad anatomy, watermark, jpeg artifact", "width": width,
-                                       "height": height, "steps": steps, "cfg": cfg, "seed": img_seed, "out": str(out),
-                                       "preview": self.previews},
-                                      on_event=on_event, skip_event=self.skip_event)
+                    req = {"cmd": "generate", "prompt": p_i,
+                           "negative_prompt": n_i or "nsfw, worst quality, bad anatomy, watermark, jpeg artifact", "width": draw_w,
+                           "height": draw_h, "steps": steps, "cfg": cfg, "seed": img_seed, "out": str(out),
+                           "preview": self.previews}
+                    if steppe_file:  # 📐 half the size, then 🌾 Steppe doubles it before the decoder
+                        req["steppe"] = {"file": steppe_file, "seed": img_seed}
+                    self.moss.request(req, on_event=on_event, skip_event=self.skip_event)
                 except moss_engine.CancelledError:
                     if self.skip_event.is_set() and not self.cancel_event.is_set():
                         self.skip_event.clear()
@@ -2532,8 +2543,10 @@ class Engine:
                     out.unlink()
                 except OSError:
                     pass
+                if image.size != (width, height):
+                    image = image.resize((width, height), Image.LANCZOS)
                 secs = time.time() - started
-                print(f"[timing] MOSS-Image {i + 1}/{n}: {secs:.1f}s at {width}x{height} turbo={bool(spec.get('moss_turbo'))}",
+                print(f"[timing] MOSS-Image {i + 1}/{n}: {secs:.1f}s at {draw_w}x{draw_h} turbo={bool(spec.get('moss_turbo'))}",
                       flush=True)
                 settings = {"model": model_id, "prompt": p_i, "negative_prompt": n_i, "width": image.width,
                             "height": image.height, "steps": 15 if spec.get("moss_turbo") else steps, "cfg": cfg,
@@ -2543,6 +2556,8 @@ class Engine:
                                       for l in args.get("loras") or [] if isinstance(l, dict) and l.get("name")]}
                 if light:
                     settings["moss_light"] = True  # ⚡ read by Qwen3.5-2B through a Plato's Key
+                if steppe_file:
+                    settings["drawn_at"] = [draw_w, draw_h]  # 📐 then 🌾 Steppe 2×
                 if o_i and o_i != p_i:
                     settings["original_prompt"] = o_i
                 if args.get("restore_faces"):
@@ -7198,6 +7213,27 @@ class Engine:
                     pass
         found.sort(key=lambda sp: sp.get("download_gb") or 99)  # the smallest folder to read the VAE from
         return found[0] if found else None
+
+    def fit_size(self, model_id, kind, width, height, args):
+        """📐 (w, h) to draw at (half the size; Steppe doubles it), or None to draw at the size asked. kind: "generate"
+        (FLUX.2 Klein / FLUX 3), "edit_words", "moss" (learned per model from the ⏱ timings, else by memory)."""
+        import memory
+        if args.get("fit_memory", True) is False:
+            return None
+        fit = memory.fits_px(model_id, "generate" if kind == "moss" else kind, defaults=kind)
+        if width * height <= fit:
+            return None
+        if kind == "moss":  # (MOSS-Image has its own decoder: Steppe only needs to be on the Mac, or downloadable)
+            try:
+                from huggingface_hub import try_to_load_from_cache
+                import net
+                if not (isinstance(try_to_load_from_cache(self.STEPPE_REPO, self.STEPPE_FILE), str) or net.is_online()):
+                    return None
+            except Exception:  # noqa: BLE001
+                return None
+        elif not self._steppe_available():
+            return None
+        return max(256, round(width / 32) * 16), max(256, round(height / 32) * 16)
 
     def _steppe_available(self):
         """Steppe is on this Mac (or can be downloaded now) and a FLUX.2 decoder is here for it."""

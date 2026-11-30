@@ -81,6 +81,8 @@ def make_room(eng, kind, free_gb=None, total_gb=None, settle=0.5):
 FIT_DEFAULTS = {  # pixels a picture can be drawn at without macOS swapping, before this Mac has measured its own
     "generate": ((12, 1_100_000), (24, 2_400_000)),
     "edit_words": ((12, 600_000), (24, 1_300_000)),
+    # MOSS-Image: not memory but time (each step ~35 s at 768 on an 8 GB Mac): past ~0.6 MP, half the size + Steppe
+    "moss": ((16, 600_000), (24, 1_100_000)),
 }
 
 
@@ -104,13 +106,13 @@ KEEP_FIT_LINES = 2000
 SWAPPED_MB = 500
 
 
-def fits_px(model, kind="generate", ram=None, history=None):
+def fits_px(model, kind="generate", ram=None, history=None, defaults=None):
     """The biggest picture (pixels) this model draws on this Mac without running out of memory: learned from the ⏱
     reports (the biggest size that didn't swap, below the smallest that did), else a safe default for the memory."""
     ram = _total_gb() if ram is None else ram
     big = 16_800_000
     default = big
-    for limit, px in FIT_DEFAULTS.get(kind, FIT_DEFAULTS["generate"]):
+    for limit, px in FIT_DEFAULTS.get(defaults or kind, FIT_DEFAULTS["generate"]):
         if 0 < ram < limit:
             default = px
             break

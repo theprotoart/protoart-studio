@@ -242,9 +242,18 @@ class Worker:
                     self.pipe.free_text_encoder()
                     if cancel.is_set():
                         raise Cancelled()
+        decode = getattr(self.pipe, "decode", None)
+        st = a.get("steppe") if decode is not None else None
+        if st:  # 📐 drawn at half the size: 🌾 Steppe doubles the latents before the decoder (MOSS-Image's are FLUX.2's)
+            def decode_bigger(latents, keep=False):
+                send({"type": "status", "msg": "🌾 Making it twice as big (Steppe)…"})
+                return decode(steppe_double(latents, st), keep=keep)
+            self.pipe.decode = decode_bigger
         try:
             image = self.pipe(req, on_step=on_step)
         finally:
+            if st:
+                self.pipe.decode = decode
             if live:
                 live.close()
         if cancel.is_set():
@@ -318,6 +327,34 @@ class _LivePreview:
             if rn is not None:
                 m.randn = rn
 
+
+
+_STEPPE = {}
+
+
+def unpack(latents):
+    """MOSS-Image's packed latents (1, 128, h, w), channel c*4 + dy*2 + dx -> Steppe's (1, 2h, 2w, 32)."""
+    b, c4, h, w = latents.shape
+    return latents.reshape(b, c4 // 4, 2, 2, h, w).transpose(0, 4, 2, 5, 3, 1).reshape(b, 2 * h, 2 * w, c4 // 4)
+
+
+def pack(z):
+    """The inverse of unpack: (1, H, W, 32) -> (1, 128, H/2, W/2)."""
+    b, hh, ww, c = z.shape
+    return z.reshape(b, hh // 2, 2, ww // 2, 2, c).transpose(0, 5, 2, 4, 1, 3).reshape(b, c * 4, hh // 2, ww // 2)
+
+
+def steppe_double(latents, st):
+    """🌾 Steppe-Flux.2 (steppe_mlx.py) on MOSS-Image's latents: twice as wide and tall, the same normalized space."""
+    import mlx.core as mx
+    import steppe_mlx
+    if _STEPPE.get("file") != st["file"]:
+        _STEPPE.update(file=st["file"], model=steppe_mlx.Steppe(st["file"]))
+    z = _STEPPE["model"].upscale(unpack(latents.astype(mx.float32)), seed=int(st.get("seed") or 0),
+                                 hff=st.get("hff", 0.9))
+    out = pack(z)
+    mx.eval(out)
+    return out
 
 def main():
     os.environ.setdefault("HF_HUB_OFFLINE", "1")  # the weights are downloaded by the app beforehand

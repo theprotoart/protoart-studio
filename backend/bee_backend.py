@@ -1065,8 +1065,23 @@ def handle_quick(cmd, a):
         else:
             return r
         raise ValueError(problem)  # (outside the except: not read as a Hugging Face download problem)
-    if cmd == "estimate":  # ⏱ before a picture starts: how long one like it took on this Mac
-        return jobclock.estimate(a.get("model"), a.get("kind") or "generate", a.get("width"), a.get("height"))
+    if cmd == "estimate":  # ⏱ before a picture starts: how long one like it took on this Mac, and 📐 the size it's drawn at
+        out = jobclock.estimate(a.get("model"), a.get("kind") or "generate", a.get("width"), a.get("height")) or {}
+        try:
+            from engine import all_models
+            import memory
+            fam = (all_models().get(a.get("model")) or {}).get("family")
+            kind = {"flux2": "generate", "flux3": "generate", "moss": "moss"}.get(fam)
+            w, h = int(a.get("width") or 0), int(a.get("height") or 0)
+            if kind and a.get("fit_memory", True) is not False and w * h > memory.fits_px(
+                    a.get("model"), "generate", defaults=kind):
+                from huggingface_hub import try_to_load_from_cache
+                out["fit"] = {"width": max(256, round(w / 32) * 16), "height": max(256, round(h / 32) * 16),
+                              "steppe_here": isinstance(try_to_load_from_cache("TensorForger/Steppe-Flux.2",
+                                                                               "steppe_flux_2_200M_1step.safetensors"), str)}
+        except Exception:  # noqa: BLE001
+            pass
+        return out or None
     if cmd == "fast_check":  # 📋 Create's 🔥 / 🐌 line: what would keep this picture off the fast engine
         import capabilities
         import sdxl_mlx
