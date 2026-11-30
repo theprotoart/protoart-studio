@@ -138,6 +138,49 @@ def _load_some(path, skip=()):
         return {k: v for k, v in mx.load(path).items() if not k.startswith(skip)}
 
 
+def _load_from(m, skip):
+    """A checkpoint's parts. On an external drive (slow to read, and it may sleep) the parts are read there once and
+    kept on this Mac (m["local_copy"], half precision), then read from that copy."""
+    import mlx.core as mx
+    lc = m.get("local_copy")
+    if lc:  # (one copy per set of parts read: with or without the picture model / the image decoder)
+        tag = "".join(sorted(p[0] for p in skip)) or "all"
+        lc = lc[: -len(".safetensors")] + f"-{tag}.safetensors"
+    if lc and os.path.exists(lc):
+        try:
+            got = _load_some(lc, skip)
+            if got:
+                print(f"[sdxl-mlx] read from the copy on this Mac ({os.path.basename(lc)})", file=sys.stderr, flush=True)
+                return got
+        except Exception as e:  # noqa: BLE001  (a damaged copy: read the original, and make the copy again)
+            print(f"[sdxl-mlx] the copy on this Mac didn't read ({e})", file=sys.stderr, flush=True)
+    got = _load_some(m["file"], skip)
+    if lc:
+        try:
+            import shutil
+            half = {k: (v.astype(mx.float16) if v.dtype in (mx.float32, mx.bfloat16) else v) for k, v in got.items()}
+            need = sum(v.nbytes for v in half.values())
+            folder = os.path.dirname(lc)
+            os.makedirs(folder, exist_ok=True)
+            if shutil.disk_usage(folder).free - need > 10 * 2**30:  # (only with room to spare on this Mac)
+                import re
+                base = os.path.basename(m["local_copy"])[: -len(".safetensors")]
+                stem, version = base.rsplit("_", 2)[0], "_".join(base.rsplit("_", 2)[1:])
+                for old in glob.glob(os.path.join(folder, stem + "_*.safetensors")):  # an earlier version of the file
+                    hit = re.fullmatch(r"(\d+_\d+)(-\w+)?\.safetensors", os.path.basename(old)[len(stem) + 1:])
+                    if hit and hit.group(1) != version:
+                        os.remove(old)
+                tmp = lc + ".part.safetensors"
+                mx.save_safetensors(tmp, half)
+                os.replace(tmp, lc)
+                print(f"[sdxl-mlx] kept a copy on this Mac ({need / 2**30:.1f} GB): the next load is quicker",
+                      file=sys.stderr, flush=True)
+                got = half
+        except Exception as e:  # noqa: BLE001  (no copy: still loads from the drive)
+            print(f"[sdxl-mlx] couldn't keep a copy on this Mac ({e})", file=sys.stderr, flush=True)
+    return got
+
+
 def _one_file(folder):
     files = sorted(glob.glob(os.path.join(folder, "*.safetensors")))
     fp16 = [f for f in files if ".fp16." in f]
@@ -193,7 +236,7 @@ class Engine:
         skip = ("model.diffusion_model.",) if m.get("unet_sdnq") else ()
         if m.get("vae_file"):
             skip += ("first_stage_model.", "vae.")
-        parts = convert.split(_load_some(m["file"], skip)) if m.get("file") else {}
+        parts = convert.split(_load_from(m, skip)) if m.get("file") else {}
 
         send({"type": "status", "msg": "Loading the text readers…"})
         te1 = _sdnq(mx.load(_one_file(dirs["text_encoder"]))) if dirs.get("text_encoder") else parts["te1"]

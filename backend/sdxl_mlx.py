@@ -103,6 +103,8 @@ def load_msg(spec, slug, ram_gb, vae_file=None):
         copy = paths.QUANT_DIR / f"unet8_{slug(src.stem)}_{st.st_size}_{int(st.st_mtime)}"
         if sdxl and (copy / "quantization_config.json").exists():  # the 8-bit copy Low-memory mode made
             m["unet_sdnq"] = str(copy / "diffusion_pytorch_model.safetensors")
+        if str(src).startswith("/Volumes/"):  # 💾 on an external drive: the parts used are kept on this Mac too
+            m["local_copy"] = str(paths.QUANT_DIR / f"local_{slug(src.stem)}_{st.st_size}_{int(st.st_mtime)}.safetensors")
     else:
         return None
     if spec.get("inpaint"):

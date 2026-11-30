@@ -289,3 +289,15 @@ def test_inpaint_on_the_fast_engine_wiring():
     assert '"an inpainting model": mask is not None and spec.get("inpaint")' in eng
     assert 'req["mask"] = str(mask_path)' in eng
     assert "kind = (\"outpaint\" if outpaint else \"inpaint\") if mask is not None else" in eng
+
+
+def test_external_drive_copy():
+    """💾 A checkpoint on an external drive: the parts used are kept on this Mac after the first load."""
+    import sdxl_mlx
+    root = Path(__file__).resolve().parents[1]
+    src = (root / "sdxl_mlx.py").read_text()
+    assert 'if str(src).startswith("/Volumes/"):' in src and 'm["local_copy"]' in src
+    w = (root / "sdxl_mlx_worker.py").read_text()
+    assert "parts = convert.split(_load_from(m, skip))" in w
+    assert "> 10 * 2**30" in w  # (only with room to spare)
+    assert "hit.group(1) != version" in w  # (only earlier versions of the same file go)
