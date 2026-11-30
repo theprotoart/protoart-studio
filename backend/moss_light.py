@@ -68,11 +68,24 @@ class LightReader:
         weights = {}
         for f in sorted(qwen_dir.glob("*.safetensors")):
             weights.update(mx.load(str(f)))
-        self.model.load_weights(list(te.sanitize(remap(weights)).items()), strict=True)
+        weights = te.sanitize(remap(weights))
+        # Read the weights from the disk on the CPU, one at a time, before the GPU touches them: read lazily inside
+        # one big GPU job, a model on a slow external drive kept the GPU waiting until macOS's watchdog stopped it
+        # ("GPU Timeout Error", the first try on an 8 GB Mac)
+        with mx.stream(mx.cpu):
+            for name in list(weights):
+                mx.eval(weights[name])
+        self.model.load_weights(list(weights.items()), strict=True)
         del weights
         if bits:  # 4 bits, the way MOSS-Image's own reader is made smaller (moss_image_mlx.quantize)
             from moss_image_mlx.quantize import quantize_text_encoder
             quantize_text_encoder(self.model, {"bits": int(bits), "group_size": 64, "mode": "affine"})
+        # made smaller layer by layer (short GPU jobs), so the full-size copy can leave memory as it goes
+        mx.eval(self.model.embed_tokens.parameters())
+        for layer in self.model.layers:
+            mx.eval(layer.parameters())
+        mx.eval(self.model.norm.parameters())
+        mx.clear_cache()
         self.model.eval()
         self.tokenizer = AutoTokenizer.from_pretrained(str(qwen_dir))
         k, meta = mx.load(str(key_path), return_metadata=True)
