@@ -28,7 +28,7 @@ class FakeEngine:
             self.wait_if_paused()
             if self.cancel_event.is_set():
                 raise Cancelled()
-            time.sleep(0.05)
+            time.sleep(float(args.get("fake_step_s") or 0.05))  # a test can make a picture last longer
             self.emit({"type": "progress", "step": step + 1, "steps": 10, "image": 1, "images": 1})
         return [{"prompt": args.get("prompt")}]
 
