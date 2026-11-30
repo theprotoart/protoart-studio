@@ -3764,16 +3764,14 @@ class Engine:
                 cn_file = cnet.mlx_file(control["type"])
             ip_fast = self._ip_mlx(ip, family) if ip else None
             face_fast = self._faceid_mlx() if face_pack is not None and family == "sd15" else None
-            why = sdxl_mlx.why_not(args, {
-                "a ControlNet the fast engine can't read yet": control and not cn_file,
-                "an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast,
-                "Keep the face (InstantID, or FaceID not on this Mac yet / not checked)": iid or (fid and not face_fast),
-                "painting only the painted area (Only the painted part)": mask is not None and args.get("only_masked") and not outpaint,
-                "an inpainting model": mask is not None and spec.get("inpaint"), "Small change": var_on,
-                "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
-                "Seamless": args.get("seamless"),
-                "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
-                "a .pt embedding": not embs_ok})
+            import capabilities  # 📋 one table of what the fast engine can do (Create's 🔥 / 🐌 line reads it too)
+            why = sdxl_mlx.why_not(args, capabilities.sd_used({
+                "control": control, "control_fast": cn_file, "ip": ip, "ip_fast": ip_fast,
+                "instant_id": iid, "face_id": fid, "face_fast": face_fast,
+                "mask": mask is not None, "only_masked": args.get("only_masked"), "outpaint": outpaint,
+                "inpaint_model": spec.get("inpaint"), "small_change": var_on, "regions": capabilities.region_prompts_on(rg0),
+                "seamless": args.get("seamless"), "prompt_editing": any(prompt_edit.has_edits(p) for p in prompts),
+                "layout": layout, "pt_embedding": not embs_ok}))
             if why is None:
                 ctl = None
                 if control:  # 🕹 the map is made here (depth / pose models run in PyTorch), the ControlNet runs there

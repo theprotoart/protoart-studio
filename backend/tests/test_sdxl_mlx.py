@@ -171,7 +171,8 @@ def test_preload_readies_the_fast_engine_not_pytorch():
 
 def test_freeu_runs_on_the_fast_engine():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
-    gen = src[src.index('why = sdxl_mlx.why_not(args, {'):src.index('if why is None:', src.index('why = sdxl_mlx.why_not(args, {'))]
+    gen = src[src.index('why = sdxl_mlx.why_not(args, capabilities.sd_used({'):src.index('if why is None:', src.index('why = sdxl_mlx.why_not(args, capabilities.sd_used({'))]
+    gen += (Path(__file__).resolve().parents[1] / "capabilities.py").read_text()
     assert "FreeU" not in gen                                   # no longer a reason for PyTorch
     assert '**({"freeu": FREEU[spec["family"]]} if args.get("freeu") else {})' in src
     unet = (Path(__file__).resolve().parents[1] / "mlx_sd" / "unet.py").read_text()
@@ -202,7 +203,9 @@ def test_controlnet_on_the_fast_engine_wiring():
     """🕹 ControlNet (SD 1.5 / SDXL files in diffusers' layout, Union ProMax) runs in the MLX worker; others: PyTorch."""
     root = Path(__file__).resolve().parents[1]
     eng = (root / "engine.py").read_text()
-    assert '"a ControlNet the fast engine can\'t read yet": control and not cn_file' in eng
+    cap = (Path(__file__).resolve().parents[1] / "capabilities.py").read_text()
+    assert '"a ControlNet the fast engine can\'t read yet", lambda f: f.get("control") and not f.get("control_fast")' in cap
+    assert '"control": control, "control_fast": cn_file' in eng
     assert 'req["control"] = ctl_req' in eng and 'req["drop_controlnet"] = True' in eng
     w = (root / "sdxl_mlx_worker.py").read_text()
     assert "on = not (i / total < c_start or (i + 1) / total > c_end)" in w  # diffusers' controlnet_keep
@@ -248,7 +251,9 @@ def test_image_prompt_on_the_fast_engine_wiring():
     """🖼 Instant look (IP-Adapter) on MLX: embeddings in the app, tokens + attention in the worker, only once checked."""
     root = Path(__file__).resolve().parents[1]
     eng = (root / "engine.py").read_text()
-    assert '"an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast' in eng
+    cap = (Path(__file__).resolve().parents[1] / "capabilities.py").read_text()
+    assert '"an image prompt (not on this Mac yet, or not checked)", lambda f: f.get("ip") and not f.get("ip_fast")' in cap
+    assert '"ip": ip, "ip_fast": ip_fast' in eng
     assert "if not fast_ip_checked():" in eng and 'req["ips"] = [x for x in (ip_req, face_req) if x]' in eng
     assert "hidden_states[-2]" in eng and "t.zeros_like(px)" in eng  # (Plus: the encoder's output for a blank picture)
     ipa = (root / "mlx_sd" / "ip_adapter.py").read_text()
@@ -286,7 +291,9 @@ def test_inpaint_on_the_fast_engine_wiring():
     s = (root / "mlx_sd" / "sampling.py").read_text()
     assert s.count("r = callback(i, x, den)") == 2
     eng = (root / "engine.py").read_text()
-    assert '"an inpainting model": mask is not None and spec.get("inpaint")' in eng
+    cap = (Path(__file__).resolve().parents[1] / "capabilities.py").read_text()
+    assert '"an inpainting model", lambda f: f.get("mask") and f.get("inpaint_model")' in cap
+    assert '"inpaint_model": spec.get("inpaint")' in eng
     assert 'req["mask"] = str(mask_path)' in eng
     assert "kind = (\"outpaint\" if outpaint else \"inpaint\") if mask is not None else" in eng
 
@@ -307,7 +314,9 @@ def test_keep_the_face_on_the_fast_engine_wiring():
     """👤 Keep the face (FaceID Plus v2, SD 1.5) on MLX: the identity + the face picture's features, after the style."""
     root = Path(__file__).resolve().parents[1]
     eng = (root / "engine.py").read_text()
-    assert '"Keep the face (InstantID, or FaceID not on this Mac yet / not checked)": iid or (fid and not face_fast)' in eng
+    cap = (Path(__file__).resolve().parents[1] / "capabilities.py").read_text()
+    assert 'lambda f: f.get("instant_id") or (f.get("face_id") and not f.get("face_fast"))' in cap
+    assert '"instant_id": iid, "face_id": fid, "face_fast": face_fast' in eng
     assert "np.savez(fe, cond=emb, uncond=np.zeros_like(emb), clip=clip[\"cond\"], clip_uncond=clip[\"uncond\"])" in eng
     ipa = (root / "mlx_sd" / "ip_adapter.py").read_text()
     assert "return ide + 1.0 * out" in ipa  # (Plus v2's shortcut)

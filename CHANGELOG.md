@@ -6,6 +6,7 @@
 - 📐 The size that fits (plan step 3): `memory.fits_px` learns from `logs/speed.jsonl` the biggest size a model drew on this Mac without swapping (500 MB+ swapped = too big), else 1.1 MP (Create) / 0.6 MP (Edit with words) under 12 GB. FLUX.2 Klein / FLUX 3 pictures bigger than that are drawn (or edited) at half the size and doubled by Steppe (`drawn_at` in the settings; `drawn_size` tells the ⏱ report the size really drawn). Off with ⚡ Fast mode (`fit_memory: false`), and when Steppe isn't on the Mac and it's offline.
 - 🧠 `memory.make_room` (plan step 2): before a Tools job on a Mac under 24 GB, when free memory is under what the job needs (`NEEDS`), the fast engines stop (biggest first), then the Create image model for jobs that never use it; the ⏱ report lists what was stopped.
 - Edit with words tells the ⏱ report its own model (`job_model`).
+- 📋 One table of what the fast engine can do (plan step 4, `capabilities.py`): `SD_FAST` lists each reason an SD 1.5 / SDXL picture goes to PyTorch (id, words, test on flags). The engine builds the flags from what it prepared (`capabilities.sd_used` → `sdxl_mlx.why_not`); Create's 🔥 / 🐌 line asks the new `fast_check` command (`quick_flags` from the request alone, debounced on form changes) instead of keeping its own copy, and keeps its 🔥 fix buttons by id.
 
 ## 1.6.36
 

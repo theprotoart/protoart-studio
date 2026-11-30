@@ -1809,6 +1809,7 @@ const protoartApp = createApp({
       libLoras: [],
       detail: null,
       detailSpeed: null,  // ⏱ the job report of the picture open in picture info
+      fastCheck: null,    // 📋 the backend's answer: what keeps the Create picture off the fast engine
       lastReport: null,   // ⏱ the last finished job's report (Create's line under Generate)
       selectMode: false,
       selected: [],
@@ -4358,6 +4359,20 @@ const protoartApp = createApp({
           || String(this.currentModel?.id || "").startsWith("tdict:")) return null;  // (DiffusionBee's files: the standard engine)
       const f = this.form, out = [];
       const add = (label, fix) => out.push({ label, fix });
+      // 📋 the backend's capability table (capabilities.py, the same one the engine uses); this list below only
+      // until its first answer arrives
+      if (this.fastCheck && this.fastCheck.model === f.model) {
+        const fixes = {
+          sampler: () => { this.form.sampler = "dpmpp_2m_karras"; this.onSamplerChange(); },
+          image_prompt: () => { this.form.ip_adapter.image = ""; },
+          controlnet: () => { this.form.cc.image = ""; },
+          small_change: () => { this.form.var_strength = 0; },
+          seamless: () => { this.form.seamless = false; },
+          regions: () => { this.form.regions.on = false; },
+        };
+        for (const b of this.fastCheck.blockers || []) add(b.label, fixes[b.id] || null);
+        return out;
+      }
       if (!f.fast && f.sampler && !FAST_SDXL_SAMPLERS.includes(f.sampler))
         add("the " + ((this.samplers.find((x) => x.id === f.sampler) || {}).label || f.sampler) + " sampler",
             () => { this.form.sampler = "dpmpp_2m_karras"; this.onSamplerChange(); });
@@ -4940,6 +4955,7 @@ const protoartApp = createApp({
     } },
     form: { deep: true, handler(v) {
       saveJSON(FORM_KEY, v);
+      this.askFastCheck();
       // ↺ Reset to defaults' undo link lasts until you change something after it
       if (this.resetUndo && Date.now() - (this._resetAt || 0) > 2500) this.resetUndo = null;
     } },
@@ -5875,6 +5891,17 @@ const protoartApp = createApp({
       if (m.engine === "mlx" || m.engine === "h3") return "mlx";
       if (["sd15", "sdxl"].includes(m.family)) return j.engine === "mlx" ? "mlx" : "torch";
       return null;
+    },
+    askFastCheck() {  // 📋 ask the backend's capability table what keeps this picture off the fast engine (debounced)
+      clearTimeout(this._fastCheckT);
+      if (!["sd15", "sdxl"].includes(this.family) || this.currentModel?.engine === "mlx") { this.fastCheck = null; return; }
+      this._fastCheckT = setTimeout(() => {
+        const f = this.form;
+        const args = { model: f.model, sampler: f.sampler, fast: !!f.fast, prompt: f.prompt, cc: f.cc, ip_adapter: f.ip_adapter,
+                       face_id: f.face_id, instant_id: f.instant_id, var_strength: f.var_strength, regions: f.regions,
+                       seamless: !!f.seamless };
+        call("fast_check", args).then((r) => { this.fastCheck = r ? { ...r, model: f.model } : null; }).catch(() => {});
+      }, 300);
     },
     stepReuseOk() {  // ♻️ FLUX-type models on the fast engine with 10 steps or more reuse some steps in ⚡ Fast mode
       const m = this.currentModel;

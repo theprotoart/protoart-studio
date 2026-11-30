@@ -1065,6 +1065,20 @@ def handle_quick(cmd, a):
         else:
             return r
         raise ValueError(problem)  # (outside the except: not read as a Hugging Face download problem)
+    if cmd == "fast_check":  # 📋 Create's 🔥 / 🐌 line: what would keep this picture off the fast engine
+        import capabilities
+        import sdxl_mlx
+        from engine import all_models
+        spec = all_models().get(a.get("model")) or {}
+        fam = spec.get("family")
+        if fam not in ("sd15", "sdxl") or spec.get("engine") == "mlx":
+            return None
+        flags = capabilities.quick_flags(a, spec, fam)
+        out = [{"id": i, "label": w} for i, w in capabilities.sd_blockers(flags)]
+        s_ = a.get("sampler") or sdxl_mlx.DEFAULT_SAMPLER
+        if not a.get("fast") and s_ not in sdxl_mlx.SAMPLERS:
+            out.insert(0, {"id": "sampler", "label": f"the {s_} sampler"})
+        return {"blockers": out}
     if cmd == "speed_report":  # ⏱ picture info → where the time went (the job that made this picture)
         return jobclock.for_record(a.get("record"))
     if cmd == "addon_list":  # Tools → 🧩 Add-ons
