@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Library: the square tiles show the whole picture (`object-fit: contain`): tall full-length characters were cropped to their middle.
+- Fix: Tools → ✨ Enhance / 🙂 Restore faces on a see-through picture (a ✂ cut-out) came out on white: `postprocess` now uses `split_alpha` / `put_alpha` (not for depth maps).
+- Fix: an edit saved in ✏️ PhotoCraft (or another editor) of the picture open in Tools now becomes the picture there (`adoptEdits`: the new Library record whose parent is Tools' picture, or edited from its file); Enhance and the other tools used the original.
+- Fix: Tools' Split view sat at the left of its box with the rest empty: the stage shares `.cmp-split`'s class name (inline-block); `.cmp-stage.cmp-split` is a full-width, centred flex box again.
+- Fix: ✂ Split a character sheet's 📂 Show in Finder ran out of its panel: the button row wraps.
 - Fix: FLUX.2 Klein's photo edit (Image to image) stopped with "Flux2KleinEdit._predict() missing 1 required positional argument: 'transformer'": ♻️ step reuse wrapped the class's `_predict`, a static method in text-to-picture but a normal method in the edit model. `mlx_worker.install_reuse` now wraps the model's own (bound) `_predict`, once.
 - Fix: 🧩 Tiled upscale (Z-Image, SD model) and 🌾 Steppe on a see-through picture (✂ cut-outs): the colour hidden under the transparent part came back as a background, and the result lost its transparency. `engine.split_alpha` draws the picture on black (as the app shows it) and `put_alpha` puts the transparency back on the bigger picture.
 - Fix: Z-Image's detail words no longer ask for "photograph detail" (on drawings it drew sketchy photo-like texture over the lines): "fine detail, crisp clean edges, same style and colours".

@@ -2830,7 +2830,7 @@
                 <span v-if="sheetBoxesShown()" class="hint">{{ sheet.boxes.length }} boxes on the sheet: move, resize, ✕ or draw more · <button class="link" @click="sheet.boxes = []">forget them</button></span>
               </div>
               <label class="check" title="Put each figure in the middle of a square, all the same shape (stickers, emoji packs)"><input type="checkbox" v-model="sheet.square"> Make them all square</label>
-              <div class="row">
+              <div class="row" style="flex-wrap: wrap">
                 <button class="primary small" :disabled="!tool.source || !!tool.working" @click="cutSplitSheet" title="Each figure is saved to the Library, and all of them together in one folder">🧩 Split &amp; save all</button>
                 <button v-if="sheet.folder" class="ghost small" @click="showInFolder(sheet.folder)" title="Open the folder with all the figures">📂 Show in Finder</button>
               </div>

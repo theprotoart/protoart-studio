@@ -1509,7 +1509,7 @@ button.bat-toggle:hover:not(:disabled), button.bat-toggle:active:not(:disabled) 
 .prompt-row-text .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Tools: compare the result with the original in the picture window (Original / Result / Split / Side by side) */
 .cmp-stage { width: 100%; display: flex; justify-content: center; align-items: center; cursor: default; }
-.cmp-stage.cmp-split { cursor: ew-resize; user-select: none; }
+.cmp-stage.cmp-split { cursor: ew-resize; user-select: none; display: flex; width: 100%; max-width: none; line-height: normal; }  /* (the stage shares .cmp-split's name: inline-block sat it at the left) */
 .cmp-split { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
 .cmp-split img { display: block; max-width: 100%; max-height: 60vh; }
 .cmp-split .cmp-over { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }

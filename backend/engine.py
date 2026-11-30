@@ -4989,7 +4989,7 @@ class Engine:
         if not Path(src["path"]).exists():
             raise UserError(f"The image file is missing: {src['path']}")
         try:
-            image = Image.open(src["path"]).convert("RGB")
+            image, alpha = split_alpha(Image.open(src["path"]))  # a cut-out stays see-through (it came out on white)
         except Exception:
             raise UserError("That file isn't an image Protoart Studio can read.")
         settings = dict(src["settings"] or {})
@@ -5109,6 +5109,8 @@ class Engine:
                     out = restored
                 settings["face_restore"] = info
         kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth"}[action]
+        if kind != "depth":  # (a depth map is a picture of distances: no transparency)
+            out = put_alpha(out, alpha)
 
         settings.update(width=out.width, height=out.height, seconds=round(time.time() - started, 1))
         path = self._save(out, settings, suffix=kind)

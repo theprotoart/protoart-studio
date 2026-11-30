@@ -1935,6 +1935,10 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.36", items: [
+              "<b>Library</b>: tall pictures (full-length characters) show whole in their square instead of cropped to the middle.",
+              "Fix: <b>✨ Enhance on a cut-out</b> keeps it see-through (it came out on white).",
+              "<b>✏️ PhotoCraft → Tools</b>: when you save an edit of the picture open in Tools, Tools switches to your edited version, so Enhance and the other tools work on it (they used the original).",
+              "Fix: the <b>Split</b> before / after in Tools is centred in its box again, and Split a character sheet's <b>Show in Finder</b> stays in its panel.",
               "Fix: <b>FLUX.2 Klein photo edits</b> (Image to image) no longer stop with “missing 1 required positional argument”.",
               "Fix: <b>🧩 Tiled upscale and 🌾 Steppe on a cut-out</b> keep it see-through, instead of bringing back a coloured background.",
               "<b>🧩 Tiled upscale with Z-Image</b> keeps a drawing's style: it no longer adds sketchy photo-like texture over the lines.",
@@ -11886,6 +11890,17 @@ const protoartApp = createApp({
         this.edits.timer = null;
       }
     },
+    adoptEdits(recs) {  // ✏️ an edit saved in PhotoCraft of the picture open in Tools becomes that picture (Enhance & co. used the original)
+      const s = this.tool.source;
+      if (!s) return;
+      const mine = (recs || []).filter((r) => r && r.path && ((s.image_id != null && r.parent_id === s.image_id)
+                                                     || (r.settings && r.settings.edited_from === s.path)));
+      const r = mine[mine.length - 1];
+      if (!r) return;
+      this.tool.source = { path: r.path, image_id: r.id, width: r.width, height: r.height, label: `Library image #${r.id} (edited)` };
+      this.tool.latest = null;
+      this.status = `✏️ Your edit (Library image #${r.id}) is now the picture in Tools`;
+    },
     async checkEdits() {
       try {
         const r = await call("edit_check");
@@ -11893,6 +11908,7 @@ const protoartApp = createApp({
         if (r.imported.length) {
           this.status = `✏️ Saved ${r.imported.length} edited version${r.imported.length === 1 ? "" : "s"} to the Library`;
           if (this.tab === "library") this.queryLibrary();
+          this.adoptEdits(r.imported);
         }
       } catch {
         /* backend busy or restarting: try again next time */
