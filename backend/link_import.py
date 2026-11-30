@@ -215,6 +215,32 @@ def install_target(f):
 
 
 # ------------------------------------------------------------------ a GitHub repository
+# programs of their own that do something the app already has built in: where to find it instead
+BUILT_IN = [(("roop", "facefusion", "face-swap", "faceswap", "face_swap", "deep-live-cam", "rope", "inswapper"),
+             "For face swapping, use the app's own 🔁 Face swap (Image to image → 🔁 Face swap)."),
+            (("real-esrgan", "realesrgan", "upscal", "gfpgan", "codeformer"),
+             "For upscaling and fixing faces, use Tools → Enhance & upscale and Restore faces."),
+            (("rembg", "background-remov", "birefnet"), "To cut out a background, use Tools → Cut out."),
+            (("lama", "inpaint"), "To remove things from a picture, use Tools → Remove.")]
+
+
+def standalone_note(owner, repo, names):
+    """A repository that's a program of its own (its own setup and window, not made for this app): say so plainly,
+    and where the app does the same thing, say where."""
+    low = {n.lower() for n in names}
+    if not (low & {"requirements.txt", "setup.py", "pyproject.toml", "run.py", "app.py", "main.py", "launch.py",
+                   "webui.py", "package.json", "cargo.toml"}):
+        return None
+    msg = (f"{owner}/{repo} is a program of its own (it runs by itself, with its own setup), not an add-on for "
+           "Protoart Studio, so there's nothing here the app can install.")
+    name = repo.lower()
+    parts = [t for t in re.split(r"[-_.\s]+", name) if t]
+    for words, where in BUILT_IN:  # (whole words or their starts: "rope" isn't "europe", "lama" isn't "llama")
+        if any(("-" in w and w in name) or any(t.startswith(w) for t in parts) for w in words):
+            return msg + " " + where
+    return msg + " If its author makes a Protoart add-on version (docs/ADDONS.md), its link will install here."
+
+
 def github_repo(url):
     parts = [p for p in urlparse(url).path.split("/") if p]
     return parts[0], parts[1].removesuffix(".git")
@@ -321,8 +347,8 @@ def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch,
                     **({"note": note} if note else {})}
         if note:
             return {"kind": "comfy_pack", "note": note}
-        return {"kind": "unknown", "note": f"Nothing to install was found in {owner}/{repo}: no Protoart add-on "
-                                           "(protoart-addon.json) and no workflows."}
+        return {"kind": "unknown", "note": standalone_note(owner, repo, names) or
+                f"Nothing to install was found in {owner}/{repo}: no Protoart add-on (protoart-addon.json) and no workflows."}
     if kind != "file":
         return {"kind": "unknown", "note": "That link isn't one the app can use: paste a link to a ComfyUI workflow "
                                            "(.json or a picture), a Civitai or Hugging Face model page, or a GitHub or Codeberg repository."}

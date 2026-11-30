@@ -121,3 +121,18 @@ def test_link_check_errors_are_not_called_hugging_face_problems():
     i = src.index('if cmd == "link_check"')
     block = src[i:i + 2500]
     assert "raise ValueError(problem)" in block and "except link_import.RateLimited" in block
+
+
+def test_program_of_its_own():
+    """A standalone program's repository (like roop): said plainly, and pointed at the app's own tool for it."""
+    import link_import as L
+    api = "https://api.github.com/repos/s0md3v/roop"
+    listing = {api + "/contents": [{"name": n, "type": "file"} for n in ("run.py", "requirements.txt", "README.md")]
+               + [{"name": "roop", "type": "dir"}]}
+    r = L.check("https://github.com/s0md3v/roop?ref=devmandan.com", "/tmp", lambda d, n: False, dict,
+                get_json=listing.__getitem__)
+    assert r["kind"] == "unknown" and "program of its own" in r["note"] and "🔁 Face swap" in r["note"]
+    assert L.standalone_note("o", "notes", ["README.md"]) is None  # (not a program: the plain message)
+    assert "Face swap" not in L.standalone_note("o", "europe-maps", ["run.py"])
+    assert "Remove" not in L.standalone_note("o", "llama-chat", ["requirements.txt"])
+    assert "Face swap" in L.standalone_note("o", "FaceFusion", ["run.py"])
