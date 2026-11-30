@@ -492,6 +492,25 @@ class Worker:
         del weights
         m.text_encoder = te
 
+    def _rgba(self, rgba):
+        """✂️ The final latents through the FLUX.2 decoder with AlphaAnything's alpha branch -> an RGBA picture."""
+        import json as _json
+        import numpy as np
+        import mlx.core as mx
+        from PIL import Image
+        import alpha_mlx
+        key = rgba["alpha"]
+        if getattr(self, "_alpha_key", None) != key:
+            cfg = _json.loads(open(rgba["config"]).read())
+            self._alpha, self._alpha_key = alpha_mlx.AlphaBranch(mx.load(key), cfg), key
+        lat, h, w = self.final
+        packed = lat.reshape(lat.shape[0], h // 16, w // 16, lat.shape[-1]).transpose(0, 3, 1, 2)
+        mx.clear_cache()
+        rgb, alpha = alpha_mlx.decode_rgba(self.model.vae, packed, self._alpha)
+        rgb = np.asarray(((rgb[0] + 1.0) * 127.5)).round().clip(0, 255).astype(np.uint8)
+        al = np.asarray(alpha[0, :, :, 0] * 255.0).round().clip(0, 255).astype(np.uint8)
+        return Image.fromarray(np.dstack([rgb, al]), "RGBA")
+
     def steppe(self, a):
         """🌾 Make a picture 2× (or 4×) bigger with Steppe: FLUX.2 VAE latents -> Steppe -> FLUX.2 VAE.
         a: image, out, times (1 or 2 doublings), file (the Steppe model), hff (sharpness 0-1), seed, and when no
@@ -639,7 +658,12 @@ class Worker:
             if self.family not in ("flux2", "flux3") or (self.key and self.key[3] != "edit"):
                 raise RuntimeError("reference pictures need FLUX.2 or FLUX 3 loaded for editing")
             kw["image_paths"] = list(a["image_paths"])
+        rgba = a.get("rgba") if self.family == "flux2" else None
+        self.keep_final, self.final = bool(rgba), None
         res = m.generate_image(**kw)
+        if rgba and self.final is not None:  # ✂️ see-through result: the alpha branch beside the decoder
+            res.image = self._rgba(rgba)
+        self.keep_final, self.final = False, None
         if self.reuse["reused"]:
             print(f"[mlx] ♻️ reused {self.reuse['reused']} of {int(a['steps'])} steps", file=sys.stderr, flush=True)
         self.reuse["prev"] = None
@@ -752,7 +776,8 @@ class _Hooks:
         _keep_latents(st, latents)
 
     def call_after_loop(self, seed, prompt, latents, config):
-        pass
+        if getattr(self.w, "keep_final", False):  # ✂️ AlphaAnything: the final latents, for the alpha branch
+            self.w.final = (latents, int(config.height), int(config.width))
 
 
 

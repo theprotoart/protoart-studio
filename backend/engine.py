@@ -5110,6 +5110,14 @@ class Engine:
     def _cut_matte(self, src, image, emit, finder="birefnet"):
         import net
         import postprocess.cutout as cut
+        if finder == "alphaanything":  # ✂️ Smart: AlphaAnything on FLUX.2 Klein 9B (16 GB Macs), the thing you describe
+            describe = (getattr(self, "_cut_describe", None) or "").strip()
+            key = (src["path"], os.path.getmtime(src["path"]) if os.path.exists(src["path"]) else 0, image.size, finder, describe)
+            if key not in self._cut_cache:
+                if len(self._cut_cache) >= 2:
+                    self._cut_cache.pop(next(iter(self._cut_cache)))
+                self._cut_cache[key] = self.alpha_anything(image, describe, emit)
+            return self._cut_cache[key]
         finder = finder if finder in cut.FINDERS else "birefnet"
         key = (src["path"], os.path.getmtime(src["path"]) if os.path.exists(src["path"]) else 0, image.size, finder)
         if key in self._cut_cache:
@@ -5136,6 +5144,78 @@ class Engine:
             self._cut_cache.pop(next(iter(self._cut_cache)))
         self._cut_cache[key] = m
         return m
+
+    # ------------------------------------------------------------ ✂️ AlphaAnything (16 GB Macs)
+    ALPHA_MODEL = "flux2_klein9b_mlx_q4"
+    ALPHA_MIN_RAM = 15.5
+
+    def alpha_anything(self, image, describe, emit=None):
+        """✂️ AlphaAnything (Apache-2.0, on FLUX.2 Klein 9B, FLUX Non-Commercial): the thing you describe, cut out with
+        its see-through parts (glass, hair, smoke, lace). Klein 9B redraws the picture with only that thing on a
+        see-through background, and AlphaAnything's alpha branch grows the matte beside the picture decoder.
+        -> the matte (H, W) in 0..1 at the picture's size."""
+        import json as _json
+        import numpy as np
+        import mlx_engine
+        import alpha_mlx
+        from huggingface_hub import hf_hub_download
+        from PIL import Image
+        emit = emit or self.emit
+        ram = total_ram_gb()
+        if 0 < ram < self.ALPHA_MIN_RAM:
+            raise UserError(f"✂️ Smart cut-out needs a Mac with 16 GB of memory or more (this one has {ram:.0f} GB): "
+                            "it runs the 9-billion-parameter FLUX.2 Klein. Use another finder here.")
+        if not describe:
+            raise UserError("✂️ Smart cut-out: describe what to cut out (e.g. “the glass vase with the flowers”).")
+        spec = all_models().get(self.ALPHA_MODEL)
+        if spec is None:
+            raise UserError("✂️ Smart cut-out needs FLUX.2 Klein 9B, which isn't in this version.")
+        files = {}
+        for name in (alpha_mlx.LORA_FILE, alpha_mlx.ALPHA_FILE, alpha_mlx.CONFIG_FILE):
+            files[name] = hf_hub_download(alpha_mlx.REPO, f"{alpha_mlx.I2RGBA}/{name}")
+        cfg = _json.loads(Path(files[alpha_mlx.CONFIG_FILE]).read_text())
+        try:
+            from safetensors import safe_open
+            with safe_open(files[alpha_mlx.LORA_FILE], framework="np") as f:
+                meta = f.metadata() or {}
+        except Exception:  # noqa: BLE001
+            meta = {}
+        scale = alpha_mlx.lora_scale(cfg, meta)
+        emit({"type": "status", "msg": "✂️ Loading FLUX.2 Klein 9B with AlphaAnything…"})
+        self._mlx_load(spec, [], variant="edit", extra_loras=[(files[alpha_mlx.LORA_FILE], scale)])
+        # the picture goes in at about a megapixel (AlphaAnything's training size), in 16s, and comes back the same size
+        w0, h0 = image.size
+        area = float((cfg.get("model") or {}).get("condition_image_area") or 1024 * 1024)
+        f = (area / (w0 * h0)) ** 0.5
+        w, h = max(256, int(w0 * f) // 16 * 16), max(256, int(h0 * f) // 16 * 16)
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        src = tmp / f"alpha_src_{os.getpid()}.png"
+        out = tmp / f"alpha_out_{os.getpid()}.png"
+        image.convert("RGB").resize((w, h), Image.LANCZOS).save(src)
+        emit({"type": "status", "msg": f"✂️ Cutting out {describe[:60]}…"})
+        try:
+            self.mlx.request({"cmd": "generate", "prompt": f"{alpha_mlx.EXTRACTION_PREFIX} {describe}", "negative_prompt": None,
+                              "width": w, "height": h, "steps": 4, "cfg": 1.0, "seed": 42, "out": str(out),
+                              "preview": False, "image_paths": [str(src)],
+                              "rgba": {"alpha": files[alpha_mlx.ALPHA_FILE], "config": files[alpha_mlx.CONFIG_FILE]}},
+                             on_event=lambda ev: ev.get("type") in ("progress", "status") and emit(ev))
+            res = Image.open(out)
+            res.load()
+        except mlx_engine.CancelledError:
+            raise Cancelled()
+        except mlx_engine.EngineError as e:
+            raise UserError(str(e))
+        finally:
+            for p in (src, out):
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+        if res.mode != "RGBA":
+            raise UserError("✂️ Smart cut-out didn't make a see-through picture (the fast engine may need updating).")
+        alpha = res.getchannel("A").resize((w0, h0), Image.LANCZOS)
+        return np.asarray(alpha, dtype=np.float32) / 255.0
 
     def harmonize(self, args, emit=None):
         """🎯 Match colours (Tools): the subject (found by ✂ Cut out's model) takes on the light and colour of the

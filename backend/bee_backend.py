@@ -2511,7 +2511,7 @@ def _handle_line(line):
     # on 8-12 GB, two models at once pushes macOS into heavy swapping and the whole computer can freeze.
     # 🩹 Remove is the exception: LaMa is small (~1 GB while it works, a few seconds), so it never waits, even on 8 GB
     # (like HitPaw's remover, which is the same kind of model)
-    if cmd in SIDE_LANE and jobs.running and (SIDE_LANE_RAM_OK or cmd == "heal"):
+    if cmd in SIDE_LANE and jobs.running and (SIDE_LANE_RAM_OK or cmd == "heal") and a.get("finder") != "alphaanything":
         threading.Thread(target=run_side, args=(mid, cmd, a), daemon=True).start()
         return
     if cmd in HEAVY:
@@ -3011,6 +3011,7 @@ def main():
             eng = engine()
             eng.current_job = mid
             jobclock.start(mid, kind, a)  # ⏱ where this job's time goes (job_report at the end)
+            eng._cut_describe = a.get("describe")  # ✂️ Smart cut-out: what to cut out
             try:  # 🧠 room in memory for this job (stops what it doesn't use when memory is short)
                 memory.make_room(eng, kind)
             except Exception:  # noqa: BLE001

@@ -219,7 +219,7 @@ function defaultPost() {  // Tools settings on a fresh install
     vec: { colors: 8, detail: "medium", smooth: true },   // ✒️ Vectorize
     det: { model: "", lora: "", weight: 0.8, strength: 0.35, steps: 20 },  // model "": Create's (if SD) or the first SD 1.5  // 🔎 Detail with a LoRA (patchbay module)
     // ✂ Cut out: threshold / softness on the model's matte, grow (+) or shrink (−) in px, then the clean-ups
-    cut: { threshold: 0.5, softness: 0.1, grow: 0, bg: "transparent", color: "#ffffff", clean: true, fix_edges: true, crop: false, finder: "birefnet", invert: false },
+    cut: { threshold: 0.5, softness: 0.1, grow: 0, bg: "transparent", color: "#ffffff", clean: true, fix_edges: true, crop: false, finder: "birefnet", invert: false, describe: "" },
     // 📄 Paper cut-out: border width (% of the shorter side), its paper, torn-ness, shadow, print look, background
     paper: { edge: 2, edge_colour: "white", rough: 0.5, shadow: 0.6, print_as: "photo", background: "transparent" },
     film: { stock: "warm_portrait", strength: 1, grain: 1, halation: 1 },
@@ -1933,6 +1933,7 @@ const protoartApp = createApp({
             { h: "Since 1.6.36", items: [
               "<b>🌾 Steppe: 2× or 4× bigger in seconds</b> (Tools → Tiled upscale → 🌾 Steppe): a small model doubles the picture in one step on the fast engine. It keeps the picture exactly and sharpens it (to add new detail, use Z-Image). It borrows FLUX.2 Klein's or FLUX 3's picture decoder, so one of them needs to be on your Mac; Steppe itself downloads 0.45 GB the first time.",
               "<b>📐 Pictures that fit your Mac's memory</b>: with FLUX.2 Klein and FLUX 3, a picture bigger than your Mac draws without running out of memory is drawn at half the size, then 🌾 Steppe makes it the size you asked for, in seconds instead of minutes of swapping. The app learns the size that fits from its own ⏱ timings. It follows ⚡ Fast mode (off = always the full size); the picture's info says when it happened.",
+              "<b>✂️ Smart cut-out</b> (Macs with 16 GB or more; Tools → Cut out → ✂️ Smart): type what to cut out (“the glass vase with the flowers”) and FLUX.2 Klein 9B with AlphaAnything cuts it out, keeping see-through parts like glass, hair, smoke and lace. Works in Split into layers too. Downloads FLUX.2 Klein 9B (non-commercial licence) the first time.",
               "<b>⏱ How long, before you start</b>: under the model in Create, the time a picture like it took on your Mac last time (and a note when memory ran out, so you can pick a smaller size first).",
               "<b>🧠 Room for Tools</b>: on Macs under 24 GB, a Tools job (remove, cut out, face swap, upscale…) that starts while memory is short first stops the engines it doesn't use, instead of crawling through swap. The ⏱ Time row says when it did.",
             ] },
@@ -6848,7 +6849,7 @@ const protoartApp = createApp({
       sh.figures = [];
       try {
         const boxes = this.sheetBoxesShown() ? sh.boxes.map((b) => b.slice(0, 4)) : null;
-        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "sheet", finder: o.finder || "birefnet", threshold: o.threshold,
+        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "sheet", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold,
                                                  softness: o.softness, grow: 0, shrink: sh.shrink, find: sh.find, rows: sh.rows, cols: sh.cols,
                                                  cut: sh.cut, square: sh.square, boxes });
         if (r && r.records) {
@@ -6866,7 +6867,7 @@ const protoartApp = createApp({
       if (!s) return;
       this.tool.working = { label: "Splitting into layers", started: Date.now() };
       try {
-        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "layers", finder: o.finder || "birefnet", threshold: o.threshold, softness: o.softness, grow: o.grow });
+        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "layers", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold, softness: o.softness, grow: o.grow });
         if (r && r.records) {
           this.tool.latest = r.records[0];
           for (const rec of r.records) this.afterPost(rec);
@@ -7330,10 +7331,10 @@ const protoartApp = createApp({
             const o = this.post.relight;
             rec = await this.runJob("relight", { ...cur, prompt: o.prompt, subject: o.subject, direction: o.direction, model: this.relightModel().id,
                                                  size: this.relightSize(), hires: o.hires, speed: o.speed || "standard", background: o.background || "keep",
-                                                 reference: o.ref_on && o.ref ? o.ref : null, ...this.relightFinish(o), finder: this.post.cut.finder });
+                                                 reference: o.ref_on && o.ref ? o.ref : null, ...this.relightFinish(o), finder: this.post.cut.finder, describe: this.post.cut.describe });
           } else if (id === "cutout") {
             const o = this.post.cut;
-            rec = await this.runJob("cutout", { ...cur, mode: "save", finder: o.finder || "birefnet", threshold: o.threshold, softness: o.softness, grow: o.grow,
+            rec = await this.runJob("cutout", { ...cur, mode: "save", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold, softness: o.softness, grow: o.grow,
               clean: o.clean, fix_edges: o.fix_edges, crop: o.crop,
               background: o.bg === "transparent" ? "transparent" : o.bg === "white" ? "#ffffff" : o.bg === "black" ? "#000000" : o.color });
           } else if (id === "paper") {
@@ -9267,7 +9268,10 @@ const protoartApp = createApp({
               { id: "isnet-anime", label: "Anime & drawings", tip: "IS-Net anime (from rembg): made for illustrations, cartoons and anime characters · ~168 MB once" },
               { id: "u2net_human_seg", label: "People", tip: "U²-Net human (from rembg): people only, whole body · ~168 MB once" },
               { id: "isnet-general-use", label: "General", tip: "IS-Net (from rembg): another all-round finder, try it when BiRefNet misses · ~170 MB once" },
-              { id: "u2net", label: "Classic", tip: "U²-Net (from rembg): the original background remover · ~168 MB once" }];
+              { id: "u2net", label: "Classic", tip: "U²-Net (from rembg): the original background remover · ~168 MB once" },
+              // ✂️ AlphaAnything on FLUX.2 Klein 9B: only on Macs with 16 GB or more (it needs the 9B model in memory)
+              ...((this.sys.ram_gb || 0) >= 15.5 ? [{ id: "alphaanything", label: "✂️ Smart (describe it)",
+                tip: "AlphaAnything on FLUX.2 Klein 9B: type what to cut out; keeps see-through parts (glass, hair, smoke, lace). A minute or two; downloads FLUX.2 Klein 9B (~6 GB, non-commercial licence) and AlphaAnything the first time" }] : [])];
     },
     pickCutFinder(id) {  // another finder: run it on the picture again (refining settings stay)
       if (this.post.cut.finder === id) return;
@@ -9281,9 +9285,13 @@ const protoartApp = createApp({
       if (this.pw.open) this.closePuppet();
       if (this.cut.open) this.closeCutout();
       this.tool.healing = false;
-      Object.assign(this.cut, { paperView: false, open: true, busy: true, msg: (this.post.cut.finder || "birefnet") !== "birefnet" ? "Finding the subject (the first time with this finder it downloads, ~170 MB)…" : this.opts.cut_model_ready ? "Finding the subject…" : "Finding the subject (first time only: downloading the model, ~224 MB; after that it's on this Mac)…", path: s.path, view: "result" });
+      if (this.post.cut.finder === "alphaanything" && !(this.post.cut.describe || "").trim()) {
+        this.status = "✂️ Smart cut-out: first type what to cut out (e.g. the glass vase with the flowers)";
+        return;
+      }
+      Object.assign(this.cut, { paperView: false, open: true, busy: true, msg: this.post.cut.finder === "alphaanything" ? "✂️ Cutting out what you described with FLUX.2 Klein 9B (a minute or two; the first time it downloads the model)…" : (this.post.cut.finder || "birefnet") !== "birefnet" ? "Finding the subject (the first time with this finder it downloads, ~170 MB)…" : this.opts.cut_model_ready ? "Finding the subject…" : "Finding the subject (first time only: downloading the model, ~224 MB; after that it's on this Mac)…", path: s.path, view: "result" });
       try {
-        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "matte", finder: this.post.cut.finder || "birefnet" });
+        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "matte", finder: this.post.cut.finder || "birefnet", describe: this.post.cut.describe });
         if (!r || !r.matte) throw new Error(this.error || "it didn't finish");
         if (!this.opts.cut_model_ready) { this.opts.cut_model_ready = true; this.saveOpts(); }
         const [mb, ib] = await Promise.all([this.readImageBytes(r.matte), this.readImageBytes(s.path)]);
@@ -9418,7 +9426,7 @@ const protoartApp = createApp({
       if (!s || sh.finding) return;
       sh.finding = true;
       try {
-        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "sheet_find", finder: o.finder || "birefnet", find: sh.find, rows: sh.rows, cols: sh.cols });
+        const r = await this.runJob("cutout", { ...this.toolArgs(), mode: "sheet_find", finder: o.finder || "birefnet", describe: o.describe, find: sh.find, rows: sh.rows, cols: sh.cols });
         if (r && r.boxes) {
           Object.assign(sh, { boxes: r.boxes, W: r.width, H: r.height, boxesFor: s.path });
           this.tool.latest = null;  // show the sheet with its boxes
@@ -9576,7 +9584,7 @@ const protoartApp = createApp({
       this.tool.working = { label: "Saving the cut-out", started: Date.now() };
       try {
         const fig = this.cutFix.figure;
-        const rec = await this.runJob("cutout", { ...this.toolArgs(), mode: "save", finder: o.finder || "birefnet", threshold: o.threshold, softness: o.softness, grow: o.grow,
+        const rec = await this.runJob("cutout", { ...this.toolArgs(), mode: "save", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold, softness: o.softness, grow: o.grow,
           clean: o.clean, fix_edges: o.fix_edges, crop: fig ? true : o.crop, fix: this.cutFixData(), invert: !fig && !!o.invert,
           replace: fig ? fig.file : null, square: fig ? !!fig.square : false,
           background: o.bg === "transparent" ? "transparent" : o.bg === "white" ? "#ffffff" : o.bg === "black" ? "#000000" : o.color });
@@ -9737,7 +9745,7 @@ const protoartApp = createApp({
       try {
         const rec = await this.runJob("relight", { ...this.toolArgs(), prompt: o.prompt, subject: o.subject, direction: o.direction,
                                                      model: m.id, size: this.relightSize(), hires: o.hires, speed: o.speed || "standard", background: o.background || "keep", reference: o.ref_on && o.ref ? o.ref : null,
-                                                     ...this.relightFinish(o), finder: this.post.cut.finder });
+                                                     ...this.relightFinish(o), finder: this.post.cut.finder, describe: this.post.cut.describe });
         if (rec) { this.tool.latest = rec; this.afterPost(rec); }
       } finally { this.tool.working = null; this.relightJob = false; }
     },
@@ -9750,7 +9758,7 @@ const protoartApp = createApp({
       this.tool.latest = null;
       try {
         const rec = await this.runJob("harmonize", { ...this.toolArgs(), direction: o.direction, strength: (+o.strength || 0) / 100,
-                                                     light: (+o.light || 0) / 100, reference: o.ref || null, finder: this.post.cut.finder });
+                                                     light: (+o.light || 0) / 100, reference: o.ref || null, finder: this.post.cut.finder, describe: this.post.cut.describe });
         if (rec) { this.tool.latest = rec; this.afterPost(rec); }
       } finally { this.tool.working = null; this.harmJob = false; }
     },
@@ -9910,7 +9918,7 @@ const protoartApp = createApp({
       this.tool.latest = null;
       try {
         const rec = await this.runJob("make3d", { ...this.toolArgs(), accepted: true, steps: +o.steps, octree: +o.octree,
-                                                    faces: +o.faces, finder: this.post.cut.finder });
+                                                    faces: +o.faces, finder: this.post.cut.finder, describe: this.post.cut.describe });
         if (rec) { this.tool.latest = rec; this.m3d.last = rec; this.afterPost(rec); }
       } finally { this.tool.working = null; this.m3d.job = false; this.m3dStatus(); }
     },
@@ -12142,7 +12150,7 @@ const protoartApp = createApp({
         this.error = "";
         await this.runJob("relight", { init_image: f.init_image, prompt: o.prompt, subject: o.subject, direction: o.direction, model: m.id,
                                        size: this.relightSize(), hires: o.hires, speed: o.speed || "standard", background: o.background || "keep",
-                                       reference: o.ref_on && o.ref ? o.ref : null, ...this.relightFinish(o), finder: this.post.cut.finder });
+                                       reference: o.ref_on && o.ref ? o.ref : null, ...this.relightFinish(o), finder: this.post.cut.finder, describe: this.post.cut.describe });
         return;
       }
       if (f.i2i_mode === "remove") {  // 🩹 spot healing: no model or prompt involved

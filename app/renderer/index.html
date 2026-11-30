@@ -2753,6 +2753,10 @@
           <div class="seg seg-wrap cut-finders">
             <button v-for="f in CUT_FINDERS()" :key="f.id" :class="{on: (post.cut.finder || 'birefnet') === f.id}" :title="f.tip" :disabled="cut.busy" @click="pickCutFinder(f.id)">{{ f.label }}</button>
           </div>
+          <input v-if="post.cut.finder === 'alphaanything'" v-model="post.cut.describe" class="mod-input" :disabled="cut.busy"
+                 @keydown.enter="toolCutout" placeholder="What to cut out, e.g. the glass vase with the flowers"
+                 title="Describe the thing to cut out: its name, colour and where it is help (the man on the left in the red coat)">
+          <p v-else-if="(sys.ram_gb || 0) > 0 && sys.ram_gb < 15.5" class="hint">✂️ Smart cut-out (describe it; keeps glass, hair and smoke see-through) needs a Mac with 16 GB or more.</p>
           <template v-if="cut.open && !cut.busy">
             <label title="Where the subject starts: lower keeps more (hair, whiskers, a tail); higher drops faint bits of background">Threshold <span class="mod-val">{{ Number(post.cut.threshold).toFixed(2) }}</span></label>
             <input type="range" min="0.05" max="0.95" step="0.01" v-model.number="post.cut.threshold" title="Lower keeps more (hair, fur, a tail); higher drops faint bits of background">
