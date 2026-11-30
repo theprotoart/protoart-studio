@@ -249,15 +249,15 @@ def test_image_prompt_on_the_fast_engine_wiring():
     root = Path(__file__).resolve().parents[1]
     eng = (root / "engine.py").read_text()
     assert '"an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast' in eng
-    assert "if not fast_ip_checked():" in eng and 'req["ip"] = ip_req' in eng
+    assert "if not fast_ip_checked():" in eng and 'req["ips"] = [x for x in (ip_req, face_req) if x]' in eng
     assert "hidden_states[-2]" in eng and "t.zeros_like(px)" in eng  # (Plus: the encoder's output for a blank picture)
     ipa = (root / "mlx_sd" / "ip_adapter.py").read_text()
     assert 'part = {"down_blocks": 0, "up_blocks": 1, "mid_block": 2}[p[0]]' in ipa  # diffusers' attn_processors order
     assert "kid = 2 * n + 1" in ipa
     u = (root / "mlx_sd" / "unet.py").read_text()
-    assert "o = o + ip[2] * self._sdpa(q, ip[0], ip[1])" in u
+    assert "o = o + s * self._sdpa(q, ik, iv)" in u
     w = (root / "sdxl_mlx_worker.py").read_text()
-    assert 'np.concatenate([e["uncond"], e["cond"]]) if use_cfg' in w  # (the same order as the prompt: negative first)
+    assert 'np.concatenate([u, c]) if use_cfg else c' in w  # (the same order as the prompt: negative first)
     assert (root.parent / "Check fast image prompt.command").exists()
 
 
@@ -301,3 +301,16 @@ def test_external_drive_copy():
     assert "parts = convert.split(_load_from(m, skip))" in w
     assert "> 10 * 2**30" in w  # (only with room to spare)
     assert "hit.group(1) != version" in w  # (only earlier versions of the same file go)
+
+
+def test_keep_the_face_on_the_fast_engine_wiring():
+    """👤 Keep the face (FaceID Plus v2, SD 1.5) on MLX: the identity + the face picture's features, after the style."""
+    root = Path(__file__).resolve().parents[1]
+    eng = (root / "engine.py").read_text()
+    assert '"Keep the face (InstantID, or FaceID not on this Mac yet / not checked)": iid or (fid and not face_fast)' in eng
+    assert "np.savez(fe, cond=emb, uncond=np.zeros_like(emb), clip=clip[\"cond\"], clip_uncond=clip[\"uncond\"])" in eng
+    ipa = (root / "mlx_sd" / "ip_adapter.py").read_text()
+    assert "return ide + 1.0 * out" in ipa  # (Plus v2's shortcut)
+    fid = (root / "face_id.py").read_text()
+    assert "def mlx_file(convert=True):" in fid and "weights_only=True" in fid
+    assert "sd15_faceid" in (root / "check_fast_ipadapter.py").read_text()

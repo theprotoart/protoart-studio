@@ -49,9 +49,9 @@ class UNet(Weights):
         else:
             k, v = self.kv[name]
         o = self._sdpa(q, k, v)
-        ip = self.ip_kv.get(name) if ctx is not None else None
-        if ip is not None:  # 🖼 IP-Adapter: + scale × attention over the image prompt's tokens (IPAdapterAttnProcessor)
-            o = o + ip[2] * self._sdpa(q, ip[0], ip[1])
+        for ik, iv, s in (self.ip_kv.get(name, ()) if ctx is not None else ()):
+            # 🖼 IP-Adapter: + scale × attention over each image prompt's tokens, in order (IPAdapterAttnProcessor)
+            o = o + s * self._sdpa(q, ik, iv)
         o = o.transpose(0, 2, 1, 3).reshape(b, n, c)
         return self._lin(o, name + ".to_out.0")
 
@@ -108,25 +108,27 @@ class UNet(Weights):
                 self.kv[name] = (kk, vv)
         mx.eval([t for p in self.kv.values() for t in p])
 
-    def set_ip(self, ipa, tokens, scales):
-        """🖼 ipa: mlx_sd.ip_adapter.IPAdapter; tokens: (B, T, cross) in the prompt's batch order; scales: {layer: s}."""
+    def set_ip(self, ipa, tokens=None, scales=None):
+        """🖼 ipa: mlx_sd.ip_adapter.IPAdapter; tokens: (B, T, cross) in the prompt's batch order; scales: {layer: s}.
+        Several at once (the style picture, then 👤 the face): set_ip([(ipa, tokens, scales), …])."""
         from .ip_adapter import attn2_names
         names = attn2_names(self.w)
-        lw = ipa.layer_weights(names)
-        tokens = tokens.astype(self.dtype)
-        b = tokens.shape[0]
         self.ip_kv = {}
-        for name in names:
-            s = float(scales.get(name, 0.0))
-            if not s:
-                continue
-            heads = self._heads_for(name)
-            hd = self.w[name + ".to_k.weight"].shape[0] // heads
-            kn, vn = lw[name]
-            k = ipa._lin(tokens, kn, bias=False).reshape(b, -1, heads, hd).transpose(0, 2, 1, 3)
-            v = ipa._lin(tokens, vn, bias=False).reshape(b, -1, heads, hd).transpose(0, 2, 1, 3)
-            self.ip_kv[name] = (k, v, s)
-        mx.eval([t for p in self.ip_kv.values() for t in p[:2]])
+        for ipa_, tokens_, scales_ in (ipa if isinstance(ipa, list) else [(ipa, tokens, scales)]):
+            lw = ipa_.layer_weights(names)
+            tk = tokens_.astype(self.dtype)
+            b = tk.shape[0]
+            for name in names:
+                s = float(scales_.get(name, 0.0))
+                if not s:
+                    continue
+                heads = self._heads_for(name)
+                hd = self.w[name + ".to_k.weight"].shape[0] // heads
+                kn, vn = lw[name]
+                k = ipa_._lin(tk, kn, bias=False).reshape(b, -1, heads, hd).transpose(0, 2, 1, 3)
+                v = ipa_._lin(tk, vn, bias=False).reshape(b, -1, heads, hd).transpose(0, 2, 1, 3)
+                self.ip_kv.setdefault(name, []).append((k, v, s))
+        mx.eval([t for p in self.ip_kv.values() for x in p for t in x[:2]])
 
     def clear_ip(self):
         self.ip_kv = {}

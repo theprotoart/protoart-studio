@@ -334,32 +334,42 @@ class Engine:
         print(f"[sdxl-mlx] ControlNet {os.path.basename(c['file'])}{' (Union)' if self.cn.union else ''} loaded in "
               f"{time.time() - t0:.1f}s; in use {mx.get_active_memory() / 2**30:.1f} GB", file=sys.stderr, flush=True)
 
-    def set_image_prompt(self, ip, use_cfg):
-        """🖼 ip: {"file": the adapter (.safetensors), "embeds": .npz with cond / uncond CLIP embeddings, "scale",
-        "take": all / style / layout, "bits"?} or None (no image prompt: the adapter's memory goes back)."""
+    def set_image_prompt(self, ips, use_cfg):
+        """🖼 ips: [{"file": the adapter (.safetensors), "embeds": .npz with cond / uncond (and for 👤 FaceID, clip /
+        clip_uncond: the face picture's), "scale", "take": all / style / layout, "bits"?}, …] (a dict for one), or
+        None (no image prompt: the adapters' memory goes back). Adapters are kept by file for the next picture."""
         import mlx.core as mx
         import numpy as np
         from mlx_sd import ip_adapter
-        if not ip:
-            self.unet.clear_ip()
-            if self.ipa is not None:
-                self.ipa, self.ipa_key = None, None
-                mx.clear_cache()
-            return
-        key = (ip["file"], ip.get("bits"))
-        if key != self.ipa_key:
+        ips = [ips] if isinstance(ips, dict) else list(ips or [])
+        keys = [(ip["file"], ip.get("bits")) for ip in ips]
+        if self.ipa_key != keys:  # (adapters no longer used go)
+            have = dict(zip(self.ipa_key or [], self.ipa or []))
             self.ipa, self.ipa_key = None, None
             mx.clear_cache()
-            send({"type": "status", "msg": "Loading the image prompt adapter…"})
-            self.ipa = ip_adapter.IPAdapter(dict(mx.load(ip["file"])), bits=ip.get("bits"))
-            self.ipa_key = key
-        e = np.load(ip["embeds"])
-        emb = mx.array(np.concatenate([e["uncond"], e["cond"]]) if use_cfg else e["cond"])
-        tokens = self.ipa.tokens(emb)
+            loaded = []
+            for ip, k in zip(ips, keys):
+                if k not in have:
+                    send({"type": "status", "msg": "Loading the image prompt adapter…"})
+                    have[k] = ip_adapter.IPAdapter(dict(mx.load(ip["file"])), bits=ip.get("bits"))
+                loaded.append(have[k])
+            have = None
+            self.ipa, self.ipa_key = (loaded, keys) if ips else (None, None)
+        if not ips:
+            self.unet.clear_ip()
+            return
         names = ip_adapter.attn2_names(self.unet.w)
-        scales = ip_adapter.layer_scales(names, float(ip.get("scale", 0.6)), ip.get("take"),
-                                         "sd15" if self.sd15 else "sdxl")
-        self.unet.set_ip(self.ipa, tokens, scales)
+        sets = []
+        for ip, ipa in zip(ips, self.ipa):
+            e = np.load(ip["embeds"])
+            pair = (lambda c, u: mx.array(np.concatenate([u, c]) if use_cfg else c))
+            emb = pair(e["cond"], e["uncond"])
+            clip = pair(e["clip"], e["clip_uncond"]) if "clip" in e.files else None
+            tokens = ipa.tokens(emb, clip=clip)
+            scales = ip_adapter.layer_scales(names, float(ip.get("scale", 0.6)), ip.get("take"),
+                                             "sd15" if self.sd15 else "sdxl")
+            sets.append((ipa, tokens, scales))
+        self.unet.set_ip(sets)
 
     def set_loras(self, loras):
         import mlx.core as mx
@@ -484,7 +494,7 @@ class Engine:
         ctx = mx.concatenate([enc["ne"], enc["pe"]]) if use_cfg else enc["pe"]
         self.unet.prepare(ctx)
         self.unet.freeu = a.get("freeu") or None
-        self.set_image_prompt(a.get("ip"), use_cfg)
+        self.set_image_prompt(a.get("ips") or a.get("ip"), use_cfg)
         ctl = a.get("control")
         if ctl or a.get("drop_controlnet"):
             self.set_controlnet(ctl)

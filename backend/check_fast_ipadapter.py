@@ -96,6 +96,28 @@ def run_torch():
             done.append({"id": f"sd15_{kind}", "kind": kind, "file": cached(IP_REPO, name),
                          "unet": str(Path(sd).parent), "family": "sd15"})
             pipe.unload_ip_adapter()
+        # 👤 Keep the face (FaceID Plus v2): the identity and the face picture's features, a whole step
+        import face_id as _fid
+        ff = _fid.mlx_file()
+        if ff:
+            pipe.load_ip_adapter(_fid.REPO, subfolder=None, weight_name=_fid.WEIGHT, image_encoder_folder=None)
+            pipe.set_ip_adapter_scale(0.8)
+            ident = np.random.default_rng(2).standard_normal((1, 512)).astype(np.float32)
+            ident /= np.linalg.norm(ident)
+            c, u = emb[True]  # (the face picture's features: our test picture stands in for the face)
+            layer = pipe.unet.encoder_hid_proj.image_projection_layers[0]
+            layer.clip_embeds = torch.from_numpy(np.concatenate([u, c])[:, None]).to(dev, dt)
+            layer.shortcut = True
+            ids = torch.from_numpy(np.concatenate([np.zeros_like(ident), ident])[:, None]).to(dev, dt)
+            with torch.no_grad():
+                out = pipe.unet(torch.from_numpy(x).to(dev, dt).permute(0, 3, 1, 2), torch.tensor(500, device=dev),
+                                encoder_hidden_states=torch.from_numpy(ctx).to(dev, dt),
+                                added_cond_kwargs={"image_embeds": [ids]}).sample
+            np.savez(OUT / "sd15_faceid.npz", x=x, ctx=ctx, emb=np.concatenate([np.zeros_like(ident), ident]),
+                     clip=np.concatenate([u, c]), out=out.float().permute(0, 2, 3, 1).cpu().numpy())
+            done.append({"id": "sd15_faceid", "kind": "faceid", "file": ff, "unet": str(Path(sd).parent),
+                         "family": "sd15", "scale": 0.8})
+            pipe.unload_ip_adapter()
         del pipe
     else:
         print("(SD 1.5 from Hugging Face isn't downloaded: the whole-step check is skipped, the token checks still run)")
@@ -140,7 +162,8 @@ def run_mlx(c):
             unet = UNet(dict(mx.load(str(wf))), cfg)
             unet.prepare(mx.array(ref["ctx"]))
             names = attn2_names(unet.w)
-            unet.set_ip(ipa, ipa.tokens(mx.array(ref["emb"])), layer_scales(names, 0.7, None, "sd15"))
+            clip = mx.array(ref["clip"]) if "clip" in ref.files else None
+            unet.set_ip(ipa, ipa.tokens(mx.array(ref["emb"]), clip=clip), layer_scales(names, c.get("scale", 0.7), None, "sd15"))
             got = np.array(unet(mx.array(ref["x"]), 500).astype(mx.float32))
             want = ref["out"]
             what = f"SD 1.5 step with {c['kind']} image prompt"

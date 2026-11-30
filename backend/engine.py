@@ -3244,7 +3244,7 @@ class Engine:
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
                            cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None, control=None,
-                           ip=None, mask=None, outpaint=None):
+                           ip=None, mask=None, outpaint=None, face=None):
         """SDXL / Pony / Illustrious and SD 1.5 on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
@@ -3320,6 +3320,17 @@ class Engine:
                       "scale": float(ip.get("scale", 0.6)), "take": ip.get("take") or "all",
                       **({"bits": 8} if spec["family"] == "sdxl" and 0 < ram < 16 else {})}
             tried = tried + (ip["file"],)
+        face_req = None
+        if face:  # 👤 FaceID Plus v2: the identity, and the face picture's CLIP features (Plus v2 reads both)
+            import numpy as np
+            if ip_req:  # (with the face, both go in at plain strengths, as with PyTorch)
+                ip_req["take"] = "all"
+            clip = np.load(self._ip_embeds(face["crop"], True))
+            fe = paths.HOME / "tmp" / "ip_embeds" / f"face_{os.getpid()}.npz"
+            emb = np.asarray(face["emb"], np.float32).reshape(1, -1)
+            np.savez(fe, cond=emb, uncond=np.zeros_like(emb), clip=clip["cond"], clip_uncond=clip["uncond"])
+            face_req = {"file": face["file"], "embeds": str(fe), "scale": float(face["scale"]), "take": "all"}
+            tried = tried + (face["file"],)
         results = []
         n = len(seeds)
         try:
@@ -3349,8 +3360,8 @@ class Engine:
                        "preview": self.previews, "out": str(out)}
                 if init_path:
                     req.update(init_image=str(init_path), strength=strength)
-                if ip_req:
-                    req["ip"] = ip_req
+                if ip_req or face_req:
+                    req["ips"] = [x for x in (ip_req, face_req) if x]
                 if mask_path:
                     req["mask"] = str(mask_path)
                 if ctl_req:
@@ -3435,6 +3446,8 @@ class Engine:
                 if ip:
                     settings["ip_adapter"] = {"image": str(ip["image"]), "scale": float(ip.get("scale", 0.6)),
                                               "kind": ip.get("kind", "style"), "take": ip.get("take") or "all"}
+                if face:
+                    settings["face_id"] = {"image": str(face["image"]), "scale": face["scale"]}
                 if face_info:
                     settings["face_restore"] = face_info
                 if args.get("grid_cell"):
@@ -3702,9 +3715,11 @@ class Engine:
                 import controlnet as cnet
                 cn_file = cnet.mlx_file(control["type"])
             ip_fast = self._ip_mlx(ip, family) if ip else None
+            face_fast = self._faceid_mlx() if face_pack is not None and family == "sd15" else None
             why = sdxl_mlx.why_not(args, {
                 "a ControlNet the fast engine can't read yet": control and not cn_file,
-                "an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast, "Keep the face": fid or iid,
+                "an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast,
+                "Keep the face (InstantID, or FaceID not on this Mac yet / not checked)": iid or (fid and not face_fast),
                 "painting only the painted area (Only the painted part)": mask is not None and args.get("only_masked") and not outpaint,
                 "an inpainting model": mask is not None and spec.get("inpaint"), "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
@@ -3721,7 +3736,8 @@ class Engine:
                 res = self._generate_sdxl_mlx(args, model_id, spec, prompts, negatives, originals, prompt_t, width, height,
                                               steps, cfg, seeds, init_image, strength, clip_skip, keep, embs, hires,
                                               control=ctl, ip=dict(ip_fast, picture=ip_image) if ip_fast else None,
-                                              mask=mask, outpaint=outpaint)
+                                              mask=mask, outpaint=outpaint,
+                                              face=dict(face_pack, file=face_fast, image=fid["image"]) if face_fast else None)
                 if res is not None:
                     return res
             else:
@@ -4242,6 +4258,22 @@ class Engine:
         if not (isinstance(f, str) and os.path.exists(f) and isinstance(enc, str) and os.path.exists(enc)):
             return None
         return dict(ip, file=f, plus=kind in ("plus", "face"))
+
+    def _faceid_mlx(self):
+        """👤 Keep the face (FaceID Plus v2, SD 1.5) on the fast engine: its weights as .safetensors (made once from h94's
+        .bin), the CLIP image encoder here, and the image prompt checked on this Mac. -> the file, or None."""
+        import face_id as _fid
+        if not fast_ip_checked():
+            return None
+        try:
+            from huggingface_hub import try_to_load_from_cache
+            enc = try_to_load_from_cache(self.IP_REPO, "models/image_encoder/model.safetensors")
+            if not (isinstance(enc, str) and os.path.exists(enc)):
+                return None
+            return _fid.mlx_file()
+        except Exception as e:  # noqa: BLE001
+            print("[engine] FaceID for the fast engine:", e, flush=True)
+            return None
 
     def _ip_embeds(self, picture, plus):
         """🖼 The picture's CLIP ViT-H embeddings, as diffusers' encode_image makes them: image_embeds (basic) or the

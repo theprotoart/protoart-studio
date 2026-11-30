@@ -64,3 +64,24 @@ def id_embeds(torch, emb, cfg_on, device, dtype):
     if cfg_on:
         ref = torch.cat([torch.zeros_like(ref), ref])
     return ref.to(device=device, dtype=dtype)
+
+
+def mlx_file(convert=True):
+    """⚡ FaceID Plus v2 for the fast engine: h94's .bin (a PyTorch file) kept once as .safetensors beside the app's
+    other converted files, the same weights under the same names. -> its path, or None (not downloaded, or no PyTorch)."""
+    import paths
+    out = paths.QUANT_DIR / "ip-adapter-faceid-plusv2_sd15.safetensors"
+    if out.exists():
+        return str(out)
+    src = _cached(REPO, WEIGHT)
+    if not isinstance(src, str) or not convert:
+        return None
+    import torch
+    from safetensors.torch import save_file
+    sd = torch.load(src, map_location="cpu", weights_only=True)
+    flat = {f"{part}.{k}": v.contiguous() for part in ("image_proj", "ip_adapter") for k, v in sd[part].items()}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".part")
+    save_file(flat, str(tmp))
+    tmp.rename(out)
+    return str(out)

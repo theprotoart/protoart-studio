@@ -1923,6 +1923,7 @@ const protoartApp = createApp({
             { h: "Since 1.6.35", items: [
               "<b>Quicker loading from an external drive</b>: an SDXL, Pony or SD 1.5 file kept on an external drive is read from it once, then the fast engine keeps a copy of what it needs on your Mac (only when there's 10 GB to spare), so the next loads don't wait for the drive.",
               "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
+              "<b>👤 Keep the face on the fast engine</b> (Style transfer → Made with → 👤 Keep the face, with SD 1.5 on Macs under 16 GB): switched on together with the Instant look, by the same check.",
               "<b>🖼 Instant look on the fast engine</b> (SD 1.5, SDXL, Pony): once <i>Check fast image prompt.command</i> (in the ProtoartStudio folder) has matched it with the standard engine on your Mac, pictures with an Instant look run on the fast engine too.",
               "<b>⚡ Fast mode is on by default</b> for SD 1.5, SDXL, Pony and Illustrious models (6 steps). Switch it off and it stays off for every model until you switch it back on.",
               "<b>🔥 or 🐌 in the queue</b>: 🔥 means the picture is being made on the fast engine (Apple GPU), 🐌 on the standard engine (slower). The line above Generate says the same before you start.",
