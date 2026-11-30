@@ -13,6 +13,12 @@ def gelu(x):
     return 0.5 * x * (1 + mx.erf(x / math.sqrt(2.0)))
 
 
+def wrap_pad(x, p):
+    """(N, H, W, C) padded by p on every side with the opposite edge (circular), as PyTorch's circular padding."""
+    x = mx.concatenate([x[:, -p:], x, x[:, :p]], axis=1)
+    return mx.concatenate([x[:, :, -p:], x, x[:, :, :p]], axis=2)
+
+
 class Weights:
     def __init__(self, weights, dtype=mx.float16, bits=None, group_size=64, quant_min_rows=256):
         """weights: {name: mx.array in torch layout}; 4-D convs become OHWI. A (int8, scale) pair from an SDNQ 8-bit
@@ -52,13 +58,19 @@ class Weights:
         b = self.w.get(name + ".bias") if bias else None
         return y + b if b is not None else y
 
+    circular = False  # 🧱 Seamless: every convolution wraps around the edges (PyTorch's padding_mode="circular")
+
     def _conv(self, x, name, stride=1, padding=None):
         wt = self.w[name + ".weight"]
         pad = wt.shape[1] // 2 if padding is None else padding
-        y = mx.conv2d(x, wt, stride=stride, padding=pad)
+
+        def conv(inp, k, p, st):
+            if self.circular and p:
+                return mx.conv2d(wrap_pad(inp, p), k, stride=st, padding=0)
+            return mx.conv2d(inp, k, stride=st, padding=p)
+        y = conv(x, wt, pad, stride)
         for down, up, s in self.lora.get(name, ()):
-            y = y + mx.conv2d(mx.conv2d(x, down, stride=stride, padding=down.shape[1] // 2 if padding is None else padding),
-                              up) * s
+            y = y + mx.conv2d(conv(x, down, down.shape[1] // 2 if padding is None else padding, stride), up) * s
         b = self.w.get(name + ".bias")
         return y + b if b is not None else y
 

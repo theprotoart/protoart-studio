@@ -504,6 +504,9 @@ class Engine:
         import mlx.core as mx
         from PIL import Image
         from mlx_sd import sampling
+        for part in (self.unet, self.vae, getattr(self, "cn", None)):  # 🧱 Seamless: the picture tiles
+            if part is not None:
+                part.circular = bool(a.get("seamless"))
         ips = a.get("ips") or a.get("ip")
         self.load_image_prompts(ips)
         self.set_loras(a.get("loras"), extra=self._ip_loras())
@@ -545,6 +548,10 @@ class Engine:
         shape = (1, h // 8, w // 8, 4)
         start = 0
         n0 = mx.random.normal(shape, key=k_init)
+        vs = float(a.get("var_strength") or 0)
+        if vs > 0:  # 🎲 Small change: this seed's noise, nudged towards another seed's (engine.variation_noise)
+            k_var, _ = mx.random.split(mx.random.key(int(a.get("var_seed") or 0) % 2**32))
+            n0 = slerp(min(1.0, vs), n0, mx.random.normal(shape, key=k_var))
         mlat, x0 = None, None
         if a.get("mask") and a.get("init_image"):  # 🖌 inpaint / ↔ expand with an ordinary model, as diffusers'
             # inpaint pipelines do for a 4-channel UNet: the mask at the picture's size, made 0 / 1, then every 8th pixel
@@ -659,6 +666,19 @@ def _peak_gb(reset=False):
         return round(mx.get_peak_memory() / 2**30, 2)
     except Exception:  # noqa: BLE001
         return None
+
+
+def slerp(t, a, b):
+    """Spherical blend of two noise arrays (keeps the noise's strength, unlike a straight mix): engine._slerp."""
+    import numpy as np
+    import mlx.core as mx
+    af, bf = np.asarray(a, dtype=np.float64).ravel(), np.asarray(b, dtype=np.float64).ravel()
+    dot = float(np.clip((af / np.linalg.norm(af)) @ (bf / np.linalg.norm(bf)), -1.0, 1.0))
+    if abs(dot) > 0.9995:
+        return ((1 - t) * a + t * b).astype(a.dtype)
+    om = float(np.arccos(dot))
+    so = np.sin(om)
+    return (float(np.sin((1 - t) * om) / so) * a + float(np.sin(t * om) / so) * b).astype(a.dtype)
 
 def main():
     eng = Engine()

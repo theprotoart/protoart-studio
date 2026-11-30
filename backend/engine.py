@@ -3301,7 +3301,7 @@ class Engine:
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
                            cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None, control=None,
-                           ip=None, mask=None, outpaint=None, face=None, det=None):
+                           ip=None, mask=None, outpaint=None, face=None, det=None, var=None):
         """SDXL / Pony / Illustrious and SD 1.5 on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
@@ -3414,11 +3414,13 @@ class Engine:
                        "height": height, "steps": steps, "cfg": cfg, "seed": seeds[i], "sampler": sampler_id,
                        "clip_skip": clip_skip, "loras": loras, "cfg_rescale": float(args.get("cfg_rescale") or 0),
                        "embeddings": list(embs), **({"freeu": FREEU[spec["family"]]} if args.get("freeu") else {}),
-                       "preview": self.previews, "out": str(out)}
+                       "preview": self.previews, "out": str(out), "seamless": bool(args.get("seamless"))}
                 if init_path:
                     req.update(init_image=str(init_path), strength=strength)
                 if ip_req or face_req:
                     req["ips"] = [x for x in (ip_req, face_req) if x]
+                if var:  # 🎲 Small change: this seed's noise nudged towards another seed's
+                    req.update(var_seed=(var[0] + i) % 2**32, var_strength=var[1])
                 if mask_path:
                     req["mask"] = str(mask_path)
                 if ctl_req:
@@ -3485,6 +3487,10 @@ class Engine:
                     "loras": [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in args.get("loras") or []],
                     "seconds": round(secs, 1),
                 }
+                if var:
+                    settings.update(var_seed=(var[0] + i) % 2**32, var_strength=var[1])
+                if args.get("seamless"):
+                    settings["seamless"] = True  # 🧱
                 if originals[i] != prompts[i]:
                     settings["original_prompt"] = originals[i]
                 if args.get("enhance_prompt"):
@@ -3784,8 +3790,8 @@ class Engine:
                 "control": control, "control_fast": cn_file, "ip": ip, "ip_fast": ip_fast,
                 "instant_id": iid, "face_id": fid, "face_fast": face_fast,
                 "mask": mask is not None, "only_masked": args.get("only_masked"), "outpaint": outpaint,
-                "inpaint_model": spec.get("inpaint"), "small_change": var_on, "regions": capabilities.region_prompts_on(rg0),
-                "seamless": args.get("seamless"), "prompt_editing": any(prompt_edit.has_edits(p) for p in prompts),
+                "inpaint_model": spec.get("inpaint"), "regions": capabilities.region_prompts_on(rg0),
+                "prompt_editing": any(prompt_edit.has_edits(p) for p in prompts),
                 "layout": layout, "pt_embedding": not embs_ok}))
             if why is None:
                 ctl = None
@@ -3799,7 +3805,7 @@ class Engine:
                                               control=ctl, ip=dict(ip_fast, picture=ip_image) if ip_fast else None,
                                               mask=mask, outpaint=outpaint,
                                               face=dict(face_pack, file=face_fast, image=fid["image"]) if face_fast else None,
-                                              det=det)
+                                              det=det, var=(var_seed, var_strength) if var_on else None)
                 if res is not None:
                     return res
             else:

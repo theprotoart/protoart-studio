@@ -1931,6 +1931,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "Since 1.6.36", items: [
+              "<b>🎲 Small change and 🧱 Seamless on the fast engine 🔥</b> (SD 1.5, SDXL, Pony): pictures with a variation seed or that tile no longer go to the slower standard engine.",
+            ] },
             { h: "1.6.36: 🌾 Steppe 2× in seconds · 📐 pictures that fit memory · ✂️ smart cut-out · 🔥 more on the fast engine · ⏱ where the time went", items: [
               "<b>🌾 Steppe: 2× or 4× bigger in seconds</b> (Tools → Tiled upscale → 🌾 Steppe): a small model doubles the picture in one step on the fast engine. It keeps the picture exactly and sharpens it (to add new detail, use Z-Image). It borrows FLUX.2 Klein's or FLUX 3's picture decoder, so one of them needs to be on your Mac; Steppe itself downloads 0.45 GB the first time.",
               "<b>📐 Pictures that fit your Mac's memory</b>: with FLUX.2 Klein and FLUX 3, a picture bigger than your Mac draws without running out of memory is drawn at half the size, then 🌾 Steppe makes it the size you asked for, in seconds instead of minutes of swapping. The app learns the size that fits from its own ⏱ timings. It follows ⚡ Fast mode (off = always the full size); the picture's info says when it happened.",
@@ -4383,8 +4386,6 @@ const protoartApp = createApp({
         add("the 🖼 Instant look", () => { this.form.ip_adapter.image = ""; });
       if (f.cc && f.cc.image && f.cc.type && !(this.ccTypes.find((x) => x.id === f.cc.type) || {}).fast)  // (most run on the fast engine now)
         add("🦴 Pose & ControlNet (this one isn't on this Mac in a form the fast engine reads yet)", () => { this.form.cc.image = ""; });
-      if (Number(f.var_strength) > 0) add("🎲 Small change", () => { this.form.var_strength = 0; });
-      if (f.seamless) add("🧱 Seamless", () => { this.form.seamless = false; });
       const rp = ((f.regions || {}).prompts || []).filter((x) => String(x || "").trim());
       if (f.regions && f.regions.on && rp.length >= 2) add("🗺 regions", () => { this.form.regions.on = false; });
       if (/\[[^\[\]:]*:[^\[\]:]*:\s*\d+(\.\d+)?\s*\]|\[[^\[\]:]+:\s*\d+(\.\d+)?\s*\]/.test(f.prompt || ""))
