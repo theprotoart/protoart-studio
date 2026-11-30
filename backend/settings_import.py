@@ -132,11 +132,75 @@ def parse_comfy(graph):
     return out if (out.get("prompt") or out.get("seed") is not None) else None
 
 
+# cg-use-everywhere (Apache-2.0): nodes that send what's plugged into them to every matching unplugged input, with no
+# wires drawn. A saved workflow then has no link from the prompt boxes to the sampler: read their intent instead.
+UE_NODES = {"Anything Everywhere", "Anything Everywhere3", "Anything Everywhere?", "Prompts Everywhere",
+            "Seed Everywhere", "Simple String", "Combo Clone"}
+
+
 def _parse_comfy_workflow(wf):
-    """A saved ComfyUI workflow (the UI format): widgets_values instead of named inputs."""
+    """A saved ComfyUI workflow (the UI format): widgets_values instead of named inputs. Positive / negative come from
+    where each prompt box is plugged in (a sampler's positive / negative, or a Prompts Everywhere's +ve / -ve), else
+    from the box's title."""
     out = {"source": "ComfyUI workflow", "loras": []}
+    nodes = {n.get("id"): n for n in wf.get("nodes", []) if isinstance(n, dict)}
+    links = {}  # link id -> (from node, to node, to input name)
+    for l in wf.get("links") or []:
+        if isinstance(l, list) and len(l) >= 5:
+            to = nodes.get(l[3]) or {}
+            ins = to.get("inputs") or []
+            name = ins[l[4]].get("name") if isinstance(l[4], int) and l[4] < len(ins) and isinstance(ins[l[4]], dict) else None
+            links[l[0]] = (l[1], l[3], str(name or ""))
+
+    def regex_role(props):
+        """cg-use-everywhere 7: a node (or the UE node) that sends only to inputs whose name matches input_regex."""
+        rx = ((props or {}).get("ue_properties") or {}).get("input_regex")
+        if not rx:
+            return None
+        try:
+            hits = [r for r in ("positive", "negative") if re.search(str(rx), r, re.I)]
+        except re.error:
+            return None
+        return hits[0] if len(hits) == 1 else None
+
+    def role_of(n):
+        """"positive" / "negative" from where this node's output goes, or None."""
+        own = regex_role(n.get("properties"))
+        if own:
+            return own
+        for o in n.get("outputs") or []:
+            for lid in (o or {}).get("links") or []:
+                _f, to, name = links.get(lid, (None, None, ""))
+                tn = nodes.get(to) or {}
+                if name in ("positive", "negative"):
+                    return name
+                if tn.get("type") in UE_NODES and regex_role(tn.get("properties")):
+                    return regex_role(tn.get("properties"))
+                if tn.get("type") in UE_NODES:  # (Prompts Everywhere: first +ve, then -ve)
+                    ins = [i.get("name") for i in tn.get("inputs") or [] if isinstance(i, dict)]
+                    if name in ins and tn.get("type") == "Prompts Everywhere":
+                        return "positive" if ins.index(name) == 0 else "negative"
+                    title = str(tn.get("title") or "").lower()
+                    if "neg" in title:
+                        return "negative"
+                    if "pos" in title or "+" in title:
+                        return "positive"
+        return None
+
+    def text_of(n):
+        wv = n.get("widgets_values") or []
+        if wv and isinstance(wv[0], str):
+            return wv[0]
+        for i in n.get("inputs") or []:  # the text plugged in from a string node (Simple String, a primitive…)
+            if isinstance(i, dict) and i.get("name") in ("text", "text_g") and i.get("link") in links:
+                src = nodes.get(links[i["link"]][0]) or {}
+                sv = src.get("widgets_values") or []
+                if sv and isinstance(sv[0], str):
+                    return sv[0]
+        return None
+
     texts = []
-    for n in wf.get("nodes", []):
+    for n in nodes.values():
         t, wv = n.get("type", ""), n.get("widgets_values") or []
         if t.startswith("KSampler") and len(wv) >= 6:
             # [seed, control_after_generate, steps, cfg, sampler, scheduler, denoise]
@@ -144,16 +208,23 @@ def _parse_comfy_workflow(wf):
             out["sampler"], out["scheduler"] = wv[4], wv[5]
             if len(wv) > 6:
                 out["strength"] = _num(wv[6])
-        elif t == "CLIPTextEncode" and wv and isinstance(wv[0], str):
-            texts.append((n.get("title") or "", wv[0]))
+        elif t in ("CLIPTextEncode", "CLIPTextEncodeSDXL"):
+            txt = text_of(n)
+            if isinstance(txt, str):
+                texts.append((role_of(n), n.get("title") or "", txt))
         elif t.startswith("CheckpointLoader") and wv:
             out["model_name"] = wv[0]
         elif "LoraLoader" in t and wv:
             out["loras"].append({"name": Path(str(wv[0])).stem, "weight": _num(wv[1]) if len(wv) > 1 else 1.0})
         elif t == "EmptyLatentImage" and len(wv) >= 2:
             out["width"], out["height"] = _num(wv[0], int), _num(wv[1], int)
-    neg = [x for title, x in texts if "neg" in title.lower()]
-    pos = [x for title, x in texts if "neg" not in title.lower()]
+        elif t == "Seed Everywhere" and wv and out.get("seed") is None:
+            out["seed"] = _num(wv[0], int)
+    pos = [x for role, title, x in texts if role == "positive"]
+    neg = [x for role, title, x in texts if role == "negative"]
+    rest = [(title, x) for role, title, x in texts if role is None]
+    pos += [x for title, x in rest if "neg" not in title.lower()]
+    neg += [x for title, x in rest if "neg" in title.lower()]
     if pos:
         out["prompt"] = pos[0]
     if neg:

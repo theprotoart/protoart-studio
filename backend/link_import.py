@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
+import settings_import
+
 MAX_MB = 20
 # ComfyUI's own nodes (newer workflows also say so: properties.cnr_id == "comfy-core"); anything else is a custom node
 CORE = set("""KSampler KSamplerAdvanced CheckpointLoaderSimple CheckpointLoader CLIPTextEncode CLIPTextEncodeSDXL
@@ -150,6 +152,8 @@ def analyse(graph):
             if isinstance(m, dict) and m.get("name"):
                 models_listed.setdefault(str(m["name"]), m)
         pack = props.get("cnr_id") or props.get("aux_id")
+        if t in settings_import.UE_NODES or "use-everywhere" in str(pack):
+            continue  # (cg-use-everywhere only draws wires invisibly: nothing to run, its links are read in their place)
         if (pack and pack != "comfy-core") or (not pack and t not in CORE and t):
             custom[t] = pack or ""
         names = []

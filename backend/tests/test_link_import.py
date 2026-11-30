@@ -137,3 +137,40 @@ def test_program_of_its_own():
     assert "Remove" not in L.standalone_note("o", "llama-chat", ["requirements.txt"])
     assert "Face swap" in L.standalone_note("o", "FaceFusion", ["run.py"])
     assert "Face swap" in L.standalone_note("Gourieff", "ReActor-UI", ["run.py", "requirements.txt"])
+
+
+def _clip(nid, text, links_out=(), props=None, title=None):
+    n = {"id": nid, "type": "CLIPTextEncode", "inputs": [{"name": "clip", "link": None}, {"name": "text", "link": None}],
+         "outputs": [{"name": "CONDITIONING", "links": list(links_out)}], "widgets_values": [text],
+         "properties": props or {}}
+    if title:
+        n["title"] = title
+    return n
+
+
+def test_use_everywhere_workflows():
+    """cg-use-everywhere: no wires to the sampler. Its nodes aren't flagged as missing, and the prompts land right."""
+    import link_import as L
+    import settings_import as S
+    ks = {"id": 3, "type": "KSampler", "inputs": [{"name": "positive", "link": None}, {"name": "negative", "link": None}],
+          "widgets_values": [7, "fixed", 20, 6, "euler", "normal", 1.0], "properties": {}}
+    # version 7: each prompt box says where it goes (input_regex), boxes listed negative first
+    wf = {"nodes": [ks, _clip(7, "ugly, blurry", props={"ue_properties": {"input_regex": "negative"}}),
+                    _clip(6, "a lighthouse at dusk", props={"ue_properties": {"input_regex": "positive"}}),
+                    {"id": 10, "type": "Anything Everywhere", "inputs": [], "properties": {"cnr_id": "cg-use-everywhere"}}],
+          "links": []}
+    r = S.parse_comfy(wf)
+    assert r["prompt"] == "a lighthouse at dusk" and r["negative_prompt"] == "ugly, blurry"
+    assert L.analyse(wf)["custom"] == []
+    # older: a Prompts Everywhere node, +ve then -ve
+    pe = {"id": 20, "type": "Prompts Everywhere", "inputs": [{"name": "positive", "link": 31}, {"name": "negative", "link": 30}]}
+    wf2 = {"nodes": [ks, _clip(7, "ugly", [30]), _clip(6, "a fox", [31]), pe],
+           "links": [[30, 7, 0, 20, 1, "CONDITIONING"], [31, 6, 0, 20, 0, "CONDITIONING"]]}
+    r2 = S.parse_comfy(wf2)
+    assert r2["prompt"] == "a fox" and r2["negative_prompt"] == "ugly"
+    # ordinary wires: the sampler's own positive / negative (whatever the boxes are titled)
+    ks3 = dict(ks, inputs=[{"name": "positive", "link": 41}, {"name": "negative", "link": 40}])
+    wf3 = {"nodes": [ks3, _clip(7, "bad hands", [40], title="Prompt"), _clip(6, "a cat", [41], title="Negative?")],
+           "links": [[40, 7, 0, 3, 1, "CONDITIONING"], [41, 6, 0, 3, 0, "CONDITIONING"]]}
+    r3 = S.parse_comfy(wf3)
+    assert r3["prompt"] == "a cat" and r3["negative_prompt"] == "bad hands"
