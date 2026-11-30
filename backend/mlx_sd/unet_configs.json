@@ -1,8 +1,5 @@
 {
  "sdxl": {
-  "_class_name": "UNet2DConditionModel",
-  "_diffusers_version": "0.41.0.dev0",
-  "_name_or_path": "/Users/theprotoart/.cache/huggingface/hub/models--stabilityai--stable-diffusion-xl-base-1.0/snapshots/462165984030d82259a11f4367a4eed129e94a7b/unet",
   "act_fn": "silu",
   "addition_embed_type": "text_time",
   "addition_embed_type_num_heads": 64,
@@ -436,9 +433,6 @@
   "use_linear_projection": true
  },
  "sd15": {
-  "_class_name": "UNet2DConditionModel",
-  "_diffusers_version": "0.41.0.dev0",
-  "_name_or_path": "/Users/theprotoart/.cache/huggingface/hub/models--stable-diffusion-v1-5--stable-diffusion-v1-5/snapshots/451f4fe16113bff5a5d2269ed5ad43b0592e9a14/unet",
   "act_fn": "silu",
   "addition_embed_type": null,
   "addition_embed_type_num_heads": 64,

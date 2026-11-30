@@ -234,3 +234,11 @@ def test_controlnet_fast_file(tmp_path):
             sys.modules.pop("huggingface_hub", None)
         else:
             sys.modules["huggingface_hub"] = old
+
+
+def test_unet_configs_have_no_paths():
+    """mlx_sd/unet_configs.json ships in the app: no "_name_or_path" (it held the Mac's home folder)."""
+    text = (Path(__file__).resolve().parents[1] / "mlx_sd" / "unet_configs.json").read_text()
+    assert "/Users/" not in text and "_name_or_path" not in text
+    cfg = json.loads(text)
+    assert cfg["sdxl"]["cross_attention_dim"] == 2048 and cfg["sd15"]["cross_attention_dim"] == 768
