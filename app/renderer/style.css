@@ -679,3 +679,6 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 /* 🧩 add-ons */
 .addon-trust { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, #e0a020 14%, transparent); font-size: 12px; }
 .addon-module input[type="text"] { width: 100%; }
+/* 🔥 fast engine / 🐌 standard engine, in the queue */
+.job-engine { margin-right: 6px; font-size: 1.05em; }
+.job-engine { text-shadow: none !important; filter: none !important; }

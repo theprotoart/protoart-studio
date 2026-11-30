@@ -209,6 +209,8 @@ class MlxEngine:
         """Send one command and wait for its result, passing progress/preview/status events on."""
         self.start()
         self._cmd = msg.get("cmd")
+        if self._cmd not in ("load", "unload", "write", "ping"):  # 🔥 this job's picture is made on the fast engine
+            self.emit({"type": "job_engine", "engine": "mlx"})
         self.proc.stdin.write(json.dumps(msg) + "\n")
         self.proc.stdin.flush()
         try:

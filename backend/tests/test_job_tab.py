@@ -23,3 +23,21 @@ console.log([file("edit_words", {init_image: "a.png"}), file("edit_words", {init
 """
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert out.stdout.strip() == "i2i,tools,create,create", out.stderr
+
+
+def test_engine_indicator_wiring():
+    """🔥 fast engine / 🐌 standard engine in the queue: the engine says which one made the picture."""
+    root = Path(__file__).resolve().parents[1]
+    assert '{"type": "job_engine", "engine": "mlx"}' in (root / "mlx_engine.py").read_text()
+    assert '{"type": "job_engine", "engine": "torch"}' in (root / "engine.py").read_text()
+    src = APP.read_text()
+    assert 'm.type === "job_engine"' in src and "jobEngine(j)" in src
+    html = (APP.parent / "index.html").read_text()
+    assert html.count("jobEngine(j) === 'mlx' ? '🔥' : '🐌'") == 2  # Create's and Image to image's queues
+
+
+def test_fast_mode_on_by_default():
+    src = APP.read_text()
+    assert 'fastDefault: loadJSON("protoart.fastDefault", true)' in src
+    assert "if (m.fast_mode && this.fastDefault) {" in src
+    assert "toggleFast(on, byYou = true)" in src

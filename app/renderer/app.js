@@ -1921,6 +1921,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.35", items: [
+              "<b>⚡ Fast mode is on by default</b> for SD 1.5, SDXL, Pony and Illustrious models (6 steps). Switch it off and it stays off for every model until you switch it back on.",
+              "<b>🔥 or 🐌 in the queue</b>: 🔥 means the picture is being made on the fast engine (Apple GPU), 🐌 on the standard engine (slower). The line above Generate says the same before you start.",
               "Fix: <b>▶ Run every look</b> kept putting its next looks in <b>Create</b>'s queue once you moved to Create. They stay in Image to image's queue now, where their pictures go.",
             ] },
             { h: "1.6.35: SDXL, Pony and ControlNet on the fast engine · 🧩 add-ons · 📥 add from a link", items: [
@@ -3462,6 +3464,8 @@ const protoartApp = createApp({
       mpanels: { link: true, own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
       link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add from link
       addons: { list: [], values: {}, text: {}, running: null, installing: false },  // 🧩 Tools → Add-ons
+      fastDefault: loadJSON("protoart.fastDefault", true),
+      jobEngines: {},  // job id -> "mlx" | "torch": the engine it actually ran on (🔥 / 🐌 in the queue)  // ⚡ Fast mode on for SD 1.5 / SDXL models unless you turn it off
       loraTags: loadJSON("protoart.loraTags", {}),
       loraWeights: loadJSON("protoart.loraWeights", {}),  // ★ default weight per LoRA: { "name": 0.6 }
       modelDefaults: loadJSON("protoart.modelDefaults", {}),  // your own starting sampler / steps / guidance per model  // your own tags on LoRAs: { "LoRA name": ["pencil", "ink"] }
@@ -4825,6 +4829,9 @@ const protoartApp = createApp({
   },
 
   watch: {
+    currentModel(m, old) {  // ⚡ the first model the app opens on: Fast mode on by default (unless you've turned it off)
+      if (!old && m && m.fast_mode && this.fastDefault && !this.form.fast) this.toggleFast(true, false);
+    },
     "post.film": { deep: true, handler() { if (this.filmLive) this.filmPreview(); } },
     "post.fx": { deep: true, handler() { if (this.fxPrev || this.post.fx.effect !== "sparkler") this.fxPreview(); } },
     "form.edit_recipe"(v) { if (v === "tf_shape") this.$nextTick(() => this.shapePreview()); },
@@ -5045,6 +5052,7 @@ const protoartApp = createApp({
       }
       if (m.type === "status") { this.status = m.msg; this.engineStatus = m.msg; }
       if (m.type === "progress") this.onProgress(m);
+      if (m.type === "job_engine" && m.job != null) this.jobEngines = { ...this.jobEngines, [m.job]: m.engine };  // 🔥 / 🐌
       if (m.type === "enhanced_prompt") this.lastEnhanced = { prompt: m.prompt, original: m.original };
       if (m.type === "model_ready") this.readyModel = m.model;
       if (m.type === "model_unloaded") this.readyModel = ""; // let go after 10 idle minutes (Macs under 16 GB)
@@ -5821,11 +5829,25 @@ const protoartApp = createApp({
       b.forEach((x) => x.fix && x.fix());
       this.status = b.some((x) => x.fix) ? "Switched off: " + b.filter((x) => x.fix).map((x) => x.label).join(", ") + ". This picture runs on the fast engine." : "";
     },
-    toggleFast(on) {
+    jobEngine(j) {  // 🔥 fast engine (Apple GPU) or 🐌 standard: what it ran on (the engine says), else what it will
+      const used = this.jobEngines[j.id];
+      if (used) return used;
+      if (j.cmd !== "generate") return null;
+      const m = this.models.find((x) => x.id === j.model);
+      if (!m) return null;
+      if (m.engine === "mlx" || m.engine === "h3") return "mlx";
+      if (["sd15", "sdxl"].includes(m.family)) return j.engine === "mlx" ? "mlx" : "torch";
+      return null;
+    },
+    toggleFast(on, byYou = true) {
+      if (byYou) {  // your choice sticks: on (the default) or off, for every SD 1.5 / SDXL model you pick from now on
+        this.fastDefault = !!on;
+        saveJSON("protoart.fastDefault", this.fastDefault);
+      }
       if (on) {
         this.form.fast_prev = { steps: this.form.steps, cfg: this.form.cfg, sampler: this.form.sampler };
         Object.assign(this.form, { fast: true, steps: 6, cfg: 1.5, sampler: "lcm" });
-        this.status = "Fast mode: 6 steps, CFG 1.5, LCM (downloads a small LoRA the first time)";
+        if (byYou) this.status = "Fast mode: 6 steps, CFG 1.5, LCM (downloads a small LoRA the first time)";
       } else {
         const p = this.form.fast_prev;
         this.form.fast = false;
@@ -6051,7 +6073,10 @@ const protoartApp = createApp({
         this.status = `Size set to Medium (768) for ${FAMILY_LABEL[m.family]} on this Mac; Large (1024) takes about twice as long`;
       }
       if (this.form.size_link) this.form.size_ratio = m.defaults.width / m.defaults.height;
-      if (this.form.fast) {
+      if (m.fast_mode && this.fastDefault) {  // ⚡ Fast mode is on by default (until you switch it off yourself)
+        this.form.fast_prev = { steps: this.form.steps, cfg: this.form.cfg, sampler: this.form.sampler };
+        Object.assign(this.form, { fast: true, steps: 6, cfg: 1.5, sampler: "lcm" });
+      } else if (this.form.fast) {
         this.form.fast_prev = null;
         if (m.fast_mode) Object.assign(this.form, { steps: 6, cfg: 1.5 });
         else this.form.fast = false;
@@ -6076,13 +6101,16 @@ const protoartApp = createApp({
         saveJSON("protoart.lorasAside", this.lorasAside);
       }
       await this.loadSamplers(true);
+      if (this.form.fast && m.fast_mode && this.samplers.some((x) => x.id === "lcm")) this.form.sampler = "lcm";
       this.applyModelDefaults(m, true);  // your own starting settings for this model, if you saved some
     },
     applyModelDefaults(m = this.currentModel, quiet = false) {
       const d = m && (this.modelDefaults || {})[m.id];
       if (!d) return false;
-      if (d.sampler && (this.samplers || []).some((x) => x.id === d.sampler)) this.form.sampler = d.sampler;
-      for (const k of ["steps", "cfg", "clip_skip", "width", "height"]) if (typeof d[k] === "number") this.form[k] = d[k];
+      const fast = this.form.fast && m.fast_mode;  // (⚡ Fast mode keeps its own 6 steps, CFG 1.5 and LCM)
+      if (!fast && d.sampler && (this.samplers || []).some((x) => x.id === d.sampler)) this.form.sampler = d.sampler;
+      for (const k of fast ? ["clip_skip", "width", "height"] : ["steps", "cfg", "clip_skip", "width", "height"])
+        if (typeof d[k] === "number") this.form[k] = d[k];
       if (!quiet) this.status = `Your defaults for ${m.label}: ${this.modelDefaultsText(m)}`;
       return true;
     },

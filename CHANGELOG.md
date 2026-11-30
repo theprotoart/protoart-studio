@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ⚡ Fast mode on by default for SD 1.5 / SDXL / Pony / Illustrious models (`fastDefault`, saved as `protoart.fastDefault`): on when the app opens and whenever you pick such a model, until you switch it off yourself (that choice sticks); your saved model defaults keep their size and CLIP skip but not steps / CFG / sampler while it's on.
+- 🔥 / 🐌 in both queues: the engine says which engine made a job's picture (`job_engine` events: `MlxEngine.request` → mlx, `Engine.load` of a PyTorch model → torch); a waiting Create job shows what it's expected to use. The line above Generate uses 🔥 / 🐌 too.
 - Fix: a ▶ Run every look (or any run of edits) that queued its next look after you moved to Create showed that job in Create's queue. `call()` files `edit_words` / `heal` / `peel` with a picture under Image to image (Tools with `from_tools`), whatever tab is open when it's queued.
 
 ## 1.6.35

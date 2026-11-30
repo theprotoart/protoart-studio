@@ -1281,6 +1281,8 @@ class Engine:
         if model_id not in models:
             raise UserError(f"Unknown model: {model_id}")
         spec = models[model_id]
+        if spec.get("engine", "torch") == "torch":  # 🐌 this job's picture is made on the standard engine (PyTorch)
+            self.emit({"type": "job_engine", "engine": "torch"})
         own = spec.get("file") or spec.get("tdict") or spec.get("local_dir")
         if own and not os.path.exists(str(own)):
             raise UserError(f"“{spec['label']}” isn't where it was ({own}): it was moved or renamed, or its drive isn't "
