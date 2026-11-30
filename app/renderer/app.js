@@ -1935,6 +1935,10 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.36", items: [
+              "Fix: <b>FLUX.2 Klein photo edits</b> (Image to image) no longer stop with “missing 1 required positional argument”.",
+              "Fix: <b>🧩 Tiled upscale and 🌾 Steppe on a cut-out</b> keep it see-through, instead of bringing back a coloured background.",
+              "<b>🧩 Tiled upscale with Z-Image</b> keeps a drawing's style: it no longer adds sketchy photo-like texture over the lines.",
+              "Fix: the <b>before / after</b> shows in Tools when a Tiled upscale finishes.",
               "Fix: clicking a picture made with <b>📐 Quick big picture</b> no longer blanks the window; its info now says the size it was drawn at.",
               "Fix: <b>🌾 Steppe</b> in Tools no longer stops with “key(): incompatible function arguments” when the seed is random.",
               "<b>📐 Quick big picture</b> (FLUX.2 Klein, FLUX 3, MOSS-Image): pick the size you want as usual. When that size would take your Mac a long time, a line under the size says so: it's drawn at half the width and height, then 🌾 Steppe makes it the size you picked in a few seconds (MOSS-Image at 1024: about a quarter of the time). Untick it to draw at full size.",
@@ -11185,9 +11189,10 @@ const protoartApp = createApp({
                                  steps: this.tup.steps, cfg: Math.min(f.cfg || 6, 6), sampler: f.sampler, seed: f.seed }];
     },
     async toolTiled() {
+      this.tool.latest = null;  // the before / after shows the new picture when it's done
       if (this.tup.engine === "z" || this.tup.engine === "steppe") {
         const r = await this.runJob(...this.tiledJobArgs(this.toolArgs()));
-        if (r) this.afterPost(r);
+        if (r) { this.tool.latest = r; this.afterPost(r); }
         return;
       }
       const f = this.form;
@@ -11196,7 +11201,7 @@ const protoartApp = createApp({
       const r = await this.runJob("tiled_upscale", { ...this.toolArgs(), model: f.model, prompt: (this.tup.prompt || "").trim(),
                                                      scale: this.tup.scale, strength: this.tup.strength, steps: this.tup.steps,
                                                      cfg: Math.min(f.cfg || 6, 6), sampler: f.sampler, seed: f.seed });
-      if (r) this.afterPost(r);
+      if (r) { this.tool.latest = r; this.afterPost(r); }
     },
     setRegionLayout(l) {
       const r = this.form.regions;

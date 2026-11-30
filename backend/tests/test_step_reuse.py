@@ -82,7 +82,7 @@ def test_engine_sends_it():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     assert src.count('"step_reuse": step_reuse(args, steps)') >= 4           # Create + Edit with words
     w = (Path(__file__).resolve().parents[1] / "mlx_worker.py").read_text()
-    assert "_vae_tiles(self.model)" in w and "_reusing_predict(self, type(self.model)._predict)" in w
+    assert "_vae_tiles(self.model)" in w and "install_reuse(self, self.model)" in w and "type(self.model)._predict" not in w
 
 
 def test_fast_mode_switch_follows_you():
@@ -90,3 +90,29 @@ def test_fast_mode_switch_follows_you():
     assert 'loadJSON("protoart.fastDefault", true) === false)\n    plainArgs.step_reuse = false, plainArgs.fit_memory = false;' in a
     h = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "index.html").read_text()
     assert 'v-if="stepReuseOk()"' in h
+
+
+def test_wrapper_fits_both_kinds_of_model():
+    """FLUX.2 Klein text-to-picture has a static _predict(transformer); its photo-edit model a normal method
+    _predict(self, transformer): wrapping the class's function lost `self` ("missing 1 required positional argument")."""
+    import mlx_worker
+
+    class Static:
+        @staticmethod
+        def _predict(transformer):
+            return lambda x: (transformer, x)
+
+    class Method:
+        def __init__(self):
+            self.me = "edit"
+
+        def _predict(self, transformer):
+            return lambda x: (self.me, transformer, x)
+
+    class W:
+        reuse = {"next": 0, "skip": frozenset(), "prev": None, "reused": 0}
+
+    for cls, want in ((Static, ("T", 1)), (Method, ("edit", "T", 1))):
+        m = cls()
+        mlx_worker.install_reuse(W(), m)
+        assert m._predict("T")(1) == want, cls.__name__

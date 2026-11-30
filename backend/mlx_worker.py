@@ -116,6 +116,15 @@ def _reusing_predict(worker, make):
     return wrapped
 
 
+def install_reuse(worker, model):
+    """♻️ on a FLUX.2 / FLUX 3 model: its own _predict, bound (a static one in text-to-picture, a method that needs
+    the model in FLUX.2 Klein's photo edit), so both keep working."""
+    own = getattr(model, "_predict", None)
+    if callable(own) and not getattr(own, "reusing", False):
+        model._predict = _reusing_predict(worker, own)
+        model._predict.reusing = True
+
+
 def _vae_tiles(model):
     """Low memory: the picture decoder / encoder works in tiles, as mflux's own --low-ram does (where the VAE allows it: the FLUX.2 VAE opts out and decodes in strips instead), so a
     big picture never becomes one buffer over Metal's limit ([metal::malloc] … greater than the maximum allowed buffer size)."""
@@ -356,8 +365,8 @@ class Worker:
         if self.low_ram:
             mx.set_cache_limit(1 << 30)
             _vae_tiles(self.model)
-        if self.family in ("flux2", "flux3") and callable(getattr(self.model, "_predict", None)):
-            self.model._predict = _reusing_predict(self, type(self.model)._predict)
+        if self.family in ("flux2", "flux3"):
+            install_reuse(self, self.model)
         self.model.callbacks.register(_Hooks(self))
         send({"type": "status", "msg": f"{name} ready ({time.time() - t0:.0f}s)"})
         print(f"[mlx] loaded {repo} in {time.time() - t0:.1f}s low_ram={self.low_ram}", file=sys.stderr, flush=True)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: FLUX.2 Klein's photo edit (Image to image) stopped with "Flux2KleinEdit._predict() missing 1 required positional argument: 'transformer'": ♻️ step reuse wrapped the class's `_predict`, a static method in text-to-picture but a normal method in the edit model. `mlx_worker.install_reuse` now wraps the model's own (bound) `_predict`, once.
+- Fix: 🧩 Tiled upscale (Z-Image, SD model) and 🌾 Steppe on a see-through picture (✂ cut-outs): the colour hidden under the transparent part came back as a background, and the result lost its transparency. `engine.split_alpha` draws the picture on black (as the app shows it) and `put_alpha` puts the transparency back on the bigger picture.
+- Fix: Z-Image's detail words no longer ask for "photograph detail" (on drawings it drew sketchy photo-like texture over the lines): "fine detail, crisp clean edges, same style and colours".
+- Fix: Tools shows the before / after when a 🧩 Tiled upscale or 🌾 Steppe finishes (`toolTiled` sets `tool.latest`).
 - Fix: opening a 📐 quick big picture's info blanked the window. FLUX.2 / FLUX 3 / MOSS-Image save `drawn_at` as `[w, h]` and `pickedInfo` called `.replace` on it (only MiniMax-H3's "WxH" text worked); it now reads both and says "📐 Quick big picture: drawn at 512 × 512, then made 2× bigger".
 - Fix: Tools → 🌾 Steppe stopped with "key(): incompatible function arguments" when the seed was random (-1): MLX's `random.key` takes only 0…2⁶⁴-1, so the seed is taken `% 2**32`.
 - 📐 Quick big picture for MOSS-Image too, and shown before it starts: past ~0.6 MP on Macs under 16 GB (each MOSS-Image step takes ~35 s at 768 on an 8 GB Mac), it draws at half the size and 🌾 Steppe doubles its latents right before its own decoder (`moss_worker.steppe_double`: MOSS-Image's packed latents are FLUX.2's), so the picture comes out at the size picked. Create shows "📐 Quick big picture: drawn at 512×512, then 🌾 Steppe makes it 1024×1024" under the size (the `estimate` command now says the size it's drawn at), with a tick to draw at full size instead (`fit_draw`). `engine.fit_size` is the one rule for FLUX.2 Klein / FLUX 3 / MOSS-Image.

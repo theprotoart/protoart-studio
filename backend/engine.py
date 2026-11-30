@@ -296,6 +296,31 @@ class Skipped(Exception):
     """The current image was skipped; the job carries on with its next image."""
 
 
+def split_alpha(image):
+    """A see-through picture (a ✂ cut-out) -> (the picture on black, as the app shows it, its transparency); any other
+    picture -> (RGB, None). Upscalers draw the RGB only: without this the colour hidden under the see-through part
+    (often the old background) came back, and the result lost its transparency."""
+    from PIL import Image
+    if image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info):
+        rgba = image.convert("RGBA")
+        alpha = rgba.getchannel("A")
+        if alpha.getextrema()[0] < 255:
+            flat = Image.new("RGB", rgba.size, (0, 0, 0))
+            flat.paste(rgba, mask=alpha)
+            return flat, alpha
+    return image.convert("RGB"), None
+
+
+def put_alpha(out, alpha):
+    """The transparency of split_alpha back on the bigger picture."""
+    if alpha is None:
+        return out
+    from PIL import Image
+    out = out.convert("RGBA")
+    out.putalpha(alpha.resize(out.size, Image.LANCZOS))
+    return out
+
+
 def plain_tile(tile, limit=2.0):
     """True for a tile with almost no detail (sky, a plain wall, a blurred background): its average edge strength
     (Laplacian, on a 128 px grey copy) is under `limit` out of 255. Tiled upscale leaves those as they are."""
@@ -7092,7 +7117,7 @@ class Engine:
         import tiled
         from PIL import Image
         src, image = self._source_picture(args)
-        image = image.convert("RGB")
+        image, alpha = split_alpha(image)  # a cut-out stays a cut-out
         spec = all_models().get(self.DETAIL_MODEL)
         if spec is None:
             raise UserError("Detail upscale needs Z-Image Turbo, which isn't in this version.")
@@ -7109,8 +7134,9 @@ class Engine:
         extra = (args.get("prompt") or "").strip()
         # a detail prompt, not the scene: each tile sees only part of the picture (a scene prompt draws it again in
         # every tile)
-        prompt = ", ".join(x for x in (extra, "highly detailed, sharp focus, fine natural texture, crisp clean edges, "
-                                       "high quality photograph detail") if x)
+        # (no photo words: on a drawing they drew sketchy photo-like texture over the lines)
+        prompt = ", ".join(x for x in (extra, "highly detailed, sharp focus, fine detail, crisp clean edges, high quality, "
+                                       "same style and colours") if x)
         started = time.time()
         self.emit({"type": "status", "msg": "Detail upscale: enlarging the picture…"})
         big = None
@@ -7184,6 +7210,7 @@ class Engine:
                 except OSError:
                     pass
         out = Image.fromarray(np.clip(acc / np.maximum(wsum, 1e-6), 0, 255).astype(np.uint8))
+        out = put_alpha(out, alpha)
         settings = {"model": self.DETAIL_MODEL, "prompt": prompt, "negative_prompt": "", "width": W, "height": H,
                     "steps": steps, "cfg": 1.0, "seed": seed, "strength": change, "engine": "mlx",
                     "loras": [{"name": "zit_fdpo_v1", "weight": 0.6}] if flow_dpo else [],
@@ -7259,7 +7286,7 @@ class Engine:
         from PIL import Image
         if image is None:
             record_src, image = self._source_picture(args)
-        image = image.convert("RGB")
+        image, alpha = split_alpha(image)  # a cut-out stays a cut-out
         vae_spec = self._steppe_vae()
         if vae_spec is None:
             raise UserError("🌾 Steppe borrows the picture decoder of FLUX.2 Klein or FLUX 3 Klein: get one of them in "
@@ -7302,6 +7329,7 @@ class Engine:
                 pass
         if args.get("_return_image"):
             return out
+        out = put_alpha(out, alpha)
         settings = {"model": "steppe", "width": out.width, "height": out.height, "seed": seed,
                     "steppe": {"scale": 2 ** times, "sharpness": args.get("sharpness", 0.9)},
                     "seconds": round(time.time() - started, 1)}
@@ -7318,6 +7346,7 @@ class Engine:
         lightly, tile by tile, adding real detail. Saved as a new picture."""
         import tiled
         src, image = self._source_picture(args)
+        image, alpha = split_alpha(image)  # a cut-out stays a cut-out
         model_id = args.get("model")
         spec = all_models().get(model_id) or {}
         family = spec.get("family")
@@ -7360,6 +7389,7 @@ class Engine:
 
         out = tiled.upscale(pipe, family, image, prompt, negative, scale=scale, strength=strength, steps=steps, cfg=cfg,
                             seed=seed, on_step=on_step, emit=self.emit)
+        out = put_alpha(out, alpha)
         settings = {"model": model_id, "prompt": prompt, "negative_prompt": negative, "width": out.width,
                     "height": out.height, "steps": steps, "cfg": cfg, "seed": seed, "strength": strength,
                     "tiled_upscale": {"scale": round(scale, 2)}, "seconds": round(time.time() - started, 1)}
