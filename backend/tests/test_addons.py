@@ -74,7 +74,8 @@ def test_install_run_remove_from_a_folder(tmp_path):
     assert rec["id"] == "hello" and "hello" in addons.installed()
     seen = []
     r = addons.run("hello", {"word": "hi", "n": 2}, str(tmp_path / "out"), emit=seen.append, sandbox="/no/sandbox-exec")
-    assert r["text"] == "hihi" and r["images"] == [str(tmp_path / "out" / "x.txt")]  # (nothing outside its folder)
+    # (nothing outside its folder; resolved: on a Mac the temp folder /var/… is really /private/var/…)
+    assert r["text"] == "hihi" and r["images"] == [str((tmp_path / "out" / "x.txt").resolve())]
     assert any(m.get("type") == "progress" and m["step"] == 50 for m in seen)
     (tmp_path / "addons" / "hello" / "src" / "addon.py").write_text("def run(inputs, ctx):\n    raise ValueError('nope')\n")
     try:
