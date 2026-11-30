@@ -28,6 +28,19 @@ def attn2_names(unet_weights):
     return sorted(names, key=key)
 
 
+def attn_names(unet_weights):
+    """Every attention layer (self- and cross-), in diffusers' attn_processors order: what FaceID's built-in LoRA
+    (ip_adapter.<n>.to_q_lora …) is numbered by."""
+    names = [k[: -len(".to_q.weight")] for k in unet_weights if k.endswith((".attn1.to_q.weight", ".attn2.to_q.weight"))]
+
+    def key(n):
+        p = n.split(".")
+        part = {"down_blocks": 0, "up_blocks": 1, "mid_block": 2}[p[0]]
+        nums = [int(x) for x in p if x.isdigit()]
+        return (part, *nums, int(p[-1][-1]))
+    return sorted(names, key=key)
+
+
 def layer_scales(names, scale, take=None, family="sdxl"):
     """How much of the picture each layer takes: all of them, or (SDXL, as InstantStyle does) only the style layer
     (up_blocks.0.attentions.1) or only the layout layer (down_blocks.2.attentions.1). The same as engine.ip_scale."""
@@ -44,6 +57,8 @@ def layer_scales(names, scale, take=None, family="sdxl"):
 
 class IPAdapter(Weights):
     def __init__(self, weights, bits=None):
+        # 👤 FaceID's own LoRA for the picture model's attention (kept as it is: it's added to the UNet, not run here)
+        self.lora_raw = {k: weights.pop(k) for k in list(weights) if "_lora." in k}
         super().__init__(weights, bits=bits)
         self.faceid = "image_proj.perceiver_resampler.proj_in.weight" in self.w  # 👤 FaceID Plus (v2)
         self.plus = "image_proj.latents" in self.w
@@ -91,6 +106,18 @@ class IPAdapter(Weights):
         lat = mx.broadcast_to(lat, (b,) + lat.shape[1:])
         lat = self._resample(lat, self._lin(x, "image_proj.proj_in"), "image_proj")
         return self._ln(self._lin(lat, "image_proj.proj_out"), "image_proj.norm_out")
+
+    def unet_loras(self, names):
+        """FaceID's LoRA as {UNet module: [(down, up, 1.0)]} (diffusers loads it with load_lora_weights at weight 1, for
+        every attention layer, whatever the face's strength). names: attn_names(unet.w)."""
+        out = {}
+        for kid, name in enumerate(names):
+            for part, mod in (("to_q", "to_q"), ("to_k", "to_k"), ("to_v", "to_v"), ("to_out", "to_out.0")):
+                d = self.lora_raw.get(f"ip_adapter.{kid}.{part}_lora.down.weight")
+                u = self.lora_raw.get(f"ip_adapter.{kid}.{part}_lora.up.weight")
+                if d is not None and u is not None:
+                    out.setdefault(f"{name}.{mod}", []).append((d, u, 1.0))
+        return out
 
     def layer_weights(self, names):
         """{cross-attention layer: (to_k_ip name, to_v_ip name)} in this file."""

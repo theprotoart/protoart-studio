@@ -334,12 +334,11 @@ class Engine:
         print(f"[sdxl-mlx] ControlNet {os.path.basename(c['file'])}{' (Union)' if self.cn.union else ''} loaded in "
               f"{time.time() - t0:.1f}s; in use {mx.get_active_memory() / 2**30:.1f} GB", file=sys.stderr, flush=True)
 
-    def set_image_prompt(self, ips, use_cfg):
+    def load_image_prompts(self, ips):
         """🖼 ips: [{"file": the adapter (.safetensors), "embeds": .npz with cond / uncond (and for 👤 FaceID, clip /
         clip_uncond: the face picture's), "scale", "take": all / style / layout, "bits"?}, …] (a dict for one), or
         None (no image prompt: the adapters' memory goes back). Adapters are kept by file for the next picture."""
         import mlx.core as mx
-        import numpy as np
         from mlx_sd import ip_adapter
         ips = [ips] if isinstance(ips, dict) else list(ips or [])
         keys = [(ip["file"], ip.get("bits")) for ip in ips]
@@ -355,6 +354,22 @@ class Engine:
                 loaded.append(have[k])
             have = None
             self.ipa, self.ipa_key = (loaded, keys) if ips else (None, None)
+
+    def _ip_loras(self):
+        """👤 FaceID's built-in LoRA (weight 1), with the adapter in use: (a key, {UNet module: [(down, up, s)]})."""
+        from mlx_sd import ip_adapter
+        extra = {}
+        for ipa in self.ipa or []:
+            if ipa.lora_raw:
+                for k, v in ipa.unet_loras(ip_adapter.attn_names(self.unet.w)).items():
+                    extra.setdefault(k, []).extend(v)
+        return (tuple(self.ipa_key or ()), extra) if extra else None
+
+    def set_image_prompt(self, ips, use_cfg):
+        import mlx.core as mx
+        import numpy as np
+        from mlx_sd import ip_adapter
+        ips = [ips] if isinstance(ips, dict) else list(ips or [])
         if not ips:
             self.unet.clear_ip()
             return
@@ -371,10 +386,11 @@ class Engine:
             sets.append((ipa, tokens, scales))
         self.unet.set_ip(sets)
 
-    def set_loras(self, loras):
+    def set_loras(self, loras, extra=None):
+        """loras: [(file, weight)]; extra: (key, {UNet module: [(down, up, s)]}) from 👤 FaceID, added to the UNet's."""
         import mlx.core as mx
         from mlx_sd import lora as L
-        key = tuple((p, round(float(w), 4)) for p, w in loras or [])
+        key = (tuple((p, round(float(w), 4)) for p, w in loras or []), extra[0] if extra else None)
         if key == self.lora_key:
             return
         where = L.targets({"unet": [k[:-7] for k in self.unet.w if k.endswith(".weight")],
@@ -390,7 +406,10 @@ class Engine:
             print(f"[sdxl-mlx] LoRA {os.path.basename(path)}: {len(layers)} layers, {conv} 3x3 conv, rank {ranks}",
                   file=sys.stderr, flush=True)
         allp = L.merge(got)
-        self.unet.set_loras(allp.get("unet", {}))
+        unet_l = dict(allp.get("unet", {}))
+        for k, v in (extra[1] if extra else {}).items():
+            unet_l[k] = list(unet_l.get(k, [])) + list(v)
+        self.unet.set_loras(unet_l)
         self.te1.set_loras(allp.get("te1", {}))
         if self.te2:
             self.te2.set_loras(allp.get("te2", {}))
@@ -485,7 +504,9 @@ class Engine:
         import mlx.core as mx
         from PIL import Image
         from mlx_sd import sampling
-        self.set_loras(a.get("loras"))
+        ips = a.get("ips") or a.get("ip")
+        self.load_image_prompts(ips)
+        self.set_loras(a.get("loras"), extra=self._ip_loras())
         self.set_embeddings(a.get("embeddings"))
         w, h = int(a["width"]) // 8 * 8, int(a["height"]) // 8 * 8
         cfg = float(a.get("cfg") or 0)
@@ -494,7 +515,7 @@ class Engine:
         ctx = mx.concatenate([enc["ne"], enc["pe"]]) if use_cfg else enc["pe"]
         self.unet.prepare(ctx)
         self.unet.freeu = a.get("freeu") or None
-        self.set_image_prompt(a.get("ips") or a.get("ip"), use_cfg)
+        self.set_image_prompt(ips, use_cfg)
         ctl = a.get("control")
         if ctl or a.get("drop_controlnet"):
             self.set_controlnet(ctl)

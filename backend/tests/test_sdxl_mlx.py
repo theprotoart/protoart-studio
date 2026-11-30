@@ -314,3 +314,15 @@ def test_keep_the_face_on_the_fast_engine_wiring():
     fid = (root / "face_id.py").read_text()
     assert "def mlx_file(convert=True):" in fid and "weights_only=True" in fid
     assert "sd15_faceid" in (root / "check_fast_ipadapter.py").read_text()
+
+
+def test_faceid_lora():
+    """👤 FaceID Plus v2's file carries a LoRA for every attention layer (diffusers loads it at weight 1): applied too."""
+    root = Path(__file__).resolve().parents[1]
+    ipa = (root / "mlx_sd" / "ip_adapter.py").read_text()
+    assert 'self.lora_raw = {k: weights.pop(k) for k in list(weights) if "_lora." in k}' in ipa
+    assert 'return (part, *nums, int(p[-1][-1]))' in ipa  # (attn1 before attn2 in each block)
+    w = (root / "sdxl_mlx_worker.py").read_text()
+    assert 'self.set_loras(a.get("loras"), extra=self._ip_loras())' in w
+    i, j = w.index('self.set_loras(a.get("loras"), extra=self._ip_loras())'), w.index("self.unet.prepare(ctx)")
+    assert i < j  # (the LoRA is in place before the prompt's keys and values are worked out)

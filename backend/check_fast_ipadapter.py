@@ -163,9 +163,12 @@ def run_mlx(c):
             wf = next((folder / n for n in ("diffusion_pytorch_model.fp16.safetensors", "diffusion_pytorch_model.safetensors")
                        if (folder / n).exists()))
             unet = UNet(dict(mx.load(str(wf))), cfg)
-            unet.prepare(mx.array(ref["ctx"]))
             names = attn2_names(unet.w)
             clip = mx.array(ref["clip"]) if "clip" in ref.files else None
+            if ipa.lora_raw:  # 👤 FaceID's own LoRA on the picture model's attention, as diffusers loads it
+                from mlx_sd.ip_adapter import attn_names
+                unet.set_loras(ipa.unet_loras(attn_names(unet.w)))
+            unet.prepare(mx.array(ref["ctx"]))  # (after the LoRA: the prompt's keys and values go through it)
             unet.set_ip(ipa, ipa.tokens(mx.array(ref["emb"]), clip=clip), layer_scales(names, c.get("scale", 0.7), None, "sd15"))
             got = np.array(unet(mx.array(ref["x"]), 500).astype(mx.float32))
             want = ref["out"]
