@@ -1809,6 +1809,7 @@ const protoartApp = createApp({
       libLoras: [],
       detail: null,
       detailSpeed: null,  // ⏱ the job report of the picture open in picture info
+      createEta: null,    // ⏱ how long a picture like Create's took here before
       fastCheck: null,    // 📋 the backend's answer: what keeps the Create picture off the fast engine
       lastReport: null,   // ⏱ the last finished job's report (Create's line under Generate)
       selectMode: false,
@@ -1932,6 +1933,7 @@ const protoartApp = createApp({
             { h: "Since 1.6.36", items: [
               "<b>🌾 Steppe: 2× or 4× bigger in seconds</b> (Tools → Tiled upscale → 🌾 Steppe): a small model doubles the picture in one step on the fast engine. It keeps the picture exactly and sharpens it (to add new detail, use Z-Image). It borrows FLUX.2 Klein's or FLUX 3's picture decoder, so one of them needs to be on your Mac; Steppe itself downloads 0.45 GB the first time.",
               "<b>📐 Pictures that fit your Mac's memory</b>: with FLUX.2 Klein and FLUX 3, a picture bigger than your Mac draws without running out of memory is drawn at half the size, then 🌾 Steppe makes it the size you asked for, in seconds instead of minutes of swapping. The app learns the size that fits from its own ⏱ timings. It follows ⚡ Fast mode (off = always the full size); the picture's info says when it happened.",
+              "<b>⏱ How long, before you start</b>: under the model in Create, the time a picture like it took on your Mac last time (and a note when memory ran out, so you can pick a smaller size first).",
               "<b>🧠 Room for Tools</b>: on Macs under 24 GB, a Tools job (remove, cut out, face swap, upscale…) that starts while memory is short first stops the engines it doesn't use, instead of crawling through swap. The ⏱ Time row says when it did.",
             ] },
             { h: "1.6.36: 🔥 more on the fast engine · ♻️ FLUX 3 quicker · ⏱ where the time went · 🔁 cleaner face swap", items: [
@@ -5894,6 +5896,12 @@ const protoartApp = createApp({
     },
     askFastCheck() {  // 📋 ask the backend's capability table what keeps this picture off the fast engine (debounced)
       clearTimeout(this._fastCheckT);
+      clearTimeout(this._etaT);
+      this._etaT = setTimeout(() => {  // ⏱ and how long one like it took on this Mac (said before it starts)
+        const f = this.form;
+        call("estimate", { model: f.model, kind: "generate", width: f.width, height: f.height })
+          .then((r) => { this.createEta = r && r.text ? r : null; }).catch(() => {});
+      }, 400);
       if (!["sd15", "sdxl"].includes(this.family) || this.currentModel?.engine === "mlx") { this.fastCheck = null; return; }
       this._fastCheckT = setTimeout(() => {
         const f = this.form;

@@ -1065,6 +1065,8 @@ def handle_quick(cmd, a):
         else:
             return r
         raise ValueError(problem)  # (outside the except: not read as a Hugging Face download problem)
+    if cmd == "estimate":  # ⏱ before a picture starts: how long one like it took on this Mac
+        return jobclock.estimate(a.get("model"), a.get("kind") or "generate", a.get("width"), a.get("height"))
     if cmd == "fast_check":  # 📋 Create's 🔥 / 🐌 line: what would keep this picture off the fast engine
         import capabilities
         import sdxl_mlx

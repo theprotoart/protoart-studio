@@ -74,3 +74,19 @@ def test_only_picture_jobs():
     jobclock.start(1, "model_download", {}, now=0, vm=None)
     jobclock.note({"type": "progress", "step": 5, "steps": 100}, now=1)
     assert jobclock.finish(now=50) is None
+
+
+def test_estimate_before_it_starts():
+    h = [{"model": "m", "kind": "generate", "width": 1024, "height": 1024, "total": t, "swap_mb": sw}
+         for t, sw in ((100, 0), (120, 0), (300, 900))]
+    e = jobclock.estimate("m", "generate", 1024, 1024, history=h)
+    assert e["seconds"] == 120 and e["runs"] == 3 and not e["swapped"] and e["text"] == "about 2 min on this Mac last time"
+    assert jobclock.estimate("m", "generate", 512, 512, history=h) is None        # nothing that size yet
+    h2 = h + [dict(h[2]), dict(h[2])]
+    assert jobclock.estimate("m", "generate", 1024, 1024, history=h2)["swapped"]
+
+
+def test_create_says_it_before():
+    root = Path(__file__).resolve().parents[1]
+    assert 'cmd == "estimate"' in (root / "bee_backend.py").read_text()
+    assert "createEta.text" in (root.parent / "app" / "renderer" / "index.html").read_text()

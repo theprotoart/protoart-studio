@@ -1142,6 +1142,8 @@
 
       <div v-if="createSkips.length" class="hint skip-note" title="These are switched on but can't be used with this model or together, so this picture is made without them">
         ⓘ Left out this time: {{ createSkips.join(' · ') }}</div>
+      <div v-if="createEta" class="hint fast-engine-note" :class="{slow: createEta.swapped}"
+           :title="'The middle of the last ' + createEta.runs + ' pictures of this model at about this size (⏱ picture info → Time has each one)'">⏱ {{ createEta.text }}</div>
       <div v-if="fastEngineBlockers" class="hint fast-engine-note" :class="{slow: fastEngineBlockers.length}">
         <template v-if="!fastEngineBlockers.length">🔥 Runs on the fast engine (Apple GPU)</template>
         <template v-else>🐌 Standard engine (much slower on 8 GB) because of {{ fastEngineBlockers.map(b => b.label).join(', ') }}

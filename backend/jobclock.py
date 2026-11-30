@@ -196,3 +196,33 @@ def for_record(record_id):
             r["summary"] = summary(r)
             return r
     return None
+
+
+def estimate(model, kind, width, height, history=None):
+    """⏱ How long a picture like this took on this Mac before: the middle of the last (up to 5) similar jobs (same
+    model and kind, within a quarter of the size), with whether memory ran out. None when there's nothing like it."""
+    import statistics
+    if history is None:
+        try:
+            lines = (paths.HOME / "logs" / "speed.jsonl").read_text().splitlines()[-KEEP_LINES:]
+        except OSError:
+            return None
+        history = []
+        for line in lines:
+            try:
+                history.append(json.loads(line))
+            except ValueError:
+                pass
+    px = int(width or 0) * int(height or 0)
+    if not px:
+        return None
+    like = [r for r in history if r.get("model") == model and r.get("kind") == kind and r.get("ok", True)
+            and r.get("width") and r.get("height") and r.get("total")
+            and abs(int(r["width"]) * int(r["height"]) - px) <= 0.25 * px]
+    if not like:
+        return None
+    like = like[-5:]
+    secs = statistics.median(r["total"] for r in like)
+    swapped = sum(1 for r in like if (r.get("swap_mb") or 0) >= 500) * 2 > len(like)
+    return {"seconds": round(secs), "runs": len(like), "swapped": swapped,
+            "text": f"about {_dur(secs)} on this Mac last time" + (" (memory ran out: a smaller size is much quicker)" if swapped else "")}
