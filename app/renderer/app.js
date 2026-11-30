@@ -1935,6 +1935,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.36", items: [
+              "Fix: clicking a picture made with <b>📐 Quick big picture</b> no longer blanks the window; its info now says the size it was drawn at.",
+              "Fix: <b>🌾 Steppe</b> in Tools no longer stops with “key(): incompatible function arguments” when the seed is random.",
               "<b>📐 Quick big picture</b> (FLUX.2 Klein, FLUX 3, MOSS-Image): pick the size you want as usual. When that size would take your Mac a long time, a line under the size says so: it's drawn at half the width and height, then 🌾 Steppe makes it the size you picked in a few seconds (MOSS-Image at 1024: about a quarter of the time). Untick it to draw at full size.",
               "Fix: the <b>time left</b> no longer looks frozen (“19 s left” for minutes) when a step is slower than the ones before it, as with MOSS-Image Turbo: it goes up to match instead.",
               "<b>🎲 Small change and 🧱 Seamless on the fast engine 🔥</b> (SD 1.5, SDXL, Pony): pictures with a variation seed or that tile no longer go to the slower standard engine.",
@@ -12683,7 +12685,8 @@ const protoartApp = createApp({
       for (const [k, v] of Object.entries(s.recipe_opts || {})) out.push(`${k}: ${v}`);
       if (s.h3_preset) out.push("🧠 Layout: " + s.h3_preset);
       if (s.h3_speed) out.push("MiniMax speed: " + ({ draft: "⚡ Draft (2 steps)", balanced: "Balanced (4 steps)", best: "★ Best (6 steps)" }[s.h3_speed] || s.h3_speed));
-      if (s.drawn_at) out.push("🧠 Best quality: drawn at " + s.drawn_at.replace("x", " × "));
+      if (Array.isArray(s.drawn_at)) out.push(`📐 Quick big picture: drawn at ${s.drawn_at[0]} × ${s.drawn_at[1]}, then made 2× bigger`);
+      else if (typeof s.drawn_at === "string") out.push("🧠 Best quality: drawn at " + s.drawn_at.replace("x", " × "));
       if (s.film) out.push(`🎞 ${s.film.look} · strength ${Math.round((s.film.strength ?? 1) * 100)}% · grain ${s.film.grain ?? 1}×` + ((FILM_LAB.find((x) => x.id === s.film.stock) || {}).glow ? ` · glow ${s.film.halation ?? 1}×` : ""));
       if (s.fx) out.push(s.fx.name + ({ sparkler: ` · ${s.fx.colour} · glow ${s.fx.glow}× · sparks ${s.fx.sparks}×${s.fx.night ? " · night" : ""}`,
                                         engrave: ` · ${s.fx.style === "dots" ? "halftone dots" : "lines"} · ${s.fx.ink} ink · spacing ${s.fx.spacing}×`,

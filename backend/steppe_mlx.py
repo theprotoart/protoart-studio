@@ -238,7 +238,7 @@ class Steppe:
             if pw:
                 x = mx.concatenate([x, mx.repeat(x[:, :, -1:], pw, axis=2)], axis=2)
         H, W = 2 * x.shape[1], 2 * x.shape[2]
-        noise = mx.random.normal((1, H, W, c), key=mx.random.key(int(seed)))
+        noise = mx.random.normal((1, H, W, c), key=mx.random.key(int(seed) % 2 ** 32))  # -1 (random) and big seeds too
         cond = self.condition(1.0, hff, guidance)
         v = self.velocity(noise, x, cond).astype(mx.float32)
         out = bilinear2x(x) + self.residual_std * (noise - v)
