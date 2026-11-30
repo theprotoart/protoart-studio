@@ -948,6 +948,10 @@
           <label class="check"><input type="checkbox" :checked="form.fast" @change="toggleFast($event.target.checked)">
             ⚡ Fast mode <span class="hint">about 4× quicker, slightly softer detail</span></label>
         </div>
+        <div v-if="family === 'moss'" class="span2 fast-row" :class="{on: form.moss_light}">
+          <label class="check" title="MOSS-Image reads the prompt with a 9-billion-parameter model (about 7 GB; on 8 GB Macs it's read in pieces from the disk, once per new prompt). This reads it with the 2-billion one (Qwen3.5-2B, about 1.2 GB) and turns its answer into the 9B's with a Plato's Key: much quicker, close but not the same picture. Downloads Qwen3.5-2B (4.6 GB) and the key (17 MB) the first time"><input type="checkbox" v-model="form.moss_light">
+            ⚡ Light prompt reader <span class="hint">quicker to start; close to, not the same as, the full reader</span></label>
+        </div>
         <div v-if="stepReuseOk()" class="span2 fast-row" :class="{on: fastDefault}">
           <label class="check" title="On some steps the model's last answer is used again instead of working it out: a quarter of the steps, never two in a row, never the first or last ones. The same seed comes out a little different with it off"><input type="checkbox" :checked="fastDefault" @change="toggleStepReuse($event.target.checked)">
             ⚡ Fast mode <span class="hint">♻️ reuses a quarter of the steps: about 25% quicker, tiny changes in fine detail</span></label>

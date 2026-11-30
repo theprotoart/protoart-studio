@@ -2385,6 +2385,18 @@ class Engine:
         return {**h3_engine.status(), "licence": h3_engine.LICENCE_NAME, "url": h3_engine.LICENCE_URL,
                 "excluded": h3_engine.EXCLUDED}
 
+    def _moss_light(self):
+        """⚡ MOSS-Image's light prompt reader (moss_light.py): Qwen3.5-2B (Apache-2.0) and the Plato's Key that maps its
+        reading to the 9B's (nynxz/PlatoKeys). Downloaded once. -> {"qwen": folder, "key": file}"""
+        import moss_light
+        from huggingface_hub import hf_hub_download, snapshot_download, try_to_load_from_cache
+        if not isinstance(try_to_load_from_cache(moss_light.KEY_REPO, moss_light.KEY_FILE), str):
+            self.emit({"type": "status", "msg": "⚡ Light prompt reader: downloading Qwen3.5-2B and its key (first time only, ~4.6 GB)…"})
+        key = hf_hub_download(moss_light.KEY_REPO, moss_light.KEY_FILE)
+        qwen = snapshot_download(moss_light.REPO_2B, allow_patterns=["*.json", "*.safetensors", "*.jinja", "*.txt",
+                                                                     "tokenizer*", "vocab*", "merges*"])
+        return {"qwen": qwen, "key": key}
+
     def _generate_moss(self, args, model_id, spec, prompt, negative, width, height, steps, cfg, n, seed,
                        original_prompt, force=False):
         """MOSS-Image (its own worker process; see moss_engine.py). Text to image only."""
@@ -2472,9 +2484,10 @@ class Engine:
                 weights = str(small_dir)
             cache = paths.HOME / "moss-prompts"
             cache.mkdir(parents=True, exist_ok=True)
+            light = self._moss_light() if args.get("moss_light") else None
             self.moss.request({"cmd": "load", "dir": weights, "turbo": bool(spec.get("moss_turbo")),
                                "adapters": adapters or [], "cache": str(cache), "student_bf16": small, "cpu_encode": small,
-                               "loras": user_loras},
+                               "loras": user_loras, "light": light},
                               on_event=lambda ev: ev.get("type") == "status" and self.emit(ev))
             self.loaded_key = None
             self.family = "moss"
@@ -2528,6 +2541,8 @@ class Engine:
                             "engine": "moss", "seconds": round(secs, 1),
                             "loras": [{"name": l["name"], "weight": float(l.get("weight", 1.0))}
                                       for l in args.get("loras") or [] if isinstance(l, dict) and l.get("name")]}
+                if light:
+                    settings["moss_light"] = True  # ⚡ read by Qwen3.5-2B through a Plato's Key
                 if o_i and o_i != p_i:
                     settings["original_prompt"] = o_i
                 if args.get("restore_faces"):

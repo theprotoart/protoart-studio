@@ -68,7 +68,9 @@ class Worker:
 
     def load(self, a):
         user = [(str(p), float(w)) for p, w in a.get("loras") or []]  # your LoRAs: [path, strength]
-        key = (a["dir"], bool(a.get("turbo")), tuple(a.get("adapters") or ()), bool(a.get("student_bf16")), tuple(user))
+        light = a.get("light") or None  # ⚡ {"qwen": Qwen3.5-2B folder, "key": the Plato's Key} (moss_light.py)
+        key = (a["dir"], bool(a.get("turbo")), tuple(a.get("adapters") or ()), bool(a.get("student_bf16")), tuple(user),
+               json.dumps(light, sort_keys=True))
         if self.pipe is not None and self.key == key:
             return
         import mlx.core as mx
@@ -99,8 +101,20 @@ class Worker:
                 mlora._protoart_any = True
             loras += [(p, w, mx.bfloat16, "user") for p, w in user]
         self.pipe = MOSSImagePipeline(a["dir"], low_memory=True, cache_dir=a.get("cache") or None, loras=loras)
+        if light:  # ⚡ the light prompt reader stands in for the 9B (its own prompt cache)
+            import moss_light
+            from moss_image_mlx.cache import PromptCache
+            pipe = self.pipe
+            if a.get("cache"):
+                pipe.cache = PromptCache(light["qwen"], a["cache"], tag=moss_light.TAG)
+
+            def load_light():
+                if pipe.text_encoder is None:
+                    send({"type": "status", "msg": "Reading the prompt (⚡ light reader)…"})
+                    pipe.text_encoder = moss_light.LightReader(light["qwen"], light["key"])
+            pipe._load_text_encoder = load_light
         self.key = key
-        self.cpu_encode = bool(a.get("cpu_encode"))
+        self.cpu_encode = bool(a.get("cpu_encode")) and not light  # (the 2B fits: no reading in pieces)
 
     def shrink(self, a):
         """Make the small copy for 8 GB Macs: the picture model re-stored with 4-bit feed-forward layers (8-bit

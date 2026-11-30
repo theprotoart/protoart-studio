@@ -254,6 +254,7 @@ function defaultForm() {
     sampler: "", seed: -1, num_images: 1, loras: [],
     var_seed: -1, var_strength: 0,  // 🎲 Small change (variation seed): 0 = off
     seamless: false,  // 🧱 Seamless: the picture tiles
+    moss_light: false,  // ⚡ MOSS-Image: read the prompt with Qwen3.5-2B through a Plato's Key (quicker, approximate)
     regions: { on: false, layout: "cols", ratios: "1,1", prompts: ["", ""], base: 0.2, add_main: false, refine: 0.5, boxes: [] },  // 🗺 Regional prompts (boxes: 📦 drawn areas)
     swap: { face: "", more: [], which: "all", picks: [], marks: [], boost: 1, restore: true, consent: false, model: "hyperswap",
             occlusion: true, region: false, strength: 0.5, expression: 0 },  // 🔁 Face swap (Image to image)
@@ -1933,6 +1934,7 @@ const protoartApp = createApp({
             { h: "1.6.36: 🌾 Steppe 2× in seconds · 📐 pictures that fit memory · ✂️ smart cut-out · 🔥 more on the fast engine · ⏱ where the time went", items: [
               "<b>🌾 Steppe: 2× or 4× bigger in seconds</b> (Tools → Tiled upscale → 🌾 Steppe): a small model doubles the picture in one step on the fast engine. It keeps the picture exactly and sharpens it (to add new detail, use Z-Image). It borrows FLUX.2 Klein's or FLUX 3's picture decoder, so one of them needs to be on your Mac; Steppe itself downloads 0.45 GB the first time.",
               "<b>📐 Pictures that fit your Mac's memory</b>: with FLUX.2 Klein and FLUX 3, a picture bigger than your Mac draws without running out of memory is drawn at half the size, then 🌾 Steppe makes it the size you asked for, in seconds instead of minutes of swapping. The app learns the size that fits from its own ⏱ timings. It follows ⚡ Fast mode (off = always the full size); the picture's info says when it happened.",
+              "<b>⚡ MOSS-Image's light prompt reader</b> (Create, under MOSS-Image): reads your prompt with a 2-billion-parameter model instead of the 9-billion one (on 8 GB Macs that one is read in pieces, minutes per new prompt), turned into the big one's language with a Plato's Key. Much quicker to start; the picture is close to, not the same as, the full reader's. Downloads 4.6 GB the first time.",
               "<b>✂️ Smart cut-out</b> (Macs with 16 GB or more; Tools → Cut out → ✂️ Smart): type what to cut out (“the glass vase with the flowers”) and FLUX.2 Klein 9B with AlphaAnything cuts it out, keeping see-through parts like glass, hair, smoke and lace. Works in Split into layers too. Downloads FLUX.2 Klein 9B (non-commercial licence) the first time.",
               "<b>⏱ How long, before you start</b>: under the model in Create, the time a picture like it took on your Mac last time (and a note when memory ran out, so you can pick a smaller size first).",
               "<b>🧠 Room for Tools</b>: on Macs under 24 GB, a Tools job (remove, cut out, face swap, upscale…) that starts while memory is short first stops the engines it doesn't use, instead of crawling through swap. The ⏱ Time row says when it did.",
