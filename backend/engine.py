@@ -3244,7 +3244,7 @@ class Engine:
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
                            cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None, control=None,
-                           ip=None):
+                           ip=None, mask=None, outpaint=None):
         """SDXL / Pony / Illustrious and SD 1.5 on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
@@ -3308,6 +3308,10 @@ class Engine:
                        "end": float(control.get("end") if control.get("end") is not None else 1.0),
                        **({"bits": 8} if spec["family"] == "sdxl" and 0 < ram < 16 else {})}
             tried = tried + (control["file"],)
+        mask_path = None
+        if mask is not None and init_path:  # 🖌 inpaint / ↔ expand: the painted (or new) part is drawn, the rest kept
+            mask_path = tmp / f"sdxl_mask_{os.getpid()}.png"
+            mask.convert("L").save(mask_path)
         ip_req = None
         if ip:  # 🖼 the picture's CLIP embeddings are made here (once), its tokens and attention there
             if tried + (ip["file"],) in self._sdxl_mlx_failed:
@@ -3347,6 +3351,8 @@ class Engine:
                     req.update(init_image=str(init_path), strength=strength)
                 if ip_req:
                     req["ip"] = ip_req
+                if mask_path:
+                    req["mask"] = str(mask_path)
                 if ctl_req:
                     req["control"] = ctl_req
                 elif 0 < ram < 16:
@@ -3362,6 +3368,16 @@ class Engine:
                     raise
                 image = Image.open(out).convert("RGB")
                 image.load()
+                if mask is not None and not outpaint:
+                    # as with PyTorch: everything outside the mask kept exactly, the painted part's light matched
+                    base = init_image if init_image.size == image.size else init_image.resize(image.size, Image.LANCZOS)
+                    m = mask if mask.size == image.size else mask.resize(image.size, Image.LANCZOS)
+                    try:
+                        import color_match
+                        image = color_match.match_to_original(image, base, m)
+                    except Exception as e:  # noqa: BLE001
+                        print("[engine] colour match skipped:", e, flush=True)
+                    image = Image.composite(image, base, m.convert("L"))
                 hires_info = None
                 if hires and not init_path:  # 🔍 Hi-res fix: the picture made bigger, then redrawn at that size
                     plan = _hires_plan(image.width, image.height, hires, steps, spec["family"])
@@ -3405,6 +3421,9 @@ class Engine:
                     settings["prompt_template"] = prompt_t
                 if init_path:
                     settings.update(init_image=str(args["init_image"]), strength=strength)
+                if mask is not None:
+                    settings["inpaint"] = ({"outpaint": {k: outpaint.get(k, 0) for k in ("left", "right", "top", "bottom")}}
+                                           if outpaint else {"only_masked": False, "mask_blur": args.get("mask_blur", 4)})
                 if float(args.get("cfg_rescale") or 0) > 0:
                     settings["cfg_rescale"] = float(args["cfg_rescale"])
                 if args.get("freeu"):
@@ -3422,7 +3441,9 @@ class Engine:
                     settings["grid_cell"] = args["grid_cell"]
                 path = self._save(image, settings)
                 settings.update(look_info(args))
-                record = self.library.add_image(path, settings, kind="img2img" if (init_path or control) else "generated")
+                kind = ("outpaint" if outpaint else "inpaint") if mask is not None else \
+                    ("img2img" if (init_path or control) else "generated")
+                record = self.library.add_image(path, settings, kind=kind)
                 record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
                 record = self._people_check(self._content_check(record, image), image)
                 results.append(record)
@@ -3439,7 +3460,7 @@ class Engine:
             self.emit({"type": "status", "msg": "The fast engine couldn't make this one; using the standard engine…"})
             return None
         finally:
-            for f in (init_path, map_path):
+            for f in (init_path, map_path, mask_path):
                 if f:
                     try:
                         f.unlink()
@@ -3684,7 +3705,8 @@ class Engine:
             why = sdxl_mlx.why_not(args, {
                 "a ControlNet the fast engine can't read yet": control and not cn_file,
                 "an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast, "Keep the face": fid or iid,
-                "inpaint/expand": mask is not None, "the face detailer": det, "Small change": var_on,
+                "painting only the painted area (Only the painted part)": mask is not None and args.get("only_masked") and not outpaint,
+                "an inpainting model": mask is not None and spec.get("inpaint"), "the face detailer": det, "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
                 "Seamless": args.get("seamless"),
                 "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
@@ -3698,7 +3720,8 @@ class Engine:
                     ctl.update({k: control.get(k) for k in ("scale", "start", "end", "already_map", "depth_model")})
                 res = self._generate_sdxl_mlx(args, model_id, spec, prompts, negatives, originals, prompt_t, width, height,
                                               steps, cfg, seeds, init_image, strength, clip_skip, keep, embs, hires,
-                                              control=ctl, ip=dict(ip_fast, picture=ip_image) if ip_fast else None)
+                                              control=ctl, ip=dict(ip_fast, picture=ip_image) if ip_fast else None,
+                                              mask=mask, outpaint=outpaint)
                 if res is not None:
                     return res
             else:

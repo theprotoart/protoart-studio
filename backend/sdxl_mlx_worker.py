@@ -471,6 +471,12 @@ class Engine:
         shape = (1, h // 8, w // 8, 4)
         start = 0
         n0 = mx.random.normal(shape, key=k_init)
+        mlat, x0 = None, None
+        if a.get("mask") and a.get("init_image"):  # 🖌 inpaint / ↔ expand with an ordinary model, as diffusers'
+            # inpaint pipelines do for a 4-channel UNet: the mask at the picture's size, made 0 / 1, then every 8th pixel
+            mk = Image.open(a["mask"]).convert("L").resize((w, h), Image.LANCZOS)
+            mb = (np.asarray(mk, dtype=np.float32) / 255.0 >= 0.5).astype(np.float32)[::8, ::8]
+            mlat = mx.array(mb)[None, :, :, None]
         if a.get("init_image"):
             img = Image.open(a["init_image"]).convert("RGB").resize((w, h), Image.LANCZOS)
             arr = mx.array(np.asarray(img, dtype=np.float32) / 127.5 - 1.0)[None]
@@ -478,7 +484,9 @@ class Engine:
             strength = max(0.01, min(1.0, float(a.get("strength", 0.6))))
             start = steps - min(steps, int(steps * strength))
             start = min(start, steps - 1)
-            if lcm:  # (the DDPM way: √ᾱ·picture + √(1-ᾱ)·noise)
+            if mlat is not None and strength >= 1.0:  # (all new: diffusers starts from pure noise then)
+                x = n0 if lcm else n0 * sigmas[0]
+            elif lcm:  # (the DDPM way: √ᾱ·picture + √(1-ᾱ)·noise)
                 at = float(ac[ts[start]])
                 x = x0 * math.sqrt(at) + n0 * math.sqrt(1 - at)
             else:
@@ -538,6 +546,16 @@ class Engine:
                 st["last"] = now
             if i == 0:
                 print(f"[sdxl-mlx] first step {now - st['t0']:.1f}s", file=sys.stderr, flush=True)
+            if mlat is not None:  # the unpainted part goes back to the picture, noised to the next step's level
+                if i + 1 >= total:
+                    keep = x0
+                elif lcm:
+                    ap = float(ac[tsl[i + 1]])
+                    keep = x0 * math.sqrt(ap) + n0 * math.sqrt(1 - ap)
+                else:
+                    keep = x0 + n0 * sig[i + 1]
+                return (1 - mlat) * keep + mlat * xt
+            return None
 
         if lcm:
             x = sampling.lcm_sample(eps_at, x, tsl, noise, callback=on_step, ac=ac)

@@ -275,3 +275,17 @@ def test_fast_ip_checked(tmp_path):
         paths.HOME = old
         if env is not None:
             os.environ["PROTOART_FAST_IP"] = env
+
+
+def test_inpaint_on_the_fast_engine_wiring():
+    """🖌 Inpaint / ↔ Expand with an ordinary SD 1.5 / SDXL model on MLX: diffusers' 4-channel inpaint blending."""
+    root = Path(__file__).resolve().parents[1]
+    w = (root / "sdxl_mlx_worker.py").read_text()
+    assert ">= 0.5).astype(np.float32)[::8, ::8]" in w  # (binarised, nearest down to the latent size)
+    assert "return (1 - mlat) * keep + mlat * xt" in w and "keep = x0" in w
+    s = (root / "mlx_sd" / "sampling.py").read_text()
+    assert s.count("r = callback(i, x, den)") == 2
+    eng = (root / "engine.py").read_text()
+    assert '"an inpainting model": mask is not None and spec.get("inpaint")' in eng
+    assert 'req["mask"] = str(mask_path)' in eng
+    assert "kind = (\"outpaint\" if outpaint else \"inpaint\") if mask is not None else" in eng

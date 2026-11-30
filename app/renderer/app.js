@@ -1921,6 +1921,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.35", items: [
+              "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
               "<b>🖼 Instant look on the fast engine</b> (SD 1.5, SDXL, Pony): once <i>Check fast image prompt.command</i> (in the ProtoartStudio folder) has matched it with the standard engine on your Mac, pictures with an Instant look run on the fast engine too.",
               "<b>⚡ Fast mode is on by default</b> for SD 1.5, SDXL, Pony and Illustrious models (6 steps). Switch it off and it stays off for every model until you switch it back on.",
               "<b>🔥 or 🐌 in the queue</b>: 🔥 means the picture is being made on the fast engine (Apple GPU), 🐌 on the standard engine (slower). The line above Generate says the same before you start.",

@@ -42,7 +42,8 @@ def schedule(steps, karras=False, sig=None, offset=1):
 
 
 def sample(method, model, x, sigmas, noise=None, callback=None):
-    """Run the steps. noise(shape_like_x) gives fresh noise (ancestral / SDE samplers). callback(i, x, denoised)."""
+    """Run the steps. noise(shape_like_x) gives fresh noise (ancestral / SDE samplers). callback(i, x, denoised) -> None,
+    or the x to carry on with."""
     old = None
     h_last = None
     for i in range(len(sigmas) - 1):
@@ -85,8 +86,10 @@ def sample(method, model, x, sigmas, noise=None, callback=None):
         else:
             raise ValueError(method)
         old = den
-        if callback:
-            callback(i, x, den)
+        if callback:  # (it may hand back a changed x: inpainting puts the unpainted part back each step)
+            r = callback(i, x, den)
+            if r is not None:
+                x = r
     return x
 
 
@@ -123,6 +126,8 @@ def lcm_sample(model_eps, x, timesteps, noise, callback=None, ac=None):
             x = den * math.sqrt(ap) + noise(den) * math.sqrt(1 - ap)
         else:
             x = den
-        if callback:
-            callback(i, x, den)
+        if callback:  # (it may hand back a changed x: inpainting puts the unpainted part back each step)
+            r = callback(i, x, den)
+            if r is not None:
+                x = r
     return x
