@@ -216,7 +216,8 @@ def install_target(f):
 
 # ------------------------------------------------------------------ a GitHub repository
 # programs of their own that do something the app already has built in: where to find it instead
-BUILT_IN = [(("roop", "facefusion", "face-swap", "faceswap", "face_swap", "deep-live-cam", "rope", "inswapper"),
+BUILT_IN = [(("roop", "facefusion", "face-swap", "faceswap", "face_swap", "deep-live-cam", "rope", "inswapper", "reactor",
+              "swapper"),
              "For face swapping, use the app's own 🔁 Face swap (Image to image → 🔁 Face swap)."),
             (("real-esrgan", "realesrgan", "upscal", "gfpgan", "codeformer"),
              "For upscaling and fixing faces, use Tools → Enhance & upscale and Restore faces."),

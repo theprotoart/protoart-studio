@@ -136,3 +136,4 @@ def test_program_of_its_own():
     assert "Face swap" not in L.standalone_note("o", "europe-maps", ["run.py"])
     assert "Remove" not in L.standalone_note("o", "llama-chat", ["requirements.txt"])
     assert "Face swap" in L.standalone_note("o", "FaceFusion", ["run.py"])
+    assert "Face swap" in L.standalone_note("Gourieff", "ReActor-UI", ["run.py", "requirements.txt"])
