@@ -34,7 +34,7 @@ def run_torch():
     s = torch.from_numpy(src)[:, :, None]
     settings = ref.UpscaleSettings(hff=HFF)
     res = ref.sampling.upscale_window(model, s, torch.from_numpy(noise), settings, lambda: None)
-    np.savez(OUT / "ref.npz", src=src, noise=noise, out=res[:, :, 0].numpy(), file=path)
+    np.savez(OUT / "ref.npz", src=src, noise=noise, out=res[:, :, 0].numpy(), weights_path=path)
     print("✓ reference made (PyTorch, float32)")
 
 
@@ -45,7 +45,7 @@ def run_mlx():
     d = np.load(OUT / "ref.npz")
     worst = 0.0
     for dtype in (mx.float32, mx.float16):
-        st = steppe_mlx.Steppe(str(d["file"]), dtype=dtype)
+        st = steppe_mlx.Steppe(str(d["weights_path"]), dtype=dtype)
         src = mx.array(d["src"]).transpose(0, 2, 3, 1)
         noise = mx.array(d["noise"][:, :, 0]).transpose(0, 2, 3, 1)
         cond = st.condition(1.0, HFF, 1.0)
