@@ -1924,6 +1924,7 @@ const protoartApp = createApp({
             { h: "Since 1.6.35", items: [
               "<b>Quicker loading from an external drive</b>: an SDXL, Pony or SD 1.5 file kept on an external drive is read from it once, then the fast engine keeps a copy of what it needs on your Mac (only when there's 10 GB to spare), so the next loads don't wait for the drive.",
               "<b>🖌 Inpaint and ↔ Expand on the fast engine</b> with SD 1.5, SDXL and Pony models (several times faster). Inpainting models and <i>Only the painted part</i> still use the standard engine.",
+              "<b>👤 Face detailer on the fast engine</b> with SD 1.5, SDXL and Pony models: faces are redrawn several times faster, and it no longer sends the picture to the standard engine (🐌).",
               "<b>🔁 Face swap, cleaner</b> (Image to image → 🔁 Face swap): <b>Keep what's in front of the face</b> (hair, hands, glasses stay in front; on by default), <b>Only the face itself</b> (the hairline, ears and neck stay as they are), a <b>Likeness</b> slider (softer or stronger), and <b>Keep their expression</b> (the person's own smile or open mouth comes back on the new face). Each downloads a small model the first time.",
               "<b>👤 Keep the face on the fast engine</b> (Style transfer → Made with → 👤 Keep the face, with SD 1.5 on Macs under 16 GB): switched on together with the Instant look, by the same check.",
               "<b>🖼 Instant look on the fast engine</b> (SD 1.5, SDXL, Pony): once <i>Check fast image prompt.command</i> (in the ProtoartStudio folder) has matched it with the standard engine on your Mac, pictures with an Instant look run on the fast engine too.",
@@ -2653,7 +2654,7 @@ const protoartApp = createApp({
               "<b>Which one will it use?</b> Above Generate, Create shows ⚡ <i>Runs on the fast engine</i>, or 🐢 <i>Standard engine because of …</i> with <b>⚡ turn them off</b>.",
               "<b>It works with</b>: your LoRAs (the usual kind from Civitai), SDXL embeddings (.safetensors), ✨ FreeU, 🔍 Hi-res fix, long prompts and (word:1.2) weights, CLIP skip, the VAE you pick, CFG rescale, the live preview, and the samplers Euler, Euler Karras, Euler a, DPM++ 2M, DPM++ 2M Karras and DPM++ 2M SDE Karras.",
               "<b>ControlNet</b> (🦴 Pose &amp; ControlNet in Create, ControlNet in Image to image) runs on it too: Union ProMax, your own ControlNet files and the standard SD 1.5 ones once downloaded. Older-style files and DiffusionBee's ControlNets use the standard engine.",
-              "<b>Not yet</b> (these use the standard engine, as before): image prompts and 👤 Keep the face, Inpaint and Expand, the face detailer, regions, Seamless, older .pt embeddings, [a:b] prompt editing, LoHa / LoKr LoRAs, other samplers, and v-prediction models.",
+              "<b>Not yet</b> (these use the standard engine, as before): InstantID, regions, 🎲 Small change, Seamless, older .pt embeddings, [a:b] prompt editing, LoHa / LoKr LoRAs, other samplers, and v-prediction models.",
               "<b>If something goes wrong</b> it isn't lost: that picture is made with the standard engine instead, and the Backend log says why. The same seed gives a different picture than the standard engine (each makes its starting noise its own way)." ] },
           ] },
         { id: "i2i", go: "i2i", icon: "🖼", title: "Image to image", summary: "Change a picture, or follow its structure with ControlNet",
@@ -4344,7 +4345,6 @@ const protoartApp = createApp({
       if (!f.fast && f.sampler && !FAST_SDXL_SAMPLERS.includes(f.sampler))
         add("the " + ((this.samplers.find((x) => x.id === f.sampler) || {}).label || f.sampler) + " sampler",
             () => { this.form.sampler = "dpmpp_2m_karras"; this.onSamplerChange(); });
-      if (f.face_detailer && f.face_detailer.on) add("the face detailer", () => { this.form.face_detailer.on = false; });
       if (f.ip_adapter && f.ip_adapter.image && !this.sys.fast_ip)  // (on the fast engine once checked on this Mac)
         add("the 🖼 Instant look", () => { this.form.ip_adapter.image = ""; });
       if (f.cc && f.cc.image && f.cc.type && !(this.ccTypes.find((x) => x.id === f.cc.type) || {}).fast)  // (most run on the fast engine now)

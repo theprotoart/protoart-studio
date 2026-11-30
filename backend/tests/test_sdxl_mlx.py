@@ -326,3 +326,16 @@ def test_faceid_lora():
     assert 'self.set_loras(a.get("loras"), extra=self._ip_loras())' in w
     i, j = w.index('self.set_loras(a.get("loras"), extra=self._ip_loras())'), w.index("self.unet.prepare(ctx)")
     assert i < j  # (the LoRA is in place before the prompt's keys and values are worked out)
+
+
+def test_face_detailer_on_the_fast_engine_wiring():
+    """👤 Face detailer on MLX: each face's crop redrawn as a masked redraw (the same crops, masks, strength and steps)."""
+    root = Path(__file__).resolve().parents[1]
+    eng = (root / "engine.py").read_text()
+    assert "def _face_detail_mlx(" in eng and '"the face detailer": det' not in eng
+    i = eng.index("def _face_detail_mlx(")
+    body = eng[i:eng.index("def _face_detail(", i)]
+    for s in ("detailer.face_crop(", "mask=str(mask_p)", "steps=int(math.ceil(dsteps / strength))",
+              "seed=img_seed + k + 1", "detailer.paste_back(image, new, region, m)"):
+        assert s in body, s
+    assert '"the face detailer"' not in (root.parent / "app" / "renderer" / "app.js").read_text().split("fastEngineBlockers()")[1][:2000]

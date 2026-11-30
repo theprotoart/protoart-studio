@@ -3244,7 +3244,7 @@ class Engine:
 
     def _generate_sdxl_mlx(self, args, model_id, spec, prompts, negatives, originals, prompt_t, width, height, steps,
                            cfg, seeds, init_image, strength, clip_skip, keep=None, embs=(), hires=None, control=None,
-                           ip=None, mask=None, outpaint=None, face=None):
+                           ip=None, mask=None, outpaint=None, face=None, det=None):
         """SDXL / Pony / Illustrious and SD 1.5 on the Apple GPU (sdxl_mlx.py). Returns the saved pictures, or None to make them
         with PyTorch instead (files it can't read, a LoRA kind it doesn't know, or any error)."""
         import mlx_engine
@@ -3403,6 +3403,10 @@ class Engine:
                                               on_event=on_event, skip_event=self.skip_event)
                         image = Image.open(out).convert("RGB")
                         image.load()
+                det_info = None
+                if det:  # 👤 Face detailer: each face redrawn bigger, as a masked redraw on the fast engine too
+                    image, det_info = self._face_detail_mlx(image, det, req, prompts[i], steps, cfg, seeds[i], out,
+                                                            on_event, spec["family"])
                 try:
                     out.unlink()
                 except OSError:
@@ -3448,6 +3452,8 @@ class Engine:
                                               "kind": ip.get("kind", "style"), "take": ip.get("take") or "all"}
                 if face:
                     settings["face_id"] = {"image": str(face["image"]), "scale": face["scale"]}
+                if det_info:
+                    settings["face_detailer"] = det_info
                 if face_info:
                     settings["face_restore"] = face_info
                 if args.get("grid_cell"):
@@ -3721,7 +3727,7 @@ class Engine:
                 "an image prompt (not on this Mac yet, or not checked)": ip and not ip_fast,
                 "Keep the face (InstantID, or FaceID not on this Mac yet / not checked)": iid or (fid and not face_fast),
                 "painting only the painted area (Only the painted part)": mask is not None and args.get("only_masked") and not outpaint,
-                "an inpainting model": mask is not None and spec.get("inpaint"), "the face detailer": det, "Small change": var_on,
+                "an inpainting model": mask is not None and spec.get("inpaint"), "Small change": var_on,
                 "regions": rg0 and rg0.get("on", True) and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2,
                 "Seamless": args.get("seamless"),
                 "prompt editing": any(prompt_edit.has_edits(p) for p in prompts), "layout boxes": layout,
@@ -3737,7 +3743,8 @@ class Engine:
                                               steps, cfg, seeds, init_image, strength, clip_skip, keep, embs, hires,
                                               control=ctl, ip=dict(ip_fast, picture=ip_image) if ip_fast else None,
                                               mask=mask, outpaint=outpaint,
-                                              face=dict(face_pack, file=face_fast, image=fid["image"]) if face_fast else None)
+                                              face=dict(face_pack, file=face_fast, image=fid["image"]) if face_fast else None,
+                                              det=det)
                 if res is not None:
                     return res
             else:
@@ -4473,6 +4480,58 @@ class Engine:
         return out, {"scale": round(scale, 2), "strength": strength, "steps": hsteps, "size": [w, h]}
 
     # ------------------------------------------------------------ face detailer
+    def _face_detail_mlx(self, image, opts, req, prompt, steps, cfg, img_seed, out, on_event, family):
+        """👤 The face detailer on the fast engine: the same faces, crops, masks, strength and steps as with PyTorch
+        (_face_detail), each face redrawn as a masked redraw of its crop by the worker, then pasted back."""
+        import detailer
+        from PIL import Image
+        if self.face_finder is None:
+            self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+            self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+        conf = max(0.2, min(0.99, float(opts.get("confidence") or 0.6)))
+        min_pct = max(0.0, min(50.0, float(opts.get("min_face_pct") or 0)))
+        boxes = [b for b in self.face_finder.find(image, min_score=conf)
+                 if max(b[2] - b[0], b[3] - b[1]) >= min(image.size) * min_pct / 100]
+        boxes = boxes[: max(1, int(opts.get("max_faces", 4)))]
+        if not boxes:
+            return image, {"faces": 0}
+        face_prompt = (opts.get("prompt") or "").strip()
+        per_face = "||" in face_prompt
+        if per_face:
+            boxes.sort(key=lambda b: (b[0] + b[2]) / 2)
+        prompts = [p or prompt for p in detailer.face_prompts(face_prompt, len(boxes))] if face_prompt else [prompt] * len(boxes)
+        work = 1024 if family == "sdxl" else 512
+        strength = max(0.1, min(0.8, float(opts.get("strength", 0.4))))
+        dsteps = max(6, int(opts.get("steps") or max(10, int(steps * 0.6))))
+        crop_p, mask_p = out.with_name(out.stem + "_face.png"), out.with_name(out.stem + "_facemask.png")
+        try:
+            for k, box in enumerate(boxes):
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                self.emit({"type": "status", "msg": f"Face detailer: face {k + 1} of {len(boxes)} (fast engine)…"})
+                crop, region, m = detailer.face_crop(image, box, padding=float(opts.get("padding", 1.8)), work=work,
+                                                     grow=float(opts.get("mask_grow", 0.18)),
+                                                     blur=float(opts.get("mask_blur", 1.0)), hair=bool(opts.get("hair")))
+                crop.save(crop_p)
+                m.save(mask_p)
+                r = {k2: v for k2, v in req.items() if k2 not in ("control", "drop_controlnet")}
+                r.update(prompt=prompts[k], width=work, height=work, init_image=str(crop_p), strength=strength,
+                         mask=str(mask_p), steps=int(math.ceil(dsteps / strength)), seed=img_seed + k + 1,
+                         out=str(crop_p), preview=False)
+                self.sdxl_mlx.request(r, on_event=on_event, skip_event=self.skip_event)
+                new = Image.open(crop_p).convert("RGB")
+                new.load()
+                image = detailer.paste_back(image, new, region, m)
+        finally:
+            for f in (crop_p, mask_p):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+        return image, {"faces": len(boxes), "strength": strength, "steps": dsteps, "engine": "mlx",
+                       **({"prompt": face_prompt} if face_prompt else {}), **({"per_face": True} if per_face else {}),
+                       **({"hair": True} if opts.get("hair") else {})}
+
     def _face_detail(self, image, opts, prompt, negative, text_args, ip_image, img_seed, scheduler, steps, cfg, on_step):
         import detailer
         if self.face_finder is None:
