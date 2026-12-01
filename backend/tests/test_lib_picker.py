@@ -39,3 +39,22 @@ def test_every_box_has_the_button_and_the_window_exists():
     assert '@click.stop="tfFromLibrary(sl)"' in HTML and '@click.stop="personFromLibrary()"' in HTML
     assert 'v-if="libPicker.open"' in HTML and "libPickerChoose(r)" in HTML
     assert 'call("library_query"' in APP[APP.index("    async libPickerQuery("):]
+
+
+def test_tiles_have_their_own_height():
+    """The picker's tiles overlapped (a square tile in a grid squeezed into the window: its rows shrank under it)."""
+    import re
+    css = (ROOT / "app" / "renderer" / "style.css").read_text()
+    grid = re.search(r"\n\.lib-picker-grid \{([^}]*)\}", css).group(1)
+    assert "grid-auto-rows: 132px" in grid and "align-content: start" in grid and "flex: 1 1 auto" in grid
+    fig = re.search(r"\n\.lib-picker-grid figure \{([^}]*)\}", css).group(1)
+    assert "aspect-ratio" not in fig and "height: 132px" in fig
+    smoke = (ROOT / "packaging" / "ui_smoke" / "smoke.js").read_text()
+    assert "tiles overlap" in smoke
+
+
+def test_deselect_the_picked_look():
+    """▶ Run every look: a ✕ Deselect button un-picks the look (clicking the tile again did, but nothing said so)."""
+    i = HTML.index("lookBatch.which = 'star'")
+    row = HTML[i:HTML.index("</div>", i)]
+    assert 'v-if="form.edit_recipe && editRecipe()"' in row and '@click="pickEditRecipe(form.edit_recipe)"' in row and "Deselect" in row

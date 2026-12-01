@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.6.37
 
+- ▶ Run every look on one photo: a ✕ Deselect button (shown while a look is picked) un-picks it, as clicking its tile again does.
+- Fix: the 📚 Library picker's tiles overlapped in a big Library (square tiles in a grid squeezed into the window: its rows shrank under them). Fixed 132 px rows; the UI smoke check now opens it with 60 pictures and fails if any tiles overlap.
 - The picked 🎭 Transform look shows a faint yellow zigzag over its thumbnail (`.tf-tile.on::after`): the border alone was hard to see.
 - The picture boxes (👗 Change outfit's boxes, More pictures) show the whole picture (`object-fit: contain`) instead of cropping a full-length character to its middle.
 

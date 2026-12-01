@@ -1457,7 +1457,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.36";
+const APP_VERSION = "1.6.37";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -1935,7 +1935,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "Since 1.6.36", items: [
+            { h: "1.6.37: easier to see which look you picked", items: [
+              "<b>✕ Deselect</b> next to All looks / ★ Starred (▶ Run every look) un-picks the look you picked (clicking its tile again does too).",
+              "Fix: the <b>📚 Library picker</b>'s pictures no longer pile on top of each other in a big Library.",
               "The <b>look you picked</b> in 🎭 Transform a person shows a faint yellow zigzag, so it's easy to spot.",
               "The <b>picture boxes</b> (👗 Change outfit, More pictures) show the whole picture instead of cutting off a full-length character.",
             ] },

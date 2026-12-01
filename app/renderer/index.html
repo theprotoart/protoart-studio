@@ -3748,6 +3748,7 @@
               <div class="seg mod-seg">
                 <button :class="{on: lookBatch.which === 'all'}" @click="lookBatch.which = 'all'" :title="batchLooks('all').map((r) => r.label).join(', ')">All looks ({{ batchLooks('all').length }})</button>
                 <button :class="{on: lookBatch.which === 'star'}" @click="lookBatch.which = 'star'" :title="batchLooks('star').map((r) => r.label).join(', ') || 'Click the ☆ in a tile\'s corner to star a look'">★ Starred ({{ batchLooks('star').length }})</button>
+                <button v-if="form.edit_recipe && editRecipe()" @click="pickEditRecipe(form.edit_recipe)" :title="'Un-pick ' + editRecipe().label + ' (clicking its tile again does the same)'">✕ Deselect</button>
               </div>
               <button class="primary" :disabled="!form.init_image || !batchLooks().length" @click="tileMakeAll" :title="'One after the other, with the edit model you picked: ' + batchLooks().map((r) => r.label).join(', ')">▶ Run {{ batchLooks().length }} looks<span v-if="form.init_image"> · about {{ batchLooks().length * 4 }} min</span></button>
               <span v-if="!form.init_image" class="hint">drop a photo in 1 · Picture first</span>
