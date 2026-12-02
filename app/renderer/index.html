@@ -3783,6 +3783,13 @@
             <div v-else-if="shp.how === 'ready'" class="shape-ready">
               <button v-for="sh in shapeList()" :key="sh.id" :class="{on: shp.ready === sh.id}" :title="sh.tip" @click="shp.ready = sh.id; shpSave()">{{ sh.label }}</button>
             </div>
+            <div v-if="shp.how === 'ready'" class="row small shape-turn">
+              <button class="ghost small" @click="shpTurn(90)" title="Turn the shape a quarter turn clockwise">↻ Rotate</button>
+              <button class="ghost small" :class="{on: shp.flipH}" @click="shpFlip('h')" title="Flip it left to right (a mirror image)">⇋ Flip</button>
+              <button class="ghost small" :class="{on: shp.flipV}" @click="shpFlip('v')" title="Flip it upside down">⇵ Flip</button>
+              <span v-if="shp.rot || shp.flipH || shp.flipV" class="hint">{{ shp.rot ? shp.rot + '°' : '' }}{{ shp.flipH ? ' ⇋' : '' }}{{ shp.flipV ? ' ⇵' : '' }}</span>
+              <button v-if="shp.rot || shp.flipH || shp.flipV" class="link" @click="shp.rot = 0; shp.flipH = false; shp.flipV = false; shpSave()">reset</button>
+            </div>
             <div v-if="shp.how === 'own'" class="pair-slot shape-own" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"
                  @drop.prevent="pairDrop($event, 1)" @click="$refs.startPick.click()" title="A black shape on white: a silhouette, a logo, a cut-out">
               <img v-if="form.init_image" :src="fileUrl(form.init_image)" alt="" :style="shp.invert ? {filter: 'invert(1)'} : null">

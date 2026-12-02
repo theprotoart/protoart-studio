@@ -429,6 +429,40 @@ const SHAPES = [
   { id: "drop", label: "💧", tip: "A drop", path: "M50 2 C50 2 86 44 86 64 C86 84 70 98 50 98 C30 98 14 84 14 64 C14 44 50 2 50 2 Z" },
   { id: "flower", label: "✿", tip: "A four-petal flower", path: "M27 27 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z M50 50 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z M27 73 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z M4 50 a23 23 0 1 0 46 0 a23 23 0 1 0 -46 0 Z" },
 ];
+// …and full-frame illusion patterns, drawn (g: the canvas, filled with the background; fg / bg: shape / background colour)
+const _checker = (n) => (g, W, H, fg) => { g.fillStyle = fg; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if ((x + y) % 2 === 0) g.fillRect(Math.floor(x * W / n), Math.floor(y * H / n), Math.ceil(W / n), Math.ceil(H / n)); };
+const _spiral = (turns, frac) => (g, W, H, fg) => {  // an Archimedean spiral: a band `frac` of the gap wide
+  const R = Math.hypot(W, H) / 2, gap = R / turns, cx = W / 2, cy = H / 2;
+  g.strokeStyle = fg; g.lineWidth = gap * frac; g.lineCap = "round"; g.beginPath();
+  for (let t = 0; t <= turns * 2 * Math.PI; t += 0.02) { const r = gap * t / (2 * Math.PI); g.lineTo(cx + r * Math.cos(t), cy + r * Math.sin(t)); }
+  g.stroke();
+};
+SHAPES.push(
+  { id: "spiral", label: "🌀", tip: "A spiral of thin rings (hypnotic)", draw: _spiral(9, 0.5) },
+  { id: "spiral_bold", label: "@", tip: "A bold spiral", draw: _spiral(3.5, 0.5) },
+  { id: "rings", label: "◎", tip: "Rings around the middle", draw: (g, W, H, fg, bg) => {
+      const R = Math.hypot(W, H) / 2, n = 8;
+      for (let i = n; i > 0; i--) { g.fillStyle = i % 2 ? fg : bg; g.beginPath(); g.arc(W / 2, H / 2, R * i / n, 0, 2 * Math.PI); g.fill(); } } },
+  { id: "checker2", label: "▚", tip: "Four squares (2 × 2)", draw: _checker(2) },
+  { id: "checker4", label: "▦", tip: "A 4 × 4 checkerboard", draw: _checker(4) },
+  { id: "checker5", label: "▩", tip: "A 5 × 5 checkerboard", draw: _checker(5) },
+  { id: "checker8", label: "♟", tip: "An 8 × 8 checkerboard", draw: _checker(8) },
+  { id: "qr", label: "▣", tip: "QR-code-style squares (a pattern, not a code that scans)", draw: (g, W, H, fg, bg) => {
+      const n = 25, c = W / n;
+      let seed = 7;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      g.fillStyle = fg;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (rnd() < 0.5) g.fillRect(Math.floor(x * c), Math.floor(y * c), Math.ceil(c), Math.ceil(c));
+      for (const [fx, fy] of [[0, 0], [n - 7, 0], [0, n - 7]]) {  // the three corner squares
+        g.fillStyle = bg; g.fillRect((fx - (fx ? 1 : 0)) * c, (fy - (fy ? 1 : 0)) * c, 8 * c, 8 * c);
+        g.fillStyle = fg; g.fillRect(fx * c, fy * c, 7 * c, 7 * c);
+        g.fillStyle = bg; g.fillRect((fx + 1) * c, (fy + 1) * c, 5 * c, 5 * c);
+        g.fillStyle = fg; g.fillRect((fx + 2) * c, (fy + 2) * c, 3 * c, 3 * c);
+      } } },
+  { id: "corners", label: "◰", tip: "Nested corners", draw: (g, W, H, fg, bg) => {
+      const n = 7;
+      for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? bg : fg; g.fillRect(i * W / (2 * n), i * H / (2 * n), W, H); } } },
+);
 const CHOICE_THUMBS = new Set(["tf_sweet_peppermint", "tf_sweet_gummy", "tf_sweet_jelly", "tf_sweet_chocolate", "tf_sweet_cupcake", "tf_sweet_cake"]);  // 🍬 each Made of button's own example picture
 const TF_THUMBS = new Set(["tf_sweet", "tf_fx_winter", "tf_fx_statue", "tf_fx_dispersion", "tf_fx_double", "tf_fx_glitch", "tf_fx_ink", "tf_fx_lowpoly", "tf_fx_hologram", "tf_fx_stained", "tf_fx_embroidered", "tf_fx_papercut", "tf_fx_rain", "tf_fx_dramatic", "tf_fx_concept", "tf_fx_water", "tf_fx_apocalypse", "tf_fx_smoke", "tf_fx_pencil", "tf_fx_watercolour", "tf_fx_cartoon", "tf_fx_torn", "tf_fx_sparkler", "tf_fx_glass", "tf_action_figure", "tf_ultra_detail", "tf_pop_art", "tf_editorial", "tf_graffiti", "tf_surreal", "tf_claymation", "tf_crime_game", "tf_pixel_sprite", "tf_fighter_select", "tf_movie_hero", "tf_oil_portrait", "tf_trading_card", "tf_retro_console",
   "tf_crochet", "tf_vinyl_toy", "tf_figurine_desk", "tf_caricature", "tf_anime", "tf_sticker_pack", "tf_half_anime", "tf_90s_film", "tf_anime_still", "tf_comic_cover", "tf_bobblehead", "tf_brick_fig", "tf_miniature", "tf_turnaround"]);
@@ -1937,6 +1971,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.37", items: [
+              "<b>🔤 Fill a shape → ⭐ Shape</b>: illusion patterns (two spirals, rings, 2 × 2 / 4 × 4 / 5 × 5 / 8 × 8 checkerboards, QR-style squares, nested corners), and <b>↻ Rotate</b>, <b>⇋ Flip</b> and <b>⇵ Flip</b> for any shape.",
               "<b>More ✨ Enhance writers</b> (Settings → ✨ Enhance writes with): <b>Qwen3.5 9B Defiant Fable</b> on 16 GB+ Macs and <b>Qwen3.6 27B Fable Fusion</b> on 32 GB+ Macs (both by DavidAU, uncensored), plus <b>🦙 any model you run in Ollama</b> (e.g. eriktonon/qwen3.8-uncensored). They follow the same rules as the built-in writer for each model.",
               "<b>✨ Enhance for MiniMax-H3 Image</b> writes plain sentences and keeps the words the picture must show exactly as you wrote them.",
               "<b>🧩 MOSS-Image checkpoints from Civitai</b> (like Juggernaut Moss): they download and work now. The first picture converts the file once to the app's MOSS-Image format.",
@@ -2806,7 +2841,7 @@ const protoartApp = createApp({
               "<b>Light like → 🖼 A picture</b>: drop (or pick) a picture whose light you want, a sunset photo, a neon street, a film still, and the subject is lit the same way (IC-Light's reference model, another ~1.7 GB download the first time). Words are optional then. On Macs under 16 GB Relight runs at 512." ] },
             { h: "🔤 Fill a shape: a word or a shape made of anything", items: [
               "Image to image → ✨ Edit with words → <b>🔤 Fill a shape</b>. Four steps, then press <b>✨ Edit</b>:",
-              "<b>1 Pick a shape</b>: <b>🔤 Word</b>: type a word or two and tap a font (Protoart Bubble, Protoart Block, Titan One, Bowlby One SC, Luckiest Guy, Protoart Kaboom); <b>⭐ Shape</b>: a heart, star, circle, moon, lightning bolt, diamond, drop or flower; <b>🖼 Your own</b>: drop a black shape on a white background, or press <b>⬛ Use as a shape</b> on any picture or cut-out (its window, or Tools) to send its outline here. The preview shows the shape your picture will take.",
+              "<b>1 Pick a shape</b>: <b>🔤 Word</b>: type a word or two and tap a font (Protoart Bubble, Protoart Block, Titan One, Bowlby One SC, Luckiest Guy, Protoart Kaboom); <b>⭐ Shape</b>: a heart, star, circle, moon, lightning bolt, diamond, drop or flower, or a full-frame pattern (spirals, rings, checkerboards, QR-style squares, nested corners), turned with ↻ Rotate and mirrored with ⇋ / ⇵ Flip; <b>🖼 Your own</b>: drop a black shape on a white background, or press <b>⬛ Use as a shape</b> on any picture or cut-out (its window, or Tools) to send its outline here. The preview shows the shape your picture will take.",
               "<b>2 Fill it with</b> and <b>3 Put it on</b>: a few words each, e.g. “yellow flowers” on “a green meadow” (left empty, that's what you get), “red roses” on “a large pepperoni pizza”, “autumn leaves” on “a forest floor”, “glowing neon tubes” on “a brick wall at night”.",
               "<b>4 Speed</b>: <b>✂ More accurate</b> (the default) makes it in 2 steps: first what it's put on, over the whole picture, then the filling inside the shape only, so the outline is exact and nothing spills over (about twice as long; the first step also lands in your Library). <b>⚡ Quicker</b> does it in one step, with the outline followed more loosely.",
               "<b>⚙ More options</b>: <b>🔤 Use your own font</b> (any font installed on this Mac, or 📂 a .ttf / .otf file, kept until the app closes), <b>Stack the letters</b>, <b>◐ Invert</b> (the filling goes all around the shape instead: letters cut out of a field of flowers) and <b>a look to follow</b> (an optional style picture).",
@@ -8181,6 +8216,8 @@ const protoartApp = createApp({
       this.status = "🔁 Done: the preview in the card shows it repeated 3 × 3.";
     },
     shpSave() { saveJSON("protoart.fillshape", this.shp); this.$nextTick(() => this.shapePreview()); },
+    shpTurn(deg) { this.shp.rot = (((+this.shp.rot || 0) + deg) % 360 + 360) % 360; this.shpSave(); },
+    shpFlip(which) { if (which === "h") this.shp.flipH = !this.shp.flipH; else this.shp.flipV = !this.shp.flipV; this.shpSave(); },
     shapeSize() {  // the picture's size: square for a ready shape, wide for a long word, tall for stacked letters
       const s = this.shp;
       if (s.how === "ready") return [1024, 1024];
@@ -8203,9 +8240,15 @@ const protoartApp = createApp({
       g.fillStyle = fg;
       if (s.how === "ready") {
         const sh = SHAPES.find((x) => x.id === s.ready) || SHAPES[0];
-        const k = Math.min(W, H) * 0.86 / 100;
-        g.save(); g.translate(W / 2 - 50 * k, H / 2 - 50 * k); g.scale(k, k);
-        g.fill(new Path2D(sh.path), "nonzero"); g.restore();
+        g.save();  // ↻ turned and ⇋ / ⇵ flipped around the middle
+        g.translate(W / 2, H / 2); g.rotate(((+s.rot || 0) % 360) * Math.PI / 180); g.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1); g.translate(-W / 2, -H / 2);
+        if (sh.draw) sh.draw(g, W, H, fg, bg);  // a full-frame pattern
+        else {
+          const k = Math.min(W, H) * 0.86 / 100;
+          g.translate(W / 2 - 50 * k, H / 2 - 50 * k); g.scale(k, k);
+          g.fill(new Path2D(sh.path), "nonzero");
+        }
+        g.restore();
         return true;
       }
       const lines = this.shapeLines();
