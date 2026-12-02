@@ -1635,6 +1635,7 @@ const protoartApp = createApp({
       dlAsk: null,
       enhanceWriter: loadJSON("protoart.enhanceWriter", "auto"),  // ✨ Enhance writes with: auto / zeng_v6 / zeng_v4 / small
       zeng: null,
+      ollamaModels: [],  // 🦙 the models you run in Ollama on this Mac (✨ Enhance writes with)
       store: null,         // 📦 Settings → Model files the app keeps: {root, default, kinds, total_gb, free_gb, missing}
       storeJob: false,          // Z-Engineer V4 / V6: [{id, label, ready, note, full_gb, keep_gb}]         // ⬇ "this needs a download first" box: {list, gb, resolve, mute}
       slowWarn: null,      // the "this will be slow on this Mac" box: {title, lines, fixes, id, resolve, mute}
@@ -1936,6 +1937,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.37", items: [
+              "<b>More ✨ Enhance writers</b> (Settings → ✨ Enhance writes with): <b>Qwen3.5 9B Defiant Fable</b> on 16 GB+ Macs and <b>Qwen3.6 27B Fable Fusion</b> on 32 GB+ Macs (both by DavidAU, uncensored), plus <b>🦙 any model you run in Ollama</b> (e.g. eriktonon/qwen3.8-uncensored). They follow the same rules as the built-in writer for each model.",
+              "<b>✨ Enhance for MiniMax-H3 Image</b> writes plain sentences and keeps the words the picture must show exactly as you wrote them.",
               "<b>🧩 MOSS-Image checkpoints from Civitai</b> (like Juggernaut Moss): they download and work now. The first picture converts the file once to the app's MOSS-Image format.",
               "<b>⚠ Negative prompt check</b>: when the negative fights your prompt (“photorealistic, photo” left over while you ask for a photo, or Pony's score_ words on another model), Create says so under it, with a <b>Fix</b>. This was behind smeary, half-painted portraits.",
               "<b>✨ Enhance for Z-Image</b> follows Z-Image's 6-part order (Subject, Scene, Composition, Lighting, Style, Constraints), about 50–60 words, everything said positively, no (word:1.3) weights, specific light and skin, fabric or film-grain detail for photos.",
@@ -7755,7 +7758,7 @@ const protoartApp = createApp({
     setEnhanceWriter(v) {
       this.enhanceWriter = v;
       saveJSON("protoart.enhanceWriter", v);
-      if (v.startsWith("zeng_") && !(this.zeng || []).find((z) => z.id === v)?.ready)
+      if (v !== "auto" && v !== "small" && !v.startsWith("ollama:") && !(this.zeng || []).find((z) => z.id === v)?.ready)
         this.status = "Set it up first (the button next to it); until then ✨ Enhance uses the picture reader or the small model";
     },
     storeKindLabel(n) {
@@ -7785,6 +7788,16 @@ const protoartApp = createApp({
         await this.loadStore();
         await this.afterLibChange(this.status);
       } finally { this.storeJob = false; }
+    },
+    async loadOllama() {
+      try { this.ollamaModels = await call("ollama_status"); } catch { this.ollamaModels = []; }
+    },
+    writerName(w) {
+      if (!w || w === "auto") return "Automatic";
+      if (w === "small") return "the small fast model";
+      if (String(w).startsWith("ollama:")) return "🦙 " + String(w).slice(7) + " (Ollama)";
+      const z = (this.zeng || []).find((x) => x.id === w);
+      return z ? z.label : { zeng_v6: "Z-Engineer V6", zeng_v4: "Z-Engineer V4", fable_9b: "Qwen3.5 9B Defiant Fable", fable_27b: "Qwen3.6 27B Fable Fusion" }[w] || "Automatic";
     },
     async loadZeng() {
       try { this.zeng = await call("zeng_status", {}); } catch { this.zeng = []; }

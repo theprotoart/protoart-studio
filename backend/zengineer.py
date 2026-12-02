@@ -22,8 +22,34 @@ MODELS = {
     "zeng_v4": {"label": "Z-Engineer V4", "repo": "BennyDaBall/Qwen3-4b-Z-Image-Engineer-V4",
                 "page": "https://huggingface.co/BennyDaBall/Qwen3-4b-Z-Image-Engineer-V4",
                 "note": "built on an uncensored (abliterated) base: it writes whatever it's asked for"},
+    # bigger general writers for Macs with the memory (not prompt-tuned: they're given the same brief as the
+    # built-in writer for each model, e.g. Z-Image's 6-part rules). Apache-2.0, by DavidAU.
+    "fable_9b": {"label": "Qwen3.5 9B Defiant Fable", "general": True, "min_ram": 16, "full_gb": 19.3, "keep_gb": 5.5,
+                 "repo": "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+                 "revision": "60b8234bfe68666c2768b71ebf9a6cfea2bd2853",
+                 "page": "https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+                 "note": "uncensored: it writes whatever it's asked for"},
+    "fable_27b": {"label": "Qwen3.6 27B Fable Fusion", "general": True, "min_ram": 32, "full_gb": 0, "keep_gb": 16.9,
+                  "ready_made": True,  # DavidAU's 27B as a ready 4-bit MLX copy (the original is 56 GB)
+                  "repo": "philipjohnbasile/Qwen3.6-27B-Fable-Fusion-711-MTPLX-4bit",
+                  "revision": "4e63f04c4374d5128d0c747f631822c5839ff1ff",
+                  "page": "https://huggingface.co/DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-NEO-MAX-MTP-GGUF",
+                  "note": "uncensored: it writes whatever it's asked for"},
 }
 FULL_GB, KEEP_GB = 8.1, 2.4
+
+
+def _sizes(mid):
+    m = MODELS[mid]
+    return float(m.get("full_gb", FULL_GB)), float(m.get("keep_gb", KEEP_GB))
+
+
+def _ram_gb():
+    try:
+        import psutil
+        return psutil.virtual_memory().total / 1e9
+    except Exception:  # noqa: BLE001
+        return 0.0
 
 # Our own wording of the author's recommended brief (one paragraph, staging, light, optics, no meta talk)
 SYSTEM = ("You are a prompt engineer for text-to-image models. Treat the user's idea as production intent and expand "
@@ -55,8 +81,11 @@ def ready(mid):
 
 
 def status():
+    ram = _ram_gb()
     return [{"id": k, "label": v["label"], "ready": ready(k), "page": v["page"], "note": v.get("note", ""),
-             "full_gb": FULL_GB, "keep_gb": KEEP_GB} for k, v in MODELS.items()]
+             "full_gb": _sizes(k)[0], "keep_gb": _sizes(k)[1], "general": bool(v.get("general")),
+             "min_ram": v.get("min_ram", 8), "enough_ram": not ram or ram >= v.get("min_ram", 8) - 0.5}
+            for k, v in MODELS.items()]
 
 
 def _run_py(code, args, emit, cancel_event, what, timeout=None):
@@ -98,9 +127,15 @@ a = json.loads(sys.argv[1])
 def say(m): print(json.dumps({"type": "status", "msg": m}), flush=True)
 try:
     from huggingface_hub import snapshot_download
-    say("Z-Engineer: downloading the full-size model (~8 GB, temporary)…")
-    src = snapshot_download(a["repo"], allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja"])
-    say("Z-Engineer: shrinking it to a 4-bit Mac version (a few minutes)…")
+    pats = ["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja"]
+    if a.get("ready_made"):  # already a 4-bit MLX copy: just fetched into its folder
+        say(f"{a['label']}: downloading (~{a['keep_gb']:.0f} GB)…")
+        snapshot_download(a["repo"], revision=a.get("revision"), allow_patterns=pats, local_dir=a["out"])
+        print(json.dumps({"type": "done", "src": ""}), flush=True)
+        sys.exit(0)
+    say(f"{a['label']}: downloading the full-size model (~{a['full_gb']:.0f} GB, temporary)…")
+    src = snapshot_download(a["repo"], revision=a.get("revision"), allow_patterns=pats)
+    say(f"{a['label']}: shrinking it to a 4-bit Mac version (a few minutes)…")
     from mlx_lm import convert
     out = a["out"]
     shutil.rmtree(out, ignore_errors=True)
@@ -138,7 +173,10 @@ except Exception as e:
 def setup(mid, emit, cancel_event=None):
     """One-time: picture reader's environment (if needed) -> mlx-lm -> download, shrink, delete the full-size copy."""
     if mid not in MODELS:
-        raise ZengError("That isn't one of the Z-Engineer models.")
+        raise ZengError("That isn't one of the prompt writer models.")
+    ram = _ram_gb()
+    if ram and ram < MODELS[mid].get("min_ram", 8) - 0.5:
+        raise ZengError(f"{MODELS[mid]['label']} needs a Mac with {MODELS[mid]['min_ram']} GB of memory or more.")
     if not vlm.supported():
         raise ZengError("Z-Engineer needs a Mac with Apple Silicon (M1 or newer).")
     if ready(mid):
@@ -146,30 +184,36 @@ def setup(mid, emit, cancel_event=None):
     out = folder(mid)
     out.parent.mkdir(parents=True, exist_ok=True)
     free = shutil.disk_usage(out.parent).free / 2**30  # both the download and the kept copy go there
-    if free < FULL_GB + KEEP_GB + 1:
-        raise ZengError(f"Setting up {MODELS[mid]['label']} needs about {FULL_GB + KEEP_GB + 1:.0f} GB free for a "
-                        f"while (the full-size model is deleted afterwards); only {free:.1f} GB is free.")
+    full_gb, keep_gb = _sizes(mid)
+    if free < full_gb + keep_gb + 1:
+        raise ZengError(f"Setting up {MODELS[mid]['label']} needs about {full_gb + keep_gb + 1:.0f} GB free for a "
+                        f"while (any full-size model is deleted afterwards); only {free:.1f} GB is free.")
     vlm.install(emit, cancel_event)  # the picture reader's environment (mlx-vlm), if it isn't there yet
     chk = subprocess.run([str(vlm.PY), "-c", "import mlx_lm"], capture_output=True)
     if chk.returncode != 0:
         emit({"type": "status", "msg": "Z-Engineer: installing the text model runner (one time)…"})
         vlm._run([str(vlm.PY), "-m", "pip", "install", "mlx-lm"], emit, cancel_event, "Installing mlx-lm")
-    r = _run_py(_CONVERT, {"repo": MODELS[mid]["repo"], "out": str(out)}, emit, cancel_event, "zeng-setup")
+    m = MODELS[mid]
+    r = _run_py(_CONVERT, {"repo": m["repo"], "revision": m.get("revision"), "out": str(out), "label": m["label"],
+                           "ready_made": bool(m.get("ready_made")), "full_gb": full_gb, "keep_gb": keep_gb},
+                emit, cancel_event, "zeng-setup")
     src = r.get("src") or ""
     # the full-size download was only needed for shrinking: delete it (only the app's own download, in the HF cache)
     if src and "models--" in src:
         repo_dir = Path(src).parents[1]
-        if repo_dir.name.startswith("models--") and "BennyDaBall" in repo_dir.name:
+        if repo_dir.name == "models--" + m["repo"].replace("/", "--"):
             shutil.rmtree(repo_dir, ignore_errors=True)
     emit({"type": "status", "msg": f"{MODELS[mid]['label']} is ready for ✨ Enhance"})
     return {"id": mid, "ready": ready(mid)}
 
 
-def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperature=0.8):
+def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperature=0.8, system=None):
+    """system: the brief for the general writers (the built-in writer's for this model); Z-Engineer uses its own."""
     if not ready(mid):
         raise ZengError(f"{MODELS.get(mid, {}).get('label', mid)} isn't set up")
     extra = f" This time, {angle}." if angle else ""
-    r = _run_py(_WRITE, {"path": str(folder(mid)), "system": SYSTEM, "prompt": f"{idea}\n(The image is {shape}.{extra})",
+    brief = system if (system and MODELS[mid].get("general")) else SYSTEM
+    r = _run_py(_WRITE, {"path": str(folder(mid)), "system": brief, "prompt": f"{idea}\n(The image is {shape}.{extra})",
                          "temperature": temperature}, emit or (lambda m: None), cancel_event, "zeng")
     text = str(r.get("text") or "")
     if "</think>" in text:

@@ -40,6 +40,15 @@ SYSTEM = {
         "(it matters most) and add sensory detail such as skin texture, fabric detail, small imperfections or film "
         "grain. Z-Image writes English and Chinese text directly, so just state the words to show. "
         "Always write in English. Output only the prompt."),
+    # MiniMax-H3 Image: plain natural English, visible text kept verbatim (after the H3 Prompt Writer's H3 Image
+    # brief, MIT, duckyshell/ComfyUI-MiniMaxH3-Prompt-Writer)
+    "h3": (
+        "You write prompts for MiniMax-H3 Image, a text-to-image model that reads plain natural English. Expand the "
+        "user's idea into one description of 3 to 5 sentences: the subject and what it is doing first, then the "
+        "setting, the composition and camera, the light, the colours and the style. Keep everything the user asked "
+        "for. Any words the picture must show stay exactly as written, in their original language, in double quotes, "
+        "and say where they appear. Match the amount of detail to the request: a simple idea stays simple. Plain text "
+        "only: no headings, no lists, no commentary. Output only the description."),
     # MOSS-Image: made for lettering and layouts (signs, posters, covers, labels, infographics)
     "lettering": (
         "You are a graphic designer. Expand a short idea for a poster, sign, cover, label or other picture with "
@@ -262,6 +271,8 @@ def style_for(family, contrast=False):
         return "lettering"
     if family == "zimage":  # Z-Image: its 6-part order, short and positive
         return "zimage"
+    if family == "h3":  # MiniMax-H3 Image: plain sentences, visible text kept exactly
+        return "h3"
     return "tags" if tags else "natural"
 
 
@@ -311,7 +322,7 @@ class PromptEnhancer:
 
     def enhance(self, prompt, width=1024, height=1024, cancel_event=None, family="sdxl", contrast=False, angle=None):
         style = style_for(family, contrast)
-        creative = style in ("natural", "zimage", "tags", "lettering")
+        creative = style in ("natural", "zimage", "h3", "tags", "lettering")
         result = self._enhance_once(prompt, width, height, cancel_event, style, angle if creative else None)
         if creative and repetitive(result, prompt) and not (cancel_event is not None and cancel_event.is_set()):
             # it mostly echoed the prompt or repeated itself: once more, from another angle and a little bolder
@@ -512,7 +523,7 @@ def clean(text, original, style):
         return ", ".join(kept)
     if style == "zimage":
         return keep_quoted(zimage_tidy(dedupe_sentences(t)), original)
-    if style in ("natural", "lettering", "contrast"):
+    if style in ("natural", "h3", "lettering", "contrast"):
         return keep_quoted(dedupe_sentences(t), original)
     return dedupe_sentences(t)
 
@@ -594,3 +605,7 @@ def vlm_question(prompt, style, shape, angle=None):
     extra = f" This time, {angle}." if angle else ""
     return (SYSTEM[style] + "\n\nExamples:\n\n" + shots +
             f"\n\nIdea: {prompt}\n(The image is {shape}.{extra})\nAnswer:")
+
+
+EXAMPLES["h3"] = EXAMPLES["natural"]          # (the same kind of answer: plain sentences)
+MORE_EXAMPLES["h3"] = MORE_EXAMPLES.get("natural", [])

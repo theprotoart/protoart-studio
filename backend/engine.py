@@ -3214,29 +3214,48 @@ class Engine:
         from postprocess import prompt_enhance as pe
         style = pe.style_for(family, bool(args.get("contrast")))
         w, h = int(args.get("width") or 1024), int(args.get("height") or 1024)
-        angle = random.choice(pe.ANGLES) if style in ("natural", "zimage", "tags", "lettering") else None  # new ideas each press
+        angle = random.choice(pe.ANGLES) if style in ("natural", "zimage", "h3", "tags", "lettering") else None  # new ideas each press
         text, by = None, "small"
         import vlm
         shape = "portrait" if h > w * 1.1 else "landscape" if w > h * 1.1 else "square"
         writer = str(args.get("writer") or "auto")  # Settings → ✨ Enhance writes with
-        if writer.startswith("zeng_") and style in ("natural", "zimage"):
-            # Z-Engineer (V4 / V6): a 4B model trained only to write image prompts (paragraphs: not for SD tags)
-            import zengineer
+        import ollama_writer
+        import zengineer
+        GENERAL = ("natural", "zimage", "h3", "lettering", "tags", "contrast", "contrast_tags")
+        zm = zengineer.MODELS.get(writer)
+        if zm and (style in ("natural", "zimage") or (zm.get("general") and style in GENERAL)):
+            # Z-Engineer (V4 / V6): a 4B model trained only to write image prompts (paragraphs: not for SD tags);
+            # the bigger general writers (Qwen3.5 9B / Qwen3.6 27B) get the built-in writer's brief for this model
             if zengineer.ready(writer):
                 try:
                     if 0 < ram < 12 and self._holds_model():
                         self.unload()
-                    label = zengineer.MODELS[writer]["label"]
+                    label = zm["label"]
                     self.emit({"type": "status", "msg": f"Enhancing the prompt with {label}…"})
                     cand = pe.clean(zengineer.write(writer, prompt, shape, angle, emit=self.emit,
-                                                    cancel_event=self.cancel_event), prompt, style)
+                                                    cancel_event=self.cancel_event, system=pe.SYSTEM.get(style)),
+                                    prompt, style)
                     if cand != prompt and not pe.repetitive(cand, prompt):
                         text, by = cand, label
                 except Exception as e:
                     if self.cancel_event.is_set():
                         raise Cancelled()
-                    print("[enhance] Z-Engineer unavailable:", e, flush=True)
-        if text is None and writer != "small" and style in ("natural", "zimage", "lettering", "tags", "contrast", "contrast_tags") \
+                    print(f"[enhance] {zm['label']} unavailable:", e, flush=True)
+        elif writer.startswith(ollama_writer.PREFIX) and style in GENERAL:
+            # a model you run in Ollama on this Mac (ollama_writer.py), with the same brief
+            try:
+                name = writer[len(ollama_writer.PREFIX):]
+                self.emit({"type": "status", "msg": f"Enhancing the prompt with {name} (Ollama)…"})
+                extra = f" This time, {angle}." if angle else ""
+                cand = pe.clean(ollama_writer.write(writer, pe.SYSTEM[style], f"{prompt}\n(The image is {shape}.{extra})"),
+                                prompt, style)
+                if cand != prompt and not pe.repetitive(cand, prompt):
+                    text, by = cand, f"{name} (Ollama)"
+            except Exception as e:
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                self.emit({"type": "status", "msg": f"Ollama: {e} Using the built-in writer instead."})
+        if text is None and writer != "small" and style in ("natural", "zimage", "h3", "lettering", "tags", "contrast", "contrast_tags") \
                 and vlm.ready() and not args.get("quick"):
             # the bigger model (Qwen3.5 4B, already on this Mac as the picture reader) is far more inventive
             # than the 0.5B / 1.5B enhancer, which tends to repeat the prompt's own words

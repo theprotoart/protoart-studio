@@ -28,7 +28,7 @@ def test_zengineer_listed_and_not_ready(tmp_path):
         st = {z["id"]: z for z in zengineer.status()}
     finally:
         paths.HOME = old
-    assert set(st) == {"zeng_v4", "zeng_v6"} and not st["zeng_v6"]["ready"]
+    assert set(st) == {"zeng_v4", "zeng_v6", "fable_9b", "fable_27b"} and not st["zeng_v6"]["ready"]
     assert "uncensored" in st["zeng_v4"]["note"]
     paths.HOME = tmp_path
     try:

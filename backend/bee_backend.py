@@ -250,7 +250,8 @@ def job_label(cmd, a):
     if cmd == "store_move":
         return "Move model files" + (f" to {os.path.basename(str(a.get('dest')))}" if a.get("dest") else " back to this Mac")
     if cmd == "zeng_setup":
-        return f"Set up {a.get('id') == 'zeng_v4' and 'Z-Engineer V4' or 'Z-Engineer V6'} (one time)"
+        import zengineer
+        return f"Set up {(zengineer.MODELS.get(str(a.get('id'))) or {}).get('label', 'the prompt writer')} (one time)"
     if cmd == "lora_hf_download":
         return f"Download LoRA · {a.get('file') or ''}"
     if cmd == "civitai_download":
@@ -1177,7 +1178,10 @@ def handle_quick(cmd, a):
             net.set_online(was)
     if cmd == "store_info":  # 📦 Settings → Model files
         return store_info()
-    if cmd == "zeng_status":  # ✨ Enhance → Z-Engineer V4 / V6: set up or not
+    if cmd == "ollama_status":  # ✨ Enhance → the models you run in Ollama on this Mac ([] when it isn't running)
+        import ollama_writer
+        return ollama_writer.models()
+    if cmd == "zeng_status":  # ✨ Enhance → Z-Engineer V4 / V6 and the bigger writers: set up or not
         import zengineer
         return zengineer.status()
     if cmd == "zeng_remove":

@@ -39,4 +39,4 @@ def test_quoted_words_kept():
 
 def test_the_engine_uses_it():
     e = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
-    assert 'style in ("natural", "zimage")' in e and '"zimage", "lettering", "tags", "contrast", "contrast_tags")' in e
+    assert 'style in ("natural", "zimage")' in e and '"zimage", "h3", "lettering", "tags", "contrast", "contrast_tags")' in e
