@@ -26,6 +26,20 @@ SYSTEM = {
         "avoid empty words like beautiful, stunning, amazing, detailed, high quality. "
         "No lists, no captions or text in the image (unless the idea has words in quotes: keep those exactly), no "
         "explanations. Always write in English. Output only the description."),
+    # Z-Image (Turbo): its own prompt structure, kept short (its attention fades after ~75 tokens) and positive
+    # (a few-step model with no CFG: there's no negative prompt, so constraints are said as what you want)
+    "zimage": (
+        "You write prompts for Z-Image, a fast text-to-image model. Turn the user's idea into ONE natural-language "
+        "prompt that follows Z-Image's 6-part order: Subject, Scene, Composition, Lighting, Style, Constraints, in that "
+        "order. Lead with the subject (and any words the picture must show, in double quotes, exactly as written), "
+        "because the start of the prompt matters most. Keep it to 50 to 60 words: the model stops paying attention "
+        "after about 75 tokens, so put the important things first and leave out trailing detail. Say every "
+        "constraint positively, as what you want to see (\"clean empty background\", \"sharp focus\"), never as what "
+        "to avoid: no \"no\", \"without\" or \"avoid\", because there is no negative prompt. Never use weight syntax "
+        "like (word:1.3); show emphasis with word order and description. For a photo, be specific about the light "
+        "(it matters most) and add sensory detail such as skin texture, fabric detail, small imperfections or film "
+        "grain. Z-Image writes English and Chinese text directly, so just state the words to show. "
+        "Always write in English. Output only the prompt."),
     # MOSS-Image: made for lettering and layouts (signs, posters, covers, labels, infographics)
     "lettering": (
         "You are a graphic designer. Expand a short idea for a poster, sign, cover, label or other picture with "
@@ -86,6 +100,11 @@ SYSTEM = {
         "Always write in English. Output only the description."),
 }
 EXAMPLES = {
+    "zimage": ("a fox in snow",
+               "A red fox with a thick winter coat stands alert, breath misting in the cold. A quiet pine forest after "
+               "fresh snowfall at dawn. Low-angle close-up, the fox off-centre, shallow depth of field. Soft golden "
+               "side light rims the fur, long blue shadows on the snow. Wildlife photograph, fine fur texture, film "
+               "grain. Clean, calm, natural colours."),
     "natural": ("a fox in snow",
                 "A red fox with a thick winter coat stands alert in a snowy pine forest at dawn, its breath "
                 "visible in the cold air. Soft golden light filters through frosted branches, casting long blue "
@@ -135,6 +154,21 @@ QUALITY_TAGS = ["masterpiece", "best quality", "highly detailed"]
 
 # Extra examples for the bigger model: different subjects, so it doesn't copy one example's ideas every time
 MORE_EXAMPLES = {
+    "zimage": [("a woman reading in a cafe",
+                "A young woman with freckles reads a paperback, a cup of black coffee beside her. A small corner cafe "
+                "on a rainy afternoon, fogged windows. Medium shot at eye level, rule of thirds. Warm tungsten lamp "
+                "light on her face, cool grey window light behind. Candid 35mm photo, skin texture, knit sweater "
+                "detail, film grain."),
+               ("neon sign that says OPEN LATE",
+                "A glowing pink neon sign that reads \"OPEN LATE\" in looping script. A brick wall beside a noodle bar "
+                "door, wet pavement below. Straight-on shot, the sign centred, slight reflection in a puddle. Night, "
+                "neon glow spilling onto the bricks, soft blue street light. Urban photograph, crisp lettering, rich "
+                "colour."),
+               ("a dragon over a castle",
+                "A huge emerald dragon with torn leathery wings glides low over a stone castle. Misty highlands at "
+                "sunset, a river winding below. Wide shot from the battlements, the dragon filling the upper third. "
+                "Warm orange backlight through the wings, deep purple shadows. Epic fantasy painting, visible "
+                "brushwork, detailed scales.")],
     "natural": [("an old robot",
                  "A rust-streaked maintenance robot sits on an overturned crate in an abandoned greenhouse, cradling a "
                  "cracked teacup it has filled with soil and a single green sprout. Morning light pours through broken "
@@ -226,6 +260,8 @@ def style_for(family, contrast=False):
         return "contrast_tags" if tags else "contrast"
     if family == "moss":  # MOSS-Image: lettering and layouts
         return "lettering"
+    if family == "zimage":  # Z-Image: its 6-part order, short and positive
+        return "zimage"
     return "tags" if tags else "natural"
 
 
@@ -275,7 +311,7 @@ class PromptEnhancer:
 
     def enhance(self, prompt, width=1024, height=1024, cancel_event=None, family="sdxl", contrast=False, angle=None):
         style = style_for(family, contrast)
-        creative = style in ("natural", "tags", "lettering")
+        creative = style in ("natural", "zimage", "tags", "lettering")
         result = self._enhance_once(prompt, width, height, cancel_event, style, angle if creative else None)
         if creative and repetitive(result, prompt) and not (cancel_event is not None and cancel_event.is_set()):
             # it mostly echoed the prompt or repeated itself: once more, from another angle and a little bolder
@@ -474,9 +510,36 @@ def clean(text, original, style):
             budget -= tok(tag)
         kept += quality
         return ", ".join(kept)
+    if style == "zimage":
+        return keep_quoted(zimage_tidy(dedupe_sentences(t)), original)
     if style in ("natural", "lettering", "contrast"):
         return keep_quoted(dedupe_sentences(t), original)
     return dedupe_sentences(t)
+
+
+ZIMAGE_WORDS = 60
+_NEGATIVE_START = re.compile(r"^(no|not|never|without|avoid|don't|do not|nothing)\b", re.I)
+
+
+def zimage_tidy(t):
+    """Z-Image's rules, kept even when the writer slips: no (word:1.3) weights, no sentences that say what to avoid
+    (there's no negative prompt), and about 60 words, cut at a sentence."""
+    t = re.sub(r"\(+\s*([^():]+?)\s*:\s*[\d.]+\s*\)+", r"\1", t)  # (word:1.3) -> word
+    t = re.sub(r"\(\(+([^()]+)\)\)+|\[([^\[\]]+)\]", lambda m: m.group(1) or m.group(2), t)  # ((word)), [word]
+    sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", t) if x.strip()]
+    kept, n = [], 0
+    for x in sentences:
+        if _NEGATIVE_START.match(x):
+            continue
+        w = len(x.split())
+        if kept and n + w > ZIMAGE_WORDS:
+            break
+        if not kept and w > ZIMAGE_WORDS:
+            x = " ".join(x.split()[:ZIMAGE_WORDS]).rstrip(",;:") + "."
+            w = ZIMAGE_WORDS
+        kept.append(x)
+        n += w
+    return " ".join(kept) or t
 
 
 def _words(t):

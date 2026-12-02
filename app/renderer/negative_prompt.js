@@ -91,5 +91,29 @@
     }).join(", ");
   }
 
-  window.NegativePrompt = { suggest, random: (prompt, opts = {}) => suggest(prompt, { ...opts, random: true }) };
+  // words that ask for a style: in the negative they fight a prompt that asks for that style
+  const PHOTO_WORDS = ["realistic", "photorealistic", "photo", "photograph", "photography", "real life", "raw photo",
+                       "real photograph", "photorealistic rendering", "hyperrealistic", "ultra realistic"];
+  const DRAWN_WORDS = ["anime", "manga", "cartoon", "illustration", "drawing", "2d", "comic", "cel shading", "toon"];
+  /** What in the negative works against the prompt: style words the prompt asks for (left over from an earlier
+   *  prompt), and Pony's score_ words on a model that isn't Pony. -> { style: [...], score: [...], fixed: "…" } */
+  function clashes(prompt, negative, opts = {}) {
+    const p = String(prompt || "");
+    const terms = String(negative || "").split(",").map((t) => t.trim()).filter(Boolean);
+    const bare = (t) => t.toLowerCase().replace(/^\(+|\)+$/g, "").replace(/:[\d.]+\)*$/, "").trim();
+    const clash = new Set();
+    if (STYLES[1].re.test(p)) PHOTO_WORDS.forEach((w) => clash.add(w));
+    if (STYLES[0].re.test(p)) DRAWN_WORDS.forEach((w) => clash.add(w));
+    const pony = String(opts.flavor || "").toLowerCase() === "pony";
+    const style = [], score = [], keep = [];
+    for (const t of terms) {
+      const b = bare(t);
+      if (clash.has(b)) style.push(b);
+      else if (!pony && /^score_\d/.test(b)) score.push(b);
+      else keep.push(t);
+    }
+    return { style, score, fixed: keep.join(", ") };
+  }
+
+  window.NegativePrompt = { suggest, clashes, random: (prompt, opts = {}) => suggest(prompt, { ...opts, random: true }) };
 })();

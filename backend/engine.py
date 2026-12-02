@@ -497,6 +497,11 @@ def _custom_models():
             keys = "\n".join(k for k in header if k != "__metadata__")
             family = "sdxl" if "conditioner.embedders.1" in keys else "sd15"
             meta = header.get("__metadata__") or {}
+            import moss_ckpt
+            if moss_ckpt.is_moss_keys(k for k in header if k != "__metadata__"):  # 🧩 a MOSS-Image checkpoint
+                out["file:" + p.name] = model_hub.local_to_spec({"family": "moss", "path": str(p), "kind": "file",
+                                                                 "label": p.stem.replace("_", " ")})
+                continue
         except Exception:
             continue
         base = MODELS["sdxl_int8" if family == "sdxl" else "sd15"]
@@ -2422,6 +2427,35 @@ class Engine:
                                                                      "tokenizer*", "vocab*", "merges*"])
         return {"qwen": qwen, "key": key}
 
+    def _moss_converted(self, file, base):
+        """🧩 A single-file MOSS-Image checkpoint in the app's format, made once next to the other MOSS-Image copies
+        (stored exactly like `base`, the MOSS-Image copy this Mac uses: moss_worker.convert)."""
+        import hashlib
+        import moss_engine
+        st = os.stat(file)
+        base_cfg = json.loads((Path(base) / "transformer" / "config.json").read_text())
+        q = (base_cfg.get("moss_image_mlx") or {}).get("quantization") or {}
+        key = hashlib.sha1(json.dumps([os.path.realpath(file), st.st_size, int(st.st_mtime), q], sort_keys=True).encode()).hexdigest()[:12]
+        out = moss_engine._HOME / "quantized" / f"moss-ckpt-{Path(file).stem[:40]}-{key}"
+        if (out / ".protoart-done").exists() and (out / "transformer" / "config.json").exists():
+            return str(out)
+        need = st.st_size / 1e9 * (0.8 if q.get("bits") == 4 else 1.15) + 1
+        free = free_disk_gb(str(out.parent.parent))
+        if free < need + 2:
+            raise UserError(f"Converting {Path(file).name} needs about {need:.0f} GB free; only {free} GB is free.")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        self.emit({"type": "status", "msg": f"Converting {Path(file).name} to MOSS-Image's format (one time, a few minutes)…"})
+
+        def on_convert(ev):
+            if ev.get("type") == "progress":
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]})
+            elif ev.get("type") == "status":
+                self.emit(ev)
+
+        self.moss.request({"cmd": "convert", "file": str(file), "base": str(base), "out": str(out)}, on_event=on_convert)
+        self.emit({"type": "status", "msg": f"{Path(file).name} is ready"})
+        return str(out)
+
     def _generate_moss(self, args, model_id, spec, prompt, negative, width, height, steps, cfg, n, seed,
                        original_prompt, force=False):
         """MOSS-Image (its own worker process; see moss_engine.py). Text to image only."""
@@ -2507,6 +2541,8 @@ class Engine:
                                         f"{free} GB is free.")
                     moss_engine.localize(small_dir, lambda m: self.emit({"type": "status", "msg": m}))
                 weights = str(small_dir)
+            if spec.get("moss_file"):  # 🧩 your MOSS-Image checkpoint, stored like the copy above (once)
+                weights = self._moss_converted(spec["moss_file"], weights)
             cache = paths.HOME / "moss-prompts"
             cache.mkdir(parents=True, exist_ok=True)
             light = self._moss_light() if args.get("moss_light") else None
@@ -3178,12 +3214,12 @@ class Engine:
         from postprocess import prompt_enhance as pe
         style = pe.style_for(family, bool(args.get("contrast")))
         w, h = int(args.get("width") or 1024), int(args.get("height") or 1024)
-        angle = random.choice(pe.ANGLES) if style in ("natural", "tags", "lettering") else None  # new ideas each press
+        angle = random.choice(pe.ANGLES) if style in ("natural", "zimage", "tags", "lettering") else None  # new ideas each press
         text, by = None, "small"
         import vlm
         shape = "portrait" if h > w * 1.1 else "landscape" if w > h * 1.1 else "square"
         writer = str(args.get("writer") or "auto")  # Settings → ✨ Enhance writes with
-        if writer.startswith("zeng_") and style == "natural":
+        if writer.startswith("zeng_") and style in ("natural", "zimage"):
             # Z-Engineer (V4 / V6): a 4B model trained only to write image prompts (paragraphs: not for SD tags)
             import zengineer
             if zengineer.ready(writer):
@@ -3200,7 +3236,7 @@ class Engine:
                     if self.cancel_event.is_set():
                         raise Cancelled()
                     print("[enhance] Z-Engineer unavailable:", e, flush=True)
-        if text is None and writer != "small" and style in ("natural", "lettering", "tags", "contrast", "contrast_tags") \
+        if text is None and writer != "small" and style in ("natural", "zimage", "lettering", "tags", "contrast", "contrast_tags") \
                 and vlm.ready() and not args.get("quick"):
             # the bigger model (Qwen3.5 4B, already on this Mac as the picture reader) is far more inventive
             # than the 0.5B / 1.5B enhancer, which tends to repeat the prompt's own words

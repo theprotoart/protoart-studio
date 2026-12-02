@@ -4,6 +4,7 @@ like the fast engine's worker:
   in : {"cmd": "load", "dir": <weights folder>, "turbo": bool, "adapters": [student, destripe], "cache": <folder>,
         "student_bf16": bool}
        {"cmd": "shrink", "src": <weights folder>, "out": <folder>}   (8 GB Macs, once: see moss_small.py)
+       {"cmd": "convert", "file": <a single-file checkpoint>, "base": <weights folder>, "out": <folder>}  (moss_ckpt.py)
        {"cmd": "generate", "prompt", "negative_prompt", "width", "height", "steps", "cfg", "seed", "out": "/tmp/x.png"}
        {"cmd": "cancel"}  {"cmd": "quit"}
   out: {"type": "ready"|"status"|"progress"|"done"|"loaded"|"error", ...}
@@ -115,6 +116,101 @@ class Worker:
             pipe._load_text_encoder = load_light
         self.key = key
         self.cpu_encode = bool(a.get("cpu_encode")) and not light  # (the 2B fits: no reading in pieces)
+
+    def convert(self, a):
+        """🧩 A single-file MOSS-Image checkpoint (ComfyUI's format, often fp8) -> the app's format: its picture model
+        stored exactly like the MOSS-Image copy on this Mac (8-bit, or the 8 GB Macs' smaller mix), one layer at a
+        time on the CPU (the file is never in memory whole), next to links to that copy's prompt reader, tokenizer,
+        scheduler and picture decoder. Saved as it goes, in parts of about 1 GB, then checked by loading it."""
+        import gc
+        import os
+        import shutil
+        import time
+        from pathlib import Path
+
+        import mlx.core as mx
+        from moss_image_mlx.dit import load_transformer
+        from moss_image_mlx.quantize import DIT_SKIP
+
+        import moss_ckpt
+        from moss_small import bits_for
+
+        self.pipe, self.key = None, None
+        gc.collect()
+        mx.clear_cache()
+        base, out = Path(a["base"]), Path(a["out"])
+        part = out.with_name(out.name + ".part")
+        shutil.rmtree(part, ignore_errors=True)
+        (part / "transformer").mkdir(parents=True)
+        cfg = json.loads((base / "transformer" / "config.json").read_text())
+        spec = (cfg.get("moss_image_mlx") or {}).get("quantization")
+        if not spec or spec.get("mode", "affine") != "affine":
+            raise RuntimeError("the MOSS-Image copy on this Mac isn't in the expected format, so the checkpoint can't "
+                               "be made to match it")
+        reader = moss_ckpt.Reader(a["file"])
+        todo = moss_ckpt.plan(reader.keys())
+        if not todo or "shared_block_modulation.weight" not in todo:
+            raise RuntimeError("this file isn't a MOSS-Image checkpoint")
+        size = moss_ckpt.config_from(reader, list(todo))
+        for k in ("dim", "ffn_dim", "num_layers", "text_dim", "latent_channels"):
+            if k in cfg and cfg[k] != size[k]:
+                raise RuntimeError(f"this checkpoint is a differently sized MOSS-Image ({k} {size[k]}, not {cfg[k]})")
+        skip, group = list(spec.get("skip", DIT_SKIP)), int(spec["group_size"])
+        started = time.time()
+        previous = mx.default_device()
+        mx.set_default_device(mx.cpu)
+        shard, shard_bytes, n_shard, total = {}, 0, 0, 0
+
+        def flush():
+            nonlocal shard, shard_bytes, n_shard
+            if shard:
+                n_shard += 1
+                mx.save_safetensors(str(part / "transformer" / f"model-{n_shard:05d}.safetensors"), shard,
+                                    metadata={"format": "mlx"})
+                shard, shard_bytes = {}, 0
+                gc.collect()
+                mx.clear_cache()
+
+        try:
+            names = sorted(todo)
+            for i, name in enumerate(names):
+                if cancel.is_set():
+                    raise Cancelled()
+                w = moss_ckpt.weight(reader, *todo[name])
+                path = name[:-len(".weight")] if name.endswith(".weight") else None
+                bits = bits_for(spec, path) if path else 16
+                if path and w.ndim == 2 and not any(s in path for s in skip) and w.shape[-1] % group == 0 and bits != 16:
+                    wq, scales, biases = mx.quantize(mx.array(w).astype(mx.bfloat16), group_size=group, bits=bits)
+                    new = {name: wq, path + ".scales": scales, path + ".biases": biases}
+                else:
+                    new = {name: mx.array(w).astype(mx.bfloat16)}
+                mx.eval(list(new.values()))
+                for k, v in new.items():
+                    shard[k] = v
+                    shard_bytes += v.nbytes
+                    total += v.nbytes
+                del w, new
+                if shard_bytes > 1 << 30:
+                    flush()
+                if i % 16 == 0 or i == len(names) - 1:
+                    send({"type": "progress", "step": i + 1, "steps": len(names), "elapsed": round(time.time() - started, 1)})
+            flush()
+        finally:
+            mx.set_default_device(previous)
+        (part / "transformer" / "config.json").write_text(json.dumps(cfg, indent=2) + "\n")
+        model = load_transformer(part / "transformer")  # every layer there, with the right shape (strict)
+        del model
+        gc.collect()
+        for f in base.iterdir():  # the prompt reader, tokenizer, scheduler and picture decoder: MOSS-Image's own
+            if f.name not in ("transformer", ".protoart-done") and not f.name.startswith("."):
+                os.symlink(f.resolve() if f.is_file() else f, part / f.name)
+        (part / ".protoart-done").write_text(json.dumps({"source": str(a["file"]), "base": str(base),
+                                                          "transformer_gb": round(total / 2**30, 2), "spec": spec}))
+        shutil.rmtree(out, ignore_errors=True)
+        part.rename(out)
+        print(f"[moss] checkpoint converted in {time.time() - started:.0f}s: {total / 2**30:.2f} GB", file=sys.stderr,
+              flush=True)
+        return str(out)
 
     def shrink(self, a):
         """Make the small copy for 8 GB Macs: the picture model re-stored with 4-bit feed-forward layers (8-bit
@@ -407,6 +503,8 @@ def main():
                 send({"type": "loaded"})
             elif cmd == "shrink":
                 send({"type": "done", "path": worker.shrink(msg)})
+            elif cmd == "convert":
+                send({"type": "done", "path": worker.convert(msg)})
             elif cmd == "generate":
                 send({"type": "done", "path": worker.generate(msg)})
         except Cancelled:

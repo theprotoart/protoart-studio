@@ -14,13 +14,14 @@ FAMILY_BY_PIPELINE = {
     "ErnieImagePipeline": "ernie",
 }
 FAMILY_LABEL = {"sd15": "SD 1.5", "sdxl": "SDXL", "ernie": "ERNIE", "other": "Other", "flux2": "FLUX.2 Klein",
-                "zimage": "Z-Image", "qwen21": "Qwen-Image 2.1", "krea2": "Krea 2", "ideogram4": "Ideogram 4", "fast": "Fast engine model"}
+                "zimage": "Z-Image", "qwen21": "Qwen-Image 2.1", "moss": "MOSS-Image", "krea2": "Krea 2", "ideogram4": "Ideogram 4", "fast": "Fast engine model"}
 DEFAULTS = {
     "sd15": {"width": 512, "height": 512, "steps": 25, "cfg": 7.0},
     "sdxl": {"width": 1024, "height": 1024, "steps": 30, "cfg": 6.0},
     "ernie": {"width": 1024, "height": 1024, "steps": 8, "cfg": 1.0},
     "other": {"width": 1024, "height": 1024, "steps": 28, "cfg": 4.5},
     "flux2": {"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0},
+    "moss": {"width": 1024, "height": 1024, "steps": 30, "cfg": 3.0},
     "zimage": {"width": 1024, "height": 1024, "steps": 9, "cfg": 1.0},
     "qwen21": {"width": 1024, "height": 1024, "steps": 40, "cfg": 4.0},
     "krea2": {"width": 1024, "height": 1024, "steps": 8, "cfg": 1.0},
@@ -126,6 +127,9 @@ def model_id_for(repo, filename=None):
 
 
 def _family_from_keys(keys):
+    import moss_ckpt
+    if moss_ckpt.is_moss_keys(keys):  # (before SD 1.5: ComfyUI's MOSS-Image files use "model.diffusion_model." too)
+        return "moss"
     joined = "\n".join(keys)
     if "conditioner.embedders.1" in joined:
         return "sdxl"
@@ -317,7 +321,7 @@ def inspect_local(path):
             raise ValueError(f"{p.name} is a LoRA, not a base model. Add its folder under LoRA folders instead.")
         family = _family_from_keys(keys)
         if family is None:
-            raise ValueError(f"{p.name}: only SD 1.5 and SDXL single-file checkpoints can be added as files. "
+            raise ValueError(f"{p.name}: only SD 1.5, SDXL and MOSS-Image single-file checkpoints can be added as files. "
                              "For other model types, add the model's folder (the one with model_index.json).")
     elif suffix == ".ckpt":
         family = "sdxl" if p.stat().st_size > 5e9 else "sd15"
@@ -430,6 +434,15 @@ def local_to_spec(m):
         spec["quant"] = f"{m['bits']}-bit"
         spec["min_ram_gb"] = 8
         spec["sdnq"] = True
+    if family == "moss" and m.get("kind") != "folder":
+        # 🧩 a single-file MOSS-Image checkpoint: converted once to the app's MOSS-Image format on first use, then run
+        # like MOSS-Image (its prompt reader and picture decoder are MOSS-Image's own; moss_ckpt.py)
+        import moss_ckpt
+        turbo = moss_ckpt.turbo_name(m["path"])
+        spec.update(label=f"{m.get('label') or m['path']} (your MOSS-Image file)", engine="mlx", moss=True,
+                    moss_file=m["path"], file=m["path"], min_ram_gb=8, quant="8-bit MLX",
+                    defaults={"width": 1024, "height": 1024, "steps": 8 if turbo else 30, "cfg": 1.0 if turbo else 3.0})
+        return spec
     if m.get("kind") == "folder":
         spec["local_dir"] = m["path"]
     else:

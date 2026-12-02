@@ -693,3 +693,6 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 .lib-picker-grid figure:hover { outline: 2px solid var(--accent); }
 .lib-picker-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .lib-picker-grid figcaption { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; padding: 2px 4px; background: rgba(0,0,0,.6); color: #ddd; }
+
+/* ⚠ the negative prompt works against the prompt */
+.neg-clash { margin: 4px 0 6px; padding: 6px 10px; border-radius: 6px; background: rgba(245, 192, 74, .12); border: 1px solid rgba(245, 192, 74, .45); color: #f5c04a; font-size: 13px; line-height: 1.35; }

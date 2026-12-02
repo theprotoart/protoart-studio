@@ -456,6 +456,7 @@
               <option v-for="p in promptOnlyPresets" :key="p.name" :value="p.name">{{ p.name }}</option>
             </select>
             <button class="link" @click="savePromptPreset" :disabled="!form.prompt.trim()" title="Keep this prompt and negative prompt under a name, to use again later">＋ save</button>
+            <button class="link" @click="$refs.promptFile.click()" title="Load a prompt from a file: a picture's settings .json puts its prompt (and negative) in the boxes; a prompt list (.json or .txt, one per line) is added to your saved prompts">📂 From file…</button>
             <button v-if="visiblePromptPresets.length" class="link" @click="deletePromptPreset" title="See, use or delete your saved prompts">manage…</button>
           </div>
           <div class="row small prompt-presets">
@@ -549,12 +550,13 @@
                   @click="togglePromptWord(e.name)" @contextmenu.prevent="setEmbeddingRole(e, 'negative')" title="Click to add to / remove from the prompt · right-click: it belongs in the negative prompt">{{ e.name }}</button>
         </div>
         <div class="neg-head adv">
-          <span class="neg-title">Negative prompt <span v-if="['flux', 'flux2'].includes(family)" class="hint">· FLUX mostly ignores it</span></span>
+          <span class="neg-title">Negative prompt <span v-if="['flux', 'flux2'].includes(family)" class="hint">· FLUX mostly ignores it</span><span v-else-if="family === 'zimage'" class="hint">· Z-Image Turbo doesn't use it: say what you want in the prompt</span></span>
           <span class="grow"></span>
           <button class="link" @click="suggestNegative(false)" :title="'Write a negative prompt that fits this prompt and ' + familyLabel + ' (' + (naturalPrompts() ? 'plain words' : 'tags') + '): low-quality tags plus the opposite of the style you asked for'">✨ suggest</button>
           <button class="link" @click="suggestNegative(true)" title="Like suggest, plus a few random extra fixes each time">🎲 random</button>
           <button v-if="undoNegative != null" class="link" @click="form.negative_prompt = undoNegative; undoNegative = null">↩ undo</button>
         </div>
+        <div v-if="negClash()" class="neg-clash">⚠ {{ negClash() }} <button class="link" @click="fixNegClash()">Fix</button></div>
         <div class="row small neg-presets adv">
           <span class="hint">📒</span>
           <select :value="''" @change="applyPromptPreset($event.target.value); $event.target.value = ''" title="Put a saved negative prompt in the box">
@@ -4956,15 +4958,17 @@
             <option v-for="p in promptOnlyPresets" :key="p.name" :value="p.name">{{ p.name }}</option>
           </select>
           <button class="link" @click="savePromptPreset" :disabled="!form.prompt.trim()">＋ save</button>
+          <button class="link" @click="$refs.promptFile.click()" title="Load a prompt from a file: a picture's settings .json puts its prompt (and negative) in the boxes; a prompt list (.json or .txt, one per line) is added to your saved prompts">📂 From file…</button>
         </div>
         <template v-if="form.i2i_mode !== 'edit'">
         <div class="neg-head">
-          <span class="neg-title">Negative prompt <span v-if="['flux', 'flux2'].includes(family)" class="hint">· FLUX mostly ignores it</span></span>
+          <span class="neg-title">Negative prompt <span v-if="['flux', 'flux2'].includes(family)" class="hint">· FLUX mostly ignores it</span><span v-else-if="family === 'zimage'" class="hint">· Z-Image Turbo doesn't use it: say what you want in the prompt</span></span>
           <span class="grow"></span>
           <button class="link" @click="suggestNegative(false)" :title="'Write a negative prompt that fits this prompt and ' + familyLabel + ' (' + (naturalPrompts() ? 'plain words' : 'tags') + '): low-quality tags plus the opposite of the style you asked for'">✨ suggest</button>
           <button class="link" @click="suggestNegative(true)" title="Like suggest, plus a few random extra fixes each time">🎲 random</button>
           <button v-if="undoNegative != null" class="link" @click="form.negative_prompt = undoNegative; undoNegative = null">↩ undo</button>
         </div>
+        <div v-if="negClash()" class="neg-clash">⚠ {{ negClash() }} <button class="link" @click="fixNegClash()">Fix</button></div>
         <div class="row small neg-presets">
           <span class="hint">📒</span>
           <select :value="''" @change="applyPromptPreset($event.target.value); $event.target.value = ''" title="Put a saved negative prompt in the box">
@@ -6289,6 +6293,8 @@
     </div>
   </div>
 
+  <input ref="promptFile" type="file" accept=".json,.txt,application/json,text/plain" hidden @change="loadPromptFile">
+
   <!-- ============================ 📚 PICK FROM THE LIBRARY ============================ -->
   <div v-if="libPicker.open" class="modal top" @click.self="libPicker.open = false">
     <div class="confirm lib-picker">
@@ -6502,8 +6508,16 @@
     <button v-if="detailList.length > 1" class="detail-nav prev" @click.stop="detailStep(-1)" :disabled="detailIndex <= 0" title="Previous picture (←)">‹</button>
     <button v-if="detailList.length > 1" class="detail-nav next" @click.stop="detailStep(1)" :disabled="detailIndex >= detailList.length - 1" title="Next picture (→)">›</button>
     <div class="detail">
-      <div class="detail-img" :class="{covered: covered(detail) && !revealDetail}">
-        <img :src="fileUrl(detail.path)" @contextmenu.prevent="openCtx($event, detail, true)" title="Right-click to save or copy the picture">
+      <div class="detail-img zoom-frame" :class="{covered: covered(detail) && !revealDetail, zoomed: zoom.detail.z > 1}"
+           @wheel="zoomWheel('detail', $event)" @pointerdown.capture="zoomPanDown('detail', $event)" @dblclick="zoom.detail.z > 1 ? zoomReset('detail') : zoomBy('detail', 2.5)">
+        <div v-if="!(covered(detail) && !revealDetail)" class="zoom-pill" @click.stop @pointerdown.stop @mousedown.stop @dblclick.stop>
+          <button @click="zoomBy('detail', 1 / 1.5)" :disabled="zoom.detail.z <= 1" title="Zoom out">−</button>
+          <span title="Scroll the mouse wheel or pinch to zoom around the pointer · drag to look around · double-click to zoom in or back">{{ Math.round(zoom.detail.z * 100) }}%</span>
+          <button @click="zoomBy('detail', 1.5)" :disabled="zoom.detail.z >= 16" title="Zoom in">+</button>
+          <button @click="zoomReset('detail')" :disabled="zoom.detail.z === 1" title="Fit the whole picture">Fit</button>
+          <button @click="zoomTo('detail', zoomOneToOne('detail'))" title="Actual pixels">1:1</button>
+        </div>
+        <img :src="fileUrl(detail.path)" :style="zoomStyle('detail')" draggable="false" @contextmenu.prevent="openCtx($event, detail, true)" title="Scroll to zoom · right-click to save or copy the picture">
         <button v-if="covered(detail) && !revealDetail" class="nsfw-reveal" :disabled="opts.sfw_mode" @click="revealDetail = true">{{ opts.sfw_mode ? 'Hidden by safe-for-work mode' : 'Hidden by the NSFW filter · Show picture' }}</button>
       </div>
       <div class="meta">

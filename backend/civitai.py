@@ -153,7 +153,11 @@ def describe(model, version):
         ok = False
         notes.append("Only .safetensors files are downloaded (other formats can run hidden code)."
                      if kind != "embedding" else "Only .safetensors and .pt embeddings are downloaded.")
-    if kind == "checkpoint" and fam not in ("sd15", "sdxl"):
+    if kind == "checkpoint" and fam == "moss":
+        notes.append("🧩 A MOSS-Image checkpoint: the first picture converts it to the app's MOSS-Image format "
+                     "(a few minutes, once). It uses MOSS-Image's own prompt reader and picture decoder, so MOSS-Image "
+                     "is downloaded too if it isn't on this Mac yet.")
+    elif kind == "checkpoint" and fam not in ("sd15", "sdxl"):
         ok = False
         notes.append(f"{version.get('baseModel') or 'This'} checkpoints can't be loaded from a single file yet: "
                      "SD 1.5, SDXL, Pony, Illustrious and NoobAI ones can.")

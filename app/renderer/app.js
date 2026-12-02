@@ -1888,7 +1888,7 @@ const protoartApp = createApp({
       adjPresets: [],   // your saved Adjust presets: [{name, set}]
       // 🪡 Puppet warp (Tools): pins [{x, y, tx, ty}] in 0..1 from the top left (x, y = where you put it, tx, ty = now)
       // 🔍 zoom on the pictures you work on: Tools' picture, Image to image's preview and the picture you paint on there
-      zoom: { tools: { z: 1, x: 0, y: 0 }, i2i: { z: 1, x: 0, y: 0 }, i2iSrc: { z: 1, x: 0, y: 0 } },
+      zoom: { tools: { z: 1, x: 0, y: 0 }, i2i: { z: 1, x: 0, y: 0 }, i2iSrc: { z: 1, x: 0, y: 0 }, detail: { z: 1, x: 0, y: 0 } },
       zoomSpace: false,      // Space held: drag to move around
       toolMasks: { remove: null, enhArea: null, sparkle: null, glassArea: null },  // Tools: each painting kept apart ({data, for}): Remove's, Enhance's area
       tx: { open: false, where: "", free: false, base: null, layers: [], sel: -1, scale: 1, nw: 0, nh: 0, pick: false, busy: false, msg: "", drag: null, finding: false, fonts: null, fontsAsked: false },  // 🔤 Replace text
@@ -1935,6 +1935,13 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "Since 1.6.37", items: [
+              "<b>🧩 MOSS-Image checkpoints from Civitai</b> (like Juggernaut Moss): they download and work now. The first picture converts the file once to the app's MOSS-Image format.",
+              "<b>⚠ Negative prompt check</b>: when the negative fights your prompt (“photorealistic, photo” left over while you ask for a photo, or Pony's score_ words on another model), Create says so under it, with a <b>Fix</b>. This was behind smeary, half-painted portraits.",
+              "<b>✨ Enhance for Z-Image</b> follows Z-Image's 6-part order (Subject, Scene, Composition, Lighting, Style, Constraints), about 50–60 words, everything said positively, no (word:1.3) weights, specific light and skin, fabric or film-grain detail for photos.",
+              "<b>🔍 Zoom in the picture viewer</b>: scroll the mouse wheel over a picture you opened (from Create or the Library) to zoom where you point; drag to look around, double-click or Fit to go back.",
+              "<b>📂 From file…</b> next to “use a saved prompt…”: load a prompt from a settings .json or a prompt list.",
+            ] },
             { h: "1.6.37: easier to see which look you picked", items: [
               "<b>✕ Deselect</b> next to All looks / ★ Starred (▶ Run every look) un-picks the look you picked (clicking its tile again does too).",
               "Fix: the <b>📚 Library picker</b>'s pictures no longer pile on top of each other in a big Library.",
@@ -3401,7 +3408,10 @@ const protoartApp = createApp({
               "<b>“The download stopped before the end”</b>: the connection dropped. Press <b>⤓ Download</b> again: it carries on where it stopped. <b>“… is already in …”</b>: you have that file already; it's never overwritten.",
               "<b>“isn't an embedding the app can read”</b>: the file Civitai sent wasn't an SD 1.5 / SDXL embedding, so it wasn't kept.",
               "<b>“Only .safetensors files are downloaded”</b>: older pickle files (.pt / .ckpt) can run hidden code, so they're skipped; pick a version that has a .safetensors file.",
-              "<b>FLUX / other checkpoints “can't be loaded from a single file yet”</b>: Civitai checkpoints work for SD 1.5, SDXL, Pony, Illustrious and NoobAI. FLUX LoRAs from Civitai work; for FLUX itself use the Models tab." ] },
+              "<b>FLUX / other checkpoints “can't be loaded from a single file yet”</b>: Civitai checkpoints work for SD 1.5, SDXL, Pony, Illustrious, NoobAI and MOSS-Image. FLUX LoRAs from Civitai work; for FLUX itself use the Models tab.",
+              "<b>🧩 MOSS-Image checkpoints</b> (e.g. a Juggernaut-style MOSS finetune from Civitai): add them like any checkpoint. The first picture converts the file once (a few minutes) to the app's MOSS-Image format; it uses MOSS-Image's own prompt reader and picture decoder, so MOSS-Image downloads too if it isn't on this Mac yet. A “Turbo” file starts at 8 steps, CFG 1.",
+              "<b>⚠ under the negative prompt</b>: the negative has words that fight your prompt (e.g. “photorealistic, photo” left from a cartoon prompt while you ask for a photo, or Pony's score_ words on another model). Press <b>Fix</b> to take them out (↩ undo puts them back).",
+              "<b>📂 From file…</b> (Create → Saved, and Image to image's 📒 My prompts): a picture's settings .json puts its prompt in the box; a list of prompts (.json or .txt, one per line) goes into your saved prompts." ] },
             { h: "Pony and other SDXL files: first load takes minutes", items: [
               "On 8 GB Macs, SDXL checkpoint files (Pony, Illustrious, your own) are converted to 8-bit the first time (<i>Converting … to 8-bit (first time only)</i>) and the copy is saved (~2.6 GB in the data folder), so later loads take well under a minute.",
               "<b>“Cannot copy out of meta tensor”</b> came from the old way of loading these files and is fixed; if you still see it, quit and start the app again." ] },
@@ -4897,6 +4907,7 @@ const protoartApp = createApp({
 
   watch: {
     detail(d) {  // ⏱ picture info: where the time went making it (kept by the backend for its last 2000 jobs)
+      this.zoomReset("detail");  // each picture starts at Fit
       this.detailSpeed = null;
       if (!d || d.id == null) return;
       const id = d.id;
@@ -9094,7 +9105,7 @@ const protoartApp = createApp({
     },
     // -------------------------------------------------------------- 🔍 zoom (Tools, Image to image)
     zoomFrame(k) {
-      return document.querySelector({ tools: ".tool-drop", i2i: ".i2i-stage", i2iSrc: ".i2i-zoom-src" }[k]);
+      return document.querySelector({ tools: ".tool-drop", i2i: ".i2i-stage", i2iSrc: ".i2i-zoom-src", detail: ".detail-img" }[k]);
     },
     zoomStyle(k) {
       const s = this.zoom[k];
@@ -9135,7 +9146,7 @@ const protoartApp = createApp({
     zoomWheel(k, e) {  // pinch or ⌘ / ⌥ + scroll: zoom around the pointer · two-finger scroll when zoomed: move around
       const s = this.zoom[k], f = this.zoomFrame(k);
       if (!f) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) {
+      if (e.ctrlKey || e.metaKey || e.altKey || k === "detail") {  // (the picture viewer: a plain mouse wheel zooms, nothing scrolls there)
         e.preventDefault();
         const r = f.getBoundingClientRect(), kk = e.ctrlKey ? 0.01 : 0.0025;
         this.zoomTo(k, s.z * Math.exp(-e.deltaY * kk), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
@@ -9148,6 +9159,7 @@ const protoartApp = createApp({
     },
     zoomPanFree(k) {  // views where a plain drag isn't used for anything else: dragging moves the zoomed picture
       if (k === "i2i") return true;
+      if (k === "detail") return true;
       if (k === "tools") return !this.adj.open && !this.pw.open && !this.tool.healing && !(this.tool.latest && this.tool.view === "split");
       return false;
     },
@@ -13188,6 +13200,22 @@ const protoartApp = createApp({
       const opts = { family: this.family, flavor: this.currentFlavor };
       return random ? window.NegativePrompt.random(this.form.prompt, opts) : window.NegativePrompt.suggest(this.form.prompt, opts);
     },
+    // ⚠ the negative fights the prompt: style words the prompt asks for (left from an earlier prompt), or Pony's
+    // score_ words on another model (both made pictures smeary and half-painted)
+    negClashes() {
+      return window.NegativePrompt.clashes(this.form.prompt, this.form.negative_prompt, { family: this.family, flavor: this.currentFlavor });
+    },
+    negClash() {
+      const c = this.negClashes(), out = [];
+      if (c.style.length) out.push(`“${c.style.join(", ")}” in the negative works against your prompt, which asks for that style`);
+      if (c.score.length) out.push(`“${c.score.join(", ")}” only mean something to Pony models`);
+      return out.join(" · ");
+    },
+    fixNegClash() {
+      this.undoNegative = this.form.negative_prompt;
+      this.form.negative_prompt = this.negClashes().fixed;
+      this.status = "Took the clashing words out of the negative prompt (↩ undo to put them back)";
+    },
     suggestNegative(random) {
       this.undoNegative = this.form.negative_prompt;
       const embeds = this.negEmbeddings.map((e) => e.name).filter((n) => this.inNegative(n));  // keep the negative embeddings already there
@@ -13227,8 +13255,47 @@ const protoartApp = createApp({
       if (!file) return;
       if (file.size > 5 * 1024 * 1024) { this.promptIoMsg = "That file is too big for a prompt list."; return; }
       const reader = new FileReader();
-      reader.onload = () => {
-        const text = String(reader.result || "");
+      reader.onload = () => this.importPromptText(String(reader.result || ""));
+      reader.readAsText(file);
+    },
+    // 📂 From file… (Create → Saved, Image to image's 📒 My prompts): a picture's settings .json -> its prompt in the
+    // boxes; a prompt list (.json from Export, or .txt) -> your saved prompts (a list of one also goes in the box)
+    loadPromptFile(e) {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { this.status = "That file is too big for a prompt."; return; }
+      const reader = new FileReader();
+      reader.onload = () => this.promptFromText(String(reader.result || ""));
+      reader.readAsText(file);
+    },
+    promptFromText(text) {
+      let j = null;
+      try { j = JSON.parse(text); } catch { j = null; }
+      if (j && j.kind === "settings" && j.settings && typeof j.settings === "object") j = j.settings;  // ⤓ Settings .json
+      if (j && j.kind === "settings_list" && Array.isArray(j.items)) {  // Library → ⤓ Settings .json: a prompt list
+        const items = j.items.filter((x) => x && typeof x.prompt === "string" && x.prompt.trim());
+        if (items.length === 1) j = items[0];
+        else text = JSON.stringify({ prompts: items.map((x, i) => ({ name: x.prompt.replace(/[(),:\[\]]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5).join(" ").slice(0, 60) || `Prompt ${i + 1}`, prompt: x.prompt, negative: x.negative_prompt || "" })) });
+      }
+      if (j && !Array.isArray(j) && typeof j === "object" && typeof j.prompt === "string" && !Array.isArray(j.prompts)) {
+        this.form.prompt = j.prompt.slice(0, 4000);
+        if (typeof j.negative_prompt === "string" || typeof j.negative === "string") this.form.negative_prompt = String(j.negative_prompt ?? j.negative).slice(0, 4000);
+        this.status = "📂 Prompt loaded from the file";
+        return;
+      }
+      const incoming = this.importPromptText(text);
+      if (incoming.length === 1 && incoming[0].prompt != null) {
+        this.form.prompt = incoming[0].prompt;
+        if (incoming[0].negative) this.form.negative_prompt = incoming[0].negative;
+        this.status = "📂 Prompt loaded from the file (and kept in your saved prompts)";
+      } else if (incoming.length) {
+        this.status = `📂 ${this.promptIoMsg} They're in your saved prompts: pick one in “use a saved prompt…”.`;
+      } else {
+        this.status = "📂 No prompt found in that file.";
+      }
+    },
+    importPromptText(text) {
         let incoming = [];
         try {
           const j = JSON.parse(text);
@@ -13241,7 +13308,7 @@ const protoartApp = createApp({
           incoming = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
             .map((l) => ({ name: l.replace(/[(),:\[\]]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5).join(" ").slice(0, 60) || "Imported prompt", prompt: l.slice(0, 4000), negative: "" }));
         }
-        if (!incoming.length) { this.promptIoMsg = "No prompts found in that file."; return; }
+        if (!incoming.length) { this.promptIoMsg = "No prompts found in that file."; return []; }
         const list = [...this.promptPresets];
         let added = 0, renamed = 0;
         for (const p of incoming) {
@@ -13258,8 +13325,7 @@ const protoartApp = createApp({
         this.promptPresets = list.slice(0, 500);
         saveJSON("protoart.prompts", this.promptPresets);
         this.promptIoMsg = `Imported ${added} prompt${added === 1 ? "" : "s"}` + (renamed ? ` (${renamed} renamed to keep both)` : "") + (added < incoming.length ? ` · ${incoming.length - added} were already here` : "") + ".";
-      };
-      reader.readAsText(file);
+        return incoming;
     },
     async confirmSavePrompt() {
       const name = (this.promptBox?.name || "").trim();

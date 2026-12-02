@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- 🧩 Single-file MOSS-Image checkpoints (ComfyUI's format, fp8 with scale_weight / weight_scale, fused or separate q/k/v): recognised (before SD 1.5: they use "model.diffusion_model." too), listed as MOSS-Image models, allowed from Civitai, converted once on first use (`moss_ckpt.py` reads one tensor at a time from a memory map; `moss_worker.convert` re-stores each layer like the MOSS-Image copy on this Mac, 8-bit or the 8 GB mix, saves in ~1 GB parts, checks by loading strictly, links MOSS-Image's prompt reader, tokenizer, scheduler and decoder). "Turbo" files start at 8 steps / CFG 1. Tested end to end on a tiny MOSS-shaped fp8 checkpoint with a numpy stand-in for MLX.
+- ⚠ Negative prompt check (`NegativePrompt.clashes`): style words the prompt asks for (left in the negative from an earlier prompt) and Pony's score_ words on other models, shown under the negative box with a Fix.
+- ✨ Enhance for Z-Image: its own style (6-part order, 50–60 words, positive constraints, no weights; `zimage_tidy` enforces the rules on any writer's answer); the negative box says Z-Image Turbo doesn't use it.
+- 🔍 The picture viewer zooms with the mouse wheel (and pinch), drags when zoomed, double-click / Fit / 1:1, and starts at Fit per picture.
+- 📂 From file… in Create → Saved and Image to image's 📒 My prompts (`promptFromText`: settings .json, settings list, prompt list, .txt).
+
 ## 1.6.37
 
 - ▶ Run every look on one photo: a ✕ Deselect button (shown while a look is picked) un-picks it, as clicking its tile again does.
