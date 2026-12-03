@@ -31,8 +31,26 @@ WORKER = HERE / "h3_platos_worker.py"
 
 
 def home():
-    d = paths.HOME / "labs" / "platos"
+    """The test's work folder (~20 GB): on the drive with the most room — the app's folder, or next to your
+    downloaded models (often a big external drive). A test already started stays where it is."""
+    spots = [paths.HOME / "labs" / "platos", paths.hub_cache() / "protoart-labs" / "platos"]
+    for d in spots:
+        if (d / "state.json").exists():
+            return d
+
+    def free(d):
+        try:
+            p = d
+            while not p.exists():
+                p = p.parent
+            return shutil.disk_usage(p).free
+        except OSError:
+            return -1
+    d = max(spots, key=free)
     d.mkdir(parents=True, exist_ok=True)
+    _note = d / "state.json"
+    if not _note.exists():
+        _note.write_text("{}")
     return d
 
 
@@ -185,6 +203,9 @@ def run(python, emit, cancel_event, library=None):
     if not h3_engine.ready():
         raise RuntimeError("Make one MiniMax-H3-Image picture first (Create → MiniMax-H3), so it's on this Mac.")
     d, st = home(), _state()
+    if not st.get("small_done") and shutil.disk_usage(d).free < 22e9:
+        raise RuntimeError(f"The test needs about 20 GB free on the drive it works on ({d}), and there's "
+                           f"{shutil.disk_usage(d).free / 1e9:.0f} GB: free some space (or pick a downloads folder on a bigger drive in Settings) and try again.")
     status = lambda msg: emit({"type": "status", "msg": "🧪 Plato's Key test: " + msg})  # noqa: E731
     prog = lambda done, total: emit({"type": "progress", "image": 1, "images": 1, "step": int(done), "steps": max(1, int(total))})  # noqa: E731
 

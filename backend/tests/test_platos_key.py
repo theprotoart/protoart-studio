@@ -268,7 +268,11 @@ def test_whole_run_dry(tmp_path):
             c.parent.mkdir(parents=True, exist_ok=True)
             save_st(c, {"embedding": hw.states(core, big, big.lm, big.layers, hw.tokenize(None, [prompt]), [big.layers])[big.layers][0]})
 
-    saved = (h3_engine.ready, h3_engine.files, h3_engine._run, h3_engine.picture, paths.HOME, labs_platos.CHUNK)
+    saved = (h3_engine.ready, h3_engine.files, h3_engine._run, h3_engine.picture, paths.HOME, labs_platos.CHUNK, paths.hub_cache)
+    paths.hub_cache = lambda: tmp_path / "hub"
+    (tmp_path / "hub").mkdir()
+    du = labs_platos.shutil.disk_usage
+    labs_platos.shutil.disk_usage = lambda p: types.SimpleNamespace(free=10e12 if "hub" in str(p) else 30e9)
     events = []
     try:
         paths.HOME = tmp_path
@@ -283,7 +287,8 @@ def test_whole_run_dry(tmp_path):
         res2 = labs_platos.run("py", events.append, None)  # all done: nothing is made again
     finally:
         platos_prompts.make = prompts_saved
-        h3_engine.ready, h3_engine.files, h3_engine._run, h3_engine.picture, paths.HOME, labs_platos.CHUNK = saved
+        h3_engine.ready, h3_engine.files, h3_engine._run, h3_engine.picture, paths.HOME, labs_platos.CHUNK, paths.hub_cache = saved
+        labs_platos.shutil.disk_usage = du
         for k, v in saved_mods.items():
             if v is None:
                 sys.modules.pop(k, None)
@@ -291,6 +296,7 @@ def test_whole_run_dry(tmp_path):
                 sys.modules[k] = v
         sys.modules.pop("h3_platos_worker", None)
     assert Path(res["sheet"]).exists() and res2["sheet"] == res["sheet"]
+    assert "hub" in res["sheet"]  # the work went to the drive with more room
     assert n_pics == 3 * len(platos_prompts.TEST) and len(pics) == n_pics
     rep = res["report"]
     assert rep["checked"] and rep["check_rel"] < 1e-6

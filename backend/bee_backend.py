@@ -233,6 +233,8 @@ def move_downloads(a, emit_progress):
 
 
 def job_label(cmd, a):
+    if cmd == "labs_platos":
+        return "🧪 Plato's Key test (Labs)"
     if cmd == "compare":
         import grid
         p = ((a.get("base") or {}).get("prompt") or "").strip().replace("\n", " ")
