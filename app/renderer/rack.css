@@ -2916,6 +2916,15 @@ section.cfold > label:first-child:hover .cfold-chev, .i2ifold > h3:hover .cfold-
   text-transform: none; letter-spacing: normal; font-weight: normal; transition: transform .12s, box-shadow .12s; }
 .home-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 0 1px rgba(var(--accent-rgb, 232,184,74), .55); }
 .home-pic { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #111; }
+/* before / after split: the "before" picture covers the left half; hovering the card slides the line */
+.home-ba { position: relative; overflow: hidden; }
+.home-ba img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.home-ba-before { clip-path: inset(0 50% 0 0); transition: clip-path .5s ease; }
+.home-ba::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.6); transition: left .5s ease; }
+.home-card:hover .home-ba-before { clip-path: inset(0 75% 0 0); }
+.home-card:hover .home-ba::after { left: 25%; }
+.home-ba-tag { position: absolute; bottom: 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; background: rgba(0,0,0,.6); color: #fff; padding: 3px 8px; border-radius: 4px; z-index: 1; }
+.home-ba-tag.l { left: 8px; } .home-ba-tag.r { right: 8px; }
 .home-name { font-size: 16px; font-weight: 600; padding: 10px 14px 2px; }
 .home-text { font-size: 13px; color: #b9b4aa; padding: 0 14px 14px; line-height: 1.4; white-space: normal; }
 .home-recent h3 { margin: 24px 0 8px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }

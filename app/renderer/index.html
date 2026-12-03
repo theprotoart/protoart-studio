@@ -1325,7 +1325,12 @@
     <h2 class="home-hello">What would you like to do?</h2>
     <div class="home-cards">
       <button v-for="c in HOME_CARDS" :key="c.tab" class="home-card" @click="homeGo(c.tab)">
-        <img :src="'assets/presets/' + c.pic" alt="" class="home-pic" loading="lazy">
+        <span v-if="c.before" class="home-pic home-ba">
+          <img :src="'assets/' + c.pic" alt="" :style="{ objectPosition: c.pos }" loading="lazy">
+          <img :src="'assets/' + c.before" alt="" class="home-ba-before" :style="{ objectPosition: c.pos }" loading="lazy">
+          <span class="home-ba-tag l">Before</span><span class="home-ba-tag r">After</span>
+        </span>
+        <img v-else :src="'assets/' + c.pic" alt="" class="home-pic" :style="{ objectPosition: c.pos || '50% 50%' }" loading="lazy">
         <span class="home-name">{{ c.icon }} {{ c.title }}</span>
         <span class="home-text">{{ c.text }}</span>
       </button>

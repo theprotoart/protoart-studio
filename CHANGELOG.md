@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🏠 Home: new card pictures. Create shows a finished picture (assets/home/create_mummy.jpg); Image to image shows a before / after split of an outfit change (the line slides when you point at the card). Card pictures now live under assets/ with an optional focus point (`pos`).
+
 - 🔗 Chain → 📂 Open / drop a ComfyUI workflow (`comfy_chain.py`: API and saved formats, reroutes, LoRA chains, SamplerCustomAdvanced guider/noise/scheduler parts, LatentUpscale hires fix, VAEEncode img2img, KSamplerAdvanced refiner start step, LoadImage; upscale / FaceDetailer / rembg-type nodes → Tool steps; use-everywhere prompts through `settings_import`; a PNG's embedded workflow). The frontend lays the steps out by depth, picks your model with the same name or the same kind, and moves size / seed / negative into Create.
 
 - 🧪 Labs → Plato's Key test (`platos_key.py`: Procrustes rotation + global scale from running sums, and a ridge linear map as the yardstick; `h3_platos_worker.py`: Qwen3 / Qwen3-VL hidden states streamed one layer at a time with a whole chunk of prompts per layer, checked against h3-image-mlx's own `encode` first; `labs_platos.py`: Qwen3-VL-4B-Instruct download (Apache-2.0, language part merged into one file), 1,500 seeded prompts, best layer per map on held-out prompts, the 32B reader's first-token states kept by id, 8 held-out test prompts drawn three ways with one seed at 768², a contact sheet in the Library and report.json). `h3_engine.picture(embedding=…)` draws from a ready embedding (no reader stage, no cache write).
