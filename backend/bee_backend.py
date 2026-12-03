@@ -581,6 +581,12 @@ def handle_quick(cmd, a):
     if cmd == "set_settings":
         settings.update({k: v for k, v in a.items() if k in settings})
         return settings
+    if cmd == "comfy_chain":  # 🔗 Chain → 📂 Open a ComfyUI workflow: its samplers and tools as Chain steps (read only)
+        import comfy_chain
+        path = a.get("path")
+        if path and not (os.path.isabs(path) and os.path.isfile(path)):
+            raise ValueError("That file wasn't found.")
+        return comfy_chain.read(path=path, text=a.get("text"))
     if cmd == "pdf_prompts":  # 📄 the prompts in a PDF (Create → 📋 List, or a PDF dropped in Tools)
         import pdf_prompts
         return pdf_prompts.scan(a.get("path"))

@@ -1349,8 +1349,8 @@
       <button class="ghost small" :disabled="flow.running" @click="flowExample" title="Make → Redraw (adds detail) → Edit with words (finishes it) → Restore faces, with the models you have">Example</button>
       <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear">Clear</button>
       <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save</button>
-      <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click()" title="Open a chain saved with ⤓ Save (or drop the .json on the canvas)">📂 Open</button>
-      <input ref="flowOpen" type="file" accept=".json,application/json" hidden @change="flowImportFile">
+      <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click()" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open</button>
+      <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp" hidden @change="flowImportFile">
       <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ re-use unchanged steps</label>
       <span class="flow-zoom"><button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
         <button class="ghost small" @click="flowZoomTo(1)" title="Back to 100%">{{ Math.round(flow.zoom * 100) }}%</button>

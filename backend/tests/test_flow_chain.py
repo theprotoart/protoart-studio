@@ -97,3 +97,38 @@ def test_open_a_saved_chain_and_reuse_unchanged_steps():
     assert r["links"] == [{"from": "n1", "to": "n2"}, {"from": "n2", "to": "n7"}]  # no loop, no cable to nowhere
     assert r["next"] == 8
     assert r["same"] and r["input"] and r["strength"] and r["prompt"]
+
+
+def test_comfy_workflow_becomes_steps():
+    """📂 Open a ComfyUI workflow in Chain: the steps the backend read (comfy_chain) are laid out, cabled, given the
+    closest model of yours that can do them, and the first Make's size / seed / negative go into Create."""
+    if not shutil.which("node"):
+        return
+    import comfy_chain
+    import tests.test_comfy_chain as T
+    r = comfy_chain.to_chain(T.API)
+    expr = """(async () => {
+      globalThis.call = async () => (%s);
+      const M = globalThis.FlowMixin.methods, L = globalThis.FlowLogic;
+      const models = [{id: "sdxl_base", label: "SDXL Base", family: "sdxl", engine: "torch"},
+                      {id: "jugg", label: "JuggernautXL v9", path: "/m/juggernautXL_v9.safetensors", family: "sdxl", engine: "torch"},
+                      {id: "moss", label: "MOSS-Image", family: "moss", engine: "mlx"}];
+      const me = { flow: { nodes: [], links: [], next: 1, msg: "" }, form: { prompt: "", width: 512, height: 512, seed: -1, negative_prompt: "" },
+                   models, isInstalled: () => true, ramBlocked: () => false, sortModels: (x) => x, flowSave() {} };
+      for (const k of ["flowAdd", "flowModels"]) me[k] = M[k].bind(me);
+      const ok = await M.flowImportComfy.call(me, { text: "{}" });
+      return { ok, nodes: me.flow.nodes.map((n) => [n.type, n.model, n.tool, n.strength]), links: me.flow.links.length,
+               form: me.form, msg: me.flow.msg, fam: [L.familyOf("z_image_turbo_bf16"), L.familyOf("ponyDiffusionV6XL"), L.familyOf("x")] };
+    })()""" % json.dumps(r)
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["ok"]
+    assert got["nodes"] == [["make", "jugg", "enhance", 0.35], ["redraw", "jugg", "enhance", 0.45],
+                            ["tool", "", "enhance", 0.35], ["tool", "", "faces", 0.35]], got["nodes"]
+    assert got["links"] == 3
+    assert (got["form"]["width"], got["form"]["height"], got["form"]["seed"], got["form"]["negative_prompt"]) == (832, 1216, 42, "blurry")
+    assert "SomeCustomColorGrade" in got["msg"] and "inkwash" in got["msg"]
+    assert got["fam"] == ["zimage", "sdxl", None]

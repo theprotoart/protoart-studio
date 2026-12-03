@@ -25,6 +25,14 @@
   const Logic = {
     TYPES, TOOLS, EDIT_IDS,
     type(id) { return TYPES.find((t) => t.id === id) || TYPES[0]; },
+    // the kind of model a file name suggests (for a ComfyUI model that isn't on this Mac)
+    familyOf(name) {
+      const n = String(name || "").toLowerCase();
+      const hints = [["zimage", /z[-_ ]?image|zit\b/], ["flux2", /flux[-_.]?2|klein/], ["ernie", /ernie/], ["qwen21", /qwen/],
+                     ["sdxl", /sdxl|xl[-_ ]|pony|illustrious|noob|juggernautxl/], ["flux", /flux/], ["sd15", /sd[-_]?1\.?5|v1-5|realistic|dreamshaper/]];
+      const hit = hints.find(([, rx]) => rx.test(n));
+      return hit ? hit[0] : null;
+    },
     // what a model can do in a chain
     caps(m) {
       if (!m) return { make: false, redraw: false, edit: false };
@@ -312,8 +320,9 @@
       flowImportText(text) {
         let j;
         try { j = JSON.parse(text); } catch { j = null; }
+        if (j && typeof j === "object" && j.kind !== "protoart_chain" && Object.keys(j).length) return this.flowImportComfy({ text });  // a ComfyUI workflow?
         if (!j || j.kind !== "protoart_chain" || !Array.isArray(j.nodes) || !Array.isArray(j.links)) {
-          this.flow.msg = "⚠ That isn't a chain file (save one with ⤓ Save)."; return false;
+          this.flow.msg = "⚠ That isn't a chain file (save one with ⤓ Save) or a ComfyUI workflow."; return false;
         }
         const nodes = j.nodes.filter((n) => n && typeof n.id === "string" && TYPES.some((t) => t.id === n.type))
           .map((n) => ({ model: "", prompt: "", strength: 0.35, tool: "enhance", path: "", ...n, x: +n.x || 0, y: +n.y || 0, result: "", lastSig: "" }));
@@ -325,10 +334,69 @@
         this.flowSave();
         return true;
       },
+      // ComfyUI workflow → steps (backend/comfy_chain.py reads it; nothing is run): samplers → Make / Redraw, loaded
+      // pictures → Picture, upscale / face / background nodes → Tool. Each step gets the closest model of yours that can
+      // do it (same name first); what has no counterpart here is listed.
+      async flowImportComfy(src) {
+        let r;
+        try {
+          r = await call("comfy_chain", src);
+        } catch (e) {
+          this.flow.msg = "⚠ " + e.message;
+          return false;
+        }
+        Object.assign(this.flow, { nodes: [], links: [] });
+        const notes = [], byStep = {}, depth = {};
+        const pick = (type, name) => {
+          const list = this.flowModels(type);
+          if (name) {
+            const want = String(name).toLowerCase().replace(/\.(safetensors|ckpt|gguf|sft)$/, "").split(/[\\/]/).pop();
+            const m = list.find((x) => (x.label || "").toLowerCase().includes(want) || String(x.path || x.id).toLowerCase().includes(want));
+            if (m) return m.id;
+            const fam = Logic.familyOf(want);
+            const same = fam && list.find((x) => x.family === fam);
+            notes.push(`model “${name}” isn't here${same ? `: ${same.label} (same kind) is used` : ""}`);
+            if (same) return same.id;
+          }
+          return (list[0] || {}).id || "";
+        };
+        for (const st of r.steps) {
+          const d = st.from ? (depth[st.from] || 0) + 1 : 0;
+          depth[st.id] = d;
+          const rowOf = Object.values(byStep).filter((x) => depth[x.sid] === d).length;
+          const n = this.flowAdd(st.type, { x: 30 + d * (NODE_W + 70), y: 40 + rowOf * 330 }, false);
+          n.sid = st.id;
+          byStep[st.id] = Object.assign(n, { sid: st.id });
+          if (st.type === "tool") n.tool = st.tool;
+          if (st.type === "pic" && st.picture) notes.push(`choose the picture “${st.picture}” in its 🖼 step`);
+          if (st.type === "make" || st.type === "redraw") {
+            n.model = pick(st.type, st.model_name);
+            n.prompt = st.prompt || "";
+            if (st.type === "redraw" && st.strength != null) n.strength = Math.min(0.9, Math.max(0.1, st.strength));
+            if (st.loras && st.loras.length) notes.push(`LoRAs ${st.loras.map((l) => l.name).join(", ")}: add them in Create (Chain steps use Create's LoRAs)`);
+          }
+          if (st.from && byStep[st.from]) this.flow.links.push({ from: byStep[st.from].id, to: n.id });
+        }
+        for (const n of this.flow.nodes) delete n.sid;
+        const first = r.steps.find((x) => x.type === "make");
+        if (first) {  // the first picture's size, seed, steps, guidance and negative go into Create (the Make step uses them)
+          const f = this.form;
+          if (first.width && first.height) { f.width = Math.round(first.width / 16) * 16; f.height = Math.round(first.height / 16) * 16; }
+          if (first.seed != null) f.seed = first.seed;
+          if (first.negative_prompt) f.negative_prompt = first.negative_prompt;
+          if (!f.prompt && first.prompt) f.prompt = first.prompt;
+        }
+        if (r.skipped.length) notes.push(`not in the app, left out: ${r.skipped.join(", ")}`);
+        this.flowSave();
+        this.flow.msg = `ComfyUI workflow opened: ${r.steps.length} step${r.steps.length === 1 ? "" : "s"}.` + (notes.length ? " " + [...new Set(notes)].join(" · ") + "." : "") +
+          (r.notes.length ? " " + r.notes.join(" · ") + "." : "");
+        return true;
+      },
       flowImportFile(e) {
         const file = e.target.files && e.target.files[0];
         e.target.value = "";
         if (!file) return;
+        if (!/\.json$/i.test(file.name)) return this.flowImportComfy({ path: window.bee.pathForFile(file) });  // a picture with its workflow
         const r = new FileReader();
         r.onload = () => this.flowImportText(String(r.result || ""));
         r.readAsText(file);
@@ -337,10 +405,13 @@
         const file = [...(e.dataTransfer?.files || [])][0];
         if (!file) return;
         if (/\.json$/i.test(file.name)) { const r = new FileReader(); r.onload = () => this.flowImportText(String(r.result || "")); r.readAsText(file); return; }
-        if (/^image\//.test(file.type)) {  // a picture dropped on the canvas: a Picture step there
-          const n = this.flowAdd("pic", this.flowPoint(e), false);
-          n.path = window.bee.pathForFile(file);
-          this.flowSave();
+        if (/^image\//.test(file.type)) {  // a picture: its ComfyUI workflow if it has one, else a Picture step there
+          const path = window.bee.pathForFile(file), at = this.flowPoint(e);
+          call("comfy_chain", { path }).then(() => this.flowImportComfy({ path })).catch(() => {
+            const n = this.flowAdd("pic", at, false);
+            n.path = path;
+            this.flowSave();
+          });
         }
       },
       flowSig(n, inSig) {  // what a step's picture depends on: unchanged → its last picture is re-used
