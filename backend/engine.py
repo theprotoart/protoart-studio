@@ -2211,6 +2211,32 @@ class Engine:
                 raise UserError(str(e))
         return mlx_engine.PY
 
+    def labs_platos(self, args):
+        """🧪 Settings → Labs → Plato's Key test (labs_platos.py): a small prompt reader standing in for H3's 32B one."""
+        import h3_engine
+        import labs_platos
+        import net
+        py = self._h3_python()
+        self.unload()
+        net.set_online(True)  # the small reader's one-time download
+        try:
+            res = labs_platos.run(py, self.emit, self.cancel_event)
+        except h3_engine.Cancelled:
+            raise Cancelled()
+        except (h3_engine.H3Error, RuntimeError, ValueError) as e:
+            raise UserError(str(e))
+        finally:
+            net.set_online(False)
+        from PIL import Image as _Im
+        dst = paths.IMAGES_DIR / f"platos_key_test_{time.strftime('%Y%m%d_%H%M%S')}.png"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(res["sheet"], dst)
+        with _Im.open(dst) as im:
+            w, h = im.size
+        rec = self.library.add_image(str(dst), {"model": "labs:platos_key", "width": w, "height": h, "prompt": "Plato's Key test: 32B reader | 4B + Plato's Key | 4B + linear map",
+                                                     "labs": res["report"]}, kind="labs")
+        return rec
+
     def _h3_prepare(self, spec):
         """Download (resumable) and make the 4-bit copy, once. Asks for nothing: the licence must be accepted first."""
         import h3_engine

@@ -2995,3 +2995,4 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-port.out i { right: 12px; }
 .fn-port i { top: 17px; }
 .flow-node .fn-x { font-size: 13px; padding: 0 4px; width: auto; min-width: 0; line-height: 1.2; }
+.labs-item { margin: 6px 0 14px; }

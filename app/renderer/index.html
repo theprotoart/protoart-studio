@@ -6289,6 +6289,15 @@
 
     </section>
     <section class="set-sec">
+    <h2>🧪 Labs</h2>
+    <p class="hint">Experiments that might become features. They run on this Mac, take a while, and change nothing else in the app.</p>
+    <div class="labs-item">
+      <b>Plato's Key test</b> · can a small prompt reader (Qwen3-VL-4B) stand in for MiniMax-H3's 32B one?
+      <p class="hint">It fits Plato's Key (one rotation and one scale between the two readers) on 1,500 prompts, then draws 8 test prompts with the same seed three ways — the 32B reader as now, the 4B reader through Plato's Key, and the 4B reader through a plain linear map — side by side in one picture in the Library, with the numbers.
+        Needs MiniMax-H3-Image on this Mac. Downloads about 9 GB once (Qwen3-VL-4B, Apache-2.0) and uses about 20 GB of disk.
+        On an 8 GB Mac it takes several hours (leave it overnight); you can stop it and press the button again to carry on.</p>
+      <button class="ghost" :disabled="labsBusy" @click="runPlatosTest">{{ labsBusy ? 'Running… (see the queue)' : '🧪 Run the Plato\'s Key test' }}</button>
+    </div>
     <h2>Reset</h2>
     <p class="hint">Puts things back to how they were when the app was new. Your pictures, library, models, LoRAs, presets
       and saved trigger words are never deleted.</p>

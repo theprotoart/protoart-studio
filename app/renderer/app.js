@@ -1999,6 +1999,7 @@ const protoartApp = createApp({
           sections: [
             { h: "Since 1.6.37", items: [
               "<b>🔗 Chain, its own tab</b>: a canvas where a picture flows along cables from one step to the next, like a patchbay: ✨ Make (from words) → 🔄 Redraw (another model adds detail) → ✏️ Edit with words (finish it) → 🧰 Tools (enhance, faces, tiled upscale, cut out, film). An Out can feed several steps. Each step only lists the models that can do it (MOSS-Image only makes pictures; FLUX.2 Klein, FLUX 3 Klein and MiniMax-H3 edit with words; SD 1.5, SDXL, Z-Image, ERNIE and FLUX redraw), and <i>Which model can do which step?</i> shows them all. Image to image's old Model chain opens there. Like ComfyUI: double-click the canvas (or drop a cable on it) to add a step, the mouse wheel zooms and dragging the background moves around, ⏸ bypasses a step, ♻ steps whose settings and picture haven't changed keep their picture (only what you changed is made again), and ⤓ Save / 📂 Open keep a chain as a file.",
+              "<b>🧪 Labs → Plato's Key test</b> (Settings): can a small prompt reader (Qwen3-VL-4B) stand in for MiniMax-H3's 32B one? It fits one rotation and one scale between the two readers on 1,500 prompts, then draws 8 test prompts three ways with the same seed and puts them side by side in the Library. A first step towards H3 video on smaller Macs. Several hours on 8 GB; it can be stopped and carried on.",
               "<b>🏠 Home</b>: the app opens on a page with a card for each part of the app. Settings → Options → <i>Open the app on Home</i> turns it off (it then opens in Create).",
               "<b>📄 Prompts from a PDF</b>: drop a PDF on Create's prompt box or on Tools (or pick one in 📋 List → Load a .txt or PDF): its prompts (“Prompt:” lines with their negative, numbered lists, quoted prompts) become a prompt list to queue, and 💾 saves them to your prompts.",
               "<b>★ Z-Image: Best results</b> square 1536 × 1536 at 9 steps, guidance 4 (a tester's favourite; slow on 8 GB Macs), and <b>768 × 1344 / 1344 × 768</b> sizes.",
@@ -3495,6 +3496,7 @@ const protoartApp = createApp({
               "<b>⚠ under the negative prompt</b>: the negative has words that fight your prompt (e.g. “photorealistic, photo” left from a cartoon prompt while you ask for a photo, or Pony's score_ words on another model). Press <b>Fix</b> to take them out (↩ undo puts them back).",
               "<b>📂 From file…</b> (Create → Saved, and Image to image's 📒 My prompts): a picture's settings .json puts its prompt in the box; a list of prompts (.json or .txt, one per line) goes into your saved prompts." ] },
               "<b>“LoRA … was made for ERNIE, so it can't be used with Z-Image”</b> (or the other way round): the two look alike, so the LoRA's layers decide. Take it off or pick the right model; if it's listed under the wrong type, fix it in Models → Fix a type.",
+              "<b>🧪 Plato's Key test “doesn't match MiniMax-H3's own”</b>: a safety check before the long part found a difference in how the prompt is read, so it stopped instead of giving misleading pictures. Send the backend log (Settings → Backend log).",
               "<b>📄 “This PDF has no text in it”</b>: the pages are pictures (a scan or a photo). The first PDF needs the internet once (the PDF reader, about 1 MB).",
             { h: "Pony and other SDXL files: first load takes minutes", items: [
               "On 8 GB Macs, SDXL checkpoint files (Pony, Illustrious, your own) are converted to 8-bit the first time (<i>Converting … to 8-bit (first time only)</i>) and the copy is saved (~2.6 GB in the data folder), so later loads take well under a minute.",
@@ -3606,6 +3608,7 @@ const protoartApp = createApp({
       embMsg: "",
       modelFilter: "all",
       shop: { family: "all", search: "", fav: false }, // Models tab
+      labsBusy: false,  // 🧪 a Labs test is running
       qDrag: null,  // ≡ a queued job being dragged: { id, over, above }
       mpanels: { link: false, own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
       link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add from link
@@ -8175,6 +8178,20 @@ const protoartApp = createApp({
       this.flowSave();
       this.tab = "flow";
       this.flow.msg = pic.path ? "Your picture and the chain's steps are here: add steps with ＋, then ▶ Run chain." : "Choose the picture to start from, then add steps.";
+    },
+    async runPlatosTest() {  // 🧪 Settings → Labs: Plato's Key test (backend/labs_platos.py)
+      this.labsBusy = true;
+      try {
+        const rec = await this.runJob("labs_platos", {});
+        if (rec && rec.id != null) {
+          this.status = "🧪 Plato's Key test done: 32B reader | 4B + Plato's Key | 4B + linear map";
+          this.detail = rec;
+        }
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.labsBusy = false;
+      }
     },
     homeGo(t) {  // 🏠 a Home card: open that part of the app
       if (t === "i2i") return this.openI2I();

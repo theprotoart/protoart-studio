@@ -211,8 +211,8 @@ def starving(base, now):
     return swap - base[1] >= 3 and avail < max(0.4, total * 0.05)
 
 
-def _run(python, args, on_line, cancel_event=None):
-    proc = subprocess.Popen([str(python), str(WORKER), *map(str, args)], stdout=subprocess.PIPE,
+def _run(python, args, on_line, cancel_event=None, worker=None):
+    proc = subprocess.Popen([str(python), str(worker or WORKER), *map(str, args)], stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, cwd=str(HERE))
     stop = threading.Event()
     starved = []
@@ -321,7 +321,7 @@ def fast_lora(download=False):
 
 
 def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_event=lambda ev: None,
-            cancel_event=None, ref_sides=None, loras=None, steps=6, preview=False):
+            cancel_event=None, ref_sides=None, loras=None, steps=6, preview=False, embedding=None):
     """One picture -> out (PNG). refs: reference pictures (Edit: "<Picture 1>" is the first); ref_sides: the short side
     each goes in at (each costs as much work as the picture drawn: (side/32)² tokens). Returns the timings."""
     if not ready():
@@ -344,7 +344,10 @@ def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_e
             "preview_factors": str(paths.HOME / "h3_preview_colours.json"),
             "paths": {k: str(v) for k, v in files().items()}}))
         stages = ["text", *(["refs"] if refs else []), "dit", "vae"]
-        if cached.exists():
+        if embedding is not None:  # 🧪 an embedding made another way (Labs → Plato's Key test): no prompt reader, no cache
+            shutil.copy(embedding, work / "embedding.safetensors")
+            stages.remove("text")
+        elif cached.exists():
             shutil.copy(cached, work / "embedding.safetensors")
             stages.remove("text")
         # the reference pictures, read once: more seeds or more pictures of the same edit skip this stage
@@ -356,12 +359,17 @@ def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_e
             on_event({"type": "stage", "stage": s})
             done = _run(python, ["stage", s, work], on_event, cancel_event)
             timings[s] = (done or {}).get("seconds")
-            if s == "text":
+            if s == "text" and embedding is None:
                 shutil.copy(work / "embedding.safetensors", cached)
             if s == "refs" and refs_cached is not None:
                 shutil.copy(work / "references.safetensors", refs_cached)
         shutil.copy(work / "image.png", out)
     return timings
+
+
+def prompt_cache_file(prompt):
+    """Where the 32B reader's embedding of a text-only prompt is kept (see picture())."""
+    return paths.HOME / "h3-prompts" / f"{_cache_key(prompt + json.dumps([]), [])}.safetensors"
 
 
 def edit_prompt(prompt, n_pictures):
