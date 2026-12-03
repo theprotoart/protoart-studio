@@ -114,7 +114,7 @@ const CHECK = `
     page.on("pageerror", (e) => console.log(`  [page error] ${(e.stack || e.message).split("\n").slice(0, 3).join(" | ")}`));
     await page.goto("file://" + path.join(tmp, "renderer", "index.html"));
     await page.waitForTimeout(1500);
-    const tabs = ["create", "i2i", "tools", "train", "library", "models", "settings", "help"];  // the order of the tab buttons
+    const tabs = ["home", "create", "i2i", "flow", "tools", "train", "library", "models", "settings", "help"];  // the order of the tab buttons
     for (let ti = 0; ti < tabs.length; ti++) {
       const t = tabs[ti];
       const ok = await page.evaluate((i) => { const b = document.querySelectorAll("nav > button")[i]; if (b) b.click(); return !!b; }, ti);
@@ -125,9 +125,18 @@ const CHECK = `
       }
       await page.waitForTimeout(600);
       // Image to image's modes: click each mode button (by its words)
-      const views = t === "i2i" ? ["Change it", "Edit with words", "Remove", "Inpaint", "Text & balloons", "Relight", "Camera angle", "Combine"] : [null];
+      const views = t === "i2i" ? ["Change it", "Edit with words", "Remove", "Inpaint", "Text & balloons", "Relight", "Camera angle", "Combine"]
+        : t === "flow" ? [null, "Example", "+menu"] : [null];
       for (const v of views) {
-        if (v) {
+        if (v === "+menu") {  // 🔗 Chain: double-click the canvas → the add-a-step menu, zoomed out a little
+          await page.evaluate(() => {
+            const c = document.querySelector(".flow-canvas"), r = c.getBoundingClientRect();
+            const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy;
+            vm.flow.zoom = 0.8;
+            c.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: r.left + 300, clientY: r.top + 300 }));
+          });
+          await page.waitForTimeout(350);
+        } else if (v) {
           const found = await page.evaluate((v) => {
             const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent.replace(/^\W+/, "").trim().startsWith(v));
             if (b) b.click();
@@ -149,7 +158,7 @@ const CHECK = `
     // every Transform look and quick edit (each has its own boxes and choice buttons): open each one and check it
     const ids = await page.evaluate(() => {
       const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy;
-      document.querySelectorAll("nav > button")[1].click();
+      document.querySelectorAll("nav > button")[2].click();
       vm.form.i2i_mode = "edit";
       return (typeof vm.EDIT_RECIPES === "function" ? vm.EDIT_RECIPES() : vm.EDIT_RECIPES || []).map((r) => r.id).filter(Boolean);
     }).catch((e) => { console.log("  (looks not listed: " + e.message.slice(0, 200) + ")"); return []; });

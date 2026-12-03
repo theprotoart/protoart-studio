@@ -1562,6 +1562,18 @@ const MODEL_GUIDES = {
 const CLIP_KEY = "protoart.clipSkip"; // per-model CLIP skip you picked (overrides the recommendation)
 
 const STEP_REUSE_FAMILIES = ["flux2", "flux3", "qwen21", "fibo2"];  // ♻️ (mlx_worker.reuse_steps / mflux's StepCache)
+// 🏠 Home: one card per part of the app, with one of the app's own example pictures
+const HOME_CARDS = [
+  { tab: "create", icon: "✨", title: "Create", pic: "tf_editorial.jpg", text: "Describe a picture and make it. Pick a model, add LoRAs, choose a size." },
+  { tab: "i2i", icon: "🖼", title: "Image to image", pic: "tf_anime.jpg", text: "Start from a picture: change its style, edit it with words, change an outfit, fill in or expand it." },
+  { tab: "flow", icon: "🔗", title: "Chain", pic: "tf_comic_cover.jpg", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
+  { tab: "tools", icon: "🧰", title: "Tools", pic: "tf_fx_glass.jpg", text: "Enhance and upscale, restore faces, cut out, relight, film looks, vectorize." },
+  { tab: "train", icon: "🎓", title: "Train", pic: "tf_figurine_desk.jpg", text: "Teach a model a face, a character or a style from your own pictures (a LoRA)." },
+  { tab: "library", icon: "📚", title: "Library", pic: "tf_90s_film.jpg", text: "Every picture you've made, with its prompt and settings, to search and reuse." },
+];
+function isPdf(file) {  // 📄 a PDF (for its prompts)
+  return !!file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name || ""));
+}
 function loadJSON(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback;
@@ -1606,6 +1618,18 @@ function setupPanelFolds() {
     saveJSON(KEY, [...shut]);
     apply();
   });
+  // fold all / open all for one tab's panels (Tools' collapse all)
+  window.PanelFolds = {
+    all(root, fold) {
+      if (!root) return;
+      apply();
+      for (const card of root.querySelectorAll(".card[data-foldable]")) {
+        if (fold) shut.add(card.dataset.foldable); else shut.delete(card.dataset.foldable);
+      }
+      saveJSON(KEY, [...shut]);
+      apply();
+    },
+  };
   apply();
 }
 
@@ -1641,10 +1665,13 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
+  mixins: window.FlowMixin ? [window.FlowMixin] : [],  // 🔗 Chain tab (flow.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
-      tab: "create",
+      // 🏠 the app opens on Home (cards for each tab), unless you chose to land in Create (Settings → Look)
+      tab: loadJSON(OPTS_KEY, {}).start_home === false ? "create" : "home",
+      HOME_CARDS,
       theme: window.RackTheme ? window.RackTheme.get() : "dark", // faceplate: light / dark / system (rack.js)
       skin: window.RackTheme && window.RackTheme.getSkin ? window.RackTheme.getSkin() : "studio", // theme colours (rack.js)
       SKIN_LIST: [
@@ -1693,7 +1720,7 @@ const protoartApp = createApp({
       wild: { open: false, files: [], folder: "", preview: [] },
       i2iFolds: loadJSON("protoart.i2iFolds", {}),  // Image to image cards folded down to their title
       ptool: "",  // Create → the prompt tools row: which small panel is open ("enhance", "saved", "image", "random")
-      batch: { open: false, text: "", keepPrompt: false },
+      batch: { open: false, text: "", keepPrompt: false, pdf: null },  // pdf: prompts read from a PDF (📄)
       loraRand: Object.assign({ min: 1, max: 2, wmin: 0.6, wmax: 1.0, every: false, knownOnly: true, picked: [], words: [] },
                               loadJSON("protoart.loraRand", {})),
       ipDragOver: false,
@@ -1971,6 +1998,14 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.37", items: [
+              "<b>🔗 Chain, its own tab</b>: a canvas where a picture flows along cables from one step to the next, like a patchbay: ✨ Make (from words) → 🔄 Redraw (another model adds detail) → ✏️ Edit with words (finish it) → 🧰 Tools (enhance, faces, tiled upscale, cut out, film). An Out can feed several steps. Each step only lists the models that can do it (MOSS-Image only makes pictures; FLUX.2 Klein, FLUX 3 Klein and MiniMax-H3 edit with words; SD 1.5, SDXL, Z-Image, ERNIE and FLUX redraw), and <i>Which model can do which step?</i> shows them all. Image to image's old Model chain opens there. Like ComfyUI: double-click the canvas (or drop a cable on it) to add a step, the mouse wheel zooms and dragging the background moves around, ⏸ bypasses a step, ♻ steps whose settings and picture haven't changed keep their picture (only what you changed is made again), and ⤓ Save / 📂 Open keep a chain as a file.",
+              "<b>🏠 Home</b>: the app opens on a page with a card for each part of the app. Settings → Options → <i>Open the app on Home</i> turns it off (it then opens in Create).",
+              "<b>📄 Prompts from a PDF</b>: drop a PDF on Create's prompt box or on Tools (or pick one in 📋 List → Load a .txt or PDF): its prompts (“Prompt:” lines with their negative, numbered lists, quoted prompts) become a prompt list to queue, and 💾 saves them to your prompts.",
+              "<b>★ Z-Image: Best results</b> square 1536 × 1536 at 9 steps, guidance 4 (a tester's favourite; slow on 8 GB Macs), and <b>768 × 1344 / 1344 × 768</b> sizes.",
+              "<b>Civitai LoRAs start at the strength their page recommends</b> (Usage Tips · Strength), with their trigger words; a file that's already downloaded is used instead of stopping with “is already in”.",
+              "<b>≡ Drag the queue</b>: drag a waiting job by its handle to change when it runs (instead of ▲ / ▼).",
+              "<b>collapse all / expand all</b> in Tools and the Models tab; <b>Add from link</b> starts folded; <b>Fix a type</b> no longer leaves a big gap when a name is very long.",
+              "<b>Fixes</b>: an ERNIE LoRA in a folder set to Z-Image (or the other way round) now says which model it's for instead of “No LoRA layers were applied”; a LoRA file with its layers written twice (“both map to…”) works; a LoRA you trained keeps its type in any folder, and <i>Use it in Create</i> says why if it can't be shown.",
               "<b>🔤 Fill a shape → ⭐ Shape</b>: illusion patterns (two spirals, rings, 2 × 2 / 4 × 4 / 5 × 5 / 8 × 8 checkerboards, QR-style squares, nested corners), and <b>↻ Rotate</b>, <b>⇋ Flip</b> and <b>⇵ Flip</b> for any shape.",
               "<b>More ✨ Enhance writers</b> (Settings → ✨ Enhance writes with): <b>Qwen3.5 9B Defiant Fable</b> on 16 GB+ Macs and <b>Qwen3.6 27B Fable Fusion</b> on 32 GB+ Macs (both by DavidAU, uncensored), plus <b>🦙 any model you run in Ollama</b> (e.g. eriktonon/qwen3.8-uncensored). They follow the same rules as the built-in writer for each model.",
               "<b>✨ Enhance for MiniMax-H3 Image</b> writes plain sentences and keeps the words the picture must show exactly as you wrote them.",
@@ -2745,6 +2780,15 @@ const protoartApp = createApp({
               "<b>Not yet</b> (these use the standard engine, as before): InstantID, regions, 🎲 Small change, Seamless, older .pt embeddings, [a:b] prompt editing, LoHa / LoKr LoRAs, other samplers, and v-prediction models.",
               "<b>If something goes wrong</b> it isn't lost: that picture is made with the standard engine instead, and the Backend log says why. The same seed gives a different picture than the standard engine (each makes its starting noise its own way)." ] },
           ] },
+        { id: "flow", go: "flow", icon: "🔗", title: "Chain", summary: "Send a picture from one model or tool to the next",
+          sections: [
+            { h: "How it works", items: [
+              "Press <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours), then add the steps that follow: <b>🔄 Redraw</b> (another model redraws it, e.g. Z-Image adding detail at 30%), <b>✏️ Edit with words</b> (say what to change), <b>🧰 Tool</b> (enhance, restore faces, tiled upscale, cut out, film look; they use the settings in Tools).",
+              "A new step is cabled after the last one. To wire it yourself, drag from a step's <b>Out</b> ● (right) to another step's <b>In</b> ● (left); click a cable to take it out. One Out can feed several steps, to try two finishes of the same picture.",
+              "<b>Each step only lists the models that can do it</b>: some only make new pictures (MOSS-Image), some change a picture when you tell them what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3), and SD 1.5, SDXL, Z-Image, ERNIE and FLUX can redraw a picture. <i>Which model can do which step?</i> under the canvas shows every model on this Mac.",
+              "Leave Make's or Redraw's words empty to use Create's prompt. Make uses Create's size; Create's LoRAs are used when the model is the same type. Every step's picture is saved in the Library; click one on the canvas to see it big.",
+              "<b>Like ComfyUI</b>: double-click the canvas to add a step (type to search); drop a cable on the empty canvas to add the step that follows; the wheel zooms, dragging the background moves around; Delete removes the picked step and ⌘↵ runs. <b>⏸</b> bypasses a step (the picture goes straight through). With <b>♻ re-use unchanged steps</b> on, a step whose settings and incoming picture are the same as last time keeps its picture, so changing the last step only makes the last step again; <b>↻</b> on a step makes it again. <b>⤓ Save</b> / <b>📂 Open</b> (or drop the .json on the canvas) keep and share chains; drop a picture on the canvas for a Picture step.",
+              "<b>Example</b> builds ERNIE → Z-Image (detail) → MiniMax-H3 or Klein (finish) → Restore faces with the models you have. Each model loads in turn (20–60 s on an 8 GB Mac)." ] } ] },
         { id: "i2i", go: "i2i", icon: "🖼", title: "Image to image", summary: "Change a picture, or follow its structure with ControlNet",
           sections: [
             { h: "🔁 Face swap, 🔗 model chain, Union ProMax", items: [
@@ -3450,6 +3494,8 @@ const protoartApp = createApp({
               "<b>🧩 MOSS-Image checkpoints</b> (e.g. a Juggernaut-style MOSS finetune from Civitai): add them like any checkpoint. The first picture converts the file once (a few minutes) to the app's MOSS-Image format; it uses MOSS-Image's own prompt reader and picture decoder, so MOSS-Image downloads too if it isn't on this Mac yet. A “Turbo” file starts at 8 steps, CFG 1.",
               "<b>⚠ under the negative prompt</b>: the negative has words that fight your prompt (e.g. “photorealistic, photo” left from a cartoon prompt while you ask for a photo, or Pony's score_ words on another model). Press <b>Fix</b> to take them out (↩ undo puts them back).",
               "<b>📂 From file…</b> (Create → Saved, and Image to image's 📒 My prompts): a picture's settings .json puts its prompt in the box; a list of prompts (.json or .txt, one per line) goes into your saved prompts." ] },
+              "<b>“LoRA … was made for ERNIE, so it can't be used with Z-Image”</b> (or the other way round): the two look alike, so the LoRA's layers decide. Take it off or pick the right model; if it's listed under the wrong type, fix it in Models → Fix a type.",
+              "<b>📄 “This PDF has no text in it”</b>: the pages are pictures (a scan or a photo). The first PDF needs the internet once (the PDF reader, about 1 MB).",
             { h: "Pony and other SDXL files: first load takes minutes", items: [
               "On 8 GB Macs, SDXL checkpoint files (Pony, Illustrious, your own) are converted to 8-bit the first time (<i>Converting … to 8-bit (first time only)</i>) and the copy is saved (~2.6 GB in the data folder), so later loads take well under a minute.",
               "<b>“Cannot copy out of meta tensor”</b> came from the old way of loading these files and is fixed; if you still see it, quit and start the app again." ] },
@@ -3560,7 +3606,8 @@ const protoartApp = createApp({
       embMsg: "",
       modelFilter: "all",
       shop: { family: "all", search: "", fav: false }, // Models tab
-      mpanels: { link: true, own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
+      qDrag: null,  // ≡ a queued job being dragged: { id, over, above }
+      mpanels: { link: false, own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
       link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add from link
       addons: { list: [], values: {}, text: {}, running: null, installing: false },  // 🧩 Tools → Add-ons
       fastDefault: loadJSON("protoart.fastDefault", true),
@@ -3601,6 +3648,9 @@ const protoartApp = createApp({
   },
 
   computed: {
+    homeRecent() {  // 🏠 the latest pictures of this session (made here or opened)
+      return (this.session || []).filter((r) => r && r.id != null && r.path).slice(0, 8);
+    },
     detailOriginalPrompt() {
       const d = this.detail;
       const o = d && d.settings && d.settings.original_prompt;
@@ -4690,7 +4740,11 @@ const protoartApp = createApp({
       sets.zimage = [["Square 1:1", 1024, 1024], ["Portrait 2:3", 832, 1248], ["Landscape 3:2", 1248, 832],  // the official demo's 1024 set
                      ["Portrait 3:4", 864, 1152], ["Landscape 4:3", 1152, 864], ["Tall 9:16", 720, 1280], ["Wide 16:9", 1280, 720],
                      ["Portrait 7:9", 896, 1152], ["Landscape 9:7", 1152, 896], ["Tall 9:21", 576, 1344], ["Cinema 21:9", 1344, 576],
-                     ["Large square", 1280, 1280], ["Large 2:3", 1024, 1536], ["Large 3:2", 1536, 1024], ["Best square", 1536, 1536]];
+                     ["Large square", 1280, 1280], ["Large 2:3", 1024, 1536], ["Large 3:2", 1536, 1024],
+                     // ★ tried and loved: 1536 × 1536 at 9 steps, guidance 4 (a tester's favourite; slow on 8 GB Macs)
+                     ["★ Best results: square 1536 · 9 steps · guidance 4", 1536, 1536, "", { steps: 9, cfg: 4 }],
+                     // the popular phone shape at 1024's worth of pixels (other apps' "9:16 · 768 × 1344"): asked for by name
+                     ["Tall 768 × 1344", 768, 1344, "768×1344"], ["Wide 1344 × 768", 1344, 768, "1344×768"]];
       sets.h3 = [["★ Best results: portrait 3:4", 1088, 1456], ["★ Best results: landscape 4:3", 1456, 1088],  // tried and loved
                  ["Square 1:1", 1024, 1024], ["Portrait 7:9", 896, 1152], ["Landscape 9:7", 1152, 896],  // MiniMax-H3's own list
                  ["Portrait 2:3", 832, 1216], ["Landscape 3:2", 1216, 832], ["Tall 9:16", 768, 1344], ["Wide 16:9", 1344, 768],
@@ -4710,7 +4764,7 @@ const protoartApp = createApp({
                     ["Portrait 3:4", 1024, 1360], ["Landscape 4:3", 1360, 1024], ["Tall 9:16", 1024, 1824], ["Wide 16:9", 1824, 1024],
                     ["Large square", 1536, 1536], ["2K square", 2048, 2048], ["2K 9:16", 1152, 2048], ["2K 16:9", 2048, 1152]];
       sets.moss = [...sets.sdxl.filter(([l]) => l !== "Small square" && !l.startsWith("Large")), ["Small square", 768, 768], ["Large square", 1456, 1456]];  // 1456: its README's example
-      return (sets[this.family] || sets.sdxl).map(([label, w, h]) => ({ label, w, h }));
+      return (sets[this.family] || sets.sdxl).map(([label, w, h, short, also]) => ({ label, w, h, ...(short ? { short } : {}), ...(also ? { also } : {}) }));
     },
     sizeGrid() {  // the shape buttons lined up: Portrait and Landscape share columns (2:3 over 3:2…), a row per size (Draft, Medium…)
       const tiers = this.sizeTiers;
@@ -4722,6 +4776,7 @@ const protoartApp = createApp({
       };
       const ratioOf = (p) => Math.round((Math.max(p.w, p.h) / Math.min(p.w, p.h)) * 20) / 20;
       const short = (p) => {
+        if (p.short) return p.short;
         const m = p.label.match(/\d+:\d+/);
         if (m) return (p.label.startsWith("★") ? "★ " : "") + m[0];
         const g = (a, b) => (b ? g(b, a % b) : a), k = g(p.w, p.h);
@@ -4733,7 +4788,7 @@ const protoartApp = createApp({
       for (const p of this.sizePresets) {
         const t = tierOf(p);
         if (p.w === p.h) {
-          if (!squares.some((q) => q.tier === t.id)) squares.push({ ...p, tier: t.id, short: t.label });
+          if (!squares.some((q) => q.tier === t.id)) squares.push({ ...p, tier: t.id, short: (p.label.startsWith("★") ? "★ " : "") + t.label });
           continue;
         }
         const g = groups[p.h > p.w ? "Portrait" : "Landscape"];
@@ -5943,6 +5998,12 @@ const protoartApp = createApp({
       this.form.width = p.w;
       this.form.height = p.h;
       if (this.form.size_link) this.form.size_ratio = p.w / p.h;
+      if (p.also) {  // ★ a size that comes with its steps and guidance
+        Object.assign(this.form, p.also);
+        const slow = this.sys && this.sys.ram_gb && this.sys.ram_gb < 16;
+        this.status = `★ ${p.w} × ${p.h} · ${p.also.steps} steps · guidance ${p.also.cfg}` +
+          (slow ? ": great results, but slow on this Mac (about 15–20 min a picture on 8 GB; guidance above 1 draws twice per step)" : "");
+      }
     },
     toggleSizeLink() {
       this.form.size_link = !this.form.size_link;
@@ -6295,8 +6356,16 @@ const protoartApp = createApp({
     },
     addLoraByName(name) {
       if (!this.form.loras.some((l) => l.name === name)) {
-        this.form.loras.push({ name, weight: this.loraDefaultWeight(name) ?? 1.0 });  // your saved weight, if any
-        this.fetchTriggers(name).then(() => {
+        const own = this.loraDefaultWeight(name);
+        this.form.loras.push({ name, weight: own ?? 1.0 });  // your saved weight, if any
+        this.fetchTriggers(name).then((info) => {
+          // no weight of your own: the strength its Civitai page recommends ("Usage Tips · Strength 1.5")
+          const rec = info && typeof info.strength === "number" ? info.strength : null;
+          const row = this.form.loras.find((l) => l.name === name);
+          if (own == null && rec != null && row && row.weight === 1.0 && rec !== 1) {
+            row.weight = rec;
+            this.status = `${name} starts at ${rec}, the strength its Civitai page recommends`;
+          }
           if (!this.opts.auto_triggers) return;
           const words = this.activeTriggers(name).filter((w) => !this.inPrompt(w));
           if (words.length) {
@@ -6856,12 +6925,16 @@ const protoartApp = createApp({
     },
     toolDrop(e) {
       this.tool.dragOver = false;
+      const pdf = [...(e.dataTransfer?.files || [])].find(isPdf);
+      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf));  // 📄 a PDF: its prompts become a prompt list
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);
       if (file) this.setToolFile(window.bee.pathForFile(file), file.name);
       else this.error = "Drop a picture (PNG, JPEG, WebP, HEIC, TIFF, AVIF, PSD, GIF, BMP or camera RAW).";
     },
     async promptCardDrop(e) {  // 📝 Image → prompt: a picture dropped on the module becomes the Tools picture and is read
       this.promptCardOver = false;
+      const pdf = [...(e.dataTransfer?.files || [])].find(isPdf);
+      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf));
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);
       if (!file) return (this.error = "Drop a picture (PNG, JPEG, WebP, HEIC, TIFF, AVIF, PSD, GIF, BMP or camera RAW).");
       await this.setToolFile(window.bee.pathForFile(file), file.name);
@@ -7946,6 +8019,16 @@ const protoartApp = createApp({
     shopShut(id) {
       return !!this.shopFolds[id];
     },
+    modelsFoldAll(shut) {  // Models tab: fold (or open) every panel and model group at once
+      for (const k of Object.keys(this.mpanels)) this.mpanels[k] = !shut;
+      const all = { extras: shut };
+      for (const g of this.shopModels || []) all[g.id] = shut;
+      this.shopFolds = all;
+      saveJSON("protoart.shopFolds", all);
+    },
+    toolsFoldAll(shut) {  // Tools: fold (or open) every module down to its title
+      window.PanelFolds && window.PanelFolds.all(document.querySelector("main.tools"), shut);
+    },
     shopFoldToggle(id) {
       this.shopFolds = { ...this.shopFolds, [id]: !this.shopFolds[id] };
       saveJSON("protoart.shopFolds", this.shopFolds);
@@ -8071,9 +8154,58 @@ const protoartApp = createApp({
       const file = e.target.files?.[0];
       e.target.value = "";
       if (!file) return;
+      if (isPdf(file)) return this.pdfPrompts(window.bee.pathForFile(file));
       const r = new FileReader();
       r.onload = () => { this.batch.text = String(r.result || ""); };
       r.readAsText(file);
+    },
+    chainToFlow() {  // Image to image's old Model chain → the Chain tab: your picture, then your old steps as Redraw / Edit steps
+      if (this.flow.running) { this.tab = "flow"; return; }
+      Object.assign(this.flow, { nodes: [], links: [], msg: "" });
+      const pic = this.flowAdd("pic", { x: 30, y: 40 });
+      pic.path = this.form.init_image || "";
+      for (const st of this.chain.steps.filter((x) => x.model)) {
+        const m = this.models.find((x) => x.id === st.model);
+        const edit = m && window.FlowLogic.caps(m).edit && !window.FlowLogic.caps(m).redraw;
+        const n = this.flowAdd(edit ? "edit" : "redraw");
+        n.model = st.model;
+        n.strength = Number(st.strength) || 0.35;
+        n.prompt = edit ? (st.extra || "") : [this.form.prompt, st.extra].filter(Boolean).join(", ");
+      }
+      this.flowSave();
+      this.tab = "flow";
+      this.flow.msg = pic.path ? "Your picture and the chain's steps are here: add steps with ＋, then ▶ Run chain." : "Choose the picture to start from, then add steps.";
+    },
+    homeGo(t) {  // 🏠 a Home card: open that part of the app
+      if (t === "i2i") return this.openI2I();
+      if (t === "train") return this.openTrain();
+      if (t === "library") return this.openLibrary();
+      this.tab = t;
+    },
+    async pdfPrompts(path) {  // 📄 the prompts in a PDF → Create's 📋 prompt list (one job per prompt), ready to queue
+      if (!path) return;
+      this.status = "📄 Reading the PDF for prompts…";
+      let r;
+      try {
+        r = await call("pdf_prompts", { path });
+      } catch (e) {
+        this.error = e.message;
+        return;
+      }
+      if (!r.prompts.length) { this.error = r.note || "No prompts found in that PDF."; return; }
+      this.tab = "create";
+      Object.assign(this.batch, { open: true, text: r.prompts.map((x) => x.prompt.replace(/\s*\n\s*/g, " ")).join("\n"),
+                                  pdf: { name: r.name, pages: r.pages, items: r.prompts, saved: false } });
+      this.status = `📄 ${r.prompts.length} prompt${r.prompts.length === 1 ? "" : "s"} found in ${r.name}: edit the list, then queue it (or save them to your prompts)`;
+    },
+    pdfSavePrompts() {  // 💾 keep the PDF's prompts (with their negatives) in “use a saved prompt…”
+      const p = this.batch.pdf;
+      if (!p) return;
+      const named = p.items.map((x, i) => ({ name: x.prompt.replace(/[(),:\[\]]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5).join(" ").slice(0, 60) || `PDF prompt ${i + 1}`,
+                                            prompt: x.prompt, negative: x.negative || "" }));
+      this.importPromptText(JSON.stringify({ prompts: named }));
+      p.saved = true;
+      this.status = `📄 ${this.promptIoMsg} They're in “use a saved prompt…”.`;
     },
     queueBatch() {
       const lines = this.batchLines;
@@ -10904,13 +11036,27 @@ const protoartApp = createApp({
       this.tab = "create";
       this.$nextTick(() => this.addLoraByName(r.name));
     },
-    useTrainedLora() {
+    async useTrainedLora() {
       const r = this.train.result;
       if (!r) return;
       const m = this.models.find((x) => x.id === this.train.model);
       if (m && this.form.model !== m.id) { this.form.model = m.id; this.onModelChange(); }
       this.tab = "create";
-      this.$nextTick(() => this.addLoraByName(r.name));
+      await this.refreshLoras();  // (a LoRA that finished while the app was busy elsewhere is listed now)
+      await this.$nextTick();
+      const why = this.loraHiddenWhy(r.name);
+      if (why) { this.error = why; return; }
+      this.addLoraByName(r.name);
+    },
+    loraHiddenWhy(name) {  // why a LoRA isn't in Create's list for this model (or "" when it is)
+      const l = (this.loras || []).find((x) => x.name === name);
+      if (!l) return `${name} isn't in your LoRA folders any more (Settings → LoRA folders shows where they're looked for).`;
+      if (l.family !== this.family)
+        return `${name} is listed as a ${FAMILY_LABEL[l.family] || l.family} LoRA, and the model in Create is ${FAMILY_LABEL[this.family] || this.family}: ` +
+          `pick a ${FAMILY_LABEL[l.family] || l.family} model, or set its type in Models → Fix a type.`;
+      if (this.hideNsfw && l.nsfw) return `${name} is marked NSFW and NSFW is hidden (Settings → Content).`;
+      if (this.opts.hide_people && l.people) return `${name} is tagged as a real person and Hide people is on (Settings → Content).`;
+      return "";
     },
     filterByLora(name) {
       this.detail = null;
@@ -10967,6 +11113,32 @@ const protoartApp = createApp({
     },
     queuedIndex(j) {  // place among the waiting jobs (0 = starts next)
       return this.queue.filter((x) => x.state === "queued").findIndex((x) => x.id === j.id);
+    },
+    qDragStart(e, j) {  // ≡ drag a waiting job up or down the queue (instead of clicking ▲ / ▼ many times)
+      const from = this.queuedIndex(j);
+      if (from < 0) return;
+      this.qDrag = { id: j.id, over: null, above: true };
+      const move = (ev) => {
+        const row = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".job[data-qid]");
+        if (!row || row.dataset.qid === String(j.id)) { this.qDrag = { ...this.qDrag, over: null }; return; }
+        const r = row.getBoundingClientRect();
+        this.qDrag = { ...this.qDrag, over: isNaN(Number(row.dataset.qid)) ? row.dataset.qid : Number(row.dataset.qid), above: ev.clientY < r.top + r.height / 2 };
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        const d = this.qDrag;
+        this.qDrag = null;
+        if (!d || d.over == null) return;
+        const target = this.queue.find((x) => x.id === d.over);
+        const to = target ? this.queuedIndex(target) : -1;
+        if (to < 0) return;
+        // dropped above a later job: lands just before it; below an earlier one: just after it
+        const place = to + (d.above ? 0 : 1) - (to > from ? 1 : 0);
+        if (place !== from) this.moveJob(j.id, place - from);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
     },
     async moveJob(id, delta) {  // ▲ / ▼: change which waiting job starts next
       try {
@@ -13135,6 +13307,8 @@ const protoartApp = createApp({
       this.dragOver = false;
       const json = [...(e.dataTransfer?.files || [])].find((x) => /\.json$/i.test(x.name || ""));
       if (json) return this.loadSettingsFile(window.bee.pathForFile(json));  // a .json of settings / a ComfyUI workflow
+      const pdf = [...(e.dataTransfer?.files || [])].find(isPdf);
+      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf));  // 📄 a PDF: its prompts as a prompt list
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);
       if (!file) {
         this.error = "Drop a picture (PNG, JPEG, WebP, HEIC, TIFF, AVIF, PSD, GIF, BMP or camera RAW).";
@@ -13320,6 +13494,7 @@ const protoartApp = createApp({
       const file = e.target.files?.[0];
       e.target.value = "";
       if (!file) return;
+      if (isPdf(file)) return this.pdfPrompts(window.bee.pathForFile(file));
       if (file.size > 5 * 1024 * 1024) { this.status = "That file is too big for a prompt."; return; }
       const reader = new FileReader();
       reader.onload = () => this.promptFromText(String(reader.result || ""));

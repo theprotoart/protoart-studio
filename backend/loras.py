@@ -80,6 +80,22 @@ def read_safetensors_header(path):
         return json.loads(f.read(n))
 
 
+ERNIE_SHAPE = re.compile(r"layers[._]\d+[._]mlp[._](?:gate_proj|up_proj|linear_fc[12])\b")
+ZIMAGE_SHAPE = re.compile(r"(?:^|[._])(?:noise|context)_refiner[._]|layers[._]\d+[._]feed_forward[._]w[123]\b"
+                          r"|layers[._]\d+[._]attention[._](?:to_q|to_k|to_v|to_out|qkv|out)\b")
+
+
+def structure_family(joined):
+    """ERNIE-Image or Z-Image, when the layer names say so (both are "diffusion_model.layers.N…" LoRAs, so the
+    prefix alone can't tell them apart): ERNIE's feed-forward is mlp.gate_proj / up_proj / linear_fc2, Z-Image's is
+    feed_forward.w1/w2/w3 with attention.to_q… and its noise / context refiners. None when neither shows."""
+    if ERNIE_SHAPE.search(joined):
+        return "ernie"
+    if ZIMAGE_SHAPE.search(joined):
+        return "zimage"
+    return None
+
+
 def detect_family(header, name=None):
     """The model family of a LoRA from its safetensors header (and, when its keys don't tell, its file name `name`):
     one of FAMILIES, or 'unknown'."""
@@ -123,6 +139,9 @@ def detect_family(header, name=None):
     if re.search(r"(?:^|[._])token_refiner[._]blocks", joined) or (
             re.search(r"blocks[._]\d+[._]attn[._]qkv_proj", joined) and re.search(r"blocks[._]\d+[._]mlp[._]fc1", joined)):
         return "h3"
+    shaped = structure_family(joined)
+    if shaped:
+        return shaped
     if any(k.startswith(("transformer.", "diffusion_model.", "lora_transformer_")) for k in keys):
         # a "diffusion_model." LoRA of a newer model: ERNIE unless its file name / title says which ("…-zimage-…")
         return hint_family(name, meta.get("modelspec.title"), meta.get("ss_output_name")) or "ernie"
@@ -197,6 +216,8 @@ def scan(lora_dir, only_loras=False):
             continue
         row = {"name": p.stem, "file": str(p), "family": family, "size_mb": round(st.st_size / 1e6, 1),
                "added": added_time(st)}
+        if str(meta.get("beestudio_family") or "").lower() in FAMILIES:
+            row["family_own"] = True  # made in this app (Train): it knows its type for sure
         cs = clip_skip_from_meta(meta)
         if cs:
             row["clip_skip"] = cs
@@ -249,7 +270,7 @@ def all_loras(lora_dir):
             fam = NAME_FAMILY.get(row["name"]) if NAME_FAMILY.get(row["name"]) in FAMILIES else None
             if fam:
                 row["family_set"] = True  # you picked it for this LoRA
-            else:
+            elif not row.get("family_own"):  # a LoRA trained here keeps its type in any folder
                 fam = folder_family(row.get("file", ""))
             if fam and fam != row.get("family"):
                 row["detected_family"] = row.get("family")
@@ -369,6 +390,18 @@ def triggers_from_sidecars(path):
     except Exception:
         pass
     return _split_words(words)
+
+
+def sidecar_strength(path):
+    """The strength its Civitai page recommends (saved in <name>.civitai.info when it was downloaded), or None."""
+    try:
+        side = Path(path).with_suffix(".civitai.info")
+        if side.is_file() and side.stat().st_size < 5_000_000:
+            v = float(json.loads(side.read_text(errors="ignore")).get("strength"))
+            return v if -5 <= v <= 5 and v != 0 else None
+    except Exception:  # noqa: BLE001
+        pass
+    return None
 
 
 def find_triggers(path, original=None):

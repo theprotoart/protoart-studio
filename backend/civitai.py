@@ -191,6 +191,7 @@ def describe(model, version):
     vf = next((x for x in version.get("files") or [] if (x.get("type") or "").upper() == "VAE"
                and str(x.get("name", "")).lower().endswith(".safetensors")), None) if kind == "checkpoint" else None
     return {
+        "strength": recommended_strength(version, model) if kind == "lora" else None,
         "model_id": model.get("id") or version.get("modelId"), "version_id": version.get("id"),
         "name": name, "version": version.get("name") or "", "type": mtype, "kind": kind,
         "base_model": version.get("baseModel") or "", "family": fam, "flavor": flavor,
@@ -205,6 +206,36 @@ def describe(model, version):
         "ok": ok, "notes": notes,
         "page": f"https://civitai.com/models/{model.get('id') or version.get('modelId')}",
     }
+
+
+def _num(x):
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if -5 <= v <= 5 and v != 0 else None
+
+
+STRENGTH_WORDS = re.compile(r"(?:strength|weight)\s*(?:of|:|=|at|around|is)?\s*(-?\d+(?:\.\d+)?)(?:\s*(?:-|to|~|–)\s*(-?\d+(?:\.\d+)?))?", re.I)
+
+
+def recommended_strength(version, model=None):
+    """The LoRA strength its page recommends (Civitai's "Usage Tips · Strength", or "strength 0.8" / "weight
+    0.6-0.8" in its description), or None."""
+    st = version.get("settings") or (version.get("usageTips") if isinstance(version.get("usageTips"), dict) else None) or {}
+    v = _num(st.get("strength"))
+    if v is None and _num(st.get("minStrength")) is not None and _num(st.get("maxStrength")) is not None:
+        v = round((_num(st["minStrength"]) + _num(st["maxStrength"])) / 2, 2)
+    if v is not None:
+        return v
+    for text in (version.get("description"), (model or {}).get("description")):
+        plain = re.sub(r"<[^>]+>", " ", str(text or ""))
+        m = STRENGTH_WORDS.search(plain)
+        if m:
+            a, b = _num(m.group(1)), _num(m.group(2))
+            if a is not None:
+                return round((a + b) / 2, 2) if b is not None else a
+    return None
 
 
 def inspect(text, token=None, get=_get_json):
@@ -396,6 +427,7 @@ def download(info, dest_dir, token=None, progress=None, cancelled=lambda: False,
     side = {"source": "civitai", "modelId": info.get("model_id"), "modelVersionId": info.get("version_id"),
             "name": info.get("name"), "version": info.get("version"), "baseModel": info.get("base_model"),
             "type": info.get("type"), "nsfw": info.get("nsfw"), "trainedWords": info.get("trained_words") or [],
+            **({"strength": info["strength"]} if info.get("strength") is not None else {}),
             "page": info.get("page")}
     if info.get("vae_file"):
         side["vae"] = os.path.splitext(safe_filename(info["vae_file"].get("name"), (".safetensors",)))[0]

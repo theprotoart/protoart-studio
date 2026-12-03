@@ -60,8 +60,10 @@
       <div class="brand-text"><b>Protoart</b><span>Studio · PA-1</span></div>
     </div>
     <nav>
+      <button class="nav-home" :class="{active: tab==='home'}" @click="tab='home'" title="Home: what each part of the app does"><i class="led"></i>🏠</button>
       <button :class="{active: tab==='create'}" @click="tab='create'"><i class="led"></i>Create</button>
       <button :class="{active: tab==='i2i'}" @click="openI2I()"><i class="led"></i>Image to image</button>
+      <button :class="{active: tab==='flow'}" @click="tab='flow'" title="Chain: send a picture from one model or tool to the next"><i class="led"></i>Chain</button>
       <button :class="{active: tab==='tools'}" @click="tab='tools'"><i class="led"></i>Tools</button>
       <button :class="{active: tab==='train'}" @click="openTrain()"><i class="led"></i>Train</button>
       <button :class="{active: tab==='library'}" @click="openLibrary()"><i class="led"></i>Library</button>
@@ -213,6 +215,12 @@
         <button class="ghost tips-btn sfw-btn" :class="{on: opts.sfw_mode}" @click="setSfwMode(!opts.sfw_mode)"
                 :title="opts.sfw_mode ? 'Safe-for-work mode is on: click to switch it off (asks first)' : 'Safe-for-work mode: refuse adult prompts, hide and block NSFW pictures, LoRAs and models (asks first)'">🛡<span class="lbl"> SFW {{ opts.sfw_mode ? 'on' : 'off' }}</span></button>
         </div>
+      </div>
+      <div v-else-if="tab==='home'" class="slot-help">
+        <div class="slot-plate"><b>Home</b><span>Pick what you'd like to do</span></div>
+      </div>
+      <div v-else-if="tab==='flow'" class="slot-help">
+        <div class="slot-plate"><b>Chain</b><span>One model or tool after another</span></div>
       </div>
       <!-- How to: its name plate and a search box -->
       <div v-else-if="tab==='help'" class="slot-help">
@@ -905,7 +913,7 @@
           <div class="shape-grid" :style="{gridTemplateColumns: '4.6em repeat(' + Math.max(1, sizeGrid.cols) + ', minmax(0, 1fr))'}">
             <span class="shape-row">Square</span>
             <div class="shape-squares" :style="{gridColumn: 'span ' + Math.max(1, sizeGrid.cols)}">
-              <button v-for="p in sizeGrid.squares" :key="'sq' + p.tier" class="chip" :class="{on: form.width===p.w && form.height===p.h}"
+              <button v-for="p in sizeGrid.squares" :key="'sq' + p.tier" class="chip" :class="{on: form.width===p.w && form.height===p.h, fav: p.label.startsWith('★')}"
                       @click="applySizePreset(p)" :title="p.label + ': ' + p.w + ' × ' + p.h">{{ p.short }}</button>
             </div>
             <template v-for="b in sizeGrid.blocks" :key="'sb' + b.name">
@@ -1189,8 +1197,11 @@
             <button class="ghost small-btn" @click="stopAll" title="Stop the current job and clear the queue">Stop all</button>
           </span>
         </div>
-        <div v-for="(j, i) in queueHere" :key="j.id" class="job" :class="j.state" @contextmenu.prevent="menuJob($event, j)">
+        <div v-for="(j, i) in queueHere" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
+             :data-qid="j.state === 'queued' ? j.id : null" @contextmenu.prevent="menuJob($event, j)">
           <div class="job-main">
+            <span v-if="j.state === 'queued' && queuedCount > 1" class="q-handle" @pointerdown.prevent="qDragStart($event, j)"
+                  title="Drag up or down to change when this job runs">≡</span>
             <span class="job-state">{{ j.state==='running' ? '▶' : i }}</span>
             <span class="job-label" :class="{openable: !!j.prompt}" :title="j.prompt ? 'Click to read the whole prompt' : j.label"
                   @click="j.prompt && (jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]})">{{ jobTitle(j) }}</span>
@@ -1217,10 +1228,6 @@
                   @click="skipImage" title="Skip the image being made now; the job carries on with its next image">⏭</button>
           <button v-if="j.state==='running' && queue.length > 1 && canSendBack(j)" class="ghost job-skip job-later" @click="sendBack(j.id)"
                   :disabled="!!stopping[j.id]" title="Move this job to the back of the queue so the others run first">⤵</button>
-          <span v-if="j.state === 'queued' && queuedCount > 1" class="job-move">
-            <button class="ghost" :disabled="queuedIndex(j) === 0" @click="moveJob(j.id, -1)" title="Move up: start sooner">▲</button>
-            <button class="ghost" :disabled="queuedIndex(j) === queuedCount - 1" @click="moveJob(j.id, 1)" title="Move down: start later">▼</button>
-          </span>
           <button class="job-cancel" @click="cancelJob(j.id)"
                   :title="j.state==='running' ? 'Stop this job (the rest of the queue continues)' : 'Remove from queue'">✕</button>
         </div>
@@ -1313,6 +1320,112 @@
   </main>
 
   <!-- ============================ LIBRARY ============================ -->
+  <!-- 🏠 Home: a card for each part of the app (Settings → Look → "Open on Home" turns it off) -->
+  <main v-if="tab==='home'" class="home-tab">
+    <h2 class="home-hello">What would you like to do?</h2>
+    <div class="home-cards">
+      <button v-for="c in HOME_CARDS" :key="c.tab" class="home-card" @click="homeGo(c.tab)">
+        <img :src="'assets/presets/' + c.pic" alt="" class="home-pic" loading="lazy">
+        <span class="home-name">{{ c.icon }} {{ c.title }}</span>
+        <span class="home-text">{{ c.text }}</span>
+      </button>
+    </div>
+    <div v-if="homeRecent.length" class="home-recent">
+      <h3>Your latest pictures</h3>
+      <div class="home-strip">
+        <img v-for="r in homeRecent" :key="r.id" :src="thumbUrl(r)" :title="r.prompt || ''" @click="detail = r" alt="">
+      </div>
+    </div>
+    <p class="hint home-foot"><label class="check"><input type="checkbox" :checked="opts.start_home !== false"
+      @change="opts.start_home = $event.target.checked; saveOpts()"> Open the app on this page</label> (off: it opens in Create)</p>
+  </main>
+
+  <!-- 🔗 Chain: a picture flows along cables from one step to the next (flow.js) -->
+  <main v-if="tab==='flow'" class="flow-tab">
+    <div class="flow-bar">
+      <span class="hint">Double-click the canvas to add a step · drag from <b>Out</b> ● to <b>In</b> ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around.</span>
+      <span class="grow"></span>
+      <button v-for="t in FLOW_TYPES" :key="t.id" class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
+      <button class="ghost small" :disabled="flow.running" @click="flowExample" title="Make → Redraw (adds detail) → Edit with words (finishes it) → Restore faces, with the models you have">Example</button>
+      <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear">Clear</button>
+      <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save</button>
+      <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click()" title="Open a chain saved with ⤓ Save (or drop the .json on the canvas)">📂 Open</button>
+      <input ref="flowOpen" type="file" accept=".json,application/json" hidden @change="flowImportFile">
+      <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ re-use unchanged steps</label>
+      <span class="flow-zoom"><button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
+        <button class="ghost small" @click="flowZoomTo(1)" title="Back to 100%">{{ Math.round(flow.zoom * 100) }}%</button>
+        <button class="ghost small" @click="flowZoomTo(Math.min(1.6, +(flow.zoom * 1.2).toFixed(2)))" title="Zoom in">＋</button></span>
+      <button v-if="!flow.running" class="primary" @click="flowRun">▶ Run chain</button>
+      <button v-else class="danger" @click="flowStop">■ Stop</button>
+    </div>
+    <p v-if="flow.msg" class="flow-msg">{{ flow.msg }}</p>
+    <div class="flow-canvas" ref="flowCanvas" tabindex="0" @wheel.prevent="flowWheel" @pointerdown="flowPanStart" @dblclick="flowDbl"
+         @keydown="flowKey" @dragover.prevent @drop.prevent="flowDrop">
+      <div class="flow-sizer" :style="{width: flowSize.w * flow.zoom + 'px', height: flowSize.h * flow.zoom + 'px'}">
+      <div class="flow-area" :style="{width: flowSize.w + 'px', height: flowSize.h + 'px', transform: 'scale(' + flow.zoom + ')'}">
+        <svg class="flow-wires" :width="flowSize.w" :height="flowSize.h">
+          <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="{live: l.live}" @click="flowUnlink(l)"><title>Click to take this cable out</title></path>
+          <path v-if="flow.wire" :d="flow.wire.d" class="flow-wire drawing"></path>
+        </svg>
+        <div v-if="!flow.nodes.length" class="flow-empty">
+          <p>Double-click here to add a step, or start with <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours; or drop a picture here), then add the steps that follow it.</p>
+          <button class="ghost" @click="flowExample">Show me an example</button>
+        </div>
+        <div v-if="flow.menu" class="flow-menu" :style="{left: flow.menu.x + 'px', top: flow.menu.y + 'px'}" @pointerdown.stop @dblclick.stop>
+          <input ref="flowMenuQ" v-model="flow.menuQ" placeholder="Add a step… (type to search)" @keydown.enter.prevent="flowMenuPick(flowMenuItems()[0])" @keydown.esc="flow.menu = null">
+          <button v-for="it in flowMenuItems()" :key="it.key" class="flow-menu-item" @click="flowMenuPick(it)"><b>{{ it.label }}</b><small>{{ it.sub }}</small></button>
+          <p v-if="!flowMenuItems().length" class="hint">Nothing matches</p>
+        </div>
+        <div v-for="n in flow.nodes" :key="n.id" class="flow-node" :class="['t-' + n.type, {sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), bypass: n.bypass, done: !!n.result && !n.status}]"
+             :style="{left: n.x + 'px', top: n.y + 'px'}" @pointerdown="flowSelect(n.id)">
+          <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
+            <span>{{ flowType(n.type).icon }} {{ flowType(n.type).label }}<template v-if="n.bypass"> · bypassed</template></span>
+            <span class="fn-tools">
+              <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
+              <button v-if="flowType(n.type).in" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
+              <button class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRemove(n)" title="Remove this step (or press Delete)">✕</button></span></div>
+          <span v-if="flowType(n.type).in" class="fn-port in" :data-flow-in="n.id" title="In: the picture this step starts from"><i>picture</i></span>
+          <span class="fn-port out" @pointerdown.stop.prevent="flowWireStart($event, n)" title="Out: drag a cable to another step's In, or onto the canvas to add the next step"><i>picture</i></span>
+          <div class="fn-body">
+            <template v-if="n.type === 'pic'">
+              <img v-if="n.path" :src="fileUrl(n.path)" class="fn-thumb" alt="">
+              <button class="ghost small" @click="flowPickPicture(n)">Choose a picture…</button>
+              <button v-if="tool.source" class="link small" @click="n.path = tool.source.path; flowSave()">use the Tools picture</button>
+            </template>
+            <template v-else-if="n.type === 'tool'">
+              <select v-model="n.tool" @change="flowSave">
+                <option v-for="t in FLOW_TOOLS" :key="t.id" :value="t.id">{{ t.icon }} {{ t.label }}</option>
+              </select>
+              <div class="hint">{{ flowToolHint(n.tool) }}</div>
+            </template>
+            <template v-else>
+              <select v-model="n.model" @change="flowSave">
+                <option value="">{{ flowModels(n.type).length ? 'Pick a model…' : 'No model can do this yet' }}</option>
+                <option v-for="m in flowModels(n.type)" :key="m.id" :value="m.id">{{ m.label }}</option>
+              </select>
+              <textarea v-model="n.prompt" rows="3" @change="flowSave"
+                        :placeholder="n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: Create\'s prompt)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
+              <label v-if="n.type === 'redraw'" class="fn-strength" title="How much the model changes the picture: low keeps it and adds detail, high redraws it">
+                Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.1" max="0.9" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
+            </template>
+            <div v-if="flowProblem(n)" class="fn-problem">⚠ {{ flowProblem(n) }}</div>
+            <img v-if="n.result && n.type !== 'pic'" :src="fileUrl(n.result)" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
+            <div v-if="n.status" class="hint fn-status">{{ n.status }}</div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+    <input ref="flowPic" type="file" accept="image/*" hidden @change="flowPicPicked">
+    <details class="flow-caps">
+      <summary>Which model can do which step?</summary>
+      <table>
+        <tr><th>Model</th><th title="Make a new picture from words">✨ Make</th><th title="Start from a picture (image to image)">🔄 Redraw</th><th title="Change a picture by saying what to change">✏️ Edit with words</th></tr>
+        <tr v-for="r in flowCapRows" :key="r.id"><td>{{ r.label }}</td><td>{{ r.make ? '✓' : '—' }}</td><td>{{ r.redraw ? '✓' : '—' }}</td><td>{{ r.edit ? '✓' : '—' }}</td></tr>
+      </table>
+    </details>
+  </main>
+
   <main v-if="tab==='library'" class="library">
     <div v-if="bx.open" id="batch-card" class="card batch-card">
       <h3>🗂 Batch edit &amp; export <span class="hint">· {{ bx.ids.length }} picture{{ bx.ids.length === 1 ? '' : 's' }} · copies are saved to a folder; the Library stays as it is</span></h3>
@@ -1444,6 +1557,8 @@
   <!-- ============================ MODELS ============================ -->
   <main v-if="tab==='models'" class="models-tab">
     <div class="model-panels">
+      <div class="fold-all-links models-fold-all"><button class="link small" @click="modelsFoldAll(true)" title="Fold every panel and model group down to its title">collapse all</button> /
+        <button class="link small" @click="modelsFoldAll(false)" title="Open every panel and model group">expand all</button></div>
       <!-- 📥 one box for any link: a ComfyUI workflow, a Civitai / Hugging Face model page, a GitHub repository -->
       <section class="mpanel" id="mp-link" :class="{open: mpanels.link}">
         <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a 🧩 add-on on GitHub or Codeberg</span></h3>
@@ -2101,6 +2216,8 @@
                 :title="patch.on ? 'Hide the patchbay (your cables are kept)' : 'Show the patchbay: wire the tools together with cables to run them one after another, in the order you choose'">
           <i class="patch-lamp"></i><span class="patch-lever"><b></b></span><span>PATCHBAY</span></button>
         <span class="grow"></span>
+        <span class="fold-all-links"><button class="link small" @click="toolsFoldAll(true)" title="Fold every module down to its title">collapse all</button> /
+          <button class="link small" @click="toolsFoldAll(false)" title="Open every module">expand all</button></span>
         <button class="ghost small" @click="resetTools" title="Every module in the Tools window back to its starting settings (Enhance, Faces, Depth, Remove, Cut out, Paper, Vectorize, Detail, Tiled upscale, Smaller copy, Merger, Convert, Puppet warp, Adjust's sliders) and the patchbay cables out. Each module's own ↺ resets just that one. Your presets and pictures aren't touched; undo puts it all back.">↺ Reset Tools settings</button>
         <button v-if="toolsUndo" class="link small" @click="undoResetTools">undo</button>
       </div>
@@ -3393,7 +3510,7 @@
              title="Drop a picture here from Finder or the desktop to turn it into a prompt">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">📝</span>
             <h3>Image → prompt</h3><span class="mod-sub">reads the picture</span></div>
-          <p class="mod-desc">Writes a prompt from the picture (Qwen3.5 vision model) and puts it in Create's prompt box. <b>Drop a picture here</b> to read it straight away.</p>
+          <p class="mod-desc">Writes a prompt from the picture (Qwen3.5 vision model) and puts it in Create's prompt box. <b>Drop a picture here</b> to read it straight away. Drop a <b>📄 PDF</b> to pull out the prompts written in it as a prompt list for Create.</p>
           <div v-if="promptCardOver" class="prompt-drop-hint">Drop to describe this picture</div>
           <div v-if="tool.promptText" class="mod-readout" :title="tool.promptText">{{ tool.promptText }}</div>
           <div v-if="tool.promptText" class="prompt-out-row">
@@ -4796,59 +4913,10 @@
         <p v-if="form.loras.length" class="hint">Trigger words and 🎲 Random LoRAs are in Create.</p>
       </div>
 
-      <div v-if="form.i2i_mode === 'change'" class="card chain-card i2ifold" :class="{shut: i2iShut('chain')}">
-        <h3 @click="i2iFoldToggle('chain', $event)">🔗 Model chain <span class="hint">run the picture through several models in turn · e.g. SD 1.5 → SDXL → FLUX</span>
-          <span v-if="i2iShut('chain')" class="cfold-sum">{{ chain.steps.length ? chain.steps.map((x) => (chainModelOf(x) || {}).label || '?').join(' → ') : 'no steps yet' }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
-        <p class="hint">Each model redraws the last one's result with the prompt above: an SD 1.5 sketch can become an SDXL picture,
-          then a FLUX.1 or ERNIE finish. A low “How much to change” keeps the picture; higher lets each model add its own look.
-          Each step can have its own LoRA and extra words: e.g. SD 1.5 with your character LoRA, then FLUX.1 for the finish.
-          A FLUX.2 Klein step edits the picture with words instead (“make it a watercolour”).
-          Each switch loads a model (20–60 s on an 8 GB Mac).</p>
-        <div class="chain-rack">
-          <template v-for="(st, k) in chain.steps" :key="'cs' + k">
-            <div class="chain-mod" :class="{on: chain.at === k, done: chain.done > k && chain.at !== k}">
-              <div class="chain-head">
-                <i class="mod-lamp" :class="{on: chain.at === k}"></i>
-                <span class="chain-n">{{ k + 1 }}</span>
-                <select v-model="st.model" @change="chainModelChanged(st)" title="The model for this step">
-                  <option v-for="m in chainModels()" :key="m.id" :value="m.id" :disabled="ramBlocked(m)">{{ m.label }}{{ ramBlocked(m) ? ' — needs ' + needRamText(m) : '' }}</option>
-                </select>
-                <button class="ghost small" :disabled="k === 0 || chain.running" @click="chainMove(k, -1)" title="Move this step earlier">↑</button>
-                <button class="ghost small" :disabled="k === chain.steps.length - 1 || chain.running" @click="chainMove(k, 1)" title="Move this step later">↓</button>
-                <button class="ghost small" :disabled="chain.running" @click="chain.steps.splice(k, 1); chainSave()" title="Take this step out">✕</button>
-              </div>
-              <div class="chain-body">
-                <div class="chain-main">
-                  <template v-if="(chainModelOf(st) || {}).family !== 'flux2'">
-                    <label>Change <span class="mod-val">{{ Number(st.strength).toFixed(2) }}</span></label>
-                    <input type="range" min="0.1" max="0.9" step="0.05" v-model.number="st.strength" @change="chainSave" title="How much this model may change the picture: low keeps it, high lets the model add its own look">
-                  </template>
-                  <p v-else class="hint">FLUX.2 Klein edits the picture with words: write the change in <i>extra words</i> (“make it a cute 3D cartoon render”, “turn it into a watercolour”). Left empty, it redraws the picture as the prompt describes and keeps the layout.</p>
-                  <label>LoRA <span class="hint">{{ chainFamilyLabel(st) }} · {{ chainLoras(st).length }} of {{ chainLoras(st, true).length }}</span></label>
-                  <input v-model="st.q" class="mod-input" type="search" placeholder="🔍 Search this model's LoRAs…" title="Type part of a LoRA's name or trigger word to narrow the list">
-                  <div class="chain-lora">
-                    <select v-model="st.lora" @change="chainLoraPicked(st)" :title="'A LoRA for this step only (made for ' + chainFamilyLabel(st) + ')'">
-                      <option value="">none</option>
-                      <option v-if="st.lora && !chainLoras(st).some((l) => l.name === st.lora)" :value="st.lora">{{ st.lora }}</option>
-                      <option v-for="l in chainLoras(st)" :key="'cl' + k + l.name" :value="l.name">{{ l.name }}</option>
-                    </select>
-                    <input v-if="st.lora" type="range" min="0" max="1.5" step="0.05" v-model.number="st.lora_weight" @change="chainSave" title="How strongly the LoRA is used">
-                    <span v-if="st.lora" class="mod-val">{{ Number(st.lora_weight ?? 1).toFixed(2) }}</span>
-                  </div>
-                  <input v-model="st.extra" @change="chainSave" class="mod-input" :placeholder="(chainModelOf(st) || {}).family === 'flux2' ? 'The change, in words (e.g. make it a watercolour painting)' : 'Extra words for this step (e.g. the LoRA\'s trigger word)'" title="Added to the prompt for this step only (for FLUX.2 Klein: the instruction)">
-                </div>
-                <img v-if="st.result" :src="fileUrl(st.result)" class="chain-thumb" @click="form.init_image = st.result" title="This step's result · click to start from it">
-              </div>
-            </div>
-            <div v-if="k < chain.steps.length - 1" class="chain-arrow" aria-hidden="true">↓</div>
-          </template>
-        </div>
-        <div class="row">
-          <button class="ghost small" :disabled="chain.steps.length >= 4 || !chainModels().length || chain.running" @click="chainAdd">＋ Add a model</button>
-          <button class="primary" :disabled="!chain.steps.length || chain.running || !form.init_image" @click="runChain">{{ chain.running ? 'Running step ' + (chain.at + 1) + ' of ' + chain.steps.length + '…' : '▶ Run chain' }}</button>
-          <button v-if="chain.running" class="danger small" @click="chainStop">■ Stop</button>
-        </div>
-        <p v-if="!chainModels().length" class="hint">Download SD 1.5, SDXL, Anima, FLUX.1 Schnell or ERNIE in the Models tab first.</p>
+      <div v-if="form.i2i_mode === 'change'" class="card chain-card chain-moved" data-nofold>
+        <h3>🔗 Model chain <span class="hint">· now its own tab</span></h3>
+        <p class="hint">Run a picture through several models and tools in turn (e.g. SDXL → Z-Image for detail → MiniMax-H3 to finish) in the <b>Chain</b> tab: steps are connected with cables, and each step only offers the models that can do it.</p>
+        <button class="ghost" @click="chainToFlow">🔗 Open this picture in Chain</button>
       </div>
       <div v-if="!['change', 'faceswap', 'text', 'relight'].includes(form.i2i_mode)" class="card hint cn-off i2ifold" :class="{shut: i2iShut('cnoff')}">
         <h3 class="cn-off-head" @click="i2iFoldToggle('cnoff', $event)">2 · ControlNet is off <span class="cfold-chev" aria-hidden="true"></span></h3>
@@ -5064,8 +5132,11 @@
             <button class="ghost small-btn" @click="stopAll" title="Stop the current job and clear the queue">Stop all</button>
           </span>
         </div>
-        <div v-for="(j, i) in queueHere" :key="j.id" class="job" :class="j.state" @contextmenu.prevent="menuJob($event, j)">
+        <div v-for="(j, i) in queueHere" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
+             :data-qid="j.state === 'queued' ? j.id : null" @contextmenu.prevent="menuJob($event, j)">
           <div class="job-main">
+            <span v-if="j.state === 'queued' && queuedCount > 1" class="q-handle" @pointerdown.prevent="qDragStart($event, j)"
+                  title="Drag up or down to change when this job runs">≡</span>
             <span class="job-state">{{ j.state==='running' ? '▶' : i }}</span>
             <span class="job-label" :class="{openable: !!j.prompt}" :title="j.prompt ? 'Click to read the whole prompt' : j.label"
                   @click="j.prompt && (jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]})">{{ jobTitle(j) }}</span>
@@ -5092,10 +5163,6 @@
                   @click="skipImage" title="Skip the image being made now; the job carries on with its next image">⏭</button>
           <button v-if="j.state==='running' && queue.length > 1 && canSendBack(j)" class="ghost job-skip job-later" @click="sendBack(j.id)"
                   :disabled="!!stopping[j.id]" title="Move this job to the back of the queue so the others run first">⤵</button>
-          <span v-if="j.state === 'queued' && queuedCount > 1" class="job-move">
-            <button class="ghost" :disabled="queuedIndex(j) === 0" @click="moveJob(j.id, -1)" title="Move up: start sooner">▲</button>
-            <button class="ghost" :disabled="queuedIndex(j) === queuedCount - 1" @click="moveJob(j.id, 1)" title="Move down: start later">▼</button>
-          </span>
           <button class="job-cancel" @click="cancelJob(j.id)"
                   :title="j.state==='running' ? 'Stop this job (the rest of the queue continues)' : 'Remove from queue'">✕</button>
         </div>
@@ -6149,6 +6216,8 @@
     </section>
     <section class="set-sec">
     <h2>Options</h2>
+    <label class="check"><input type="checkbox" :checked="opts.start_home !== false" @change="opts.start_home = $event.target.checked; saveOpts()">
+      Open the app on 🏠 Home (off: it opens straight in Create)</label>
     <label class="check"><input type="checkbox" v-model="opts.previews" @change="saveOpts">
       Show a live preview while an image is being made</label>
     <label class="check" v-if="(sys.ram_gb || 99) >= 12"><input type="checkbox" v-model="opts.low_memory" @change="saveOpts">
@@ -6271,10 +6340,13 @@
       <h3>📋 Queue a list of prompts</h3>
       <p class="hint">One prompt per line. Each line becomes its own job with the current model, LoRAs, size and settings
         (blank lines and lines starting with # are skipped). Wildcards work in every line.</p>
+      <p v-if="batch.pdf" class="hint pdf-found">📄 {{ batch.pdf.items.length }} prompt{{ batch.pdf.items.length === 1 ? '' : 's' }} from <b>{{ batch.pdf.name }}</b> ({{ batch.pdf.pages }} page{{ batch.pdf.pages === 1 ? '' : 's' }}).
+        Edit or delete lines, then queue them.<template v-if="batch.pdf.items.some((x) => x.negative)"> Their negative prompts are kept when you save them.</template>
+        <button class="link" :disabled="batch.pdf.saved" @click="pdfSavePrompts" title="Keep every prompt from the PDF (with its negative prompt) in “use a saved prompt…”">{{ batch.pdf.saved ? '✓ saved to my prompts' : '💾 Save them to my prompts' }}</button></p>
       <textarea v-model="batch.text" rows="10" placeholder="a red fox in the snow&#10;a lighthouse at dusk, oil painting&#10;# this line is skipped"></textarea>
       <div class="row">
-        <button class="ghost" @click="$refs.batchPick.click()">Load a .txt file…</button>
-        <input ref="batchPick" type="file" accept=".txt,text/plain" hidden @change="onBatchFile">
+        <button class="ghost" @click="$refs.batchPick.click()" title="A .txt file (one prompt per line), or a PDF: its prompts are found and listed here (“Prompt:” lines, numbered lists, quoted prompts)">Load a .txt or 📄 PDF…</button>
+        <input ref="batchPick" type="file" accept=".txt,text/plain,.pdf,application/pdf" hidden @change="onBatchFile">
         <label class="check"><input type="checkbox" v-model="batch.keepPrompt"> add my current prompt to each line</label>
       </div>
       <div class="row">
@@ -6305,7 +6377,7 @@
     </div>
   </div>
 
-  <input ref="promptFile" type="file" accept=".json,.txt,application/json,text/plain" hidden @change="loadPromptFile">
+  <input ref="promptFile" type="file" accept=".json,.txt,application/json,text/plain,.pdf,application/pdf" hidden @change="loadPromptFile">
 
   <!-- ============================ 📚 PICK FROM THE LIBRARY ============================ -->
   <div v-if="libPicker.open" class="modal top" @click.self="libPicker.open = false">
@@ -6631,6 +6703,7 @@
 <script src="negative_prompt.js"></script>
 <script src="tips.js"></script>
 <script src="sounds.js"></script>
+<script src="flow.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

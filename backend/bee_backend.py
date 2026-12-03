@@ -579,6 +579,9 @@ def handle_quick(cmd, a):
     if cmd == "set_settings":
         settings.update({k: v for k, v in a.items() if k in settings})
         return settings
+    if cmd == "pdf_prompts":  # 📄 the prompts in a PDF (Create → 📋 List, or a PDF dropped in Tools)
+        import pdf_prompts
+        return pdf_prompts.scan(a.get("path"))
     if cmd == "lora_triggers":
         name = a.get("name")
         row = next((l for l in loras.all_loras(paths.LORAS_DIR) if l["name"] == name), None)
@@ -588,6 +591,7 @@ def handle_quick(cmd, a):
         original = diffusionbee.originals().get(row["file"]) if row["file"].endswith(".tdict") else None
         res = loras.find_triggers(row["file"], original)
         res["saved"] = saved
+        res["strength"] = loras.sidecar_strength(row["file"])  # the page's recommended strength (Civitai downloads)
         return res
     if cmd == "lora_triggers_save":
         allt = library.get_setting("lora_triggers", {}) or {}
@@ -2253,10 +2257,11 @@ def civitai_job(a, eng):
         try:
             f = info.get("file") or {}
             have = os.path.join(dest, civitai.safe_filename(f.get("name"), civitai.allowed_extensions(info.get("kind"))))
-            if a.get("skip_existing") and f.get("name") and os.path.exists(have):  # (a pack: the ones you have stay)
+            if f.get("name") and os.path.exists(have):  # already downloaded: that file is used (not an error)
                 eng.emit({"type": "status", "msg": f"{os.path.basename(have)} is already there"})
                 return {"path": have, "name": os.path.splitext(os.path.basename(have))[0], "kind": info["kind"],
-                        "family": info.get("family"), "dest": dest, "had": True}
+                        "family": info.get("family"), "dest": dest, "had": True, "strength": info.get("strength"),
+                        "trained_words": info.get("trained_words") or []}
             path = civitai.download(info, dest, token, progress, cancelled=eng.cancel_event.is_set)
             if info.get("vae_file"):  # the VAE its page offers: fetched with it, used with it automatically
                 eng.emit({"type": "status", "msg": f"Downloading the VAE that comes with {info['name']}…"})
@@ -2286,7 +2291,8 @@ def civitai_job(a, eng):
             content.set_mark(kind, key, True)
     model_hub.invalidate()
     eng.emit({"type": "status", "msg": f"{info['name']} downloaded to {dest}"})
-    return {"path": path, "name": name, "kind": info["kind"], "family": info.get("family"), "dest": dest}
+    return {"path": path, "name": name, "kind": info["kind"], "family": info.get("family"), "dest": dest,
+            "strength": info.get("strength"), "trained_words": info.get("trained_words") or []}
 
 
 # ✨ Edit with words recipes whose LoRA is on Hugging Face: only these files can be fetched this way
@@ -2611,7 +2617,7 @@ def run_side(mid, cmd, a):
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
 # app stays responsive (an unanswered Check used to leave every other button waiting)
 NET_QUICK = ("select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
-             "train_square_copies", "poselib_thumbs", "poselib_get")  # (that one isn't online, but can take a while for a big folder)
+             "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts")  # (that one isn't online, but can take a while for a big folder)
 
 
 def run_quick(mid, cmd, a):

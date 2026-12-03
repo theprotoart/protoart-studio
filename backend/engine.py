@@ -917,6 +917,14 @@ FAMILY_NAMES = {"ernie": "ERNIE", "flux": "FLUX", "flux2": "FLUX.2", "flux3": "F
                 "h3": "MiniMax-H3-Image", "fast": "fast-engine model"}
 
 
+def lora_shape(path):
+    """ERNIE / Z-Image as the LoRA file's layer names say (None when they don't say, or it can't be read)."""
+    try:
+        return lora_scan.structure_family("\n".join(lora_scan.read_safetensors_header(path)))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 FAST_I2I_FAMILIES = ("zimage", "ernie", "flux", "qwen21", "krea2")  # fast-engine kinds that start from a picture
 
 
@@ -2677,7 +2685,17 @@ class Engine:
                 raise UserError(f"LoRA '{r['name']}' was made for {'FLUX.1' if other == 'flux' else 'FLUX.2'}, so it "
                                 f"can't be used with {fam_name}. If its type was set by hand, set it back in Models → "
                                 "Fix a type, or pick a matching model.")
-            loras.append([info["file"], float(r.get("weight", 1.0))])
+            # ERNIE-Image and Z-Image LoRAs look alike too ("diffusion_model.layers.N…"): their layer names decide.
+            # (A LoRA in a folder set to the other type crashed the fast engine with "No LoRA layers were applied".)
+            shaped = lora_shape(info["file"]) if fam in ("ernie", "zimage") else None
+            if shaped and shaped != fam:
+                raise UserError(f"LoRA '{r['name']}' was made for {FAMILY_NAMES.get(shaped, shaped)}, so it can't be "
+                                f"used with {fam_name}: take it off, or pick a {FAMILY_NAMES.get(shaped, shaped)} model. "
+                                "If it's listed under the wrong type (its folder's type, or one set by hand), fix it in "
+                                "Models → Fix a type.")
+            # a file with the same layers written twice (two naming styles): a copy with each once is used
+            import lora_fix
+            loras.append([lora_fix.fixed(info["file"], paths.HOME / "cache" / "loras-once"), float(r.get("weight", 1.0))])
         for path, scale in extra_loras or []:  # LoRAs the app itself uses (e.g. the outpaint LoRA for Expand)
             loras.append([str(path), float(scale)])
         if not mlx_engine.installed():

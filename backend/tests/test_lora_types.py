@@ -104,8 +104,13 @@ def test_minimax_h3_and_new_model_loras_found():
     assert loras.detect_family(keys) == "h3"  # by its own layer names, no metadata
     zimage = {"diffusion_model.layers.0.attention.to_q.lora_A.weight": {}}
     assert loras.detect_family(zimage, "Me-zimage-epoch-10 (1)") == "zimage"  # the file name tells
-    assert loras.detect_family(zimage, "oksana-ernie-epoch-10") == "ernie"
-    assert loras.detect_family(zimage) == "ernie"
+    # the layer names decide over the file name: "layers.N.attention.to_q" is Z-Image's (ERNIE-Image's attention is
+    # "layers.N.self_attention.to_q", its feed-forward mlp.gate_proj): an ERNIE-named Z-Image LoRA is still Z-Image
+    assert loras.detect_family(zimage, "oksana-ernie-epoch-10") == "zimage"
+    assert loras.detect_family(zimage) == "zimage"
+    ernie = {"diffusion_model.layers.0.self_attention.to_q.lora_A.weight": {}, "diffusion_model.layers.0.mlp.gate_proj.lora_A.weight": {}}
+    assert loras.detect_family(ernie, "my-zimage-style") == "ernie"
+    assert loras.detect_family({"diffusion_model.layers.0.self_attention.to_q.lora_A.weight": {}}) == "ernie"
 
 
 def test_every_catalog_model_type_takes_loras_or_is_known_not_to():
