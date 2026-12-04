@@ -3394,15 +3394,15 @@ class Engine:
             # the bigger model (Qwen3.5 4B, already on this Mac as the picture reader) is far more inventive
             # than the 0.5B / 1.5B enhancer, which tends to repeat the prompt's own words
             try:
-                if 0 < ram < 12 and self._holds_model():
+                if (0 < ram < 12 or vlm.needs_room(ram)) and self._holds_model():
                     self.unload()  # incl. the fast engine (Z-Image ~6 GB): next to the 4B writer it swapped for minutes
-                self.emit({"type": "status", "msg": f"Enhancing the prompt with {vlm.LABEL}…"})
+                self.emit({"type": "status", "msg": f"Enhancing the prompt with {vlm.label()}…"})
                 raw = vlm.chat(pe.vlm_question(prompt, style, shape, angle), emit=self.emit,
                                cancel_event=self.cancel_event, max_tokens=260, temperature=0.9)
                 raw = re.sub(r"^\s*answer\s*:\s*", "", raw.strip(), flags=re.I).split("\nIdea:")[0]
                 cand = pe.clean(raw, prompt, style)
                 if cand != prompt and not pe.repetitive(cand, prompt):
-                    text, by = cand, vlm.LABEL
+                    text, by = cand, vlm.label()
             except Exception as e:
                 if self.cancel_event.is_set():
                     raise Cancelled()
@@ -3429,17 +3429,18 @@ class Engine:
             except ValueError as e:
                 raise UserError(str(e))
         ram = total_ram_gb()
-        if 0 < ram < 12 and self.pipe is not None and self.family in ("sdxl", "ernie", "flux", "flux2", "anima"):
-            self.unload()  # 8 GB Macs: a big image model and a language model don't fit together
         import vlm
+        if (0 < ram < 12 or (vlm.needs_room(ram) and vlm.ready())) and self.pipe is not None \
+                and self.family in ("sdxl", "ernie", "flux", "flux2", "anima"):
+            self.unload()  # 8 GB Macs (or 🧠 Inkling): a big image model and a language model don't fit together
         planners = []
         if vlm.ready():  # Qwen3.5 4B (the picture reader, if it's set up): far better plans than the 0.5B enhancer
             def big():
                 q = region_plan.SYSTEM + "\n\n" + "\n\n".join(f"Description: {a}\n{b}" for a, b in region_plan.EXAMPLES)
-                self.emit({"type": "status", "msg": f"Planning the layout with {vlm.LABEL}…"})
+                self.emit({"type": "status", "msg": f"Planning the layout with {vlm.label()}…"})
                 return vlm.chat(q + f"\n\nDescription: {sentence}\n", emit=self.emit, cancel_event=self.cancel_event)
-            planners.append(("Qwen3.5 4B", big))
-            planners.append(("Qwen3.5 4B", lambda: vlm.chat(  # once more, if it kept the subjects together
+            planners.append((vlm.label(), big))
+            planners.append((vlm.label(), lambda: vlm.chat(  # once more, if it kept the subjects together
                 region_plan.SYSTEM + f"\n\nDescription: {sentence}\nGive every subject its own place line (at least "
                 "two place lines).\n", emit=self.emit, cancel_event=self.cancel_event)))
         planners.append(("prompt enhancer", lambda: self.get_prompt_enhancer().plan_layout(sentence, cancel_event=self.cancel_event)))
@@ -4998,7 +4999,7 @@ class Engine:
         if mode in ("describe", "style") and vlm.supported():
             import net
             # the picture reader runs as its own process: free the image model first on small Macs
-            if 0 < total_ram_gb() < 16:
+            if 0 < total_ram_gb() < 16 or vlm.needs_room():  # (🧠 Inkling: ~10-17 GB of its own)
                 self.unload()
                 self.prompt_enhancer = None
                 self.enhancer = None
@@ -5021,7 +5022,7 @@ class Engine:
                 return self.interrogate({**args, "mode": "quick", "_fallback": True})
             if not text:
                 raise UserError("The picture reader didn't write anything; try again or use Quick describe.")
-            return {"prompt": text, "model": vlm.LABEL}
+            return {"prompt": text, "model": vlm.label()}
         if 0 < total_ram_gb() < 16 and mode != "tags":
             # Florence-2 + an image model + the app don't fit comfortably in 8 GB together.
             self.unload()

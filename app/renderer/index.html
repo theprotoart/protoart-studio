@@ -482,7 +482,7 @@
         </div>
         <div v-if="ptool === 'image'" class="wild-panel ptool-panel">
           <div class="row small i2p">
-            <label class="check" title="Qwen3.5 4B (a modern vision model) writes a detailed prompt in sentences: best for FLUX, FLUX.2, ERNIE and SDXL. ~3 GB the first time"><input type="radio" value="describe" v-model="i2p.mode"> Describe</label>
+            <label class="check" title="The picture reader (Qwen3.5 4B, or 🧠 Inkling 2 Mini on 16 GB+ Macs: Settings → Options) writes a detailed prompt in sentences: best for FLUX, FLUX.2, ERNIE and SDXL. Downloaded the first time"><input type="radio" value="describe" v-model="i2p.mode"> Describe</label>
             <label class="check" title="Florence-2: a shorter description, quicker and lighter"><input type="radio" value="quick" v-model="i2p.mode"> Quick</label>
             <label class="check" title="Anime-style tags (WD tagger): for Pony, Illustrious and SD 1.5 anime models"><input type="radio" value="tags" v-model="i2p.mode"> Danbooru tags</label>
             <label class="check" title="Add to what's in the prompt box instead of replacing it"><input type="checkbox" v-model="i2p.append"> append</label>
@@ -3661,7 +3661,7 @@
             <button class="chip" @click.stop="form.prompt = tool.promptText; tab = 'create'" title="Put the prompt in Create's prompt box and go there">✍ Use in Create</button>
           </div>
           <div class="mod-foot mod-foot-2">
-            <button class="primary mod-go" :disabled="!tool.source" @click="toolToPrompt('describe')" title="Qwen3.5 4B writes a detailed prompt in sentences: best for FLUX, FLUX.2, ERNIE and SDXL (~3 GB the first time)">Describe</button>
+            <button class="primary mod-go" :disabled="!tool.source" @click="toolToPrompt('describe')" title="The picture reader (Qwen3.5 4B, or 🧠 Inkling 2 Mini on 16 GB+ Macs: Settings → Options) writes a detailed prompt in sentences: best for FLUX, FLUX.2, ERNIE and SDXL. Downloaded the first time">Describe</button>
             <div class="mod-pair">
               <button class="mod-go" :disabled="!tool.source" @click="toolToPrompt('quick')" title="Florence-2: a shorter description, quicker and lighter">Quick</button>
               <button class="mod-go" :disabled="!tool.source" @click="toolToPrompt('tags')" title="A list of anime-style tags: for Pony, Illustrious and SD 1.5 anime models">Tags</button>
@@ -6368,10 +6368,19 @@
     <div class="hint" v-if="(sys.ram_gb || 0) < 24">⏳ Before a picture starts, settings that are too heavy for this Mac's {{ sys.ram_gb }} GB get a short warning with a faster choice.
       <button class="link" @click="resetSlowWarnings" title="Show again the warnings you switched off with “Don't warn me about this again”">show the warnings I switched off again</button></div>
     <label class="check" title="Before a model is downloaded (the first time you use it), say what it is and how big, and wait for OK"><input type="checkbox" :checked="askDownloads()" @change="setAskDownloads($event.target.checked)"> Ask before downloading a model</label>
+    <details class="zeng-set" @toggle="$event.target.open && loadReader()">
+      <summary>🧠 Pictures are read by: <b>{{ reader ? reader[reader.choice].label : '…' }}</b></summary>
+      <div class="seg seg-wrap" v-if="reader">
+        <button :class="{on: reader.choice === 'qwen'}" @click="setReader('qwen')" title="Small and quick; fits every Mac">{{ reader.qwen.label }}{{ reader.qwen.ready ? '' : ' (~' + Math.round(reader.qwen.gb) + ' GB the first time)' }}</button>
+        <button :class="{on: reader.choice === 'inkling'}" :disabled="!reader.inkling.enough_ram" @click="setReader('inkling')"
+                :title="reader.inkling.enough_ram ? 'Bigger and more detailed; ' + reader.inkling.bits + '-bit build for this Mac' : 'Needs a Mac with ' + reader.inkling.min_ram + ' GB of memory or more'">🧠 {{ reader.inkling.label }}{{ !reader.inkling.enough_ram ? ' (' + reader.inkling.min_ram + ' GB+ Macs)' : reader.inkling.ready ? '' : ' (~' + Math.round(reader.inkling.gb) + ' GB the first time)' }}</button>
+      </div>
+      <p class="hint">The picture reader writes prompts from pictures (Describe, 📝 Describe in Chain), and on Automatic also helps ✨ Enhance and layout planning. Inkling 2 Mini by Thinking Machines (Apache-2.0) is a much bigger model: about 10 GB on 16–24 GB Macs, 16.5 GB from 32 GB. It frees the image model while it reads, so the next picture loads it again.</p>
+    </details>
     <details class="zeng-set" @toggle="$event.target.open && (loadZeng(), loadOllama())">
       <summary>✨ Enhance writes with: <b>{{ writerName(enhanceWriter) }}</b></summary>
       <div class="seg seg-wrap">
-        <button :class="{on: enhanceWriter === 'auto'}" @click="setEnhanceWriter('auto')" title="Qwen3.5 4B (the picture reader) when it's set up, otherwise the small model">Automatic</button>
+        <button :class="{on: enhanceWriter === 'auto'}" @click="setEnhanceWriter('auto')" title="The picture reader (Qwen3.5 4B, or 🧠 Inkling 2 Mini if you picked it) when it's set up, otherwise the small model">Automatic</button>
         <button v-for="z in (zeng || [])" :key="z.id" :class="{on: enhanceWriter === z.id}" :disabled="!z.enough_ram" @click="setEnhanceWriter(z.id)"
                 :title="z.enough_ram ? '' : 'Needs a Mac with ' + z.min_ram + ' GB of memory or more'">{{ z.label }}{{ !z.enough_ram ? ' (' + z.min_ram + ' GB+ Macs)' : z.ready ? '' : ' (not set up)' }}</button>
         <button v-for="o in (ollamaModels || [])" :key="o.id" :class="{on: enhanceWriter === o.id}" @click="setEnhanceWriter(o.id)" :title="'A model you run in Ollama on this Mac (' + o.gb + ' GB)'">🦙 {{ o.name }}</button>

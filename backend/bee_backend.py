@@ -1202,6 +1202,15 @@ def handle_quick(cmd, a):
     if cmd == "ollama_status":  # ✨ Enhance → the models you run in Ollama on this Mac ([] when it isn't running)
         import ollama_writer
         return ollama_writer.models()
+    if cmd == "reader_status":  # Settings → Pictures are read by: Qwen3.5 4B or 🧠 Inkling 2 Mini (16 GB+ Macs)
+        import vlm
+        return vlm.status()
+    if cmd == "reader_set":
+        import vlm
+        try:
+            return vlm.set_choice(str(a.get("reader") or "qwen"))
+        except vlm.VlmError as e:
+            raise ValueError(str(e))
     if cmd == "zeng_status":  # ✨ Enhance → Z-Engineer V4 / V6 and the bigger writers: set up or not
         import zengineer
         return zengineer.status()
