@@ -13,6 +13,23 @@ OUT="$A/protoart-labs/h3-tiny-test"
 if [ ! -d "$A/h3-video" ]; then echo "The external drive (ALL) isn't connected. Plug it in and run this again."; read -n 1; exit 1; fi
 if pgrep -f "Protoart Studio.app" >/dev/null; then echo "Protoart Studio is open: quit it first (it needs the memory), then run this again."; read -n 1; exit 1; fi
 caffeinate -dimsu -w $$ &
+export HF_HUB_CACHE="$A"   # the app's downloaded-models folder (the external drive), not this Mac's own drive
+
+# An earlier version of this script downloaded to this Mac's own drive: move that file to the external drive and
+# remove its half-made 4-bit copy (both made by this test, nothing else is touched).
+OLD="$HOME/.cache/huggingface/hub/h3-tiny"
+if [ -d "$OLD" ]; then
+  echo "Moving the earlier H3-Tiny download to the external drive (a few minutes)…"
+  mkdir -p "$A/h3-tiny"
+  for f in "$OLD"/*; do
+    [ -e "$f" ] || continue
+    if [ -e "$A/h3-tiny/$(basename "$f")" ]; then rm -f "$f"; else mv "$f" "$A/h3-tiny/" || { echo "Couldn't move $(basename "$f") (see above). Tell Claude."; read -n 1; exit 1; }; fi
+  done
+  rmdir "$OLD" 2>/dev/null
+  echo "   done"
+fi
+rm -f "$HOME/.protoartstudio/h3-tiny-4bit/dit-4bit.safetensors.part"
+rmdir "$HOME/.protoartstudio/h3-tiny-4bit" 2>/dev/null
 show() { awk -F'"done": ' '/"download"|"convert"/ { split($2, a, ","); n++; if (n % 20 == 0) printf "   %.1f GB\n", a[1] / 1e9; fflush() } /"file"/ { print "   done"; fflush() } !/^\{/ { print; fflush() }'; }
 
 if ! "$PY" h3_tiny.py licence; then
@@ -29,6 +46,7 @@ for try in 1 2 3 4 5 6; do
 done
 echo "[2/3] Making its 4-bit copy (one time, about 20-30 minutes)…"
 "$PY" h3_tiny.py four "$PY" 2>&1 | show
+if [ "${PIPESTATUS[0]}" -ne 0 ]; then echo "The 4-bit copy stopped (see above). Tell Claude."; read -n 1; exit 1; fi
 DIT="$("$PY" h3_tiny.py dit)" || { echo "H3-Tiny isn't ready (see above)."; read -n 1; exit 1; }
 echo "[3/3] Making the test clip with $(basename "$DIT")…"
 "$PY" h3_video_test.py "$OUT" \

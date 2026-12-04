@@ -132,6 +132,10 @@ def make_four(python, on_event=lambda ev: None, cancel_event=None):
     dst = four_path()
     if dst.exists():
         return dst
+    need = info()["size"] * FOUR_RATIO / 2**30 + 2
+    if h3_engine.free_gb(dst.parent) < need:
+        raise TinyError(f"The 4-bit copy needs about {need:.0f} GB free on {dst.parent}; only "
+                        f"{h3_engine.free_gb(dst.parent):.0f} GB is free.")
     dst.parent.mkdir(parents=True, exist_ok=True)
     h3_engine._run(python, ["convert", dit(), dst],
                    lambda ev: ev.get("type") == "progress" and on_event(
