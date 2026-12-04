@@ -1,5 +1,5 @@
 """🎬 Make a small video bigger: each frame of video.mp4 through a Real-ESRGAN upscaler (the same ones as ⏩ Instant
-upscale), written as video_<factor>x.mp4 beside it. Making the clip small and enlarging it after is much quicker than
+upscale), written as video_<factor>x.mp4 beside it (video_<factor>x_<upscaler>.mp4 for the others). Making the clip small and enlarging it after is much quicker than
 making it big: the video model's work grows faster than the picture size, an upscaler's only as fast.
 
 An upscaler sharpens what is there; it doesn't redraw (no prompt), so it can't add extra subjects or change the motion.
@@ -81,7 +81,7 @@ def main():
 
     t = time.time()
     big = upscale_frames(frames, lambda im: up.upscale_with_tiling(im, tile=512, overlap=16), factor, tell)
-    name = f"video_{factor:g}x.mp4"
+    name = f"video_{factor:g}x" + ("" if mid == "realesr_general_x4v3" else f"_{mid}") + ".mp4"
     write_video(work / name, big, fps)
     print(f"[upscale] done in {round(time.time() - t)} s: {work / name}", flush=True)
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🎬 Labs: `h3_video_upscale.py` names its output by upscaler (video_2x_<id>.mp4 for all but the default). "Try other upscalers on the bear.command": the small bear clip enlarged with 4xNomos8kSC and Real-ESRGAN x2plus, to compare with general x4v3 (which smoothed the fur). First result: 480x320 then 2x took 52 min against 81 min at 672x448 (video model 44 min vs 72; upscale 27 s).
+
 - 🧠 Bigger picture reader for 16 GB+ Macs: Inkling 2 Mini (thinkingmachines, Apache-2.0), community MLX builds by VisualInference pinned by revision: 2-bit (~10.4 GB) under 32 GB, 4-bit (~16.5 GB) from 32 GB (`vlm.BIG`, `big_variant`). Its own environment `venv-vlm-inkling` with `mlx-vlm==0.8.2` (Inkling support landed after 0.7.4; Qwen's `venv-vlm` stays on 0.7.4). Picked in Settings → Options → 🧠 Pictures are read by (`reader_status` / `reader_set`, saved in `picture_reader.json`; falls back to Qwen on smaller Macs). Describe, ✨ Enhance on Automatic and layout planning use the chosen reader (`vlm.label()`, `vlm.ready()`); the image model is freed first under 48 GB (`vlm.needs_room`). The worker passes `reasoning_effort="none"` and `prefill_step_size=256`. Untested on a 16 GB+ Mac yet. Tests: `test_bigger_reader_is_picked_by_memory_and_choice`, `test_worker_passes_the_readers_own_options`.
 
 - 🎬 Labs: make a video small and enlarge it after. `backend/h3_video_upscale.py` puts every frame of a clip's video.mp4 through a Real-ESRGAN upscaler (default realesr-general-x4v3, the ⏩ Instant one; no prompt, so no new subjects) and writes video_2x.mp4. "Make H3-Tiny bear video small + upscale.command": the bear at 480x320 (half the area of 672x448), reusing the first run's prompt and picture stages, then 2x to 960x640. Tests: `test_h3_video_upscale.py`.
