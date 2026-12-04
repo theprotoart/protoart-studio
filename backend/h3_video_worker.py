@@ -1,8 +1,9 @@
 """🎬 MiniMax-H3 video, one stage per process (run with the fast engine's Python, like h3_worker.py):
 
-  python h3_video_worker.py stage text|dit|vae <work folder>
+  python h3_video_worker.py stage text|refs|dit|vae <work folder>
 
-request.json in the work folder: prompt, width, height, seconds, seed, steps and paths {text, tokenizer, dit, lora,
+request.json in the work folder: prompt, width, height, seconds, seed, steps, refs (pictures, optional) and paths
+{text, tokenizer, dit, lora,
 vae, audio_vae}. Each stage leaves its result in the folder for the next: embedding.safetensors, latents.npz, then
 video.mp4 + audio.wav + sheet.png. Progress and results are JSON lines on stdout."""
 import json
@@ -28,16 +29,32 @@ def stage(name, work):
     req = json.loads((work / "request.json").read_text())
     p = req["paths"]
     t = time.time()
+    refs = list(req.get("refs") or [])
     if name == "text":
-        e = hv.encode_prompt(p["text"], p["tokenizer"], req["prompt"])
-        mx.save_safetensors(str(work / "embedding.safetensors"), {"embedding": e})
+        if refs:  # 🐱 reference pictures (Ref2VA): "<Picture i>: " + each one's vision block, then the prompt
+            e, tags = hv.encode_prompt_refs(p["text"], p["tokenizer"], req["prompt"], refs)
+            mx.save_safetensors(str(work / "embedding.safetensors"), {"embedding": e, "tags": tags})
+        else:
+            e = hv.encode_prompt(p["text"], p["tokenizer"], req["prompt"])
+            mx.save_safetensors(str(work / "embedding.safetensors"), {"embedding": e})
         out(type="done", stage=name, seconds=round(time.time() - t, 1), tokens=int(e.shape[0]))
+    elif name == "refs":
+        zs = hv.encode_references(p["vae"], refs)
+        np.savez(work / "references.npz", *zs)
+        out(type="done", stage=name, seconds=round(time.time() - t, 1), sizes=[list(z.shape) for z in zs],
+            peak_gb=round(mx.get_peak_memory() / 1e9, 2))
     elif name == "dit":
-        e = mx.load(str(work / "embedding.safetensors"))["embedding"]
+        loaded = mx.load(str(work / "embedding.safetensors"))
+        e, tags = loaded["embedding"], loaded.get("tags")
+        zs = []
+        if refs:
+            f = np.load(work / "references.npz")
+            zs = [f[f"arr_{i}"] for i in range(len(refs))]
         video, audio = hv.denoise(
             p["dit"], e, int(req["width"]), int(req["height"]), float(req["seconds"]), int(req["seed"]),
             int(req.get("steps") or 8), p.get("lora"),
-            progress=lambda s, n, secs: out(type="progress", stage="dit", step=s, steps=n, seconds=round(secs, 1)))
+            progress=lambda s, n, secs: out(type="progress", stage="dit", step=s, steps=n, seconds=round(secs, 1)),
+            tags=None if tags is None else np.asarray(tags), refs=zs)
         np.savez(work / "latents.npz", video=video, audio=audio)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), peak_gb=round(mx.get_peak_memory() / 1e9, 2))
     elif name == "vae":

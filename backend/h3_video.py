@@ -10,6 +10,7 @@ Run by h3_video_worker.py with the fast engine's Python, one stage per process (
 
 Packing and schedules follow PipeNetwork/minimax-h3-mlx (Apache-2.0); positions checked against its packing.py."""
 import json
+import re
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,7 @@ FPS, AUDIO_PER_S, SAMPLE_RATE = 24, 40, 32000
 ROPE_FRAMES = (1, 4, 4, 4, 4)
 TEXT_LAYER = 50
 SHIFT_VIDEO, SHIFT_AUDIO = 12.0, 3.0
+REF_T = 0.999  # reference pictures are noised to this time and held there (diffusers: keyframe_noise_aug)
 
 
 # ------------------------------------------------------------------------------------------------- geometry
@@ -36,8 +38,8 @@ def audio_latents(nframes):
     return int(round(nframes / FPS * AUDIO_PER_S))
 
 
-def positions(ntext, latent_frames, rows, cols, audio):
-    """(t, h, w) rotary coordinates of [text | audio (stereo, channel-major) | video]."""
+def _grid(rows, cols):
+    """One frame's (h, w) rotary coordinates: aspect-normalized, centred, scaled by 32."""
     area = (rows * cols) ** 0.5
 
     def axis(n):
@@ -45,18 +47,49 @@ def positions(ntext, latent_frames, rows, cols, audio):
         return (left + np.arange(n) * (n / area) / n) * 32
 
     hh, ww = np.meshgrid(axis(rows), axis(cols), indexing="ij")
-    grid = np.stack([hh.ravel(), ww.ravel()], -1)
+    return np.stack([hh.ravel(), ww.ravel()], -1)
+
+
+def positions(ntext, latent_frames, rows, cols, audio, refs=()):
+    """(t, h, w) rotary coordinates of [text | reference pictures | audio (stereo, channel-major) | video].
+
+    A reference picture (`refs`: its (rows, cols) of patches) is one frame at its own size and takes one integer slot
+    of the shared clock; the generated audio and video start where the references end (diffusers'
+    build_ref2va_packed_sequence)."""
+    grid = _grid(rows, cols)
     text = np.zeros((ntext, 3))
     text[:, 0] = np.arange(ntext)
+    parts = [text]
+    for i, (h, w) in enumerate(refs):
+        r = np.zeros((h * w, 3))
+        r[:, 0] = ntext + i
+        r[:, 1:] = _grid(h, w)
+        parts.append(r)
+    origin = ntext + len(refs)
     sound = np.zeros((2 * audio, 3))
-    sound[:, 0] = np.tile(ntext + np.arange(audio), 2)
+    sound[:, 0] = np.tile(origin + np.arange(audio), 2)
     sound[:audio, 2], sound[audio:, 2] = grid[0, 1], grid[-1, 1]
     spans = np.array([5 / 3 * ROPE_FRAMES[i % 5] for i in range(latent_frames)])
-    t = ntext + np.concatenate([[0], np.cumsum(spans[:-1])])
+    t = origin + np.concatenate([[0], np.cumsum(spans[:-1])])
     video = np.zeros((latent_frames, rows * cols, 3))
     video[:, :, 0] = t[:, None]
     video[:, :, 1:] = grid[None]
-    return np.concatenate([text, sound, video.reshape(-1, 3)]).astype(np.float32)
+    return np.concatenate(parts + [sound, video.reshape(-1, 3)]).astype(np.float32)
+
+
+def segments(tags, ref_rows, audio, video_rows):
+    """Which modulation row each run of the packed sequence takes: 0 video, 1 text, 2 audio, 3 reference.
+    Text rows go by their tags (a reference's vision block inside the prompt is tagged video, 0)."""
+    tags = np.asarray(tags, int)
+    ntext = len(tags)
+    cuts = np.r_[0, np.flatnonzero(np.diff(tags)) + 1, ntext]
+    out = [(int(a), int(b), int(tags[a])) for a, b in zip(cuts[:-1], cuts[1:])]
+    at = ntext
+    for n in ref_rows:
+        out.append((at, at + n, 3))
+        at += n
+    out += [(at, at + 2 * audio, 2), (at + 2 * audio, at + 2 * audio + video_rows, 0)]
+    return out
 
 
 def sigmas(steps, shift):
@@ -142,6 +175,76 @@ def encode_prompt(text_file, tokenizer, prompt, layer=TEXT_LAYER):
     return mx.array(x).astype(mx.bfloat16)
 
 
+class _Labels:
+    """h3-image-mlx's vision presentation labels a picture "Picture i: "; MiniMax-H3 video's Ref2VA labels it
+    "<Picture i>: " (diffusers MiniMaxH3Ref2VATextEncoderStep), and its prompts name it <Picture i>."""
+
+    def __init__(self, tok):
+        self.tok = tok
+
+    def encode(self, text, **kw):
+        m = re.fullmatch(r"Picture (\d+): ", text)
+        return self.tok.encode(f"<Picture {m[1]}>: " if m else text, **kw)
+
+
+def ref_label(text):
+    """What _Labels sends to the tokenizer (tested without MLX)."""
+    m = re.fullmatch(r"Picture (\d+): ", text)
+    return f"<Picture {m[1]}>: " if m else text
+
+
+def encode_prompt_refs(text_file, tokenizer, prompt, refs, layer=TEXT_LAYER):
+    """Ref2VA: each reference picture as "<Picture i>: " plus its Qwen3-VL vision block (h3-image-mlx's vision.py:
+    the picture at a 1024 short edge, DeepStack, 3-axis rotary), then the prompt; the hidden state after `layer`
+    layers, pre-norm. -> (embedding (n, 5120), tags (n,): 1 text, 0 a vision block's rows)."""
+    import mlx.core as mx
+    import h3_worker
+    from tokenizers import Tokenizer
+    from h3_image_mlx.core import attention, heads, norm, rope
+    from h3_image_mlx.vision import prepare_prompt
+    core = h3_worker.patch()
+    core.backend.set("portable")
+    w = core.Weights(text_file)
+    x, angles, rows, deep, tags = prepare_prompt(w, _Labels(Tokenizer.from_file(str(tokenizer))), prompt,
+                                                 [str(r) for r in refs])
+    w.pool = ThreadPoolExecutor(1)
+    for i in range(layer):
+        if i + 1 < layer:
+            w.ahead(f"model.layers.{i + 1}", keep=(f"model.layers.{i}",))
+        p = f"model.layers.{i}."
+        h = norm(x, w[p + "input_layernorm.weight"], 1e-6)
+        q, k, v = (heads(w.linear(p + f"self_attn.{n}_proj", h), 128) for n in ("q", "k", "v"))
+        q, k = norm(q, w[p + "self_attn.q_norm.weight"], 1e-6), norm(k, w[p + "self_attn.k_norm.weight"], 1e-6)
+        q, k = rope(q, angles), rope(k, angles)
+        x = x + w.linear(p + "self_attn.o_proj", attention(q, k, v, mask="causal"))
+        h = norm(x, w[p + "post_attention_layernorm.weight"], 1e-6)
+        g = w.linear(p + "mlp.gate_proj", h)
+        x = x + w.linear(p + "mlp.down_proj", (g * mx.sigmoid(g)) * w.linear(p + "mlp.up_proj", h))
+        if i < len(deep):
+            x = x.at[rows].add(deep[i].astype(x.dtype))
+        mx.eval(x)
+    w.pool.shutdown()
+    return x.astype(mx.bfloat16), tags
+
+
+def encode_references(vae_file, refs):
+    """Each reference picture through the video VAE's encoder (the same CNN as MiniMax-H3-Image's, byte for byte;
+    h3-image-mlx's ref_vae.encode_reference: up to a 2048 short edge, posterior sampled with seed 42), normalized with
+    the video VAE's own latent statistics. -> [(24, H, W) float32]"""
+    import mlx.core as mx
+    from h3_image_mlx import core
+    from h3_image_mlx.ref_vae import encode_reference
+    mx.set_cache_limit(256 << 20)
+    w = core.Weights(vae_file, True)
+    stats = {k: np.asarray(w[k].astype(mx.float32)).ravel().tolist() for k in ("latents_mean", "latents_std")}
+    out = []
+    for r in refs:
+        z = encode_reference(w, str(r), stats)
+        mx.eval(z)
+        out.append(np.asarray(z.astype(mx.float32)))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------- 2. the video model
 def _attention(q, k, v, chunk=2048):
     """Full attention, a slice of query rows at a time (one long GPU job can trip macOS's GPU watchdog)."""
@@ -176,8 +279,12 @@ def _block(w, core, b, x, angles, tab, segments):
 
 
 def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=None, progress=lambda s, n, secs: None,
-            cancel=lambda: False):
-    """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy."""
+            cancel=lambda: False, tags=None, refs=()):
+    """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy.
+
+    `refs`: reference pictures (Ref2VA), each its normalized VAE latent (24, H, W) from encode_references, with the
+    prompt's `tags` (encode_prompt_refs). They sit before the generated rows, noised to t = 0.999 and never updated,
+    at the video modulation of t = 0.999 (r = t)."""
     import mlx.core as mx
     import h3_worker
     from h3_image_mlx.dit import curve_coordinates, precompute, prepare_text
@@ -206,24 +313,40 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
         av, aa = fewstep_acts(get, tv, rv), fewstep_acts(get, ta, ra)
         for b in blocks:
             mv, ma = adaln_mods(get, w.header, b, av, 3, 6), adaln_mods(get, w.header, b, aa, 3, 6)
-            mods.append(mx.array(np.stack([mv[:, 0], mv[:, 1], ma[:, 2]], axis=1).astype(np.float32)))
+            mc = adaln_mods(get, w.header, b, fewstep_acts(get, [REF_T], [REF_T]), 3, 6)  # references
+            mods.append(mx.array(np.stack([mv[:, 0], mv[:, 1], ma[:, 2], np.repeat(mc[:, 0], steps, 0)],
+                                          axis=1).astype(np.float32)))
         fv = mx.array(adaln_mods(get, w.header, "final_layer", av, 1, 2).astype(np.float32))
         fa = mx.array(adaln_mods(get, w.header, "final_layer", aa, 1, 2).astype(np.float32))
     else:
         cv, ca = curve_coordinates(w, sv[:-1]), curve_coordinates(w, sa[:-1])
+        cr = curve_coordinates(w, [1 - REF_T])
         for b in blocks:  # per step: video and text rows at the video time, audio rows at the audio time
-            mv, ma = precompute(w, b, cv, 3, 6), precompute(w, b, ca, 3, 6)
-            mods.append(mx.stack([mv[:, 0], mv[:, 1], ma[:, 2]], axis=1).astype(mx.float32))
+            mv, ma, mc = precompute(w, b, cv, 3, 6), precompute(w, b, ca, 3, 6), precompute(w, b, cr, 3, 6)
+            mods.append(mx.stack([mv[:, 0], mv[:, 1], ma[:, 2], mx.repeat(mc[:, 0], steps, 0)],
+                                 axis=1).astype(mx.float32))
         fv, fa = precompute(w, "final_layer", cv, 1, 2), precompute(w, "final_layer", ca, 1, 2)
     text = prepare_text(w, embedding)
     mx.eval(text, fv, fa, *mods)
     w.release()
     mx.clear_cache()
     ntext = text.shape[0]
-    n = ntext + 2 * audio + lat * rows * cols
-    pos = mx.array(positions(ntext, lat, rows, cols, audio))
+    tags = np.ones(ntext, int) if tags is None else np.asarray(tags, int)
+    if len(tags) != ntext:
+        raise ValueError(f"{len(tags)} tags for {ntext} prompt rows")
+    grids = [(z.shape[1] // 2, z.shape[2] // 2) for z in refs]
+    ref_rows = [h * c for h, c in grids]
+    fixed = [text]
+    for z in refs:  # noised to t = 0.999 once, then fixed (diffusers: scale_noise at the keyframe noise level)
+        r = patchify(np.asarray(z, np.float32)[:, None])
+        aug = np.random.default_rng(seed).standard_normal(r.shape, dtype=np.float32)
+        fixed.append(w.linear("video_patch_proj", mx.array(r * REF_T + aug * (1 - REF_T))).astype(text.dtype))
+    prefix = mx.concatenate(fixed)
+    start = ntext + sum(ref_rows)  # the generated rows begin here
+    n = start + 2 * audio + lat * rows * cols
+    pos = mx.array(positions(ntext, lat, rows, cols, audio, grids))
     angles = (pos[:, :, None] * w["rope.inv_freq"]).reshape(n, -1)
-    segments = [(0, ntext, 1), (ntext, ntext + 2 * audio, 2), (ntext + 2 * audio, n, 0)]
+    segs = segments(tags, ref_rows, audio, lat * rows * cols)
     rng = np.random.default_rng(seed)
     latent = rng.standard_normal((24, lat, rows * 2, cols * 2), dtype=np.float32)
     patches = mx.array(patchify(latent))
@@ -232,19 +355,19 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
     vb = w["final_layer.video_out.bias"].astype(mx.float32).reshape(-1, 96)[0]
     aw = w["final_layer.audio_out.weight"].astype(mx.float32)
     ab = w["final_layer.audio_out.bias"].astype(mx.float32)
-    mx.eval(angles, patches, sound, vw, vb, aw, ab)
+    mx.eval(prefix, angles, patches, sound, vw, vb, aw, ab)
     for step in range(steps):
         t0 = time.monotonic()
-        x = mx.concatenate([text, w.linear("audio_patch_proj", sound).astype(text.dtype),
+        x = mx.concatenate([prefix, w.linear("audio_patch_proj", sound).astype(text.dtype),
                             w.linear("video_patch_proj", patches).astype(text.dtype)])
         for i, b in enumerate(blocks):
             if cancel():
                 raise KeyboardInterrupt
             w.ahead(blocks[(i + 1) % len(blocks)], keep=(b,))
-            x = _block(w, core, b, x, angles, mods[i][step], segments)
+            x = _block(w, core, b, x, angles, mods[i][step], segs)
         shift_v, scale_v = fv[step, 0]
         shift_a, scale_a = fa[step, 0]
-        h = core.norm(x[ntext:], w["final_layer.norm.weight"]).astype(mx.float32)
+        h = core.norm(x[start:], w["final_layer.norm.weight"]).astype(mx.float32)
         ha = h[:2 * audio] * (1 + scale_a) + shift_a
         hv = h[2 * audio:] * (1 + scale_v) + shift_v
         patches = patches + float(sv[step] - sv[step + 1]) * (hv @ vw.T + vb)

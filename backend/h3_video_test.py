@@ -3,7 +3,7 @@ puts video.mp4, audio.wav, sheet.png and timings.json in the output folder. If a
 is there), it is skipped, so the test can be stopped and run again.
 
   python h3_video_test.py <output folder> <text 4-bit file> <tokenizer> <dit> <lora or none> <video vae> <audio vae>
-                          [prompt] [WxH] [seconds] [steps] [seed]"""
+                          [prompt] [WxH] [seconds] [steps] [seed] [reference pictures, comma-separated]"""
 import json
 import subprocess
 import sys
@@ -23,20 +23,24 @@ def main():
     req = {"prompt": a[7] if len(a) > 7 and a[7] else PROMPT, "width": w, "height": h,
            "seconds": float(a[9]) if len(a) > 9 else 2.0, "steps": int(a[10]) if len(a) > 10 else 8,
            "seed": int(a[11]) if len(a) > 11 else 7,
+           "refs": [r for r in (a[12].split(",") if len(a) > 12 else []) if r],
            "paths": dict(zip(["text", "tokenizer", "dit", "lora", "vae", "audio_vae"], a[1:7]))}
     if req["paths"]["lora"] in ("", "none", "-"):  # ⚡ H3-Tiny few-step needs no LoRA
         req["paths"]["lora"] = ""
-    for k, v in req["paths"].items():
+    for k, v in [*req["paths"].items(), *(("reference picture", r) for r in req["refs"])]:
         if v and not Path(v).exists():
             raise SystemExit(f"missing {k}: {v}")
     old = work / "request.json"
     if old.exists() and json.loads(old.read_text()) != req:  # a different request: start over
-        for f in ("embedding.safetensors", "latents.npz", "video.mp4", "audio.wav", "sheet.png"):
+        for f in ("embedding.safetensors", "references.npz", "latents.npz", "video.mp4", "audio.wav", "sheet.png"):
             (work / f).unlink(missing_ok=True)
     old.write_text(json.dumps(req, indent=1))
     timings = json.loads((work / "timings.json").read_text()) if (work / "timings.json").exists() else {}
-    print(f"{w}x{h}, {req['seconds']} s, {req['steps']} steps, seed {req['seed']}\nprompt: {req['prompt']}\n", flush=True)
-    for name, made in (("text", "embedding.safetensors"), ("dit", "latents.npz"), ("vae", "audio.wav")):
+    print(f"{w}x{h}, {req['seconds']} s, {req['steps']} steps, seed {req['seed']}\nprompt: {req['prompt']}\n"
+          + (f"references: {', '.join(req['refs'])}\n" if req["refs"] else ""), flush=True)
+    stages = [("text", "embedding.safetensors")] + ([("refs", "references.npz")] if req["refs"] else []) + \
+        [("dit", "latents.npz"), ("vae", "audio.wav")]
+    for name, made in stages:
         if (work / made).exists():
             print(f"[{name}] already done", flush=True)
             continue

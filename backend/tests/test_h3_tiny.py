@@ -207,3 +207,59 @@ def test_four_bit_copy_goes_where_there_is_room(tmp_path):
     finally:
         h3_engine.free_gb, h3_engine._run = old_free, old_run
         paths.HOME, paths.hub_cache = old
+
+
+def _diffusers_ref2va_positions(ntext, ref_grids, lat, rows, cols, audio):
+    """diffusers' build_ref2va_packed_sequence for image references, re-typed in numpy (positions only)."""
+    def spatial(dim, sqrt_area):
+        ratio = dim / sqrt_area
+        left = (1.0 - ratio) / 2.0
+        return np.linspace(left, left + ratio, dim, endpoint=False) * 32
+
+    def frame(h, w):
+        s = np.sqrt(h * w)
+        hh, ww = np.meshgrid(spatial(h, s), spatial(w, s), indexing="ij")
+        return np.stack([hh.ravel(), ww.ravel()], -1), spatial(w, s)
+
+    nref = sum(h * w for h, w in ref_grids)
+    pos = np.zeros((ntext + nref + 2 * audio + lat * rows * cols, 3))
+    pos[:ntext, 0] = np.arange(ntext)
+    cursor, clock = ntext, float(ntext)
+    for h, w in ref_grids:
+        g, _ = frame(h, w)
+        pos[cursor:cursor + h * w, 0] = clock
+        pos[cursor:cursor + h * w, 1:] = g
+        cursor += h * w
+        clock += 1.0
+    g, wg = frame(rows, cols)
+    a = slice(cursor, cursor + 2 * audio)
+    pos[a, 0] = np.tile(clock + np.arange(audio), 2)
+    pos[a, 2] = np.r_[np.full(audio, wg[0]), np.full(audio, wg[-1])]
+    spans = [5 / 3 * (1, 4, 4, 4, 4)[i % 5] for i in range(lat)]
+    t = clock + np.r_[0, np.cumsum(spans[:-1])]
+    v = pos[cursor + 2 * audio:]
+    v[:, 0] = np.repeat(t, rows * cols)
+    v[:, 1:] = np.tile(g, (lat, 1))
+    return pos
+
+
+def test_reference_layout_matches_diffusers():
+    for refs in ([], [(32, 32)], [(32, 24), (20, 40)]):
+        got = hv.positions(30, 7, 15, 15, 80, refs)
+        want = _diffusers_ref2va_positions(30, refs, 7, 15, 15, 80)
+        assert got.shape == want.shape and np.allclose(got, want, atol=1e-4), refs
+    # with no references the layout is what text-to-video always used
+    assert np.array_equal(hv.positions(30, 7, 15, 15, 80, ()), hv.positions(30, 7, 15, 15, 80))
+
+
+def test_segments_follow_tags_then_references():
+    tags = [1, 1, 0, 0, 0, 1, 1]  # "<Picture 1>: " | vision block | prompt
+    segs = hv.segments(tags, [12], 5, 40)
+    assert segs == [(0, 2, 1), (2, 5, 0), (5, 7, 1), (7, 19, 3), (19, 29, 2), (29, 69, 0)]
+    assert hv.segments([1, 1, 1], [], 2, 6) == [(0, 3, 1), (3, 7, 2), (7, 13, 0)]
+
+
+def test_reference_labels_follow_ref2va():
+    assert hv.ref_label("Picture 1: ") == "<Picture 1>: "
+    assert hv.ref_label("Picture 12: ") == "<Picture 12>: "
+    assert hv.ref_label("a cat on a sofa") == "a cat on a sofa"
