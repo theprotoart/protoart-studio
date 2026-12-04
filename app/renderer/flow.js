@@ -170,6 +170,9 @@
     },
     // what each step needs before ▶ Run (null when ready); models: what this Mac has, m: the step's model
     need(n, links, m, opts = {}) {
+      // first: a guide / reference on a model that can't use one (else it would ask for a cable that can't help)
+      if ((n.guideOn || n.refOn) && m && !Logic.isSD(m) && ["make", "redraw", "hires"].includes(n.type))
+        return `A ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works with SD 1.5 and SDXL models: pick one, or switch the ${n.guideOn ? "guide" : "reference"} off`;
       for (const p of Logic.ports(n))
         if (!p.optional && !links.some((l) => l.to === n.id && (l.port || "in") === p.key))
           return p.key === "in" ? "Cable a picture into its In (drag from a step's Out)" : `Cable a picture into its ${p.label} (or switch the ${p.label} off)`;
@@ -180,8 +183,6 @@
       if (n.type === "relight") return (n.prompt || "").trim() || opts.relightPrompt ? null : "Describe the light (e.g. sunset from the left)";
       if (n.type === "expand") return null;
       if (n.type === "facedetail" && m && !Logic.isSD(m)) return "Face detail redraws faces with an SD 1.5 or SDXL model: pick one";
-      if ((n.guideOn || n.refOn) && m && !Logic.isSD(m) && ["make", "redraw", "hires"].includes(n.type))
-        return `A ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works with SD 1.5 and SDXL models: pick one, or switch it off`;
       return null;
     },
     wire(x1, y1, x2, y2) {
@@ -298,6 +299,15 @@
         this.flow.msg = `📚 ${t.label}: ${t.tip}. ` + (needPic ? "Choose your picture in the 🖼 step, " : "Write what to make in Make (or leave it empty to use Create's prompt), ") + "then ▶ Run chain.";
       },
       flowSelect(id) { this.flow.sel = id; },
+      flowBlocked() {  // what stops ▶ Run chain right now ("" when it can run)
+        if (!this.flow.nodes.length) return "Add a step first";
+        const bad = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).find(([, p]) => p);
+        return bad ? `${this.flowType(bad[0].type).label}: ${bad[1]}` : "";
+      },
+      flowSDStep(n) {  // 🦴 guide / 🖼 reference (ControlNet, IP-Adapter) work with SD 1.5 / SDXL models only
+        const m = this.models.find((x) => x.id === n.model);
+        return !m || Logic.isSD(m);
+      },
       flowProblem(n) {
         const m = this.models.find((x) => x.id === n.model);
         const early = Logic.need(n, this.flow.links, m, { relightPrompt: (this.post?.relight?.prompt || "").trim() });

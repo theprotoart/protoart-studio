@@ -1352,7 +1352,7 @@
   <!-- 🔗 Chain: a picture flows along cables from one step to the next (flow.js) -->
   <main v-if="tab==='flow'" class="flow-tab">
     <div class="flow-bar">
-      <span class="hint">Double-click the canvas to add a step · drag from <b>Out</b> ● to <b>In</b> ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around.</span>
+      <span class="hint">Double-click the canvas to add a step · drag from <b>Out</b> ● to <b>In</b> ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · <b>▶ Run chain</b> (right) starts it once no step shows ⚠.</span>
       <span class="grow"></span>
       <button class="ghost small" :class="{on: flow.tpl}" :disabled="flow.running" @click="flow.tpl = !flow.tpl" title="Ready-made chains, like the ComfyUI layouts people start from: hires fix, face detail, inpaint, pose, style, upscale, batch…">📚 Templates</button>
       <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear">Clear</button>
@@ -1363,7 +1363,8 @@
       <span class="flow-zoom"><button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
         <button class="ghost small" @click="flowZoomTo(1)" title="Back to 100%">{{ Math.round(flow.zoom * 100) }}%</button>
         <button class="ghost small" @click="flowZoomTo(Math.min(1.6, +(flow.zoom * 1.2).toFixed(2)))" title="Zoom in">＋</button></span>
-      <button v-if="!flow.running" class="primary" @click="flowRun">▶ Run chain</button>
+      <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
+              :title="flowBlocked() ? '⚠ ' + flowBlocked() : 'Run every step, left to right'">▶ Run chain</button>
       <button v-else class="danger" @click="flowStop">■ Stop</button>
     </div>
     <div class="flow-palette">
@@ -1465,8 +1466,8 @@
                 </select>
               </div>
               <div v-if="['make', 'redraw', 'hires'].includes(n.type)" class="fn-extras">
-                <button class="link small" :class="{on: n.guideOn}" @click="flowTogglePort(n, 'guide')" title="A guide picture: the new picture follows its pose, depth or edges (ControlNet, SD 1.5 / SDXL)">🦴 guide {{ n.guideOn ? 'on' : 'off' }}</button>
-                <button class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter, SD 1.5 / SDXL)">🖼 reference {{ n.refOn ? 'on' : 'off' }}</button>
+                <button v-if="n.guideOn || flowSDStep(n)" class="link small" :class="{on: n.guideOn}" @click="flowTogglePort(n, 'guide')" title="A guide picture: the new picture follows its pose, depth or edges (ControlNet, SD 1.5 / SDXL)">🦴 guide {{ n.guideOn ? 'on' : 'off' }}</button>
+                <button v-if="n.refOn || flowSDStep(n)" class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter, SD 1.5 / SDXL)">🖼 reference {{ n.refOn ? 'on' : 'off' }}</button>
               </div>
               <label v-if="n.guideOn" class="fn-sub">Follow
                 <select v-model="n.guideType" @change="flowSave"><option v-for="t in flowGuideTypes(n)" :key="t.id" :value="t.id">{{ t.label || t.id }}</option>

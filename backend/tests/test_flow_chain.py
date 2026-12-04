@@ -292,3 +292,31 @@ def test_picture_dropped_on_a_picture_step_fills_it():
     assert got["onStep"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None]]
     assert got["after"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None], [3, "pic", "/pics/dog.png"],
                             [4, "pic", "/pics/x.png"]]
+
+
+def test_guide_on_a_model_that_cannot_use_it_says_so_first():
+    """A 🦴 guide switched on for a Z-Image (not SD) step: the step says the guide needs an SD model (or switch it
+    off) instead of asking for a guide cable that couldn't help; ▶ Run chain's tooltip says the same."""
+    if not shutil.which("node"):
+        return
+    expr = """(() => {
+      const L = globalThis.FlowLogic, M = globalThis.FlowMixin.methods;
+      const z = { id: "z", family: "zimage", engine: "mlx" }, sd = { id: "s", family: "sdxl", engine: "torch" };
+      const step = { id: 2, type: "redraw", guideOn: true, model: "z" };
+      const links = [{ from: 1, to: 2 }];
+      const me = { flow: { nodes: [{ id: 1, type: "pic", path: "/a.png" }, step], links }, models: [z, sd] };
+      me.flowProblem = (n) => L.need(n, links, me.models.find((x) => x.id === n.model));
+      me.flowType = M.flowType ? M.flowType.bind(me) : (t) => L.TYPES.find((x) => x.id === t);
+      const blocked = M.flowBlocked.call(me);
+      return { z: L.need(step, links, z), sd: L.need(step, links, sd), blocked,
+               sdStep: [M.flowSDStep.call(me, step), M.flowSDStep.call(me, { model: "s" })] };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\nconsole.log(JSON.stringify({expr}));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert "SD 1.5 and SDXL" in got["z"] and "switch the guide off" in got["z"]
+    assert got["sd"].startswith("Cable a picture into its guide")
+    assert got["blocked"].startswith("Redraw: A guide (ControlNet)")
+    assert got["sdStep"] == [False, True]

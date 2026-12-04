@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🔗 Chain: ▶ Run chain is dimmed while a step still needs something, and its tooltip says which step and what (`flowBlocked`); the bar's help line says where Run chain is. 🦴 guide / 🖼 reference toggles show only on SD 1.5 / SDXL steps (`flowSDStep`; still shown while switched on, to switch off), and a guide or reference on another model says first that it needs an SD model, instead of asking for a guide cable. Test: `test_guide_on_a_model_that_cannot_use_it_says_so_first`.
+
 - 🔗 Chain: a picture dropped from Finder onto a 🖼 Picture step becomes that step's picture (`flowDrop` looks for the step under the drop); before, it always added a new Picture step. The step says "or drop a picture here" while it's empty. Test: `test_picture_dropped_on_a_picture_step_fills_it`.
 
 - 🏠 Home: the Image to image card's "after" picture is now the white-blazer outfit change (assets/home/i2i_after.jpg), the same character, pose and street as the "before".
