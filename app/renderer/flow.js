@@ -51,6 +51,10 @@
       steps: [{ type: "pic" }, { type: "redraw", strength: 0.55, prefer: ["zimage", "sdxl", "flux", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
     { id: "inpaint", icon: "🎯", label: "Change one thing (inpaint)", tip: "Select something by name, then change only that part with words",
       steps: [{ type: "pic" }, { type: "select", words: "the shirt" }, { type: "edit", prompt: "Make it a red leather jacket", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] }], links: [[0, 1], [1, 2]] },
+    { id: "posestyle", icon: "🐈", label: "Your character, a pose, a new style", tip: "Picture 1 sets the pose and framing, Picture 2 is who it is (your cat, a person); an edit model paints them in your style, then it's sharpened and enlarged. Works with any style, on 8 GB Macs (FLUX.2 Klein)",
+      steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "who" },
+              { type: "edit", pics: 1, at: [1, 0], prompt: "The cat from Picture 2 in exactly the pose, framing and position of Picture 1, as a colourful Victorian oil painting: rich warm colours, visible brush strokes, an ornate gold frame. Keep the cat's markings and face from Picture 2.", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "flux2_klein9b_mlx_q4", "h3_image"] },
+              { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
     { id: "pose", icon: "🦴", label: "Follow a pose (ControlNet)", tip: "A photo of a pose guides a new picture: same pose, your words",
       steps: [{ type: "pic" }, { type: "make", guideOn: true, guideType: "openpose", prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
     { id: "style", icon: "🖌", label: "Copy a style (IP-Adapter)", tip: "A picture's style guides a new picture from your words",
@@ -86,6 +90,10 @@
         if (n.guideOn) out.push({ key: "guide", kind: "picture", label: "guide" });
         if (n.refOn) out.push({ key: "ref", kind: "picture", label: "reference" });
       }
+      // ✏️ Edit with words reads more pictures: the one coming into In is <Picture 1>, these are Picture 2, 3, 4
+      // (a character to put in, an outfit, a style), as in Image to image's extra pictures
+      if (n.type === "edit")
+        for (let i = 2; i < 2 + Math.min(3, Number(n.pics) || 0); i++) out.push({ key: "p" + i, kind: "picture", label: "picture " + i });
       return out;
     },
     portIndex(n, key) { return Math.max(0, Logic.ports(n).findIndex((p) => p.key === (key || "in"))); },
@@ -249,7 +257,7 @@
       },
       flowToolHint(id) { return (TOOLS.find((t) => t.id === id) || {}).hint || ""; },
       flowTitle(n) {  // a Tool step is called by its tool (🙂 Restore faces, not 🧰 Tool)
-        if (n.type !== "tool") return Logic.type(n.type).icon + " " + Logic.type(n.type).label;
+        if (n.type !== "tool") return Logic.type(n.type).icon + " " + Logic.type(n.type).label + (n.name ? " · " + n.name : "");
         const t = TOOLS.find((x) => x.id === n.tool);
         return t ? t.icon + " " + t.label : "🧰 Tool";
       },
@@ -368,6 +376,12 @@
       },
       flowLoraRemove(n, i) { n.loras = (n.loras || []).filter((_, k) => k !== i); this.flowSave(); },
       flowPorts(n) { return Logic.ports(n); },
+      flowPics(n, d) {  // ✏️ ＋ / − an extra picture on Edit with words (its cable goes with it)
+        const before = Number(n.pics) || 0, now = Math.max(0, Math.min(3, before + d));
+        if (now < before) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === "p" + (before + 1)));
+        n.pics = now;
+        this.flowSave();
+      },
       flowTogglePort(n, key) {  // 🦴 guide / 🖼 reference on or off (off: its cable goes too)
         const k = key === "guide" ? "guideOn" : "refOn";
         n[k] = !n[k];
@@ -676,7 +690,7 @@
               this.status = `🔗 Chain${this.flow.run ? " " + this.flow.run : ""} · step ${k} of ${steps.length}: ${this.flowTitle(n)}`;
               const into = this.flow.links.filter((l) => l.to === n.id);
               const from = (key) => { const l = into.find((x) => (x.port || "in") === key); return l ? results.get(l.from) : null; };
-              const src = from("in"), ins = { guide: from("guide"), ref: from("ref") };
+              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4") };
               const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
               const sig = this.flowSig(n, inSig, lines[li]);
               sigs.set(n.id, sig);
@@ -764,7 +778,8 @@
         }
         if (n.type === "edit")
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
-                                             prompt: words, seed: this.form.seed, ...(mask ? { mask } : {}) });
+                                     prompt: words, seed: this.form.seed, ...(mask ? { mask } : {}),
+                                     refs: ["p2", "p3", "p4"].map((k) => ins[k] && ins[k].path).filter(Boolean) });
         if (n.type === "expand") {  // ↔ outpainting with FLUX.2 Klein's outpaint LoRA (Image to image → Expand)
           const a = Number(n.amount) || 256;
           const pads = n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a };

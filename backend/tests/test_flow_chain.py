@@ -376,3 +376,36 @@ def test_enhance_from_a_chain_is_named_by_its_file():
     import bee_backend as b
     assert b.job_label("postprocess", {"action": "enhance", "path": "/x/cat_1.png"}) == "Enhance & upscale · cat_1.png"
     assert b.job_label("postprocess", {"action": "faces", "image_id": 5}) == "Restore faces · image #5"
+
+
+def test_edit_takes_extra_pictures():
+    """✏️ Edit with words takes Picture 2–4 on their own inputs (a character for a pose, an outfit, a style): they go
+    to the edit as its extra pictures, in order; the 🐈 template cables a pose picture and a 'who' picture into one."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const L = globalThis.FlowLogic, M = globalThis.FlowMixin.methods;
+      const sent = [];
+      const me = { models: [{ id: "k", family: "flux2" }], form: { seed: 3 }, runJob: async (cmd, args) => { sent.push([cmd, args]); return { path: "/r.png" }; } };
+      const n = { id: 9, type: "edit", model: "k", prompt: "the cat from Picture 2 in the pose of Picture 1", pics: 2 };
+      await M.flowStep.call(me, n, { path: "/pose.png" }, { p2: { path: "/cat.png" }, p3: { path: "/style.png" } });
+      const ports = L.ports(n).map((p) => p.key);
+      const t = L.TEMPLATES.find((x) => x.id === "posestyle");
+      const nodes = t.steps.map((s, i) => ({ id: "s" + i, ...s })), links = [];
+      const bad = t.links.map(([a, b, port]) => L.canLink(nodes, links.concat(), "s" + a, "s" + b, port || "in")).filter(Boolean);
+      const missing = L.need({ ...n, pics: 1 }, [{ from: 1, to: 9 }], null);
+      const me2 = { flow: { links: [{ from: 1, to: 9, port: "p3" }, { from: 2, to: 9, port: "p2" }] }, flowSave() {} };
+      const nn = { id: 9, type: "edit", pics: 2 };
+      M.flowPics.call(me2, nn, -1);
+      return { args: sent[0][1], ports, bad, missing, after: [nn.pics, me2.flow.links.map((l) => l.port)] };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["args"]["init_image"] == "/pose.png" and got["args"]["refs"] == ["/cat.png", "/style.png"]
+    assert got["args"]["from_chain"] is True
+    assert got["ports"] == ["in", "p2", "p3"] and got["bad"] == []
+    assert "picture 2" in got["missing"]
+    assert got["after"] == [1, ["p2"]]

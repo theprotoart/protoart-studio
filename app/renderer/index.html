@@ -1465,6 +1465,11 @@
                   <option v-for="l in flowLoraOptions(n)" :key="l.name" :value="l.name">{{ l.name }}</option>
                 </select>
               </div>
+              <div v-if="n.type === 'edit'" class="fn-extras">
+                <button class="link small" :disabled="(n.pics || 0) >= 3" @click="flowPics(n, 1)" title="Another picture for this edit: a character to put in, an outfit, a style. In your words the picture coming into In is Picture 1, these are Picture 2, 3, 4">＋ picture {{ (n.pics || 0) + 2 }}</button>
+                <button v-if="n.pics" class="link small" @click="flowPics(n, -1)" title="Take the last extra picture off (its cable goes too)">－ picture {{ (n.pics || 0) + 1 }}</button>
+                <span v-if="n.pics" class="hint">In: Picture 1 · then {{ ['Picture 2', 'Pictures 2–3', 'Pictures 2–4'][n.pics - 1] }}</span>
+              </div>
               <div v-if="['make', 'redraw', 'hires'].includes(n.type)" class="fn-extras">
                 <button v-if="n.guideOn || flowSDStep(n)" class="link small" :class="{on: n.guideOn}" @click="flowTogglePort(n, 'guide')" title="A guide picture: the new picture follows its pose, depth or edges (ControlNet, SD 1.5 / SDXL)">🦴 guide {{ n.guideOn ? 'on' : 'off' }}</button>
                 <button v-if="n.refOn || flowSDStep(n)" class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter, SD 1.5 / SDXL)">🖼 reference {{ n.refOn ? 'on' : 'off' }}</button>

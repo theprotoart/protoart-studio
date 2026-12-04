@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🔗 Chain: ✏️ Edit with words takes extra pictures (`n.pics`, ports `p2`–`p4`, ＋ / － picture buttons; they go to the edit as `refs`, Picture 2–4, the picture into In is Picture 1). New template 🐈 "Your character, a pose, a new style" (`posestyle`): a pose picture and a "who" picture into Klein's edit, then Enhance & upscale; Picture steps can carry a name in their title. UI smoke check covers it. Test: `test_edit_takes_extra_pictures`.
+
 - ✨ Enhance & upscale no longer adds extra copies of the subject (extra cats, faces in the background): when the picture is redrawn in several tiles (`engine.enhance_tiled`, finegrain's tokens-per-tile budget), each tile gets quality words only, not the picture's prompt ("a tabby cat…" in every tile drew a cat in every tile). One-tile pictures still reuse their prompt. Test: `test_enhance_tiles.py`.
 
 - 🔗 Chain: the live preview of a step's job shows in that step (`flowLive`, `jobIsChain`), never in Create; Chain jobs are left out of Create's and Image to image's queue lists ("+n in … / Chain"); a Chain's Enhance job is named by its file in the queue ("Enhance & upscale · cat_1.png", was "image #None"). 🔄 Redraw's tip warns that above about 70% the pose and layout can change (65–70%, or ✏️ Edit with words keeps the pose). Tests: `test_chain_step_shows_its_own_live_preview`, `test_enhance_from_a_chain_is_named_by_its_file`.
