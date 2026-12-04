@@ -127,7 +127,7 @@ const CHECK = `
       await page.waitForTimeout(600);
       // Image to image's modes: click each mode button (by its words)
       const views = t === "i2i" ? ["Change it", "Edit with words", "Remove", "Inpaint", "Text & balloons", "Relight", "Camera angle", "Combine"]
-        : t === "flow" ? [null, "Example", "+menu"] : [null];
+        : t === "flow" ? [null, "Templates", "Follow a pose", "+menu"] : [null];
       for (const v of views) {
         if (v === "+menu") {  // 🔗 Chain: double-click the canvas → the add-a-step menu, zoomed out a little
           await page.evaluate(() => {

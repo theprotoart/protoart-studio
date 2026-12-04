@@ -55,7 +55,7 @@ def test_cables_and_order():
     got = _js("[L.canLink(N, K, 'b', 'a'), L.canLink(N, K, 'a', 'c'), L.canLink(N, K, 'c', 'b'), L.canLink(N, K, 'c', 'e'),"
               " L.canLink(N, K, 'e', 'e'), L.order(N.slice().reverse(), K).map((n) => n.id)]"
               .replace("N", json.dumps(nodes)).replace("K", json.dumps(links)))
-    assert "no In" in got[0]  # Make makes from words: nothing goes into it
+    assert "takes words, not a picture" in got[0]  # Make's In only takes words (a Prompt list or Describe)
     assert "already has a picture" in got[1]
     assert "already has a picture" in got[2] or "loop" in got[2]
     assert got[3] is None  # a branch off the edit step is fine
@@ -143,9 +143,120 @@ def test_hires_fix_face_fix_and_upscale_steps():
               % (json.dumps(MODELS["zit"]), json.dumps(MODELS["moss"])))
     types, quick, tools, zit, moss, has_in = got
     assert "hires" in types and has_in
-    assert quick == ["faces", "enhance"] and all(q in tools for q in quick)
+    assert quick == ["faces", "enhance", "tiled"] and all(q in tools for q in quick)
     assert zit is None  # a model that can redraw can do a hires fix
     assert "only makes new pictures" in moss
     # x1.5 of 1024 x 768 in steps of 64; x2 of 1024 stops at 2048 on the long side; SD 1.5 stops at 1536
     sizes = _js("[L.hiresSize(1024, 768, 1.5), L.hiresSize(1536, 1024, 2), L.hiresSize(1024, 1024, 2, 1536), L.hiresSize(512, 512)]")
     assert sizes == [{"w": 1536, "h": 1152}, {"w": 2048, "h": 1344}, {"w": 1536, "h": 1536}, {"w": 768, "h": 768}]
+
+
+def test_typed_ports_guide_reference_and_text():
+    """Like ComfyUI: a step can take more than one input. Make / Redraw / Hi-res fix get a 🦴 guide (ControlNet) and a
+    🖼 reference (IP-Adapter) when switched on; Make's In takes words (📋 Prompt list, 📝 Describe), not a picture;
+    🎯 Select hands its selection to the next step. A step runs once everything feeding it has."""
+    if not shutil.which("node"):
+        return
+    nodes = [{"id": "p", "type": "pic"}, {"id": "g", "type": "pic"}, {"id": "list", "type": "prompts"},
+             {"id": "mk", "type": "make", "guideOn": True}, {"id": "rd", "type": "redraw"}, {"id": "sel", "type": "select"},
+             {"id": "ds", "type": "describe"}, {"id": "mk2", "type": "make"}]
+    links = [{"from": "list", "to": "mk"}, {"from": "g", "to": "mk", "port": "guide"}, {"from": "p", "to": "sel"},
+             {"from": "sel", "to": "rd"}, {"from": "p", "to": "ds"}, {"from": "ds", "to": "mk2"}]
+    got = _js("""[L.ports(N[3]).map((p) => p.key), L.ports(N[4]).map((p) => p.key), L.ports({type: "redraw", refOn: true, guideOn: true}).map((p) => p.key),
+                 L.canLink(N, K, 'p', 'mk'), L.canLink(N, K, 'list', 'rd'), L.canLink(N, K, 'p', 'mk', 'guide'), L.canLink(N, K, 'p', 'rd', 'ref'),
+                 L.canLink(N, [], 'ds', 'mk'), L.order(N.slice().reverse(), K).map((n) => n.id),
+                 L.need(N[3], K, null), L.need({id: "x", type: "make", refOn: true}, [], null), L.need(N[5], K, null),
+                 L.need({id: "sd", type: "make", guideOn: true}, [{from: "g", to: "sd", port: "guide"}], {family: "zimage", engine: "mlx"}),
+                 L.need({id: "fd", type: "facedetail"}, [{from: "p", to: "fd"}], {family: "zimage", engine: "mlx"}),
+                 L.need({id: "fd", type: "facedetail"}, [{from: "p", to: "fd"}], {family: "sdxl", engine: "torch"})]"""
+              .replace("N", json.dumps(nodes)).replace("K", json.dumps(links)))
+    (mk_ports, rd_ports, both, pic_to_make, list_to_redraw, guide_taken, ref_off, words_ok, order,
+     mk_ready, ref_missing, sel_words, guide_on_fast, fd_fast, fd_sd) = got
+    assert mk_ports == ["in", "guide"] and rd_ports == ["in"] and both == ["in", "guide", "ref"]
+    assert "takes words" in pic_to_make and "gives words" in list_to_redraw
+    assert "already" in guide_taken and "no In" not in (ref_off or "") and ref_off  # the reference is off on rd
+    assert words_ok is None
+    assert order.index("list") < order.index("mk") and order.index("g") < order.index("mk")
+    assert order.index("p") < order.index("sel") < order.index("rd") and order.index("ds") < order.index("mk2")
+    assert mk_ready is None  # Make's words In is optional; its guide is cabled
+    assert "reference" in ref_missing
+    assert "Say what to select" in sel_words
+    assert "SD 1.5 and SDXL" in guide_on_fast
+    assert "SD 1.5 or SDXL" in fd_fast and fd_sd is None
+
+
+def test_templates_are_valid_chains():
+    """📚 Every template's steps are real step types and every cable is one the canvas would accept."""
+    if not shutil.which("node"):
+        return
+    got = _js("""L.TEMPLATES.map((t) => {
+      const nodes = t.steps.map((s, i) => ({ id: "s" + i, ...s }));
+      const links = [], bad = [];
+      for (const [a, b, port] of t.links) {
+        const why = L.canLink(nodes, links, "s" + a, "s" + b, port || "in");
+        if (why) bad.push(why); else links.push({ from: "s" + a, to: "s" + b, port: port || "in" });
+      }
+      const unknown = t.steps.filter((s) => !L.TYPES.some((x) => x.id === s.type)).map((s) => s.type);
+      const needs = nodes.map((n) => L.need({ ...n, words: n.words || "x", prompt: n.prompt || (n.type === "prompts" ? "a\\nb" : ""), path: "p" }, links, null, { relightPrompt: "x" })).filter(Boolean);
+      return { id: t.id, bad, unknown, needs, n: t.steps.length };
+    })""")
+    ids = [t["id"] for t in got]
+    assert len(ids) == len(set(ids)) >= 12
+    for t in got:
+        assert not t["bad"] and not t["unknown"] and not t["needs"], t
+
+
+def test_run_passes_selection_words_guide_and_batches():
+    """▶ Run with the new steps: 🎯 Select's selection reaches Edit with words as its mask, 📝 Describe's words become
+    the next Make's prompt, a 🦴 guide picture becomes the ControlNet image, a step's own LoRAs go with it, and a 📋
+    Prompt list runs the chain once per line."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const M = globalThis.FlowMixin.methods, L = globalThis.FlowLogic;
+      const calls = [];
+      globalThis.call = async (cmd, a) => { calls.push([cmd, a]); return cmd === "find_words" ? { mask: "data:mask", found: true } : null; };
+      const models = [{ id: "sdxl", label: "SDXL", family: "sdxl", engine: "torch" }, { id: "klein", label: "Klein", family: "flux2", engine: "mlx" },
+                      { id: "flux2_klein_mlx_q4", label: "FLUX.2 Klein", family: "flux2", engine: "mlx" }];
+      let k = 0;
+      const me = { flow: { nodes: [], links: [], next: 1, msg: "", reuse: false }, models, loras: [{ name: "ink", family: "sdxl" }],
+        controlTypes: [{ id: "sdxl_openpose", map: "openpose", family: "sdxl" }],
+        form: { prompt: "", seed: 3, steps: 20, cfg: 5, width: 1024, height: 1024, negative_prompt: "", loras: [] }, family: "sdxl",
+        post: { relight: {}, enh: {}, film: {}, cut: {} }, tup: {}, status: "", error: "",
+        isInstalled: () => true, ramBlocked: () => false, sortModels: (x) => x, flowSave() {}, fileUrl: (p) => p, faceArgs: () => ({}),
+        h3EditArgs: () => ({}), createArgs: (o) => ({ ...o }),
+        runJob: async (cmd, a) => { calls.push([cmd, a]); if (cmd === "interrogate") return { prompt: "a red barn in snow" };
+                                     return { id: ++k, path: "/out/" + k + ".png" }; } };
+      for (const f of Object.keys(M)) if (!(f in me)) me[f] = M[f].bind(me);
+      me.flowDims = async () => [800, 600];
+      const add = (type, set) => Object.assign(me.flowAdd(type, null, false), set);
+      // chain 1: picture → select → edit ; picture → describe → make(guide = picture, LoRA)
+      const p = add("pic", { path: "/me.png" }), sel = add("select", { words: "the shirt" }), ed = add("edit", { model: "flux2_klein_mlx_q4", prompt: "make it red" });
+      const ds = add("describe"), mk = add("make", { model: "sdxl", guideOn: true, loras: [{ name: "ink", weight: 0.7 }] });
+      me.flow.links.push({ from: p.id, to: sel.id }, { from: sel.id, to: ed.id }, { from: p.id, to: ds.id }, { from: ds.id, to: mk.id },
+                         { from: p.id, to: mk.id, port: "guide" });
+      await me.flowRun();
+      const one = { calls: calls.splice(0), msg: me.flow.msg, err: me.error };
+      // chain 2: a prompt list of 3 lines → make
+      Object.assign(me.flow, { nodes: [], links: [] });
+      const lst = add("prompts", { prompt: "a cat\\na dog\\n\\na fox" }), m2 = add("make", { model: "sdxl" });
+      me.flow.links.push({ from: lst.id, to: m2.id });
+      await me.flowRun();
+      return { one, two: calls.filter((c) => c[0] === "generate").map((c) => c[1].prompt), msg2: me.flow.msg, err2: me.error };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    one = got["one"]
+    assert not one["err"] and not one["msg"], one
+    kinds = [c[0] for c in one["calls"]]
+    assert kinds == ["find_words", "edit_words", "interrogate", "generate"], kinds
+    find, edit, _, gen = (c[1] for c in one["calls"])
+    assert find["words"] == "the shirt" and (find["width"], find["height"]) == (800, 600)
+    assert edit["mask"] == "data:mask" and edit["prompt"] == "make it red" and edit["init_image"] == "/me.png"
+    assert gen["prompt"] == "a red barn in snow"  # Describe's words, Make's own being empty
+    assert gen["control"]["type"] == "sdxl_openpose" and gen["control_image"] == "/me.png"
+    assert gen["loras"] == [{"name": "ink", "weight": 0.7}]
+    assert got["two"] == ["a cat", "a dog", "a fox"] and not got["err2"]

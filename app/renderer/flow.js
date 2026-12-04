@@ -5,13 +5,21 @@
 // picture with words (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3), some can start from a picture (SD 1.5 / SDXL, Z-Image,
 // ERNIE, FLUX…). The pure parts (FlowLogic) have no Vue in them so the tests can run them in Node.
 (function () {
+  // in: true = takes a picture · "text" = takes words (optional) · false = nothing goes in
+  // out: what comes out of it (a picture; words; a picture with a selection on it)
   const TYPES = [
-    { id: "pic", icon: "🖼", label: "Picture", in: false, tip: "Start from a picture of yours (or the Tools picture)" },
-    { id: "make", icon: "✨", label: "Make", in: false, tip: "Make a new picture from words (text to image)" },
-    { id: "redraw", icon: "🔄", label: "Redraw", in: true, tip: "Redraw the picture coming in with another model (image to image): adds detail, changes the style" },
-    { id: "hires", icon: "🔍", label: "Hi-res fix", in: true, tip: "Bigger with real new detail: the picture is enlarged (×1.5 or ×2) and a model redraws it lightly at the new size (the classic hires fix)" },
-    { id: "edit", icon: "✏️", label: "Edit with words", in: true, tip: "Change the picture coming in by telling a model what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3)" },
-    { id: "tool", icon: "🧰", label: "Tool", in: true, tip: "Enhance & upscale, restore faces, tiled upscale, cut out, film look" },
+    { id: "pic", icon: "🖼", label: "Picture", in: false, out: "picture", group: "start", tip: "Start from a picture of yours (or the Tools picture)" },
+    { id: "prompts", icon: "📋", label: "Prompt list", in: false, out: "text", group: "start", tip: "One prompt per line: the whole chain runs once for each line (a batch). Cable it into a Make step" },
+    { id: "make", icon: "✨", label: "Make", in: "text", out: "picture", group: "start", tip: "Make a new picture from words (text to image). Its In takes words from a 📋 Prompt list or 📝 Describe (optional)" },
+    { id: "redraw", icon: "🔄", label: "Redraw", in: true, out: "picture", group: "change", tip: "Redraw the picture coming in with another model (image to image): adds detail, changes the style" },
+    { id: "hires", icon: "🔍", label: "Hi-res fix", in: true, out: "picture", group: "change", tip: "Bigger with real new detail: the picture is enlarged (×1.5 or ×2) and a model redraws it lightly at the new size (the classic hires fix)" },
+    { id: "edit", icon: "✏️", label: "Edit with words", in: true, out: "picture", group: "change", tip: "Change the picture coming in by telling a model what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3). After 🎯 Select, only the selected part changes" },
+    { id: "select", icon: "🎯", label: "Select", in: true, out: "mask", group: "change", tip: "Selects what you name (“the shirt”, “the sky”); the next Edit with words or Redraw changes only that part (inpainting)" },
+    { id: "expand", icon: "↔", label: "Expand", in: true, out: "picture", group: "change", tip: "Makes the picture bigger on the sides you pick and fills in the new part (outpainting, FLUX.2 Klein)" },
+    { id: "facedetail", icon: "🎭", label: "Face detail", in: true, out: "picture", group: "finish", tip: "Finds each face, redraws it bigger with an SD 1.5 or SDXL model and puts it back (ComfyUI's FaceDetailer)" },
+    { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
+    { id: "describe", icon: "📝", label: "Describe", in: true, out: "text", group: "finish", tip: "Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty; into a Make step it re-imagines the picture" },
+    { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, restore faces, tiled upscale, cut out, film look" },
   ];
   const TOOLS = [
     { id: "enhance", icon: "✨", label: "Enhance & upscale", hint: "Sharper and bigger (Tools → Enhance's settings)" },
@@ -24,12 +32,63 @@
   const QUICK = [
     { tool: "faces", icon: "🙂", label: "Face fix", tip: "Cleans up faces (Tools → Restore faces' settings)" },
     { tool: "enhance", icon: "⬆", label: "Upscale", tip: "Sharper and bigger (Tools → Enhance & upscale's settings)" },
+    { tool: "tiled", icon: "🧩", label: "Tiled upscale", tip: "Bigger with new detail, tile by tile, like ComfyUI's Ultimate SD Upscale (Tools → Tiled upscale's settings)" },
+  ];
+  const GROUPS = [{ id: "start", label: "Start" }, { id: "change", label: "Change" }, { id: "finish", label: "Finish" }];
+  const PORT_GAP = 30;  // the extra inputs sit under the main one
+  // 📚 Ready-made chains, after the layouts people start from most in ComfyUI. Each step: its type, settings, where it
+  // sits (col, row) and the kinds of model it likes best (the first one of those on this Mac is picked).
+  const TEMPLATES = [
+    { id: "hires", icon: "🔍", label: "Text to image + Hi-res fix", tip: "The classic: make it, then enlarge it ×1.5 and redraw it lightly for real detail",
+      steps: [{ type: "make", prefer: ["sdxl", "zimage", "ernie", "sd15"] }, { type: "hires", strength: 0.35, scale: 1.5, prefer: ["sdxl", "zimage", "sd15", "flux"] }], links: [[0, 1]] },
+    { id: "portrait", icon: "🎭", label: "Portrait: face detail + upscale", tip: "Make a portrait, redraw each face bigger (FaceDetailer), then sharpen and enlarge",
+      steps: [{ type: "make", prefer: ["sdxl", "sd15"] }, { type: "facedetail", strength: 0.4, prefer: ["sdxl", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
+    { id: "refiner", icon: "🔗", label: "Base model + refiner", tip: "One model makes it, a second one redraws it lightly for detail (SDXL's refiner idea), then faces are cleaned up",
+      steps: [{ type: "make", prefer: ["ernie", "zimage", "sdxl", "sd15"] }, { type: "redraw", strength: 0.3, prefer: ["zimage", "sdxl", "flux", "sd15"] }, { type: "tool", tool: "faces" }], links: [[0, 1], [1, 2]] },
+    { id: "restore", icon: "🖼", label: "Old photo restore", tip: "Your photo: faces cleaned up, then sharpened and enlarged",
+      steps: [{ type: "pic" }, { type: "tool", tool: "faces" }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
+    { id: "img2img", icon: "🎨", label: "Picture in a new style", tip: "Your picture redrawn by a model following your words (image to image), then upscaled",
+      steps: [{ type: "pic" }, { type: "redraw", strength: 0.55, prefer: ["zimage", "sdxl", "flux", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
+    { id: "inpaint", icon: "🎯", label: "Change one thing (inpaint)", tip: "Select something by name, then change only that part with words",
+      steps: [{ type: "pic" }, { type: "select", words: "the shirt" }, { type: "edit", prompt: "Make it a red leather jacket", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] }], links: [[0, 1], [1, 2]] },
+    { id: "pose", icon: "🦴", label: "Follow a pose (ControlNet)", tip: "A photo of a pose guides a new picture: same pose, your words",
+      steps: [{ type: "pic" }, { type: "make", guideOn: true, guideType: "openpose", prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
+    { id: "style", icon: "🖌", label: "Copy a style (IP-Adapter)", tip: "A picture's style guides a new picture from your words",
+      steps: [{ type: "pic" }, { type: "make", refOn: true, prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "ref"]] },
+    { id: "reimagine", icon: "📝", label: "Re-imagine (image → prompt → image)", tip: "The picture is described in words, and another model makes a new picture from them",
+      steps: [{ type: "pic" }, { type: "describe" }, { type: "make", prefer: ["zimage", "ernie", "flux2", "sdxl"] }], links: [[0, 1], [1, 2]] },
+    { id: "product", icon: "💡", label: "Product shot: cut out + relight", tip: "The subject cut out of its background, then lit like a studio photo",
+      steps: [{ type: "pic" }, { type: "tool", tool: "cutout" }, { type: "relight", prompt: "soft studio light from the left, clean background" }], links: [[0, 1], [1, 2]] },
+    { id: "expand", icon: "↔", label: "Make it wider (outpaint)", tip: "More picture on the left and right, filled in to match",
+      steps: [{ type: "pic" }, { type: "expand", sides: "wide", amount: 256 }], links: [[0, 1]] },
+    { id: "ultimate", icon: "🧩", label: "Ultimate upscale", tip: "Bigger with new detail, tile by tile (like ComfyUI's Ultimate SD Upscale)",
+      steps: [{ type: "pic" }, { type: "tool", tool: "tiled" }], links: [[0, 1]] },
+    { id: "batch", icon: "📋", label: "Batch from a prompt list", tip: "One picture for each line of the list, each with a Hi-res fix",
+      steps: [{ type: "prompts", prompt: "a lighthouse on a cliff at dawn\na fox in a snowy forest\na neon-lit street in the rain" },
+              { type: "make", prefer: ["zimage", "sdxl", "ernie", "sd15"] }, { type: "hires", strength: 0.35, scale: 1.5, prefer: ["zimage", "sdxl", "sd15"] }], links: [[0, 1], [1, 2]] },
+    { id: "example", icon: "✨", label: "Make, add detail, finish", tip: "ERNIE makes it → Z-Image adds detail → an edit model finishes it → faces cleaned up",
+      steps: [{ type: "make", prefer: ["ernie", "zimage", "sdxl", "sd15"] }, { type: "redraw", strength: 0.3, prefer: ["zimage", "sdxl", "flux", "sd15"] },
+              { type: "edit", prompt: "Keep everything as it is; make the lighting cinematic and the textures crisp.", prefer: ["h3_image", "flux3_klein_mlx_q4", "flux2_klein_mlx_q4"] },
+              { type: "tool", tool: "faces" }], links: [[0, 1], [1, 2], [2, 3]] },
   ];
   const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"];
   const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
-    TYPES, TOOLS, QUICK, EDIT_IDS,
+    TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, EDIT_IDS, PORT_GAP,
+    isSD(m) { return !!m && ["sd15", "sdxl", "anima"].includes(m.family) && m.engine !== "mlx" && !m.inpaint; },
+    // a step's inputs, top to bottom: its main In, then a 🦴 guide (ControlNet) and a 🖼 reference (IP-Adapter) when on
+    ports(n) {
+      const t = Logic.type(n.type);
+      const out = [];
+      if (t.in) out.push({ key: "in", kind: t.in === "text" ? "text" : "picture", label: t.in === "text" ? "words" : "picture", optional: t.in === "text" });
+      if (["make", "redraw", "hires"].includes(n.type)) {
+        if (n.guideOn) out.push({ key: "guide", kind: "picture", label: "guide" });
+        if (n.refOn) out.push({ key: "ref", kind: "picture", label: "reference" });
+      }
+      return out;
+    },
+    portIndex(n, key) { return Math.max(0, Logic.ports(n).findIndex((p) => p.key === (key || "in"))); },
     // a Hi-res fix's size: the picture's, times the scale, in steps of 64, the long side at most `max` (2048; SD 1.5:
     // 1536, past that it repeats things)
     hiresSize(w, h, scale, max = 2048) {
@@ -60,6 +119,7 @@
     // why a model can't do a step (null when it can)
     cantWhy(m, type) {
       if (!m) return "Pick a model";
+      if (type === "facedetail") return Logic.isSD(m) ? null : `${m.label} can't redraw faces here: Face detail uses an SD 1.5 or SDXL model.`;
       if (type === "hires") type = "redraw";  // a hires fix is a light redraw at a bigger size
       const c = Logic.caps(m);
       if (type === "make" && !c.make) return `${m.label} only fills in painted areas: use it in Image to image → Inpaint.`;
@@ -74,11 +134,18 @@
       return null;
     },
     // can a cable go from node a's Out to node b's In?
-    canLink(nodes, links, from, to) {
+    canLink(nodes, links, from, to, port = "in") {
       const a = nodes.find((n) => n.id === from), b = nodes.find((n) => n.id === to);
       if (!a || !b || from === to) return "A step can't feed itself.";
-      if (!Logic.type(b.type).in) return `${Logic.type(b.type).label} has no In: it ${b.type === "make" ? "makes a picture from words" : "is where pictures come from"}.`;
-      if (links.some((l) => l.to === to)) return "That step already has a picture coming in: take that cable out first (click it).";
+      const p = Logic.ports(b).find((x) => x.key === port);
+      if (!p && port !== "in") return `${Logic.type(b.type).label}'s ${port === "guide" ? "🦴 guide" : "🖼 reference"} is off: switch it on in the step first.`;
+      if (!p) return `${Logic.type(b.type).label} has no In: it ${b.type === "prompts" ? "is where words come from" : "is where pictures come from"}.`;
+      const out = Logic.type(a.type).out;
+      if (p.kind === "text" && out !== "text")
+        return `${Logic.type(b.type).label}'s In takes words, not a picture: cable a 📋 Prompt list or 📝 Describe into it (to start from a picture, use 🔄 Redraw).`;
+      if (p.kind === "picture" && a.type === "prompts") return "A Prompt list gives words, not a picture: cable it into a ✨ Make step.";
+      if (links.some((l) => l.to === to && (l.port || "in") === port))
+        return `That ${p.label === "picture" ? "step already has a picture" : p.label + " already has a cable"} coming in: take that cable out first (click it).`;
       // no loops: b mustn't already lead to a
       const seen = new Set([to]), stack = [to];
       while (stack.length) {
@@ -89,19 +156,33 @@
       return null;
     },
     // the steps in the order they can run (each after the one feeding it)
-    order(nodes, links) {
-      const into = new Map(links.map((l) => [l.to, l.from]));
+    order(nodes, links) {  // a step runs once every step feeding any of its inputs has
       const done = new Set(), out = [];
       let moved = true;
       while (moved) {
         moved = false;
         for (const n of nodes) {
           if (done.has(n.id)) continue;
-          const src = into.get(n.id);
-          if (src == null || done.has(src)) { done.add(n.id); out.push(n); moved = true; }
+          if (links.every((l) => l.to !== n.id || done.has(l.from))) { done.add(n.id); out.push(n); moved = true; }
         }
       }
       return out;
+    },
+    // what each step needs before ▶ Run (null when ready); models: what this Mac has, m: the step's model
+    need(n, links, m, opts = {}) {
+      for (const p of Logic.ports(n))
+        if (!p.optional && !links.some((l) => l.to === n.id && (l.port || "in") === p.key))
+          return p.key === "in" ? "Cable a picture into its In (drag from a step's Out)" : `Cable a picture into its ${p.label} (or switch the ${p.label} off)`;
+      if (n.bypass) return null;
+      if (n.type === "pic") return n.path ? null : "Choose a picture";
+      if (n.type === "prompts") return (n.prompt || "").split("\n").some((x) => x.trim()) ? null : "Write one prompt per line";
+      if (n.type === "select") return (n.words || "").trim() ? null : "Say what to select (e.g. the shirt)";
+      if (n.type === "relight") return (n.prompt || "").trim() || opts.relightPrompt ? null : "Describe the light (e.g. sunset from the left)";
+      if (n.type === "expand") return null;
+      if (n.type === "facedetail" && m && !Logic.isSD(m)) return "Face detail redraws faces with an SD 1.5 or SDXL model: pick one";
+      if ((n.guideOn || n.refOn) && m && !Logic.isSD(m) && ["make", "redraw", "hires"].includes(n.type))
+        return `A ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works with SD 1.5 and SDXL models: pick one, or switch it off`;
+      return null;
     },
     wire(x1, y1, x2, y2) {
       const dx = Math.max(40, Math.abs(x2 - x1) / 2);
@@ -119,10 +200,10 @@
     data() {
       const saved = load();
       return {
-        FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK,
-        flow: { nodes: (saved && saved.nodes) || [], links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
+        FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_PORT_GAP: PORT_GAP,
+        flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, reuse: !(saved && saved.reuse === false), menuQ: "" },
+                zoom: (saved && saved.zoom) || 1, menu: null, reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, run: "" },
       };
     },
     computed: {
@@ -131,8 +212,9 @@
         return this.flow.links.map((l) => {
           const a = byId.get(l.from), b = byId.get(l.to);
           if (!a || !b) return null;
-          return { ...l, key: l.from + ">" + l.to, d: Logic.wire(a.x + NODE_W, a.y + PORT_Y, b.x, b.y + PORT_Y),
-                   live: this.flow.at === b.id };
+          const y2 = b.y + PORT_Y + Logic.portIndex(b, l.port) * PORT_GAP;
+          return { ...l, key: l.from + ">" + l.to + ":" + (l.port || "in"), d: Logic.wire(a.x + NODE_W, a.y + PORT_Y, b.x, y2),
+                   live: this.flow.at === b.id, kind: Logic.type(a.type).out };
         }).filter(Boolean);
       },
       flowSize() {
@@ -172,10 +254,11 @@
         const last = this.flow.nodes[this.flow.nodes.length - 1];
         const pos = at || (last ? { x: last.x + NODE_W + 70, y: last.y } : { x: 30, y: 30 });
         if (pos.x > 1500) { pos.x = 30; pos.y += 320; }
-        const n = { id, type, x: pos.x, y: pos.y, model: "", prompt: "", strength: 0.35, tool: "enhance", path: "", scale: 1.5 };
-        if (["make", "redraw", "edit", "hires"].includes(type)) n.model = (this.flowModels(type)[0] || {}).id || "";
+        const n = { id, type, x: pos.x, y: pos.y, ...Mixin.nodeDefaults() };
+        if (type === "facedetail") n.strength = 0.4;
+        if (["make", "redraw", "edit", "hires", "facedetail"].includes(type)) n.model = (this.flowModels(type)[0] || {}).id || "";
         this.flow.nodes.push(n);
-        if (autoLink && last && Logic.type(type).in && !Logic.canLink(this.flow.nodes, this.flow.links, last.id, id))
+        if (autoLink && last && Logic.type(type).in === true && !Logic.canLink(this.flow.nodes, this.flow.links, last.id, id))
           this.flow.links.push({ from: last.id, to: id });  // a new step is cabled after the last one
         this.flow.sel = id;
         this.flowSave();
@@ -191,44 +274,80 @@
         Object.assign(this.flow, { nodes: [], links: [], msg: "" });
         this.flowSave();
       },
-      flowExample() {  // ERNIE makes it → Z-Image adds detail → MiniMax-H3 (or Klein) finishes it, with what's installed
-        if (this.flow.running) return;
-        Object.assign(this.flow, { nodes: [], links: [], msg: "" });
-        const pick = (type, fams) => {
-          const list = this.flowModels(type);
-          for (const f of fams) { const m = list.find((x) => x.family === f || x.id === f); if (m) return m.id; }
-          return (list[0] || {}).id || "";
-        };
-        const a = this.flowAdd("make", { x: 30, y: 40 });
-        a.model = pick("make", ["ernie", "zimage", "sdxl", "sd15"]);
-        const b = this.flowAdd("redraw", { x: 30 + NODE_W + 70, y: 40 });
-        b.model = pick("redraw", ["zimage", "sdxl", "flux", "sd15"]);
-        b.strength = 0.3;
-        b.prompt = "";
-        const c = this.flowAdd("edit", { x: 30 + 2 * (NODE_W + 70), y: 40 });
-        c.model = pick("edit", ["h3_image", "flux3_klein_mlx_q4", "flux2_klein_mlx_q4"]);
-        c.prompt = "Keep everything as it is; make the lighting cinematic and the textures crisp.";
-        const d = this.flowAdd("tool", { x: 30 + 3 * (NODE_W + 70), y: 40 });
-        d.tool = "faces";
+      flowExample() { this.flowTemplate("example"); },
+      // 📚 a ready-made chain (TEMPLATES): its steps with the best-fitting models of yours, laid out and cabled
+      flowTemplate(id) {
+        const t = TEMPLATES.find((x) => x.id === id);
+        if (!t || this.flow.running) return;
+        Object.assign(this.flow, { nodes: [], links: [], msg: "", tpl: false });
+        const made = t.steps.map((st, i) => {
+          const [col, row] = st.at || [i, 0];
+          const n = this.flowAdd(st.type, { x: 30 + col * (NODE_W + 70), y: 40 + row * 330 }, false);
+          const { prefer, at, ...set } = st;
+          Object.assign(n, set);
+          if (prefer && ["make", "redraw", "edit", "hires", "facedetail"].includes(st.type)) {
+            const list = this.flowModels(st.type);
+            const m = prefer.map((f) => list.find((x) => x.family === f || x.id === f)).find(Boolean) || list[0];
+            n.model = m ? m.id : "";
+          }
+          return n;
+        });
+        for (const [a, b, port] of t.links) this.flow.links.push({ from: made[a].id, to: made[b].id, ...(port ? { port } : {}) });
         this.flowSave();
-        this.flow.msg = "An example chain: write what to make in Make (or leave it empty to use Create's prompt), then ▶ Run chain.";
+        const needPic = made.some((n) => n.type === "pic");
+        this.flow.msg = `📚 ${t.label}: ${t.tip}. ` + (needPic ? "Choose your picture in the 🖼 step, " : "Write what to make in Make (or leave it empty to use Create's prompt), ") + "then ▶ Run chain.";
       },
       flowSelect(id) { this.flow.sel = id; },
       flowProblem(n) {
-        if (n.type === "pic") return n.path ? null : "Choose a picture";
-        if (Logic.type(n.type).in && !this.flow.links.some((l) => l.to === n.id)) return "Cable a picture into its In (drag from a step's Out)";
-        if (n.bypass) return null;
-        if (n.type === "tool") return null;
         const m = this.models.find((x) => x.id === n.model);
+        const early = Logic.need(n, this.flow.links, m, { relightPrompt: (this.post?.relight?.prompt || "").trim() });
+        if (early || n.bypass || !["make", "redraw", "edit", "hires", "facedetail"].includes(n.type)) return early;
         if (!n.model) return this.flowModels(n.type).length ? "Pick a model" : (n.type === "edit"
           ? "No Edit with words model yet: download FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3 (Models tab)"
-          : "No model for this step yet (Models tab)");
+          : n.type === "facedetail" ? "Face detail needs an SD 1.5 or SDXL model (Models tab)" : "No model for this step yet (Models tab)");
         if (!m || !this.isInstalled(m)) return "That model isn't on this Mac any more: pick another";
         const why = Logic.cantWhy(m, n.type);
         if (why) return why;
-        if (n.type === "make" && !(n.prompt || "").trim() && !(this.form.prompt || "").trim()) return "Write what to make (or write a prompt in Create)";
+        const words = this.flow.links.some((l) => l.to === n.id && (l.port || "in") === "in" && Logic.type((this.flow.nodes.find((x) => x.id === l.from) || {}).type).out === "text");
+        if (n.type === "make" && !words && !(n.prompt || "").trim() && !(this.form.prompt || "").trim()) return "Write what to make (or write a prompt in Create)";
         if (n.type === "edit" && !(n.prompt || "").trim()) return "Say what to change";
+        if (n.guideOn && !this.flowGuideType(n, m)) return "No ControlNet of this kind for this model yet: download one in Models → ControlNet";
         return null;
+      },
+      // 🦴 the guide's ControlNet kinds for the step's model (SD 1.5 or SDXL), and the one picked
+      flowGuideTypes(n) {
+        const m = this.models.find((x) => x.id === n.model);
+        const fam = m && m.family === "sdxl" ? "sdxl" : "sd15";
+        return (this.controlTypes || []).filter((t) => (t.family || "sd15") === fam);
+      },
+      flowGuideType(n) {
+        const list = this.flowGuideTypes(n), g = n.guideType || "openpose";
+        const t = list.find((x) => x.id === g) || list.find((x) => x.map === g || x.makes_map === g || x.id === "union:" + g);
+        return t ? t.id : "";
+      },
+      // 🎚 the step's own LoRAs: the ones of the step's model type
+      flowLoraOptions(n) {
+        const m = this.models.find((x) => x.id === n.model);
+        const have = new Set((n.loras || []).map((l) => l.name));
+        return (this.loras || []).filter((l) => m && l.family === m.family && !have.has(l.name));
+      },
+      flowLoraAdd(n, name) {
+        if (!name) return;
+        const l = (this.loras || []).find((x) => x.name === name);
+        n.loras = [...(n.loras || []), { name, weight: (l && (l.strength || l.weight)) || 0.8 }];
+        this.flowSave();
+      },
+      flowLoraRemove(n, i) { n.loras = (n.loras || []).filter((_, k) => k !== i); this.flowSave(); },
+      flowPorts(n) { return Logic.ports(n); },
+      flowTogglePort(n, key) {  // 🦴 guide / 🖼 reference on or off (off: its cable goes too)
+        const k = key === "guide" ? "guideOn" : "refOn";
+        n[k] = !n[k];
+        if (!n[k]) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === key));
+        if (n[k] && key === "guide") this.flowNeedsControls();
+        this.flowSave();
+      },
+      flowNeedsControls() {  // the ControlNet kinds load the first time a step's guide is switched on
+        if (!(this.controlTypes || []).length) call("control_types").then((t) => { if (Array.isArray(t) && t.length) this.controlTypes = t; }).catch(() => {});
       },
       // ---- the canvas: drag a step by its title, drag a cable from Out to In, click a cable to take it out
       flowPoint(ev) {
@@ -253,8 +372,14 @@
           window.removeEventListener("pointerup", up);
           this.flow.wire = null;
           const hit = document.elementFromPoint(e.clientX, e.clientY);
-          const port = hit?.closest("[data-flow-in]") || hit?.closest(".flow-node")?.querySelector("[data-flow-in]");
-          if (port) return this.flowLink(n.id, port.dataset.flowIn);
+          const port = hit?.closest("[data-flow-in]");
+          if (port) return this.flowLink(n.id, port.dataset.flowIn, port.dataset.flowPort || "in");
+          const node = hit?.closest(".flow-node");
+          if (node) {  // dropped on a step: its first free input that takes what comes out of this one
+            const b = this.flow.nodes.find((x) => x.id === node.dataset.flowNode);
+            const free = b && Logic.ports(b).find((p) => !Logic.canLink(this.flow.nodes, this.flow.links, n.id, b.id, p.key));
+            return this.flowLink(n.id, node.dataset.flowNode, free ? free.key : "in");
+          }
           if (hit && hit.closest(".flow-canvas") && !hit.closest(".flow-node")) {  // dropped on the canvas: pick the next step
             const p = this.flowPoint(e);
             this.flowMenu(p, n.id);
@@ -302,6 +427,10 @@
         const items = [];
         for (const t of TYPES) {
           if (from && !t.in) continue;
+          if (from) {
+            const a = this.flow.nodes.find((x) => x.id === from), out = a && Logic.type(a.type).out;
+            if ((t.in === "text") !== (out === "text")) continue;
+          }
           if (t.id === "tool") for (const x of TOOLS) items.push({ key: "tool:" + x.id, type: "tool", tool: x.id, label: `${x.icon} ${x.label}`, sub: "Tool" });
           else items.push({ key: t.id, type: t.id, label: `${t.icon} ${t.label}`, sub: t.tip });
         }
@@ -351,10 +480,11 @@
           this.flow.msg = "⚠ That isn't a chain file (save one with ⤓ Save) or a ComfyUI workflow."; return false;
         }
         const nodes = j.nodes.filter((n) => n && typeof n.id === "string" && TYPES.some((t) => t.id === n.type))
-          .map((n) => ({ model: "", prompt: "", strength: 0.35, tool: "enhance", path: "", scale: 1.5, ...n, x: +n.x || 0, y: +n.y || 0, result: "", lastSig: "" }));
+          .map((n) => ({ ...Mixin.nodeDefaults(), ...n, x: +n.x || 0, y: +n.y || 0, result: "", lastSig: "" }));
         const ids = new Set(nodes.map((n) => n.id));
         const links = [];
-        for (const l of j.links) if (ids.has(l.from) && ids.has(l.to) && !Logic.canLink(nodes, links, l.from, l.to)) links.push({ from: l.from, to: l.to });
+        for (const l of j.links) if (ids.has(l.from) && ids.has(l.to) && !Logic.canLink(nodes, links, l.from, l.to, l.port || "in"))
+          links.push(l.port && l.port !== "in" ? { from: l.from, to: l.to, port: l.port } : { from: l.from, to: l.to });
         const next = 1 + Math.max(0, ...nodes.map((n) => parseInt(String(n.id).replace(/\D/g, ""), 10) || 0));
         Object.assign(this.flow, { nodes, links, next, msg: "Chain opened: models that aren't on this Mac show a ⚠ on their step." });
         this.flowSave();
@@ -400,7 +530,12 @@
             n.prompt = st.prompt || "";
             if (st.type !== "make" && st.strength != null) n.strength = Math.min(0.9, Math.max(0.1, st.strength));
             if (st.type === "hires" && st.scale) n.scale = st.scale;
-            if (st.loras && st.loras.length) notes.push(`LoRAs ${st.loras.map((l) => l.name).join(", ")}: add them in Create (Chain steps use Create's LoRAs)`);
+            if (st.loras && st.loras.length) {  // the step's own LoRAs: yours with the same name
+              const mine = (this.loras || []);
+              n.loras = st.loras.map((l) => { const x = mine.find((y) => y.name.toLowerCase() === String(l.name).toLowerCase()); return x ? { name: x.name, weight: l.weight ?? 1 } : null; }).filter(Boolean);
+              const missing = st.loras.filter((l) => !n.loras.some((x) => x.name.toLowerCase() === String(l.name).toLowerCase()));
+              if (missing.length) notes.push(`LoRA${missing.length > 1 ? "s" : ""} ${missing.map((l) => l.name).join(", ")} not on this Mac (add ${missing.length > 1 ? "them" : "it"} in Models, then to the step)`);
+            }
           }
           if (st.from && byStep[st.from]) this.flow.links.push({ from: byStep[st.from].id, to: n.id });
         }
@@ -441,27 +576,29 @@
           });
         }
       },
-      flowSig(n, inSig) {  // what a step's picture depends on: unchanged → its last picture is re-used
+      flowSig(n, inSig, line) {  // what a step's picture depends on: unchanged → its last picture is re-used
         const t = n.tool;
         const tools = n.type !== "tool" ? null : t === "enhance" ? this.post.enh : t === "faces" ? this.faceArgs() : t === "tiled" ? this.tup
           : t === "film" ? this.post.film : t === "cutout" ? this.post.cut : null;
         const f = this.form;
-        const usesCreate = ["make", "redraw", "hires"].includes(n.type) && !(n.prompt || "").trim();
-        return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0, n.tool, n.path, !!n.bypass, inSig || "",
-          usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
-          n.type === "edit" ? f.seed : "", tools]);
+        const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
+        return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
+          n.tool, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
+          ["edit", "expand"].includes(n.type) ? f.seed : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
+          n.type === "facedetail" ? f.face_detailer : ""]);
       },
-      flowLink(from, to) {
-        const why = Logic.canLink(this.flow.nodes, this.flow.links, from, to);
+      flowLink(from, to, port = "in") {
+        const why = Logic.canLink(this.flow.nodes, this.flow.links, from, to, port);
         if (why) { this.flow.msg = "⚠ " + why; return false; }
-        this.flow.links.push({ from, to });
+        this.flow.links.push(port === "in" ? { from, to } : { from, to, port });
         this.flow.msg = "";
         this.flowSave();
         return true;
       },
       flowUnlink(l) {
         if (this.flow.running) return;
-        this.flow.links = this.flow.links.filter((x) => !(x.from === l.from && x.to === l.to));
+        this.flow.links = this.flow.links.filter((x) => !(x.from === l.from && x.to === l.to && (x.port || "in") === (l.port || "in")));
         this.flowSave();
       },
       flowPickPicture(n) {
@@ -480,83 +617,140 @@
       async flowRun() {
         if (this.flow.running) return;
         const bad = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).find(([, p]) => p);
-        if (!this.flow.nodes.length) return (this.flow.msg = "Add a step first (＋ Make, or ＋ Picture to start from one of yours).");
-        if (bad) { this.flow.sel = bad[0].id; return (this.flow.msg = `⚠ ${this.flowType(bad[0].type).label}: ${bad[1]}`); }
+        if (!this.flow.nodes.length) return (this.flow.msg = "Add a step first (＋ Make, or ＋ Picture to start from one of yours), or start from a 📚 template.");
+        if (bad) { this.flow.sel = bad[0].id; return (this.flow.msg = `⚠ ${this.flowTitle(bad[0])}: ${bad[1]}`); }
         const steps = Logic.order(this.flow.nodes, this.flow.links);
-        const into = new Map(this.flow.links.map((l) => [l.to, l.from]));
-        Object.assign(this.flow, { running: true, stopped: false, msg: "" });
+        const list = this.flow.nodes.find((n) => n.type === "prompts" && !n.bypass);
+        // 📋 a prompt list runs the whole chain once per line (a batch)
+        const lines = list ? (list.prompt || "").split("\n").map((x) => x.trim()).filter(Boolean) : [null];
+        Object.assign(this.flow, { running: true, stopped: false, msg: "", run: "" });
         this.flow.nodes.forEach((n) => { n.status = ""; if (!this.flow.reuse) { n.result = ""; n.lastSig = ""; } });
-        const results = new Map(), sigs = new Map();
-        let k = 0, reused = 0;
+        let reused = 0, made = 0;
         try {
-          for (const n of steps) {
-            if (this.flow.stopped) break;
-            k++;
-            this.flow.at = n.id;
-            n.status = "working…";
-            this.status = `🔗 Chain step ${k} of ${steps.length}: ${this.flowType(n.type).label}`;
-            const src = into.has(n.id) ? results.get(into.get(n.id)) : null;
-            const sig = this.flowSig(n, into.has(n.id) ? sigs.get(into.get(n.id)) : "");
-            sigs.set(n.id, sig);
-            if (n.bypass && Logic.type(n.type).in) {  // ⏸ bypassed: the picture goes straight through
-              results.set(n.id, src); n.status = "⏸ bypassed"; continue;
+          for (let li = 0; li < lines.length && !this.flow.stopped; li++) {
+            this.flow.run = lines.length > 1 ? `${li + 1} of ${lines.length}` : "";
+            const results = new Map(), sigs = new Map();
+            let k = 0;
+            for (const n of steps) {
+              if (this.flow.stopped) break;
+              k++;
+              this.flow.at = n.id;
+              n.status = "working…";
+              this.status = `🔗 Chain${this.flow.run ? " " + this.flow.run : ""} · step ${k} of ${steps.length}: ${this.flowTitle(n)}`;
+              const into = this.flow.links.filter((l) => l.to === n.id);
+              const from = (key) => { const l = into.find((x) => (x.port || "in") === key); return l ? results.get(l.from) : null; };
+              const src = from("in"), ins = { guide: from("guide"), ref: from("ref") };
+              const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
+              const sig = this.flowSig(n, inSig, lines[li]);
+              sigs.set(n.id, sig);
+              if (n.bypass && Logic.type(n.type).in === true) {  // ⏸ bypassed: the picture goes straight through
+                results.set(n.id, src); n.status = "⏸ bypassed"; continue;
+              }
+              if (this.flow.reuse && !["pic", "prompts"].includes(n.type) && n.result && n.lastSig === sig) {  // ♻ nothing changed
+                results.set(n.id, { path: n.result, mask: n.resultMask || null, text: n.resultText || "" });
+                n.status = "♻ unchanged, re-used"; reused++; continue;
+              }
+              let out;
+              if (n.type === "pic") out = { path: n.path };
+              else if (n.type === "prompts") out = { text: lines[li] };
+              else {
+                let rec = await this.flowStep(n, src, ins);
+                if (Array.isArray(rec)) rec = rec[rec.length - 1] || null;
+                if (!rec || !(rec.path || rec.text)) { n.status = this.flow.stopped ? "stopped" : "didn't finish"; this.flow.stopped = true; break; }
+                out = { path: rec.path || (src && src.path) || "", mask: rec.mask || null, text: rec.text || "" };
+                n.rec = rec.id != null ? rec : null;
+                made++;
+              }
+              results.set(n.id, out);
+              if (n.type !== "pic") {
+                n.result = n.type === "prompts" ? "" : out.path || "";
+                n.resultMask = out.mask || null;
+                n.resultText = out.text || "";
+                n.lastSig = sig;
+              }
+              this.flowSave();
+              n.status = n.type === "describe" ? "" : n.type === "select" ? (out.mask ? "🎯 selected" : "") : "";
             }
-            if (this.flow.reuse && n.type !== "pic" && n.result && n.lastSig === sig) {  // ♻ nothing changed: the last picture
-              results.set(n.id, n.result); n.status = "♻ unchanged, re-used"; reused++; continue;
-            }
-            let rec = n.type === "pic" ? { path: n.path } : await this.flowStep(n, src);
-            if (Array.isArray(rec)) rec = rec[rec.length - 1] || null;
-            if (!rec || !rec.path) { n.status = this.flow.stopped ? "stopped" : "didn't finish"; break; }
-            results.set(n.id, rec.path);
-            n.result = rec.path;
-            n.lastSig = sig;
-            this.flowSave();
-            n.rec = rec.id != null ? rec : null;
-            n.status = "";
           }
-          if (!this.flow.stopped && results.size === steps.length)
-            this.status = `🔗 Chain done: ${steps.length} step${steps.length === 1 ? "" : "s"}` + (reused ? ` (${reused} unchanged, re-used)` : "") + " · every picture is in the Library";
+          if (!this.flow.stopped)
+            this.status = `🔗 Chain done${lines.length > 1 ? `: ${lines.length} prompts` : ""}` + (reused ? ` (${reused} unchanged step${reused === 1 ? "" : "s"} re-used)` : "") + " · every picture is in the Library";
         } catch (e) {
           this.error = e.message;
           const n = this.flow.nodes.find((x) => x.id === this.flow.at);
           if (n) n.status = "⚠ " + e.message;
         } finally {
-          Object.assign(this.flow, { running: false, at: null });
+          Object.assign(this.flow, { running: false, at: null, run: "" });
         }
       },
-      async flowStep(n, path) {
+      // one step: src = what comes into its In ({path, mask, text}), ins = its guide / reference pictures
+      async flowStep(n, src, ins = {}) {
+        const path = src && src.path, mask = src && src.mask, said = (src && src.text) || "";
         const m = this.models.find((x) => x.id === n.model);
-        const words = (n.prompt || "").trim();
-        if (n.type === "make") {
-          const d = (m && m.defaults) || {};
-          // Create's LoRAs only go with a model of the same type (a Z-Image LoRA can't go on ERNIE)
-          return this.runJob("generate", this.createArgs({ model: m.id, prompt: words || this.form.prompt, steps: d.steps || this.form.steps,
-                                                           cfg: d.cfg ?? this.form.cfg, sampler: "", num_images: 1, init_image: "",
-                                                           loras: m.family === this.family ? this.form.loras : [] }));
-        }
-        if (n.type === "redraw") {
-          const d = (m && m.defaults) || {};
+        const words = (n.prompt || "").trim() || said;
+        const d = (m && m.defaults) || {};
+        const extras = (args) => {  // 🎚 the step's LoRAs, 🦴 its guide, 🖼 its reference
+          if ((n.loras || []).length) args.loras = n.loras.map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }));
+          if (n.guideOn && ins.guide && ins.guide.path) {
+            args.control = { type: this.flowGuideType(n), scale: Number(n.guideScale) || 0.8, start: 0, end: 1, already_map: false };
+            args.control_image = ins.guide.path;
+          }
+          if (n.refOn && ins.ref && ins.ref.path) args.ip_adapter = { image: ins.ref.path, scale: Number(n.refScale) || 0.6, kind: "style" };
+          return args;
+        };
+        const fromPicture = (over) => {
           const args = this.createArgs({ model: m.id, init_image: path, i2i_mode: "change", i2i_use_init: true, use_init_size: true,
                                          strength: Number(n.strength) || 0.35, steps: d.steps || this.form.steps, cfg: d.cfg ?? this.form.cfg,
                                          sampler: "", num_images: 1, fast: false, enhance_prompt: false, var_strength: 0,
-                                         prompt: words || this.form.prompt, loras: [] });
+                                         prompt: words || this.form.prompt, loras: [], ...over });
           delete args.regions; delete args.pose_image; delete args.control; delete args.control_image;
-          return this.runJob("generate", args);
+          if (mask) args.mask = mask;  // 🎯 after Select: only the selected part is redrawn
+          return extras(args);
+        };
+        if (n.type === "make") {
+          // Create's LoRAs only go with a model of the same type (a Z-Image LoRA can't go on ERNIE)
+          const args = this.createArgs({ model: m.id, prompt: words || this.form.prompt, steps: d.steps || this.form.steps,
+                                         cfg: d.cfg ?? this.form.cfg, sampler: "", num_images: 1, init_image: "",
+                                         loras: m.family === this.family ? this.form.loras : [] });
+          if (n.guideOn) { delete args.pose_image; args.use_init_size = false; }
+          return this.runJob("generate", extras(args));
         }
+        if (n.type === "redraw") return this.runJob("generate", fromPicture({}));
         if (n.type === "hires") {  // enlarged, then a light redraw at the new size
-          const d = (m && m.defaults) || {};
-          const dims = await new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([1024, 1024]); im.src = this.fileUrl(path); });
+          const dims = await this.flowDims(path);
           const size = Logic.hiresSize(dims[0], dims[1], n.scale, m.family === "sd15" ? 1536 : 2048);
-          const args = this.createArgs({ model: m.id, init_image: path, i2i_mode: "change", i2i_use_init: true, use_init_size: false,
-                                         width: size.w, height: size.h, strength: Number(n.strength) || 0.35,
-                                         steps: d.steps || this.form.steps, cfg: d.cfg ?? this.form.cfg, sampler: "", num_images: 1,
-                                         fast: false, enhance_prompt: false, var_strength: 0, prompt: words || this.form.prompt, loras: [] });
-          delete args.regions; delete args.pose_image; delete args.control; delete args.control_image;
-          return this.runJob("generate", args);
+          return this.runJob("generate", fromPicture({ use_init_size: false, width: size.w, height: size.h }));
+        }
+        if (n.type === "facedetail") {  // 🎭 the picture kept (a touch of change), each face redrawn bigger
+          const fd = { ...(this.form.face_detailer || {}), on: true, strength: Number(n.strength) || 0.4, prompt: (n.prompt || "").trim() };
+          return this.runJob("generate", fromPicture({ strength: 0.05, face_detailer: fd, prompt: this.form.prompt || words || "a photo" }));
         }
         if (n.type === "edit")
           return this.runJob("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
-                                             prompt: words, seed: this.form.seed });
+                                             prompt: words, seed: this.form.seed, ...(mask ? { mask } : {}) });
+        if (n.type === "expand") {  // ↔ outpainting with FLUX.2 Klein's outpaint LoRA (Image to image → Expand)
+          const a = Number(n.amount) || 256;
+          const pads = n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a };
+          return this.runJob("edit_words", { init_image: path, prompt: words || "", seed: this.form.seed, outpaint: { left: 0, right: 0, top: 0, bottom: 0, ...pads } });
+        }
+        if (n.type === "select") {  // 🎯 a selection on the picture, carried to the next step
+          const dims = await this.flowDims(path);
+          const r = await call("find_words", { path, words: n.words, width: dims[0], height: dims[1] });
+          if (!r || !r.found) throw new Error(`🎯 Couldn't find “${n.words}” in the picture: try other words`);
+          return { path, mask: r.mask };
+        }
+        if (n.type === "describe") {  // 📝 the picture in words, for the next step's prompt
+          const r = await this.runJob("interrogate", { path, mode: "describe", detail: "detailed" });
+          if (r && r.prompt) n.status = "";
+          return r && r.prompt ? { path, text: r.prompt } : null;
+        }
+        if (n.type === "relight") {  // 💡 Tools → Relight's settings, with this step's light
+          const o = this.post.relight, rm = this.relightModel();
+          if (!rm) throw new Error("💡 Relight runs on a Stable Diffusion 1.5 model and none is on this Mac yet (Models tab)");
+          return this.runJob("relight", { path, prompt: (n.prompt || "").trim() || o.prompt, subject: o.subject, direction: o.direction,
+                                          model: rm.id, size: this.relightSize(), hires: o.hires, speed: o.speed === "h3" ? "standard" : (o.speed || "standard"),
+                                          background: o.background || "keep", reference: null, ...this.relightFinish(o),
+                                          finder: this.post.cut.finder, describe: this.post.cut.describe });
+        }
         const cur = { path };
         if (n.tool === "enhance") { const { seed, ...options } = this.post.enh; return this.runJob("postprocess", { ...cur, action: "enhance", seed, options }); }
         if (n.tool === "faces") return this.runJob("postprocess", { ...cur, action: "faces", ...this.faceArgs() });
@@ -570,6 +764,9 @@
         }
         throw new Error("Unknown tool step");
       },
+      flowDims(path) {  // a picture's size, read by the page
+        return new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([1024, 1024]); im.src = this.fileUrl(path); });
+      },
       flowStop() {
         this.flow.stopped = true;
         const j = this.runningJob;
@@ -577,6 +774,9 @@
       },
     },
   };
+  // a new step's settings (and what an older saved chain's steps get when they lack one)
+  Mixin.nodeDefaults = () => ({ model: "", prompt: "", strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
+                                guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
 })();

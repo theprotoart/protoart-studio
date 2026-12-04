@@ -1354,9 +1354,7 @@
     <div class="flow-bar">
       <span class="hint">Double-click the canvas to add a step · drag from <b>Out</b> ● to <b>In</b> ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around.</span>
       <span class="grow"></span>
-      <button v-for="t in FLOW_TYPES" :key="t.id" class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
-      <button v-for="q in FLOW_QUICK" :key="q.tool" class="ghost small" :disabled="flow.running" @click="flowAddTool(q.tool)" :title="q.tip">＋ {{ q.icon }} {{ q.label }}</button>
-      <button class="ghost small" :disabled="flow.running" @click="flowExample" title="Make → Redraw (adds detail) → Edit with words (finishes it) → Restore faces, with the models you have">Example</button>
+      <button class="ghost small" :class="{on: flow.tpl}" :disabled="flow.running" @click="flow.tpl = !flow.tpl" title="Ready-made chains, like the ComfyUI layouts people start from: hires fix, face detail, inpaint, pose, style, upscale, batch…">📚 Templates</button>
       <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear">Clear</button>
       <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save</button>
       <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click()" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open</button>
@@ -1368,39 +1366,80 @@
       <button v-if="!flow.running" class="primary" @click="flowRun">▶ Run chain</button>
       <button v-else class="danger" @click="flowStop">■ Stop</button>
     </div>
+    <div class="flow-palette">
+      <span v-for="g in FLOW_GROUPS" :key="g.id" class="flow-group"><b>{{ g.label }}</b>
+        <button v-for="t in FLOW_TYPES.filter((x) => x.group === g.id && x.id !== 'tool')" :key="t.id" class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
+        <template v-if="g.id === 'finish'">
+          <button v-for="q in FLOW_QUICK" :key="q.tool" class="ghost small" :disabled="flow.running" @click="flowAddTool(q.tool)" :title="q.tip">＋ {{ q.icon }} {{ q.label }}</button>
+          <button class="ghost small" :disabled="flow.running" @click="flowAdd('tool')" :title="FLOW_TYPES.find((x) => x.id === 'tool').tip">＋ 🧰 Other tool</button>
+        </template>
+      </span>
+    </div>
+    <div v-if="flow.tpl" class="flow-templates">
+      <button v-for="t in FLOW_TEMPLATES" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+    </div>
     <p v-if="flow.msg" class="flow-msg">{{ flow.msg }}</p>
+    <p v-if="flow.run" class="flow-msg">📋 Prompt {{ flow.run }}</p>
     <div class="flow-canvas" ref="flowCanvas" tabindex="0" @wheel.prevent="flowWheel" @pointerdown="flowPanStart" @dblclick="flowDbl"
          @keydown="flowKey" @dragover.prevent @drop.prevent="flowDrop">
       <div class="flow-sizer" :style="{width: flowSize.w * flow.zoom + 'px', height: flowSize.h * flow.zoom + 'px'}">
       <div class="flow-area" :style="{width: flowSize.w + 'px', height: flowSize.h + 'px', transform: 'scale(' + flow.zoom + ')'}">
         <svg class="flow-wires" :width="flowSize.w" :height="flowSize.h">
-          <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="{live: l.live}" @click="flowUnlink(l)"><title>Click to take this cable out</title></path>
+          <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="['k-' + l.kind, {live: l.live}]" @click="flowUnlink(l)"><title>Click to take this cable out</title></path>
           <path v-if="flow.wire" :d="flow.wire.d" class="flow-wire drawing"></path>
         </svg>
         <div v-if="!flow.nodes.length" class="flow-empty">
-          <p>Double-click here to add a step, or start with <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours; or drop a picture here), then add the steps that follow it.</p>
-          <button class="ghost" @click="flowExample">Show me an example</button>
+          <p>Start from a template, or double-click here to add a step: <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours; or drop a picture here), then the steps that follow it.</p>
+          <div class="flow-templates in-empty">
+            <button v-for="t in FLOW_TEMPLATES.slice(0, 8)" :key="t.id" class="flow-tpl" @click.stop="flowTemplate(t.id)" @dblclick.stop :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+          </div>
+          <button class="ghost" @click.stop="flow.tpl = true" @dblclick.stop>All templates…</button>
         </div>
         <div v-if="flow.menu" class="flow-menu" :style="{left: flow.menu.x + 'px', top: flow.menu.y + 'px'}" @pointerdown.stop @dblclick.stop>
           <input ref="flowMenuQ" v-model="flow.menuQ" placeholder="Add a step… (type to search)" @keydown.enter.prevent="flowMenuPick(flowMenuItems()[0])" @keydown.esc="flow.menu = null">
           <button v-for="it in flowMenuItems()" :key="it.key" class="flow-menu-item" @click="flowMenuPick(it)"><b>{{ it.label }}</b><small>{{ it.sub }}</small></button>
           <p v-if="!flowMenuItems().length" class="hint">Nothing matches</p>
         </div>
-        <div v-for="n in flow.nodes" :key="n.id" class="flow-node" :class="['t-' + n.type, {sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), bypass: n.bypass, done: !!n.result && !n.status}]"
+        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), bypass: n.bypass, done: !!n.result && !n.status}]"
              :style="{left: n.x + 'px', top: n.y + 'px'}" @pointerdown="flowSelect(n.id)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
             <span>{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template></span>
             <span class="fn-tools">
               <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
-              <button v-if="flowType(n.type).in" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
+              <button v-if="flowType(n.type).in === true" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
               <button class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRemove(n)" title="Remove this step (or press Delete)">✕</button></span></div>
-          <span v-if="flowType(n.type).in" class="fn-port in" :data-flow-in="n.id" title="In: the picture this step starts from"><i>picture</i></span>
-          <span class="fn-port out" @pointerdown.stop.prevent="flowWireStart($event, n)" title="Out: drag a cable to another step's In, or onto the canvas to add the next step"><i>picture</i></span>
+          <span v-for="(p, pi) in flowPorts(n)" :key="p.key" class="fn-port in" :class="['k-' + p.kind, {extra: pi > 0}]" :style="{top: (15 + pi * FLOW_PORT_GAP) + 'px'}"
+                :data-flow-in="n.id" :data-flow-port="p.key"
+                :title="p.key === 'guide' ? 'Guide: the picture whose pose, depth or edges the new picture follows (ControlNet)' : p.key === 'ref' ? 'Reference: the picture whose style the new picture takes (IP-Adapter)' : p.kind === 'text' ? 'In (optional): words from a 📋 Prompt list or 📝 Describe, used as the prompt' : 'In: the picture this step starts from'"><i>{{ p.label }}</i></span>
+          <span class="fn-port out" :class="'k-' + flowType(n.type).out" @pointerdown.stop.prevent="flowWireStart($event, n)" title="Out: drag a cable to another step's In, or onto the canvas to add the next step"><i>{{ flowType(n.type).out === 'text' ? 'words' : flowType(n.type).out === 'mask' ? 'selection' : 'picture' }}</i></span>
           <div class="fn-body">
             <template v-if="n.type === 'pic'">
               <img v-if="n.path" :src="fileUrl(n.path)" class="fn-thumb" alt="">
               <button class="ghost small" @click="flowPickPicture(n)">Choose a picture…</button>
               <button v-if="tool.source" class="link small" @click="n.path = tool.source.path; flowSave()">use the Tools picture</button>
+            </template>
+            <template v-else-if="n.type === 'prompts'">
+              <textarea v-model="n.prompt" rows="5" @change="flowSave" placeholder="One prompt per line: the chain runs once for each"></textarea>
+              <div class="hint">{{ (n.prompt || '').split('\n').filter((x) => x.trim()).length }} prompts · cable it into a ✨ Make step</div>
+            </template>
+            <template v-else-if="n.type === 'select'">
+              <input v-model="n.words" @change="flowSave" placeholder="What to select, e.g. the shirt, the sky" title="Florence-2 finds it in the picture; cable this step into Edit with words or Redraw: only that part changes">
+              <div class="hint">Then ✏️ Edit with words or 🔄 Redraw changes only this part.</div>
+            </template>
+            <template v-else-if="n.type === 'describe'">
+              <div class="hint">Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty.</div>
+              <div v-if="n.resultText" class="fn-said" :title="n.resultText">“{{ n.resultText }}”</div>
+            </template>
+            <template v-else-if="n.type === 'expand'">
+              <div class="fn-scale"><span>Sides</span>
+                <div class="seg mod-seg"><button v-for="o in [['wide', 'Wider'], ['tall', 'Taller'], ['all', 'All']]" :key="o[0]" :class="{on: n.sides === o[0]}" @click="n.sides = o[0]; flowSave()">{{ o[1] }}</button></div></div>
+              <div class="fn-scale"><span>By</span>
+                <div class="seg mod-seg"><button v-for="a in [128, 256, 384]" :key="a" :class="{on: +n.amount === a}" @click="n.amount = a; flowSave()">{{ a }} px</button></div></div>
+              <textarea v-model="n.prompt" rows="2" @change="flowSave" placeholder="What's in the new part (optional)"></textarea>
+            </template>
+            <template v-else-if="n.type === 'relight'">
+              <textarea v-model="n.prompt" rows="2" @change="flowSave" :placeholder="'The light, e.g. sunset from the left' + (post.relight.prompt ? ' (empty: ' + post.relight.prompt + ')' : '')"></textarea>
+              <div class="hint">Tools → Relight's other settings.</div>
             </template>
             <template v-else-if="n.type === 'tool'">
               <select v-model="n.tool" @change="flowSave">
@@ -1414,11 +1453,30 @@
                 <option v-for="m in flowModels(n.type)" :key="m.id" :value="m.id">{{ m.label }}</option>
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
-                        :placeholder="n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: Create\'s prompt)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
+                        :placeholder="n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
+              <div v-if="['make', 'redraw', 'hires', 'facedetail'].includes(n.type)" class="fn-loras">
+                <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
+                  <input type="number" min="-2" max="2" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength">
+                  <button class="fn-x" @click="flowLoraRemove(n, li)" title="Take this LoRA off the step">✕</button></span>
+                <select v-if="flowLoraOptions(n).length" @change="flowLoraAdd(n, $event.target.value); $event.target.value = ''" title="This step's own LoRAs (of its model's type); with none, a Make step uses Create's">
+                  <option value="">＋ LoRA…</option>
+                  <option v-for="l in flowLoraOptions(n)" :key="l.name" :value="l.name">{{ l.name }}</option>
+                </select>
+              </div>
+              <div v-if="['make', 'redraw', 'hires'].includes(n.type)" class="fn-extras">
+                <button class="link small" :class="{on: n.guideOn}" @click="flowTogglePort(n, 'guide')" title="A guide picture: the new picture follows its pose, depth or edges (ControlNet, SD 1.5 / SDXL)">🦴 guide {{ n.guideOn ? 'on' : 'off' }}</button>
+                <button class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter, SD 1.5 / SDXL)">🖼 reference {{ n.refOn ? 'on' : 'off' }}</button>
+              </div>
+              <label v-if="n.guideOn" class="fn-sub">Follow
+                <select v-model="n.guideType" @change="flowSave"><option v-for="t in flowGuideTypes(n)" :key="t.id" :value="t.id">{{ t.label || t.id }}</option>
+                  <option v-if="!flowGuideTypes(n).length" value="openpose">Pose (downloads its ControlNet)</option></select>
+                <input type="range" min="0.2" max="1.5" step="0.05" v-model.number="n.guideScale" @change="flowSave" :title="'How closely: ' + n.guideScale"></label>
+              <label v-if="n.refOn" class="fn-sub">Style {{ Math.round(n.refScale * 100) }}%
+                <input type="range" min="0.2" max="1" step="0.05" v-model.number="n.refScale" @change="flowSave"></label>
               <div v-if="n.type === 'hires'" class="fn-scale"><span>Bigger</span>
                 <div class="seg mod-seg"><button v-for="k in [1.5, 2]" :key="k" :class="{on: (n.scale || 1.5) === k}" @click="n.scale = k; flowSave()"
                   :title="k === 2 ? 'Twice the size (slower; the long side stops at 2048)' : 'One and a half times the size'">×{{ k }}</button></div></div>
-              <label v-if="n.type === 'redraw' || n.type === 'hires'" class="fn-strength" :title="n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
+              <label v-if="['redraw', 'hires', 'facedetail'].includes(n.type)" class="fn-strength" :title="n.type === 'facedetail' ? 'How much each face is redrawn: 30–50% fixes it and keeps the person' : n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
                 Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.1" max="0.9" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
             </template>
             <div v-if="flowProblem(n)" class="fn-problem">⚠ {{ flowProblem(n) }}</div>
