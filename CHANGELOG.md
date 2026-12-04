@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- ✨ Enhance & upscale no longer adds extra copies of the subject (extra cats, faces in the background): when the picture is redrawn in several tiles (`engine.enhance_tiled`, finegrain's tokens-per-tile budget), each tile gets quality words only, not the picture's prompt ("a tabby cat…" in every tile drew a cat in every tile). One-tile pictures still reuse their prompt. Test: `test_enhance_tiles.py`.
+
+- 🔗 Chain: the live preview of a step's job shows in that step (`flowLive`, `jobIsChain`), never in Create; Chain jobs are left out of Create's and Image to image's queue lists ("+n in … / Chain"); a Chain's Enhance job is named by its file in the queue ("Enhance & upscale · cat_1.png", was "image #None"). 🔄 Redraw's tip warns that above about 70% the pose and layout can change (65–70%, or ✏️ Edit with words keeps the pose). Tests: `test_chain_step_shows_its_own_live_preview`, `test_enhance_from_a_chain_is_named_by_its_file`.
+
 - ⏱ Time left when work reports every few steps (a file conversion reports every 16 parts): each report's time is divided by how many steps it moved (`onProgress`), and between reports the clock counts in that rhythm (`genLeft`), so a 3-minute conversion no longer shows "37 min left". Test: `test_steps_reported_in_jumps_are_timed_one_by_one`.
 
 - ⏱ A one-time conversion before a picture (your own MOSS-Image file into MOSS-Image's format) now shows as "Converting <file> (one time) · part 65/462 · … left for this, then the picture" instead of "step 65/462" (progress events carry `phase` / `label`); its pace isn't learned as the model's drawing speed, and the time left starts again when the drawing starts.

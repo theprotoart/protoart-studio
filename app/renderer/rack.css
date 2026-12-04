@@ -3068,3 +3068,5 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* 🔗 Chain: ▶ Run chain while a step still needs something (its ⚠ says what; the button's tooltip too) */
 .flow-bar button.primary.waiting { opacity: 0.55; filter: saturate(0.5); }
 .flow-node .fn-tip { color: #e8c66a; font-size: 11.5px; line-height: 1.35; margin-top: 4px; }
+.flow-node .fn-live { position: relative; }
+.flow-node .fn-live .hint { display: block; margin-top: 3px; }

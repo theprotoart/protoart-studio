@@ -302,7 +302,8 @@ def job_label(cmd, a):
     if cmd == "postprocess":
         return {"faces": "Restore faces", "enhance": "Enhance & upscale", "both": "Enhance + restore faces",
                 "depth": "Depth map"}.get(a.get("action"), "Post-process") + \
-            f" · image #{a.get('image_id')}"
+            (f" · image #{a.get('image_id')}" if a.get("image_id") is not None
+             else f" · {Path(str(a['path'])).name}" if a.get("path") else "")
     if cmd == "enhance_prompt":
         return {"to_tags": "Convert the prompt to tags", "to_natural": "Convert the prompt to sentences"}.get(
             a.get("family"), "Enhance prompt")

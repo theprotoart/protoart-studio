@@ -194,6 +194,8 @@
         return "Redraw follows a description of the result (\u201ca colourful Victorian oil painting of a tabby cat\u201d), not an instruction. For \u201cturn this into\u2026\u201d use ✏️ Edit with words.";
       if (/\b(painting|oil|watercolou?r|anime|cartoon|sketch|drawing|illustration|pixel|style)\b/.test(p) && Number(n.strength) < 0.7)
         return "A new style needs more change: try 70–85%.";
+      if (Number(n.strength) >= 0.75)
+        return "Above about 70% the pose and layout can change too. To keep them, try 65–70%, or use ✏️ Edit with words (it keeps the pose).";
       return "";
     },
     wire(x1, y1, x2, y2) {
@@ -316,6 +318,11 @@
         return bad ? `${this.flowType(bad[0].type).label}: ${bad[1]}` : "";
       },
       flowRedrawTip(n) { return Logic.redrawTip(n); },
+      flowLive(n) {  // 🔴 the live preview of the job this step is running (Chain's own job), in the step itself
+        const lp = this.livePreview, j = this.runningJob;
+        if (!lp || !this.flow.running || this.flow.at !== n.id || !j || j.id !== lp.job || !(this.opts && this.opts.previews)) return "";
+        return this.jobIsChain && this.jobIsChain(j) ? lp.src : "";  // (not a Create job running before the chain's)
+      },
       flowSDStep(n) {  // 🦴 guide / 🖼 reference (ControlNet, IP-Adapter) work with SD 1.5 / SDXL models only
         const m = this.models.find((x) => x.id === n.model);
         return !m || Logic.isSD(m);

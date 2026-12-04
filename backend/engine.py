@@ -480,6 +480,15 @@ def free_disk_gb(path):
     return round(shutil.disk_usage(p).free / 2**30, 1)
 
 
+
+def enhance_tiled(size, factor=2, tile_tokens=None):
+    """Will ✨ Enhance redraw this picture in more than one tile? (finegrain.choose_tile's budget: the picture after the
+    ×factor pre-upscale, in latent pixels of 8, against the Mac's tokens per tile; 9216 = a 768 px tile on 8 GB.)"""
+    w, h = size
+    f = float(factor or 2)
+    return (w * f / 8) * (h * f / 8) > float(tile_tokens or 9216)
+
+
 def _slug(text, n=40):
     s = re.sub(r"[^A-Za-z0-9]+", "_", text or "").strip("_")
     return (s[:n] or "image")
@@ -5223,14 +5232,19 @@ class Engine:
                 opts.pop("upscaler", None)  # the enhancer uses its own 4x-UltraSharp
                 keep_style = bool(opts.pop("keep_style", False)) and not opts.get("instant")
                 style_words = str(opts.pop("style_words", "") or "").strip()[:200]
+                # 🐈 Worked on in several tiles, each tile is redrawn with the prompt on its own: the picture's prompt
+                # ("a tabby cat …") then puts a cat in every tile (extra cats, faces in the background). Only when the
+                # picture is one tile does its prompt go along; otherwise quality words only.
+                subject = (src["prompt"] or "") if not enhance_tiled(out.size, opts.get("upscale_factor", 2),
+                                                                     getattr(enh, "profile", {}).get("tile_tokens")) else ""
                 if not opts.get("prompt"):
-                    # Reuse the image's own prompt so the enhancer adds the right kind of detail.
-                    opts["prompt"] = "masterpiece, best quality, highres, " + (src["prompt"] or "")
+                    # Reuse the image's own prompt so the enhancer adds the right kind of detail (one tile).
+                    opts["prompt"] = "masterpiece, best quality, highres, " + (subject or "sharp focus, fine detail")
                 if keep_style:
                     # 🎨 Keep the picture's style: the enhancer's model is a photo model; without its "render" LoRA,
                     # with lighter changes, "photo" as a negative and the picture's own style words, it adds detail
                     # in the picture's own look (painting, drawing, anime) instead of turning it photographic
-                    opts["prompt"] = ", ".join(x for x in ["best quality, highres", style_words, (src["prompt"] or "").strip()] if x)
+                    opts["prompt"] = ", ".join(x for x in ["best quality, highres", style_words, subject.strip()] if x)
                     opts["negative_prompt"] = ("photo, photograph, photorealistic, realistic, realistic skin, 3d render, cgi, "
                                                "worst quality, low quality, normal quality")
                     opts["lora_sdxl_render"] = 0.0

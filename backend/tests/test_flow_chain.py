@@ -348,4 +348,31 @@ def test_chain_jobs_are_tagged_and_redraw_tips():
     got = json.loads(p.stdout)
     assert got["sent"] == [["generate", True], ["postprocess", True]]
     assert "Edit with words" in got["tips"][0] and "70" in got["tips"][1] and got["tips"][2] == ""
-    assert got["hi"] == "" and got["other"] == ""
+    assert "pose" in got["hi"] and "Edit with words" in got["hi"] and got["other"] == ""
+
+
+def test_chain_step_shows_its_own_live_preview():
+    """🔴 The live preview of a Chain step's job shows in that step (not in Create); another tab's job running
+    meanwhile doesn't show there."""
+    if not shutil.which("node"):
+        return
+    expr = """(() => {
+      const M = globalThis.FlowMixin.methods;
+      const me = { flow: { running: true, at: 2 }, opts: { previews: true }, livePreview: { job: 7, src: "data:x" },
+                   runningJob: { id: 7 }, jobIsChain: (j) => j.id === 7 };
+      const a = M.flowLive.call(me, { id: 2 }), other = M.flowLive.call(me, { id: 3 });
+      me.jobIsChain = () => false;
+      const create = M.flowLive.call(me, { id: 2 });
+      return { a, other, create };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\nconsole.log(JSON.stringify({expr}));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    assert json.loads(p.stdout) == {"a": "data:x", "other": "", "create": ""}
+
+
+def test_enhance_from_a_chain_is_named_by_its_file():
+    import bee_backend as b
+    assert b.job_label("postprocess", {"action": "enhance", "path": "/x/cat_1.png"}) == "Enhance & upscale · cat_1.png"
+    assert b.job_label("postprocess", {"action": "faces", "image_id": 5}) == "Restore faces · image #5"
