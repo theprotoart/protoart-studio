@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ⚡ SDXL Base 1.0 · 8-bit (and Quantize copies) on MLX again: newer diffusers/SDNQ saves keep `quantization_config` inside `unet/config.json` instead of `unet/quantization_config.json`, so `sdxl_mlx._folder_parts` handed the int8 UNet over as plain weights and `ops.Weights` failed ("[quantize] Only real floating types can be quantized but w has type int8"), falling back to PyTorch. Both places are read now; the worker also unpacks int8 + `.scale` pairs from a plain UNet folder. Test: `test_where_the_weights_come_from`.
+
 - 🔗 Chain: ✏️ Edit with words takes extra pictures (`n.pics`, ports `p2`–`p4`, ＋ / － picture buttons; they go to the edit as `refs`, Picture 2–4, the picture into In is Picture 1). New template 🐈 "Your character, a pose, a new style" (`posestyle`): a pose picture and a "who" picture into Klein's edit, then Enhance & upscale; Picture steps can carry a name in their title. UI smoke check covers it. Test: `test_edit_takes_extra_pictures`.
 
 - ✨ Enhance & upscale no longer adds extra copies of the subject (extra cats, faces in the background): when the picture is redrawn in several tiles (`engine.enhance_tiled`, finegrain's tokens-per-tile budget), each tile gets quality words only, not the picture's prompt ("a tabby cat…" in every tile drew a cat in every tile). One-tile pictures still reuse their prompt. Test: `test_enhance_tiles.py`.

@@ -272,7 +272,7 @@ class Engine:
         if m.get("unet_sdnq"):
             uw = _sdnq(mx.load(m["unet_sdnq"]))  # (each layer's 8-bit original goes as soon as it's converted)
         elif dirs.get("unet"):
-            uw = dict(mx.load(_one_file(dirs["unet"])))
+            uw = _sdnq(mx.load(_one_file(dirs["unet"])))  # (an 8-bit folder is read the same way)
         else:
             uw = convert.unet(parts["unet"], self.ucfg)
         parts = None

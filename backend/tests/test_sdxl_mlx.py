@@ -136,6 +136,15 @@ def test_where_the_weights_come_from(tmp_path):
         m = sdxl_mlx.load_msg(spec, str, 8)
         assert m["unet_sdnq"].endswith("unet/diffusion_pytorch_model.safetensors") and m["bits"] == 8 and m["recipe"] == str(base)
         assert sdxl_mlx.load_msg(spec, str, 32)["bits"] is None
+        # newer saves put the 8-bit settings inside unet/config.json (the Mac's copy): still read as 8-bit,
+        # not handed over as ordinary weights ("Only real floating types can be quantized but w has type int8")
+        (base / "unet" / "quantization_config.json").unlink()
+        (base / "unet" / "config.json").write_text(json.dumps(
+            {"_class_name": "UNet2DConditionModel", "quantization_config": {"quant_method": "sdnq", "weights_dtype": "int8"}}))
+        m = sdxl_mlx.load_msg(spec, str, 8)
+        assert m["unet_sdnq"].endswith("diffusion_pytorch_model.safetensors") and "unet" not in m["dirs"]
+        (base / "unet" / "config.json").write_text('{"_class_name": "UNet2DConditionModel"}')
+        assert "unet_sdnq" not in sdxl_mlx.load_msg(spec, str, 8)  # an ordinary folder: plain weights
         # SD 1.5: a Quantize copy (SDNQ 8-bit) read as it is, kept in half precision on 8 GB too
         sd = tmp_path / "Stable_Diffusion_1_5_8bit"
         for p in ("unet", "text_encoder", "vae", "tokenizer"):

@@ -44,13 +44,20 @@ def _folder_parts(d, family):
     if not (d / "unet").is_dir() or not all((d / p).is_dir() for p in parts) or not (d / "tokenizer").is_dir():
         return None
     out = {"recipe": str(d), "dirs": {p: str(d / p) for p in parts}}
+    import json
     q = d / "unet" / "quantization_config.json"
+    qc = None
     if q.exists():
         try:
-            import json
             qc = json.loads(q.read_text())
         except (OSError, ValueError):
             return None
+    else:  # newer saves keep the 8-bit settings inside unet/config.json
+        try:
+            qc = json.loads((d / "unet" / "config.json").read_text()).get("quantization_config")
+        except (OSError, ValueError, AttributeError):
+            qc = None
+    if qc:
         files = sorted((d / "unet").glob("*.safetensors"))
         if qc.get("quant_method") != "sdnq" or qc.get("weights_dtype") != "int8" or len(files) != 1:
             return None  # (another kind of compression: PyTorch)
