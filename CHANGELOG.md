@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🐻 Video tests with a colour photo: `Make H3 picture video.command` now animates the bear (first frame, original model, 5 s at 672×448), and `Make H3-Tiny bear video.command` uses it as <Picture 1> (H3-Tiny, 5 s at 672×448): he gets up from the rock and walks to a pond to drink.
+
 - 🔗 Chain: ▶ Run chain is dimmed while a step still needs something, and its tooltip says which step and what (`flowBlocked`); the bar's help line says where Run chain is. 🦴 guide / 🖼 reference toggles show only on SD 1.5 / SDXL steps (`flowSDStep`; still shown while switched on, to switch off), and a guide or reference on another model says first that it needs an SD model, instead of asking for a guide cable. Test: `test_guide_on_a_model_that_cannot_use_it_says_so_first`.
 
 - 🔗 Chain: a picture dropped from Finder onto a 🖼 Picture step becomes that step's picture (`flowDrop` looks for the step under the drop); before, it always added a new Picture step. The step says "or drop a picture here" while it's empty. Test: `test_picture_dropped_on_a_picture_step_fills_it`.
