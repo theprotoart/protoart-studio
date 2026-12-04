@@ -1,0 +1,13 @@
+audio_vae.py: PipeNetwork/minimax-h3-mlx @ b2f7e4d2b7861cefe68b75e4b59ab81cc4e7c318 (minimax_h3_mlx/audio_vae.py),
+Apache-2.0 (LICENSE-minimax-h3-mlx), unmodified.
+
+video_vae.py: the ViT decoder and the clip chunking / tiling of the same repository's minimax_h3_mlx/video_vae.py
+(Apache-2.0), modified: weights are streamed one block at a time from the safetensors file, and every tile and
+chunk of a clip goes through a block together (each block is read once), so the 2.4B-parameter decoder fits beside
+macOS on an 8 GB Mac. The CNN encoder is not included.
+
+The packing geometry and the two sigma schedules in h3_video.py follow the same repository's packing.py and
+scheduler.py (Apache-2.0); the positions were checked against packing.build_packed_sequence.
+
+MiniMax-H3 is licensed under the MiniMax H3 Community License Agreement (Powered by MiniMax H3). Weights:
+MiniMaxAI/MiniMax-H3, repackaged by Comfy-Org; downloaded separately, never bundled.

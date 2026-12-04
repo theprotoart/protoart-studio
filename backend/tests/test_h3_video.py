@@ -1,0 +1,101 @@
+"""🎬 MiniMax-H3 video: the packing geometry and the streamed video decoder's tiling / chunking, without MLX."""
+import importlib
+import sys
+import types
+
+import numpy as np
+
+import h3_video as hv
+
+
+def test_frames_snap_to_the_decoders_grid():
+    assert hv.frames_for(5) == (124, 37)  # 17*7+5 frames, 5*7+2 latent frames
+    assert hv.frames_for(2) == (56, 17)
+    assert hv.frames_for(15)[0] % 17 == 5
+    assert hv.audio_latents(124) == 207  # 40 a second
+
+
+def test_positions_layout():
+    ntext, lat, rows, cols, audio = 10, 7, 3, 4, 12
+    p = hv.positions(ntext, lat, rows, cols, audio)
+    assert p.shape == (ntext + 2 * audio + lat * rows * cols, 3)
+    assert list(p[:ntext, 0]) == list(range(ntext))
+    a = p[ntext:ntext + 2 * audio]
+    assert list(a[:audio, 0]) == list(a[audio:, 0])  # both stereo channels on the same clock
+    assert (a[:, 1] == 0).all() and a[0, 2] < a[-1, 2]  # no height, pinned to the two width extremes
+    v = p[ntext + 2 * audio:].reshape(lat, rows * cols, 3)
+    steps = np.diff(v[:, 0, 0])
+    assert np.allclose(steps[:5], [5 / 3, 20 / 3, 20 / 3, 20 / 3, 20 / 3])  # latent frames span 1,4,4,4,4 frames
+    assert np.allclose(v[0, :, 1:], v[-1, :, 1:])  # same spatial grid on every frame
+
+
+def test_patchify_round_trip_and_order():
+    z = np.random.default_rng(0).random((24, 3, 6, 8), dtype=np.float32)
+    r = hv.patchify(z)
+    assert r.shape == (3 * 3 * 4, 96)
+    assert np.array_equal(hv.unpatchify(r, 3, 6, 8), z)
+    assert np.array_equal(r[0, :4], z[0, 0, :2, :2].ravel())  # one row = channel-major 2x2 patch
+
+
+def test_schedules_end_at_zero_and_shift():
+    v, a = hv.sigmas(8, 12.0), hv.sigmas(8, 3.0)
+    assert len(v) == 9 and v[0] == 1 and v[-1] == 0
+    assert (np.diff(v) < 0).all() and (v[1:-1] > a[1:-1]).all()  # the video schedule stays noisier longer
+
+
+def _decoder():
+    """video_vae with a numpy stand-in for mlx.core and a fake ViT that paints each voxel's latent values."""
+    fake = types.ModuleType("mlx.core")
+    fake.float32 = np.float32
+    saved = {k: sys.modules.get(k) for k in ("mlx", "mlx.core")}
+    pkg = types.ModuleType("mlx")
+    pkg.core = fake
+    sys.modules.update({"mlx": pkg, "mlx.core": fake})
+    sys.modules.pop("h3_video_mlx.video_vae", None)
+    try:
+        sys.path.insert(0, str(hv.Path(hv.__file__).resolve().parent / "vendor"))
+        vv = importlib.import_module("h3_video_mlx.video_vae")
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    vv.PIXEL_MEAN, vv.PIXEL_STD = (0, 0, 0), (1, 1, 1)
+
+    class A(np.ndarray):
+        def astype(self, t):
+            return np.asarray(self, np.float32)
+
+    class W:
+        header = {"latents_mean": 1}
+
+        def __getitem__(self, k):
+            return {"latents_mean": np.zeros(24), "latents_std": np.ones(24), "post_quant_conv.bias": np.zeros(24),
+                    "post_quant_conv.weight": np.eye(24).reshape(24, 24, 1, 1, 1)}[k].view(A)
+
+    d = vv.StreamedDecoder(W())
+    seen = []
+
+    def vit(seqs):
+        seen.extend(z.shape for z in seqs)
+        return [np.repeat(np.repeat(np.repeat(z[..., :3], 4, 0), 16, 1), 16, 2) for z in seqs]
+
+    d._vit = vit
+    return d, seen
+
+
+def test_decoder_frames_and_tiles_line_up():
+    for seconds, size in ((2, 480), (5, 640), (5, 256)):
+        nframes, lat = hv.frames_for(seconds)
+        h = size // 16
+        z = np.zeros((24, lat, h, h), np.float32)
+        z[1] = (np.arange(h) / h)[None, :, None]
+        z[2] = (np.arange(h) / h)[None, None, :]
+        d, seen = _decoder()
+        out = d.decode(z)
+        assert out.shape == (nframes, size, size, 3)
+        want = np.arange(size) // 16 / h
+        assert np.allclose(out[nframes // 2, :, 7, 1], want, atol=1e-6)  # rows land where they belong
+        assert np.allclose(out[nframes // 2, 7, :, 2], want, atol=1e-6)  # and columns
+        assert all(s[1] <= 16 and s[2] <= 16 for s in seen)  # 256-pixel tiles

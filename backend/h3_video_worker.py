@@ -1,0 +1,63 @@
+"""🎬 MiniMax-H3 video, one stage per process (run with the fast engine's Python, like h3_worker.py):
+
+  python h3_video_worker.py stage text|dit|vae <work folder>
+
+request.json in the work folder: prompt, width, height, seconds, seed, steps and paths {text, tokenizer, dit, lora,
+vae, audio_vae}. Each stage leaves its result in the folder for the next: embedding.safetensors, latents.npz, then
+video.mp4 + audio.wav + sheet.png. Progress and results are JSON lines on stdout."""
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "vendor"))
+sys.path.insert(0, str(HERE))
+
+
+def out(**kw):
+    print(json.dumps(kw), flush=True)
+
+
+def stage(name, work):
+    import mlx.core as mx
+    import h3_video as hv
+    work = Path(work)
+    req = json.loads((work / "request.json").read_text())
+    p = req["paths"]
+    t = time.time()
+    if name == "text":
+        e = hv.encode_prompt(p["text"], p["tokenizer"], req["prompt"])
+        mx.save_safetensors(str(work / "embedding.safetensors"), {"embedding": e})
+        out(type="done", stage=name, seconds=round(time.time() - t, 1), tokens=int(e.shape[0]))
+    elif name == "dit":
+        e = mx.load(str(work / "embedding.safetensors"))["embedding"]
+        video, audio = hv.denoise(
+            p["dit"], e, int(req["width"]), int(req["height"]), float(req["seconds"]), int(req["seed"]),
+            int(req.get("steps") or 8), p.get("lora"),
+            progress=lambda s, n, secs: out(type="progress", stage="dit", step=s, steps=n, seconds=round(secs, 1)))
+        np.savez(work / "latents.npz", video=video, audio=audio)
+        out(type="done", stage=name, seconds=round(time.time() - t, 1), peak_gb=round(mx.get_peak_memory() / 1e9, 2))
+    elif name == "vae":
+        z = np.load(work / "latents.npz")
+        frames = hv.decode_video(p["vae"], z["video"],
+                                 progress=lambda d, n: out(type="progress", stage="vae", step=d, steps=n))
+        hv.write_video(work / "video.mp4", frames)
+        sheet = hv.contact_sheet(frames, work / "sheet.png")
+        t_video = time.time() - t
+        sound = hv.decode_audio(p["audio_vae"], z["audio"])
+        hv.write_wav(work / "audio.wav", sound)
+        out(type="done", stage=name, seconds=round(time.time() - t, 1), video_s=round(t_video, 1),
+            frames=int(frames.shape[0]), size=list(frames.shape[1:3]), sheet=sheet,
+            loudness=round(float(np.sqrt(np.mean(sound ** 2))), 4), peak_gb=round(mx.get_peak_memory() / 1e9, 2))
+    else:
+        raise SystemExit(f"unknown stage {name}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "stage":
+        stage(sys.argv[2], sys.argv[3])
+    else:
+        raise SystemExit(f"unknown command {sys.argv[1]}")

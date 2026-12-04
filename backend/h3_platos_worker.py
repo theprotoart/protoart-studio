@@ -62,7 +62,7 @@ def states(core, w, lm, layers, ids_list, want, on_layer=lambda i: None):
     for i in range(layers + 1):
         if i in got:
             got[i] = [np.array(x.astype(mx.float32)) for x in xs]
-        if i == layers:
+        if i == layers or i >= max(want):  # nothing past the last layer asked for is needed
             break
         nxt = []
         for x in xs:

@@ -1,0 +1,257 @@
+"""🎬 MiniMax-H3 video (FL2VA: text to video with sound) on Apple Silicon: the three stages, MLX side.
+
+Run by h3_video_worker.py with the fast engine's Python, one stage per process (each hands its memory back):
+  text  the prompt through the 32B prompt reader MiniMax-H3-Image already has (the same file, byte for byte), up to
+        layer 50 of 64: H3 video reads the hidden state after layer 50, before any norm.
+  dit   the 33B video model, streamed one block at a time (h3-image-mlx's loop: the video checkpoint has the same 50
+        blocks), over one packed sequence [text | audio (stereo) | video], video and audio on their own schedules
+        (shift 12 and 3) from one forward per step; the 8-step turbo LoRA beside the INT8 weights.
+  vae   the video decoder (vendor/h3_video_mlx/video_vae.py, streamed) and the audio decoder (BigVGAN, 0.6 GB).
+
+Packing and schedules follow PipeNetwork/minimax-h3-mlx (Apache-2.0); positions checked against its packing.py."""
+import json
+import time
+import wave
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+FPS, AUDIO_PER_S, SAMPLE_RATE = 24, 40, 32000
+ROPE_FRAMES = (1, 4, 4, 4, 4)
+TEXT_LAYER = 50
+SHIFT_VIDEO, SHIFT_AUDIO = 12.0, 3.0
+
+
+# ------------------------------------------------------------------------------------------------- geometry
+def frames_for(seconds):
+    """Pixel frames for a clip, snapped up to 17n+5 (what the video decoder works in), and its latent frames."""
+    n = max(1, int(round(seconds * FPS)))
+    while n % 17 != 5:
+        n += 1
+    return n, (n - 5) // 17 * 5 + 2
+
+
+def audio_latents(nframes):
+    return int(round(nframes / FPS * AUDIO_PER_S))
+
+
+def positions(ntext, latent_frames, rows, cols, audio):
+    """(t, h, w) rotary coordinates of [text | audio (stereo, channel-major) | video]."""
+    area = (rows * cols) ** 0.5
+
+    def axis(n):
+        left = (1 - n / area) / 2
+        return (left + np.arange(n) * (n / area) / n) * 32
+
+    hh, ww = np.meshgrid(axis(rows), axis(cols), indexing="ij")
+    grid = np.stack([hh.ravel(), ww.ravel()], -1)
+    text = np.zeros((ntext, 3))
+    text[:, 0] = np.arange(ntext)
+    sound = np.zeros((2 * audio, 3))
+    sound[:, 0] = np.tile(ntext + np.arange(audio), 2)
+    sound[:audio, 2], sound[audio:, 2] = grid[0, 1], grid[-1, 1]
+    spans = np.array([5 / 3 * ROPE_FRAMES[i % 5] for i in range(latent_frames)])
+    t = ntext + np.concatenate([[0], np.cumsum(spans[:-1])])
+    video = np.zeros((latent_frames, rows * cols, 3))
+    video[:, :, 0] = t[:, None]
+    video[:, :, 1:] = grid[None]
+    return np.concatenate([text, sound, video.reshape(-1, 3)]).astype(np.float32)
+
+
+def sigmas(steps, shift):
+    """linspace(1, 0, steps+1) with the flow shift s*x / (1 + (s-1)*x), in float32 as the reference builds it."""
+    base = np.linspace(1, 0, steps + 1, dtype=np.float32)
+    s = np.float32(shift)
+    return (s * base / (np.float32(1) + np.float32(shift - 1) * base)).astype(np.float32)
+
+
+def patchify(latent):
+    """(24, F, H, W) -> rows (F*H/2*W/2, 96): frame-major, then row-major; features (channel, dy, dx)."""
+    c, f, h, w = latent.shape
+    return latent.reshape(c, f, h // 2, 2, w // 2, 2).transpose(1, 2, 4, 0, 3, 5).reshape(-1, c * 4)
+
+
+def unpatchify(rows, f, h, w, c=24):
+    return rows.reshape(f, h // 2, w // 2, c, 2, 2).transpose(3, 0, 1, 4, 2, 5).reshape(c, f, h, w)
+
+
+# ------------------------------------------------------------------------------------------------- 1. prompt
+def encode_prompt(text_file, tokenizer, prompt, layer=TEXT_LAYER):
+    """The 32B reader's hidden state after `layer` layers (pre-norm), one prompt, no chat template (as H3 reads it)."""
+    import mlx.core as mx
+    import h3_platos_worker as pw
+    core, w, lm, n = pw.model(text_file)
+    ids = pw.tokenize(tokenizer, [prompt])[0]
+    x = pw.states(core, w, lm, n, [ids], [layer])[layer][0]
+    return mx.array(x).astype(mx.bfloat16)
+
+
+# ------------------------------------------------------------------------------------------------- 2. the video model
+def _attention(q, k, v, chunk=2048):
+    """Full attention, a slice of query rows at a time (one long GPU job can trip macOS's GPU watchdog)."""
+    import mlx.core as mx
+    outs = []
+    for a in range(0, q.shape[2], chunk):
+        o = mx.fast.scaled_dot_product_attention(q[:, :, a:a + chunk], k, v, scale=q.shape[-1] ** -0.5)
+        mx.eval(o)
+        outs.append(o)
+    return mx.concatenate(outs, axis=2).transpose(0, 2, 1, 3).reshape(q.shape[2], -1)
+
+
+def _block(w, core, b, x, angles, tab, segments):
+    import mlx.core as mx
+    from h3_image_mlx.dit import mlp, modulate, shifted
+    h = shifted(core.norm(x, w[b + ".norm1.weight"]), tab[:, 1], tab[:, 0], segments)
+    q, k, v = [core.heads(p, 128) for p in mx.split(w.linear(b + ".attn.qkv_proj", h), 3, -1)]
+    q, k = core.norm(q, w[b + ".attn.q_norm.weight"]), core.norm(k, w[b + ".attn.k_norm.weight"])
+    q, k = core.rope(q, angles), core.rope(k, angles)
+    mx.eval(q, k, v)
+    x = x + modulate(w.linear(b + ".attn.out_proj", _attention(q, k, v)), tab[:, 2], segments)
+    mx.eval(x)
+    h = shifted(core.norm(x, w[b + ".norm2.weight"]), tab[:, 4], tab[:, 3], segments)
+    parts = []
+    for i in range(0, h.shape[0], 4096):  # rows are independent: keep the 28672-wide middle small
+        p = mlp(w, b + ".mlp", h[i:i + 4096])
+        mx.eval(p)
+        parts.append(p)
+    x = x + modulate(mx.concatenate(parts), tab[:, 5], segments)
+    mx.eval(x)
+    return x
+
+
+def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=None, progress=lambda s, n, secs: None,
+            cancel=lambda: False):
+    """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy."""
+    import mlx.core as mx
+    from h3_image_mlx import core
+    from h3_image_mlx.dit import curve_coordinates, precompute, prepare_text
+    if width % 32 or height % 32:
+        raise ValueError("width and height must be multiples of 32")
+    core.backend.set("portable")
+    mx.set_cache_limit(256 << 20)
+    w = core.Weights(dit_file)
+    if "audio_patch_proj.weight" not in w.header:
+        raise ValueError("this isn't the MiniMax-H3 video model (it has no audio input)")
+    w.pool = ThreadPoolExecutor(1)  # read the next block while this one draws
+    if lora:
+        w.lora = core.Weights(lora)
+    nframes, lat = frames_for(seconds)
+    audio = audio_latents(nframes)
+    rows, cols = height // 32, width // 32
+    sv, sa = sigmas(steps, SHIFT_VIDEO), sigmas(steps, SHIFT_AUDIO)
+    blocks = [f"blocks.{i}" for i in range(50)]
+    cv, ca = curve_coordinates(w, sv[:-1]), curve_coordinates(w, sa[:-1])
+    mods = []
+    for b in blocks:  # per step: video and text rows at the video time, audio rows at the audio time
+        mv, ma = precompute(w, b, cv, 3, 6), precompute(w, b, ca, 3, 6)
+        mods.append(mx.stack([mv[:, 0], mv[:, 1], ma[:, 2]], axis=1).astype(mx.float32))
+    fv, fa = precompute(w, "final_layer", cv, 1, 2), precompute(w, "final_layer", ca, 1, 2)
+    text = prepare_text(w, embedding)
+    mx.eval(text, fv, fa, *mods)
+    w.release()
+    mx.clear_cache()
+    ntext = text.shape[0]
+    n = ntext + 2 * audio + lat * rows * cols
+    pos = mx.array(positions(ntext, lat, rows, cols, audio))
+    angles = (pos[:, :, None] * w["rope.inv_freq"]).reshape(n, -1)
+    segments = [(0, ntext, 1), (ntext, ntext + 2 * audio, 2), (ntext + 2 * audio, n, 0)]
+    rng = np.random.default_rng(seed)
+    latent = rng.standard_normal((24, lat, rows * 2, cols * 2), dtype=np.float32)
+    patches = mx.array(patchify(latent))
+    sound = mx.array(rng.standard_normal((2 * audio, 32), dtype=np.float32))
+    vw = w["final_layer.video_out.weight"].astype(mx.float32).reshape(-1, 96, 5376)[0]
+    vb = w["final_layer.video_out.bias"].astype(mx.float32).reshape(-1, 96)[0]
+    aw = w["final_layer.audio_out.weight"].astype(mx.float32)
+    ab = w["final_layer.audio_out.bias"].astype(mx.float32)
+    mx.eval(angles, patches, sound, vw, vb, aw, ab)
+    for step in range(steps):
+        t0 = time.monotonic()
+        x = mx.concatenate([text, w.linear("audio_patch_proj", sound).astype(text.dtype),
+                            w.linear("video_patch_proj", patches).astype(text.dtype)])
+        for i, b in enumerate(blocks):
+            if cancel():
+                raise KeyboardInterrupt
+            w.ahead(blocks[(i + 1) % 50], keep=(b,))
+            x = _block(w, core, b, x, angles, mods[i][step], segments)
+        shift_v, scale_v = fv[step, 0]
+        shift_a, scale_a = fa[step, 0]
+        h = core.norm(x[ntext:], w["final_layer.norm.weight"]).astype(mx.float32)
+        ha = h[:2 * audio] * (1 + scale_a) + shift_a
+        hv = h[2 * audio:] * (1 + scale_v) + shift_v
+        patches = patches + float(sv[step] - sv[step + 1]) * (hv @ vw.T + vb)
+        sound = sound + float(sa[step] - sa[step + 1]) * (ha @ aw.T + ab)
+        mx.eval(patches, sound)
+        progress(step + 1, steps, time.monotonic() - t0)
+    if w.pool is not None:
+        w.pool.shutdown()
+    return unpatchify(np.array(patches), lat, rows * 2, cols * 2), np.array(sound)
+
+
+# ------------------------------------------------------------------------------------------------- 3. decoders
+def decode_video(vae_file, latent, progress=lambda done, total: None):
+    import mlx.core as mx
+    from h3_image_mlx import core
+    from h3_video_mlx.video_vae import StreamedDecoder
+    mx.set_cache_limit(256 << 20)
+    return StreamedDecoder(core.Weights(vae_file), progress=progress).decode(latent)
+
+
+def decode_audio(audio_file, rows):
+    """rows (2*A, 32) normalized -> stereo waveform (2, A*800) in [-1, 1] at 32 kHz."""
+    import mlx.core as mx
+    from mlx.utils import tree_flatten
+    from h3_video_mlx.audio_vae import AudioVAE, AudioVAEConfig
+    raw = mx.load(str(audio_file))
+    model = AudioVAE(AudioVAEConfig())
+    want = {k for k, _ in tree_flatten(model.parameters())}
+    weights = {}
+    for k, t in raw.items():
+        if k not in want or not (k.startswith(("decoder.", "dec_in_proj."))):
+            continue
+        if k.endswith(".weight") and t.ndim == 3:  # transposed convs (C_in, C_out, k), plain convs (C_out, C_in, k)
+            t = t.transpose(1, 2, 0) if ".ups." in k else t.transpose(0, 2, 1)
+        weights[k] = t.astype(mx.float32)
+    model.load_weights(list(weights.items()), strict=False)
+    a = rows.shape[0] // 2
+    lat = rows.reshape(2, a, 32).transpose(0, 2, 1)
+    mean = np.asarray(raw["latents_mean"].astype(mx.float32)).reshape(1, -1, 1)
+    std = np.asarray(raw["latents_std"].astype(mx.float32)).reshape(1, -1, 1)
+    out = model.decode(mx.array(lat * std + mean))
+    mx.eval(out)
+    return np.array(out)[:, 0, :]
+
+
+def write_wav(path, stereo):
+    pcm = (np.clip(stereo.T, -1, 1) * 32767).astype("<i2")
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(2)
+        f.setsampwidth(2)
+        f.setframerate(SAMPLE_RATE)
+        f.writeframes(pcm.tobytes())
+
+
+def write_video(path, frames):
+    """(F, H, W, 3) in [0, 1] -> an .mp4 (H.264 where macOS offers it). -> the file written."""
+    import cv2
+    h, w = frames.shape[1:3]
+    for codec in ("avc1", "mp4v"):
+        vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*codec), FPS, (w, h))
+        if vw.isOpened():
+            for f in frames:
+                vw.write(cv2.cvtColor((f * 255 + 0.5).astype(np.uint8), cv2.COLOR_RGB2BGR))
+            vw.release()
+            return path
+    raise RuntimeError("couldn't write the video file")
+
+
+def contact_sheet(frames, path, n=6):
+    from PIL import Image
+    idx = np.linspace(0, len(frames) - 1, n).round().astype(int)
+    pics = [Image.fromarray((frames[i] * 255 + 0.5).astype(np.uint8)) for i in idx]
+    w, h = pics[0].size
+    sheet = Image.new("RGB", (w * n, h))
+    for k, p in enumerate(pics):
+        sheet.paste(p, (k * w, 0))
+    sheet.save(path)
+    return json.dumps([int(i) for i in idx])
