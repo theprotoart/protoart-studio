@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ⏱ Time left when work reports every few steps (a file conversion reports every 16 parts): each report's time is divided by how many steps it moved (`onProgress`), and between reports the clock counts in that rhythm (`genLeft`), so a 3-minute conversion no longer shows "37 min left". Test: `test_steps_reported_in_jumps_are_timed_one_by_one`.
+
 - ⏱ A one-time conversion before a picture (your own MOSS-Image file into MOSS-Image's format) now shows as "Converting <file> (one time) · part 65/462 · … left for this, then the picture" instead of "step 65/462" (progress events carry `phase` / `label`); its pace isn't learned as the model's drawing speed, and the time left starts again when the drawing starts.
 
 - 🔗 Chain: every job a step starts carries `from_chain`, so it belongs to Chain wherever you are (`jobTab` "flow"); its pictures no longer also land in Image to image's preview (they're on the steps and in the Library). 🔄 Redraw shows a 💡 tip (`FlowLogic.redrawTip`): an instruction-style prompt ("turn this … into …") gets "describe the result, or use ✏️ Edit with words"; a style prompt under 70% change gets "try 70–85%". Test: `test_chain_jobs_are_tagged_and_redraw_tips`.

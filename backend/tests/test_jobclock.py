@@ -96,4 +96,13 @@ def test_time_left_never_sits_frozen():
     """A step taking longer than the ones before (MOSS-Image's quick first steps) raises the time left instead of the
     clock sitting near zero for minutes."""
     a = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
-    assert "const pace = Math.max(perStep, since);" in a and "stepsLeft * pace - since" in a
+    assert "const pace = Math.max(perStep, since / every);" in a and "stepsLeft * pace - since" in a
+
+
+def test_steps_reported_in_jumps_are_timed_one_by_one():
+    """Some work reports every few steps (a file conversion every 16 parts): the time of one step is the time between
+    reports divided by how many steps it moved, so 462 parts reported 16 at a time aren't counted as 462 reports
+    ("37 min left" for a conversion that took about 3)."""
+    a = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
+    assert "const moved = Math.max(1, (m.step || 0) - (t.lastStep || 0));" in a
+    assert "t.stepTimes.push((nowMs - t.lastAt) / moved);" in a
