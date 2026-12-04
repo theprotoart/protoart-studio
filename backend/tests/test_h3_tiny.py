@@ -1,0 +1,209 @@
+"""⚡ H3-Tiny for 🎬 Video: 42 blocks and the few-step modulation (numpy parts, no MLX), and the download helper."""
+import json
+
+import numpy as np
+
+import h3_video as hv
+
+
+def _fake(seed=0, hidden=4, tdim=6, freq=8, rank=3, modalities=3, parts=6):
+    """A tiny checkpoint: time embedders and one low-rank block."""
+    rng = np.random.default_rng(seed)
+    t = {}
+    for p in ("time_embedder", "r_time_embedder"):
+        t[p + ".proj_in.weight"] = rng.normal(size=(5, freq))
+        t[p + ".proj_in.bias"] = rng.normal(size=5)
+        t[p + ".proj_out.weight"] = rng.normal(size=(tdim, 5))
+        t[p + ".proj_out.bias"] = rng.normal(size=tdim)
+    t["blocks.0.adaln_proj.linear_1.weight"] = rng.normal(size=(rank, tdim))
+    t["blocks.0.adaln_proj.linear_1.bias"] = np.zeros(rank)
+    t["blocks.0.adaln_proj.linear_2.weight"] = rng.normal(size=(modalities * parts * hidden, rank))
+    t["blocks.0.adaln_proj.linear_2.bias"] = rng.normal(size=modalities * parts * hidden)
+    return t
+
+
+def test_block_count_comes_from_the_file():
+    keys = [f"blocks.{i}.attn.qkv_proj.weight" for i in range(42)] + ["blocks.3.mlp.fc1.weight", "final_layer.x"]
+    assert hv.block_names(keys) == [f"blocks.{i}" for i in range(42)]
+    assert len(hv.block_names([f"blocks.{i}.norm1.weight" for i in range(50)])) == 50
+    try:
+        hv.block_names(["blocks.0.a", "blocks.2.a"])
+        raise AssertionError("a gap in the numbering went through")
+    except ValueError:
+        pass
+
+
+def test_fewstep_endpoints_are_the_next_grid_point():
+    sv, sa = hv.sigmas(6, hv.SHIFT_VIDEO), hv.sigmas(6, hv.SHIFT_AUDIO)
+    tv, rv, ta, ra = hv.fewstep_times(sv, sa)
+    assert len(tv) == 6 and tv[0] == 0 and abs(rv[-1] - 1) < 1e-7
+    assert np.allclose(rv[:-1], tv[1:]) and np.allclose(ra[:-1], ta[1:])
+    assert (rv > tv).all() and (ra > ta).all()  # r is dataward of t (r >= t)
+    assert (tv[1:] < ta[1:]).all()  # audio runs ahead of video (shift 3 against 12)
+    assert hv.is_fewstep(["r_time_embedder.proj_in.weight"]) and not hv.is_fewstep(["adaln_t_table"])
+
+
+def test_time_embedding_matches_the_curve_the_converter_tabulates():
+    """H3-Tiny's converter writes adaln_t_table from silu(time_embedder(t)) on linspace(0, 1); with no interval
+    (r = t and a zero interval embedder) the few-step modulation must equal what the table form gives."""
+    t = _fake()
+    for k in ("proj_out.weight", "proj_out.bias"):
+        t["r_time_embedder." + k] = np.zeros_like(t["r_time_embedder." + k])
+    t["r_time_embedder.proj_in.bias"] = np.zeros(5)
+    get = t.__getitem__
+    # the converter's time_curve (scripts/convert_comfyui.py), re-typed: sinusoid [cos | sin], SiLU between
+    grid = np.linspace(0, 1, 1025)
+    half = t["time_embedder.proj_in.weight"].shape[1] // 2
+    freqs = np.exp(-np.log(10000.0) * np.arange(half) / half)
+    emb = np.concatenate([np.cos(grid[:, None] * freqs), np.sin(grid[:, None] * freqs)], -1)
+    h = emb @ t["time_embedder.proj_in.weight"].T + t["time_embedder.proj_in.bias"]
+    s = h / (1 + np.exp(-h)) @ t["time_embedder.proj_out.weight"].T + t["time_embedder.proj_out.bias"]
+    s = s / (1 + np.exp(-s))
+    mean = s.mean(0)
+    _, _, vt = np.linalg.svd(s - mean, full_matrices=False)
+    basis = vt[:6]
+    table = (s - mean) @ basis.T
+    w = t["blocks.0.adaln_proj.linear_2.weight"] @ t["blocks.0.adaln_proj.linear_1.weight"]
+    b = t["blocks.0.adaln_proj.linear_2.bias"]
+    wc, bc = w @ basis.T, w @ mean + b
+    times = np.array([0.0, 0.31, 0.77, 0.999])
+    pos = times * (len(table) - 1)  # h3_image_mlx curve_coordinates: linear interpolation on the grid
+    i = np.minimum(pos.astype(int), len(table) - 2)
+    coords = table[i] + (table[i + 1] - table[i]) * (pos - i)[:, None]
+    want = (coords @ wc.T + bc).reshape(len(times), 3, 6, -1)
+    got = hv.adaln_mods(get, t.keys(), "blocks.0", hv.fewstep_acts(get, times, times), 3, 6)
+    assert np.allclose(got, want, atol=1e-4), np.abs(got - want).max()
+
+
+def test_interval_embedding_changes_the_modulation():
+    t = _fake(1)
+    get = t.__getitem__
+    a = hv.fewstep_acts(get, [0.2], [0.2])
+    b = hv.fewstep_acts(get, [0.2], [0.6])
+    assert not np.allclose(a, b)
+    # emb(t) + emb_r(r - t), then SiLU
+    e = hv.time_embedding(get, "time_embedder", [0.2]) + hv.time_embedding(get, "r_time_embedder", [0.4])
+    assert np.allclose(b, e / (1 + np.exp(-e)))
+
+
+def test_dense_and_low_rank_projections_agree():
+    t = _fake(2)
+    acts = np.random.default_rng(3).normal(size=(5, 6))
+    lr = hv.adaln_mods(t.__getitem__, t.keys(), "blocks.0", acts, 3, 6)
+    w = t["blocks.0.adaln_proj.linear_2.weight"] @ t["blocks.0.adaln_proj.linear_1.weight"]
+    d = {"blocks.0.adaln_proj.linear.weight": w, "blocks.0.adaln_proj.linear.bias": t["blocks.0.adaln_proj.linear_2.bias"]}
+    dense = hv.adaln_mods(d.__getitem__, d.keys(), "blocks.0", acts, 3, 6)
+    assert lr.shape == (5, 3, 6, 4) and np.allclose(lr, dense)
+    # modality-major then parts, as ComfyUI's LowRankAdalnProj views it
+    flat = acts @ w.T + t["blocks.0.adaln_proj.linear_2.bias"]
+    assert np.allclose(lr[2, 1, 4], flat[2, (1 * 6 + 4) * 4:(1 * 6 + 5) * 4])
+
+
+def _home(tmp_path):
+    import paths
+    old = paths.HOME, paths.hub_cache
+    paths.HOME, paths.hub_cache = tmp_path / "home", (lambda: tmp_path / "hub")
+    (tmp_path / "home").mkdir()
+    return old
+
+
+def test_pick_finds_the_fewstep_int8_file():
+    import h3_tiny
+    listing = [
+        {"type": "directory", "path": "split_files"},
+        {"type": "file", "path": "minimax_h3_tiny_17b_ref2va_int8_convrot.safetensors", "size": 1, "lfs": {"size": 17}},
+        {"type": "file", "path": "minimax_h3_tiny_17b_fewstep_ref2va_bf16.safetensors", "lfs": {"size": 34}},
+        {"type": "file", "path": "split_files/minimax_h3_tiny_17b_fewstep_ref2va_int8_convrot.safetensors",
+         "size": 134, "lfs": {"size": 17_400_000_000}},
+        {"type": "file", "path": "README.md", "size": 10},
+    ]
+    got = h3_tiny.pick(listing)
+    assert got == {"path": "split_files/minimax_h3_tiny_17b_fewstep_ref2va_int8_convrot.safetensors",
+                   "size": 17_400_000_000}
+    later = listing + [{"type": "file", "path": "minimax_h3_tiny_14b_fewstep_ref2va_int8_convrot.safetensors",
+                        "lfs": {"size": 15}}]
+    assert "14b" in h3_tiny.pick(later)["path"]  # the smaller one wins once it's out
+    try:
+        h3_tiny.pick(listing[:3])
+        raise AssertionError("picked a file that isn't the few-step INT8")
+    except h3_tiny.TinyError:
+        pass
+
+
+def test_download_is_pinned_resumable_and_licence_gated(tmp_path):
+    import h3_engine
+    import h3_tiny
+    import h3_video_engine as hve
+    import paths
+    old = _home(tmp_path)
+    old_fetch, old_list, old_free = h3_engine._fetch, h3_tiny.listing, h3_engine.free_gb
+    calls = []
+    try:
+        h3_tiny.listing = lambda: ("abc123", [{"type": "file", "path": "x_17b_fewstep_ref2va_int8.safetensors",
+                                               "lfs": {"size": 10}}])
+        h3_engine.free_gb = lambda p: 100
+
+        def fetch(url, dest, size, tick, cancel):
+            calls.append(url)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(b"0" * size)
+            tick(size)
+
+        h3_engine._fetch = fetch
+        try:
+            h3_tiny.download()
+            raise AssertionError("downloaded without the licence")
+        except h3_tiny.TinyError:
+            pass
+        hve.accept_licence(True)
+        seen = []
+        p = h3_tiny.download(seen.append)
+        assert calls == ["https://huggingface.co/H3-Tiny/MiniMax-H3-Tiny-ComfyUI/resolve/abc123/"
+                         "x_17b_fewstep_ref2va_int8.safetensors"]
+        assert p == paths.hub_cache() / "h3-tiny" / "x_17b_fewstep_ref2va_int8.safetensors" and h3_tiny.ready()
+        assert json.loads((p.parent / "file.json").read_text())["revision"] == "abc123"
+        h3_tiny.listing = lambda: 1 / 0  # offline from now on: file.json is enough
+        assert h3_tiny.download() == p and len(calls) == 1
+        assert h3_tiny.best() == p  # no 4-bit copy yet
+    finally:
+        h3_engine._fetch, h3_tiny.listing, h3_engine.free_gb = old_fetch, old_list, old_free
+        paths.HOME, paths.hub_cache = old
+
+
+def test_four_bit_copy_goes_where_there_is_room(tmp_path):
+    import h3_engine
+    import h3_tiny
+    import paths
+    old = _home(tmp_path)
+    old_free, old_run = h3_engine.free_gb, h3_engine._run
+    try:
+        d = paths.hub_cache() / "h3-tiny"
+        d.mkdir(parents=True)
+        (d / "file.json").write_text(json.dumps({"path": "a_fewstep_int8.safetensors", "size": 17_000_000_000,
+                                                 "revision": "r"}))
+        h3_engine.free_gb = lambda p: 17  # this 8 GB Mac's drive: 10 GB + 2 + 8 don't fit
+        assert h3_tiny.four_path() == d / "dit-4bit.safetensors"
+        h3_engine.free_gb = lambda p: 40
+        assert h3_tiny.four_path() == paths.HOME / "h3-tiny-4bit" / "dit-4bit.safetensors"
+        with open(d / "a_fewstep_int8.safetensors", "wb") as f:
+            f.truncate(17_000_000_000)
+        made = []
+
+        def run(python, args, on_line, cancel_event=None, worker=None):
+            assert args[0] == "convert" and worker is None
+            made.append(args)
+            on_line({"type": "progress", "done": 1, "total": 2})
+            args[2].write_bytes(b"4")
+
+        h3_engine._run = run
+        seen = []
+        out = h3_tiny.make_four("py", seen.append)
+        assert out == paths.HOME / "h3-tiny-4bit" / "dit-4bit.safetensors" and h3_tiny.best() == out
+        assert seen == [{"type": "convert", "done": 1, "total": 2}]
+        h3_tiny.make_four("py")
+        assert len(made) == 1  # once only
+        h3_engine.free_gb = lambda p: 1
+        assert h3_tiny.four_path() == out  # an existing copy wins
+    finally:
+        h3_engine.free_gb, h3_engine._run = old_free, old_run
+        paths.HOME, paths.hub_cache = old

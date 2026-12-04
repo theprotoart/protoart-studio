@@ -66,6 +66,61 @@ def sigmas(steps, shift):
     return (s * base / (np.float32(1) + np.float32(shift - 1) * base)).astype(np.float32)
 
 
+# ------------------------------------------------------------------------------------------------- H3-Tiny
+# H3-Tiny (fuyi25/minimax-h3-tiny, code Apache-2.0; weights under the MiniMax H3 Community License) prunes MiniMax-H3 to
+# 42 blocks. Its ComfyUI files use the same keys and INT8 ConvRot format as Comfy-Org's. The few-step file differs in
+# one place: each block's modulation comes from two times, the step's t and its endpoint r (the next point of the grid),
+# through the time embedders and rank-8 AdaLN factors, so it can't be tabulated over t alone (no adaln_t_table). These
+# follow its comfyui/__init__.py and scripts/convert_comfyui.py.
+def block_names(keys):
+    """The DiT blocks a checkpoint holds, in order (blocks.0 … blocks.N-1)."""
+    n = {int(k.split(".")[1]) for k in keys if k.startswith("blocks.") and k.split(".")[1].isdigit()}
+    if not n or n != set(range(len(n))):
+        raise ValueError(f"the video model's blocks aren't numbered 0..N-1 ({sorted(n)[:5]}…)")
+    return [f"blocks.{i}" for i in range(len(n))]
+
+
+def is_fewstep(keys):
+    return "r_time_embedder.proj_in.weight" in keys
+
+
+def fewstep_times(sv, sa):
+    """Per step: (t, r) for the video (and text) rows and for the audio rows; t = 1 - sigma, r = the next grid point."""
+    sv, sa = np.asarray(sv, np.float64), np.asarray(sa, np.float64)
+    return 1 - sv[:-1], 1 - sv[1:], 1 - sa[:-1], 1 - sa[1:]
+
+
+def time_embedding(get, prefix, t):
+    """ComfyUI's MiniMax-H3 TimeEmbedder: sinusoid [cos | sin] of t (0..1), proj_in, SiLU, proj_out."""
+    w1, b1 = get(prefix + ".proj_in.weight").astype(np.float64), get(prefix + ".proj_in.bias").astype(np.float64)
+    w2, b2 = get(prefix + ".proj_out.weight").astype(np.float64), get(prefix + ".proj_out.bias").astype(np.float64)
+    half = w1.shape[1] // 2
+    freqs = np.exp(-np.log(10000.0) * np.arange(half, dtype=np.float64) / half)
+    args = np.asarray(t, np.float64)[:, None] * freqs[None]
+    emb = np.concatenate([np.cos(args), np.sin(args)], -1)
+    h = emb @ w1.T + b1
+    return (h / (1 + np.exp(-h))) @ w2.T + b2
+
+
+def fewstep_acts(get, t, r):
+    """AdaLN input of each step: silu(emb(t) + emb_r(r - t))."""
+    t, r = np.asarray(t, np.float64), np.asarray(r, np.float64)
+    e = time_embedding(get, "time_embedder", t) + time_embedding(get, "r_time_embedder", r - t)
+    return e / (1 + np.exp(-e))
+
+
+def adaln_mods(get, keys, prefix, acts, modalities, parts):
+    """Modulation (steps, modalities, parts, hidden) from AdaLN inputs: rank-r factors (linear_1, linear_2) or one
+    dense projection (linear)."""
+    p = prefix + ".adaln_proj."
+    if p + "linear_1.weight" in keys:
+        h = acts @ get(p + "linear_1.weight").astype(np.float64).T + get(p + "linear_1.bias")
+        y = h @ get(p + "linear_2.weight").astype(np.float64).T + get(p + "linear_2.bias")
+    else:
+        y = acts @ get(p + "linear.weight").astype(np.float64).T + get(p + "linear.bias")
+    return y.reshape(len(acts), modalities, parts, -1)
+
+
 def patchify(latent):
     """(24, F, H, W) -> rows (F*H/2*W/2, 96): frame-major, then row-major; features (channel, dy, dx)."""
     c, f, h, w = latent.shape
@@ -135,19 +190,31 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
     if "audio_patch_proj.weight" not in w.header:
         raise ValueError("this isn't the MiniMax-H3 video model (it has no audio input)")
     w.pool = ThreadPoolExecutor(1)  # read the next block while this one draws
+    if lora and is_fewstep(w.header):
+        lora = None  # the turbo LoRA is for the 50-block model; H3-Tiny few-step needs none
     if lora:
         w.lora = core.Weights(lora)
     nframes, lat = frames_for(seconds)
     audio = audio_latents(nframes)
     rows, cols = height // 32, width // 32
     sv, sa = sigmas(steps, SHIFT_VIDEO), sigmas(steps, SHIFT_AUDIO)
-    blocks = [f"blocks.{i}" for i in range(50)]
-    cv, ca = curve_coordinates(w, sv[:-1]), curve_coordinates(w, sa[:-1])
+    blocks = block_names(w.header)  # 50 in MiniMax-H3, 42 in H3-Tiny
     mods = []
-    for b in blocks:  # per step: video and text rows at the video time, audio rows at the audio time
-        mv, ma = precompute(w, b, cv, 3, 6), precompute(w, b, ca, 3, 6)
-        mods.append(mx.stack([mv[:, 0], mv[:, 1], ma[:, 2]], axis=1).astype(mx.float32))
-    fv, fa = precompute(w, "final_layer", cv, 1, 2), precompute(w, "final_layer", ca, 1, 2)
+    if is_fewstep(w.header):  # H3-Tiny few-step: each step's modulation from its time t and its endpoint r
+        get = lambda k: np.asarray(w[k].astype(mx.float32))  # noqa: E731
+        tv, rv, ta, ra = fewstep_times(sv, sa)
+        av, aa = fewstep_acts(get, tv, rv), fewstep_acts(get, ta, ra)
+        for b in blocks:
+            mv, ma = adaln_mods(get, w.header, b, av, 3, 6), adaln_mods(get, w.header, b, aa, 3, 6)
+            mods.append(mx.array(np.stack([mv[:, 0], mv[:, 1], ma[:, 2]], axis=1).astype(np.float32)))
+        fv = mx.array(adaln_mods(get, w.header, "final_layer", av, 1, 2).astype(np.float32))
+        fa = mx.array(adaln_mods(get, w.header, "final_layer", aa, 1, 2).astype(np.float32))
+    else:
+        cv, ca = curve_coordinates(w, sv[:-1]), curve_coordinates(w, sa[:-1])
+        for b in blocks:  # per step: video and text rows at the video time, audio rows at the audio time
+            mv, ma = precompute(w, b, cv, 3, 6), precompute(w, b, ca, 3, 6)
+            mods.append(mx.stack([mv[:, 0], mv[:, 1], ma[:, 2]], axis=1).astype(mx.float32))
+        fv, fa = precompute(w, "final_layer", cv, 1, 2), precompute(w, "final_layer", ca, 1, 2)
     text = prepare_text(w, embedding)
     mx.eval(text, fv, fa, *mods)
     w.release()
@@ -173,7 +240,7 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
         for i, b in enumerate(blocks):
             if cancel():
                 raise KeyboardInterrupt
-            w.ahead(blocks[(i + 1) % 50], keep=(b,))
+            w.ahead(blocks[(i + 1) % len(blocks)], keep=(b,))
             x = _block(w, core, b, x, angles, mods[i][step], segments)
         shift_v, scale_v = fv[step, 0]
         shift_a, scale_a = fa[step, 0]

@@ -2,7 +2,7 @@
 puts video.mp4, audio.wav, sheet.png and timings.json in the output folder. If a stage already finished (its file
 is there), it is skipped, so the test can be stopped and run again.
 
-  python h3_video_test.py <output folder> <text 4-bit file> <tokenizer> <dit> <lora> <video vae> <audio vae>
+  python h3_video_test.py <output folder> <text 4-bit file> <tokenizer> <dit> <lora or none> <video vae> <audio vae>
                           [prompt] [WxH] [seconds] [steps] [seed]"""
 import json
 import subprocess
@@ -24,8 +24,10 @@ def main():
            "seconds": float(a[9]) if len(a) > 9 else 2.0, "steps": int(a[10]) if len(a) > 10 else 8,
            "seed": int(a[11]) if len(a) > 11 else 7,
            "paths": dict(zip(["text", "tokenizer", "dit", "lora", "vae", "audio_vae"], a[1:7]))}
+    if req["paths"]["lora"] in ("", "none", "-"):  # ⚡ H3-Tiny few-step needs no LoRA
+        req["paths"]["lora"] = ""
     for k, v in req["paths"].items():
-        if not Path(v).exists():
+        if v and not Path(v).exists():
             raise SystemExit(f"missing {k}: {v}")
     old = work / "request.json"
     if old.exists() and json.loads(old.read_text()) != req:  # a different request: start over
