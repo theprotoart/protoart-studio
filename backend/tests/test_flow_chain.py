@@ -320,3 +320,32 @@ def test_guide_on_a_model_that_cannot_use_it_says_so_first():
     assert got["sd"].startswith("Cable a picture into its guide")
     assert got["blocked"].startswith("Redraw: A guide (ControlNet)")
     assert got["sdStep"] == [False, True]
+
+
+def test_chain_jobs_are_tagged_and_redraw_tips():
+    """🔗 Every job a Chain step starts carries from_chain (so its pictures stay on the Chain and in the Library, not
+    in Image to image's preview), and Redraw explains instruction-style prompts and too little change for a style."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const L = globalThis.FlowLogic, M = globalThis.FlowMixin.methods;
+      const sent = [];
+      const me = { models: [{ id: "z", family: "zimage", defaults: { steps: 8, cfg: 1 } }], form: { prompt: "", steps: 20, cfg: 5, seed: 1 },
+                   post: { enh: { seed: 1 } }, faceArgs: () => ({}),
+                   createArgs: (a) => ({ ...a }), runJob: async (cmd, args) => { sent.push([cmd, args.from_chain]); return { path: "/r.png" }; } };
+      me.flowGuideType = () => "openpose";
+      await M.flowStep.call(me, { type: "redraw", model: "z", prompt: "a cat", strength: 0.5 }, { path: "/a.png" });
+      await M.flowStep.call(me, { type: "tool", tool: "enhance" }, { path: "/a.png" });
+      const tips = ["turn this cat into a colorful Victorian style oil painting", "a colourful Victorian oil painting of a tabby cat",
+                    "a tabby cat on a blanket"].map((p) => L.redrawTip({ type: "redraw", prompt: p, strength: 0.55 }));
+      return { sent, tips, hi: L.redrawTip({ type: "redraw", prompt: "an oil painting of a cat", strength: 0.8 }),
+               other: L.redrawTip({ type: "make", prompt: "turn this into x", strength: 0.5 }) };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["sent"] == [["generate", True], ["postprocess", True]]
+    assert "Edit with words" in got["tips"][0] and "70" in got["tips"][1] and got["tips"][2] == ""
+    assert got["hi"] == "" and got["other"] == ""

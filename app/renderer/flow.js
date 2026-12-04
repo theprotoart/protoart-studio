@@ -185,6 +185,17 @@
       if (n.type === "facedetail" && m && !Logic.isSD(m)) return "Face detail redraws faces with an SD 1.5 or SDXL model: pick one";
       return null;
     },
+    // 💡 Redraw (image to image) follows a description of the result, not an instruction, and a new style needs a
+    // bigger change: "turn this cat into a Victorian oil painting" at 55% mostly gives back the same photo
+    redrawTip(n) {
+      if (n.type !== "redraw") return "";
+      const p = (n.prompt || "").trim().toLowerCase();
+      if (/^(please\s+)?(turn|make|change|convert|transform|give|add|remove|put|replace)\b/.test(p) || /\b(this|the) (picture|photo|image)\b/.test(p))
+        return "Redraw follows a description of the result (\u201ca colourful Victorian oil painting of a tabby cat\u201d), not an instruction. For \u201cturn this into\u2026\u201d use ✏️ Edit with words.";
+      if (/\b(painting|oil|watercolou?r|anime|cartoon|sketch|drawing|illustration|pixel|style)\b/.test(p) && Number(n.strength) < 0.7)
+        return "A new style needs more change: try 70–85%.";
+      return "";
+    },
     wire(x1, y1, x2, y2) {
       const dx = Math.max(40, Math.abs(x2 - x1) / 2);
       return `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
@@ -304,6 +315,7 @@
         const bad = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).find(([, p]) => p);
         return bad ? `${this.flowType(bad[0].type).label}: ${bad[1]}` : "";
       },
+      flowRedrawTip(n) { return Logic.redrawTip(n); },
       flowSDStep(n) {  // 🦴 guide / 🖼 reference (ControlNet, IP-Adapter) work with SD 1.5 / SDXL models only
         const m = this.models.find((x) => x.id === n.model);
         return !m || Logic.isSD(m);
@@ -702,6 +714,7 @@
       },
       // one step: src = what comes into its In ({path, mask, text}), ins = its guide / reference pictures
       async flowStep(n, src, ins = {}) {
+        const run = (cmd, args, ...rest) => this.runJob(cmd, { ...args, from_chain: true }, ...rest);  // 🔗 Chain's own job
         const path = src && src.path, mask = src && src.mask, said = (src && src.text) || "";
         const m = this.models.find((x) => x.id === n.model);
         const words = (n.prompt || "").trim() || said;
@@ -730,25 +743,25 @@
                                          cfg: d.cfg ?? this.form.cfg, sampler: "", num_images: 1, init_image: "",
                                          loras: m.family === this.family ? this.form.loras : [] });
           if (n.guideOn) { delete args.pose_image; args.use_init_size = false; }
-          return this.runJob("generate", extras(args));
+          return run("generate", extras(args));
         }
-        if (n.type === "redraw") return this.runJob("generate", fromPicture({}));
+        if (n.type === "redraw") return run("generate", fromPicture({}));
         if (n.type === "hires") {  // enlarged, then a light redraw at the new size
           const dims = await this.flowDims(path);
           const size = Logic.hiresSize(dims[0], dims[1], n.scale, m.family === "sd15" ? 1536 : 2048);
-          return this.runJob("generate", fromPicture({ use_init_size: false, width: size.w, height: size.h }));
+          return run("generate", fromPicture({ use_init_size: false, width: size.w, height: size.h }));
         }
         if (n.type === "facedetail") {  // 🎭 the picture kept (a touch of change), each face redrawn bigger
           const fd = { ...(this.form.face_detailer || {}), on: true, strength: Number(n.strength) || 0.4, prompt: (n.prompt || "").trim() };
-          return this.runJob("generate", fromPicture({ strength: 0.05, face_detailer: fd, prompt: this.form.prompt || words || "a photo" }));
+          return run("generate", fromPicture({ strength: 0.05, face_detailer: fd, prompt: this.form.prompt || words || "a photo" }));
         }
         if (n.type === "edit")
-          return this.runJob("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
+          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
                                              prompt: words, seed: this.form.seed, ...(mask ? { mask } : {}) });
         if (n.type === "expand") {  // ↔ outpainting with FLUX.2 Klein's outpaint LoRA (Image to image → Expand)
           const a = Number(n.amount) || 256;
           const pads = n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a };
-          return this.runJob("edit_words", { init_image: path, prompt: words || "", seed: this.form.seed, outpaint: { left: 0, right: 0, top: 0, bottom: 0, ...pads } });
+          return run("edit_words", { init_image: path, prompt: words || "", seed: this.form.seed, outpaint: { left: 0, right: 0, top: 0, bottom: 0, ...pads } });
         }
         if (n.type === "select") {  // 🎯 a selection on the picture, carried to the next step
           const dims = await this.flowDims(path);
@@ -757,26 +770,26 @@
           return { path, mask: r.mask };
         }
         if (n.type === "describe") {  // 📝 the picture in words, for the next step's prompt
-          const r = await this.runJob("interrogate", { path, mode: "describe", detail: "detailed" });
+          const r = await run("interrogate", { path, mode: "describe", detail: "detailed" });
           if (r && r.prompt) n.status = "";
           return r && r.prompt ? { path, text: r.prompt } : null;
         }
         if (n.type === "relight") {  // 💡 Tools → Relight's settings, with this step's light
           const o = this.post.relight, rm = this.relightModel();
           if (!rm) throw new Error("💡 Relight runs on a Stable Diffusion 1.5 model and none is on this Mac yet (Models tab)");
-          return this.runJob("relight", { path, prompt: (n.prompt || "").trim() || o.prompt, subject: o.subject, direction: o.direction,
+          return run("relight", { path, prompt: (n.prompt || "").trim() || o.prompt, subject: o.subject, direction: o.direction,
                                           model: rm.id, size: this.relightSize(), hires: o.hires, speed: o.speed === "h3" ? "standard" : (o.speed || "standard"),
                                           background: o.background || "keep", reference: null, ...this.relightFinish(o),
                                           finder: this.post.cut.finder, describe: this.post.cut.describe });
         }
         const cur = { path };
-        if (n.tool === "enhance") { const { seed, ...options } = this.post.enh; return this.runJob("postprocess", { ...cur, action: "enhance", seed, options }); }
-        if (n.tool === "faces") return this.runJob("postprocess", { ...cur, action: "faces", ...this.faceArgs() });
-        if (n.tool === "tiled") return this.runJob(...this.tiledJobArgs(cur));
-        if (n.tool === "film") return this.runJob("film", { ...cur, ...this.post.film });
+        if (n.tool === "enhance") { const { seed, ...options } = this.post.enh; return run("postprocess", { ...cur, action: "enhance", seed, options }); }
+        if (n.tool === "faces") return run("postprocess", { ...cur, action: "faces", ...this.faceArgs() });
+        if (n.tool === "tiled") return run(...this.tiledJobArgs(cur));
+        if (n.tool === "film") return run("film", { ...cur, ...this.post.film });
         if (n.tool === "cutout") {
           const o = this.post.cut;
-          return this.runJob("cutout", { ...cur, mode: "save", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold, softness: o.softness,
+          return run("cutout", { ...cur, mode: "save", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold, softness: o.softness,
                                          grow: o.grow, clean: o.clean, fix_edges: o.fix_edges, crop: o.crop,
                                          background: o.bg === "transparent" ? "transparent" : o.bg === "white" ? "#ffffff" : o.bg === "black" ? "#000000" : o.color });
         }
