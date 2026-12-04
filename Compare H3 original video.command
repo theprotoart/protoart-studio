@@ -1,9 +1,9 @@
 #!/bin/bash
 # 🎬 The motion comparison: the original MiniMax-H3 video model (all 50 blocks, the 8-step turbo LoRA) read the same
 # way as H3-Tiny (from a 4-bit copy), making the same 2-second 480x480 puppy clip (same prompt and seed).
-#   1. makes the original's 4-bit copy (one time, about 20-30 minutes; ~12.6 GB, on this Mac's drive only if 8 GB
-#      stay free after it, else on the external drive), and a copy of the turbo LoRA beside it
-#   2. makes the clip
+#   1. makes the original's 4-bit copy (one time, about 20-30 minutes; ~12.6 GB, on this Mac's drive when 8 GB
+#      stay free after it, else on the external drive, which makes every step far slower), and the turbo LoRA beside it
+#   2. makes the clip, reusing the H3-Tiny test's reading of the same prompt
 # Quit Protoart Studio first. Stopped? Run it again: finished parts are kept.
 cd "$(dirname "$0")/backend" || exit 1
 PY="$HOME/.protoartstudio/venv-mlx/bin/python"
@@ -29,6 +29,12 @@ PYEOF
 FILES="$("$PY" -c 'import h3_video_engine as h; f = h.four_files(); print(f["dit"]); print(f["lora"])')"
 DIT="$(echo "$FILES" | sed -n 1p)"; LORA="$(echo "$FILES" | sed -n 2p)"
 echo "[2/2] Making the clip…"
+case "$DIT" in /Volumes/*) echo "   (the 4-bit copy is on the external drive: this will be slow. Free space on this Mac and tell Claude.)";; esac
+# the puppy prompt was already read for the H3-Tiny test (same prompt, same text reader): reuse it, saves ~7 minutes
+mkdir -p "$OUT"
+if [ ! -f "$OUT/request.json" ] && [ -f "$A/protoart-labs/h3-tiny-test/embedding.safetensors" ]; then
+  cp "$A/protoart-labs/h3-tiny-test/embedding.safetensors" "$OUT/"
+fi
 "$PY" h3_video_test.py "$OUT" \
   "$HOME/.protoartstudio/h3-image-4bit/text-4bit.safetensors" "$A/h3-image/tokenizer.json" \
   "$DIT" "$LORA" \
