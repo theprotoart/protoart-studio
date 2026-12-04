@@ -263,3 +263,55 @@ def test_reference_labels_follow_ref2va():
     assert hv.ref_label("Picture 1: ") == "<Picture 1>: "
     assert hv.ref_label("Picture 12: ") == "<Picture 12>: "
     assert hv.ref_label("a cat on a sofa") == "a cat on a sofa"
+
+
+def _diffusers_fl2va_positions(ntext, anchors, lat, rows, cols, audio):
+    """diffusers' build_packed_sequence (t2va / fl2va), re-typed in numpy (positions only)."""
+    s = np.sqrt(rows * cols)
+
+    def spatial(dim):
+        ratio = dim / s
+        left = (1.0 - ratio) / 2.0
+        return np.linspace(left, left + ratio, dim, endpoint=False) * 32
+
+    hh, ww = np.meshgrid(spatial(rows), spatial(cols), indexing="ij")
+    g, wg = np.stack([hh.ravel(), ww.ravel()], -1), spatial(cols)
+    per = rows * cols
+    pos = np.zeros((ntext + len(anchors) * per + 2 * audio + lat * per, 3))
+    pos[:ntext, 0] = np.arange(ntext)
+    spans = np.ones(lat) * 5 / 3
+    for o in range(5):
+        spans[o::5] *= (1, 4, 4, 4, 4)[o]
+    for i, a in enumerate(anchors):
+        r = slice(ntext + i * per, ntext + (i + 1) * per)
+        pos[r, 0] = ntext if a == "first" else ntext + spans.sum() - 5 / 3
+        pos[r, 1:] = g
+    a0 = ntext + len(anchors) * per
+    pos[a0:a0 + 2 * audio, 0] = np.tile(ntext + np.arange(audio), 2)
+    pos[a0:a0 + 2 * audio, 2] = np.r_[np.full(audio, wg[0]), np.full(audio, wg[-1])]
+    t = ntext + np.r_[0, np.cumsum([5 / 3 * (1, 4, 4, 4, 4)[i % 5] for i in range(lat - 1)])]
+    v = pos[a0 + 2 * audio:]
+    v[:, 0] = np.repeat(t, per)
+    v[:, 1:] = np.tile(g, (lat, 1))
+    return pos
+
+
+def test_keyframe_layout_matches_diffusers():
+    for anchors in (["first"], ["last"], ["first", "last"]):
+        got = hv.positions(40, 17, 15, 15, 80, [(15, 15)] * len(anchors), anchors)
+        want = _diffusers_fl2va_positions(40, anchors, 17, 15, 15, 80)
+        assert np.allclose(got, want, atol=1e-3), anchors
+    try:
+        hv.positions(40, 7, 15, 15, 80, [(16, 16)], ["first"])
+        raise AssertionError("a keyframe of another size went through")
+    except ValueError:
+        pass
+
+
+def test_keyframe_is_stretched_onto_the_canvas(tmp_path):
+    from PIL import Image
+    src = tmp_path / "wide.png"
+    Image.new("RGB", (300, 120), (200, 10, 10)).save(src)
+    out = hv.fit_keyframe(src, 480, 480, tmp_path / "k.png")
+    with Image.open(out) as im:
+        assert im.size == (480, 480) and im.getpixel((240, 240)) == (200, 10, 10)

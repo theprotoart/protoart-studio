@@ -50,26 +50,33 @@ def _grid(rows, cols):
     return np.stack([hh.ravel(), ww.ravel()], -1)
 
 
-def positions(ntext, latent_frames, rows, cols, audio, refs=()):
-    """(t, h, w) rotary coordinates of [text | reference pictures | audio (stereo, channel-major) | video].
+def positions(ntext, latent_frames, rows, cols, audio, refs=(), anchors=None):
+    """(t, h, w) rotary coordinates of [text | pictures | audio (stereo, channel-major) | video].
 
-    A reference picture (`refs`: its (rows, cols) of patches) is one frame at its own size and takes one integer slot
-    of the shared clock; the generated audio and video start where the references end (diffusers'
-    build_ref2va_packed_sequence)."""
+    Reference pictures (Ref2VA; `refs`: each one's (rows, cols) of patches) are one frame at their own size and take
+    one integer slot of the shared clock each; the generated audio and video start where they end (diffusers'
+    build_ref2va_packed_sequence). Keyframes (FL2VA; `anchors`: "first" / "last" per picture) are pictures on the
+    clip's own grid, placed at the time of the first or the last generated frame, and don't move the clock (diffusers'
+    build_packed_sequence)."""
     grid = _grid(rows, cols)
+    spans = np.array([5 / 3 * ROPE_FRAMES[i % 5] for i in range(latent_frames)])
     text = np.zeros((ntext, 3))
     text[:, 0] = np.arange(ntext)
     parts = [text]
     for i, (h, w) in enumerate(refs):
         r = np.zeros((h * w, 3))
-        r[:, 0] = ntext + i
+        if anchors:
+            if (h, w) != (rows, cols):
+                raise ValueError("a keyframe must be the clip's own size")
+            r[:, 0] = ntext if anchors[i] == "first" else ntext + spans.sum() - 5 / 3
+        else:
+            r[:, 0] = ntext + i
         r[:, 1:] = _grid(h, w)
         parts.append(r)
-    origin = ntext + len(refs)
+    origin = ntext if anchors else ntext + len(refs)
     sound = np.zeros((2 * audio, 3))
     sound[:, 0] = np.tile(origin + np.arange(audio), 2)
     sound[:audio, 2], sound[audio:, 2] = grid[0, 1], grid[-1, 1]
-    spans = np.array([5 / 3 * ROPE_FRAMES[i % 5] for i in range(latent_frames)])
     t = origin + np.concatenate([[0], np.cumsum(spans[:-1])])
     video = np.zeros((latent_frames, rows * cols, 3))
     video[:, :, 0] = t[:, None]
@@ -227,21 +234,37 @@ def encode_prompt_refs(text_file, tokenizer, prompt, refs, layer=TEXT_LAYER):
     return x.astype(mx.bfloat16), tags
 
 
-def encode_references(vae_file, refs):
-    """Each reference picture through the video VAE's encoder (the same CNN as MiniMax-H3-Image's, byte for byte;
-    h3-image-mlx's ref_vae.encode_reference: up to a 2048 short edge, posterior sampled with seed 42), normalized with
-    the video VAE's own latent statistics. -> [(24, H, W) float32]"""
+def fit_keyframe(src, width, height, dst):
+    """A keyframe stretched onto the clip's canvas (diffusers: PIL resize, LANCZOS), saved as `dst`."""
+    from PIL import Image, ImageOps
+    with Image.open(src) as im:
+        ImageOps.exif_transpose(im).convert("RGB").resize((int(width), int(height)), Image.Resampling.LANCZOS).save(dst)
+    return dst
+
+
+def encode_references(vae_file, refs, exact=False):
+    """Each picture through the video VAE's encoder (the same CNN as MiniMax-H3-Image's, byte for byte;
+    h3-image-mlx's ref_vae.encode_reference, posterior sampled with seed 42), normalized with the video VAE's own
+    latent statistics. Reference pictures go in at up to a 2048 short edge; keyframes (`exact`) at their own size,
+    the clip's. -> [(24, H, W) float32]"""
     import mlx.core as mx
     from h3_image_mlx import core
-    from h3_image_mlx.ref_vae import encode_reference
+    from h3_image_mlx import ref_vae
     mx.set_cache_limit(256 << 20)
     w = core.Weights(vae_file, True)
     stats = {k: np.asarray(w[k].astype(mx.float32)).ravel().tolist() for k in ("latents_mean", "latents_std")}
+    sized = ref_vae.reference_image
+    if exact:
+        from PIL import Image
+        ref_vae.reference_image = lambda path, _: np.asarray(Image.open(path).convert("RGB"), np.float32) / 255
     out = []
-    for r in refs:
-        z = encode_reference(w, str(r), stats)
-        mx.eval(z)
-        out.append(np.asarray(z.astype(mx.float32)))
+    try:
+        for r in refs:
+            z = ref_vae.encode_reference(w, str(r), stats)
+            mx.eval(z)
+            out.append(np.asarray(z.astype(mx.float32)))
+    finally:
+        ref_vae.reference_image = sized
     return out
 
 
@@ -279,12 +302,13 @@ def _block(w, core, b, x, angles, tab, segments):
 
 
 def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=None, progress=lambda s, n, secs: None,
-            cancel=lambda: False, tags=None, refs=()):
+            cancel=lambda: False, tags=None, refs=(), anchors=None):
     """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy.
 
     `refs`: reference pictures (Ref2VA), each its normalized VAE latent (24, H, W) from encode_references, with the
     prompt's `tags` (encode_prompt_refs). They sit before the generated rows, noised to t = 0.999 and never updated,
-    at the video modulation of t = 0.999 (r = t)."""
+    at the video modulation of t = 0.999 (r = t). `anchors` ("first" / "last" per picture) makes them keyframes
+    (FL2VA: your picture as the first and/or last frame) instead of reference pictures."""
     import mlx.core as mx
     import h3_worker
     from h3_image_mlx.dit import curve_coordinates, precompute, prepare_text
@@ -344,7 +368,7 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
     prefix = mx.concatenate(fixed)
     start = ntext + sum(ref_rows)  # the generated rows begin here
     n = start + 2 * audio + lat * rows * cols
-    pos = mx.array(positions(ntext, lat, rows, cols, audio, grids))
+    pos = mx.array(positions(ntext, lat, rows, cols, audio, grids, anchors))
     angles = (pos[:, :, None] * w["rope.inv_freq"]).reshape(n, -1)
     segs = segments(tags, ref_rows, audio, lat * rows * cols)
     rng = np.random.default_rng(seed)

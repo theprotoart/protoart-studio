@@ -3,7 +3,7 @@ puts video.mp4, audio.wav, sheet.png and timings.json in the output folder. If a
 is there), it is skipped, so the test can be stopped and run again.
 
   python h3_video_test.py <output folder> <text 4-bit file> <tokenizer> <dit> <lora or none> <video vae> <audio vae>
-                          [prompt] [WxH] [seconds] [steps] [seed] [reference pictures, comma-separated]"""
+                          [prompt] [WxH] [seconds] [steps] [seed] [reference pictures, comma-separated] [first frame]"""
 import json
 import subprocess
 import sys
@@ -24,10 +24,11 @@ def main():
            "seconds": float(a[9]) if len(a) > 9 else 2.0, "steps": int(a[10]) if len(a) > 10 else 8,
            "seed": int(a[11]) if len(a) > 11 else 7,
            "refs": [r for r in (a[12].split(",") if len(a) > 12 else []) if r],
+           "first": a[13] if len(a) > 13 and a[13] else None,
            "paths": dict(zip(["text", "tokenizer", "dit", "lora", "vae", "audio_vae"], a[1:7]))}
     if req["paths"]["lora"] in ("", "none", "-"):  # ⚡ H3-Tiny few-step needs no LoRA
         req["paths"]["lora"] = ""
-    for k, v in [*req["paths"].items(), *(("reference picture", r) for r in req["refs"])]:
+    for k, v in [*req["paths"].items(), *(("reference picture", r) for r in req["refs"]), ("first frame", req["first"])]:
         if v and not Path(v).exists():
             raise SystemExit(f"missing {k}: {v}")
     old = work / "request.json"
@@ -37,8 +38,9 @@ def main():
     old.write_text(json.dumps(req, indent=1))
     timings = json.loads((work / "timings.json").read_text()) if (work / "timings.json").exists() else {}
     print(f"{w}x{h}, {req['seconds']} s, {req['steps']} steps, seed {req['seed']}\nprompt: {req['prompt']}\n"
-          + (f"references: {', '.join(req['refs'])}\n" if req["refs"] else ""), flush=True)
-    stages = [("text", "embedding.safetensors")] + ([("refs", "references.npz")] if req["refs"] else []) + \
+          + (f"references: {', '.join(req['refs'])}\n" if req["refs"] else "")
+          + (f"first frame: {req['first']}\n" if req["first"] else ""), flush=True)
+    stages = [("text", "embedding.safetensors")] + ([("refs", "references.npz")] if req["refs"] or req["first"] else []) + \
         [("dit", "latents.npz"), ("vae", "audio.wav")]
     for name, made in stages:
         if (work / made).exists():

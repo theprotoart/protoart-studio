@@ -30,6 +30,13 @@ def stage(name, work):
     p = req["paths"]
     t = time.time()
     refs = list(req.get("refs") or [])
+    # 🖼 keyframes (FL2VA): your picture as the first (and/or last) frame, stretched onto the clip's canvas
+    keys = [(a, req[a]) for a in ("first", "last") if req.get(a)]
+    anchors = [a for a, _ in keys] or None
+    if keys:
+        if refs:
+            raise SystemExit("reference pictures and first / last frames can't be used together")
+        refs = [str(hv.fit_keyframe(f, req["width"], req["height"], work / f"keyframe_{a}.png")) for a, f in keys]
     if name == "text":
         if refs:  # 🐱 reference pictures (Ref2VA): "<Picture i>: " + each one's vision block, then the prompt
             e, tags = hv.encode_prompt_refs(p["text"], p["tokenizer"], req["prompt"], refs)
@@ -39,7 +46,7 @@ def stage(name, work):
             mx.save_safetensors(str(work / "embedding.safetensors"), {"embedding": e})
         out(type="done", stage=name, seconds=round(time.time() - t, 1), tokens=int(e.shape[0]))
     elif name == "refs":
-        zs = hv.encode_references(p["vae"], refs)
+        zs = hv.encode_references(p["vae"], refs, exact=bool(keys))
         np.savez(work / "references.npz", *zs)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), sizes=[list(z.shape) for z in zs],
             peak_gb=round(mx.get_peak_memory() / 1e9, 2))
@@ -54,7 +61,7 @@ def stage(name, work):
             p["dit"], e, int(req["width"]), int(req["height"]), float(req["seconds"]), int(req["seed"]),
             int(req.get("steps") or 8), p.get("lora"),
             progress=lambda s, n, secs: out(type="progress", stage="dit", step=s, steps=n, seconds=round(secs, 1)),
-            tags=None if tags is None else np.asarray(tags), refs=zs)
+            tags=None if tags is None else np.asarray(tags), refs=zs, anchors=anchors)
         np.savez(work / "latents.npz", video=video, audio=audio)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), peak_gb=round(mx.get_peak_memory() / 1e9, 2))
     elif name == "vae":
