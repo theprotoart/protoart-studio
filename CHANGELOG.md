@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🎬 MiniMax-H3 video, groundwork (not in the app yet): `Download H3 video.command` (FL2VA pruned INT8, video and audio decoders, 8-step turbo LoRA, about 29 GB, to the external drive) and `Time H3 video.command` / `backend/h3_video_bench.py` (one of the 50 blocks timed on a full packed text | audio | video sequence, ×50 = one step; positions checked against PipeNetwork/minimax-h3-mlx's packing).
+
 - 🏠 Home: new card pictures. Create shows a finished picture (assets/home/create_mummy.jpg); Image to image shows a before / after split of an outfit change (the line slides when you point at the card). Card pictures now live under assets/ with an optional focus point (`pos`).
 
 - 🔗 Chain → 📂 Open / drop a ComfyUI workflow (`comfy_chain.py`: API and saved formats, reroutes, LoRA chains, SamplerCustomAdvanced guider/noise/scheduler parts, LatentUpscale hires fix, VAEEncode img2img, KSamplerAdvanced refiner start step, LoadImage; upscale / FaceDetailer / rembg-type nodes → Tool steps; use-everywhere prompts through `settings_import`; a PNG's embedded workflow). The frontend lays the steps out by depth, picks your model with the same name or the same kind, and moves size / seed / negative into Create.
