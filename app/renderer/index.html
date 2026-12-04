@@ -64,6 +64,7 @@
       <button :class="{active: tab==='create'}" @click="tab='create'"><i class="led"></i>Create</button>
       <button :class="{active: tab==='i2i'}" @click="openI2I()"><i class="led"></i>Image to image</button>
       <button :class="{active: tab==='flow'}" @click="tab='flow'" title="Chain: send a picture from one model or tool to the next"><i class="led"></i>Chain</button>
+      <button :class="{active: tab==='video'}" @click="openVideo()" title="Video: short clips with sound from a description (MiniMax-H3)"><i class="led"></i>Video</button>
       <button :class="{active: tab==='tools'}" @click="tab='tools'"><i class="led"></i>Tools</button>
       <button :class="{active: tab==='train'}" @click="openTrain()"><i class="led"></i>Train</button>
       <button :class="{active: tab==='library'}" @click="openLibrary()"><i class="led"></i>Library</button>
@@ -221,6 +222,9 @@
       </div>
       <div v-else-if="tab==='flow'" class="slot-help">
         <div class="slot-plate"><b>Chain</b><span>One model or tool after another</span></div>
+      </div>
+      <div v-else-if="tab==='video'" class="slot-help">
+        <div class="slot-plate"><b>Video</b><span>Clips with sound · MiniMax-H3</span></div>
       </div>
       <!-- How to: its name plate and a search box -->
       <div v-else-if="tab==='help'" class="slot-help">
@@ -1431,6 +1435,67 @@
     </details>
   </main>
 
+  <!-- 🎬 Video: MiniMax-H3 clips with sound (video.js, backend/h3_video_engine.py) -->
+  <main v-if="tab==='video'" class="video-tab">
+    <section v-if="vid.st && (!vid.st.accepted || !vid.st.reader_ready || !vid.st.ready)" class="card vid-setup">
+      <h3>🎬 Set up video (one time)</h3>
+      <p class="hint">MiniMax-H3 makes short clips <b>with sound</b> (voices, music, sound effects) from a description. It is
+        big and slow on a small Mac: a 5-second clip takes one to two hours on an 8 GB Mac, minutes on a big one.</p>
+      <ol class="vid-steps">
+        <li :class="{done: vid.st.reader_ready}">{{ vid.st.reader_ready ? '✓' : '1.' }} <b>MiniMax-H3-Image</b> is set up: video reads
+          your description with its prompt reader.<template v-if="!vid.st.reader_ready"> In Create, choose MiniMax-H3-Image and make
+          one picture (it downloads and sets itself up), then come back.</template></li>
+        <li :class="{done: vid.st.accepted}">{{ vid.st.accepted ? '✓' : '2.' }} <label class="check"><input type="checkbox" :checked="vid.st.accepted"
+          @change="vidAccept($event.target.checked)"> I accept the <a :href="vid.st.url" target="_blank">{{ vid.st.licence }}</a></label>
+          <span class="hint">Read it first: like MiniMax-H3-Image's, it limits where and how the model may be used, and work made with it
+          says “Powered by MiniMax H3”.</span></li>
+        <li :class="{done: vid.st.ready}">{{ vid.st.ready ? '✓' : '3.' }} The video model<template v-if="!vid.st.ready">: about
+          {{ vid.st.download_gb }} GB, downloaded with your first clip into the downloaded-models folder.</template><template v-else> is on this Mac.</template></li>
+      </ol>
+    </section>
+    <section class="card vid-form">
+      <label class="vid-label" for="vid-prompt">Describe the clip</label>
+      <textarea id="vid-prompt" v-model="vid.prompt" rows="4" @change="vidSave()"
+        placeholder="What happens and how the camera moves, the light and the style, and what it sounds like: “she says …” in quotes, music, sounds."></textarea>
+      <div class="vid-row"><span class="vid-label">Size</span>
+        <div class="vid-sizes">
+          <div v-for="g in ['Square', 'Wide', 'Tall']" :key="g" class="seg mod-seg">
+            <button v-for="z in VideoLogic.SIZES.filter((x) => x.group === g)" :key="z.w + 'x' + z.h"
+              :class="{on: vid.size === z.w + 'x' + z.h}" :disabled="!vidFits(z.w, z.h, 2)" @click="vidPick(z.w + 'x' + z.h)"
+              :title="(z.tip ? z.tip + ' · ' : '') + (vidFits(z.w, z.h, 2) ? '' : 'Too big for this Mac\'s memory')">{{ g === 'Square' ? z.w : z.w + '×' + z.h }}</button>
+          </div>
+        </div></div>
+      <div class="vid-row"><span class="vid-label">Length</span>
+        <div class="seg mod-seg">
+          <button v-for="l in VideoLogic.LENGTHS" :key="l.s" :class="{on: vid.seconds === l.s}" @click="vidLength(l.s)"
+            :disabled="!vidFits(vidWH().w, vidWH().h, l.s)" :title="vidFits(vidWH().w, vidWH().h, l.s) ? l.tip : 'Too long at this size for this Mac\'s memory: pick a smaller size'">{{ l.s }} s</button>
+        </div></div>
+      <div class="vid-row"><span class="vid-label">Seed</span>
+        <input class="vid-seed" type="number" v-model="vid.seed" placeholder="random" title="The same seed and description make the same clip"></div>
+      <p class="hint">⏱ About {{ VideoLogic.say(vidMinutes()) }} on this Mac · 24 frames a second, sound included ·
+        {{ VideoLogic.STEPS }} steps (turbo){{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
+      <div class="vid-go">
+        <button class="primary" @click="makeVideo" :disabled="!vid.prompt.trim() || !vidSetupReady() || vid.busy">🎬 Make video</button>
+        <span v-if="vid.msg" class="hint">{{ vid.msg }}</span>
+      </div>
+    </section>
+    <section v-if="vid.recent.length" class="vid-list">
+      <h3>Your clips</h3>
+      <div class="vid-grid">
+        <div v-for="r in vid.recent" :key="r.id" class="vid-item">
+          <video v-if="r.settings && r.settings.video" :src="fileUrl(r.settings.video)" :poster="fileUrl(r.path)" controls loop muted
+            playsinline @play="vidPlay" @pause="vidPause" @seeked="vidSeek" @timeupdate="vidTick"></video>
+          <audio v-if="r.settings && r.settings.audio" :src="fileUrl(r.settings.audio)" preload="auto"></audio>
+          <p class="vid-prompt" :title="r.prompt">{{ r.prompt }}</p>
+          <div class="vid-actions">
+            <span class="hint">{{ r.width }}×{{ r.height }} · {{ r.settings?.clip_seconds }} s · seed {{ r.seed }}</span>
+            <button class="ghost" @click="vidUse(r)" title="Put this clip's description, size, length and seed back in the form">↺ Use again</button>
+            <button class="ghost" @click="showInFolder(r.settings?.video || r.path)" title="Show the clip (.mp4) and its sound (.wav) in Finder">📂</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
   <main v-if="tab==='library'" class="library">
     <div v-if="bx.open" id="batch-card" class="card batch-card">
       <h3>🗂 Batch edit &amp; export <span class="hint">· {{ bx.ids.length }} picture{{ bx.ids.length === 1 ? '' : 's' }} · copies are saved to a folder; the Library stays as it is</span></h3>
@@ -5798,7 +5863,7 @@
             <h4>{{ sec.h }}</h4>
             <ul><li v-for="(line, k) in sec.items" :key="k" v-html="line"></li></ul>
           </div>
-          <button class="ghost" @click="tab = t.go; if (t.go === 'library') openLibrary(); if (t.go === 'i2i') openI2I(); if (t.go === 'train') openTrain(); if (t.go === 'settings') loadLogTail()">{{ t.goLabel || ('Go to ' + t.title) }} →</button>
+          <button class="ghost" @click="tab = t.go; if (t.go === 'library') openLibrary(); if (t.go === 'i2i') openI2I(); if (t.go === 'train') openTrain(); if (t.go === 'settings') loadLogTail(); if (t.go === 'video') openVideo()">{{ t.goLabel || ('Go to ' + t.title) }} →</button>
         </div></div>
       </div>
     </div>
@@ -6608,14 +6673,19 @@
     <div class="detail">
       <div class="detail-img zoom-frame" :class="{covered: covered(detail) && !revealDetail, zoomed: zoom.detail.z > 1}"
            @wheel="zoomWheel('detail', $event)" @pointerdown.capture="zoomPanDown('detail', $event)" @dblclick="zoom.detail.z > 1 ? zoomReset('detail') : zoomBy('detail', 2.5)">
-        <div v-if="!(covered(detail) && !revealDetail)" class="zoom-pill" @click.stop @pointerdown.stop @mousedown.stop @dblclick.stop>
+        <div v-if="!(covered(detail) && !revealDetail) && !detail.settings?.video" class="zoom-pill" @click.stop @pointerdown.stop @mousedown.stop @dblclick.stop>
           <button @click="zoomBy('detail', 1 / 1.5)" :disabled="zoom.detail.z <= 1" title="Zoom out">−</button>
           <span title="Scroll the mouse wheel or pinch to zoom around the pointer · drag to look around · double-click to zoom in or back">{{ Math.round(zoom.detail.z * 100) }}%</span>
           <button @click="zoomBy('detail', 1.5)" :disabled="zoom.detail.z >= 16" title="Zoom in">+</button>
           <button @click="zoomReset('detail')" :disabled="zoom.detail.z === 1" title="Fit the whole picture">Fit</button>
           <button @click="zoomTo('detail', zoomOneToOne('detail'))" title="Actual pixels">1:1</button>
         </div>
-        <img :src="fileUrl(detail.path)" :style="zoomStyle('detail')" draggable="false" @contextmenu.prevent="openCtx($event, detail, true)" title="Scroll to zoom · right-click to save or copy the picture">
+        <template v-if="detail.settings && detail.settings.video">
+          <video class="detail-video" :src="fileUrl(detail.settings.video)" :poster="fileUrl(detail.path)" controls loop muted playsinline
+            @play="vidPlay" @pause="vidPause" @seeked="vidSeek" @timeupdate="vidTick"></video>
+          <audio v-if="detail.settings.audio" :src="fileUrl(detail.settings.audio)" preload="auto"></audio>
+        </template>
+        <img v-else :src="fileUrl(detail.path)" :style="zoomStyle('detail')" draggable="false" @contextmenu.prevent="openCtx($event, detail, true)" title="Scroll to zoom · right-click to save or copy the picture">
         <button v-if="covered(detail) && !revealDetail" class="nsfw-reveal" :disabled="opts.sfw_mode" @click="revealDetail = true">{{ opts.sfw_mode ? 'Hidden by safe-for-work mode' : 'Hidden by the NSFW filter · Show picture' }}</button>
       </div>
       <div class="meta">
@@ -6718,6 +6788,7 @@
 <script src="tips.js"></script>
 <script src="sounds.js"></script>
 <script src="flow.js"></script>
+<script src="video.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -46,6 +46,8 @@ def stage(name, work):
                                  progress=lambda d, n: out(type="progress", stage="vae", step=d, steps=n))
         hv.write_video(work / "video.mp4", frames)
         sheet = hv.contact_sheet(frames, work / "sheet.png")
+        from PIL import Image
+        Image.fromarray((frames[len(frames) // 2] * 255 + 0.5).astype(np.uint8)).save(work / "poster.png")
         t_video = time.time() - t
         sound = hv.decode_audio(p["audio_vae"], z["audio"])
         hv.write_wav(work / "audio.wav", sound)

@@ -2237,6 +2237,78 @@ class Engine:
                                                      "labs": res["report"]}, kind="labs")
         return rec
 
+    def make_video(self, args):
+        """🎬 Video tab: one MiniMax-H3 clip with sound (h3_video_engine.py), saved in the Library as a video record
+        (its poster is the picture; settings.video / settings.audio are the clip and its sound)."""
+        import h3_engine
+        import h3_video_engine as hve
+        import net
+        prompt = (args.get("prompt") or "").strip()
+        if not prompt:
+            raise UserError("🎬 Video: describe the clip first (what happens, what it sounds like).")
+        width, height = int(args.get("width") or 480), int(args.get("height") or 480)
+        seconds = float(args.get("seconds") or 5)
+        seed = int(args["seed"]) if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)
+        if not hve.licence_accepted():
+            raise UserError(f"🎬 Video: accept the {hve.LICENCE_NAME} first (the card at the top of the Video tab).")
+        if not h3_engine.ready():
+            raise UserError("🎬 Video reads prompts with MiniMax-H3-Image's prompt reader: set up MiniMax-H3-Image first "
+                            "(Create → choose MiniMax-H3-Image and make one picture), then come back.")
+        py = self._h3_python()
+        stage_names = {"text": "reading the prompt", "dit": "drawing the frames and the sound",
+                       "vae": "turning it into video and sound"}
+        t0 = time.time()
+
+        def on_event(ev):
+            if ev.get("type") == "download":
+                tot = max(1, ev["total"])
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 1e6), "steps": int(tot / 1e6)})
+                self.emit({"type": "status", "msg": f"🎬 Downloading the video model (one time): {ev['done'] / 1e9:.1f} of "
+                                                    f"{tot / 1e9:.1f} GB"})
+            elif ev.get("type") == "stage":
+                self.emit({"type": "status", "msg": f"🎬 Video: {stage_names.get(ev['stage'], ev['stage'])}…"})
+            elif ev.get("type") == "progress" and ev.get("stage") == "dit":
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]})
+                left = ev.get("seconds", 0) * (ev["steps"] - ev["step"]) / 60
+                self.emit({"type": "status", "msg": f"🎬 Video: step {ev['step']} of {ev['steps']} drawn"
+                                                    + (f", about {round(left)} min to go" if left else "")})
+            elif ev.get("type") == "progress" and ev.get("stage") == "vae":
+                self.emit({"type": "status", "msg": f"🎬 Video: turning it into video ({ev['step']} of {ev['steps']})…"})
+
+        self.unload()
+        self.enhancer = None
+        self.drop_helpers()
+        try:
+            if not hve.ready():
+                if net.strict:
+                    raise UserError("🎬 The video model isn't on this Mac yet: turn off Strict offline (Settings → "
+                                    "Privacy) for the one-time download (about 29 GB).")
+                net.set_online(True)
+                try:
+                    hve.download(on_event, self.cancel_event)
+                finally:
+                    net.set_online(False)
+            res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event)
+        except h3_engine.Cancelled:
+            raise Cancelled()
+        except (h3_engine.H3Error, hve.VideoError) as e:
+            raise UserError(str(e))
+        day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
+        day.mkdir(parents=True, exist_ok=True)
+        stem = f"{datetime.now().strftime('%H%M%S')}_{_slug(prompt)}_{seed}_video"
+        dst = {k: day / f"{stem}{ext}" for k, ext in (("video", ".mp4"), ("audio", ".wav"), ("poster", ".png"))}
+        for k, p in dst.items():
+            shutil.move(res[k], p)
+        shutil.rmtree(res["dir"], ignore_errors=True)
+        secs = time.time() - t0
+        print(f"[timing] 🎬 Video: {secs:.0f}s for {seconds:g} s at {width}x{height}, stages {res['timings']}", flush=True)
+        settings = {"model": "h3_video", "prompt": prompt, "negative_prompt": "", "width": width, "height": height,
+                    "steps": hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
+                    "video": str(dst["video"]), "audio": str(dst["audio"]), "clip_seconds": seconds, "fps": 24,
+                    "frames": res["timings"].get("frames"), "stages": res["timings"],
+                    "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}
+        return self.library.add_image(str(dst["poster"]), settings, kind="video")
+
     def _h3_prepare(self, spec):
         """Download (resumable) and make the 4-bit copy, once. Asks for nothing: the licence must be accepted first."""
         import h3_engine

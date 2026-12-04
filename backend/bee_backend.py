@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("make_video", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -235,6 +235,9 @@ def move_downloads(a, emit_progress):
 def job_label(cmd, a):
     if cmd == "labs_platos":
         return "🧪 Plato's Key test (Labs)"
+    if cmd == "make_video":
+        p = (a.get("prompt") or "").strip().replace("\n", " ")
+        return f"🎬 Video {a.get('width')}×{a.get('height')}, {a.get('seconds')} s · " + (p[:60] + ("…" if len(p) > 60 else ""))
     if cmd == "compare":
         import grid
         p = ((a.get("base") or {}).get("prompt") or "").strip().replace("\n", " ")
@@ -542,6 +545,11 @@ def handle_quick(cmd, a):
         return engine().system_info()
     if cmd == "h3_licence":  # MiniMax-H3-Image's licence card: state, or accept / withdraw
         return engine().h3_licence(a)
+    if cmd == "video_status":  # 🎬 Video tab: what's on this Mac, the licence (accept / withdraw with "accept")
+        import h3_video_engine
+        if "accept" in a:
+            h3_video_engine.accept_licence(bool(a["accept"]))
+        return h3_video_engine.status()
     if cmd == "list_models":
         if a.get("fresh"):  # just moved a model to the Trash (or added one): look in the folders again now
             model_hub._dirs_result["at"] = 0
@@ -2811,6 +2819,8 @@ def run_job(kind, a):
         return eng.postprocess(a, force=settings["force_load"])
     if kind == "labs_platos":
         return eng.labs_platos(a)
+    if kind == "make_video":
+        return eng.make_video(a)
     if kind == "interrogate":
         return eng.interrogate(a)
     if kind == "enhance_prompt":

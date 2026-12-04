@@ -30,6 +30,7 @@ const MOCK = `
     images_dir_get: { path: "/Users/test/Pictures/Protoart", access: true, default: true }, store_info: { kinds: [] }, log_tail: { text: "" },
     library_query: Array.from({ length: 60 }, (_, i) => ({ id: i + 1, path: "/tmp/p" + i + ".png", kind: i % 3 ? "generated" : "cutout",
                                                              width: 512, height: i % 2 ? 1024 : 512, prompt: "a picture " + i })),
+    video_status: { accepted: false, ready: false, reader_ready: true, download_gb: 28.7, licence: "MiniMax H3 Community License", url: "#" },
     diffusionbee_info: { enabled: false, folder: "", loras: [], checkpoints: [], embeddings: [], skipped: [] },
     library_list: { rows: [], total: 0 }, queue_get: [], edit_pending: { pending: [], folder: "" },
     list_vaes: { vaes: [], folder: "" }, list_controlnets: { controlnets: [], folder: "" }, libraries_get: { offer: [], used: [], found: [] },
@@ -114,7 +115,7 @@ const CHECK = `
     page.on("pageerror", (e) => console.log(`  [page error] ${(e.stack || e.message).split("\n").slice(0, 3).join(" | ")}`));
     await page.goto("file://" + path.join(tmp, "renderer", "index.html"));
     await page.waitForTimeout(1500);
-    const tabs = ["home", "create", "i2i", "flow", "tools", "train", "library", "models", "settings", "help"];  // the order of the tab buttons
+    const tabs = ["home", "create", "i2i", "flow", "video", "tools", "train", "library", "models", "settings", "help"];  // the order of the tab buttons
     for (let ti = 0; ti < tabs.length; ti++) {
       const t = tabs[ti];
       const ok = await page.evaluate((i) => { const b = document.querySelectorAll("nav > button")[i]; if (b) b.click(); return !!b; }, ti);

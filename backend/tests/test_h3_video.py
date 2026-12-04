@@ -99,3 +99,57 @@ def test_decoder_frames_and_tiles_line_up():
         assert np.allclose(out[nframes // 2, :, 7, 1], want, atol=1e-6)  # rows land where they belong
         assert np.allclose(out[nframes // 2, 7, :, 2], want, atol=1e-6)  # and columns
         assert all(s[1] <= 16 and s[2] <= 16 for s in seen)  # 256-pixel tiles
+
+
+def _vjs(expr):
+    import json
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    js = "globalThis.window = undefined;\n" + (root / "app" / "renderer" / "video.js").read_text() + \
+         f"\nconst L = globalThis.VideoLogic;\nconsole.log(JSON.stringify({expr}));"
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-800:]
+    return json.loads(r.stdout)
+
+
+def test_video_tab_matches_the_backend_geometry():
+    for w, h, s in ((480, 480, 2), (640, 640, 5), (768, 1344, 10)):
+        nframes, lat = hv.frames_for(s)
+        assert _vjs(f"L.frames({s})") == {"frames": nframes, "latent": lat}
+        assert _vjs(f"L.rows({w}, {h}, {s}, 80)") == 80 + 2 * hv.audio_latents(nframes) + lat * (w // 32) * (h // 32)
+
+
+def test_video_tab_sizes_and_estimates():
+    import h3_video_engine as hve
+    assert [[z["w"], z["h"]] for z in _vjs("L.SIZES")] == [list(z) for z in hve.SIZES]
+    assert [l["s"] for l in _vjs("L.LENGTHS")] == hve.LENGTHS
+    # an 8 GB Mac: up to 768 x 768 for 5 s; not 1344 x 768
+    assert _vjs("[L.fits(768, 768, 5, 8), L.fits(1344, 768, 5, 8), L.fits(1344, 768, 5, 64)]") == [True, False, True]
+    # the first measured clip (2 s at 480 on an 8 GB M1, model on an external drive) took about 90 minutes
+    assert 70 <= _vjs("L.minutes(480, 480, 2, 0, 8)") <= 110
+
+
+def test_video_engine_files_and_licence(tmp_path):
+    import h3_video_engine as hve
+    import paths
+    old_home, old_hub = paths.HOME, paths.hub_cache
+    paths.HOME, paths.hub_cache = tmp_path, (lambda: tmp_path / "hub")
+    try:
+        st = hve.status()
+        assert not st["accepted"] and not st["ready"] and st["download_gb"] == round(sum(b for _, b in hve.FILES) / 1e9, 1)
+        try:
+            hve.download(lambda ev: None)
+            raise AssertionError("downloaded without the licence")
+        except hve.VideoError:
+            pass
+        assert hve.accept_licence(True) and hve.status()["accepted"]
+        for p, b in hve.FILES:  # sparse files of the right sizes count as downloaded
+            f = hve.downloads() / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with open(f, "wb") as fh:
+                fh.truncate(b)
+        assert hve.ready() and hve.status()["download_gb"] == 0
+        assert set(hve.files()) == {"dit", "vae", "audio_vae", "lora"}
+    finally:
+        paths.HOME, paths.hub_cache = old_home, old_hub
