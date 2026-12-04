@@ -67,7 +67,9 @@ def main():
     factor = float(a[1]) if len(a) > 1 else 2.0
     mid = a[2] if len(a) > 2 else "realesr_general_x4v3"
     import torch
+    import net
     from postprocess import realesrgan
+    net.set_online(True)  # (outside the app the connection starts closed: an upscaler not on this Mac yet is downloaded)
     frames, fps = read_video(work / "video.mp4")
     dev = torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
     up = realesrgan.RealESRGAN(mid, dev, torch.float16 if dev.type == "mps" else torch.float32)
