@@ -15,6 +15,11 @@ if pgrep -f "Protoart Studio.app" >/dev/null; then echo "Protoart Studio is open
 caffeinate -dimsu -w $$ &
 show() { awk -F'"done": ' '/"download"|"convert"/ { split($2, a, ","); n++; if (n % 20 == 0) printf "   %.1f GB\n", a[1] / 1e9; fflush() } /"file"/ { print "   done"; fflush() } !/^\{/ { print; fflush() }'; }
 
+if ! "$PY" h3_tiny.py licence; then
+  echo ""; read -r -p "Have you read it, and do you accept it? Type y and press Return (anything else stops): " ans
+  if [ "$ans" != "y" ] && [ "$ans" != "Y" ]; then echo "Not accepted: nothing was downloaded."; read -n 1; exit 1; fi
+  "$PY" h3_tiny.py accept || { read -n 1; exit 1; }
+fi
 echo "[1/3] Downloading H3-Tiny (one time; carries on where it stopped)…"
 for try in 1 2 3 4 5 6; do
   "$PY" h3_tiny.py download 2>&1 | show

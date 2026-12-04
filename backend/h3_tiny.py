@@ -8,6 +8,8 @@ format; h3_video.denoise reads them (42 blocks, few-step modulation).
 The file is found from the repository's listing (Hugging Face API) and pinned to that revision: name, size and
 revision go in h3-tiny/file.json beside it, so the size check and later runs work offline.
 
+  python h3_tiny.py licence           exit 0 if the MiniMax H3 licence is accepted (else says what it is, exit 3)
+  python h3_tiny.py accept            records that the person accepted it (the test script asks first)
   python h3_tiny.py download          the file, resumable (prints progress lines)
   python h3_tiny.py four <python>     its 4-bit copy (h3_worker.py convert, as for the video model)
   python h3_tiny.py dit               prints the file to draw with (the 4-bit copy when made)"""
@@ -147,7 +149,16 @@ def _cli(argv):
     def show(ev):
         print(json.dumps(ev), flush=True)
 
-    if argv[:1] == ["download"]:
+    if argv[:1] == ["licence"]:  # exit 0 when accepted; else what it is, exit 3
+        if not hve.licence_accepted():
+            print(f"H3-Tiny's weights are a derivative of MiniMax H3, under the {hve.LICENCE_NAME}:\n  {hve.LICENCE_URL}\n"
+                  f"It has a territorial scope and an acceptable-use policy: read it before accepting. It's the same "
+                  f"licence the Video tab asks for, and accepting here counts there too (withdraw it there any time).")
+            raise SystemExit(3)
+    elif argv[:1] == ["accept"]:  # the person typed y in the test script
+        hve.accept_licence(True)
+        print("Accepted.")
+    elif argv[:1] == ["download"]:
         print(json.dumps({"type": "file", "path": str(download(show))}), flush=True)
     elif argv[:1] == ["four"]:
         print(json.dumps({"type": "file", "path": str(make_four(argv[1], show))}), flush=True)
