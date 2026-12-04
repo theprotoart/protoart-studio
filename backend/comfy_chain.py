@@ -233,14 +233,19 @@ def to_chain(d):
                 step["width"], step["height"] = _num(g.value(ln["in"].get("width")), int), _num(g.value(ln["in"].get("height")), int)
             elif ln["type"].startswith("VAEEncode"):
                 step["type"], step["from"] = "redraw", for_image(ln["in"].get("pixels"))
-            elif ln["type"] in ("LatentUpscale", "LatentUpscaleBy"):
-                step["type"], step["from"] = "redraw", for_sampler(ln["in"].get("samples"))
-                notes.append("a hires-fix upscale became a Redraw step (the picture keeps its size; add a 🧰 Tiled upscale to make it bigger)")
+            elif ln["type"] in ("LatentUpscale", "LatentUpscaleBy"):  # a hires fix: bigger, then a light redraw
+                step["type"], step["from"] = "hires", for_sampler(ln["in"].get("samples"))
+                by = _num(g.value(ln["in"].get("scale_by")))
+                if by is None:  # LatentUpscale to a size: how much bigger than the picture it starts from
+                    src = next((s for s in steps if s["id"] == step["from"]), None) if step["from"] else None
+                    w = _num(g.value(ln["in"].get("width")), int)
+                    by = w / src["width"] if src and src.get("width") and w else 1.5
+                step["scale"] = 2 if by >= 1.75 else 1.5
             elif ln["type"] in SAMPLERS:
                 step["type"], step["from"] = "redraw", for_sampler(ins.get("latent_image"))
             else:
                 skipped.append(ln["type"])
-        if step["type"] == "redraw":
+        if step["type"] in ("redraw", "hires"):
             step["strength"] = round(denoise, 2) if denoise is not None and denoise < 1 else 0.5
         elif denoise is not None and denoise < 1:
             notes.append("a sampler with denoise below 1 but no picture going in became a Make step")

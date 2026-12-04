@@ -33,8 +33,9 @@ def test_api_format_hires_fix_and_tools():
     r = comfy_chain.to_chain(API)
     steps = {s["id"]: s for s in r["steps"]}
     kinds = [s["type"] for s in r["steps"]]
-    assert kinds == ["make", "redraw", "tool", "tool"], kinds
+    assert kinds == ["make", "hires", "tool", "tool"], kinds  # the latent upscale + second sampler = a Hi-res fix step
     make, redraw, up, face = r["steps"]
+    assert redraw["scale"] == 1.5
     assert make["model_name"] == "juggernautXL_v9.safetensors" and make["loras"] == [{"name": "inkwash", "weight": 0.8}]
     assert make["prompt"] == "a samurai in the rain" and make["negative_prompt"] == "blurry"
     assert (make["width"], make["height"], make["steps"], make["cfg"], make["seed"]) == (832, 1216, 30, 6.5, 42)
@@ -42,7 +43,6 @@ def test_api_format_hires_fix_and_tools():
     assert up["tool"] == "enhance" and up["from"] == redraw["id"]
     assert face["tool"] == "faces" and face["from"] == up["id"]
     assert r["skipped"] == ["SomeCustomColorGrade"]
-    assert any("hires" in n for n in r["notes"])
     assert all(s["from"] in steps or s["from"] is None for s in r["steps"])
 
 

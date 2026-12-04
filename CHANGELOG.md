@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🔗 Chain: 🔍 Hi-res fix step (`hires`: the picture enlarged ×1.5 / ×2 via `FlowLogic.hiresSize`, long side ≤ 2048, SD 1.5 ≤ 1536, then a light redraw at that size with any model that can redraw) and one-click ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar (`FlowLogic.QUICK`, Tool steps with their tool chosen); Tool steps are titled by their tool; a ComfyUI latent-upscale hires fix imports as a Hi-res fix step with its scale (`comfy_chain`).
+
 - ⚡ Video speed-up: a 4-bit copy of the video model (`h3_video_engine.make_four`, h3_worker's ConvRot→MLX 4-bit, 12.5 GB instead of 21) and a copy of the turbo LoRA, on this Mac's drive when it keeps 8 GB free after (else beside the downloads), made once before the first clip; `h3_video.denoise` reads it through `h3_worker.patch()`. Each step reads the whole model: from the external drive that was 6 of a step's 10 minutes on an 8 GB M1. `Make H3 test video fast.command` makes the copy and times the same clip.
 
 - 🎬 Video tab (`video.js`, `h3_video_engine.py`, `engine.make_video`, job `make_video`, quick `video_status`): MiniMax-H3 text-to-video with sound in the app. Licence card (MiniMax H3 Community License, `h3-video-licence.json`), one-time ~28.7 GB download with the first clip (resumable, `h3_engine._fetch`), sizes 480–1344 and lengths 2–15 s limited by this Mac's memory (`VideoLogic.fits`), a time estimate from the 8 GB M1 measurements that learns from each clip, the clip in the queue (Stop and the memory guard through `h3_engine._run`), saved as a Library record of kind `video` (poster .png; settings.video .mp4 and settings.audio .wav, played together), the Library viewer plays it. How to → Video, What's new, licences list.

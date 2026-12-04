@@ -9,6 +9,7 @@
     { id: "pic", icon: "🖼", label: "Picture", in: false, tip: "Start from a picture of yours (or the Tools picture)" },
     { id: "make", icon: "✨", label: "Make", in: false, tip: "Make a new picture from words (text to image)" },
     { id: "redraw", icon: "🔄", label: "Redraw", in: true, tip: "Redraw the picture coming in with another model (image to image): adds detail, changes the style" },
+    { id: "hires", icon: "🔍", label: "Hi-res fix", in: true, tip: "Bigger with real new detail: the picture is enlarged (×1.5 or ×2) and a model redraws it lightly at the new size (the classic hires fix)" },
     { id: "edit", icon: "✏️", label: "Edit with words", in: true, tip: "Change the picture coming in by telling a model what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3)" },
     { id: "tool", icon: "🧰", label: "Tool", in: true, tip: "Enhance & upscale, restore faces, tiled upscale, cut out, film look" },
   ];
@@ -19,11 +20,24 @@
     { id: "cutout", icon: "✂", label: "Cut out", hint: "Takes the background away (Tools → Cut out's settings)" },
     { id: "film", icon: "🎞", label: "Film look", hint: "Colour, grain and glow of a film (Tools → Film look's settings)" },
   ];
+  // the ones people look for by name, one click each on the bar (a Tool step with its tool chosen)
+  const QUICK = [
+    { tool: "faces", icon: "🙂", label: "Face fix", tip: "Cleans up faces (Tools → Restore faces' settings)" },
+    { tool: "enhance", icon: "⬆", label: "Upscale", tip: "Sharper and bigger (Tools → Enhance & upscale's settings)" },
+  ];
   const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"];
   const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
-    TYPES, TOOLS, EDIT_IDS,
+    TYPES, TOOLS, QUICK, EDIT_IDS,
+    // a Hi-res fix's size: the picture's, times the scale, in steps of 64, the long side at most `max` (2048; SD 1.5:
+    // 1536, past that it repeats things)
+    hiresSize(w, h, scale, max = 2048) {
+      let k = Number(scale) || 1.5;
+      k = Math.min(k, max / Math.max(w, h));
+      const r = (v) => Math.max(64, Math.round((v * k) / 64) * 64);
+      return { w: r(w), h: r(h) };
+    },
     type(id) { return TYPES.find((t) => t.id === id) || TYPES[0]; },
     // the kind of model a file name suggests (for a ComfyUI model that isn't on this Mac)
     familyOf(name) {
@@ -46,6 +60,7 @@
     // why a model can't do a step (null when it can)
     cantWhy(m, type) {
       if (!m) return "Pick a model";
+      if (type === "hires") type = "redraw";  // a hires fix is a light redraw at a bigger size
       const c = Logic.caps(m);
       if (type === "make" && !c.make) return `${m.label} only fills in painted areas: use it in Image to image → Inpaint.`;
       if (type === "redraw" && !c.redraw) {
@@ -104,7 +119,7 @@
     data() {
       const saved = load();
       return {
-        FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS,
+        FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK,
         flow: { nodes: (saved && saved.nodes) || [], links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
                 zoom: (saved && saved.zoom) || 1, menu: null, reuse: !(saved && saved.reuse === false), menuQ: "" },
@@ -137,6 +152,17 @@
         return this.sortModels(this.models.filter(ok));
       },
       flowToolHint(id) { return (TOOLS.find((t) => t.id === id) || {}).hint || ""; },
+      flowTitle(n) {  // a Tool step is called by its tool (🙂 Restore faces, not 🧰 Tool)
+        if (n.type !== "tool") return Logic.type(n.type).icon + " " + Logic.type(n.type).label;
+        const t = TOOLS.find((x) => x.id === n.tool);
+        return t ? t.icon + " " + t.label : "🧰 Tool";
+      },
+      flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar
+        const n = this.flowAdd("tool");
+        n.tool = tool;
+        this.flowSave();
+        return n;
+      },
       flowSave() {
         const nodes = this.flow.nodes.map(({ rec, status, ...n }) => n);
         try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse })); } catch { /* full */ }
@@ -146,8 +172,8 @@
         const last = this.flow.nodes[this.flow.nodes.length - 1];
         const pos = at || (last ? { x: last.x + NODE_W + 70, y: last.y } : { x: 30, y: 30 });
         if (pos.x > 1500) { pos.x = 30; pos.y += 320; }
-        const n = { id, type, x: pos.x, y: pos.y, model: "", prompt: "", strength: 0.35, tool: "enhance", path: "" };
-        if (["make", "redraw", "edit"].includes(type)) n.model = (this.flowModels(type)[0] || {}).id || "";
+        const n = { id, type, x: pos.x, y: pos.y, model: "", prompt: "", strength: 0.35, tool: "enhance", path: "", scale: 1.5 };
+        if (["make", "redraw", "edit", "hires"].includes(type)) n.model = (this.flowModels(type)[0] || {}).id || "";
         this.flow.nodes.push(n);
         if (autoLink && last && Logic.type(type).in && !Logic.canLink(this.flow.nodes, this.flow.links, last.id, id))
           this.flow.links.push({ from: last.id, to: id });  // a new step is cabled after the last one
@@ -325,7 +351,7 @@
           this.flow.msg = "⚠ That isn't a chain file (save one with ⤓ Save) or a ComfyUI workflow."; return false;
         }
         const nodes = j.nodes.filter((n) => n && typeof n.id === "string" && TYPES.some((t) => t.id === n.type))
-          .map((n) => ({ model: "", prompt: "", strength: 0.35, tool: "enhance", path: "", ...n, x: +n.x || 0, y: +n.y || 0, result: "", lastSig: "" }));
+          .map((n) => ({ model: "", prompt: "", strength: 0.35, tool: "enhance", path: "", scale: 1.5, ...n, x: +n.x || 0, y: +n.y || 0, result: "", lastSig: "" }));
         const ids = new Set(nodes.map((n) => n.id));
         const links = [];
         for (const l of j.links) if (ids.has(l.from) && ids.has(l.to) && !Logic.canLink(nodes, links, l.from, l.to)) links.push({ from: l.from, to: l.to });
@@ -369,10 +395,11 @@
           byStep[st.id] = Object.assign(n, { sid: st.id });
           if (st.type === "tool") n.tool = st.tool;
           if (st.type === "pic" && st.picture) notes.push(`choose the picture “${st.picture}” in its 🖼 step`);
-          if (st.type === "make" || st.type === "redraw") {
+          if (st.type === "make" || st.type === "redraw" || st.type === "hires") {
             n.model = pick(st.type, st.model_name);
             n.prompt = st.prompt || "";
-            if (st.type === "redraw" && st.strength != null) n.strength = Math.min(0.9, Math.max(0.1, st.strength));
+            if (st.type !== "make" && st.strength != null) n.strength = Math.min(0.9, Math.max(0.1, st.strength));
+            if (st.type === "hires" && st.scale) n.scale = st.scale;
             if (st.loras && st.loras.length) notes.push(`LoRAs ${st.loras.map((l) => l.name).join(", ")}: add them in Create (Chain steps use Create's LoRAs)`);
           }
           if (st.from && byStep[st.from]) this.flow.links.push({ from: byStep[st.from].id, to: n.id });
@@ -419,8 +446,8 @@
         const tools = n.type !== "tool" ? null : t === "enhance" ? this.post.enh : t === "faces" ? this.faceArgs() : t === "tiled" ? this.tup
           : t === "film" ? this.post.film : t === "cutout" ? this.post.cut : null;
         const f = this.form;
-        const usesCreate = ["make", "redraw"].includes(n.type) && !(n.prompt || "").trim();
-        return JSON.stringify([n.type, n.model, n.prompt, n.type === "redraw" ? n.strength : 0, n.tool, n.path, !!n.bypass, inSig || "",
+        const usesCreate = ["make", "redraw", "hires"].includes(n.type) && !(n.prompt || "").trim();
+        return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0, n.tool, n.path, !!n.bypass, inSig || "",
           usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
           n.type === "edit" ? f.seed : "", tools]);
       },
@@ -513,6 +540,17 @@
                                          strength: Number(n.strength) || 0.35, steps: d.steps || this.form.steps, cfg: d.cfg ?? this.form.cfg,
                                          sampler: "", num_images: 1, fast: false, enhance_prompt: false, var_strength: 0,
                                          prompt: words || this.form.prompt, loras: [] });
+          delete args.regions; delete args.pose_image; delete args.control; delete args.control_image;
+          return this.runJob("generate", args);
+        }
+        if (n.type === "hires") {  // enlarged, then a light redraw at the new size
+          const d = (m && m.defaults) || {};
+          const dims = await new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([1024, 1024]); im.src = this.fileUrl(path); });
+          const size = Logic.hiresSize(dims[0], dims[1], n.scale, m.family === "sd15" ? 1536 : 2048);
+          const args = this.createArgs({ model: m.id, init_image: path, i2i_mode: "change", i2i_use_init: true, use_init_size: false,
+                                         width: size.w, height: size.h, strength: Number(n.strength) || 0.35,
+                                         steps: d.steps || this.form.steps, cfg: d.cfg ?? this.form.cfg, sampler: "", num_images: 1,
+                                         fast: false, enhance_prompt: false, var_strength: 0, prompt: words || this.form.prompt, loras: [] });
           delete args.regions; delete args.pose_image; delete args.control; delete args.control_image;
           return this.runJob("generate", args);
         }

@@ -1355,6 +1355,7 @@
       <span class="hint">Double-click the canvas to add a step · drag from <b>Out</b> ● to <b>In</b> ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around.</span>
       <span class="grow"></span>
       <button v-for="t in FLOW_TYPES" :key="t.id" class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
+      <button v-for="q in FLOW_QUICK" :key="q.tool" class="ghost small" :disabled="flow.running" @click="flowAddTool(q.tool)" :title="q.tip">＋ {{ q.icon }} {{ q.label }}</button>
       <button class="ghost small" :disabled="flow.running" @click="flowExample" title="Make → Redraw (adds detail) → Edit with words (finishes it) → Restore faces, with the models you have">Example</button>
       <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear">Clear</button>
       <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save</button>
@@ -1388,7 +1389,7 @@
         <div v-for="n in flow.nodes" :key="n.id" class="flow-node" :class="['t-' + n.type, {sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), bypass: n.bypass, done: !!n.result && !n.status}]"
              :style="{left: n.x + 'px', top: n.y + 'px'}" @pointerdown="flowSelect(n.id)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
-            <span>{{ flowType(n.type).icon }} {{ flowType(n.type).label }}<template v-if="n.bypass"> · bypassed</template></span>
+            <span>{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template></span>
             <span class="fn-tools">
               <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
               <button v-if="flowType(n.type).in" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
@@ -1414,7 +1415,10 @@
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
                         :placeholder="n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: Create\'s prompt)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
-              <label v-if="n.type === 'redraw'" class="fn-strength" title="How much the model changes the picture: low keeps it and adds detail, high redraws it">
+              <div v-if="n.type === 'hires'" class="fn-scale"><span>Bigger</span>
+                <div class="seg mod-seg"><button v-for="k in [1.5, 2]" :key="k" :class="{on: (n.scale || 1.5) === k}" @click="n.scale = k; flowSave()"
+                  :title="k === 2 ? 'Twice the size (slower; the long side stops at 2048)' : 'One and a half times the size'">×{{ k }}</button></div></div>
+              <label v-if="n.type === 'redraw' || n.type === 'hires'" class="fn-strength" :title="n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
                 Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.1" max="0.9" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
             </template>
             <div v-if="flowProblem(n)" class="fn-problem">⚠ {{ flowProblem(n) }}</div>

@@ -117,7 +117,7 @@ def test_comfy_workflow_becomes_steps():
                    models, isInstalled: () => true, ramBlocked: () => false, sortModels: (x) => x, flowSave() {} };
       for (const k of ["flowAdd", "flowModels"]) me[k] = M[k].bind(me);
       const ok = await M.flowImportComfy.call(me, { text: "{}" });
-      return { ok, nodes: me.flow.nodes.map((n) => [n.type, n.model, n.tool, n.strength]), links: me.flow.links.length,
+      return { ok, nodes: me.flow.nodes.map((n) => [n.type, n.model, n.tool, n.strength, n.scale]), links: me.flow.links.length,
                form: me.form, msg: me.flow.msg, fam: [L.familyOf("z_image_turbo_bf16"), L.familyOf("ponyDiffusionV6XL"), L.familyOf("x")] };
     })()""" % json.dumps(r)
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
@@ -126,9 +126,26 @@ def test_comfy_workflow_becomes_steps():
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["ok"]
-    assert got["nodes"] == [["make", "jugg", "enhance", 0.35], ["redraw", "jugg", "enhance", 0.45],
-                            ["tool", "", "enhance", 0.35], ["tool", "", "faces", 0.35]], got["nodes"]
+    assert got["nodes"] == [["make", "jugg", "enhance", 0.35, 1.5], ["hires", "jugg", "enhance", 0.45, 1.5],
+                            ["tool", "", "enhance", 0.35, 1.5], ["tool", "", "faces", 0.35, 1.5]], got["nodes"]
     assert got["links"] == 3
     assert (got["form"]["width"], got["form"]["height"], got["form"]["seed"], got["form"]["negative_prompt"]) == (832, 1216, 42, "blurry")
     assert "SomeCustomColorGrade" in got["msg"] and "inkwash" in got["msg"]
     assert got["fam"] == ["zimage", "sdxl", None]
+
+
+def test_hires_fix_face_fix_and_upscale_steps():
+    """Hi-res fix, Face fix and Upscale are one click each on the bar (they were hard to find inside 🧰 Tool)."""
+    if not shutil.which("node"):
+        return
+    got = _js("[L.TYPES.map((t) => t.id), L.QUICK.map((q) => q.tool), L.TOOLS.map((t) => t.id),"
+              " L.cantWhy(%s, 'hires'), L.cantWhy(%s, 'hires'), L.type('hires').in]"
+              % (json.dumps(MODELS["zit"]), json.dumps(MODELS["moss"])))
+    types, quick, tools, zit, moss, has_in = got
+    assert "hires" in types and has_in
+    assert quick == ["faces", "enhance"] and all(q in tools for q in quick)
+    assert zit is None  # a model that can redraw can do a hires fix
+    assert "only makes new pictures" in moss
+    # x1.5 of 1024 x 768 in steps of 64; x2 of 1024 stops at 2048 on the long side; SD 1.5 stops at 1536
+    sizes = _js("[L.hiresSize(1024, 768, 1.5), L.hiresSize(1536, 1024, 2), L.hiresSize(1024, 1024, 2, 1536), L.hiresSize(512, 512)]")
+    assert sizes == [{"w": 1536, "h": 1152}, {"w": 2048, "h": 1344}, {"w": 1536, "h": 1536}, {"w": 768, "h": 768}]

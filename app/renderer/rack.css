@@ -3028,3 +3028,5 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .vid-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .vid-actions .hint { margin-right: auto; }
 .detail-video { max-width: 100%; max-height: 100%; background: #000; }
+.fn-scale { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #b9b4aa; }
+.t-hires .fn-head { box-shadow: inset 3px 0 0 #6fb3d9; }
