@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🎬 Labs: make a video small and enlarge it after. `backend/h3_video_upscale.py` puts every frame of a clip's video.mp4 through a Real-ESRGAN upscaler (default realesr-general-x4v3, the ⏩ Instant one; no prompt, so no new subjects) and writes video_2x.mp4. "Make H3-Tiny bear video small + upscale.command": the bear at 480x320 (half the area of 672x448), reusing the first run's prompt and picture stages, then 2x to 960x640. Tests: `test_h3_video_upscale.py`.
+
 - ⚡ SDXL Base 1.0 · 8-bit (and Quantize copies) on MLX again: newer diffusers/SDNQ saves keep `quantization_config` inside `unet/config.json` instead of `unet/quantization_config.json`, so `sdxl_mlx._folder_parts` handed the int8 UNet over as plain weights and `ops.Weights` failed ("[quantize] Only real floating types can be quantized but w has type int8"), falling back to PyTorch. Both places are read now; the worker also unpacks int8 + `.scale` pairs from a plain UNet folder. Test: `test_where_the_weights_come_from`.
 
 - 🔗 Chain: ✏️ Edit with words takes extra pictures (`n.pics`, ports `p2`–`p4`, ＋ / － picture buttons; they go to the edit as `refs`, Picture 2–4, the picture into In is Picture 1). New template 🐈 "Your character, a pose, a new style" (`posestyle`): a pose picture and a "who" picture into Klein's edit, then Enhance & upscale; Picture steps can carry a name in their title. UI smoke check covers it. Test: `test_edit_takes_extra_pictures`.
