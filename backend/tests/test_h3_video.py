@@ -2,6 +2,7 @@
 import importlib
 import sys
 import types
+from pathlib import Path
 
 import numpy as np
 
@@ -153,3 +154,42 @@ def test_video_engine_files_and_licence(tmp_path):
         assert set(hve.files()) == {"dit", "vae", "audio_vae", "lora"}
     finally:
         paths.HOME, paths.hub_cache = old_home, old_hub
+
+
+def test_video_speedup_copy_goes_where_there_is_room(tmp_path):
+    import h3_engine
+    import h3_video_engine as hve
+    import paths
+    old = paths.HOME, paths.hub_cache, h3_engine.free_gb, h3_engine._run, hve.FILES
+    paths.HOME, paths.hub_cache = tmp_path / "home", (lambda: tmp_path / "hub")
+    hve.FILES = [(p, 10) for p, _ in hve.FILES]  # tiny stand-ins
+    try:
+        h3_engine.free_gb = lambda p: 15  # this Mac's drive would be left with under 8 GB: beside the downloads
+        assert hve.four_dir() == hve.downloads() / "4bit"
+        h3_engine.free_gb = lambda p: 40
+        assert hve.four_dir() == paths.HOME / "h3-video-4bit"
+        for p, b in hve.FILES:
+            f = hve.downloads() / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with open(f, "wb") as fh:
+                fh.truncate(b)
+        made = []
+
+        def fake_run(python, args, on_line, cancel_event=None, worker=None):
+            assert args[0] == "convert" and worker is None  # h3_worker.py's convert, as for MiniMax-H3-Image
+            made.append(args)
+            on_line({"type": "progress", "done": 1, "total": 2})
+            Path(args[2]).write_bytes(b"4bit")
+
+        h3_engine._run = fake_run
+        seen = []
+        assert not hve.four_ready()
+        hve.make_four("py", seen.append)
+        assert hve.four_ready() and len(made) == 1 and seen[0]["type"] == "convert"
+        hve.make_four("py", seen.append)  # once only
+        assert len(made) == 1
+        assert hve.four_dir() == paths.HOME / "h3-video-4bit"  # an existing copy wins, whatever the free space
+        h3_engine.free_gb = lambda p: 1
+        assert hve.four_dir() == paths.HOME / "h3-video-4bit"
+    finally:
+        paths.HOME, paths.hub_cache, h3_engine.free_gb, h3_engine._run, hve.FILES = old

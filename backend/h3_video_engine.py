@@ -79,7 +79,7 @@ def ready():
 
 def status():
     need = sum(b for p, b in FILES if not _have(downloads() / p, b))
-    return {"accepted": licence_accepted(), "ready": ready(), "download_gb": round(need / 1e9, 1),
+    return {"accepted": licence_accepted(), "ready": ready(), "download_gb": round(need / 1e9, 1), "four": four_ready(),
             "reader_ready": h3_engine.ready(), "downloads": str(downloads()), "licence": LICENCE_NAME,
             "url": LICENCE_URL, "sizes": SIZES, "lengths": LENGTHS, "steps": STEPS}
 
@@ -113,6 +113,51 @@ def download(on_event, cancel_event=None):
     on_event({"type": "download", "done": total, "total": total})
 
 
+# ⚡ the speed-up: a 4-bit copy of the video model (12.5 GB instead of 21) and a copy of the turbo LoRA, on this Mac's
+# own drive when there's room (else beside the downloads). Each step reads the whole model and the LoRA from the drive:
+# on an 8 GB Mac with the 8-bit files on an external drive that reading took 6 of a step's 10 minutes.
+FOUR_GB = 12.6
+
+
+def four_dir():
+    """Where the 4-bit copy is (or goes): one already made wins; else this Mac's drive if it keeps 8 GB free after."""
+    spots = [paths.HOME / "h3-video-4bit", downloads() / "4bit"]
+    for d in spots:
+        if (d / "dit-4bit.safetensors").exists():
+            return d
+    home = spots[0]
+    probe = home if home.exists() else home.parent
+    return home if h3_engine.free_gb(probe) >= FOUR_GB + 2 + 8 else spots[1]
+
+
+def four_files():
+    d = four_dir()
+    return {"dit": d / "dit-4bit.safetensors", "lora": d / Path(FILES[3][0]).name}
+
+
+def make_four(python, on_event, cancel_event=None):
+    """The 4-bit copy (h3_worker.py convert: the same ConvRot INT8 to MLX 4-bit as MiniMax-H3-Image's, ~20-30 min once)
+    and the LoRA beside it. The downloaded files are kept: the app never deletes model files."""
+    f, ff = files(), four_files()
+    ff["dit"].parent.mkdir(parents=True, exist_ok=True)
+    if not ff["dit"].exists():
+        if h3_engine.free_gb(ff["dit"].parent) < FOUR_GB + 2:
+            raise VideoError(f"Making the video model's 4-bit copy needs about {FOUR_GB + 2:.0f} GB free; only "
+                             f"{h3_engine.free_gb(ff['dit'].parent):.0f} GB is free on {ff['dit'].parent}.")
+        h3_engine._run(python, ["convert", f["dit"], ff["dit"]],
+                       lambda ev: ev.get("type") == "progress" and on_event(
+                           {"type": "convert", "done": ev["done"], "total": ev["total"]}), cancel_event)
+    if not _have(ff["lora"], FILES[3][1]) and ff["lora"].parent != f["lora"].parent:
+        part = ff["lora"].with_name(ff["lora"].name + ".part")
+        shutil.copyfile(f["lora"], part)
+        part.replace(ff["lora"])
+
+
+def four_ready():
+    ff = four_files()
+    return ff["dit"].exists() and _have(ff["lora"], FILES[3][1])
+
+
 def rows(width, height, seconds, ntext=40):
     """How long the packed sequence is (what a step's time grows with)."""
     import h3_video
@@ -131,6 +176,8 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     if (width, height) not in SIZES and (width % 32 or height % 32):
         raise VideoError("The width and height must be multiples of 32.")
     f, hf = files(), h3_engine.files()
+    if four_ready():  # ⚡ the 4-bit copy and the LoRA on this Mac's drive: much less to read every step
+        f = {**f, **four_files()}
     work = Path(tempfile.mkdtemp(prefix="h3v-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").exists() else None))
     (work / "request.json").write_text(json.dumps({
         "prompt": prompt, "width": int(width), "height": int(height), "seconds": float(seconds), "seed": int(seed) % 2**31,

@@ -124,8 +124,9 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
             cancel=lambda: False):
     """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy."""
     import mlx.core as mx
-    from h3_image_mlx import core
+    import h3_worker
     from h3_image_mlx.dit import curve_coordinates, precompute, prepare_text
+    core = h3_worker.patch()  # reads the 4-bit copy too (and the INT8 file as downloaded)
     if width % 32 or height % 32:
         raise ValueError("width and height must be multiples of 32")
     core.backend.set("portable")

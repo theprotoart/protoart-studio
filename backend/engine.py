@@ -2265,6 +2265,11 @@ class Engine:
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 1e6), "steps": int(tot / 1e6)})
                 self.emit({"type": "status", "msg": f"🎬 Downloading the video model (one time): {ev['done'] / 1e9:.1f} of "
                                                     f"{tot / 1e9:.1f} GB"})
+            elif ev.get("type") == "convert":
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 2**20),
+                           "steps": max(1, int(ev["total"] / 2**20))})
+                self.emit({"type": "status", "msg": f"🎬 Making the video model's quicker 4-bit copy (one time, about half "
+                                                    f"an hour): {ev['done'] / 2**30:.1f} of {ev['total'] / 2**30:.1f} GB"})
             elif ev.get("type") == "stage":
                 self.emit({"type": "status", "msg": f"🎬 Video: {stage_names.get(ev['stage'], ev['stage'])}…"})
             elif ev.get("type") == "progress" and ev.get("stage") == "dit":
@@ -2288,6 +2293,8 @@ class Engine:
                     hve.download(on_event, self.cancel_event)
                 finally:
                     net.set_online(False)
+            if not hve.four_ready():
+                hve.make_four(py, on_event, self.cancel_event)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event)
         except h3_engine.Cancelled:
             raise Cancelled()
