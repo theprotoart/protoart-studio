@@ -1415,7 +1415,8 @@
           <div class="fn-body">
             <template v-if="n.type === 'pic'">
               <img v-if="n.path" :src="fileUrl(n.path)" class="fn-thumb" alt="">
-              <button class="ghost small" @click="flowPickPicture(n)">Choose a picture…</button>
+              <button class="ghost small" @click="flowPickPicture(n)" title="Or drag a picture from Finder onto this step">Choose a picture…</button>
+              <div v-if="!n.path" class="hint">or drop a picture here</div>
               <button v-if="tool.source" class="link small" @click="n.path = tool.source.path; flowSave()">use the Tools picture</button>
             </template>
             <template v-else-if="n.type === 'prompts'">

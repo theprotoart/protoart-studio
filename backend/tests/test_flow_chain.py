@@ -260,3 +260,35 @@ def test_run_passes_selection_words_guide_and_batches():
     assert gen["control"]["type"] == "sdxl_openpose" and gen["control_image"] == "/me.png"
     assert gen["loras"] == [{"name": "ink", "weight": 0.7}]
     assert got["two"] == ["a cat", "a dog", "a fox"] and not got["err2"]
+
+
+def test_picture_dropped_on_a_picture_step_fills_it():
+    """Dropping a picture from Finder onto a 🖼 Picture step sets that step's picture (as Choose a picture… does);
+    dropped on the empty canvas it still makes a new Picture step there."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      globalThis.call = async () => { throw new Error("no workflow"); };
+      globalThis.window = { bee: { pathForFile: (f) => "/pics/" + f.name } };
+      const M = globalThis.FlowMixin.methods;
+      const me = { flow: { nodes: [{ id: 1, type: "pic", x: 0, y: 0 }, { id: 2, type: "redraw", x: 300, y: 0 }], links: [], next: 3, msg: "" },
+                   flowSave() {}, flowPoint: () => ({ x: 600, y: 400 }) };
+      me.flowAdd = (type, at) => { const n = { id: me.flow.next++, type, ...at }; me.flow.nodes.push(n); return n; };
+      const ev = (id, name) => ({ dataTransfer: { files: [{ name, type: "image/png" }] },
+                                  target: { closest: () => (id ? { dataset: { flowNode: String(id) } } : null) } });
+      M.flowDrop.call(me, ev(1, "cat.png"));
+      const onStep = me.flow.nodes.map((n) => [n.id, n.type, n.path || null]);
+      M.flowDrop.call(me, ev(null, "dog.png"));
+      await new Promise((r) => setTimeout(r, 10));
+      M.flowDrop.call(me, ev(2, "x.png"));  // on a step that isn't a Picture step: a new Picture step, as before
+      await new Promise((r) => setTimeout(r, 10));
+      return { onStep, after: me.flow.nodes.map((n) => [n.id, n.type, n.path || null]) };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["onStep"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None]]
+    assert got["after"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None], [3, "pic", "/pics/dog.png"],
+                            [4, "pic", "/pics/x.png"]]

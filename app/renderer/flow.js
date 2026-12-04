@@ -569,6 +569,14 @@
         if (/\.json$/i.test(file.name)) { const r = new FileReader(); r.onload = () => this.flowImportText(String(r.result || "")); r.readAsText(file); return; }
         if (/^image\//.test(file.type)) {  // a picture: its ComfyUI workflow if it has one, else a Picture step there
           const path = window.bee.pathForFile(file), at = this.flowPoint(e);
+          const el = e.target && e.target.closest && e.target.closest("[data-flow-node]");
+          const onto = el && this.flow.nodes.find((x) => String(x.id) === el.dataset.flowNode);
+          if (onto && onto.type === "pic") {  // dropped on a 🖼 Picture step: that step's picture, as Choose a picture… does
+            onto.path = path;
+            this.flow.msg = "";
+            this.flowSave();
+            return;
+          }
           call("comfy_chain", { path }).then(() => this.flowImportComfy({ path })).catch(() => {
             const n = this.flowAdd("pic", at, false);
             n.path = path;

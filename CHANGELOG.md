@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🔗 Chain: a picture dropped from Finder onto a 🖼 Picture step becomes that step's picture (`flowDrop` looks for the step under the drop); before, it always added a new Picture step. The step says "or drop a picture here" while it's empty. Test: `test_picture_dropped_on_a_picture_step_fills_it`.
+
 - 🏠 Home: the Image to image card's "after" picture is now the white-blazer outfit change (assets/home/i2i_after.jpg), the same character, pose and street as the "before".
 
 - 🖼 Video from your picture (FL2VA first frame, test only, not in the app yet): `h3_video.positions(..., anchors=)` places keyframes on the clip's own grid at the first (or last) frame's time without moving the clock (diffusers' build_packed_sequence); `fit_keyframe` stretches the picture onto the canvas (LANCZOS); `encode_references(exact=True)` encodes it at the clip's size; the worker takes `first` / `last` in request.json (the same "<Picture i>: " vision presentation, the same t = 0.999 hold). `h3_video_test.py` takes a first-frame picture; `Make H3 picture video.command` (your cat, cropped, with the original model's 4-bit copy and turbo LoRA); `Compare H3 original video.command` (the motion comparison). Tests: keyframe layout against a re-typed diffusers packing, the canvas stretch.
