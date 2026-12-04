@@ -272,8 +272,10 @@ class Worker:
         self.family = _family(base, cls)
         self.cls_path = cls or GENERIC.get(self.family)
         name = label or FAMILY_NAME[self.family]
-        self.f2_cache = {}
-        self.zi_cache = {}
+        if not (self.key and (self.key[0], self.key[1], self.key[3]) == (key[0], key[1], key[3])):
+            # another model (or its edit / plain variant, which reads prompts differently): its read prompts don't apply
+            self.f2_cache = {}
+            self.zi_cache = {}
 
         self.model = None
         gc.collect()
@@ -319,7 +321,13 @@ class Worker:
             from mflux.models.flux2.variants import Flux2Klein, Flux2KleinEdit
             cls = Flux2KleinEdit if variant == "edit" else Flux2Klein
             config = ModelConfig.flux2_klein_4b() if base == "flux2-klein-4b" else ModelConfig.from_name(base)
-            self.model = _make(cls, model_path=path, model_config=config, **lora_kw)
+            self.f2_parted = bool(low_ram and str(base).startswith("flux2-klein-9b") and 0 < total_ram_gb() < 14)
+            if self.f2_parted:
+                # 🪶 Klein 9B on an 8 GB Mac: the picture model without its Qwen3-8B text reader (read on its own: see
+                # generate), so the two (~4.6 + ~5 GB at 4-bit) are never in memory together
+                self.model = self._flux2_without_reader(cls, path, config, lora_kw)
+            else:
+                self.model = _make(cls, model_path=path, model_config=config, **lora_kw)
             self._cache_flux2_prompts(self.model)
         elif self.family == "flux3":
             # FLUX 3 Image Klein (5.6B, Qwen3-VL-4B text encoder): "edit" also reads up to 10 reference pictures.
@@ -434,6 +442,61 @@ class Worker:
                                               tokenizer=self.k2_tok["qwen3vl"], text_encoder=reader,
                                               prompt_cache=self.k2_cache)
         del reader
+        gc.collect()
+        mx.clear_cache()
+
+    @staticmethod
+    def _flux2_reader_def():
+        """FLUX.2 Klein's weight list with only the text reader in it."""
+        from mflux.models.flux2.weights.flux2_weight_definition import Flux2KleinWeightDefinition as D
+        reader = [c for c in D.get_components() if c.name == "text_encoder"]
+        return type("Flux2ReaderOnly", (D,), {"get_components": staticmethod(lambda: reader)})
+
+    def _flux2_without_reader(self, klass, path, config, lora_kw):
+        """FLUX.2 Klein built as mflux builds it (Flux2Initializer.init), minus the Qwen3 text reader: mflux's own
+        small-text-encoder road skips the reader's weights, and no small encoder is put in its place."""
+        import mlx.core as mx
+        from mflux.models.common.compute_precision import ComputePrecision
+        from mflux.models.flux2.flux2_initializer import Flux2Initializer as I
+        from mlx import nn
+        m = klass.__new__(klass)
+        nn.Module.__init__(m)
+        I._init_config(m, config)
+        m.small_text_encoder = True  # mflux's flag for "no Qwen3 reader": its loader and weight list leave it out
+        weights = I._load_weights_without_text_encoder(path)
+        I._init_tokenizers(m, path)
+        I._init_models(m)
+        I._apply_weights(m, weights, None)
+        m.small_decoder = False
+        I._apply_lora(m, lora_kw.get("lora_paths"), lora_kw.get("lora_scales"), lora_kw.get("bake_lora", True), weights)
+        m.compute_precision = ComputePrecision(None)
+        del weights
+        m.small_text_encoder = False
+        m.text_encoder = None
+        self.f2_tok = m.tokenizers
+        gc.collect()
+        mx.clear_cache()
+        return m
+
+    def _flux2_read_prompt(self, klass, config, prompt, guidance):
+        """Klein 9B (8 GB Macs): load only the text reader, read the prompt into the FLUX.2 prompt cache, free it."""
+        import types as _types
+        import mlx.core as mx
+        from mflux.models.common.weights.loading.weight_applier import WeightApplier
+        from mflux.models.common.weights.loading.weight_loader import WeightLoader
+        from mflux.models.flux2.model.flux2_text_encoder.qwen3_text_encoder import Qwen3TextEncoder
+        ReaderOnly = self._flux2_reader_def()
+        weights = WeightLoader.load(weight_definition=ReaderOnly, model_path=self.path)
+        te = Qwen3TextEncoder(**(config.text_encoder_overrides or {}))
+        WeightApplier.apply_and_quantize(weights=weights, quantize_arg=None, weight_definition=ReaderOnly,
+                                         models={"text_encoder": te})
+        del weights
+        reader = _types.SimpleNamespace(tokenizers=self.f2_tok, text_encoder=te)
+        if len(self.f2_cache) > 16:
+            self.f2_cache.clear()
+        self.f2_cache[(prompt, bool(guidance is not None and guidance > 1.0))] = klass._encode_prompt_pair(
+            reader, prompt=prompt, negative_prompt=None, guidance=guidance)
+        del reader, te
         gc.collect()
         mx.clear_cache()
 
@@ -612,6 +675,19 @@ class Worker:
                 missing = False
             except Exception as e:  # mflux changed inside: reload the whole model instead
                 print(f"[mlx] Z-Image text encoder reload failed ({e}); reloading the model", file=sys.stderr, flush=True)
+        if missing and cache_key not in prompt_cache and self.family == "flux2" and getattr(self, "f2_parted", False):
+            # 🪶 Klein 9B on an 8 GB Mac: a new prompt is read with the picture model out of memory, then it's loaded
+            # again (the same prompt again, e.g. more seeds, starts at once)
+            send({"type": "status", "msg": "FLUX.2 Klein 9B: reading the prompt (its text reader on its own, to fit this Mac's memory)…"})
+            klass, config = type(m), m.model_config
+            repo, base, loras, variant, q = self.key
+            self.model = m = None
+            gc.collect()
+            mx.clear_cache()
+            self._flux2_read_prompt(klass, config, a["prompt"], cfg)
+            self.load(repo, base, list(loras), self.low_ram, force=True, revision=self.revision, variant=variant, quantize=q)
+            m = self.model
+            missing = False
         if missing and cache_key not in prompt_cache and self.family == "flux2":
             try:
                 send({"type": "status", "msg": "Loading FLUX.2's text reader for the new prompt…"})

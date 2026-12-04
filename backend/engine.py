@@ -167,13 +167,14 @@ MODELS = {
         "commercial pictures under US$5M revenue)",
         "defaults": {"width": 1024, "height": 1024, "steps": 16, "cfg": 1.0},
     },
-    # FLUX.2 [klein] 9B: the bigger Klein (sharper detail, better text), community 4-bit MLX conversion. Needs 16 GB+.
-    # Its licence is FLUX Non-Commercial (the 4B is Apache-2.0).
+    # FLUX.2 [klein] 9B: the bigger Klein (sharper detail, better text), community 4-bit MLX conversion. 16 GB+ keep it
+    # all loaded; on 8 GB Macs its Qwen3-8B text reader is loaded on its own to read a new prompt (mlx_worker's 🪶
+    # split, like Krea 2's), so ~5 GB is in memory while it draws. Its licence is FLUX Non-Commercial (the 4B: Apache-2.0).
     "flux2_klein9b_mlx_q4": {
-        "label": "FLUX.2 Klein 9B · 4-bit · ⚡ fast engine (16 GB+, non-commercial)", "family": "flux2",
+        "label": "FLUX.2 Klein 9B · 4-bit · ⚡ fast engine (sharper; non-commercial)", "family": "flux2",
         "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/flux2-klein-9b-mflux-q4",
         "mlx_revision": "fcbc7528d6b4193cca919390a2a8b5b59e601f65", "mlx_base": "flux2-klein-9b",
-        "download_gb": 9.5, "engine_gb": 1.5, "min_ram_gb": 16, "license": "FLUX Non-Commercial",
+        "download_gb": 9.5, "engine_gb": 1.5, "min_ram_gb": 16, "low_memory_min_ram_gb": 8, "license": "FLUX Non-Commercial",
         "defaults": {"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0},
     },
     # Z-Image Turbo ("ZIT", Tongyi-MAI / Alibaba, 6B, Apache-2.0): photoreal pictures and text in 9 steps. On 8 GB Macs
