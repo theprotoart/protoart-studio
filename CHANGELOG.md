@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ⏱ A one-time conversion before a picture (your own MOSS-Image file into MOSS-Image's format) now shows as "Converting <file> (one time) · part 65/462 · … left for this, then the picture" instead of "step 65/462" (progress events carry `phase` / `label`); its pace isn't learned as the model's drawing speed, and the time left starts again when the drawing starts.
+
 - 🔗 Chain: every job a step starts carries `from_chain`, so it belongs to Chain wherever you are (`jobTab` "flow"); its pictures no longer also land in Image to image's preview (they're on the steps and in the Library). 🔄 Redraw shows a 💡 tip (`FlowLogic.redrawTip`): an instruction-style prompt ("turn this … into …") gets "describe the result, or use ✏️ Edit with words"; a style prompt under 70% change gets "try 70–85%". Test: `test_chain_jobs_are_tagged_and_redraw_tips`.
 
 - 🐻 Video tests with a colour photo: `Make H3 picture video.command` now animates the bear (first frame, original model, 5 s at 672×448), and `Make H3-Tiny bear video.command` uses it as <Picture 1> (H3-Tiny, 5 s at 672×448): he gets up from the rock and walks to a pond to drink.

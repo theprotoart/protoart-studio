@@ -4922,9 +4922,11 @@ const protoartApp = createApp({
       const p = this.progress;
       // before the first step: what the engine said last (not the app's own notes, like "Deleted …" in the Library)
       if (!p) return this.engineStatus || "Working…";
-      let text = `Image ${p.image}/${p.images} · step ${p.step}/${p.steps}`;
+      // a one-time job before the picture (converting your model file): its parts, not drawing steps
+      let text = p.phase ? `${p.label || "Getting ready"} · part ${p.step}/${p.steps}` : `Image ${p.image}/${p.images} · step ${p.step}/${p.steps}`;
       const left = this.genLeft(p);
-      if (left) text += ` · ${left.perStep.toFixed(1)} s/step · ${this.formatDuration(left.seconds)} left`;
+      if (left) text += p.phase ? ` · ${this.formatDuration(left.seconds)} left for this, then the picture`
+        : ` · ${left.perStep.toFixed(1)} s/step · ${this.formatDuration(left.seconds)} left`;
       return text;
     },
     jobEtas() {
@@ -11317,7 +11319,7 @@ const protoartApp = createApp({
       const ema = (old, v) => (old == null ? v : old * 0.6 + v * 0.4);
       if (job.cmd === "generate") {
         const t = this.timing;
-        if (t.job === job.id && t.stepTimes.length >= 3) {
+        if (t.job === job.id && t.stepTimes.length >= 3 && !t.phase && !t.hadPhase) {  // (not a one-time conversion's pace)
           const sorted = [...t.stepTimes].sort((a, b) => a - b);
           const mp = ((job.width || 1024) * (job.height || 1024)) / 1e6;
           const p = (this.perf.models[perfKey(job)] ||= {});
@@ -11339,14 +11341,18 @@ const protoartApp = createApp({
       if (!this.firstStepAt) this.firstStepAt = Date.now();
       const t = this.timing;
       const nowMs = Date.now();
-      if (t.job !== m.job) {
-        Object.assign(t, { job: m.job, image: m.image, lastAt: nowMs, stepTimes: [] });
+      if (t.job !== m.job || (t.phase || "") !== (m.phase || "")) {  // a new job, or its one-time part ended: start counting again
+        Object.assign(t, { job: m.job, image: m.image, lastAt: nowMs, stepTimes: [], phase: m.phase || "",
+                           hadPhase: (t.job === m.job && t.hadPhase) || !!m.phase, lastStep: m.step });
       } else if (t.image !== m.image) {
-        Object.assign(t, { image: m.image, lastAt: nowMs }); // new image: skip its setup time
+        Object.assign(t, { image: m.image, lastAt: nowMs, lastStep: m.step }); // new image: skip its setup time
       } else {
-        t.stepTimes.push(nowMs - t.lastAt);
+        // the time of ONE step: some work reports every few steps (a conversion every 16 parts), so divide by how
+        // many it moved on (else "37 min left" for a conversion that took 3)
+        const moved = Math.max(1, (m.step || 0) - (t.lastStep || 0));
+        t.stepTimes.push((nowMs - t.lastAt) / moved);
         if (t.stepTimes.length > 30) t.stepTimes.shift();
-        t.lastAt = nowMs;
+        Object.assign(t, { lastAt: nowMs, lastStep: m.step, every: moved });
       }
       this.progress = m;
     },
@@ -11365,7 +11371,8 @@ const protoartApp = createApp({
       // a step already taking longer than the steps so far (MOSS-Image's first, quick steps; a Mac that started
       // swapping): count the rest at least at this step's pace, so the clock keeps moving instead of sitting
       // frozen near zero (it showed "19 s left" for minutes)
-      const pace = Math.max(perStep, since);
+      const every = Math.max(1, this.timing.every || 1);  // steps between reports (16 while converting a file)
+      const pace = Math.max(perStep, since / every);
       const stepPart = Math.max(stepsLeft ? 1 : 0, stepsLeft * pace - since);
       const tailPart = (pr.images - pr.image + 1) * tail - (stepsLeft ? 0 : since);
       return { perStep: pace, seconds: Math.max(1, stepPart + Math.max(0, tailPart)) };

@@ -2561,8 +2561,9 @@ class Engine:
         self.emit({"type": "status", "msg": f"Converting {Path(file).name} to MOSS-Image's format (one time, a few minutes)…"})
 
         def on_convert(ev):
-            if ev.get("type") == "progress":
-                self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]})
+            if ev.get("type") == "progress":  # parts of the file, not drawing steps (the app says so)
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"],
+                           "phase": "convert", "label": f"Converting {Path(file).name} (one time)"})
             elif ev.get("type") == "status":
                 self.emit(ev)
 
