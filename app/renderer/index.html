@@ -1512,7 +1512,7 @@
     <section v-if="vid.st && (!vid.st.accepted || !vid.st.reader_ready || !vid.st.ready)" class="card vid-setup">
       <h3>🎬 Set up video (one time)</h3>
       <p class="hint">MiniMax-H3 makes short clips <b>with sound</b> (voices, music, sound effects) from a description. It is
-        big and slow on a small Mac: a 5-second clip takes one to two hours on an 8 GB Mac, minutes on a big one.</p>
+        big and slow on a small Mac: a 5-second clip takes about an hour on an 8 GB Mac (less with ⚡ Fast draft or a small size enlarged 2×), minutes on a big one.</p>
       <ol class="vid-steps">
         <li :class="{done: vid.st.reader_ready}">{{ vid.st.reader_ready ? '✓' : '1.' }} <b>MiniMax-H3-Image</b> is set up: video reads
           your description with its prompt reader.<template v-if="!vid.st.reader_ready"> In Create, choose MiniMax-H3-Image and make
@@ -1529,9 +1529,32 @@
       <label class="vid-label" for="vid-prompt">Describe the clip</label>
       <textarea id="vid-prompt" v-model="vid.prompt" rows="4" @change="vidSave()"
         placeholder="What happens and how the camera moves, the light and the style, and what it sounds like: “she says …” in quotes, music, sounds."></textarea>
+      <div class="vid-row"><span class="vid-label">Quality</span>
+        <div class="seg mod-seg">
+          <button :class="{on: vid.quality !== 'fast'}" @click="vidQuality('best')"
+            title="The original MiniMax-H3 model: livelier, more natural motion (8 steps)">🎯 Best motion</button>
+          <button :class="{on: vid.quality === 'fast'}" @click="vidQuality('fast')"
+            :title="'H3-Tiny: a smaller version for a quick look at an idea; stiffer motion (6 steps)' + (vid.st && vid.st.fast && !vid.st.fast.ready ? ' · about ' + vid.st.fast.download_gb + ' GB the first time' : '')">⚡ Fast draft</button>
+        </div></div>
+      <div class="vid-row"><span class="vid-label">Picture <span class="hint">(optional)</span></span>
+        <div class="vid-pics">
+          <div v-for="slot in [['star', '⭐ Star of the video', 'Who or what the clip is about: your cat, a person, a product, in a new scene. Call it “Picture 1” in the description if you like.'], ['first', '🖼 Start from this picture', 'The clip starts from this picture and it comes to life: describe what happens next. Pick a Size with the same shape as the picture: it is stretched to fit.']]" :key="slot[0]"
+               class="vid-pic" :class="{on: vid[slot[0]]}" :title="slot[2]"
+               @dragover.prevent @drop.prevent="vidDrop(slot[0], $event)">
+            <img v-if="vid[slot[0]]" :src="fileUrl(vid[slot[0]])" alt="">
+            <div class="vid-pic-text">
+              <b>{{ slot[1] }}</b>
+              <span class="hint" v-if="vid[slot[0]]">{{ vidName(vid[slot[0]]) }}</span>
+              <span class="hint" v-else>drop a picture here, or</span>
+              <span><button class="ghost small" @click="vidPickPic(slot[0])">{{ vid[slot[0]] ? 'Change…' : 'Choose…' }}</button>
+                <button v-if="vid[slot[0]]" class="link small" @click="vidClearPic(slot[0])">remove</button></span>
+            </div>
+          </div>
+          <input ref="vidPic" type="file" accept="image/*" style="display:none" @change="vidPicPicked">
+        </div></div>
       <div class="vid-row"><span class="vid-label">Size</span>
         <div class="vid-sizes">
-          <div v-for="g in ['Square', 'Wide', 'Tall']" :key="g" class="seg mod-seg">
+          <div v-for="g in ['Square', 'Wide', 'Tall', 'Photo']" :key="g" class="seg mod-seg">
             <button v-for="z in VideoLogic.SIZES.filter((x) => x.group === g)" :key="z.w + 'x' + z.h"
               :class="{on: vid.size === z.w + 'x' + z.h}" :disabled="!vidFits(z.w, z.h, 2)" @click="vidPick(z.w + 'x' + z.h)"
               :title="(z.tip ? z.tip + ' · ' : '') + (vidFits(z.w, z.h, 2) ? '' : 'Too big for this Mac\'s memory')">{{ g === 'Square' ? z.w : z.w + '×' + z.h }}</button>
@@ -1542,10 +1565,13 @@
           <button v-for="l in VideoLogic.LENGTHS" :key="l.s" :class="{on: vid.seconds === l.s}" @click="vidLength(l.s)"
             :disabled="!vidFits(vidWH().w, vidWH().h, l.s)" :title="vidFits(vidWH().w, vidWH().h, l.s) ? l.tip : 'Too long at this size for this Mac\'s memory: pick a smaller size'">{{ l.s }} s</button>
         </div></div>
+      <div class="vid-row"><span class="vid-label">Enlarge</span>
+        <label class="check" title="Every frame is made twice as big after (Real-ESRGAN x2plus, a minute or two). Pick a small size and enlarge it: about half the time of making it big, with a little less fine detail"><input type="checkbox" v-model="vid.enlarge" @change="vidSave()">
+          🔍 Enlarge 2× after<span class="hint" v-if="vid.enlarge"> · the clip comes out at {{ vidWH().w * 2 }}×{{ vidWH().h * 2 }}</span></label></div>
       <div class="vid-row"><span class="vid-label">Seed</span>
         <input class="vid-seed" type="number" v-model="vid.seed" placeholder="random" title="The same seed and description make the same clip"></div>
       <p class="hint">⏱ About {{ VideoLogic.say(vidMinutes()) }} on this Mac · 24 frames a second, sound included ·
-        {{ VideoLogic.STEPS }} steps (turbo){{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
+        {{ vid.quality === 'fast' ? VideoLogic.FAST_STEPS + ' steps (⚡ Fast draft)' : VideoLogic.STEPS + ' steps (turbo)' }}{{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
       <div class="vid-go">
         <button class="primary" @click="makeVideo" :disabled="!vid.prompt.trim() || !vidSetupReady() || vid.busy">🎬 Make video</button>
         <span v-if="vid.msg" class="hint">{{ vid.msg }}</span>
@@ -1560,7 +1586,7 @@
           <audio v-if="r.settings && r.settings.audio" :src="fileUrl(r.settings.audio)" preload="auto"></audio>
           <p class="vid-prompt" :title="r.prompt">{{ r.prompt }}</p>
           <div class="vid-actions">
-            <span class="hint">{{ r.width }}×{{ r.height }} · {{ r.settings?.clip_seconds }} s · seed {{ r.seed }}</span>
+            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ r.settings?.refs?.length ? ' · ⭐' : r.settings?.first ? ' · 🖼' : '' }} · seed {{ r.seed }}</span>
             <button class="ghost" @click="vidUse(r)" title="Put this clip's description, size, length and seed back in the form">↺ Use again</button>
             <button class="ghost" @click="showInFolder(r.settings?.video || r.path)" title="Show the clip (.mp4) and its sound (.wav) in Finder">📂</button>
           </div>

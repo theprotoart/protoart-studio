@@ -2259,14 +2259,20 @@ class Engine:
         width, height = int(args.get("width") or 480), int(args.get("height") or 480)
         seconds = float(args.get("seconds") or 5)
         seed = int(args["seed"]) if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)
+        fast = args.get("quality") == "fast"  # ⚡ Fast draft (H3-Tiny) or 🎯 Best motion (the original model)
+        enlarge = bool(args.get("enlarge"))  # 🔍 every frame 2× after (Real-ESRGAN x2plus)
+        refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Star of the video
+        first = args.get("first") or None  # 🖼 Start from this picture
+        if refs and first:
+            raise UserError("🎬 Video: use either ⭐ Star of the video or 🖼 Start from this picture, not both.")
         if not hve.licence_accepted():
             raise UserError(f"🎬 Video: accept the {hve.LICENCE_NAME} first (the card at the top of the Video tab).")
         if not h3_engine.ready():
             raise UserError("🎬 Video reads prompts with MiniMax-H3-Image's prompt reader: set up MiniMax-H3-Image first "
                             "(Create → choose MiniMax-H3-Image and make one picture), then come back.")
         py = self._h3_python()
-        stage_names = {"text": "reading the prompt", "dit": "drawing the frames and the sound",
-                       "vae": "turning it into video and sound"}
+        stage_names = {"text": "reading the prompt", "refs": "looking at your picture", "dit": "drawing the frames and the sound",
+                       "vae": "turning it into video and sound", "enlarge": "enlarging every frame 2×"}
         t0 = time.time()
 
         def on_event(ev):
@@ -2289,12 +2295,29 @@ class Engine:
                                                     + (f", about {round(left)} min to go" if left else "")})
             elif ev.get("type") == "progress" and ev.get("stage") == "vae":
                 self.emit({"type": "status", "msg": f"🎬 Video: turning it into video ({ev['step']} of {ev['steps']})…"})
+            elif ev.get("type") == "progress" and ev.get("stage") == "enlarge":
+                self.emit({"type": "status", "msg": f"🎬 Video: enlarging frame {ev['step']} of {ev['steps']}…"})
 
         self.unload()
         self.enhancer = None
         self.drop_helpers()
         try:
-            if not hve.ready():
+            if fast:
+                import h3_tiny
+                if not (h3_tiny.ready() and hve.vae_ready()):
+                    if net.strict:
+                        raise UserError("🎬 ⚡ Fast draft isn't on this Mac yet: turn off Strict offline (Settings → "
+                                        "Privacy) for the one-time download (about 18 GB, plus the decoders).")
+                    net.set_online(True)
+                    try:
+                        hve.download(on_event, self.cancel_event, only_decoders=True)
+                        h3_tiny.download(on_event, self.cancel_event)
+                    finally:
+                        net.set_online(False)
+                if not h3_tiny.four_path().exists():
+                    self.emit({"type": "status", "msg": "🎬 Making ⚡ Fast draft's quicker 4-bit copy (one time)…"})
+                    h3_tiny.make_four(py, on_event, self.cancel_event)
+            elif not hve.ready():
                 if net.strict:
                     raise UserError("🎬 The video model isn't on this Mac yet: turn off Strict offline (Settings → "
                                     "Privacy) for the one-time download (about 29 GB).")
@@ -2303,13 +2326,18 @@ class Engine:
                     hve.download(on_event, self.cancel_event)
                 finally:
                     net.set_online(False)
-            if not hve.four_ready():
+            if not fast and not hve.four_ready():
                 hve.make_four(py, on_event, self.cancel_event)
-            res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event)
+            res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
+                           refs=refs, first=first, fast=fast, enlarge=enlarge)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
             raise UserError(str(e))
+        except Exception as e:  # noqa: BLE001
+            if type(e).__name__ == "TinyError":
+                raise UserError(str(e))
+            raise
         day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
         day.mkdir(parents=True, exist_ok=True)
         stem = f"{datetime.now().strftime('%H%M%S')}_{_slug(prompt)}_{seed}_video"
@@ -2319,8 +2347,11 @@ class Engine:
         shutil.rmtree(res["dir"], ignore_errors=True)
         secs = time.time() - t0
         print(f"[timing] 🎬 Video: {secs:.0f}s for {seconds:g} s at {width}x{height}, stages {res['timings']}", flush=True)
-        settings = {"model": "h3_video", "prompt": prompt, "negative_prompt": "", "width": width, "height": height,
-                    "steps": hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
+        out_w, out_h = (width * 2, height * 2) if enlarge else (width, height)
+        settings = {"model": "h3_tiny_video" if fast else "h3_video", "prompt": prompt, "negative_prompt": "",
+                    "width": out_w, "height": out_h, "made_width": width, "made_height": height,
+                    "quality": "fast" if fast else "best", "enlarge": enlarge, "refs": refs, "first": first,
+                    "steps": 6 if fast else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
                     "video": str(dst["video"]), "audio": str(dst["audio"]), "clip_seconds": seconds, "fps": 24,
                     "frames": res["timings"].get("frames"), "stages": res["timings"],
                     "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}

@@ -3020,6 +3020,12 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .vid-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vid-sizes { display: flex; gap: 10px; flex-wrap: wrap; }
 .vid-seed { width: 140px; }
+.vid-pics { display: flex; gap: 10px; flex-wrap: wrap; }
+.vid-pic { display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 340px; padding: 8px 10px; border: 1px dashed rgba(255,255,255,.22); border-radius: 10px; background: rgba(0,0,0,.14); }
+.vid-pic.on { border-style: solid; border-color: rgba(111,179,217,.6); }
+.vid-pic img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; }
+.vid-pic-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vid-pic-text .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .vid-go { display: flex; align-items: center; gap: 12px; }
 .vid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .vid-item { display: flex; flex-direction: column; gap: 6px; background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 8px; }

@@ -10,6 +10,7 @@ reading the model from an external drive.
 
 Licence: the MiniMax H3 Community License; nothing is downloaded or run before the person has accepted it."""
 import json
+import os
 import shutil
 import tempfile
 import time
@@ -31,7 +32,7 @@ DOWNLOAD_GB = sum(b for _, b in FILES) / 1e9
 LICENCE_NAME = "MiniMax H3 Community License"
 LICENCE_URL = "https://huggingface.co/MiniMaxAI/MiniMax-H3"
 SIZES = [(480, 480), (640, 640), (768, 768), (864, 480), (1024, 576), (1344, 768), (480, 864), (576, 1024),
-         (768, 1344)]
+         (768, 1344), (480, 320), (672, 448), (320, 480), (448, 672)]  # (the last four: a photo's 3:2 and 2:3 shapes)
 LENGTHS = [2, 5, 10, 15]
 STEPS = 8  # the turbo LoRA's
 
@@ -81,13 +82,30 @@ def status():
     need = sum(b for p, b in FILES if not _have(downloads() / p, b))
     return {"accepted": licence_accepted(), "ready": ready(), "download_gb": round(need / 1e9, 1), "four": four_ready(),
             "reader_ready": h3_engine.ready(), "downloads": str(downloads()), "licence": LICENCE_NAME,
-            "url": LICENCE_URL, "sizes": SIZES, "lengths": LENGTHS, "steps": STEPS}
+            "url": LICENCE_URL, "sizes": SIZES, "lengths": LENGTHS, "steps": STEPS, "fast": _fast_status()}
 
 
-def download(on_event, cancel_event=None):
+def _fast_status():
+    """⚡ Fast draft (H3-Tiny): what's on this Mac already."""
+    try:
+        import h3_tiny
+        i = h3_tiny.info()
+        return {"ready": h3_tiny.ready(), "four": h3_tiny.four_path().exists() if h3_tiny.ready() else False,
+                "download_gb": 0 if h3_tiny.ready() else round((i or {}).get("size", 18.06e9) / 1e9, 1),
+                "decoders": vae_ready(), "steps": h3_tiny.STEPS}
+    except Exception as e:  # noqa: BLE001
+        return {"ready": False, "error": str(e)[:200]}
+
+
+def vae_ready():
+    """The two decoders (video and sound): all ⚡ Fast draft needs from this download besides H3-Tiny."""
+    return all(_have(downloads() / p, b) for p, b in FILES[1:3])
+
+
+def download(on_event, cancel_event=None, only_decoders=False):
     if not licence_accepted():
         raise VideoError(f"Accept the {LICENCE_NAME} first.")
-    todo = [(p, b) for p, b in FILES if not _have(downloads() / p, b)]
+    todo = [(p, b) for p, b in (FILES[1:3] if only_decoders else FILES) if not _have(downloads() / p, b)]
     if not todo:
         return
     total = sum(b for _, b in todo)
@@ -165,34 +183,94 @@ def rows(width, height, seconds, ntext=40):
     return ntext + 2 * h3_video.audio_latents(nframes) + lat * (width // 32) * (height // 32)
 
 
-def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS):
+UPSCALER = "realesrgan_x2plus"  # 🔍 Enlarge 2×: the most natural fur of the three tried on the bear test
+
+
+def star_prompt(prompt, refs):
+    """⭐ Star of the video: the picture is <Picture 1> for the model; say so when the description doesn't."""
+    if refs and "picture 1" not in prompt.lower():
+        return "The subject of <Picture 1> is the star of this clip. " + prompt
+    return prompt
+
+
+def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
+         refs=(), first=None, fast=False, enlarge=False):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
-    caller moves from (work["dir"])."""
-    if not ready():
+    caller moves from (work["dir"]).
+    refs: ⭐ Star of the video (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
+    first frame). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). enlarge: every frame 2× with Real-ESRGAN after."""
+    refs = [str(r) for r in (refs or []) if r]
+    if refs and first:
+        raise VideoError("Use either ⭐ Star of the video or 🖼 Start from this picture, not both.")
+    if fast:
+        import h3_tiny
+        if not (h3_tiny.ready() and vae_ready()):
+            raise VideoError("⚡ Fast draft isn't on this Mac yet.")
+    elif not ready():
         raise VideoError("The video model isn't on this Mac yet.")
     if not h3_engine.ready():
         raise VideoError("🎬 Video reads prompts with MiniMax-H3-Image's prompt reader: set up MiniMax-H3-Image first "
                          "(Create → choose MiniMax-H3-Image and make one picture).")
     if (width, height) not in SIZES and (width % 32 or height % 32):
         raise VideoError("The width and height must be multiples of 32.")
+    for p in refs + ([first] if first else []):
+        if not Path(p).is_file():
+            raise VideoError(f"The picture {Path(p).name} isn't there any more: choose it again.")
     f, hf = files(), h3_engine.files()
-    if four_ready():  # ⚡ the 4-bit copy and the LoRA on this Mac's drive: much less to read every step
+    if fast:
+        f = {**f, "dit": h3_tiny.best(), "lora": ""}
+        steps = h3_tiny.STEPS
+    elif four_ready():  # ⚡ the 4-bit copy and the LoRA on this Mac's drive: much less to read every step
         f = {**f, **four_files()}
     work = Path(tempfile.mkdtemp(prefix="h3v-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").exists() else None))
     (work / "request.json").write_text(json.dumps({
-        "prompt": prompt, "width": int(width), "height": int(height), "seconds": float(seconds), "seed": int(seed) % 2**31,
-        "steps": int(steps), "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
-                                       "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
+        "prompt": star_prompt(prompt, refs), "width": int(width), "height": int(height), "seconds": float(seconds),
+        "seed": int(seed) % 2**31, "steps": int(steps), "refs": refs, "first": first or None,
+        "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
+                  "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}
+    stages = ["text"] + (["refs"] if refs or first else []) + ["dit", "vae"]
     try:
-        for s in ("text", "dit", "vae"):
+        for s in stages:
             on_event({"type": "stage", "stage": s})
             done = h3_engine._run(python, ["stage", s, work], on_event, cancel_event, worker=WORKER)
             timings[s] = (done or {}).get("seconds")
             if s == "vae":
                 timings["frames"] = (done or {}).get("frames")
+        if enlarge:
+            on_event({"type": "stage", "stage": "enlarge"})
+            t = time.time()
+            _enlarge(python, work, on_event, cancel_event)
+            timings["enlarge"] = round(time.time() - t, 1)
     except Exception:
         shutil.rmtree(work, ignore_errors=True)
         raise
     return {"dir": str(work), "video": str(work / "video.mp4"), "audio": str(work / "audio.wav"),
             "poster": str(work / "poster.png"), "timings": timings}
+
+
+def _enlarge(python, work, on_event, cancel_event=None):
+    """🔍 Every frame of work/video.mp4 2× (h3_video_upscale.py, in the fast engine's Python, which has PyTorch);
+    the bigger clip and poster replace the small ones."""
+    import re
+    import subprocess
+    p = subprocess.Popen([str(python), str(HERE / "h3_video_upscale.py"), str(work), "2", UPSCALER],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(HERE))
+    tail = []
+    for line in p.stdout:
+        tail = (tail + [line.rstrip()])[-12:]
+        if cancel_event is not None and cancel_event.is_set():
+            p.kill()
+            raise h3_engine.Cancelled()
+        m = re.search(r"frame (\d+)/(\d+)", line)
+        if m:
+            on_event({"type": "progress", "stage": "enlarge", "step": int(m.group(1)), "steps": int(m.group(2))})
+    if p.wait() != 0:
+        raise VideoError("Enlarging the clip failed:\n" + "\n".join(tail[-6:]))
+    big = work / f"video_2x_{UPSCALER}.mp4"
+    os.replace(big, work / "video.mp4")
+    from PIL import Image
+    poster = work / "poster.png"
+    if poster.exists():
+        im = Image.open(poster)
+        im.resize((im.width * 2, im.height * 2), Image.LANCZOS).save(poster)

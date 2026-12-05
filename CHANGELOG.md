@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🎬 Video tab: 🎯 Best motion (original MiniMax-H3, 8 steps + turbo LoRA, 4-bit copy) or ⚡ Fast draft (H3-Tiny few-step, 6 steps, no LoRA; downloaded with only the two decoders, `hve.download(only_decoders=True)`, then `h3_tiny.make_four`). ⭐ Star of the video (`refs`, Ref2VA; "The subject of <Picture 1> is the star of this clip." is put in front when the description doesn't name Picture 1: `hve.star_prompt`) or 🖼 Start from this picture (`first`, FL2VA keyframe), one or the other; Choose… or drop on the slot. 🔍 Enlarge 2× after (`hve._enlarge`: h3_video_upscale.py with Real-ESRGAN x2plus in the fast engine's Python; the poster is enlarged too). Library records keep quality / enlarge / refs / first / made size; ↺ Use again restores them. Time estimate recalibrated to the 4-bit copy on the Mac's drive (8 GB M1: 0.85) plus Fast, Enlarge and picture terms. New Photo sizes 480×320, 672×448, 320×480, 448×672 (3:2 and 2:3, for 🖼 Start from this picture). Tests: `test_video_choices_reach_the_worker`, `test_video_tab_sizes_and_estimates`.
+
 - 🎬 Labs: "Make H3 picture video.command" makes the bear clip small (480x320) and enlarges it 2x with Real-ESRGAN x2plus (the most natural fur of the three upscalers tried on the bear; general x4v3 painted it, 4xNomos8kSC was softest).
 
 - 🎬 Labs: "Compare H3 original video.command" reuses the H3-Tiny puppy test's prompt embedding (same prompt and text reader; the text file is now on the slow external drive) and warns when the 4-bit copy had to go on the external drive.

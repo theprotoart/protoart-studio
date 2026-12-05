@@ -127,8 +127,12 @@ def test_video_tab_sizes_and_estimates():
     assert [l["s"] for l in _vjs("L.LENGTHS")] == hve.LENGTHS
     # an 8 GB Mac: up to 768 x 768 for 5 s; not 1344 x 768
     assert _vjs("[L.fits(768, 768, 5, 8), L.fits(1344, 768, 5, 8), L.fits(1344, 768, 5, 64)]") == [True, False, True]
-    # the first measured clip (2 s at 480 on an 8 GB M1, model on an external drive) took about 90 minutes
-    assert 70 <= _vjs("L.minutes(480, 480, 2, 0, 8)") <= 110
+    # measured on an 8 GB M1 with the 4-bit copy on the Mac's drive: the puppy (2 s at 480) 27 min, H3-Tiny's 21;
+    # the bear (5 s at 480x320, its picture, enlarged 2x) about 52 min after reading the prompt
+    assert 22 <= _vjs("L.minutes(480, 480, 2, 0, 8)") <= 38
+    assert 17 <= _vjs("L.minutes(480, 480, 2, 0, 8, {fast: true})") <= 30
+    assert 45 <= _vjs("L.minutes(480, 320, 5, 0, 8, {enlarge: true, picture: true})") <= 62
+    assert _vjs("L.FAST_STEPS") == 6
 
 
 def test_video_engine_files_and_licence(tmp_path):
@@ -193,3 +197,60 @@ def test_video_speedup_copy_goes_where_there_is_room(tmp_path):
         assert hve.four_dir() == paths.HOME / "h3-video-4bit"
     finally:
         paths.HOME, paths.hub_cache, h3_engine.free_gb, h3_engine._run, hve.FILES = old
+
+
+def test_video_choices_reach_the_worker(tmp_path):
+    """🎯 Best / ⚡ Fast, ⭐ Star of the video / 🖼 Start from this picture and 🔍 Enlarge 2x make the right request."""
+    import json
+    import h3_engine
+    import h3_tiny
+    import h3_video_engine as hve
+    import paths
+    old = paths.HOME, paths.hub_cache, h3_engine._run, h3_engine.ready, h3_engine.files, hve._enlarge, hve.FILES, \
+        h3_tiny.ready, h3_tiny.best
+    paths.HOME, paths.hub_cache = tmp_path / "home", (lambda: tmp_path / "hub")
+    (paths.HOME / "tmp").mkdir(parents=True)
+    hve.FILES = [(p, 10) for p, _ in hve.FILES]
+    for p, b in hve.FILES:
+        f = hve.downloads() / p
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"x" * b)
+    pic = tmp_path / "bear.png"
+    pic.write_bytes(b"png")
+    h3_engine.ready = lambda: True
+    h3_engine.files = lambda: {"text": "t", "tokenizer": "k"}
+    h3_tiny.ready, h3_tiny.best = (lambda: True), (lambda: Path("/tiny-4bit.safetensors"))
+    seen, enlarged = [], []
+
+    def fake_run(python, args, on_line, cancel_event=None, worker=None):
+        seen.append((args[1], json.loads((Path(args[2]) / "request.json").read_text())))
+        return {"seconds": 1}
+
+    h3_engine._run = fake_run
+    hve._enlarge = lambda py, work, ev, c=None: enlarged.append(work)
+    try:
+        hve.clip("py", "a bear drinks", 480, 320, 5, 7, refs=[str(pic)], enlarge=True)
+        stages = [s for s, _ in seen]
+        req = seen[0][1]
+        assert stages == ["text", "refs", "dit", "vae"] and len(enlarged) == 1
+        assert req["refs"] == [str(pic)] and req["first"] is None and req["steps"] == hve.STEPS
+        assert req["prompt"].startswith("The subject of <Picture 1>") and req["paths"]["lora"]  # Best: the LoRA
+        seen.clear()
+        res = hve.clip("py", "the bear gets up", 480, 320, 5, 7, first=str(pic), fast=True)
+        req = seen[0][1]
+        assert [s for s, _ in seen] == ["text", "refs", "dit", "vae"] and "enlarge" not in res["timings"]
+        assert req["first"] == str(pic) and req["refs"] == [] and req["prompt"] == "the bear gets up"
+        assert req["paths"]["dit"] == "/tiny-4bit.safetensors" and req["paths"]["lora"] == "" and req["steps"] == h3_tiny.STEPS
+        seen.clear()
+        hve.clip("py", "a puppy runs", 480, 480, 2, 7)
+        assert [s for s, _ in seen] == ["text", "dit", "vae"]  # no picture: no picture stage
+        assert hve.star_prompt("<Picture 1> runs", ["x"]) == "<Picture 1> runs"
+        for bad in ({"refs": [str(pic)], "first": str(pic)}, {"first": str(tmp_path / "gone.png")}):
+            try:
+                hve.clip("py", "x", 480, 480, 2, 7, **bad)
+                raise AssertionError(bad)
+            except hve.VideoError:
+                pass
+    finally:
+        paths.HOME, paths.hub_cache, h3_engine._run, h3_engine.ready, h3_engine.files, hve._enlarge, hve.FILES, \
+            h3_tiny.ready, h3_tiny.best = old

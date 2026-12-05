@@ -1,5 +1,7 @@
-// 🎬 Video: MiniMax-H3 clips with sound (backend/h3_video_engine.py). Text to video for now; your own picture as the
-// first frame comes next. The pure parts (VideoLogic) have no Vue in them so the tests can run them in Node.
+// 🎬 Video: MiniMax-H3 clips with sound (backend/h3_video_engine.py): 🎯 Best motion (the original model) or ⚡ Fast
+// draft (H3-Tiny), ⭐ Star of the video (your picture's subject in a new clip) or 🖼 Start from this picture (your
+// picture moves), and 🔍 Enlarge 2× after (make it small, enlarge it: about half the time of a big clip).
+// The pure parts (VideoLogic) have no Vue in them so the tests can run them in Node.
 (function () {
   const SIZES = [
     { w: 480, h: 480, group: "Square", tip: "The quickest" },
@@ -11,6 +13,10 @@
     { w: 480, h: 864, group: "Tall" },
     { w: 576, h: 1024, group: "Tall" },
     { w: 768, h: 1344, group: "Tall", tip: "MiniMax-H3's own 9:16 size" },
+    { w: 480, h: 320, group: "Photo", tip: "A photo's 3:2 shape, small: with 🔍 Enlarge 2× it comes out 960×640" },
+    { w: 672, h: 448, group: "Photo", tip: "A photo's 3:2 shape" },
+    { w: 320, h: 480, group: "Photo", tip: "An upright photo's 2:3 shape, small: with 🔍 Enlarge 2× it comes out 640×960" },
+    { w: 448, h: 672, group: "Photo", tip: "An upright photo's 2:3 shape" },
   ];
   const LENGTHS = [
     { s: 2, tip: "A quick test: shorter than the 5 to 15 seconds the model was made for, so it may look rougher" },
@@ -19,9 +25,10 @@
     { s: 15, tip: "The longest the model was made for" },
   ];
   const STEPS = 8;  // the turbo LoRA's
+  const FAST_STEPS = 6;  // ⚡ H3-Tiny's few-step file
 
   const Logic = {
-    SIZES, LENGTHS, STEPS,
+    SIZES, LENGTHS, STEPS, FAST_STEPS,
     frames(seconds) {  // pixel frames (snapped up to 17n+5, the decoder's grid) and latent frames
       let n = Math.max(1, Math.round(seconds * 24));
       while (n % 17 !== 5) n++;
@@ -39,11 +46,17 @@
     fits(w, h, seconds, ram) { return Logic.rows(w, h, seconds) <= Logic.maxRows(ram || 8); },
     // ⏱ minutes for a whole clip: the steps (times what this Mac has shown it takes) plus reading the prompt and
     // turning it into video (~6 min for 2 s at 480 on an 8 GB M1, growing with the pixels)
-    minutes(w, h, seconds, k, ram) {
+    // opts: {fast, enlarge, picture}: ⚡ H3-Tiny takes 6 steps at about the same pace (measured on the puppy clip:
+    // 2.3 min a step against 2.6); 🔍 enlarging took 85 s for 124 frames of 480x320 (x2plus, 8 GB M1)
+    minutes(w, h, seconds, k, ram, opts = {}) {
       const r = Logic.rows(w, h, seconds);
-      const speed = k || (ram >= 64 ? 0.3 : ram >= 32 ? 0.5 : ram >= 16 ? 1.2 : 2.4);
-      const decode = 6 * ((w * h * Logic.frames(seconds).frames) / (480 * 480 * 56)) * (ram >= 16 ? 0.5 : 1);
-      return Math.max(1, Math.round(Logic.stepMinutes(r) * speed * STEPS + decode + 0.5));
+      // (with the 4-bit copy on the Mac's own drive: 0.85 on an 8 GB M1, from the puppy, bear and H3-Tiny clips)
+      const speed = k || (ram >= 64 ? 0.11 : ram >= 32 ? 0.18 : ram >= 16 ? 0.42 : 0.85);
+      const px = (w * h * Logic.frames(seconds).frames) / (480 * 480 * 56);
+      const decode = 6 * px * (ram >= 16 ? 0.5 : 1);
+      const enlarge = opts.enlarge ? 1.4 * (w * h * Logic.frames(seconds).frames) / (480 * 320 * 124) * (ram >= 16 ? 0.6 : 1) : 0;
+      const steps = opts.fast ? FAST_STEPS * 0.9 : STEPS;
+      return Math.max(1, Math.round(Logic.stepMinutes(r) * speed * steps + decode + enlarge + (opts.picture ? 0.3 : 0) + 0.5));
     },
     say(min) { return min < 90 ? `${min} min` : `${(min / 60).toFixed(min < 600 ? 1 : 0)} h`; },
   };
@@ -58,7 +71,8 @@
       return {
         VideoLogic: Logic,
         vid: { st: null, prompt: s.prompt || "", size: s.size || "480x480", seconds: s.seconds || 5, seed: "",
-               recent: [], busy: false, msg: "", k: s.k || 0 },
+               recent: [], busy: false, msg: "", k: s.k || 0,
+               quality: s.quality || "best", enlarge: !!s.enlarge, star: s.star || "", first: s.first || "", picFor: "" },
       };
     },
     methods: {
@@ -74,7 +88,30 @@
           this.vid.msg = e.message;
         }
       },
-      vidSave() { save(KEY, { prompt: this.vid.prompt, size: this.vid.size, seconds: this.vid.seconds, k: this.vid.k }); },
+      vidSave() {
+        const v = this.vid;
+        save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge,
+                    star: v.star, first: v.first });
+      },
+      vidQuality(q) { this.vid.quality = q; this.vidSave(); },
+      // ⭐ Star of the video / 🖼 Start from this picture: one picture, in one of the two slots
+      vidPickPic(slot) { this.vid.picFor = slot; this.$refs.vidPic && this.$refs.vidPic.click(); },
+      vidPicPicked(e) {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (file && this.vid.picFor) this.vidSetPic(this.vid.picFor, window.bee.pathForFile(file));
+      },
+      vidDrop(slot, e) {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file && /^image\//.test(file.type || "image/")) this.vidSetPic(slot, window.bee.pathForFile(file));
+      },
+      vidSetPic(slot, path) {
+        if (!path) return;
+        this.vid[slot] = path;
+        this.vid[slot === "star" ? "first" : "star"] = "";  // the model takes one or the other
+        this.vidSave();
+      },
+      vidClearPic(slot) { this.vid[slot] = ""; this.vidSave(); },
       async vidAccept(on) {
         this.vid.st = await call("video_status", { accept: !!on });
       },
@@ -89,7 +126,8 @@
       vidLength(s) { this.vid.seconds = s; this.vidSave(); },
       vidMinutes() {
         const { w, h } = this.vidWH();
-        return Logic.minutes(w, h, this.vid.seconds, this.vid.k, this.sys.ram_gb || 8);
+        return Logic.minutes(w, h, this.vid.seconds, this.vid.k, this.sys.ram_gb || 8,
+          { fast: this.vid.quality === "fast", enlarge: this.vid.enlarge, picture: !!(this.vid.star || this.vid.first) });
       },
       vidSetupReady() { const st = this.vid.st; return !!(st && st.accepted && st.reader_ready); },
       async makeVideo() {
@@ -103,8 +141,10 @@
         this.vid.busy = true;
         this.vid.msg = "";
         try {
-          const rec = await this.runJob("make_video", { prompt: this.vid.prompt.trim(), width: w, height: h,
-            seconds: this.vid.seconds, seed: this.vid.seed === "" ? null : +this.vid.seed });
+          const v = this.vid;
+          const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
+            seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, enlarge: v.enlarge,
+            refs: v.star ? [v.star] : [], first: v.first || null });
           if (rec && rec.id != null) {
             this.vidLearn(rec);
             this.status = "🎬 Clip done: it's below and in the Library";
@@ -117,12 +157,26 @@
       vidLearn(rec) {  // remember how long this Mac really took a step, so the next estimate is closer
         const s = rec.settings || {};
         const dit = s.stages && s.stages.dit;
-        if (!(dit > 60) || !s.width) return;
-        const k = dit / 60 / Logic.STEPS / Logic.stepMinutes(Logic.rows(s.width, s.height, s.clip_seconds || 5));
+        const w = s.made_width || s.width, h = s.made_height || s.height;
+        if (!(dit > 60) || !w) return;
+        const steps = s.quality === "fast" ? Logic.FAST_STEPS * 0.9 : Logic.STEPS;
+        const k = dit / 60 / steps / Logic.stepMinutes(Logic.rows(w, h, s.clip_seconds || 5));
         this.vid.k = this.vid.k ? this.vid.k * 0.6 + k * 0.4 : k;
         this.vidSave();
       },
-      vidUse(r) { this.vid.prompt = r.prompt || ""; if (r.width) this.vid.size = `${r.width}x${r.height}`; if (r.settings?.clip_seconds) this.vid.seconds = r.settings.clip_seconds; this.vid.seed = r.seed ?? ""; this.vidSave(); },
+      vidUse(r) {
+        const s = r.settings || {}, v = this.vid;
+        v.prompt = r.prompt || "";
+        if (s.made_width || r.width) v.size = `${s.made_width || r.width}x${s.made_height || r.height}`;
+        if (s.clip_seconds) v.seconds = s.clip_seconds;
+        v.seed = r.seed ?? "";
+        v.quality = s.quality || "best";
+        v.enlarge = !!s.enlarge;
+        v.star = (s.refs && s.refs[0]) || "";
+        v.first = s.first || "";
+        this.vidSave();
+      },
+      vidName(p) { return (p || "").split("/").pop(); },
       // the sound is its own .wav beside the .mp4: it plays along with the picture
       vidAudio(ev) { const a = ev.target.parentElement.querySelector("audio"); return a; },
       vidPlay(ev) { const a = this.vidAudio(ev); if (a) { a.currentTime = ev.target.currentTime; a.play().catch(() => {}); } },
