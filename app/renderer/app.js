@@ -204,6 +204,10 @@ function callWithin(ms, cmd, args = {}) {
     rej(new Error("No answer from the website after " + Math.round(ms / 1000) + " s. Check your internet connection, then press Retry.")), ms))]);
 }
 
+const ENGINE_QUIET_MS = 25000;  // a job sent and not a word from the engine for this long: say so
+const ENGINE_QUIET_MSG = "⏳ The engine hasn't answered yet. It may still be starting, or waiting for a drive that's busy " +
+  "or asleep (a backup running on it slows everything). The job runs when it can; if nothing moves in a few minutes, " +
+  "Settings → Restart engine.";
 const STOP_GRACE_MS = 2500; // after Stop, how long a job may take to stop by itself before it's force-stopped
 
 // Create / Image to image settings as they are on a fresh install (also used by "reset all")
@@ -2000,6 +2004,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.37", items: [
+              "<b>No more silent waits</b>: if a job is sent and the engine says nothing for 25 seconds (it's still starting, or a drive it reads is busy or asleep, e.g. a backup running on it), the status line (and the Chain) says so and what to do, instead of looking frozen. A picture dropped on the Chain that has no ComfyUI workflow inside is simply added as a 🖼 Picture step, without an error in the log.",
               "<b>🎬 Video: Best or Fast, your picture, Enlarge 2×</b>: <b>🎯 Best motion</b> (the original MiniMax-H3: livelier movement) or <b>⚡ Fast draft</b> (H3-Tiny: quicker, stiffer). Add a picture: <b>⭐ Star of the video</b> puts your subject into a new clip, <b>🖼 Start from this picture</b> makes your picture move. <b>🔍 Enlarge 2× after</b>: make it small and enlarge it, about half the time of a big clip. On an 8 GB M1 a 2-second puppy clip now takes about 27 minutes (Best) or 21 (Fast), and a 5-second clip from your picture at 480 × 320, enlarged to 960 × 640, about an hour; the time estimate is updated to match.",
               "<b>🧠 A bigger picture reader for Macs with 16 GB or more</b>: Settings → Options → 🧠 Pictures are read by → <b>Inkling 2 Mini</b> (Thinking Machines, Apache-2.0). It writes richer, more exact prompts from pictures (Describe, Chain's 📝 Describe) and, on Automatic, helps ✨ Enhance and layout planning. The build fits the Mac: ~10 GB under 32 GB, ~16.5 GB from 32 GB, downloaded the first time it's used. It runs in its own set-up, so the standard reader (Qwen3.5 4B, still the default) is never affected. 8 GB Macs keep Qwen3.5 4B.",
               "<b>SDXL Base 1.0 · 8-bit runs on the fast Mac engine again</b>: its saved 8-bit copy keeps its settings in a newer place, so the fast engine read it as an ordinary model, failed, and fell back to the slower engine (more memory, more swap). It now reads the copy as 8-bit. Same for 8-bit copies made in Tools → Quantize.",
@@ -5257,6 +5262,7 @@ const protoartApp = createApp({
     },
     // -------------------------------------------------------------- startup
     onEvent(m) {
+      this._heardAt = Date.now();  // (runJob's "the engine hasn't answered" note)
       if (m.type === "ready") {
         // (requests sent before this are waiting in the engine's input and will be answered: don't end them here;
         // the ones lost with a stopped engine are ended in onEngineExit / forceStop)
@@ -10328,6 +10334,7 @@ const protoartApp = createApp({
       const h3 = cmd === "edit_words" && args && args.edit_model === "h3_image";
       if (h3 && !(await this.h3LongCheck(args))) return null;  // ⏱ a very long MiniMax edit: say so first
       const started = Date.now(), alone = !this.queue.length;  // (learned only when it didn't wait behind other jobs)
+      const quiet = setTimeout(() => this.engineQuiet(started, args), ENGINE_QUIET_MS);
       try {
         const out = await call(cmd, args);
         if (h3 && out && alone) this.h3Learn(args, (Date.now() - started) / 60000);
@@ -10335,7 +10342,17 @@ const protoartApp = createApp({
       } catch (e) {
         if (!e.cancelled) this.error = e.message;
         return null;
+      } finally {
+        clearTimeout(quiet);
       }
+    },
+    // ⏳ a job was sent but the engine has said nothing since (no queue line, no status, no progress): it's still
+    // starting, or stuck reading a busy or sleeping drive (a backup running on it). Say so instead of looking frozen.
+    engineQuiet(started, args) {
+      if ((this._heardAt || 0) >= started) return;
+      const msg = ENGINE_QUIET_MSG;
+      this.status = msg;
+      if (args && args.from_chain && this.flow) this.flow.msg = msg;
     },
     h3Tokens(args = {}) {
       // MiniMax-H3's work for an edit: the picture drawn + yours (both at the work size) + the extra pictures (at 512,

@@ -268,7 +268,8 @@ def test_picture_dropped_on_a_picture_step_fills_it():
     if not shutil.which("node"):
         return
     expr = """(async () => {
-      globalThis.call = async () => { throw new Error("no workflow"); };
+      const asked = [];  // a plain picture: the backend answers {found: false} (no error, no traceback); an old one threw
+      globalThis.call = async (cmd, a) => { asked.push(a); if (/dog/.test(a.path)) return { found: false }; throw new Error("no workflow"); };
       globalThis.window = { bee: { pathForFile: (f) => "/pics/" + f.name } };
       const M = globalThis.FlowMixin.methods;
       const me = { flow: { nodes: [{ id: 1, type: "pic", x: 0, y: 0 }, { id: 2, type: "redraw", x: 300, y: 0 }], links: [], next: 3, msg: "" },
@@ -282,14 +283,14 @@ def test_picture_dropped_on_a_picture_step_fills_it():
       await new Promise((r) => setTimeout(r, 10));
       M.flowDrop.call(me, ev(2, "x.png"));  // on a step that isn't a Picture step: a new Picture step, as before
       await new Promise((r) => setTimeout(r, 10));
-      return { onStep, after: me.flow.nodes.map((n) => [n.id, n.type, n.path || null]) };
+      return { onStep, probe: asked.every((a) => a.probe === true), after: me.flow.nodes.map((n) => [n.id, n.type, n.path || null]) };
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
     p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
-    assert got["onStep"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None]]
+    assert got["onStep"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None]] and got["probe"]
     assert got["after"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None], [3, "pic", "/pics/dog.png"],
                             [4, "pic", "/pics/x.png"]]
 
@@ -409,3 +410,27 @@ def test_edit_takes_extra_pictures():
     assert got["ports"] == ["in", "p2", "p3"] and got["bad"] == []
     assert "picture 2" in got["missing"]
     assert got["after"] == [1, ["p2"]]
+
+
+def test_plain_picture_probe_answers_without_an_error(tmp_path):
+    """🔗 A picture with no ComfyUI workflow inside, dropped on Chain: {"found": False}, not an error with a traceback."""
+    import bee_backend
+    from PIL import Image
+    pic = tmp_path / "cat.png"
+    Image.new("RGB", (8, 8)).save(pic)
+    assert bee_backend.handle_quick("comfy_chain", {"path": str(pic), "probe": True}) == {"found": False}
+    try:
+        bee_backend.handle_quick("comfy_chain", {"path": str(pic)})
+        raise AssertionError("without probe it still says what's wrong")
+    except ValueError:
+        pass
+
+
+def test_a_job_the_engine_never_answers_says_so():
+    """⏳ A Chain step sent while the engine says nothing (still starting, a busy drive): a note, not silence."""
+    src = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert "this._heardAt = Date.now();" in src and "setTimeout(() => this.engineQuiet(started, args), ENGINE_QUIET_MS)" in src
+    import re
+    body = re.search(r"engineQuiet\(started, args\) \{(.*?)\n    \},", src, re.S).group(1)
+    assert "_heardAt || 0) >= started" in body and "from_chain" in body and "this.flow.msg" in body
+    assert "Restart engine" in re.search(r"const ENGINE_QUIET_MSG = (.*?);\n", src, re.S).group(1)

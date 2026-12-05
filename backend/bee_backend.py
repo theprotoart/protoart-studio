@@ -595,6 +595,11 @@ def handle_quick(cmd, a):
         path = a.get("path")
         if path and not (os.path.isabs(path) and os.path.isfile(path)):
             raise ValueError("That file wasn't found.")
+        if a.get("probe"):  # a picture dropped on Chain: a workflow inside it, or just a picture (no error, no traceback)
+            try:
+                return comfy_chain.read(path=path, text=a.get("text"))
+            except (ValueError, OSError):
+                return {"found": False}
         return comfy_chain.read(path=path, text=a.get("text"))
     if cmd == "pdf_prompts":  # 📄 the prompts in a PDF (Create → 📋 List, or a PDF dropped in Tools)
         import pdf_prompts

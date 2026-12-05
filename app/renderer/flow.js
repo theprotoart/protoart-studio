@@ -620,11 +620,9 @@
             this.flowSave();
             return;
           }
-          call("comfy_chain", { path }).then(() => this.flowImportComfy({ path })).catch(() => {
-            const n = this.flowAdd("pic", at, false);
-            n.path = path;
-            this.flowSave();
-          });
+          const asPicture = () => { const n = this.flowAdd("pic", at, false); n.path = path; this.flowSave(); };
+          call("comfy_chain", { path, probe: true })
+            .then((r) => (r && r.found === false ? asPicture() : this.flowImportComfy({ path }))).catch(asPicture);
         }
       },
       flowSig(n, inSig, line) {  // what a step's picture depends on: unchanged → its last picture is re-used
