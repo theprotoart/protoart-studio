@@ -1207,6 +1207,14 @@ def handle_quick(cmd, a):
     if cmd == "ollama_status":  # ✨ Enhance → the models you run in Ollama on this Mac ([] when it isn't running)
         import ollama_writer
         return ollama_writer.models()
+    if cmd == "charsheet_plan":  # 📋 Character sheet: the H3 Character Sheet Designer's prompt and sheet shape
+        import charsheet
+        from engine import total_ram_gb
+        try:
+            return charsheet.plan(str(a.get("sheet") or "five"), str(a.get("style") or "none"),
+                                  "full" if a.get("size") == "full" else "auto", total_ram_gb(), str(a.get("extra") or ""))
+        except charsheet.SheetError as e:
+            raise ValueError(str(e))
     if cmd == "reader_status":  # Settings → Pictures are read by: Qwen3.5 4B or 🧠 Inkling 2 Mini (16 GB+ Macs)
         import vlm
         return vlm.status()
