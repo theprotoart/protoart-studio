@@ -79,12 +79,12 @@
               { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }],
       links: [[0, 3], [1, 3, "p0_0"], [2, 3, "p1_0"], [3, 4], [4, 5]] },
-    { id: "faceposed", cat: "faces", icon: "🕴", label: "A character in a new pose, with a new face", tip: "Picture 1 is the pose, Picture 2 is the character (body, clothes, look), Picture 3 is the face: FLUX.2 Klein puts the character in the pose, the face is swapped in, the faces get detail and it's enlarged. Only faces you have permission to use",
-      steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "the character" }, { type: "pic", at: [0, 2], name: "the face" },
+    { id: "faceposed", cat: "faces", icon: "🕴", label: "A character in a new pose, with their own face", tip: "Picture 1 is the pose, Picture 2 is the character (body, clothes, look, face): FLUX.2 Klein puts the character in the pose, then the character's own face is swapped back in (the Face swap step takes it from Picture 2 by itself: pick another picture under Face from for a different face), the faces get detail and it's enlarged. Only faces you have permission to use",
+      steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "the character" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "into_pose", faceRefs: true, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
               { type: "faceswap", at: [2, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [3, 0] },
               { type: "tool", tool: "enhance", at: [4, 0] }],
-      links: [[0, 3], [1, 3, "p2"], [3, 4], [2, 4, "face"], [4, 5], [5, 6]] },
+      links: [[0, 2], [1, 2, "p2"], [2, 3], [1, 3, "face"], [3, 4], [4, 5]] },
     { id: "headswap", cat: "faces", icon: "🧑", label: "Head swap with an edit model + upscale", tip: "Picture 1 is the scene, Picture 2 is who: FLUX.2 Klein (or H3) puts the whole head in, hair and all, matching the light and skin tone (better than a face swap when the angle or hair differs), then faces are cleaned up and it's enlarged. For Picture 2 use a big, sharp, front-facing photo of the face: a small face loses its detail",
       steps: [{ type: "pic", at: [0, 0], name: "the scene" }, { type: "pic", at: [0, 1], name: "who" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "head_swap", faceRefs: true, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] },
@@ -646,6 +646,14 @@
       },
       flowResetOpts(n) { n.opts = {}; this.flowSave(); },
       flowPersonsOf(n) { return Logic.persons(n); },
+      // 🔁 Face swap → Face from: which 🖼 Picture step's face goes in (the character's, by default in the templates)
+      flowPicSteps() { return this.flow.nodes.filter((x) => x.type === "pic"); },
+      flowFaceFrom(n) { const l = this.flow.links.find((x) => x.to === n.id && x.port === "face"); return l ? l.from : ""; },
+      flowSetFaceFrom(n, id) {
+        this.flow.links = this.flow.links.filter((x) => !(x.to === n.id && x.port === "face"));
+        if (id) this.flow.links.push({ from: Number(id) || id, to: n.id, port: "face" });
+        this.flowSave();
+      },
       // photos dropped on a Face swap step (several at once): each becomes a 🖼 Picture step cabled in. pi = a person
       // (Replace several people: their A1, A2…; undefined: the next person without photos), -1 = Replace one person
       // (Face, then its extra photos)

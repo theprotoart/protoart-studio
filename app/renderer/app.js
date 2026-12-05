@@ -2026,6 +2026,10 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.40: Fix hands picks hands, the character's own face", items: [
+              "<b>🖐 Fix hands</b>: 🔍 Find hands boxes each hand (click a box to leave that hand, ✚ draw a box round one it missed), the hand prompt is already in, and the hand finder (Florence-2) downloads by itself the first time.",
+              "<b>🔁 Face swap → Face from</b> (Chain): pick which 🖼 Picture step's face goes in, without a cable. The template <b>A character in a new pose, with their own face</b> takes the face from the character picture by itself (no third picture needed).",
+            ] },
             { h: "1.6.39: replace one or several people, Fix hands in Image to image, Library to Chain, Z-Image Tile fixes", items: [
               "<b>🙂 Replace one person · 👥 Replace several people</b>: the first choice in Face swap, in Image to image and on Chain's Face swap step. In a group photo the faces are <b>A, B, C…</b> from the left (🔍 Which face is which? shows the letters on the picture); Chain's Face swap takes <b>A1, A2</b> (photos of person A), <b>B1</b>… and each 🖼 Picture step says where it goes (→ A1). Drop several photos at once: on a person's row they become that person's photos; on the canvas each becomes a Picture step. Templates: <b>Replace one person's face</b> and <b>Replace several people's faces</b>.",
               "<b>🖐 Fix hands in Image to image</b> (🩹 Fix and extend → 🖐 Fix hands; the first time it downloads Florence-2, the hand finder, ~1.5 GB): each hand found, cut out with room around it, drawn again (FLUX.2 Klein is told to fix it) and put back, the rest of the picture kept. Light · Medium · Strong, with the hand prompt already in (say what the hands are doing at its start). <b>🔍 Find hands</b> boxes each hand on the picture: click a box to leave that hand, or <b>✚ Draw a box</b> round one it missed; only the lit boxes are fixed.",

@@ -1514,6 +1514,10 @@
                 <button :class="{on: n.which !== 'each'}" @click="n.which = n.which === 'each' ? 'all' : n.which; flowSave()" title="One new face (from Face, plus its extra photos) onto one person, or onto everyone">🙂 Replace one person</button>
                 <button :class="{on: n.which === 'each'}" @click="n.which = 'each'; flowSave()" title="Group photos: the faces are A, B, C… from the left, and each gets its own person's photos (A1, B1…)">👥 Replace several people</button>
               </div>
+              <label v-if="n.which !== 'each' && flowPicSteps().length" class="fn-sub" title="The picture whose face goes in: any 🖼 Picture step on the canvas (the same as cabling it into Face)">Face from
+                <select :value="flowFaceFrom(n)" @change="flowSetFaceFrom(n, $event.target.value)">
+                  <option value="">(cable a picture into Face)</option>
+                  <option v-for="p in flowPicSteps()" :key="p.id" :value="p.id">{{ p.name || ('Picture ' + p.id) }}</option></select></label>
               <label v-if="n.which !== 'each'" class="fn-sub" title="Which face in the picture coming in gets the new face (counted from the left: A is the 1st)">Which face
                 <select v-model="n.which" @change="flowSave">
                   <option value="all">Every face</option><option value="biggest">The biggest face</option>
