@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 🎬 Labs: "Make H3 picture video.command" makes the bear clip small (480x320) and enlarges it 2x with Real-ESRGAN x2plus (the most natural fur of the three upscalers tried on the bear; general x4v3 painted it, 4xNomos8kSC was softest).
+
 - 🎬 Labs: "Compare H3 original video.command" reuses the H3-Tiny puppy test's prompt embedding (same prompt and text reader; the text file is now on the slow external drive) and warns when the 4-bit copy had to go on the external drive.
 
 - 🎬 Labs: `h3_video_upscale.py` names its output by upscaler (video_2x_<id>.mp4 for all but the default). "Try other upscalers on the bear.command": the small bear clip enlarged with 4xNomos8kSC and Real-ESRGAN x2plus, to compare with general x4v3 (which smoothed the fur). First result: 480x320 then 2x took 52 min against 81 min at 672x448 (video model 44 min vs 72; upscale 27 s).
