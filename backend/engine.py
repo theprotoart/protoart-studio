@@ -7773,19 +7773,35 @@ class Engine:
     FLUXUP_MODEL = "flux_dev_mlx_q8"
     FLUXUP_REPO = "jasperai/Flux.1-dev-Controlnet-Upscaler"  # FLUX.1 [dev] Non-Commercial licence
 
+    @staticmethod
+    def _download_once(what, fetch):
+        """A one-time download from Hugging Face: the app stays offline otherwise, so it's let online for this (unless
+        Strict offline is on, Settings → Privacy) and put back as it was."""
+        import net
+        if net.strict:
+            raise UserError(f"{what} needs a one-time download, and Strict offline mode is on (Settings → Privacy).")
+        was = net.is_online()
+        net.set_online(True)
+        try:
+            return fetch()
+        finally:
+            net.set_online(was)
+
     def _fluxup_files(self):
         from huggingface_hub import snapshot_download
         try:
             return snapshot_download(self.FLUXUP_REPO, local_files_only=True)
         except Exception:  # noqa: BLE001
             self.emit({"type": "status", "msg": "Downloading the FLUX.1 upscaler ControlNet (first time only, ~3.6 GB)…"})
-            return snapshot_download(self.FLUXUP_REPO)
+            return self._download_once("The FLUX.1 upscaler", lambda: snapshot_download(self.FLUXUP_REPO))
 
     def _ztile_file(self):
         from huggingface_hub import hf_hub_download, try_to_load_from_cache
-        if not isinstance(try_to_load_from_cache(self.ZTILE_REPO, self.ZTILE_FILE), str):
-            self.emit({"type": "status", "msg": f"Downloading Z-Image's Tile ControlNet (first time only, ~{self.ZTILE_GB:.1f} GB)…"})
-        return hf_hub_download(self.ZTILE_REPO, self.ZTILE_FILE)
+        hit = try_to_load_from_cache(self.ZTILE_REPO, self.ZTILE_FILE)
+        if isinstance(hit, str):
+            return hit
+        self.emit({"type": "status", "msg": f"Downloading Z-Image's Tile ControlNet (first time only, ~{self.ZTILE_GB:.1f} GB)…"})
+        return self._download_once("Z-Image Tile", lambda: hf_hub_download(self.ZTILE_REPO, self.ZTILE_FILE))
 
     STEPPE_REPO = "TensorForger/Steppe-Flux.2"
     STEPPE_FILE = "steppe_flux_2_200M_1step.safetensors"
@@ -7862,9 +7878,10 @@ class Engine:
         if w * h * 4 > limit:
             side = int((limit / 4) ** 0.5)
             raise UserError(f"That picture is too big to double on this Mac: up to about {side} × {side} px goes in.")
-        if not isinstance(try_to_load_from_cache(self.STEPPE_REPO, self.STEPPE_FILE), str):
+        weights = try_to_load_from_cache(self.STEPPE_REPO, self.STEPPE_FILE)
+        if not isinstance(weights, str):
             self.emit({"type": "status", "msg": f"Downloading Steppe (first time only, ~{self.STEPPE_GB:.1f} GB)…"})
-        weights = hf_hub_download(self.STEPPE_REPO, self.STEPPE_FILE)
+            weights = self._download_once("Steppe", lambda: hf_hub_download(self.STEPPE_REPO, self.STEPPE_FILE))
         if self.pipe is not None or self.enhancer is not None:
             self.unload(keep_mlx=True)  # one big thing in memory at a time
         if self.sdxl_mlx is not None:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.39 (not released yet)
+
+- 🧱 Z-Image Tile, FLUX.1 upscaler and 🌾 Steppe downloads: `Engine._download_once` lets the app online for the one-time file (it stayed offline, so Z-Image Tile always fell back to the Z-Image redraw).
+
 ## 1.6.38
 
 - 🧱 `detail_upscale` engines: `ztile` (default in Add detail, Tools → Tiled upscale and Chain; mlx_worker `control_generate` kind `zimage_tile`: mflux 0.24's `ZImageTurboControlnet` on a folder of links to the Z-Image model + `controlnet/` with `Z-Image-Turbo-Fun-Controlnet-Tile-2.1-lite-2601-8steps.safetensors` (alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1, Apache-2.0) and VideoX-Fun's lite layout (control layers 0/10/20); the picture passed through as the control, 8 steps, 4-bit; the prompt is encoded once per job so the text encoder can go on small Macs). Falls back to the Z-Image redraw when it fails (`fell_back_from` in the settings). `fluxup`: `Flux1Controlnet` with mflux's `dev-controlnet-upscaler` (jasperai/Flux.1-dev-Controlnet-Upscaler) on FLUX.1 Dev, 32 GB Macs only, licence recorded in the settings and shown in the UI. TTPlanet SDXL Tile Realistic v2 (openrail) installed with `link_install` into ControlNets; `DetailLogic.tileFor` prefers it for SDXL.
