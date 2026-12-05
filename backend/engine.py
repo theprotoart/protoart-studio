@@ -5458,6 +5458,7 @@ class Engine:
         if key in self._cut_cache:
             return self._cut_cache[key]
         f = cut.FINDERS[finder]
+        self._room_for_tool("Cut out")
         if not cut.downloaded(finder):
             if net.strict:
                 raise UserError(f"Cut out needs a one-time download of its model ({f['label']}, ~{f['mb']} MB), and "
@@ -5479,6 +5480,21 @@ class Engine:
             self._cut_cache.pop(next(iter(self._cut_cache)))
         self._cut_cache[key] = m
         return m
+
+    def _room_for_tool(self, label):
+        """On Macs under 12 GB a tool's own model (Cut out's BiRefNet, ~2-3 GB while it works) on top of a loaded
+        picture model (SD 1.5 and SDXL on the fast engine together came to ~8 GB) ran the Mac out of memory and
+        macOS closed the engine ("The engine restarted before this finished"). Put the picture models away first:
+        they load again for the next picture."""
+        ram = total_ram_gb()
+        loaded = self.pipe is not None or self.i2i_pipe is not None or self.inp_pipe is not None or \
+            any(w is not None and getattr(getattr(w, "proc", None), "poll", lambda: 0)() is None for w in (self.mlx, self.sdxl_mlx, self.moss))
+        if 0 < ram < 12 and loaded:
+            self.emit({"type": "status", "msg": f"{label}: the picture model is put away first (this Mac has {ram:.0f} GB "
+                                                "of memory); it loads again for your next picture."})
+            self.unload()
+            self.enhancer = None
+            self.drop_helpers()
 
     # ------------------------------------------------------------ ✂️ AlphaAnything (16 GB Macs)
     ALPHA_MODEL = "flux2_klein9b_mlx_q4"

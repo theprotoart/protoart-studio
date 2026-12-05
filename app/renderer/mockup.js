@@ -6,7 +6,7 @@
   const Mixin = {
     data() {
       return {
-        mock: { design: "", fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", print: 0.85, pins: false,
+        mock: { design: "", fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", print: 0.85, blend: "multiply", opacity: 1, pins: false,
                 corners: null, prev: null, busy: false, err: "", over: false },
       };
     },
@@ -17,8 +17,9 @@
     methods: {
       mockPlace() {
         const m = this.mock;
-        return m.pins && m.corners ? { corners: m.corners, turn: m.turn, print: m.print }
-          : { fit: m.fit, scale: m.scale, dx: m.dx, dy: m.dy, angle: m.angle, turn: m.turn, print: m.print };
+        const look = { print: m.print, blend: m.blend, opacity: m.opacity };
+        return m.pins && m.corners ? { corners: m.corners, turn: m.turn, ...look }
+          : { fit: m.fit, scale: m.scale, dx: m.dx, dy: m.dy, angle: m.angle, turn: m.turn, ...look };
       },
       mockPreview() {  // (a quick redraw at up to 900 pixels, at most one at a time: the latest settings win)
         const m = this.mock;

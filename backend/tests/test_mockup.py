@@ -99,3 +99,20 @@ def test_preview_command(tmp_path):
         assert False
     except ValueError as e:
         assert "design" in str(e)
+
+
+def test_blend_modes_and_opacity():
+    deck, art = _deck(), _design()
+    ml, _ = mockup.compose(deck, art, {"fit": "fill", "blend": "multiply", "print": 1.0})
+    sl, _ = mockup.compose(deck, art, {"fit": "fill", "blend": "softlight"})
+    nm, _ = mockup.compose(deck, art, {"fit": "fill", "blend": "normal"})
+    half, _ = mockup.compose(deck, art, {"fit": "fill", "blend": "normal", "opacity": 0.5})
+    wood = deck[40, 200, :3].astype(int)
+    assert tuple(nm[40, 200, :3]) == (200, 30, 30)  # Normal: the design as it is, even on the dark band
+    assert tuple(nm[95, 200, :3]) == (200, 30, 30)
+    assert np.abs(half[40, 200, :3].astype(int) - (np.array([200, 30, 30]) + wood) / 2).max() <= 1  # 50%: halfway
+    s = sl[40, 200, :3].astype(int)
+    assert s[0] > s[1] and abs(s[1] - wood[1]) < abs(30 - wood[1])  # soft light: a red tint, the wood still there
+    assert sl[95, 200, 0] < sl[40, 200, 0]  # the darker band stays darker
+    assert ml[95, 200, 0] < ml[40, 200, 0]
+    assert set(mockup.BLENDS) == {"multiply", "softlight", "overlay", "normal"}

@@ -3178,3 +3178,4 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
   box-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
 .mock-empty { padding: 40px 0; text-align: center; }
 .mock-head { font-weight: 600; margin: 10px 0 4px; }
+.i2i-group.wide { grid-column: 1 / -1; min-height: 48px; }

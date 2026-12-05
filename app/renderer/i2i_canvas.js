@@ -10,6 +10,7 @@
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, light or face", modes: ["change", "relight", "faceswap"] },
     { id: "fix", icon: "🩹", title: "Fix and extend", text: "Paint over, remove, grow", modes: ["inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, mockups", modes: ["combine", "mockup"] },
+    { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },
   ];
 
   const DropLogic = {
@@ -92,7 +93,7 @@
     },
     methods: {
       i2iGroup() {
-        if (this.i2iView === "canvas") return "fix";
+        if (this.i2iView === "canvas") return "canvas";
         const g = I2I_GROUPS.find((x) => x.modes.includes(this.form.i2i_mode));
         return g ? g.id : "edit";
       },
@@ -101,6 +102,7 @@
         return !!g && g.modes.includes(mode);
       },
       pickI2iGroup(g) {
+        if (g.id === "canvas") return this.openCanvas();  // 🧱 its own view, not a mode
         if (g.id === this.i2iGroup() && this.i2iView !== "canvas") return;
         this.i2iView = "i2i";
         this.setI2iMode(g.modes[0]);

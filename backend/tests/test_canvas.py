@@ -74,9 +74,10 @@ def test_canvas_view_logic():
     assert _js("[C.side('sd15'), C.side('sdxl'), C.snap(13), C.snap(-13)]") == [512, 1024, 16, -16]
 
 
-def test_four_big_choices_hold_every_mode_once():
+def test_big_choices_hold_every_mode_once():
     groups = _js("G")
-    assert [g["id"] for g in groups] == ["edit", "restyle", "fix", "combine"]
+    assert [g["id"] for g in groups] == ["edit", "restyle", "fix", "combine", "canvas"]  # (🧱 Canvas: its own view)
+    assert next(g for g in groups if g["id"] == "canvas")["modes"] == []
     modes = [m for g in groups for m in g["modes"]]
     assert len(modes) == len(set(modes))
     html = (ROOT / "app" / "renderer" / "index.html").read_text()

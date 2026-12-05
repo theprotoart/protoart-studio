@@ -4028,7 +4028,7 @@
         </div>
         <input ref="startPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="onStartPicked">
         <div class="i2i-groups" role="tablist" aria-label="What to do with the picture">
-          <button v-for="g in I2I_GROUPS" :key="g.id" class="i2i-group" :class="{on: i2iGroup() === g.id}" @click="pickI2iGroup(g)">
+          <button v-for="g in I2I_GROUPS" :key="g.id" class="i2i-group" :class="{on: i2iGroup() === g.id, wide: g.wide}" @click="pickI2iGroup(g)">
             <span class="ig-icon">{{ g.icon }}</span><b>{{ g.title }}</b><small>{{ g.text }}</small></button>
         </div>
         <div class="seg i2i-modes">
@@ -4044,7 +4044,6 @@
           <button v-show="inI2iGroup('camera')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" title="See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)">📷 Camera angle</button>
           <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
           <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap'}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
-          <button v-show="i2iGroup() === 'fix'" :class="{on: i2iView === 'canvas'}" @click="openCanvas" title="A board you grow one frame at a time: drag the frame half off the picture and Fill, again and again, in any direction">🧱 Canvas</button>
         </div>
         <div v-if="(form.i2i_mode === 'inpaint' || (form.i2i_mode === 'outpaint' && form.outpaint_engine === 'model')) && inpaintModels.some((m) => m.family === family)" class="hint inpaint-model-note">
           <label class="check" title="Inpainting models are made for filling in painted areas: edges blend in better. Off: your model at the top does it.">
@@ -4489,7 +4488,11 @@
             <div class="row mock-row"><button class="ghost small" @click="mockTurn" title="Turn the design a quarter inside the 4 corners">↻ Turn</button>
               <span class="hint">Drag each orange pin onto a corner of the printed area.</span></div>
           </template>
-          <label class="mock-slider" title="How much of the product's light and shade (wood grain, folds, shine) shows through the design">Print <input type="range" min="0" max="1" step="0.01" :value="mock.print" @input="mockSet('print', +$event.target.value)"> {{ Math.round(mock.print * 100) }}%</label>
+          <div class="row mock-row">Blend
+            <div class="seg"><button v-for="o in [['multiply', 'Multiply', 'Ink on the product: its light, shade and texture show through the design (Texture sets how much)'], ['softlight', 'Soft light', 'The design tints the product: a dyed or worn print, the texture stays'], ['overlay', 'Overlay', 'Like Soft light, stronger: more contrast'], ['normal', 'Normal', 'The design as it is, like a sticker']]" :key="o[0]" :class="{on: mock.blend === o[0]}" @click="mockSet('blend', o[0])" :title="o[2]">{{ o[1] }}</button></div>
+          </div>
+          <label class="mock-slider" title="How strong the design is: lower lets the product show through more">Opacity <input type="range" min="0" max="1" step="0.01" :value="mock.opacity" @input="mockSet('opacity', +$event.target.value)"> {{ Math.round(mock.opacity * 100) }}%</label>
+          <label v-if="mock.blend === 'multiply'" class="mock-slider" title="How much of the product's light and shade (wood grain, folds, shine) shows through the design">Texture <input type="range" min="0" max="1" step="0.01" :value="mock.print" @input="mockSet('print', +$event.target.value)"> {{ Math.round(mock.print * 100) }}%</label>
           <div class="row mock-row"><button class="link" @click="mockReset">↺ Reset the placement</button></div>
         </template>
         <template v-else-if="form.i2i_mode === 'combine'">
@@ -5102,6 +5105,7 @@
             <button class="chip" @click="outpaintPreset('none')">reset</button>
           </div>
           <div v-if="expandAdvice" class="expand-advice" :class="expandAdvice.level">{{ expandAdvice.level === 'warn' ? '⚠ ' : '✓ ' }}{{ expandAdvice.text }}</div>
+          <div class="hint">To keep growing it in any direction, one frame at a time: <button class="link" @click="openCanvas">🧱 Canvas</button>.</div>
           <div class="hint" v-if="outpaintSize">New size: {{ outpaintSize }}.<template v-if="form.outpaint_engine === 'model'"> Describe the whole scene in the prompt (what should appear around it).</template></div>
         </template>
         <label v-if="!['edit', 'mockup'].includes(form.i2i_mode) && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>

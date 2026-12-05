@@ -140,7 +140,8 @@ def auto_turn(design_shape, box):
 
 
 def compose(product, design, o):
-    """product, design: RGBA arrays. o: {fit, scale, dx, dy, angle, turn ("auto" | 0..3), print 0..1, corners?}.
+    """product, design: RGBA arrays. o: {fit, scale, dx, dy, angle, turn ("auto" | 0..3), blend (BLENDS), print
+    0..1 (Multiply's texture), opacity 0..1, corners?}.
     -> (RGBA array, info {box, found, corners, turn})."""
     import cv2
     mask, found = product_mask(product)
@@ -164,12 +165,32 @@ def compose(product, design, o):
     inside = lum[(area > 0.5)]
     ref = float(np.percentile(inside, 92)) if inside.size else 255.0
     shade = np.clip(lum / max(ref, 1.0), 0, 1.15)[..., None]
-    k = float(np.clip(o.get("print", 0.85), 0, 1))
-    ink = layer[..., :3].astype(np.float32) * (1 - k + k * shade)
-    a = (layer[..., 3:4].astype(np.float32) / 255) * area[..., None]
+    ink = blend(base, layer[..., :3].astype(np.float32), o.get("blend") or "multiply", shade,
+                float(np.clip(o.get("print", 0.85), 0, 1)))
+    opacity = float(np.clip(o.get("opacity", 1.0) if o.get("opacity") is not None else 1.0, 0, 1))
+    a = (layer[..., 3:4].astype(np.float32) / 255) * area[..., None] * opacity
     out = base * (1 - a) + np.clip(ink, 0, 255) * a
     res = np.dstack([out.round().astype(np.uint8), product[..., 3]])
     return res, {"box": list(box), "found": bool(found), "corners": corners or default_corners(box), "turn": turn}
+
+
+BLENDS = ("multiply", "softlight", "overlay", "normal")
+
+
+def blend(base, design, mode, shade, texture):
+    """How the design meets the product (0-255 floats). multiply: the product's light and shade over the design, as much
+    as `texture` says (ink on wood); softlight / overlay: the design tints the product, its texture stays (a dyed or
+    worn look; overlay is stronger); normal: the design as it is (a sticker)."""
+    if mode == "normal":
+        return design
+    if mode in ("softlight", "overlay"):
+        a, b = base / 255.0, design / 255.0
+        if mode == "softlight":  # (the Pegtop soft light: smooth, no hard edge at mid grey)
+            r = (1 - 2 * b) * a * a + 2 * b * a
+        else:
+            r = np.where(a < 0.5, 2 * a * b, 1 - 2 * (1 - a) * (1 - b))
+        return np.clip(r, 0, 1) * 255.0
+    return design * (1 - texture + texture * shade)
 
 
 def scaled(o, k):
