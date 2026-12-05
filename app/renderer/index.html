@@ -4598,7 +4598,7 @@
           </div>
           <label>Prompt <button class="link" @click="hf.prompt = HAND_PROMPT" title="The prompt that works best for hands">reset</button></label>
           <textarea v-model="hf.prompt" rows="3" class="det-prompt"></textarea>
-          <div class="hint">Tip: say what the hands are doing at the start (“holding a red fire extinguisher, …”, “resting on her shoulder, …”).</div>
+          <div class="hint">Tip: start with what the hands are really doing in this picture (“his hand raised in a fist, …”, “her hand resting on his shoulder, …”); don't name things that aren't there, it will draw them.</div>
           <label>Which hands</label>
           <div class="row">
             <button class="ghost small" :disabled="!form.init_image || hf.busy" @click="hfFind" title="Finds the hands in the picture and shows a box round each: click a box to leave that hand as it is">{{ hf.busy ? 'Finding…' : '🔍 Find hands' }}</button>

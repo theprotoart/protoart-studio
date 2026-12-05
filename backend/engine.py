@@ -7684,6 +7684,24 @@ class Engine:
         boxes.sort(key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True)
         return boxes
 
+    @staticmethod
+    def _fix_words(what, box, region, prompt):
+        """✏️ What an edit model (Klein) is told for one hand or face: where it is in the crop (a hand at the picture's
+        edge isn't in the middle of its crop, and "the hand in the middle" then fixed nothing, or the wrong thing),
+        and to keep the photo's look."""
+        left, top, right, bottom = region
+        fx = ((box[0] + box[2]) / 2 - left) / max(1, right - left)
+        fy = ((box[1] + box[3]) / 2 - top) / max(1, bottom - top)
+        v = "upper " if fy < 0.36 else "lower " if fy > 0.64 else ""
+        h = "left" if fx < 0.36 else "right" if fx > 0.64 else ""
+        where = f"in the {v}{h} part of the picture".replace("  ", " ") if (v or h) else "in the middle of the picture"
+        where = where.replace("upper  part", "upper part").replace("lower  part", "lower part")
+        if what == "hand":
+            return (f"Fix the hand {where}: redraw it as a realistic, anatomically correct human hand with five clearly "
+                    f"separated fingers, in the same pose and place ({prompt}). Same skin tone, same light, same photo "
+                    "style, grain and sharpness. Keep everything else in the picture exactly as it is.")
+        return f"Fix the {what} {where}: {prompt}. Keep everything else exactly as it is."
+
     def face_redraw(self, args):
         """🎭 Face detail with a newer model (Chain → Face detail on Z-Image, ERNIE, FLUX…): each face is cut out
         larger with the picture around it, redrawn lightly (strength, ~30%) by a fast-engine model that starts from a
@@ -7762,8 +7780,7 @@ class Engine:
                        "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0), "seed": seed + i,
                        "out": str(tout), "preview": False}
                 if edit:  # ✏️ Klein: "fix the hand", the crop as the picture it edits
-                    req.update(prompt=f"Fix the {what} in the middle of the picture: {prompt}. Keep everything else exactly as it is.",
-                               cfg=1.0, image_paths=[str(tin)])
+                    req.update(prompt=self._fix_words(what, box, region, prompt), cfg=1.0, image_paths=[str(tin)])
                 else:  # (a hand redrawn at half strength keeps the bad hand's outline under the new one: ghost fingers)
                     req.update(init_image=str(tin), image_strength=1.0 - (min(0.8, change + 0.15) if hands else change))
                 self.mlx.request(req, on_event=on_event)
