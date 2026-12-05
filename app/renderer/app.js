@@ -2028,6 +2028,7 @@ const protoartApp = createApp({
           sections: [
             { h: "1.6.39: Library to Chain, right-click in Chain, a face per person, Z-Image Tile fixes", items: [
               "<b>🖱 Right-click in Chain</b>: on a step for Bypass, Make again, Open its picture, Send it to Image to image, ⧉ Duplicate, ✂ Take its cables out and 🗑 Remove (Picture steps: Choose a picture… and 📚 From the Library…; Face swap: 🔍 Which face is which?); on a cable to take it out; on the canvas to add a step there.",
+              "<b>👥 A face for each person, front and centre</b> (Image to image → 🎨 Restyle → 🔁 Face swap): two big choices, 🙂 One face or 👥 A face for each person. Pick the second and the faces in your picture are found and numbered right away; each numbered row shows that face from your picture → drop that person's real photo next to it (and more photos of them for a closer likeness).",
               "<b>👥 The right face on each person in a group photo</b> (Chain → 📚 Templates → 👤 Faces & people → <b>Group photo: the right face on each person</b>): one 🔁 Face swap step per person, each with its own face picture cabled into Face. <b>🔍 Which face is which?</b> on a Face swap step finds the faces in the picture coming in and numbers them from the left: click the one that step should change.",
               "<b>🔗 Send a Library picture to Chain</b>: 🔗 Chain on each Library picture (and in its right-click menu and its details), or drag a picture from the Library onto the Chain tab or onto Chain's canvas. It goes into the first empty 🖼 Picture step, or a new Picture step. Picture steps also have <b>📚 From the Library…</b>.",
               "<b>🧱 Z-Image Tile runs for real now</b>: its one-time download (1.9 GB) was blocked because the app stays offline, so it quietly used the older Z-Image redraw (the soft, smeared look). On 8 GB Macs it also stopped with a GPU timeout when an SD 1.5 model was still loaded: Add detail now frees that model first and reads the Tile model in before drawing. The same download fix covers 🌾 Steppe and the 🔷 FLUX.1 upscaler.",
@@ -13433,11 +13434,29 @@ const protoartApp = createApp({
         const r = await this.runJob("faceswap_faces", { init_image: f.init_image });
         if (r) {
           Object.assign(this.swapView, { found: r.faces, for: f.init_image });
-          f.swap.picks = r.faces.length ? [0] : [];
+          f.swap.picks = r.faces.length ? (f.swap.each ? r.faces.map((_, i) => i) : [0]) : [];  // 👥 each person: every face gets a row
           this.status = r.faces.length ? `${r.faces.length} face${r.faces.length === 1 ? "" : "s"} found: click the ones to change`
             : "No faces found: use ✚ Mark by hand for creatures, cartoons or faces seen from the side";
         }
       } finally { this.swapView.busy = false; }
+    },
+    swapMode(each) {  // 🙂 one face for everyone · 👥 a different face for each person (the faces are found right away)
+      const sw = this.form.swap;
+      sw.each = !!each;
+      if (each) {
+        sw.which = "pick";
+        if (this.form.init_image && this.swapView.for !== this.form.init_image) this.swapFindFaces();
+        else if (this.swapView.found && !sw.picks.length) sw.picks = this.swapView.found.map((_, i) => i);
+      } else if (sw.which === "pick") sw.which = "all";
+    },
+    swapCropStyle(i) {  // a row's little picture of the face it changes (cut from the picture by CSS)
+      const fc = (this.swapView.found || [])[i];
+      if (!fc || !this.form.init_image) return {};
+      const [x0, y0, x1, y1] = fc.box, pad = 0.25;
+      const w = Math.min(1, (x1 - x0) * (1 + 2 * pad)), h = Math.min(1, (y1 - y0) * (1 + 2 * pad));
+      const cx = Math.max(0, Math.min(1 - w, x0 - (x1 - x0) * pad)), cy = Math.max(0, Math.min(1 - h, y0 - (y1 - y0) * pad));
+      return { backgroundImage: `url("${this.fileUrl(this.form.init_image)}")`, backgroundSize: `${100 / w}% ${100 / h}%`,
+               backgroundPosition: `${w >= 1 ? 0 : (cx / (1 - w)) * 100}% ${h >= 1 ? 0 : (cy / (1 - h)) * 100}%` };
     },
     swapTogglePick(i) {
       const p = this.form.swap.picks;

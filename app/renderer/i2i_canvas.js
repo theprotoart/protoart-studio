@@ -7,7 +7,7 @@
 (function () {
   const I2I_GROUPS = [
     { id: "edit", icon: "✨", title: "Edit with words", text: "Say what to change", modes: ["edit", "text", "camera"] },
-    { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, light or face", modes: ["change", "relight", "faceswap"] },
+    { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, new light, or swap faces", modes: ["change", "relight", "faceswap"] },
     { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, paint over, remove, grow", modes: ["detail", "inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, mockups", modes: ["combine", "mockup"] },
     { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },

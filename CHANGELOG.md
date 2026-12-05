@@ -2,6 +2,7 @@
 
 ## 1.6.39 (not released yet)
 
+- 👥 Image to image → Face swap: 🙂 One face · 👥 A face for each person as two big choices (`swapMode`): faces found at once and all given a row, each row with a crop of its face (`swapCropStyle`). Restyle's card says "or swap faces".
 - 🖱 Chain right-click menus (`flowUi.ctx`, `flowCtx`, `flowCtxDo`, `flowDuplicate`): steps, cables (take out), canvas (the add-step menu). Face swap's 🔍 Which face is which? (`flowFindFaces` → `faceswap_faces` on the picture coming in, boxes sorted left to right; click sets `which: left:N`). Template `faceeach` (Group photo: the right face on each person).
 - 🔗 Library → Chain: `sendToChain(r)` (Library tile 🔗 Chain, right-click menu, details), Library tiles draggable onto the Chain tab or canvas (`text/x-protoart-image`), 📚 From the Library… on Picture steps (`flowLibPick`).
 - 🧱 Z-Image Tile on 8 GB: `memory.NO_IMAGE_MODEL` includes `detail_upscale` (the PyTorch SD model is freed; need 4.5 GB), and the worker reads every weight in (`mx.eval` per array) before the first step (a "GPU Timeout Error" otherwise).

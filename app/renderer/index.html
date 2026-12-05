@@ -4804,6 +4804,11 @@
         <template v-else-if="form.i2i_mode === 'faceswap'">
           <div class="hint">Puts the face from another photo onto the person (or people) in this picture, then tidies it with
             Restore faces. No prompt or model needed.</div>
+          <div class="swap-modes">
+            <button class="i2i-group" :class="{on: !form.swap.each}" @click="swapMode(false)"><span class="ig-icon">🙂</span><b>One face</b><small>the same face on everyone, or on the faces you pick</small></button>
+            <button class="i2i-group" :class="{on: form.swap.each}" @click="swapMode(true)"><span class="ig-icon">👥</span><b>A face for each person</b><small>group photos: each person gets their own real face</small></button>
+          </div>
+          <div v-if="form.swap.each" class="hint"><b>1.</b> The faces in your picture are numbered below. <b>2.</b> In each numbered row, drop that person's real photo (a few more photos of them make the likeness closer). <b>3.</b> Click a face on the picture to leave it as it is. <b>4.</b> 🔁 Swap faces.</div>
           <template v-if="!(form.swap.which === 'pick' && form.swap.each)">
           <label>Face to use <span class="hint">a clear, front-facing photo of one person</span></label>
           <div v-if="!form.swap.face" class="start-drop swap-drop" :class="{over: swapOver}" @dragover.prevent="swapOver = true" @dragleave="swapOver = false"
@@ -4822,8 +4827,8 @@
             <input ref="swapMorePick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff" hidden @change="onSwapMore">
           </template>
           </template>
-          <label>Which faces in the picture</label>
-          <div class="seg seg-wrap">
+          <label v-if="!form.swap.each">Which faces in the picture</label>
+          <div v-if="!form.swap.each" class="seg seg-wrap">
             <button :class="{on: form.swap.which === 'all'}" @click="swapWhich('all')" title="Every face in the picture gets the new face">All faces</button>
             <button :class="{on: form.swap.which === 'biggest'}" @click="swapWhich('biggest')" title="Only the biggest (nearest) face">The main face</button>
             <button :class="{on: form.swap.which === 'pick'}" @click="swapWhich('pick')" title="Find the faces, then click the ones to change">👆 Pick faces</button>
@@ -4856,12 +4861,14 @@
               <template v-if="swapView.found && swapView.for === form.init_image"> {{ swapView.found.length ? form.swap.picks.length + ' of ' + swapView.found.length + ' picked · click a face to pick or leave it' : 'No faces found: try ✚ Mark by hand' }}</template>
             </div>
             <template v-if="form.swap.which === 'pick'">
-              <label class="check" title="Group photos: each face you pick gets its own person's photos (and up to 4 more photos of that person for a closer likeness)"><input type="checkbox" v-model="form.swap.each"> 👥 A different face for each person</label>
+              <label v-if="!form.swap.each" class="check" title="Group photos: each face you pick gets its own person's photos (and up to 4 more photos of that person for a closer likeness)"><input type="checkbox" :checked="form.swap.each" @change="swapMode($event.target.checked)"> 👥 A different face for each person</label>
               <div v-if="form.swap.each" class="swap-people">
                 <div v-if="!form.swap.picks.length" class="hint">Click the faces to change on the picture: each gets its own row here.</div>
                 <div v-for="i in form.swap.picks.slice().sort((a, b) => a - b)" :key="'sp' + i" class="swap-person"
                      @dragover.prevent @drop.prevent="onSwapPersonFiles($event, i)">
                   <span class="swap-person-n">{{ i + 1 }}</span>
+                  <span v-if="swapView.found && swapView.found[i]" class="swap-crop" :style="swapCropStyle(i)" title="The face in your picture this row changes"></span>
+                  <span class="swap-arrow">→</span>
                   <div v-if="swapPersonView(i).face" class="swap-more-pic main"><img :src="fileUrl(swapPersonView(i).face)" alt="">
                     <button class="swap-x" @click="swapPersonRemove(i, -1)" title="Take this photo out">✕</button></div>
                   <div v-for="(p, k) in swapPersonView(i).more" :key="p" class="swap-more-pic"><img :src="fileUrl(p)" alt="">
