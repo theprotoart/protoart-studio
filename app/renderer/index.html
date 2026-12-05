@@ -5675,6 +5675,12 @@
         <div class="seg">
           <button v-for="p in trainPresets" :key="p.id" :class="{on: train.preset === p.id}" @click="applyTrainPreset(p)" :title="p.tip">{{ p.label }}</button>
         </div>
+        <div class="row train-recipes">
+          <span class="hint">📋 Your recipes:</span>
+          <span v-for="r in train.recipes" :key="r.id" class="recipe-chip"><button class="ghost small" :class="{on: train.preset === r.id}" @click="trainRecipeUse(r)" :title="r.tip">{{ r.label }}</button><button class="link small" @click="trainRecipeDelete(r)" title="Forget this recipe">✕</button></span>
+          <input class="recipe-name" v-model="train.recipeName" placeholder="name these settings" @keydown.enter="trainRecipeSave" title="Save the settings below (and what you're teaching) as a recipe to use again">
+          <button class="ghost small" :disabled="!train.recipeName.trim()" @click="trainRecipeSave">Save</button>
+        </div>
         <div class="grid2">
           <div><label>Steps</label><input title="Training steps: more learns more but takes longer and can over-learn (Standard ≈ 100 per image)" type="number" min="50" max="10000" step="50" v-model.number="train.steps"></div>
           <div><label>Learning rate</label>
@@ -5781,6 +5787,17 @@
           </svg>
           <div class="hint">loss (should drift down and level off; spikes are normal)</div>
         </div>
+        <div class="row train-ctl">
+          <button class="ghost small" @click="trainControl('save')" title="Save the LoRA as it is now (name-stepN), without stopping: to try it, or to compare in 📸 See it learn">💾 Save now</button>
+          <template v-if="!trainFastErnie">
+            <span class="hint">Learning speed</span>
+            <div class="seg">
+              <button v-for="f in [0.5, 1, 2]" :key="f" :class="{on: train.lrFactor === f}" @click="trainControl('lr', f)"
+                      :title="f === 1 ? 'As set' : f < 1 ? 'Slower: if the loss jumps around, or the samples over-learn' : 'Faster: if the loss hardly moves'">{{ f === 0.5 ? '½×' : f + '×' }}</button>
+            </div>
+          </template>
+          <span v-if="train.cps.length" class="hint">· {{ train.cps.length }} step{{ train.cps.length === 1 ? '' : 's' }} saved</span>
+        </div>
         <div class="row"><button class="ghost pause-btn" :class="{on: paused}" @click="togglePause"
                   :title="paused ? 'Carry on training' : 'Pause training between steps (it keeps its memory; nothing is lost)'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
           <button class="danger" @click="cancelJob(trainJob.id)">Stop training (keeps progress so far)</button></div>
@@ -5809,6 +5826,30 @@
           <button class="primary" @click="useTrainedLora">Use it in Create</button>
           <button class="ghost" @click="showInFolder(train.result.path)">Show in Finder</button>
         </div>
+      </div>
+      <div v-if="train.mode === 'lora' && (train.result || train.cps.length) && seeLearnList().length" class="card see-learn">
+        <h3>📸 See it learn <span class="hint">· the same prompt and seed with each saved step</span></h3>
+        <div class="row">
+          <input class="grow" v-model="train.see.prompt" :placeholder="seeLearnPrompt()" title="The prompt every step draws (your trigger word goes in it)">
+          <input class="see-seed" type="number" v-model.number="train.see.seed" title="The same seed for every step, so only the LoRA changes">
+          <button class="primary" :disabled="train.see.busy || !!trainJob" @click="seeLearnRun"
+                  :title="'One picture with each of the ' + seeLearnList().length + ' saved steps' + (train.kind === 'character' ? ', then 🎯 likeness' : '')">{{ train.see.busy ? 'Making…' : 'Make ' + seeLearnList().length + ' samples' }}</button>
+        </div>
+        <div v-if="train.see.msg" class="hint warn">{{ train.see.msg }}</div>
+        <template v-if="train.see.items.some(x => x.image)">
+          <div class="see-main" v-for="it in [train.see.items[train.see.idx]]" :key="it.path">
+            <img v-if="it.image" :src="fileUrl(it.image)" alt="">
+            <div class="see-cap"><b>{{ it.final ? 'Finished' : 'Step ' + it.step }}</b>
+              <span v-if="it.score != null" :title="'How much this sample looks like the faces in your training pictures (ArcFace, ' + train.see.faces + ' faces read): 70+ is the same person'"> · 🎯 likeness {{ it.score }}%</span>
+              <span class="hint"> · ←/→ or the strip</span></div>
+          </div>
+          <div class="see-strip" tabindex="0" @keydown.left.prevent="seeStep(-1)" @keydown.right.prevent="seeStep(1)">
+            <button v-for="(it, i) in train.see.items" :key="it.path" class="see-thumb" :class="{on: i === train.see.idx}" @click="train.see.idx = i">
+              <img v-if="it.image" :src="fileUrl(it.image)" alt=""><span v-else class="hint">…</span>
+              <span class="see-step">{{ it.final ? 'end' : it.step }}{{ it.score != null ? ' · ' + it.score + '%' : '' }}</span></button>
+          </div>
+          <button v-if="train.kind !== 'character' && !train.see.busy" class="link small" @click="seeLikeness" title="For a LoRA of a person or a character with a face: how much each sample looks like them">🎯 Score the likeness</button>
+        </template>
       </div>
       <div v-if="train.items.length" class="card frame-card">
         <h3>Square framing <span class="hint">· training uses a square of every picture

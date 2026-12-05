@@ -199,6 +199,28 @@ const CHECK = `
       for (const b of pickBad.slice(0, 8)) console.log(`   · ${b.kind}${b.by ? " (" + b.by + ")" : ""}: ${b.what}`);
     } else console.log(`${width}-lib-picker: 60 pictures, ok`);
     await page.evaluate(() => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; vm.libPicker.open = false; });
+    // 📋 H3 sheet designer (Camera angle) and 🎓 Train while training / after (⏯ controls, 📸 See it learn, 📋 recipes)
+    for (const [name, setup] of [
+      ["i2i-h3sheet", (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "camera"; vm.form.cam.turnaround = false; vm.form.cam.layout = "h3sheet";
+                                vm.h3Sheet = { prompt: "x", width: 2208, height: 896, full_width: 3168, full_height: 1280, label: "Standard · 5 views", views: 5 }; }],
+      ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";
+                               vm.queue = [{ id: 77, cmd: "train_lora", state: "running", label: "cat", model: vm.train.model }];
+                               vm.train.cps = [{ path: "/l/cat-step100.safetensors", step: 100 }, { path: "/l/cat-step200.safetensors", step: 200 }];
+                               vm.train.recipes = [{ id: "mine:Faces", label: "Faces", steps: 900, lr: 0.0001, rank: 16, tip: "x" }]; }],
+      ["train-see", (vm) => { vm.queue = []; vm.train.result = { name: "cat", path: "/l/cat.safetensors", steps: 300, seconds: 600, format: "kohya", checkpoints: ["/l/cat-step100.safetensors"] };
+                              vm.train.see.items = [{ path: "/l/cat-step100.safetensors", step: 100, image: "/x/a.png", score: 41 },
+                                                    { path: "/l/cat-step200.safetensors", step: 200, image: "/x/b.png", score: 72 },
+                                                    { path: "/l/cat.safetensors", step: 300, final: true, image: "/x/c.png", score: 78 }]; vm.train.see.idx = 1; }]]) {
+      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; (0, eval)("(" + src + ")")(vm); }, setup.toString());
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(OUT, `${width}-${name}.png`), fullPage: true });
+      const bad = await page.evaluate(CHECK);
+      if (bad.length) {
+        problems += bad.length;
+        console.log(`${width}-${name}: ${bad.length} problem${bad.length > 1 ? "s" : ""}`);
+        for (const b of bad.slice(0, 12)) console.log(`   · ${b.kind}${b.by ? " (" + b.by + ")" : ""}: ${b.what}`);
+      } else console.log(`${width}-${name}: ok`);
+    }
     const errs = await page.evaluate(() => window.__errors);
     if (errs.length) console.log("  page errors:", errs.slice(0, 5));
     await page.close();

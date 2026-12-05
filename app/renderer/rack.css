@@ -3076,3 +3076,19 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-node .fn-tip { color: #e8c66a; font-size: 11.5px; line-height: 1.35; margin-top: 4px; }
 .flow-node .fn-live { position: relative; }
 .flow-node .fn-live .hint { display: block; margin-top: 3px; }
+
+/* 📸 See it learn · ⏯ live controls · 📋 recipes (Train) */
+.train-ctl { gap: 8px; align-items: center; flex-wrap: wrap; }
+.see-learn .row { display: flex; gap: 8px; align-items: center; }
+.see-learn .row input.see-seed { width: 96px; flex: 0 0 96px; }
+.see-learn .row input.grow { flex: 1 1 auto; width: auto; min-width: 160px; }
+.see-main img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 8px; background: rgba(0,0,0,.2); }
+.see-cap { margin: 4px 0 8px; }
+.see-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; outline: none; }
+.see-thumb { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border-radius: 6px; border: 1px solid transparent; background: none; }
+.see-thumb.on { border-color: var(--accent); }
+.see-thumb img { width: 72px; height: 72px; object-fit: cover; border-radius: 4px; }
+.see-step { font-size: 11px; opacity: .8; }
+.train-recipes { gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.recipe-chip { display: inline-flex; align-items: center; }
+.recipe-name { width: 160px; }

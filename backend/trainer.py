@@ -128,6 +128,44 @@ UNET_TARGETS = {
 TE_TARGETS = ["q_proj", "k_proj", "v_proj", "out_proj"]
 
 
+# ⏯ asked for while a LoRA trains (Train tab, "train_control"): 💾 save a checkpoint now, or change the learning speed.
+# The training loops read it between steps; a new run starts with a clean one.
+CONTROL = {"save_now": False, "lr_factor": 1.0, "applied_factor": 1.0}
+
+
+def control(action, value=None):
+    """⏯ "save": a checkpoint at the next step; "lr": the learning speed times value (0.25 to 4, of the run's own)."""
+    if action == "save":
+        CONTROL["save_now"] = True
+    elif action == "lr":
+        f = float(value)
+        if not 0.25 <= f <= 4:
+            raise TrainError("The learning speed can go from ¼× to 4× of the one the run started with.")
+        CONTROL["lr_factor"] = f
+    else:
+        raise TrainError(f"Unknown training control: {action}")
+    return dict(CONTROL)
+
+
+def _control_reset():
+    CONTROL.update(save_now=False, lr_factor=1.0, applied_factor=1.0)
+
+
+def _control_step(done, sched, base_lr, save, name, out_dir, saved, emit):
+    """Between two steps: a 💾 Save now asked for, and a changed learning speed (LambdaLR scales its base_lrs)."""
+    f = CONTROL["lr_factor"]
+    if f != CONTROL["applied_factor"]:
+        sched.base_lrs = [base_lr * f for _ in sched.base_lrs]
+        CONTROL["applied_factor"] = f
+        emit({"type": "status", "msg": f"Learning speed now {f:g}× ({base_lr * f:.2g}) from step {done}"})
+    if CONTROL["save_now"]:
+        CONTROL["save_now"] = False
+        p = save(Path(out_dir) / f"{name}-step{done}.safetensors", done)
+        saved.append(p)
+        emit({"type": "train_checkpoint", "path": str(p), "step": done})
+        emit({"type": "status", "msg": f"Saved checkpoint {Path(p).name}"})
+
+
 class TrainError(Exception):
     pass
 
@@ -390,6 +428,7 @@ def train(engine, args, emit, cancel_event, lora_dir):
 
     if args.get("continue_stopped"):
         args = continue_args(args)
+    _control_reset()
     folder = args.get("folder")
     items = scan_dataset(folder)
     if len(items) < 3:
@@ -679,7 +718,10 @@ def train(engine, args, emit, cancel_event, lora_dir):
             if save_every and done % save_every == 0 and done < steps:
                 p = save(out_dir / f"{name}-step{done}.safetensors", done)
                 saved.append(p)
+                emit({"type": "train_checkpoint", "path": str(p), "step": done})
                 emit({"type": "status", "msg": f"Saved checkpoint {Path(p).name}"})
+            elif done < steps:
+                _control_step(done, sched, lr, save, name, out_dir, saved, emit)
     except _Cancelled:
         if losses:
             p = save(out_dir / f"{name}-stopped-step{len(losses)}.safetensors", len(losses))
@@ -849,6 +891,9 @@ def train_ernie(engine, spec, args, items, cfg, name, fmt, precision, trigger, r
                       "sec_per_step": round(el / done, 2)})
             if save_every and done % save_every == 0 and done < steps:
                 saved.append(save(out_dir / f"{name}-step{done}.safetensors", done))
+                emit({"type": "train_checkpoint", "path": str(saved[-1]), "step": done})
+            elif done < steps:
+                _control_step(done, sched, lr, save, name, out_dir, saved, emit)
     except _Cancelled:
         if losses:
             p = save(out_dir / f"{name}-stopped-step{len(losses)}.safetensors", len(losses))

@@ -150,6 +150,47 @@ def latest_adapter(out_dir):
     return None, None
 
 
+def export_step(zpath, member, final_path, name, meta):
+    """A checkpoint's LoRA beside the finished one, as <name>-step<N>.safetensors (📸 See it learn compares them)."""
+    m = re.match(r"(\d+)", Path(member).name)
+    if not m:
+        return None, None
+    step = int(m.group(1))
+    dst = Path(final_path).parent / f"{name}-step{step}.safetensors"
+    if dst.exists():
+        return dst, step
+    tmp = Path(str(dst) + ".part")
+    with zipfile.ZipFile(zpath) as zf, zf.open(member) as src, open(tmp, "wb") as out:
+        shutil.copyfileobj(src, out)
+    add_metadata(tmp, {**meta, "ss_steps": step, "ss_output_name": f"{name}-step{step}"})
+    tmp.replace(dst)
+    return dst, step
+
+
+def _export_new(out_dir, final_path, name, meta, exported, emit, every):
+    """Copy the newest checkpoint out when "Save every" is set, or when 💾 Save now was pressed (the fast engine's
+    trainer saves on its own schedule: Save now hands over the newest one it has)."""
+    import trainer
+    want_now = trainer.CONTROL.get("save_now")
+    if not (every or want_now):
+        return exported
+    zpath, member = latest_adapter(out_dir)
+    if not member or (zpath, member) in exported:
+        if want_now and not member:
+            emit({"type": "status", "msg": "No checkpoint saved yet: the fast engine saves every few dozen steps"})
+            trainer.CONTROL["save_now"] = False
+        return exported
+    trainer.CONTROL["save_now"] = False
+    try:
+        dst, step = export_step(zpath, member, final_path, name, meta)
+    except (zipfile.BadZipFile, OSError, KeyError):
+        return exported
+    if dst:
+        emit({"type": "train_checkpoint", "path": str(dst), "step": step})
+        emit({"type": "status", "msg": f"Saved checkpoint {dst.name}"})
+    return exported | {(zpath, member)}
+
+
 def prune_checkpoints(out_dir, keep=2):
     """Keep only the newest few checkpoint zips (each holds the LoRA and the optimizer: tens of MB to ~1 GB)."""
     zips = sorted(Path(out_dir).rglob("*_checkpoint.zip"), key=lambda p: (p.stat().st_mtime, p.name))
@@ -292,6 +333,10 @@ def train(*, spec, items, caption_for, args, name, final_path, work_dir, emit, c
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=str(work_dir), env=env)
     total_iters = cfg["training_loop"]["num_epochs"] * n
     started, last_emit, tail, buf = time.time(), 0.0, [], b""
+    exported = set()  # checkpoints already copied out as <name>-step<N>
+    step_meta = {"beestudio_family": spec["family"], "protoart_engine": "mlx", **kind["meta"],
+                 "modelspec.trigger_phrase": trigger, "ss_resolution": res, "ss_network_dim": rank,
+                 "ss_learning_rate": lr, "ss_sd_model_name": spec["label"]}
     cancelled = False
     last_prune = time.time()
     if pause_event is not None:
@@ -323,6 +368,8 @@ def train(*, spec, items, caption_for, args, name, final_path, work_dir, emit, c
                 if not line:
                     continue
                 if time.time() - last_prune > 30:
+                    exported = _export_new(out_dir, final_path, name, step_meta, exported, emit,
+                                           every=bool(args.get("save_every")))
                     prune_checkpoints(out_dir)
                     last_prune = time.time()
                 pr = parse_progress(line)
@@ -342,6 +389,7 @@ def train(*, spec, items, caption_for, args, name, final_path, work_dir, emit, c
         if proc.poll() is None:
             proc.kill()
 
+    exported = _export_new(out_dir, final_path, name, step_meta, exported, emit, every=bool(args.get("save_every")))
     # 3. the LoRA: the last saved checkpoint (also after Stop, if one was saved)
     zpath, member = latest_adapter(out_dir)
     if cancelled and not member:
@@ -370,4 +418,6 @@ def train(*, spec, items, caption_for, args, name, final_path, work_dir, emit, c
         shutil.rmtree(work_dir, ignore_errors=True)
     return {"name": name, "path": str(final_path), "steps": step_done, "seconds": round(time.time() - started),
             "format": "mflux (fast engine)", "stopped_early": cancelled, "total_steps": total_iters,
+            "checkpoints": sorted((str(p) for p in Path(final_path).parent.glob(f"{name}-step*.safetensors")),
+                                  key=lambda p: int(re.search(r"-step(\d+)", p).group(1))),
             **({"checkpoint": str(zpath)} if cancelled else {})}

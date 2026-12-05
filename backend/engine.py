@@ -2995,6 +2995,51 @@ class Engine:
             print("[engine] face check failed:", e, flush=True)
         return record
 
+    def lora_likeness(self, args):
+        """🎯 How much a character LoRA's samples look like the person in its training pictures: ArcFace (the face
+        reader Face swap uses) turns each face into an identity; the samples are compared with the average of the
+        training faces. -> {"faces": training faces read, "scores": [{"path", "score" 0-100 or None, "cosine"}]}."""
+        import detailer
+        import face_id as _fid
+        import likeness
+        from PIL import Image
+        folder, samples = args.get("folder"), [p for p in (args.get("samples") or []) if p]
+        if not folder or not samples:
+            raise UserError("🎯 Likeness needs the training pictures' folder and at least one sample.")
+        if self.face_finder is None:
+            self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+            self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+        net = self.face_finder.net
+
+        def ident(path):
+            try:
+                img = Image.open(path).convert("RGB")
+                img.thumbnail((1024, 1024))
+                return _fid.identity(net, img, emit=self.emit)[0]
+            except ValueError:  # no face in it
+                return None
+            except OSError:
+                return None
+
+        import trainer
+        refs = []
+        for i, it in enumerate(trainer.scan_dataset(folder)[:24]):
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            self.emit({"type": "status", "msg": f"🎯 Reading the faces in your training pictures ({i + 1})…"})
+            e = ident(it["path"])
+            if e is not None:
+                refs.append(e)
+        if len(refs) < 2:
+            raise UserError("🎯 Likeness needs faces: fewer than 2 of the training pictures show a clear face "
+                            "(it's for LoRAs of a person or a character with a face).")
+        scores = []
+        for i, path in enumerate(samples):
+            self.emit({"type": "status", "msg": f"🎯 Comparing sample {i + 1} of {len(samples)}…"})
+            e = ident(path)
+            scores.append({"path": path, **likeness.score(refs, e)})
+        return {"faces": len(refs), "scores": scores}
+
     def people_scan(self, args):
         """Look for faces in every Library picture not checked yet (Hide People). Downloads the face finder once."""
         from PIL import Image

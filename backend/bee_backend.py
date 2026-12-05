@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("make_video", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -252,6 +252,8 @@ def job_label(cmd, a):
         return "Check Library pictures (content filter)"
     if cmd == "people_scan":
         return "Find people in Library pictures (Hide People)"
+    if cmd == "lora_likeness":
+        return "🎯 Likeness of the samples"
     if cmd == "store_move":
         return "Move model files" + (f" to {os.path.basename(str(a.get('dest')))}" if a.get("dest") else " back to this Mac")
     if cmd == "zeng_setup":
@@ -1207,6 +1209,12 @@ def handle_quick(cmd, a):
     if cmd == "ollama_status":  # ✨ Enhance → the models you run in Ollama on this Mac ([] when it isn't running)
         import ollama_writer
         return ollama_writer.models()
+    if cmd == "train_control":  # ⏯ while a LoRA trains: 💾 Save now, or the learning speed
+        import trainer
+        try:
+            return trainer.control(str(a.get("action") or ""), a.get("value"))
+        except (trainer.TrainError, TypeError, ValueError) as e:
+            raise ValueError(str(e))
     if cmd == "charsheet_plan":  # 📋 Character sheet: the H3 Character Sheet Designer's prompt and sheet shape
         import charsheet
         from engine import total_ram_gb
@@ -2807,6 +2815,8 @@ def run_job(kind, a):
         return eng.nsfw_scan(a)
     if kind == "people_scan":
         return eng.people_scan(a)
+    if kind == "lora_likeness":
+        return eng.lora_likeness(a)
     if kind == "model_delete":
         return eng.delete_model(a)
     if kind == "store_move":

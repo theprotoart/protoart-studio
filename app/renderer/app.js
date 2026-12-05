@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -2006,6 +2006,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "Since 1.6.37", items: [
+              "<b>🎓 Train: watch it learn</b>: <b>💾 Save now</b> and <b>Learning speed ½× · 1× · 2×</b> while a LoRA trains; <b>📸 See it learn</b> draws the same prompt with every saved step (←/→ through them); <b>🎯 likeness</b> scores how much a character LoRA's samples look like the training faces; <b>📋 Your recipes</b> keeps your own settings by name. Ideas from ZenTrainer (MIT).",
               "<b>📋 H3 sheet designer</b> (Image to image → 📷 Camera angle → Make): clean model sheets of your character by MiniMax-H3-Image, laid out by the <b>H3 Character Sheet Designer</b> (by ukr8b3g-cmyk, MIT): Standard 5 views, Basic 4, Turnaround 3, Head 6, Expressions 6 or All 13, in the picture's style or one you pick. The sheet keeps the designer's shape and is sized for your Mac (about 2 megapixels on 8 GB; tick Full size for the designer's own 4–6 MP).",
               "<b>No more silent waits</b>: if a job is sent and the engine says nothing for 25 seconds (it's still starting, or a drive it reads is busy or asleep, e.g. a backup running on it), the status line (and the Chain) says so and what to do, instead of looking frozen. A picture dropped on the Chain that has no ComfyUI workflow inside is simply added as a 🖼 Picture step, without an error in the log.",
               "<b>🎬 Video: Best or Fast, your picture, Enlarge 2×</b>: <b>🎯 Best motion</b> (the original MiniMax-H3: livelier movement) or <b>⚡ Fast draft</b> (H3-Tiny: quicker, stiffer). Add a picture: <b>⭐ Star of the video</b> puts your subject into a new clip, <b>🖼 Start from this picture</b> makes your picture move. <b>🔍 Enlarge 2× after</b>: make it small and enlarge it, about half the time of a big clip. On an 8 GB M1 a 2-second puppy clip now takes about 27 minutes (Best) or 21 (Fast), and a 5-second clip from your picture at 480 × 320, enlarged to 960 × 640, about an hour; the time estimate is updated to match.",
@@ -3123,6 +3124,12 @@ const protoartApp = createApp({
               "<b>Exact</b>: the LoRAs are stacked, so the new LoRA does exactly what using them together does (the file is about their sizes added together). <b>Smaller</b>: a close match squeezed to the rank you pick (16–128), much smaller.",
               "Use the merged LoRA at weight 1 (your weights are inside it). It keeps the trigger words of the LoRAs that went in.",
               "Only LoRAs for the same model type can be merged. DiffusionBee .tdict files need converting first (Tools → Convert DiffusionBee files); LyCORIS types (LoHa, LoKr, DoRA) and LoRAs saved in different layouts can't be merged, and the app says which." ] },
+            { h: "⏯ While it trains, 📸 See it learn, 🎯 likeness, 📋 recipes", items: [
+              "<b>💾 Save now</b> (under the training bar): the LoRA as it is at that moment is saved as <i>name-stepN</i> without stopping, to try it in Create or compare it below. <b>Learning speed ½× · 1× · 2×</b> changes how big each learning step is from the next step on: slower if the loss jumps around or the samples over-learn, faster if the loss hardly moves. (⚡ Fast-engine models keep their trainer's own speed; there Save now hands over the newest step it has saved, every few dozen steps.)",
+              "<b>📸 See it learn</b> (after training, or with steps saved): the same prompt and seed drawn with every saved step and the finished LoRA, in a strip you go through with ←/→. You see where it learned enough and where it started over-learning; use that step's file (it's in your LoRA folder). Set <b>Save every</b> before training to get several steps.",
+              "<b>🎯 Likeness</b> (character LoRAs): each sample's face is compared with the faces in your training pictures (ArcFace, the face reader Face swap uses: about 170 MB the first time). 70% and up is the same person; low scores mean it hasn't learned the face yet, or the prompt hides it. For other kinds press <i>Score the likeness</i>.",
+              "<b>📋 Your recipes</b> (4 · Settings): type a name and press Save to keep the settings (steps, learning rate, rank, size, layers, mirroring, what you're teaching); click it next time to fill them all in. ★ Recommended already suits each kind of LoRA and base model.",
+              "These ideas come from ZenTrainer (by Nynxz, MIT), a LoRA trainer for ComfyUI on NVIDIA / AMD graphics cards (it doesn't run on a Mac); none of its code is used." ] },
             { h: "Before you start", items: [
               "Collect <b>10–30 images</b> of one subject or style in a folder; varied angles and backgrounds work best.",
               "Pick a <b>trigger word</b> that isn't a real word (e.g. <i>pxlstyle</i>): you'll type it to use the LoRA.",
@@ -3624,8 +3631,9 @@ const protoartApp = createApp({
                              precision: "fp16", save_every: 0, preset: "recommended", steps: 1000, lr: 0.0001, rank: 16,
                              resolution: 512, targets: "attention", flip: true, train_text_encoder: false, resume: "",
                              dirty: false, result: null, lossHistory: [], secPerStep: null, spsBy: {},
-                             mode: "lora", onlyIssues: false, stopped: null, emb: { name: "", init: "", kind: "object", vectors: 2, steps: 1500, save_every: 0, use: "prompt" } },
-                           (() => { const t = loadJSON("protoart.train", {}); delete t.items; delete t.result; delete t.lossHistory; delete t.dirty; return t; })()),
+                             mode: "lora", onlyIssues: false, stopped: null, cps: [], lrFactor: 1, recipes: [], recipeName: "",
+                             see: { prompt: "", seed: 1234, items: [], idx: 0, busy: false, msg: "", faces: 0 }, emb: { name: "", init: "", kind: "object", vectors: 2, steps: 1500, save_every: 0, use: "prompt" } },
+                           (() => { const t = loadJSON("protoart.train", {}); delete t.items; delete t.result; delete t.lossHistory; delete t.dirty; delete t.cps; delete t.see; delete t.lrFactor; return t; })()),
       merge: { family: "", items: [], q: "", mode: "exact", rank: 32, name: "", result: null, error: "", busy: false },
       hub: { source: "", busy: false, error: "", found: null, needToken: false, token: "", tokenSet: false, msg: "" },
       civ: { url: "", busy: false, error: "", found: null, dest: "", key: "", keySet: false, msg: "", needKey: "", last: "", dupAsk: false },  // From Civitai     // {job, image, src}
@@ -5313,6 +5321,7 @@ const protoartApp = createApp({
         this.memLow = { free: m.free_gb, swap: m.swap_gb, sdxl: m.family === "sdxl" };
         this.memLowShown = true;
       }
+      if (m.type === "train_checkpoint" && m.path) this.train.cps = [...this.train.cps.filter((c) => c.path !== m.path), { path: m.path, step: m.step }];
       if (m.type === "train_status") {
         this.train.secPerStep = m.sec_per_step;
         const tj = this.trainJob;
@@ -10682,6 +10691,74 @@ const protoartApp = createApp({
       this.train.name = n;
       if (this.train.steps > 600) this.train.steps = 500;
     },
+    // ⏯ while training: 💾 Save now (a checkpoint at the next step) and the learning speed (PyTorch trainers only:
+    // the fast engine's trainer keeps its own; there Save now hands over its newest saved checkpoint)
+    async trainControl(action, value) {
+      try {
+        const r = await call("train_control", { action, value });
+        if (action === "lr") this.train.lrFactor = r.lr_factor;
+        this.status = action === "save" ? "💾 A checkpoint is saved at the next step" : `Learning speed ${r.lr_factor}× from the next step`;
+      } catch (e) { this.error = e.message; }
+    },
+    // 📸 See it learn: the same prompt and seed with every saved step of the LoRA, side by side (←/→)
+    seeLearnList() {
+      const r = this.train.result, out = [];
+      const stepOf = (p) => { const m = /-step(\d+)\.safetensors$/.exec(p || ""); return m ? +m[1] : null; };
+      for (const p of [...(r && r.checkpoints) || [], ...this.train.cps.map((c) => c.path)]) {
+        const step = stepOf(p);
+        if (step != null && !out.some((x) => x.path === p)) out.push({ path: p, step });
+      }
+      out.sort((a, b) => a.step - b.step);
+      if (r && r.path) out.push({ path: r.path, step: r.steps, final: true });
+      return out;
+    },
+    seeLearnPrompt() {
+      const t = this.train, word = { character: "a portrait", object: "a photo", style: "a landscape", concept: "a person" }[t.kind] || "a picture";
+      return t.see.prompt || `${t.trigger || (t.result && t.result.trigger) || ""} ${word}`.trim();
+    },
+    async seeLearnRun() {
+      const t = this.train, list = this.seeLearnList();
+      if (!list.length) return (t.see.msg = "No saved steps yet: set “Save every” before training, or press 💾 Save now while it trains.");
+      await this.refreshLoras();
+      t.see = { ...t.see, items: list.map((c) => ({ ...c, image: null, score: null })), idx: 0, busy: true, msg: "" };
+      const prompt = this.seeLearnPrompt();
+      for (const it of t.see.items) {
+        const name = it.path.split("/").pop().replace(/\.safetensors$/, "");
+        const res = await this.runJob("generate", { model: t.model, prompt, negative_prompt: "", seed: +t.see.seed || 1234,
+                                                    num_images: 1, loras: [{ name, weight: 1.0 }], enhance_prompt: false });
+        const rec = Array.isArray(res) ? res[0] : null;
+        if (!rec) break;  // stopped, or failed (the error is shown)
+        it.image = rec.path;
+        t.see.idx = t.see.items.indexOf(it);
+      }
+      t.see.busy = false;
+      if (t.kind === "character" && t.see.items.some((x) => x.image)) await this.seeLikeness();
+    },
+    async seeLikeness() {  // 🎯 how much each sample looks like the training faces (ArcFace)
+      const t = this.train, done = t.see.items.filter((x) => x.image);
+      const r = await this.runJob("lora_likeness", { folder: t.folder, samples: done.map((x) => x.image) });
+      if (!r) return;
+      t.see.faces = r.faces;
+      for (const s of r.scores) { const it = done.find((x) => x.image === s.path); if (it) it.score = s.score; }
+    },
+    seeStep(d) { const s = this.train.see; s.idx = Math.max(0, Math.min(s.items.length - 1, s.idx + d)); },
+    // 📋 Recipes: your own settings saved under a name (beside ★ Recommended and the others)
+    trainRecipeSave() {
+      const t = this.train, name = (t.recipeName || "").trim();
+      if (!name) return (this.error = "Give the recipe a name first.");
+      const r = { id: "mine:" + name, label: name, mine: true, kind: t.kind, steps: t.steps, lr: t.lr, rank: t.rank,
+                  resolution: t.resolution, targets: t.targets, flip: t.flip, train_text_encoder: t.train_text_encoder,
+                  save_every: t.save_every, tip: `Your recipe: ${t.steps} steps, learning rate ${t.lr}, rank ${t.rank}, ${t.resolution} px` };
+      t.recipes = [...t.recipes.filter((x) => x.label !== name), r];
+      t.recipeName = "";
+      this.status = `Recipe “${name}” saved`;
+    },
+    trainRecipeUse(r) {
+      const t = this.train;
+      for (const k of ["kind", "steps", "lr", "rank", "resolution", "targets", "flip", "train_text_encoder", "save_every"]) if (r[k] !== undefined) t[k] = r[k];
+      t.preset = r.id;
+    },
+    trainRecipeDelete(r) { this.train.recipes = this.train.recipes.filter((x) => x.id !== r.id); },
     applyTrainPreset(p) {
       Object.assign(this.train, { preset: p.id, steps: p.steps, lr: p.lr, rank: p.rank });
       if (p.id === "recommended") {  // the rest of what suits this kind of LoRA
@@ -10715,6 +10792,8 @@ const protoartApp = createApp({
       if (this.train.dirty) await this.trainSaveCaptions();
       this.train.result = null;
       this.train.lossHistory = [];
+      Object.assign(this.train, { cps: [], lrFactor: 1 });
+      this.train.see = { ...this.train.see, items: [], idx: 0, msg: "", faces: 0 };
       const t = this.train;
       const args = { model: t.model, folder: t.folder, name: t.name.trim(), trigger: t.trigger.trim(), format: t.format,
                      precision: t.precision, save_every: t.save_every, steps: t.steps, lr: t.lr, rank: t.rank, alpha: t.rank,
