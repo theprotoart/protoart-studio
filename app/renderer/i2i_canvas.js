@@ -8,7 +8,7 @@
   const I2I_GROUPS = [
     { id: "edit", icon: "✨", title: "Edit with words", text: "Say what to change", modes: ["edit", "text", "camera"] },
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, new light, or swap faces", modes: ["change", "relight", "faceswap"] },
-    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, paint over, remove, grow", modes: ["detail", "inpaint", "remove", "outpaint", "peel"] },
+    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, fix hands, paint over, grow", modes: ["detail", "hands", "inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, mockups", modes: ["combine", "mockup"] },
     { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },
   ];
@@ -128,6 +128,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
+        hf: { model: "", amount: 0.5, prompt: "" },  // 🖐 Fix hands
         det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
@@ -151,6 +152,22 @@
       },
     },
     methods: {
+      hfModels() {  // 🖐 the models that can redraw a hand here (as Chain's Fix hands step): FLUX.2 Klein first
+        const list = this.flowModels ? this.flowModels("handfix") : [];
+        return list.slice().sort((a, b) => (String(b.id).startsWith("flux2_klein") ? 1 : 0) - (String(a.id).startsWith("flux2_klein") ? 1 : 0));
+      },
+      hfModel() {
+        const list = this.hfModels();
+        return list.find((m) => m.id === this.hf.model) || list[0] || null;
+      },
+      async hfRun() {
+        const f = this.form, m = this.hfModel();
+        if (!f.init_image) return (this.error = "Add the picture whose hands to fix (1 · Picture).");
+        if (!m) return (this.error = "🖐 Fix hands needs FLUX.2 Klein (best) or Z-Image, ERNIE or FLUX.1: download one in Models.");
+        this.error = "";
+        return this.runJob("face_redraw", { path: f.init_image, model: m.id, target: "hands", strength: Number(this.hf.amount) || 0.5,
+                                            prompt: (this.hf.prompt || "").trim(), seed: f.seed });
+      },
       detTileType() {  // the Tile ControlNet for the model at the top (SD 1.5's own; SDXL: TTPlanet's, or Union's)
         return DetailLogic.tileFor(this.controlTypes, this.family);
       },

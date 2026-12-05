@@ -3212,3 +3212,18 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .swap-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 8px; }
 .swap-crop { width: 56px; height: 56px; border-radius: 4px; border: 1px solid #000; background-repeat: no-repeat; display: inline-block; }
 .swap-arrow { opacity: .6; font-size: 16px; }
+
+.fn-tag { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #e8b84a; color: #111; font-size: 11px; line-height: 16px; }
+.fn-persons { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
+.fn-person b { display: inline-block; min-width: 16px; text-align: center; background: #e8b84a; color: #111; border-radius: 3px; }
+.fn-swapmode { display: grid; grid-template-columns: 1fr 1fr; margin: 2px 0 6px; }
+.fn-swapmode button { white-space: normal; font-size: 11px; line-height: 1.2; padding: 5px 4px; }
+.swap-modes .i2i-group { min-width: 0; }
+.swap-modes .i2i-group b, .swap-modes .i2i-group small { white-space: normal; overflow-wrap: anywhere; }
+
+.flow-node.min .fn-body { display: none; }
+.flow-templates { position: relative; }
+.flow-tpl-close { position: absolute; top: 4px; right: 4px; z-index: 2; }
+
+.flow-canvas.hand, .flow-canvas.hand * { cursor: grab !important; }
+.flow-canvas.hand:active, .flow-canvas.hand:active * { cursor: grabbing !important; }

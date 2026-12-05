@@ -1498,7 +1498,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.38";
+const APP_VERSION = "1.6.39";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -2026,7 +2026,11 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.39: Library to Chain, right-click in Chain, a face per person, Z-Image Tile fixes", items: [
+            { h: "1.6.39: replace one or several people, Fix hands in Image to image, Library to Chain, Z-Image Tile fixes", items: [
+              "<b>🙂 Replace one person · 👥 Replace several people</b>: the first choice in Face swap, in Image to image and on Chain's Face swap step. In a group photo the faces are <b>A, B, C…</b> from the left (🔍 Which face is which? shows the letters on the picture); Chain's Face swap takes <b>A1, A2</b> (photos of person A), <b>B1</b>… and each 🖼 Picture step says where it goes (→ A1). Drop several photos at once: on a person's row they become that person's photos; on the canvas each becomes a Picture step. Templates: <b>Replace one person's face</b> and <b>Replace several people's faces</b>.",
+              "<b>🖐 Fix hands in Image to image</b> (🩹 Fix and extend → 🖐 Fix hands): each hand found, cut out with room around it, drawn again (FLUX.2 Klein is told to fix it) and put back, the rest of the picture kept. Light · Medium · Strong, and what the hands are doing (optional).",
+              "<b>🔍 Add detail in Chain</b>: a ＋ 🔍 Add detail step (Z-Image Tile, the newest; ⚙ settings for Z-Image redraw, Light · Medium · Strong and 2× bigger), also as 📚 Templates → ⬆ Bigger → Add detail with Z-Image Tile.",
+              "Chain: <b>hold Space for the ✋ hand</b> and drag anywhere (even over a step) to move around, or drag with the middle mouse button; <b>▾ fold a step up</b> (its title and cables stay); 📚 Templates says <b>Hide templates ▴</b> while they're open, and they have a <b>✕ Close</b>.",
               "<b>🖱 Right-click in Chain</b>: on a step for Bypass, Make again, Open its picture, Send it to Image to image, ⧉ Duplicate, ✂ Take its cables out and 🗑 Remove (Picture steps: Choose a picture… and 📚 From the Library…; Face swap: 🔍 Which face is which?); on a cable to take it out; on the canvas to add a step there.",
               "<b>👥 A face for each person, front and centre</b> (Image to image → 🎨 Restyle → 🔁 Face swap): two big choices, 🙂 One face or 👥 A face for each person. Pick the second and the faces in your picture are found and numbered right away; each numbered row shows that face from your picture → drop that person's real photo next to it (and more photos of them for a closer likeness).",
               "<b>👥 The right face on each person in a group photo</b> (Chain → 📚 Templates → 👤 Faces & people → <b>Group photo: the right face on each person</b>): one 🔁 Face swap step per person, each with its own face picture cabled into Face. <b>🔍 Which face is which?</b> on a Face swap step finds the faces in the picture coming in and numbers them from the left: click the one that step should change.",
@@ -12661,7 +12665,8 @@ const protoartApp = createApp({
     },
     async generateI2I() {
       if (this.form.i2i_mode === "mockup") return this.mockSave();  // 🛹 no AI: the design printed on the product
-      if (this.form.i2i_mode === "detail") return this.detRun();  // 🔍 Add detail (⚡ Z-Image tiles, or 🧱 Tile ControlNet)
+      if (this.form.i2i_mode === "detail") return this.detRun();
+      if (this.form.i2i_mode === "hands") return this.hfRun();  // 🖐 each hand found, cut out with room, drawn again, put back  // 🔍 Add detail (⚡ Z-Image tiles, or 🧱 Tile ControlNet)
       if (await this.i2iPicsCheck()) return;  // a picture that's gone: say so plainly (it's taken off)
       if (!["edit", "remove"].includes(this.form.i2i_mode)) this.dropMismatchedLoras();
       const f = this.form;

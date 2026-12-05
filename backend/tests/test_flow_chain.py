@@ -143,7 +143,7 @@ def test_hires_fix_face_fix_and_upscale_steps():
               % (json.dumps(MODELS["zit"]), json.dumps(MODELS["moss"])))
     types, quick, tools, zit, moss, has_in = got
     assert "hires" in types and has_in
-    assert quick == ["faces", "enhance", "tiled"] and all(q in tools for q in quick)
+    assert quick == ["faces", "enhance", "detail", "tiled"] and all(q in tools for q in quick)
     assert zit is None  # a model that can redraw can do a hires fix
     assert "only makes new pictures" in moss
     # x1.5 of 1024 x 768 in steps of 64; x2 of 1024 stops at 2048 on the long side; SD 1.5 stops at 1536
@@ -556,28 +556,63 @@ def test_library_picture_goes_into_chain():
 
 
 def test_group_photo_template_and_duplicate():
-    """👥 Group photo template: two Face swap steps, the 1st and the 2nd face from the left, each with its own face
-    picture; ⧉ Duplicate copies a step's settings without its picture or cables."""
+    """👥 Group photo: one Face swap step, faces A, B… from the left, photos A1 A2 (person A), B1 (person B); ⧉ Duplicate
+    copies a step's settings without its picture or cables."""
     if not shutil.which("node"):
         return
     expr = """(() => {
       const L = globalThis.FlowLogic, t = L.TEMPLATES.find((x) => x.id === "faceeach");
-      const swaps = t.steps.map((s, i) => [i, s]).filter(([i, s]) => s.type === "faceswap");
+      const sw = t.steps.find((s) => s.type === "faceswap");
+      const node = { type: "faceswap", which: "each", persons: [2, 1] };
+      const ports = L.ports(node).map((p) => p.key + ":" + p.label);
+      const people = L.people(node, { p0_0: { path: "/a1.png" }, p0_1: { path: "/a2.png" }, p1_0: { path: "/b1.png" } });
+      const onlyB = L.people(node, { p1_0: { path: "/b1.png" } });
       const M = globalThis.FlowMixin.methods;
       const me = { flow: { nodes: [{ id: 1, type: "faceswap", x: 10, y: 20, which: "left:1", facePics: 2, result: "/r.png", rec: { id: 4 } }], links: [{ from: 1, to: 2 }], next: 2, sel: null },
                    flowSave() {} };
       me.flowAdd = (type, at) => { const n = { id: me.flow.next++, type, ...at }; me.flow.nodes.push(n); return n; };
       M.flowDuplicate.call(me, me.flow.nodes[0]);
-      return { cat: t.cat, which: swaps.map(([i, s]) => s.which),
-               faces: t.links.filter((l) => l[2] === "face").map((l) => [t.steps[l[0]].type, t.steps[l[1]].which]),
-               copy: me.flow.nodes[1], links: me.flow.links.length };
+      return { cat: t.cat, which: sw.which, links: t.links.filter((l) => l[2]).map((l) => l[2]), ports, people, onlyB,
+               copy: me.flow.nodes[1], nlinks: me.flow.links.length };
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
     p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
-    assert got["cat"] == "faces" and got["which"] == ["left:0", "left:1"]
-    assert got["faces"] == [["pic", "left:0"], ["pic", "left:1"]]
+    assert got["cat"] == "faces" and got["which"] == "each" and got["links"] == ["p0_0", "p1_0"]
+    assert got["ports"] == ["in:picture", "p0_0:A1", "p0_1:A2", "p1_0:B1"]
+    assert got["people"] == [{"which": "left:0", "face": "/a1.png", "more": ["/a2.png"]}, {"which": "left:1", "face": "/b1.png", "more": []}]
+    assert got["onlyB"] == [{"which": "left:1", "face": "/b1.png", "more": []}]
     c = got["copy"]
     assert c["type"] == "faceswap" and c["which"] == "left:1" and c["facePics"] == 2 and c["x"] == 40 and c["y"] == 60
-    assert "result" not in c and "rec" not in c and got["links"] == 1
+    assert "result" not in c and "rec" not in c and got["nlinks"] == 1
+
+
+def test_dropping_several_photos():
+    """Several photos dropped at once: on the canvas a Picture step each; on a person's row of Face swap (Replace several
+    people) they become that person's photos (A1, A2…); on Replace one person, the Face and its extra photos."""
+    if not shutil.which("node"):
+        return
+    expr = """(() => {
+      globalThis.window = { bee: { pathForFile: (f) => "/p/" + f.name } };
+      const M = globalThis.FlowMixin.methods;
+      const mk = () => { const me = { flow: { nodes: [{ id: 1, type: "faceswap", x: 600, y: 0, which: "each", persons: [1, 1] }], links: [], next: 2 }, flowSave() {},
+                         flowPoint: () => ({ x: 10, y: 20 }) };
+                         me.flowAdd = (type, at) => { const n = { id: me.flow.next++, type, ...at }; me.flow.nodes.push(n); return n; }; return me; };
+      const ev = (...names) => ({ dataTransfer: { files: names.map((name) => ({ name, type: "image/png" })), getData: () => "" }, target: { closest: () => null } });
+      const a = mk(); M.flowDropPhotos.call(a, ev("a1.png", "a2.png"), a.flow.nodes[0], 0);
+      const b = mk(); M.flowDropPhotos.call(b, ev("x.png"), b.flow.nodes[0], undefined); M.flowDropPhotos.call(b, ev("y.png"), b.flow.nodes[0], undefined);
+      const c = mk(); c.flow.nodes[0].which = "left:0"; M.flowDropPhotos.call(c, ev("f.png", "g.png", "h.png"), c.flow.nodes[0], -1);
+      const d = mk(); M.flowDrop.call(d, ev("1.png", "2.png", "3.png"));
+      const ports = (me) => me.flow.links.map((l) => l.port + "=" + me.flow.nodes.find((n) => n.id === l.from).path);
+      return { a: ports(a), ap: a.flow.nodes[0].persons, b: ports(b), c: ports(c), cf: c.flow.nodes[0].facePics,
+               d: d.flow.nodes.filter((n) => n.type === "pic").map((n) => [n.path, n.y]) };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["a"] == ["p0_0=/p/a1.png", "p0_1=/p/a2.png"] and got["ap"] == [2, 1]
+    assert got["b"] == ["p0_0=/p/x.png", "p1_0=/p/y.png"]
+    assert got["c"] == ["face=/p/f.png", "f2=/p/g.png", "f3=/p/h.png"] and got["cf"] == 2
+    assert got["d"] == [["/p/1.png", 20], ["/p/2.png", 350], ["/p/3.png", 680]]

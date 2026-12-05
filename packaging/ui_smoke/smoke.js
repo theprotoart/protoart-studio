@@ -135,7 +135,7 @@ const CHECK = `
       }
       await page.waitForTimeout(600);
       // Image to image's modes: click each mode button (by its words)
-      const views = t === "i2i" ? ["Restyle", "Change it", "Relight", "Edit with words", "Text & balloons", "Camera angle", "Fix and extend", "Add detail", "Remove", "Inpaint", "Canvas", "Combine", "Mockup"]
+      const views = t === "i2i" ? ["Restyle", "Change it", "Relight", "Edit with words", "Text & balloons", "Camera angle", "Fix and extend", "Add detail", "Fix hands", "Remove", "Inpaint", "Canvas", "Combine", "Mockup"]
         : t === "flow" ? [null, "Templates", "Your character, a pose", "Templates", "Make & refine", "Follow a pose", "Add a step", "+menu"] : [null];
       for (const v of views) {
         if (v === "+menu") {  // 🔗 Chain: double-click the canvas → the add-a-step menu, zoomed out a little

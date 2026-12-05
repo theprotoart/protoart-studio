@@ -30,11 +30,13 @@
     { id: "tiled", icon: "🧩", label: "Tiled upscale", hint: "Bigger with new detail, tile by tile (Tools → Tiled upscale's settings)" },
     { id: "cutout", icon: "✂", label: "Cut out", hint: "Takes the background away (Tools → Cut out's settings)" },
     { id: "film", icon: "🎞", label: "Film look", hint: "Colour, grain and glow of a film (Tools → Film look's settings)" },
+    { id: "detail", icon: "🔍", label: "Add detail (Z-Image Tile)", hint: "More detail, the picture kept: Z-Image Tile, the newest (as Image to image → Add detail); same size or 2× bigger" },
   ];
   // the ones people look for by name, one click each on the bar (a Tool step with its tool chosen)
   const QUICK = [
     { tool: "faces", icon: "🙂", label: "Face fix", tip: "Cleans up faces (Tools → Restore faces' settings)" },
     { tool: "enhance", icon: "⬆", label: "Upscale", tip: "Sharper and bigger (Tools → Enhance & upscale's settings)" },
+    { tool: "detail", icon: "🔍", label: "Add detail", tip: "More detail and sharper edges, the picture kept: Z-Image Tile (the newest), same size or 2× bigger" },
     { tool: "tiled", icon: "🧩", label: "Tiled upscale", tip: "Bigger with new detail, tile by tile, like ComfyUI's Ultimate SD Upscale (Tools → Tiled upscale's settings)" },
   ];
   const GROUPS = [{ id: "start", label: "Start" }, { id: "change", label: "Change" }, { id: "finish", label: "Finish" }];
@@ -66,17 +68,17 @@
       steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "who" },
               { type: "edit", pics: 1, at: [1, 0], prompt: "The cat from Picture 2 in exactly the pose, framing and position of Picture 1, as a colourful Victorian oil painting: rich warm colours, visible brush strokes, an ornate gold frame. Keep the cat's markings and face from Picture 2.", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "flux2_klein9b_mlx_q4", "h3_image"] },
               { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
-    { id: "faceswap", cat: "faces", icon: "🔁", label: "Face swap + detail + upscale", tip: "Picture 1 is the picture to change, Picture 2 is whose face goes in: the face is swapped, each face is cut out, redrawn lightly at 30% by Z-Image (or ERNIE, FLUX.1, SDXL) for skin detail and put back, then it's sharpened and enlarged. Only faces you have permission to use",
+    { id: "faceswap", cat: "faces", icon: "🔁", label: "Replace one person's face + detail + upscale", tip: "Picture 1 is the picture to change, Picture 2 is whose face goes in: the face is swapped, each face is cut out, redrawn lightly at 30% by Z-Image (or ERNIE, FLUX.1, SDXL) for skin detail and put back, then it's sharpened and enlarged. Only faces you have permission to use",
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
-    { id: "faceeach", cat: "faces", icon: "👥", label: "Group photo: the right face on each person", tip: "Picture 1 is the group photo, Picture 2 the real face of the 1st person from the left, Picture 3 the real face of the 2nd: each Face swap step changes only its own person (🔍 Which face is which? on the step shows the numbers), then the faces get detail and it's enlarged. Add a Face swap step (and a Picture) for each more person. Only faces you have permission to use",
-      steps: [{ type: "pic", at: [0, 0], name: "the group photo" }, { type: "pic", at: [0, 1], name: "face of the 1st person from the left" },
-              { type: "pic", at: [1, 1], name: "face of the 2nd person from the left" },
-              { type: "faceswap", which: "left:0", at: [1, 0] }, { type: "faceswap", which: "left:1", at: [2, 0] },
-              { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [3, 0] },
-              { type: "tool", tool: "enhance", at: [4, 0] }],
-      links: [[0, 3], [1, 3, "face"], [3, 4], [2, 4, "face"], [4, 5], [5, 6]] },
+    { id: "faceeach", cat: "faces", icon: "👥", label: "Replace several people's faces (group photo)", tip: "The faces in the group photo are A, B, C… from the left (🔍 Which face is which? on the Face swap step shows the letters). Cable person A's real photo into A1 (more photos of them into A2, A3), person B's into B1…: each face gets its own person, then the faces get detail and it's enlarged. Only faces you have permission to use",
+      steps: [{ type: "pic", at: [0, 0], name: "the group photo" }, { type: "pic", at: [0, 1], name: "person A" },
+              { type: "pic", at: [0, 2], name: "person B" },
+              { type: "faceswap", which: "each", persons: [1, 1], at: [1, 0] },
+              { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
+              { type: "tool", tool: "enhance", at: [3, 0] }],
+      links: [[0, 3], [1, 3, "p0_0"], [2, 3, "p1_0"], [3, 4], [4, 5]] },
     { id: "faceposed", cat: "faces", icon: "🕴", label: "A character in a new pose, with a new face", tip: "Picture 1 is the pose, Picture 2 is the character (body, clothes, look), Picture 3 is the face: FLUX.2 Klein puts the character in the pose, the face is swapped in, the faces get detail and it's enlarged. Only faces you have permission to use",
       steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "the character" }, { type: "pic", at: [0, 2], name: "the face" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "into_pose", faceRefs: true, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
@@ -121,6 +123,8 @@
       steps: [{ type: "pic" }, { type: "tool", tool: "cutout" }, { type: "relight", prompt: "soft studio light from the left, clean background" }], links: [[0, 1], [1, 2]] },
     { id: "expand", cat: "fix", icon: "↔", label: "Make it wider (outpaint)", tip: "More picture on the left and right, filled in to match",
       steps: [{ type: "pic" }, { type: "expand", sides: "wide", amount: 256 }], links: [[0, 1]] },
+    { id: "zdetail", cat: "bigger", icon: "🔍", label: "Add detail with Z-Image Tile", tip: "More detail and sharper edges with the newest model, the picture kept (as Image to image → Add detail): the same size, or ⚙ settings → 2× bigger",
+      steps: [{ type: "pic" }, { type: "tool", tool: "detail" }], links: [[0, 1]] },
     { id: "ultimate", cat: "bigger", icon: "🧩", label: "Ultimate upscale", tip: "Bigger with new detail, tile by tile (like ComfyUI's Ultimate SD Upscale)",
       steps: [{ type: "pic" }, { type: "tool", tool: "tiled" }], links: [[0, 1]] },
     { id: "batch", cat: "make", icon: "📋", label: "Batch from a prompt list", tip: "One picture for each line of the list, each with a Hi-res fix",
@@ -163,7 +167,11 @@
       }
       // ✏️ Edit with words reads more pictures: the one coming into In is <Picture 1>, these are Picture 2, 3, 4
       // (a character to put in, an outfit, a style), as in Image to image's extra pictures
-      if (n.type === "faceswap") {  // 🔁 whose face goes in, and more photos of the same person (a closer likeness)
+      if (n.type === "faceswap" && n.which === "each") {  // 👥 a face for each person: A1, A2… go on face A (1st from the left)
+        Logic.persons(n).forEach((cnt, pi) => {
+          for (let j = 0; j < cnt; j++) out.push({ key: `p${pi}_${j}`, kind: "picture", label: Logic.LETTERS[pi] + (j + 1) });
+        });
+      } else if (n.type === "faceswap") {  // 🔁 whose face goes in, and more photos of the same person (a closer likeness)
         out.push({ key: "face", kind: "picture", label: "face" });
         for (let i = 2; i < 2 + Math.min(4, Number(n.facePics) || 0); i++) out.push({ key: "f" + i, kind: "picture", label: "same face " + i });
       }
@@ -203,6 +211,20 @@
     // why a model can't do a step (null when it can)
     // a template's model: the first choice installed, or (when it isn't) downloadable, so the better model is offered;
     // then the next choices installed; then anything installed
+    // 👥 Face swap, a face for each person: the faces in the picture are A, B, C… from the left; persons(n) is how
+    // many photos each one has (A1 A2 = two photos of the person whose face is A)
+    LETTERS: "ABCDEF",
+    persons(n) {
+      const p = Array.isArray(n.persons) && n.persons.length ? n.persons : [1, 1];
+      return p.slice(0, 6).map((c) => Math.max(1, Math.min(5, Number(c) || 1)));
+    },
+    // the people list for the face swap job, from the pictures cabled in (a person with no photo cabled is left out)
+    people(n, ins) {
+      return Logic.persons(n).map((cnt, pi) => {
+        const photos = Array.from({ length: cnt }, (_, j) => ins[`p${pi}_${j}`] && ins[`p${pi}_${j}`].path).filter(Boolean);
+        return photos.length ? { which: `left:${pi}`, face: photos[0], more: photos.slice(1) } : null;
+      }).filter(Boolean);
+    },
     OFFER: { zimage: "zimage_turbo_mlx_q4" },  // the family's model a template offers to download
     pickModel(prefer, have, can) {
       const hit = (list, f) => list.find((x) => x.family === f || x.id === f);
@@ -275,7 +297,7 @@
         return `A ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works with SD 1.5 and SDXL models: pick one, or switch the ${n.guideOn ? "guide" : "reference"} off`;
       for (const p of Logic.ports(n))
         if (!p.optional && !links.some((l) => l.to === n.id && (l.port || "in") === p.key))
-          return p.key === "in" ? "Cable a picture into its In (drag from a step's Out)" : `Cable a picture into its ${p.label} (or ${/^(same face|picture) /.test(p.label) ? "take it off with －" : "switch the " + p.label + " off"})`;
+          return p.key === "in" ? "Cable a picture into its In (drag from a step's Out)" : `Cable a picture into its ${p.label} (or ${/^(same face|picture) |^[A-F]\d$/.test(p.label) ? "take it off with －" : "switch the " + p.label + " off"})`;
       if (n.bypass) return null;
       if (n.type === "pic") return n.path ? null : "Choose a picture";
       if (n.type === "prompts") return (n.prompt || "").split("\n").some((x) => x.trim()) ? null : "Write one prompt per line";
@@ -316,10 +338,16 @@
   };
 
   const Mixin = {
+    mounted() {
+      this._flowKeys = [(e) => this.flowSpace(e, true), (e) => this.flowSpace(e, false), () => { this.flowUi.hand = false; }];
+      window.addEventListener("keydown", this._flowKeys[0]);
+      window.addEventListener("keyup", this._flowKeys[1]);
+      window.addEventListener("blur", this._flowKeys[2]);
+    },
     data() {
       const saved = load();
       return {
-        flowUi: { add: false, more: false, ctx: null },
+        flowUi: { add: false, more: false, ctx: null, hand: false, panning: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -608,6 +636,7 @@
         if (tool === "faces") return this.faceArgs();
         if (tool === "enhance") return this.post.enh;
         if (tool === "tiled") return this.tup;
+        if (tool === "detail") return { how: "ztile", size: 1, amount: "medium" };
         return {};
       },
       flowOpt(n, k) { return (n.opts && n.opts[k] !== undefined) ? n.opts[k] : this.flowToolBase(n.tool)[k]; },
@@ -616,6 +645,69 @@
         this.flowSave();
       },
       flowResetOpts(n) { n.opts = {}; this.flowSave(); },
+      flowPersonsOf(n) { return Logic.persons(n); },
+      // photos dropped on a Face swap step (several at once): each becomes a 🖼 Picture step cabled in. pi = a person
+      // (Replace several people: their A1, A2…; undefined: the next person without photos), -1 = Replace one person
+      // (Face, then its extra photos)
+      flowDropPhotos(e, n, pi) {
+        const files = [...(e.dataTransfer?.files || [])].filter((f) => /^image\//.test(f.type));
+        if (!files.length) return;
+        const used = (key) => this.flow.links.some((l) => l.to === n.id && l.port === key);
+        const keys = [];
+        if (pi === -1) {
+          if (!used("face")) keys.push("face");
+          while (keys.length < files.length && (Number(n.facePics) || 0) < 4) {
+            const free = Array.from({ length: Number(n.facePics) || 0 }, (_, i) => "f" + (i + 2)).filter((k) => !used(k) && !keys.includes(k));
+            if (free.length) { keys.push(free[0]); continue; }
+            n.facePics = (Number(n.facePics) || 0) + 1;
+          }
+        } else {
+          const p = Logic.persons(n).slice();
+          if (pi === undefined) {
+            pi = p.findIndex((c, i) => !used(`p${i}_0`));
+            if (pi < 0) { if (p.length >= 6) return; p.push(1); pi = p.length - 1; }
+          }
+          let j = 0;
+          for (const _f of files) {
+            while (j < 5 && (j < p[pi] ? used(`p${pi}_${j}`) : false)) j++;
+            if (j >= 5) break;
+            if (j >= p[pi]) p[pi] = j + 1;
+            keys.push(`p${pi}_${j}`);
+            j++;
+          }
+          n.persons = p;
+        }
+        keys.forEach((key, i) => {
+          const pic = this.flowAdd("pic", { x: Math.max(0, n.x - 300), y: n.y + 60 + (this.flow.nodes.length % 6) * 40 + i * 30 }, false);
+          pic.path = window.bee.pathForFile(files[i]);
+          this.flow.links.push({ from: pic.id, to: n.id, port: key });
+        });
+        this.flowSave();
+      },
+      flowPersons(n, d, pi) {  // 👥 ＋ / － a person (pi undefined) or a photo of person pi (their cables go too)
+        const p = Logic.persons(n).slice();
+        if (pi === undefined) {
+          if (d > 0 && p.length < 6) p.push(1);
+          if (d < 0 && p.length > 1) {
+            const gone = p.length - 1;
+            this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && String(l.port || "").startsWith(`p${gone}_`)));
+            p.pop();
+          }
+        } else {
+          const now = Math.max(1, Math.min(5, p[pi] + d));
+          if (now < p[pi]) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === `p${pi}_${p[pi] - 1}`));
+          p[pi] = now;
+        }
+        n.persons = p;
+        this.flowSave();
+      },
+      flowPicTags(n) {  // what a 🖼 Picture step is cabled into, by that input's name (A1, face, picture 2…), for its title
+        return this.flow.links.filter((l) => l.from === n.id && (l.port || "in") !== "in").map((l) => {
+          const to = this.flow.nodes.find((x) => x.id === l.to);
+          const port = to && Logic.ports(to).find((q) => q.key === l.port);
+          return port ? port.label : "";
+        }).filter(Boolean);
+      },
       flowFacePics(n, d) {  // 🔁 ＋ / − another photo of the same person on a Face swap step (its cable goes with it)
         const before = Number(n.facePics) || 0, now = Math.max(0, Math.min(4, before + d));
         if (now < before) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === "f" + (before + 1)));
@@ -686,13 +778,29 @@
         this.flowSave();
       },
       flowZoomTo(z) { this.flow.zoom = z; this.flowSave(); },
+      flowHandDown(e) {  // ✋ Space held (or the middle button): drag anywhere, even over a step, to move around
+        if (!(this.flowUi.hand || e.button === 1)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.flowPan(e);
+      },
+      flowSpace(e, down) {  // hold Space for the ✋ hand (not while typing)
+        if (this.tab !== "flow" || e.code !== "Space") return;
+        if (down && e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+        if (down) e.preventDefault();
+        this.flowUi.hand = down;
+      },
       flowPanStart(e) {
         if (e.button !== 0 || e.target.closest(".flow-node, .flow-menu, .flow-wire")) return;
         this.flow.sel = null;
         this.flow.menu = null;
+        this.flowPan(e);
+      },
+      flowPan(e) {
         const c = this.$refs.flowCanvas, x0 = e.clientX, y0 = e.clientY, sl = c.scrollLeft, st = c.scrollTop;
         const move = (ev) => { c.scrollLeft = sl - (ev.clientX - x0); c.scrollTop = st - (ev.clientY - y0); };
-        const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+        this.flowUi.panning = true;
+        const up = () => { this.flowUi.panning = false; window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
       },
@@ -796,6 +904,7 @@
         } catch (e) { n.status = "Couldn't find the faces: " + (e.message || e); }
       },
       flowPickFace(n, i) {
+        if (n.which === "each") return;  // (in Replace several people each face already has its letter)  // (each face already has its letter and its photos)
         n.which = "left:" + i;
         this.flowSave();
       },
@@ -943,6 +1052,17 @@
           this.flowSave();
           return;
         }
+        const files = [...(e.dataTransfer?.files || [])].filter((f) => /^image\//.test(f.type));
+        const el0 = e.target && e.target.closest && e.target.closest("[data-flow-node]");
+        const onto0 = el0 && this.flow.nodes.find((x) => String(x.id) === el0.dataset.flowNode);
+        if (files.length && onto0 && onto0.type === "faceswap")  // photos dropped on a Face swap step: its face photos
+          return this.flowDropPhotos(e, onto0, onto0.which === "each" ? undefined : -1);
+        if (files.length > 1) {  // several pictures at once: a 🖼 Picture step for each, in a column
+          const at = this.flowPoint(e);
+          files.forEach((f, i) => { const n = this.flowAdd("pic", { x: at.x, y: at.y + i * 330 }, false); n.path = window.bee.pathForFile(f); });
+          this.flowSave();
+          return;
+        }
         const file = [...(e.dataTransfer?.files || [])][0];
         if (!file) return;
         if (/\.json$/i.test(file.name)) { const r = new FileReader(); r.onload = () => this.flowImportText(String(r.result || "")); r.readAsText(file); return; }
@@ -969,7 +1089,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : ""]);
       },
@@ -1138,7 +1258,10 @@
             saveJSON("protoart.swapConsent", true);
           }
           const more = [2, 3, 4, 5].map((i) => ins["f" + i] && ins["f" + i].path).filter(Boolean);  // more photos of the same person
-          return run("faceswap", { init_image: path, face: ins.face && ins.face.path, more_faces: more, which: n.which || "all", boost: sw.boost || 1, swapper: sw.model || "hyperswap",
+          const people = n.which === "each" ? Logic.people(n, ins) : null;  // 👥 A1 A2 → face A, B1 → face B…
+          if (people && !people.length) throw new Error("👥 Cable a photo into A1 (the 1st face from the left), B1…");
+          return run("faceswap", { init_image: path, face: people ? people[0].face : ins.face && ins.face.path, more_faces: more,
+                                   ...(people ? { people } : {}), which: people ? "all" : n.which || "all", boost: sw.boost || 1, swapper: sw.model || "hyperswap",
                                    restore: sw.restore !== false, consent: true, occlusion: sw.occlusion !== false, region: !!sw.region,
                                    strength: sw.strength ?? 0.5, expression: sw.expression || 0 });
         }
@@ -1171,6 +1294,11 @@
         if (n.tool === "enhance") { const { seed, ...options } = { ...this.post.enh, ...own }; return run("postprocess", { ...cur, action: "enhance", seed, options }); }
         if (n.tool === "faces") return run("postprocess", { ...cur, action: "faces", ...this.faceArgs(), ...own });
         if (n.tool === "tiled") return run(...this.tiledJobArgs(cur, own));
+        if (n.tool === "detail") {  // 🔍 Add detail (Image to image's): Z-Image Tile first, falls back to the Z-Image redraw
+          const D = globalThis.DetailLogic;
+          const d = { how: "ztile", size: 1, amount: "medium", prompt: D ? D.PROMPT : "", ...own };
+          return run(...D.fastJob(d, path, this.form.seed));
+        }
         if (n.tool === "film") return run("film", { ...cur, ...this.post.film });
         if (n.tool === "cutout") {
           const o = this.post.cut;
@@ -1191,7 +1319,7 @@
     },
   };
   // a new step's settings (and what an older saved chain's steps get when they lack one)
-  Mixin.nodeDefaults = () => ({ model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
+  Mixin.nodeDefaults = () => ({ model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
