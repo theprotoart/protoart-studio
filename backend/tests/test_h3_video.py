@@ -242,10 +242,20 @@ def test_video_choices_reach_the_worker(tmp_path):
         assert req["first"] == str(pic) and req["refs"] == [] and req["prompt"] == "the bear gets up"
         assert req["paths"]["dit"] == "/tiny-4bit.safetensors" and req["paths"]["lora"] == "" and req["steps"] == h3_tiny.STEPS
         seen.clear()
+        end = tmp_path / "pond.png"
+        end.write_bytes(b"png")
+        hve.clip("py", "the bear gets up and walks to the pond", 480, 320, 5, 7, first=str(pic), last=str(end))
+        req = seen[0][1]                                   # 🖼 + 🏁: the motion from one picture to the other
+        assert req["first"] == str(pic) and req["last"] == str(end) and [s for s, _ in seen][:2] == ["text", "refs"]
+        seen.clear()
+        hve.clip("py", "the bear lands on the pond", 480, 320, 5, 7, last=str(end))
+        assert seen[0][1]["last"] == str(end) and seen[0][1]["first"] is None
+        seen.clear()
         hve.clip("py", "a puppy runs", 480, 480, 2, 7)
         assert [s for s, _ in seen] == ["text", "dit", "vae"]  # no picture: no picture stage
         assert hve.star_prompt("<Picture 1> runs", ["x"]) == "<Picture 1> runs"
-        for bad in ({"refs": [str(pic)], "first": str(pic)}, {"first": str(tmp_path / "gone.png")}):
+        for bad in ({"refs": [str(pic)], "first": str(pic)}, {"refs": [str(pic)], "last": str(pic)},
+                    {"first": str(tmp_path / "gone.png")}, {"last": str(tmp_path / "gone.png")}):
             try:
                 hve.clip("py", "x", 480, 480, 2, 7, **bad)
                 raise AssertionError(bad)

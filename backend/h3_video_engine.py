@@ -183,25 +183,27 @@ def rows(width, height, seconds, ntext=40):
     return ntext + 2 * h3_video.audio_latents(nframes) + lat * (width // 32) * (height // 32)
 
 
+REF_OR_FRAMES = ("Use either a ⭐ Reference or start / end pictures, not both: the video model was made for one or the other. "
+                 "To have your character in a moving clip, put them in the start picture.")
 UPSCALER = "realesrgan_x2plus"  # 🔍 Enlarge 2×: the most natural fur of the three tried on the bear test
 
 
 def star_prompt(prompt, refs):
-    """⭐ Star of the video: the picture is <Picture 1> for the model; say so when the description doesn't."""
+    """⭐ Reference: the picture is <Picture 1> for the model; say so when the description doesn't."""
     if refs and "picture 1" not in prompt.lower():
         return "The subject of <Picture 1> is the star of this clip. " + prompt
     return prompt
 
 
 def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
-         refs=(), first=None, fast=False, enlarge=False):
+         refs=(), first=None, fast=False, enlarge=False, last=None):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
-    refs: ⭐ Star of the video (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
-    first frame). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). enlarge: every frame 2× with Real-ESRGAN after."""
+    refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
+    first frame); last: 🏁 End on this picture (its last frame; with first: the motion from one to the other). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). enlarge: every frame 2× with Real-ESRGAN after."""
     refs = [str(r) for r in (refs or []) if r]
-    if refs and first:
-        raise VideoError("Use either ⭐ Star of the video or 🖼 Start from this picture, not both.")
+    if refs and (first or last):
+        raise VideoError(REF_OR_FRAMES)
     if fast:
         import h3_tiny
         if not (h3_tiny.ready() and vae_ready()):
@@ -213,7 +215,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
                          "(Create → choose MiniMax-H3-Image and make one picture).")
     if (width, height) not in SIZES and (width % 32 or height % 32):
         raise VideoError("The width and height must be multiples of 32.")
-    for p in refs + ([first] if first else []):
+    for p in refs + [x for x in (first, last) if x]:
         if not Path(p).is_file():
             raise VideoError(f"The picture {Path(p).name} isn't there any more: choose it again.")
     f, hf = files(), h3_engine.files()
@@ -225,11 +227,11 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     work = Path(tempfile.mkdtemp(prefix="h3v-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").exists() else None))
     (work / "request.json").write_text(json.dumps({
         "prompt": star_prompt(prompt, refs), "width": int(width), "height": int(height), "seconds": float(seconds),
-        "seed": int(seed) % 2**31, "steps": int(steps), "refs": refs, "first": first or None,
+        "seed": int(seed) % 2**31, "steps": int(steps), "refs": refs, "first": first or None, "last": last or None,
         "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
                   "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}
-    stages = ["text"] + (["refs"] if refs or first else []) + ["dit", "vae"]
+    stages = ["text"] + (["refs"] if refs or first or last else []) + ["dit", "vae"]
     try:
         for s in stages:
             on_event({"type": "stage", "stage": s})

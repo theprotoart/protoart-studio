@@ -710,12 +710,13 @@ def handle_quick(cmd, a):
         adjust = a.get("adjust") if isinstance(a.get("adjust"), dict) else {}
         warp = a.get("editor") == "Puppet warp"  # Tools → 🪡 Puppet warp saves through here too
         text = a.get("editor") == "Text"  # and Tools → 🔤 Replace text
+        board = a.get("editor") == "Canvas"  # and Image to image → 🧱 Canvas
         info = {"source_id": src_id, "source_path": src_path,
-                "editor": "Puppet warp" if warp else "Text" if text else "Adjust", "settings": settings_}
+                "editor": "Puppet warp" if warp else "Text" if text else "Canvas" if board else "Adjust", "settings": settings_}
         try:
             rec = edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit,
-                                            extra={"puppet": adjust} if warp else {"text": adjust} if text else {"adjust": adjust},
-                                            suffix="warped" if warp else "text" if text else "adjusted")
+                                            extra={"puppet": adjust} if warp else {"text": adjust} if text else {"canvas": adjust} if board else {"adjust": adjust},
+                                            suffix="warped" if warp else "text" if text else "canvas" if board else "adjusted")
         finally:
             try:
                 os.remove(f)
@@ -1425,6 +1426,24 @@ def handle_quick(cmd, a):
         out = tmp / f"{str(a.get('name') or 'drawing')[:20]}_{os.getpid()}_{int(_t.time() * 1000)}.png"
         im.save(out)
         return {"path": str(out), "width": im.width, "height": im.height}
+    if cmd == "canvas_prep":  # 🧱 Canvas: what's under the frame (a PNG with see-through empty parts) -> inpaint inputs
+        import base64
+        import io
+        import canvas_fill
+        from PIL import Image
+        raw = base64.b64decode(str(a.get("data") or "").split(",", 1)[-1])
+        if len(raw) > 60_000_000:
+            raise ValueError("That frame is too big.")
+        start, mask, paste, empty = canvas_fill.prep(Image.open(io.BytesIO(raw)))
+        tmp = Path(paths.HOME) / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        stem = tmp / f"canvas_{os.getpid()}_{int(_t.time() * 1000)}"
+        start.save(f"{stem}.png")
+        mask.save(f"{stem}_mask.png")
+        rgba = Image.new("RGBA", paste.size, (255, 255, 255, 0))
+        rgba.putalpha(paste)
+        rgba.save(f"{stem}_paste.png")
+        return {"path": f"{stem}.png", "mask": f"{stem}_mask.png", "paste": f"{stem}_paste.png", "empty": round(empty, 4)}
     if cmd == "sheet_crop":  # 🧩 one figure's part of a character sheet, to touch it up in ✂ Cut out
         from PIL import Image, ImageOps
         src = Path(str(a.get("path") or ""))
@@ -2663,7 +2682,7 @@ def run_side(mid, cmd, a):
 
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
 # app stays responsive (an unanswered Check used to leave every other button waiting)
-NET_QUICK = ("select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
+NET_QUICK = ("select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
              "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts")  # (that one isn't online, but can take a while for a big folder)
 
 

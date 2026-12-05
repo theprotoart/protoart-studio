@@ -25,6 +25,7 @@ const MOCK = `
       { id: "sd15", label: "Stable Diffusion 1.5", family: "sd15", downloaded: true, installed: true },
       { id: "sdxl", label: "SDXL Base 1.0 · 8-bit", family: "sdxl", downloaded: true, installed: true },
       { id: "klein", label: "FLUX.2 Klein 4B · 4-bit", family: "flux2", engine: "mlx", downloaded: true, installed: true },
+      { id: "zimage_turbo_mlx_q4", label: "Z-Image Turbo · 4-bit · ⚡ fast engine", family: "zimage", engine: "mlx", download_gb: 5.9, enough_ram: true },
     ],
     read_settings: {}, privacy_get: { strict: false }, main_folder_get: { path: "/Users/test/Protoart", subs: [], access: true },
     images_dir_get: { path: "/Users/test/Pictures/Protoart", access: true, default: true }, store_info: { kinds: [] }, log_tail: { text: "" },
@@ -115,18 +116,26 @@ const CHECK = `
     page.on("pageerror", (e) => console.log(`  [page error] ${(e.stack || e.message).split("\n").slice(0, 3).join(" | ")}`));
     await page.goto("file://" + path.join(tmp, "renderer", "index.html"));
     await page.waitForTimeout(1500);
-    const tabs = ["home", "create", "i2i", "flow", "video", "tools", "train", "library", "models", "settings", "help"];  // the order of the tab buttons
+    // the order of the tab buttons; the last four are in the top bar's More ▾ menu
+    const tabs = ["home", "create", "i2i", "flow", "video", "tools", "library", "train", "models", "settings", "help"];
+    const clickTab = async (i) => {
+      if (i < 7) return page.evaluate((j) => { const b = document.querySelectorAll("nav > button")[j]; if (b) b.click(); return !!b; }, i);
+      const more = await page.evaluate(() => { const b = document.querySelector(".nav-more"); if (b) b.click(); return !!b; });
+      if (!more) return false;
+      await page.waitForTimeout(150);
+      return page.evaluate((j) => { const b = document.querySelectorAll(".nav-more-menu button")[j]; if (b) b.click(); return !!b; }, i - 7);
+    };
     for (let ti = 0; ti < tabs.length; ti++) {
       const t = tabs[ti];
-      const ok = await page.evaluate((i) => { const b = document.querySelectorAll("nav > button")[i]; if (b) b.click(); return !!b; }, ti);
+      const ok = await clickTab(ti);
       if (!ok) {  // the previous tab broke the page (with the pretend backend's answers): start it again
         console.log(`  (the page had to be reloaded before ${t})`);
         await page.reload(); await page.waitForTimeout(1500);
-        await page.evaluate((i) => document.querySelectorAll("nav > button")[i].click(), ti);
+        await clickTab(ti);
       }
       await page.waitForTimeout(600);
       // Image to image's modes: click each mode button (by its words)
-      const views = t === "i2i" ? ["Change it", "Edit with words", "Remove", "Inpaint", "Text & balloons", "Relight", "Camera angle", "Combine"]
+      const views = t === "i2i" ? ["Restyle", "Change it", "Relight", "Edit with words", "Text & balloons", "Camera angle", "Fix and extend", "Remove", "Inpaint", "Canvas", "Combine"]
         : t === "flow" ? [null, "Templates", "Your character, a pose", "Templates", "Follow a pose", "+menu"] : [null];
       for (const v of views) {
         if (v === "+menu") {  // 🔗 Chain: double-click the canvas → the add-a-step menu, zoomed out a little
@@ -203,6 +212,8 @@ const CHECK = `
     for (const [name, setup] of [
       ["i2i-h3sheet", (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "camera"; vm.form.cam.turnaround = false; vm.form.cam.layout = "h3sheet";
                                 vm.h3Sheet = { prompt: "x", width: 2208, height: 896, full_width: 3168, full_height: 1280, label: "Standard · 5 views", views: 5 }; }],
+      ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";
                                vm.queue = [{ id: 77, cmd: "train_lora", state: "running", label: "cat", model: vm.train.model }];
                                vm.train.cps = [{ path: "/l/cat-step100.safetensors", step: 100 }, { path: "/l/cat-step200.safetensors", step: 200 }];

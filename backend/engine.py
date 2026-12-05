@@ -2261,10 +2261,11 @@ class Engine:
         seed = int(args["seed"]) if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)
         fast = args.get("quality") == "fast"  # ⚡ Fast draft (H3-Tiny) or 🎯 Best motion (the original model)
         enlarge = bool(args.get("enlarge"))  # 🔍 every frame 2× after (Real-ESRGAN x2plus)
-        refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Star of the video
+        refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Reference
         first = args.get("first") or None  # 🖼 Start from this picture
-        if refs and first:
-            raise UserError("🎬 Video: use either ⭐ Star of the video or 🖼 Start from this picture, not both.")
+        last = args.get("last") or None  # 🏁 End on this picture
+        if refs and (first or last):
+            raise UserError("🎬 Video: " + hve.REF_OR_FRAMES)
         if not hve.licence_accepted():
             raise UserError(f"🎬 Video: accept the {hve.LICENCE_NAME} first (the card at the top of the Video tab).")
         if not h3_engine.ready():
@@ -2329,7 +2330,7 @@ class Engine:
             if not fast and not hve.four_ready():
                 hve.make_four(py, on_event, self.cancel_event)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
-                           refs=refs, first=first, fast=fast, enlarge=enlarge)
+                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -2350,7 +2351,7 @@ class Engine:
         out_w, out_h = (width * 2, height * 2) if enlarge else (width, height)
         settings = {"model": "h3_tiny_video" if fast else "h3_video", "prompt": prompt, "negative_prompt": "",
                     "width": out_w, "height": out_h, "made_width": width, "made_height": height,
-                    "quality": "fast" if fast else "best", "enlarge": enlarge, "refs": refs, "first": first,
+                    "quality": "fast" if fast else "best", "enlarge": enlarge, "refs": refs, "first": first, "last": last,
                     "steps": 6 if fast else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
                     "video": str(dst["video"]), "audio": str(dst["audio"]), "clip_seconds": seconds, "fps": 24,
                     "frames": res["timings"].get("frames"), "stages": res["timings"],

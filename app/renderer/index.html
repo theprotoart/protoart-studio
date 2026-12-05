@@ -66,11 +66,17 @@
       <button :class="{active: tab==='flow'}" @click="tab='flow'" title="Chain: send a picture from one model or tool to the next"><i class="led"></i>Chain</button>
       <button :class="{active: tab==='video'}" @click="openVideo()" title="Video: short clips with sound from a description (MiniMax-H3)"><i class="led"></i>Video</button>
       <button :class="{active: tab==='tools'}" @click="tab='tools'"><i class="led"></i>Tools</button>
-      <button :class="{active: tab==='train'}" @click="openTrain()"><i class="led"></i>Train</button>
       <button :class="{active: tab==='library'}" @click="openLibrary()"><i class="led"></i>Library</button>
-      <button :class="{active: tab==='models'}" @click="tab='models'"><i class="led"></i>Models</button>
-      <button :class="{active: tab==='settings'}" @click="tab='settings'; loadLogTail()"><i class="led"></i>Settings</button>
-      <button :class="{active: tab==='help'}" @click="tab='help'"><i class="led"></i>How to</button>
+      <div class="nav-more-wrap" @mouseleave="navMore = false">
+        <button class="nav-more" :class="{active: ['train', 'models', 'settings', 'help'].includes(tab), open: navMore}" @click="navMore = !navMore"
+                :aria-expanded="navMore" title="Train, Models, Settings and How to"><i class="led"></i>{{ ({train: 'Train', models: 'Models', settings: 'Settings', help: 'How to'})[tab] || 'More' }} ▾</button>
+        <div v-if="navMore" class="nav-more-menu" role="menu" @click="navMore = false">
+          <button role="menuitem" :class="{active: tab==='train'}" @click="openTrain()">🎓 Train</button>
+          <button role="menuitem" :class="{active: tab==='models'}" @click="tab='models'">📦 Models</button>
+          <button role="menuitem" :class="{active: tab==='settings'}" @click="tab='settings'; loadLogTail()">⚙️ Settings</button>
+          <button role="menuitem" :class="{active: tab==='help'}" @click="tab='help'">❓ How to</button>
+        </div>
+      </div>
     </nav>
     <div class="rack-slot">
       <!-- Create: presets -->
@@ -82,13 +88,16 @@
             <option v-for="p in presets" :key="p.id" :value="p.name">{{ p.name }}</option>
           </select>
           <button class="ghost" :disabled="!selectedPreset" @click="deletePreset" title="Delete preset">🗑</button>
+          <button class="ghost" :class="{on: presetSaveOpen}" @click="presetSaveOpen = !presetSaveOpen" title="Save the settings you have now as a preset">💾 Save…</button>
           <label v-if="!opts.privacy_mode" class="check nsfw-switch" :class="{on: hideNsfw, locked: opts.sfw_mode}" :title="opts.sfw_mode ? 'Safe-for-work mode is on: NSFW stays hidden (Settings → Content filter)' : 'Hide NSFW (not safe for work) pictures, models and LoRAs. Same switch in Create, Library and Settings.'"><input type="checkbox" :checked="hideNsfw" :disabled="opts.sfw_mode" @change="setHideNsfw($event.target.checked)"> {{ opts.sfw_mode ? '🛡 SFW' : 'Hide NSFW' }}</label>
         </div>
-        <div class="slot-line">
-          <input v-model="newPresetName" placeholder="Save current settings as…" @keyup.enter="savePreset">
-          <button @click="savePreset" :disabled="!newPresetName.trim()">Save</button>
+        <div v-if="presetSaveOpen" class="slot-line">
+          <input v-model="newPresetName" placeholder="Save current settings as…" @keyup.enter="savePreset(); presetSaveOpen = !!newPresetName.trim()">
+          <button @click="savePreset(); presetSaveOpen = false" :disabled="!newPresetName.trim()">Save</button>
           <label class="check" title="Also save the prompt and negative prompt in the preset"><input type="checkbox" v-model="presetIncludesPrompt"> incl. prompt</label>
-          <label v-if="!opts.privacy_mode" class="check" title="Hide the models and LoRAs you tagged ● People (made of real people)"><input type="checkbox" :checked="opts.hide_people" @change="setHidePeople($event.target.checked)"> Hide People</label>
+        </div>
+        <div v-else-if="!opts.privacy_mode" class="slot-line">
+          <label class="check" title="Hide the models and LoRAs you tagged ● People (made of real people)"><input type="checkbox" :checked="opts.hide_people" @change="setHidePeople($event.target.checked)"> Hide People</label>
         </div>
       </div>
       <!-- Image to image: the model -->
@@ -122,7 +131,10 @@
       <!-- Tools: the engine -->
       <div v-else-if="tab==='tools'" class="slot-engine">
         <span class="eng slot-label">Engine <span class="hint">{{ backendDead ? 'stopped' : busy ? 'working · ' + queue.length + ' in queue' : 'running, idle' }}</span></span>
-        <div class="slot-line">
+        <div v-if="!busy && !backendDead && !engineMenu" class="slot-line">
+          <button class="link small" @click="engineMenu = true" title="Force stop & restart, Force quit: for when a job takes far too long or Stop doesn't respond">Engine options…</button>
+        </div>
+        <div v-else class="slot-line">
           <button class="danger" @click="forceStop"
                   title="Stops the engine at once (no waiting for the current step), frees its memory and starts it again. The job that was running is lost; waiting jobs are added back.">⟲ Force stop &amp; restart</button>
           <button v-if="!quitAsk" class="danger-outline" @click="quitAsk = true" title="Closes Protoart Studio immediately, even in the middle of a job">⏻ Force quit</button>
@@ -132,7 +144,7 @@
           </template>
         </div>
         <span class="hint" v-if="quitAsk">Quit now? Anything running or waiting is lost.</span>
-        <span class="hint" v-else>If a picture takes far too long or Stop doesn't respond.</span>
+        <span class="hint" v-else-if="busy || backendDead || engineMenu">If a picture takes far too long or Stop doesn't respond.<template v-if="!busy && !backendDead"> <button class="link small" @click="engineMenu = false">hide</button></template></span>
       </div>
       <!-- Library: search and filters -->
       <div v-else-if="tab==='library'" class="slot-library">
@@ -383,26 +395,43 @@
       <section class="cfold" :class="{shut: cfShut('prompt')}">
         <label @click="cfToggle('prompt', $event)">Prompt <span class="hint" v-if="['sd15','sdxl'].includes(family)">~{{ roughTokens(form.prompt) }} tokens<template v-if="roughTokens(form.prompt) > 75"> · long prompt: read in {{ Math.ceil(roughTokens(form.prompt) / 75) }} parts, nothing is cut off</template> · <span title="(word:1.3) = stronger, [word] = weaker, BREAK = start a new part">(word:1.3) weights work</span></span><span v-if="cfShut('prompt')" class="cfold-sum">{{ cfSummary('prompt') }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
         <div class="dropzone" :class="{over: dragOver}" @dragover.prevent="dragOver=true" @dragleave="dragOver=false" @drop.prevent="onDrop">
-          <textarea class="tape" v-model="form.prompt" rows="4" placeholder="Describe the image… or drop a picture here to turn it into a prompt" @keydown.meta.enter="generate"></textarea>
-          <div v-if="dragOver" class="drop-hint">Drop to {{ i2p.mode==='tags' ? 'tag' : 'describe' }} this image</div>
+          <textarea class="tape" v-model="form.prompt" rows="4" placeholder="Describe the image… or drop a picture here to edit it or turn it into a prompt" @keydown.meta.enter="generate"></textarea>
+          <div v-if="dragOver" class="drop-hint">{{ dropMode === 'edit' ? 'Drop to edit this picture' : dropMode === 'draw' ? 'Drop to ' + (i2p.mode==='tags' ? 'tag' : 'describe') + ' this picture' : 'Drop a picture: then choose what it’s for' }}</div>
+          <div v-if="dropChoice" class="drop-choice" role="dialog" aria-label="What is this picture for?">
+            <img :src="fileUrl(dropChoice.path)" alt="">
+            <div class="drop-choice-btns">
+              <button :class="{suggest: dropChoice.suggest === 'edit'}" @click="dropPick('edit')" title="Open it in Image to image → Edit with words: say what to change (“make the jacket red”)">✏️ <b>Edit this picture</b></button>
+              <button :class="{suggest: dropChoice.suggest === 'guide'}" @click="dropPick('guide')" title="Open it in Image to image → Change it: your prompt is drawn following its layout and colours">🧭 <b>Use as a guide</b></button>
+              <button :class="{suggest: dropChoice.suggest === 'prompt'}" @click="dropPick('prompt')" title="The picture reader describes it and the description becomes your prompt">📝 <b>Write a prompt from it</b></button>
+            </div>
+            <div class="drop-choice-foot">
+              <span class="seg small" title="What a dropped picture does: Auto asks (this), Draw always writes a prompt from it, Edit always opens it to edit">
+                <button v-for="m in [['auto','Auto'],['draw','Draw'],['edit','Edit']]" :key="m[0]" :class="{on: dropMode === m[0]}" @click="setDropMode(m[0])">{{ m[1] }}</button></span>
+              <button class="link" @click="dropChoice = null">✕ Cancel</button>
+            </div>
+          </div>
         </div>
         <div class="ptools" role="toolbar" aria-label="Prompt tools">
           <button class="ptool" :class="{open: ptool === 'enhance'}" @click="togglePtool('enhance')"
                   :title="'Enhance: rewrite your prompt with more detail (' + (naturalPrompts() ? 'a detailed description' : 'tags, best for ' + familyLabel) + ')'">
             <i class="ptool-lamp" :class="{on: form.enhance_prompt}"></i>✨<b>Enhance</b></button>
-          <button class="ptool" :class="{open: ptool === 'saved'}" @click="togglePtool('saved')" title="📒 Prompts you saved: use one, or save this one">📒<b>Saved</b></button>
           <button class="ptool" :class="{open: ptool === 'image'}" @click="togglePtool('image')" title="Turn a picture into a prompt (or drop a picture on the prompt box)">🖼<b>From image</b></button>
+          <button class="ptool" :class="{open: ptool === 'zstyle', on: !!zstyle.applied}" @click="togglePtool('zstyle')" title="Styles: wrap your prompt in one of 123 photo, illustration and wild styles (made for Z-Image Turbo; fine with other models that read sentences). Click another to swap, the same one to take it off">🎨<b>Styles</b></button>
+          <template v-if="ptoolsMore || ['saved', 'random', 'ideas', 'film', 'convert'].includes(ptool) || wild.open || batch.open">
+          <button class="ptool" :class="{open: ptool === 'saved'}" @click="togglePtool('saved')" title="📒 Prompts you saved: use one, or save this one">📒<b>Saved</b></button>
           <button class="ptool" :class="{open: ptool === 'random'}" @click="randomPrompt(); ptool = 'random'; wild.open = false"
                   :title="naturalPrompts() ? 'A random scene written in sentences (what ' + familyLabel + ' reads best); its options open below' : 'A random Danbooru-style tag prompt; its options open below'">
             <i class="ptool-lamp" :class="{on: rnd.every}"></i>🎲<b>Random</b></button>
           <button class="ptool" :class="{open: ptool === 'ideas'}" @click="togglePtool('ideas')" title="Ideas: hundreds of tested tags by category (pose, eyes, hair, hats, expressions, outfits, shoes, framing, styles): click one to add it, or 🎲 for a random one">📚<b>Ideas</b></button>
           <button class="ptool" :class="{open: ptool === 'film'}" @click="togglePtool('film')" title="Film look: make the picture look shot on film or an old camera (warm portrait film, night film, black and white, instant photo, disposable camera, light leaks…)"><i class="ptool-lamp" :class="{on: film.applied}"></i>🎞<b>Film</b></button>
-          <button class="ptool" :class="{open: ptool === 'zstyle', on: !!zstyle.applied}" @click="togglePtool('zstyle')" title="Styles: wrap your prompt in one of 123 photo, illustration and wild styles (made for Z-Image Turbo; fine with other models that read sentences). Click another to swap, the same one to take it off">🎨<b>Styles</b></button>
           <button class="ptool" :class="{open: ptool === 'convert'}" @click="togglePtool('convert')" title="Convert the prompt: plain sentences ⇄ Stable Diffusion tags, so a prompt you like works with any kind of model">⇄<b>Convert</b></button>
           <button class="ptool" @click="swapGender" title="Swap gender: the women in the prompt become men and the men women (“a woman in a brown outfit” → “a man in a brown outfit”, 1girl → 1boy, her → his). Works on sentences and tags; ↩ undo puts it back">⚥<b>Swap gender</b></button>
           <button class="ptool" :class="{open: wild.open}" @click="togglePtool('wild')" title="Wildcards: {red|blue} picks one per image; __name__ picks a line from a wildcard file">{ }<b>Wildcards</b></button>
           <button class="ptool" :class="{open: batch.open}" @click="batch.open = true" title="Prompt list: queue one job per line of a list of prompts">📋<b>List</b></button>
           <button class="ptool" @click="$refs.settingsPick.click()" title="Load the settings a picture was made with (A1111, ComfyUI, InvokeAI or this app write them into PNGs), or a .json of settings / a ComfyUI workflow">📥<b>Settings</b></button>
+          </template>
+          <button class="ptool ptool-more" :class="{open: ptoolsMore}" @click="ptoolsMore = !ptoolsMore; saveJSONPublic('protoart.ptoolsMore', ptoolsMore)"
+                  :title="ptoolsMore ? 'Show only Enhance, From image and Styles' : 'More prompt tools: Saved, Random, Ideas, Film look, Convert, Swap gender, Wildcards, List, Load settings'">{{ ptoolsMore ? '‹' : '⋯' }}<b>{{ ptoolsMore ? 'Less' : 'More' }}</b></button>
           <input ref="settingsPick" type="file" accept=".png,.jpg,.jpeg,.webp,.json,application/json,image/png,image/jpeg,image/webp" hidden @change="onSettingsPicked">
           <button v-if="undoPrompt" class="link ptool-undo" @click="form.prompt = undoPrompt; undoPrompt = null" title="Put the prompt back as it was">↩ undo</button>
         </div>
@@ -487,6 +516,8 @@
             <label class="check" title="Anime-style tags (WD tagger): for Pony, Illustrious and SD 1.5 anime models"><input type="radio" value="tags" v-model="i2p.mode"> Danbooru tags</label>
             <label class="check" title="Add to what's in the prompt box instead of replacing it"><input type="checkbox" v-model="i2p.append"> append</label>
             <button class="ghost small" @click="$refs.filePick.click()">Choose a picture…</button>
+            <span class="drop-mode" title="What a picture dropped on the prompt box does: Auto asks (edit it, use it as a guide, or write a prompt), Draw always writes a prompt, Edit always opens it to edit">Dropped pictures
+              <span class="seg small"><button v-for="m in [['auto','Auto'],['draw','Draw'],['edit','Edit']]" :key="m[0]" :class="{on: dropMode === m[0]}" @click="setDropMode(m[0])">{{ m[1] }}</button></span></span>
           </div>
           <div class="hint">Or drop a picture on the prompt box.</div>
         </div>
@@ -1328,12 +1359,15 @@
   <main v-if="tab==='home'" class="home-tab">
     <h2 class="home-hello">What would you like to do?</h2>
     <div class="home-cards">
-      <button v-for="c in HOME_CARDS" :key="c.tab" class="home-card" @click="homeGo(c.tab)">
+      <button v-for="c in HOME_CARDS" :key="c.tab" class="home-card" @click="homeGo(c.tab)"
+              @mouseenter="c.video && $event.currentTarget.querySelector('video')?.play().catch(() => {})"
+              @mouseleave="c.video && $event.currentTarget.querySelector('video')?.pause()">
         <span v-if="c.before" class="home-pic home-ba">
           <img :src="'assets/' + c.pic" alt="" :style="{ objectPosition: c.pos }" loading="lazy">
           <img :src="'assets/' + c.before" alt="" class="home-ba-before" :style="{ objectPosition: c.pos }" loading="lazy">
           <span class="home-ba-tag l">Before</span><span class="home-ba-tag r">After</span>
         </span>
+        <video v-else-if="c.video" :src="'assets/' + c.video" :poster="'assets/' + c.pic" class="home-pic" muted loop playsinline preload="none" :style="{ objectPosition: c.pos || '50% 50%' }"></video>
         <img v-else :src="'assets/' + c.pic" alt="" class="home-pic" :style="{ objectPosition: c.pos || '50% 50%' }" loading="lazy">
         <span class="home-name">{{ c.icon }} {{ c.title }}</span>
         <span class="home-text">{{ c.text }}</span>
@@ -1538,7 +1572,7 @@
         </div></div>
       <div class="vid-row"><span class="vid-label">Picture <span class="hint">(optional)</span></span>
         <div class="vid-pics">
-          <div v-for="slot in [['star', '⭐ Star of the video', 'Who or what the clip is about: your cat, a person, a product, in a new scene. Call it “Picture 1” in the description if you like.'], ['first', '🖼 Start from this picture', 'The clip starts from this picture and it comes to life: describe what happens next. The Size is set to the picture’s shape by itself.']]" :key="slot[0]"
+          <div v-for="slot in [['star', '⭐ Reference', 'Who or what the clip is about (your cat, a person, a product) in a new scene: the picture itself isn’t in the clip. Call it “Picture 1” in the description if you like.'], ['first', '🖼 Start from this picture', 'The clip starts from this picture and it comes to life: describe what happens next. The Size is set to the picture’s shape by itself.'], ['last', '🏁 End on this picture', 'The clip ends on this picture. With a start picture too, the clip makes the motion from one to the other.']]" :key="slot[0]"
                class="vid-pic" :class="{on: vid[slot[0]]}" :title="slot[2]"
                @dragover.prevent @drop.prevent="vidDrop(slot[0], $event)">
             <img v-if="vid[slot[0]]" :src="fileUrl(vid[slot[0]])" alt="">
@@ -1551,7 +1585,9 @@
             </div>
           </div>
           <input ref="vidPic" type="file" accept="image/*" style="display:none" @change="vidPicPicked">
-          <div v-if="vid.first && vid.sizeMsg" class="hint">✓ {{ vid.sizeMsg }}</div>
+          <div v-if="(vid.first || vid.last) && vid.sizeMsg" class="hint">✓ {{ vid.sizeMsg }}</div>
+          <div v-if="vid.first && vid.last" class="hint">The clip moves from the start picture to the end picture: describe what happens in between.</div>
+          <div class="hint vid-pics-note">A ⭐ Reference or start / end pictures: the video model takes one kind or the other.</div>
         </div></div>
       <div class="vid-row"><span class="vid-label">Size</span>
         <div class="vid-sizes">
@@ -1587,7 +1623,7 @@
           <audio v-if="r.settings && r.settings.audio" :src="fileUrl(r.settings.audio)" preload="auto"></audio>
           <p class="vid-prompt" :title="r.prompt">{{ r.prompt }}</p>
           <div class="vid-actions">
-            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ r.settings?.refs?.length ? ' · ⭐' : r.settings?.first ? ' · 🖼' : '' }} · seed {{ r.seed }}</span>
+            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
             <button class="ghost" @click="vidUse(r)" title="Put this clip's description, size, length and seed back in the form">↺ Use again</button>
             <button class="ghost" @click="showInFolder(r.settings?.video || r.path)" title="Show the clip (.mp4) and its sound (.wav) in Finder">📂</button>
           </div>
@@ -1728,6 +1764,20 @@
     <div class="model-panels">
       <div class="fold-all-links models-fold-all"><button class="link small" @click="modelsFoldAll(true)" title="Fold every panel and model group down to its title">collapse all</button> /
         <button class="link small" @click="modelsFoldAll(false)" title="Open every panel and model group">expand all</button></div>
+      <section v-if="recommendedModels().length" class="rec-models" aria-label="Recommended for this Mac">
+        <h3>⭐ Recommended for this Mac <span class="hint">· {{ sys.ram_gb || 8 }} GB of memory: these cover most of what people make</span></h3>
+        <div class="rec-grid">
+          <div v-for="r in recommendedModels()" :key="r.id" class="rec-card" :class="{have: isInstalled(r.m)}">
+            <b>{{ r.m.label.split(' · ')[0] }}</b>
+            <span class="hint">{{ r.why }}</span>
+            <span class="rec-foot">
+              <template v-if="isInstalled(r.m)">✓ On this Mac <button class="link" @click="selectModel(r.m.id); tab = 'create'">Use it →</button></template>
+              <template v-else-if="downloadJob(r.m)">⬇ Downloading…</template>
+              <button v-else class="small" @click="downloadModel(r.m)">⬇ Download · {{ modelSizeText(r.m).replace(' download', '') }}</button>
+            </span>
+          </div>
+        </div>
+      </section>
       <!-- 📥 one box for any link: a ComfyUI workflow, a Civitai / Hugging Face model page, a GitHub repository -->
       <section class="mpanel" id="mp-link" :class="{open: mpanels.link}">
         <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a 🧩 add-on on GitHub or Codeberg</span></h3>
@@ -2381,7 +2431,11 @@
     <section class="tool-actions">
       <div class="tools-watch"><button class="link watch" @click="openLink('tut_tools')" title="Part 3 on YouTube: an introduction to the Tools window">▶ Watch the Tools tutorial</button></div>
       <div class="reset-all-row">
-        <button class="patch-toggle" :class="{on: patch.on}" @click="patchToggle"
+        <div class="seg tools-view" title="How Tools opens: it remembers your choice">
+          <button :class="{on: toolsView === 'quick'}" @click="setToolsView('quick')" title="One click each: drop a picture, pick a tool">⚡ Quick tools</button>
+          <button :class="{on: toolsView === 'modules'}" @click="setToolsView('modules')" title="Every tool with all its settings">🎛 All modules</button>
+        </div>
+        <button class="patch-toggle" :class="{on: patch.on}" @click="setToolsView(patch.on ? 'modules' : 'patch')"
                 :title="patch.on ? 'Hide the patchbay (your cables are kept)' : 'Show the patchbay: wire the tools together with cables to run them one after another, in the order you choose'">
           <i class="patch-lamp"></i><span class="patch-lever"><b></b></span><span>PATCHBAY</span></button>
         <span class="grow"></span>
@@ -2846,8 +2900,21 @@
         <p class="hint patch-hint">{{ patch.msg || 'Drag from an OUT jack to an IN jack to plug a cable in (or click one, then the other). Drag a module\'s name (or press ‹ ›) to move it left or right. Drag a plugged-in end away, or double-click a cable, to unplug it. Each module uses its own settings below; REMOVE uses what you paint on the picture.' }}
           <template v-if="patchLoose.length"> · <span class="warn-text">{{ patchLoose.length === 1 ? 'one module is' : patchLoose.length + ' modules are' }} patched but not reached from PICTURE, so {{ patchLoose.length === 1 ? 'it is' : 'they are' }} skipped.</span></template></p>
       </div>
+      <!-- ⚡ Quick tools: one click each, with each module's own settings (🎛 All modules shows them) -->
+      <div v-if="toolsView === 'quick'" class="quick-tools">
+        <p class="hint">{{ tool.source ? 'Pick a tool: it runs on the picture on the left with its usual settings.' : 'Drop a picture on the left (or click it to choose one), then pick a tool.' }}
+          Settings for each are in <button class="link small" @click="setToolsView('modules')">🎛 All modules</button>; to run several in a row, the <button class="link small" @click="setToolsView('patch')">🔌 patchbay</button>.</p>
+        <div class="quick-grid">
+          <button v-for="q in QUICK_TOOLS" :key="q.id" class="quick-tile" :disabled="!tool.source || busyTool(q.id)" @click="quickTool(q.id)" :title="q.tip">
+            <span class="quick-icon">{{ q.icon }}</span><b>{{ q.label }}</b><span class="hint">{{ q.text }}</span></button>
+        </div>
+        <div v-if="tool.latest && quickLast" class="row quick-after">
+          <span class="hint">✓ {{ quickLast }} done.</span>
+          <button class="ghost small" @click="setToolsView('patch')" title="Open the patchbay to run several tools one after another">🔌 Chain more tools in the patchbay</button>
+        </div>
+      </div>
       <!-- The single-job tools as tall rack modules, side by side (like 500-series studio gear) -->
-      <div class="module-rack">
+      <div v-show="toolsView !== 'quick'" class="module-rack">
         <div class="card rack-module run-module">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">▶</span>
             <h3>Run chain</h3><span class="mod-sub">one finished picture</span></div>
@@ -2860,7 +2927,7 @@
           </div>
           <div class="mod-foot">
             <button class="primary mod-go" :disabled="!tool.source || !!patch.running" @click="patchRun">{{ patch.running ? 'Running…' : '▶ Run patch' }}</button>
-            <button class="ghost small" @click="patchToggle" title="Show the patchbay to change the cables">Edit</button>
+            <button class="ghost small" @click="setToolsView('patch')" title="Show the patchbay to change the cables">Edit</button>
             <span class="mod-plate">Chain · CH-0</span>
           </div>
           </template>
@@ -3901,10 +3968,17 @@
 
   <!-- ============================ SETTINGS ============================ -->
   <!-- ============================ IMAGE TO IMAGE ============================ -->
-  <main v-if="tab==='i2i'" class="i2i">
+  <main v-if="tab==='i2i'" class="i2i" :class="{'canvas-on': i2iView === 'canvas', basic: basicMode}">
     <section class="i2i-left">
+      <div class="mode-row i2i-mode-row">
+        <div class="seg mode-seg" title="Basic shows the essentials; Advanced adds steps, LoRAs and ControlNet. The same switch as in Create: nothing is lost when you switch.">
+          <button :class="{on: basicMode}" @click="setUiMode('basic')">Basic</button>
+          <button :class="{on: !basicMode}" @click="setUiMode('advanced')">Advanced</button>
+        </div>
+        <span class="hint">{{ basicMode ? 'the essentials' : 'every control' }}</span>
+      </div>
       <div class="i2i-foldall"><button class="link watch" @click="openLink('tut_i2i')" title="Part 2 on YouTube: Image to image">▶ Watch the tutorial</button> · <button class="link" @click="i2iFoldAll(true)" title="Fold every card down to its title">collapse all</button> · <button class="link" @click="i2iFoldAll(false)">expand all</button></div>
-      <div class="card i2ifold" :class="{shut: i2iShut('picture')}">
+      <div class="card i2ifold canvas-keep" :class="{shut: i2iShut('picture')}">
         <h3 @click="i2iFoldToggle('picture', $event)">1 · Picture <span v-if="i2iShut('picture')" class="cfold-sum">{{ form.init_image ? form.init_image.split('/').pop() : 'none yet' }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
         <div v-if="!form.init_image" class="start-drop" :class="{over: startDragOver}"
              @dragover.prevent="startDragOver=true" @dragleave="startDragOver=false" @drop.prevent="onStartDrop"
@@ -3949,18 +4023,23 @@
           <button class="link" @click="form.init_image = ''; controlMap = null">remove</button>
         </div>
         <input ref="startPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="onStartPicked">
+        <div class="i2i-groups" role="tablist" aria-label="What to do with the picture">
+          <button v-for="g in I2I_GROUPS" :key="g.id" class="i2i-group" :class="{on: i2iGroup() === g.id}" @click="pickI2iGroup(g)">
+            <span class="ig-icon">{{ g.icon }}</span><b>{{ g.title }}</b><small>{{ g.text }}</small></button>
+        </div>
         <div class="seg i2i-modes">
-          <button :class="{on: form.i2i_mode === 'edit'}" @click="setI2iMode('edit')" title="Describe a change in words (FLUX.2 Klein): “make the jacket red”, “add a hat”, “make it a watercolour”">✨ Edit with words</button>
-          <button :class="{on: form.i2i_mode === 'change'}" @click="setI2iMode('change')" title="Change the whole picture, keep as much as you like">🔄 Change it</button>
-          <button :class="{on: form.i2i_mode === 'inpaint'}" @click="setI2iMode('inpaint')" title="Paint over a part and redraw only that part">🖌 Inpaint</button>
-          <button :class="{on: form.i2i_mode === 'outpaint'}" @click="setI2iMode('outpaint')" title="Make the picture bigger and fill in the new area">↔ Expand</button>
-          <button :class="{on: form.i2i_mode === 'text'}" @click="setI2iMode('text')" title="Add words, speech and thought balloons and sound effects in a real font, or replace words already in the picture">🔤 Text &amp; balloons</button>
-          <button :class="{on: form.i2i_mode === 'relight'}" @click="setI2iMode('relight')" title="New light on the picture (IC-Light): described in words or copied from a reference picture, on your own background or a new one">💡 Relight</button>
-          <button :class="{on: form.i2i_mode === 'remove'}" @click="setI2iMode('remove')" title="Paint over something and it disappears, filled in from what's around it (no prompt or model needed)">🩹 Remove</button>
-          <button :class="{on: form.i2i_mode === 'combine'}" @click="setI2iMode('combine')" title="Put a character (or anything) from another picture into this scene, just by asking: “add this character sitting on the bench”. Its light is matched to the scene">🧩 Combine</button>
-          <button :class="{on: form.i2i_mode === 'camera'}" @click="setI2iMode('camera')" title="See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)">📷 Camera angle</button>
-          <button :class="{on: form.i2i_mode === 'peel'}" @click="setI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
-          <button :class="{on: form.i2i_mode === 'faceswap'}" @click="setI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
+          <button v-show="inI2iGroup('edit')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'edit'}" @click="pickI2iMode('edit')" title="Describe a change in words (FLUX.2 Klein): “make the jacket red”, “add a hat”, “make it a watercolour”">✨ Edit with words</button>
+          <button v-show="inI2iGroup('change')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'change'}" @click="pickI2iMode('change')" title="Change the whole picture, keep as much as you like">🔄 Change it</button>
+          <button v-show="inI2iGroup('inpaint')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'inpaint'}" @click="pickI2iMode('inpaint')" title="Paint over a part and redraw only that part">🖌 Inpaint</button>
+          <button v-show="inI2iGroup('outpaint')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'outpaint'}" @click="pickI2iMode('outpaint')" title="Make the picture bigger and fill in the new area">↔ Expand</button>
+          <button v-show="inI2iGroup('text')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'text'}" @click="pickI2iMode('text')" title="Add words, speech and thought balloons and sound effects in a real font, or replace words already in the picture">🔤 Text &amp; balloons</button>
+          <button v-show="inI2iGroup('relight')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'relight'}" @click="pickI2iMode('relight')" title="New light on the picture (IC-Light): described in words or copied from a reference picture, on your own background or a new one">💡 Relight</button>
+          <button v-show="inI2iGroup('remove')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'remove'}" @click="pickI2iMode('remove')" title="Paint over something and it disappears, filled in from what's around it (no prompt or model needed)">🩹 Remove</button>
+          <button v-show="inI2iGroup('combine')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'combine'}" @click="pickI2iMode('combine')" title="Put a character (or anything) from another picture into this scene, just by asking: “add this character sitting on the bench”. Its light is matched to the scene">🧩 Combine</button>
+          <button v-show="inI2iGroup('camera')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" title="See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)">📷 Camera angle</button>
+          <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
+          <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap'}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
+          <button v-show="i2iGroup() === 'fix'" :class="{on: i2iView === 'canvas'}" @click="openCanvas" title="A board you grow one frame at a time: drag the frame half off the picture and Fill, again and again, in any direction">🧱 Canvas</button>
         </div>
         <div v-if="(form.i2i_mode === 'inpaint' || (form.i2i_mode === 'outpaint' && form.outpaint_engine === 'model')) && inpaintModels.some((m) => m.family === family)" class="hint inpaint-model-note">
           <label class="check" title="Inpainting models are made for filling in painted areas: edges blend in better. Off: your model at the top does it.">
@@ -5002,7 +5081,7 @@
           “add sunglasses”, “replace the sky with a sunset”, “turn it into a watercolour painting”, “remove the people in the background”.</p>
         <p v-if="editModel() && !editModel().cached" class="hint warn">The first edit downloads FLUX.2 Klein (~{{ editModel().download_gb }} GB), then it works offline.</p>
       </div>
-      <div v-if="!i2iUsesKlein && !['faceswap', 'text', 'relight'].includes(form.i2i_mode)" class="card i2ifold" :class="{shut: i2iShut('steps')}">
+      <div v-if="!i2iUsesKlein && !['faceswap', 'text', 'relight'].includes(form.i2i_mode)" class="card i2ifold adv-only" :class="{shut: i2iShut('steps')}">
         <h3 @click="i2iFoldToggle('steps')">Sampler, steps &amp; guidance <span class="hint">{{ currentModel ? currentModel.label : '' }} · model is chosen at the top</span>
           <span v-if="i2iShut('steps')" class="cfold-sum">{{ (samplers.find((x) => x.id === form.sampler) || {}).label || '' }} · {{ form.steps }} steps · CFG {{ form.cfg }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
         <label class="i2i-sampler-label">Sampler <span class="hint">· the same as Create's</span></label>
@@ -5057,7 +5136,7 @@
         <div class="hint">{{ familyLabel }} · the sampler, steps and guidance are shared with Create.</div>
       </div>
 
-      <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight'].includes(form.i2i_mode)" class="card i2i-loras i2ifold" :class="{shut: i2iShut('loras')}">
+      <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight'].includes(form.i2i_mode)" class="card i2i-loras i2ifold adv-only" :class="{shut: i2iShut('loras')}">
         <h3 @click="i2iFoldToggle('loras', $event)">LoRAs <span class="hint">· {{ form.loras.length ? form.loras.length + ' active · ' : '' }}{{ compatibleLoras.length }} available for {{ familyLabel }} · its own list (separate from Create's)</span>
           <button v-if="form.loras.length" class="link small-link" @click="form.loras = []">clear all</button><span class="cfold-chev" aria-hidden="true"></span></h3>
         <div v-for="(l, i) in form.loras" :key="l.name" class="lora-row">
@@ -5103,7 +5182,7 @@
         <p class="hint">Run a picture through several models and tools in turn (e.g. SDXL → Z-Image for detail → MiniMax-H3 to finish) in the <b>Chain</b> tab: steps are connected with cables, and each step only offers the models that can do it.</p>
         <button class="ghost" @click="chainToFlow">🔗 Open this picture in Chain</button>
       </div>
-      <div v-if="!['change', 'faceswap', 'text', 'relight'].includes(form.i2i_mode)" class="card hint cn-off i2ifold" :class="{shut: i2iShut('cnoff')}">
+      <div v-if="!['change', 'faceswap', 'text', 'relight'].includes(form.i2i_mode)" class="card hint cn-off i2ifold adv-only" :class="{shut: i2iShut('cnoff')}">
         <h3 class="cn-off-head" @click="i2iFoldToggle('cnoff', $event)">2 · ControlNet is off <span class="cfold-chev" aria-hidden="true"></span></h3>
         <div>ControlNet is off while {{ form.i2i_mode === 'camera' ? 'changing the camera angle' : form.i2i_mode === 'combine' ? 'combining' : form.i2i_mode === 'peel' ? 'peeling layers' : form.i2i_mode === 'remove' ? 'removing' : form.i2i_mode === 'faceswap' ? 'swapping faces' : form.i2i_mode === 'edit' ? 'editing with words' : 'inpainting or expanding' }}.</div>
         <div v-if="form.i2i_mode === 'edit'" class="cn-off-tips">Edit with words already keeps the layout, and <b>More pictures</b> above lend it a style, an outfit or a face.
@@ -5260,6 +5339,33 @@
         (browsers with many tabs, Discord, other image apps) and pictures get several times faster.<template v-if="memLow.sdxl"> On an 8 GB Mac, SD 1.5 models or ⚡ fast mode are also much quicker than SDXL.</template></span>
         <button class="ghost small" @click="memLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="error && errorHere()" class="error-box closable" :class="{ 'error-retry': needsDownload(error) }"><span>{{ error }}</span><button v-if="needsDownload(error)" class="primary" :disabled="dlBusy" @click="downloadAndRetry" title="Open the connection for this job, download what it needs from Hugging Face (once), and run it again">{{ dlBusy ? 'Downloading…' : '⬇ Download it now' }}</button><button class="ghost small err-diag" @click="copyDiagnostics" title="Copy what went wrong (the app's version, this Mac, the message and the end of the backend log, with your user name taken out) to paste into a message">{{ diagCopied ? '✓ Copied' : '📋 Copy diagnostics' }}</button><button class="ghost small err-close" @click="error = ''" title="Hide this message">✕</button></div>
+      <div v-if="i2iView === 'canvas'" class="card canvas-card">
+        <div class="canvas-head"><h3>🧱 Canvas</h3>
+          <span class="hint">Drag the frame half off the picture and ✨ Fill: the empty part is drawn to match. Again in any direction to keep growing it.</span>
+          <button class="ghost small" @click="i2iView = 'i2i'" title="Back to the picture and its tools (the canvas stays as it is)">✕ Close</button></div>
+        <textarea class="tape" v-model="form.prompt" rows="2" placeholder="What to draw in the frame… (the scene, kept the same each time: “a mountain lake at dawn, pine forest”)"></textarea>
+        <div class="row canvas-controls">
+          Frame <div class="seg"><button v-for="s in cnvSides" :key="s" :class="{on: cnv.side === s}" @click="cnvSetSide(s)">{{ s }}</button></div>
+          <label v-if="cnvWhat === 'redraw'" class="cnv-strength" title="How much the part under the frame changes: low keeps it close, high redraws it">Change
+            <input type="range" min="0.2" max="1" step="0.05" v-model.number="cnv.strength"> {{ Math.round(cnv.strength * 100) }}%</label>
+          <span class="seg cnv-nudge" title="Move the frame a quarter of its size">
+            <button @click="cnvNudge(-1, 0)">←</button><button @click="cnvNudge(0, -1)">↑</button><button @click="cnvNudge(0, 1)">↓</button><button @click="cnvNudge(1, 0)">→</button></span>
+        </div>
+        <div class="canvas-wrap"><canvas ref="cnvView" class="canvas-view" :class="{busy: cnv.busy}" @pointerdown="cnvDown" @pointermove="cnvMove" @pointerup="cnvUp" @pointercancel="cnvUp"></canvas></div>
+        <div class="hint">{{ cnvWhat === 'new' ? 'An empty canvas: ✨ Fill makes a new picture in the frame (or drop a picture in 1 · Picture and ↺ Start over from it).'
+          : cnvWhat === 'extend' ? 'Fill draws the empty part of the frame to match the picture (and blends the seam).'
+          : cnvWhat === 'redraw' ? 'The frame is all over the picture: Fill redraws that part (Change sets how much).'
+          : 'The frame is away from the picture: move it so it touches it.' }}<template v-if="cnv.msg"> · {{ cnv.msg }}</template></div>
+        <div class="canvas-actions">
+          <button class="primary" @click="cnvFill" :disabled="backendDead || cnv.busy">{{ cnv.busy ? '✨ Filling…' : '✨ Fill the frame' }}</button>
+          <button class="ghost" @click="cnvUndo" :disabled="!cnv.undo || cnv.busy">↶ Undo</button>
+          <button class="ghost" @click="cnvSave(false)" :disabled="!cnv.w || cnv.busy">💾 Save to Library</button>
+          <button class="ghost" @click="cnvSave(true)" :disabled="!cnv.w || cnv.busy" title="Save it, then open it in Image to image to touch it up (Edit with words, Inpaint…)">🖼 Use as the picture</button>
+          <button class="ghost" @click="cnvStartOver(false)" :disabled="cnv.busy" :title="form.init_image ? 'Start again from the picture in 1 · Picture' : 'Start again with an empty canvas'">↺ Start over</button>
+          <button v-if="runningJob && cnv.busy" class="danger" @click="cancelJob(runningJob.id)">■ Stop</button>
+        </div>
+        <div class="hint">Draws with SD 1.5 and SDXL models (an inpainting model when you have one for it); your LoRAs and settings from Create apply.</div>
+      </div>
       <div v-if="h3LicenceShown()" class="card cn-guide model-guide h3-licence">
         <div class="cn-guide-head"><h3>📜 MiniMax-H3-Image · licence</h3></div>
         <p>Before its first download (~49 GB once, plus a ~27 GB 4-bit copy on this Mac's drive), please read and accept the
@@ -6082,6 +6188,9 @@
 
   <main v-if="tab==='settings'" class="settings" @click="foldSettings($event)">
   <div class="cfold-all set-fold-all">
+    <input class="set-search" type="search" v-model="settingsQuery" @input="settingsSearch" @click.stop placeholder="🔍 Find a setting… (memory, folder, offline, language…)"
+           aria-label="Find a setting">
+    <span v-if="settingsQuery.trim()" class="hint">{{ settingsHits ? settingsHits + ' section' + (settingsHits === 1 ? '' : 's') : 'Nothing found: try another word' }}</span>
     <span class="hint">Click a heading to open or fold it ·</span>
     <button class="link small" @click.stop="settingsFoldAll(true)">fold all</button> ·
     <button class="link small" @click.stop="settingsFoldAll(false)">open all</button>
@@ -6954,6 +7063,7 @@
 <script src="sounds.js"></script>
 <script src="flow.js"></script>
 <script src="video.js"></script>
+<script src="i2i_canvas.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

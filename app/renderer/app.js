@@ -1568,12 +1568,32 @@ const MODEL_GUIDES = {
 const CLIP_KEY = "protoart.clipSkip"; // per-model CLIP skip you picked (overrides the recommendation)
 
 const STEP_REUSE_FAMILIES = ["flux2", "flux3", "qwen21", "fibo2"];  // ♻️ (mlx_worker.reuse_steps / mflux's StepCache)
+// ⚡ Tools → Quick tools: one click each (the module's own settings; 🎛 All modules shows them)
+// 📦 Models tab: “Recommended for this Mac” (from its memory): a few models that cover most of what people make
+const RECOMMENDED_MODELS = [
+  { id: "zimage_turbo_mlx_q4", why: "Quick, realistic pictures from a description", ram: 8 },
+  { id: "flux3_klein_mlx_q4", why: "Makes pictures and edits them with words", ram: 8 },
+  { id: "sdxl_int8", why: "Your LoRAs, ControlNet, Inpaint and 🧱 Canvas", ram: 8 },
+  { id: "flux_schnell_mlx_q4", why: "Sharp FLUX pictures in 4 steps", ram: 16 },
+  { id: "krea2_turbo_mlx_q4", why: "Rich, detailed pictures", ram: 32 },
+];
+
+const QUICK_TOOLS = [
+  { id: "enhance", icon: "✨", label: "Enhance", text: "Sharper and 2× bigger", tip: "✨ Enhance & upscale with its usual settings" },
+  { id: "faces", icon: "🙂", label: "Restore faces", text: "Fix blurry faces and eyes", tip: "🙂 Restore faces (CodeFormer)" },
+  { id: "cutout", icon: "✂", label: "Cut out", text: "Remove the background", tip: "✂ Cut out the subject" },
+  { id: "film", icon: "🎞", label: "Film look", text: "Grain, colour and light of film", tip: "🎞 Film look with its usual stock" },
+  { id: "relight", icon: "💡", label: "Relight", text: "New light on the subject", tip: "💡 Relight with its usual light" },
+  { id: "depth", icon: "🌊", label: "Depth map", text: "For ControlNet and 3-D", tip: "🌊 Depth map" },
+  { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
+];
 // 🏠 Home: one card per part of the app, with one of the app's own example pictures
 const HOME_CARDS = [
   { tab: "create", icon: "✨", title: "Create", pic: "home/create_mummy.jpg", pos: "50% 22%", text: "Describe a picture and make it. Pick a model, add LoRAs, choose a size." },
   { tab: "i2i", icon: "🖼", title: "Image to image", pic: "home/i2i_after.jpg", before: "home/i2i_before.jpg", pos: "50% 30%", text: "Start from a picture: change its style, edit it with words, change an outfit, fill in or expand it." },
-  { tab: "flow", icon: "🔗", title: "Chain", pic: "presets/tf_comic_cover.jpg", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
+  { tab: "video", icon: "🎬", title: "Video", pic: "home/video_bear.jpg", video: "home/video_bear.mp4", pos: "50% 40%", text: "Make your photo move, with sound: start or end on your pictures, or a new clip of your character." },
   { tab: "tools", icon: "🧰", title: "Tools", pic: "presets/tf_fx_glass.jpg", text: "Enhance and upscale, restore faces, cut out, relight, film looks, vectorize." },
+  { tab: "flow", icon: "🔗", title: "Chain", pic: "presets/tf_comic_cover.jpg", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
   { tab: "train", icon: "🎓", title: "Train", pic: "presets/tf_figurine_desk.jpg", text: "Teach a model a face, a character or a style from your own pictures (a LoRA)." },
   { tab: "library", icon: "📚", title: "Library", pic: "presets/tf_90s_film.jpg", text: "Every picture you've made, with its prompt and settings, to search and reuse." },
 ];
@@ -1671,13 +1691,13 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
-  mixins: [window.FlowMixin, window.VideoMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js)
+  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
       // 🏠 the app opens on Home (cards for each tab), unless you chose to land in Create (Settings → Look)
       tab: loadJSON(OPTS_KEY, {}).start_home === false ? "create" : "home",
-      HOME_CARDS,
+      HOME_CARDS, QUICK_TOOLS,
       theme: window.RackTheme ? window.RackTheme.get() : "dark", // faceplate: light / dark / system (rack.js)
       skin: window.RackTheme && window.RackTheme.getSkin ? window.RackTheme.getSkin() : "studio", // theme colours (rack.js)
       SKIN_LIST: [
@@ -2006,10 +2026,14 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.38: Video tab, picture reader, character sheets, training extras", items: [
+              "<b>A simpler app, nothing taken away</b>: the top bar shows the parts you use most, with <b>More ▾</b> for Train, Models, Settings and How to. <b>🏠 Home</b> has a <b>🎬 Video</b> card. <b>Create</b> shows three prompt tools (Enhance, From image, Styles) and <b>⋯ More</b> for the rest; presets are one menu with <b>💾 Save…</b>. <b>Image to image</b> starts with <b>four big choices</b> (✨ Edit with words, 🎨 Restyle, 🩹 Fix and extend, 🧩 Combine) and the modes of the one you pick under them; Create's <b>Basic / Advanced</b> switch is there too (Basic hides steps, LoRAs and the ControlNet note). <b>Tools</b> opens on <b>⚡ Quick tools</b> (one click each) with <b>🎛 All modules</b> one click away (the patchbay is all still there); Force stop and Force quit wait under <b>Engine options…</b> until something is running. <b>Models</b> starts with <b>⭐ Recommended for this Mac</b>, and <b>Settings</b> has a <b>🔍 Find a setting</b> box.",
+              "<b>🖼 Drop a picture on Create's prompt box</b> and choose what it's for: <b>✏️ Edit this picture</b> (Image to image → Edit with words, with what you typed), <b>🧭 Use as a guide</b> (Change it: your prompt is drawn following it) or <b>📝 Write a prompt from it</b>. The likeliest one is lit (“make the jacket red” → Edit). <b>Auto · Draw · Edit</b> under it (and in 🖼 From image) sets what a drop does: Auto asks, Draw always writes a prompt, Edit always edits.",
+              "<b>🧱 Canvas</b> (Image to image → 🩹 Fix and extend → 🧱 Canvas): a board you grow one frame at a time. Drag the frame half off the picture and <b>✨ Fill the frame</b>: the empty part is drawn to match and the seam is blended. Do it again in any direction, or put the frame over the picture to redraw that part (<b>Change</b> sets how much). ↶ Undo, 💾 Save to Library, 🖼 Use as the picture. With SD 1.5 and SDXL models (an inpainting model when you have one).",
+              "<b>🎬 Video: start and end pictures</b>: <b>🏁 End on this picture</b> joins 🖼 Start from this picture, and with both the clip moves from one to the other. The picture slot that was ⭐ Star of the video is now <b>⭐ Reference</b>, and Video starts on the best setup (🎯 Best motion, small size, 🔍 Enlarge 2×).",
               "<b>🎓 Train: watch it learn</b>: <b>💾 Save now</b> and <b>Learning speed ½× · 1× · 2×</b> while a LoRA trains; <b>📸 See it learn</b> draws the same prompt with every saved step (←/→ through them); <b>🎯 likeness</b> scores how much a character LoRA's samples look like the training faces; <b>📋 Your recipes</b> keeps your own settings by name. Ideas from ZenTrainer (MIT).",
               "<b>📋 H3 sheet designer</b> (Image to image → 📷 Camera angle → Make): clean model sheets of your character by MiniMax-H3-Image, laid out by the <b>H3 Character Sheet Designer</b> (by ukr8b3g-cmyk, MIT): Standard 5 views, Basic 4, Turnaround 3, Head 6, Expressions 6 or All 13, in the picture's style or one you pick. The sheet keeps the designer's shape and is sized for your Mac (about 2 megapixels on 8 GB; tick Full size for the designer's own 4–6 MP).",
               "<b>No more silent waits</b>: if a job is sent and the engine says nothing for 25 seconds (it's still starting, or a drive it reads is busy or asleep, e.g. a backup running on it), the status line (and the Chain) says so and what to do, instead of looking frozen. A picture dropped on the Chain that has no ComfyUI workflow inside is simply added as a 🖼 Picture step, without an error in the log.",
-              "<b>🎬 Video: Best or Fast, your picture, Enlarge 2×</b>: <b>🎯 Best motion</b> (the original MiniMax-H3: livelier movement) or <b>⚡ Fast draft</b> (H3-Tiny: quicker, stiffer). Add a picture: <b>⭐ Star of the video</b> puts your subject into a new clip, <b>🖼 Start from this picture</b> makes your picture move (the Size is set to its shape by itself). <b>🔍 Enlarge 2× after</b>: make it small and enlarge it, about half the time of a big clip. On an 8 GB M1 a 2-second puppy clip now takes about 27 minutes (Best) or 21 (Fast), and a 5-second clip from your picture at 480 × 320, enlarged to 960 × 640, about an hour; the time estimate is updated to match.",
+              "<b>🎬 Video: Best or Fast, your picture, Enlarge 2×</b>: <b>🎯 Best motion</b> (the original MiniMax-H3: livelier movement) or <b>⚡ Fast draft</b> (H3-Tiny: quicker, stiffer). Add a picture: a <b>⭐ Reference</b> puts your subject into a new clip, <b>🖼 Start from this picture</b> makes your picture move, <b>🏁 End on this picture</b> lands on it, and both together make the motion from one to the other (the Size is set to its shape by itself). <b>🔍 Enlarge 2× after</b>: make it small and enlarge it, about half the time of a big clip. On an 8 GB M1 a 2-second puppy clip now takes about 27 minutes (Best) or 21 (Fast), and a 5-second clip from your picture at 480 × 320, enlarged to 960 × 640, about an hour; the time estimate is updated to match.",
               "<b>🧠 A bigger picture reader for Macs with 16 GB or more</b>: Settings → Options → 🧠 Pictures are read by → <b>Inkling 2 Mini</b> (Thinking Machines, Apache-2.0). It writes richer, more exact prompts from pictures (Describe, Chain's 📝 Describe) and, on Automatic, helps ✨ Enhance and layout planning. The build fits the Mac: ~10 GB under 32 GB, ~16.5 GB from 32 GB, downloaded the first time it's used. It runs in its own set-up, so the standard reader (Qwen3.5 4B, still the default) is never affected. 8 GB Macs keep Qwen3.5 4B.",
               "<b>SDXL Base 1.0 · 8-bit runs on the fast Mac engine again</b>: its saved 8-bit copy keeps its settings in a newer place, so the fast engine read it as an ordinary model, failed, and fell back to the slower engine (more memory, more swap). It now reads the copy as 8-bit. Same for 8-bit copies made in Tools → Quantize.",
               "<b>🔗 Chain, its own tab</b>: a canvas where a picture flows along cables from one step to the next, like a patchbay: ✨ Make (from words) → 🔄 Redraw (another model adds detail) → ✏️ Edit with words (finish it) → 🧰 Tools (enhance, faces, tiled upscale, cut out, film). An Out can feed several steps. Each step only lists the models that can do it (MOSS-Image only makes pictures; FLUX.2 Klein, FLUX 3 Klein and MiniMax-H3 edit with words; SD 1.5, SDXL, Z-Image, ERNIE and FLUX redraw), and <i>Which model can do which step?</i> shows them all. Image to image's old Model chain opens there. Like ComfyUI: double-click the canvas (or drop a cable on it) to add a step, the mouse wheel zooms and dragging the background moves around, ⏸ bypasses a step, ♻ steps whose settings and picture haven't changed keep their picture (only what you changed is made again), and ⤓ Save / 📂 Open keep a chain as a file.",
@@ -2675,6 +2699,7 @@ const protoartApp = createApp({
             { h: "🗺 Regions: templates", items: [
               "Create → 🗺 Regions → <b>Templates</b>: Before / after, Day / night, Two characters, Face-off, Character in a scene, 3-panel comic, Sky and land, Four seasons, Two above one below and Product on a table. Each sets the areas, example prompts for each area and the main prompt (if yours is empty), and a size that fits. Edit the words, then Generate. ↩ puts back what you had." ] },
             { h: "Prompt tools", items: [
+              "<b>Drop a picture on the prompt box</b> and choose what it's for: <b>✏️ Edit this picture</b> (opens it in Image to image → Edit with words, with what you typed), <b>🧭 Use as a guide</b> (Change it: your prompt is drawn following it) or <b>📝 Write a prompt from it</b>. The likeliest is lit. <b>Auto · Draw · Edit</b> (under the choice, and in 🖼 From image) sets what a drop does. Only <b>✨ Enhance, 🖼 From image and 🎨 Styles</b> show at first: <b>⋯ More</b> shows the rest (it stays open once you've opened it).",
               "<b>📚 Ideas</b>: tested tags in 11 categories (pose, expressions, eyes, hair styles, headwear, outfits, dresses, bottoms, footwear, framing, styles), from Corneo's visual tag guides. Pick a category, click a tag to add it (click again to take it out), search all of them, or press <b>🎲 Suggest one</b> (a random idea from the category) or <b>🎲 Mix</b> (pose, expression, hair, outfit, shoes and framing at once). They're tags, best for SD 1.5 / SDXL / Pony / Illustrious; other models read them as plain words. <b>🎲 Random → 📚 Mix in Ideas</b> (on by default) adds a few of them to each random prompt, for every model: people get a pose, expression, clothes or style; animals and scenery a framing or style. The status line under the buttons names the ones it added.",
               "<b>🔤 Text</b> (selection tools in Image to image): finds the writing in the picture by itself (signs, logos, captions, watermarks) and selects it, to 🧅 peel it onto its own layer, 🩹 remove it or redraw it. Uses Florence-2 (~1.5 GB the first time). Press T, or click it; ＋ Add / － Subtract work as usual.",
               "<b>⇄ Convert</b>: rewrites the prompt as Stable Diffusion tags, or as natural sentences, keeping what it describes (and your &lt;lora:…&gt; tags). Use it to move a prompt you like between SD 1.5 / SDXL models and FLUX, Klein, ERNIE or Anima. ↩ undo puts yours back.",
@@ -2821,7 +2846,7 @@ const protoartApp = createApp({
             { h: "How it works", items: [
               "<b>Describe the clip</b>: what happens and how the camera moves, the light and the style, and what it sounds like (what someone says, in quotes; music; sounds). MiniMax-H3 makes the picture and the sound together, 24 frames a second.",
               "<b>Quality</b>: <b>🎯 Best motion</b> is the original MiniMax-H3 model: livelier, more natural movement (a running puppy really gallops). <b>⚡ Fast draft</b> is H3-Tiny, a smaller version: about a quarter quicker, for a first look at an idea, with stiffer motion (about 18 GB the first time you use it, then a 4-bit copy is made once).",
-              "<b>Picture</b> (optional, one of the two): <b>⭐ Star of the video</b>: your cat, a person or a product becomes the star of a new clip (call it “Picture 1” in the description, e.g. “the cat from Picture 1 chases a butterfly”). <b>🖼 Start from this picture</b>: the clip starts from your picture and it comes to life; describe what happens next, and the Size is set to the picture's shape by itself (a small size stays small; for a 4:3 photo it takes the nearest shape, 3:2). Choose… or drop a picture on the slot.",
+              "<b>Pictures</b> (optional): <b>⭐ Reference</b>: your cat, a person or a product in a new clip (call it “Picture 1” in the description, e.g. “the cat from Picture 1 chases a butterfly”); the picture itself isn't in the clip. <b>🖼 Start from this picture</b>: the clip starts from your picture and it comes to life. <b>🏁 End on this picture</b>: the clip lands on your picture. Start and end together: the clip makes the motion from one to the other (the bear lying on its rock → the bear drinking at the pond). The Size is set to the picture's shape by itself. A Reference and start / end pictures can't be mixed: the video model was made for one kind or the other; to have your character in a moving clip, put them in the start picture. Choose… or drop a picture on a slot.",
               "<b>🔍 Enlarge 2× after</b>: every frame is made twice as big at the end (Real-ESRGAN x2plus, a minute or two). Making a clip small and enlarging it takes about half the time of making it big, with a little less fine detail: e.g. 480 × 320 enlarged to 960 × 640.",
               "<b>Size and length</b>: square 480 / 640 / 768, wide up to 1344 × 768, tall up to 768 × 1344; 2, 5, 10 or 15 seconds. The model was made for 5 to 15 seconds at a 768 short side: 2 s and smaller sizes are quicker tests and may look rougher. Sizes and lengths too big for this Mac's memory are greyed out.",
               "<b>How long it takes</b>: shown under the form before you start, and closer after your first clip (the app learns this Mac's speed). On an 8 GB M1 a 2-second 480 clip took about 1.5 hours; 5 s at 480 about 2–3 hours. Big Macs take minutes. It runs in the queue: you can keep using the app, pictures wait behind it, and ■ Stop ends it.",
@@ -2862,7 +2887,11 @@ const protoartApp = createApp({
               "<b>💡 suggest from the picture</b> (under the prompt, with FLUX.2) describes your picture on this Mac and asks for more of the same scene around it; edit it or press ✨ enhance now. A prompt that says what should be there (“more tables and chairs, a window on the left”) helps more than none.",
               "If the result still has a seam, try another seed: each one fills the space differently." ] },
             { h: "The Image to image layout", items: [
-              "From the top: <b>1 · Picture</b> (your picture and the mode: Edit with words, Change it, Inpaint, Expand, Remove), then <b>Sampler, steps &amp; guidance</b> and <b>LoRAs</b> (both fold up; hidden when FLUX.2 Klein does the work), <b>2 · ControlNet</b> and <b>3 · Prompt</b>. The preview and results are on the right." ] },
+              "From the top: <b>1 · Picture</b> (your picture, then <b>four big choices</b>: ✨ Edit with words (Edit with words, Text &amp; balloons, Camera angle), 🎨 Restyle (Change it, Relight, Face swap), 🩹 Fix and extend (Inpaint, Expand, Remove, Peel layers, 🧱 Canvas) and 🧩 Combine; the modes of the one you pick show under them), then <b>Sampler, steps &amp; guidance</b> and <b>LoRAs</b> (both fold up; hidden when FLUX.2 Klein does the work), <b>2 · ControlNet</b> and <b>3 · Prompt</b>. The preview and results are on the right. <b>Basic</b> (the switch at the top, the same as Create's) hides Sampler, steps &amp; guidance, LoRAs and the ControlNet note." ] },
+            { h: "🧱 Canvas: grow a picture frame by frame", items: [
+              "Image to image → <b>🩹 Fix and extend → 🧱 Canvas</b>. The canvas starts from the picture in 1 · Picture (or empty, when there's none). The orange frame is what the next <b>✨ Fill the frame</b> draws: drag it (or press where it should go, or use ← ↑ ↓ →), and pick its size (512, 768 or 1024; SDXL works best at 1024, SD 1.5 at 512).",
+              "<b>Half off the picture</b>: the empty part is drawn to match what's there, reaching a little into the picture so the join is redrawn too. <b>All over the picture</b>: that part is redrawn (<b>Change</b> sets how much). <b>An empty canvas</b>: a new picture. Keep the prompt about the whole scene (“a mountain lake at dawn, pine forest”), not just the new part.",
+              "<b>↶ Undo</b> (the last 8 fills), <b>💾 Save to Library</b>, <b>🖼 Use as the picture</b> (saves it and opens it in Image to image to touch it up) and <b>↺ Start over</b>. It draws with SD 1.5 and SDXL models (an inpainting model when you have one for it); your LoRAs and settings from Create apply." ] },
             { h: "🧩 Add-ons", items: [
               "An add-on is a small tool someone made for Protoart Studio. To add one: <b>Models → 📥 Add from link</b>, paste its GitHub or Codeberg link, press <b>Check</b>. You'll see what it does, who made it, its licence and whether it uses the internet. Install only add-ons from people you trust.",
               "Press <b>Install</b> (it downloads the version you saw and whatever it needs, in its own space). It then has a card in <b>Tools</b>: open a picture, set its options, press <b>🧩 Run</b>. Results go to the Library. <b>Remove</b> on the card deletes it; Check its link again to see if there's an update." ] },
@@ -2894,6 +2923,7 @@ const protoartApp = createApp({
             { h: "🔢 Typing exact numbers", items: [
               "Every slider in Tools shows its value in an amber box. <b>Double-click that number</b> to type the value you want (steps, LoRA weight, change strength, text size…), then press <b>Return</b> (or click away). <b>Esc</b> cancels. Values stay within the slider's range, except the text size, which can go past it." ] },
             { h: "🔌 Patchbay: run the tools in your own order", items: [
+              "<b>⚡ Quick tools · 🎛 All modules</b> (top of Tools): Quick tools is one click each (Enhance, Restore faces, Cut out, Film look, Relight, Depth, Vectorize) with the settings you last used; <b>🎛 All modules</b> (or the PATCHBAY lever) shows every module and the patchbay, as before. After a quick tool, <b>🔌 Chain more tools in the patchbay</b> takes you there.",
               "<b>＋ Add a module</b> (above the panel) puts in another copy of Faces, Enhance, Remove or Depth, like a second rack unit: cable it in to run that tool twice in one chain (for example Restore faces, then Restore faces again). <b>✕ last added</b> takes the newest copy out.",
               "<b>Each module's settings</b>: press <b>SELECT</b> at the bottom of a module. Its rack unit below lights up and shows that module's settings, with a ⚙ badge naming it; a copy you added, such as FACES 2, keeps <b>its own settings</b> in the same rack unit (model, strength, fidelity for faces; upscale, detail, steps for enhance…), so each copy can do something different. Press SELECTED again to finish.",
               "<b>✕</b> (top right of a module) takes it off the rack; <b>Add a module → ↩ put … back</b> returns it. <b>🔎 DETAIL</b> redraws lightly with its own SD 1.5 or SDXL model (picked in the Detail with a LoRA module: <i>automatic</i> uses Create's if it's one of those) and one LoRA (an “add detail” LoRA works well; change strength 0.2–0.4 keeps the picture). It needs an SD 1.5 or SDXL model on this Mac. When the patchbay is hidden, <b>Run chain</b> lists the patched modules in order and runs them with ▶ Run patch.",
@@ -3016,7 +3046,7 @@ const protoartApp = createApp({
               "<b>✒️ Vectorize</b>: makes an SVG of flat colour shapes, saved next to your pictures (Show in Finder opens it). <b>Colours</b>: fewer gives bolder, simpler shapes (logos: 2–6; illustrations: 8–16). <b>Detail</b>: Simple, Balanced or Detailed. <b>Smooth curves</b> off gives straight edges, for pixel art and geometric logos. Photos come out like a screen-printed poster.",
               "<b>↺ Reset Tools settings</b> (top of the right-hand column) puts Enhance, Restore faces, Depth and Vectorize back to their starting settings; <b>undo</b> brings yours back." ] },
             { h: "⏻ Engine: force stop & force quit", items: [
-              "Both buttons are at the top of the window when the Tools tab is open.",
+              "They show while something is running or the engine has stopped; otherwise press <b>Engine options…</b> at the top of Tools to see them.",
               "<b>■ Stop</b> now really stops: if the picture hasn't stopped by itself within a couple of seconds (one step can take a minute on a busy Mac), the engine is force-stopped and restarted for you, and the jobs still waiting carry on. Training is the exception: its Stop finishes the current step so it can save what it learned, and <b>Force stop now</b> appears if you don't want to wait.",
               "<b>⟲ Force stop &amp; restart</b> stops the engine at once (it doesn't wait for the current step), frees all its memory and starts it again. The job that was running is lost; waiting jobs are added back.",
               "<b>⏻ Force quit</b> closes the whole app immediately, even in the middle of a job (it asks once to confirm).",
@@ -3247,6 +3277,7 @@ const protoartApp = createApp({
               "Text in pictures, hands, faces and small details are often wrong. Don't rely on a picture as a factual record of a real person, place or event.",
               "<b>Hide NSFW</b> and <b>Hide People</b> help keep unwanted content out of view, but they're filters, not guarantees: names, tags and the on-device picture checker can miss things." ] },
             { h: "Models and licences", items: [
+              "<b>⭐ Recommended for this Mac</b> (top of Models): a few models that cover most of what people make, picked for this Mac's memory, each with what it's good at and ⬇ Download (or ✓ On this Mac · Use it →). <b>Train, Models, Settings and How to</b> are under <b>More ▾</b> in the top bar. <b>🔍 Find a setting</b> (top of Settings) shows only the sections that mention what you type.",
               "Each model and LoRA has its own licence, set by whoever made it (for example Apache-2.0 for FLUX.1 Schnell and ERNIE-Image, CreativeML OpenRAIL for Stable Diffusion, non-commercial for some others). Some don't allow commercial use or certain kinds of content. Check the licence on the model's page (Hugging Face or Civitai) before using pictures commercially.",
               "Models and LoRAs you download from Civitai or Hugging Face are made by other people; Protoart Studio doesn't review them.",
               "LoRAs that copy a real person's likeness, or an artist's style, may be restricted by law or by the person's rights where you live. Don't make pictures that harm, mislead or harass real people." ] },
@@ -3675,6 +3706,16 @@ const protoartApp = createApp({
       ProtoText: window.ProtoText,  // 🔤 Replace text's fonts
       patchInY: PATCH_IN_Y,
       patchOutY: PATCH_OUT_Y,
+      toolsView: loadJSON("protoart.toolsView", null) || (loadJSON("protoart.patchOn", false) ? "patch" : "quick"),  // ⚡ quick · 🎛 modules · 🔌 patch
+      quickLast: "",
+      presetSaveOpen: false,  // Create's header: the Save-as-preset line
+      ptoolsMore: loadJSON("protoart.ptoolsMore", false),
+      navMore: false,
+      settingsQuery: "",  // 🔍 Settings: find a setting (sections without it are hidden while you search)
+      settingsHits: 0,  // the top bar's More ▾ menu (Train, Models, Settings, How to)
+      dropChoice: null,  // 🖼 a picture dropped on the prompt box, waiting for “what is it for?”
+      dropMode: loadJSON("protoart.dropMode", "auto"),  // auto (ask) · draw (write a prompt) · edit  // Create: all 12 prompt tools shown, or just Enhance · From image · Styles
+      engineMenu: false,  // Tools: Force stop / Force quit shown (they show by themselves while a job runs)
       patch: { onlyFinal: loadJSON("protoart.patchOnlyFinal", false), on: loadJSON("protoart.patchOn", false), cables: loadJSON("protoart.patchV2", false) ? loadJSON("protoart.patch", PATCH_DEFAULT) : [],  // 1.2.1: cables start cleared
                extra: loadJSON("protoart.patchExtra", []),  // more copies of modules you added: [{id: "faces#2", type: "faces"}]
                order: loadJSON("protoart.patchOrder", []),  // the modules' left-to-right order, if you moved them
@@ -5120,6 +5161,7 @@ const protoartApp = createApp({
     tab: { flush: "sync", handler(v, old) {
       currentTab = v;
       this.swapPrompts(v === "i2i" ? "i2i" : "create");
+      if (old === "settings") { this.settingsQuery = ""; this.settingsHits = 0; }  // (🔍 the search starts empty next time)
       if (v === "create" && this._createModel) {  // Image to image switched the model for itself: Create's comes back
         const c = this._createModel;
         this._createModel = null;
@@ -6629,6 +6671,19 @@ const protoartApp = createApp({
         this.error = e.message;
       }
     },
+    settingsSearch() {
+      // 🔍 sections that mention every word you typed are shown (opened); the rest are hidden until you clear the box
+      const words = this.settingsQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      let hits = 0;
+      for (const sec of document.querySelectorAll(".set-cols .set-sec")) {
+        const text = sec.textContent.toLowerCase();
+        const hit = words.length && words.every((w) => text.includes(w));
+        sec.classList.toggle("search-hit", !!hit);
+        sec.classList.toggle("search-miss", words.length > 0 && !hit);
+        if (hit) hits++;
+      }
+      this.settingsHits = hits;
+    },
     foldSettings(ev) {
       // click a section heading in Settings to fold it away (remembered)
       const h = ev.target.closest && ev.target.closest(".set-cols .set-sec > h2");
@@ -6908,6 +6963,11 @@ const protoartApp = createApp({
       return this.installedModels.filter((m) => !m.inpaint && this.modelKindOk(m, k)).length;
     },
     // a model this Mac doesn't have the memory for: greyed out and can't be picked (unless Settings → Load anyway)
+    recommendedModels() {  // 📦 the recommended row: what this Mac's memory runs well, each with why
+      const ram = this.sys.ram_gb || 8;
+      return RECOMMENDED_MODELS.filter((r) => ram >= r.ram)
+        .map((r) => ({ ...r, m: (this.models || []).find((x) => x.id === r.id) })).filter((r) => r.m && !this.ramBlocked(r.m)).slice(0, 4);
+    },
     ramBlocked(m) {
       return !!m && m.enough_ram === false && !this.opts.force_load;
     },
@@ -7143,6 +7203,22 @@ const protoartApp = createApp({
     patchToggle() {
       this.patch.on = !this.patch.on;
       saveJSON("protoart.patchOn", this.patch.on);
+    },
+    setToolsView(v) {
+      this.toolsView = v;
+      if (this.patch.on !== (v === "patch")) this.patchToggle();
+      saveJSON("protoart.toolsView", v);
+    },
+    busyTool(id) { return (id === "film" && this.filmJob) || (id === "relight" && this.relightJob); },
+    async quickTool(id) {
+      const q = QUICK_TOOLS.find((x) => x.id === id);
+      this.quickLast = "";
+      const run = { enhance: () => this.toolEnhance(), faces: () => this.toolRestore(), cutout: () => this.toolCutout(),
+                    film: () => this.toolFilm(), relight: () => this.toolRelight(), depth: () => this.toolDepth(),
+                    vectorize: () => this.toolVectorize() }[id];
+      if (!run) return;
+      await run();
+      if (!this.error) this.quickLast = q.label;
     },
     patchSave() {
       saveJSON("protoart.patch", this.patch.cables);
@@ -13504,7 +13580,31 @@ const protoartApp = createApp({
         this.error = "Drop a picture (PNG, JPEG, WebP, HEIC, TIFF, AVIF, PSD, GIF, BMP or camera RAW).";
         return;
       }
-      this.imageToPrompt(window.bee.pathForFile(file));
+      this.dropPicture(window.bee.pathForFile(file));
+    },
+    // 🖼 a picture dropped on the prompt box: Auto asks what it's for (edit it, follow it, or write a prompt from it),
+    // with the likeliest one lit; Draw always writes a prompt; Edit always opens it in Image to image → Edit with words
+    dropPicture(path) {
+      const mode = this.dropMode;
+      if (mode === "draw") return this.imageToPrompt(path);
+      if (mode === "edit") return this.dropPick("edit", path);
+      this.dropChoice = { path, suggest: window.DropLogic.suggest(this.form.prompt) };
+    },
+    async dropPick(what, path = this.dropChoice && this.dropChoice.path) {
+      this.dropChoice = null;
+      if (!path) return;
+      if (what === "prompt") return this.imageToPrompt(path);
+      const typed = (this.form.prompt || "").trim();  // (what you typed in Create goes with it: Image to image has its own prompt)
+      await this.useAsStart({ path });
+      if (typed) this.form.prompt = typed;
+      this.setI2iMode(what === "edit" ? "edit" : "change");
+      if (what === "guide") this.form.i2i_use_init = true;
+      this.status = what === "edit" ? "✏️ Your picture is in Image to image → Edit with words: say what to change and press Make."
+        : "🧭 Your picture is in Image to image → Change it: your prompt is drawn following it.";
+    },
+    setDropMode(m) {
+      this.dropMode = m;
+      saveJSON("protoart.dropMode", m);
     },
     onFilePicked(e) {
       const file = e.target.files?.[0];

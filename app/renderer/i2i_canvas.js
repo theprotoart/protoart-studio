@@ -1,0 +1,309 @@
+// 🖼 Image to image's four big choices, the Create prompt box's “what is this picture for?” and 🧱 Canvas.
+//
+// Canvas: a board you grow one frame at a time. Drag the frame half off the picture and ✨ Fill: the empty part is
+// drawn to match (an inpainting step, backend/canvas_fill.py prepares it); over the picture it redraws that part;
+// on an empty board it makes a new picture. Undo, save the whole board to the Library or send it back to Image to
+// image. The pure parts (I2I_GROUPS, DropLogic, CanvasLogic) have no Vue in them so the tests can run them in Node.
+(function () {
+  const I2I_GROUPS = [
+    { id: "edit", icon: "✨", title: "Edit with words", text: "Say what to change", modes: ["edit", "text", "camera"] },
+    { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, light or face", modes: ["change", "relight", "faceswap"] },
+    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Paint over, remove, grow", modes: ["inpaint", "remove", "outpaint", "peel"] },
+    { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together", modes: ["combine"] },
+  ];
+
+  const DropLogic = {
+    // the likeliest use of a picture dropped on the prompt box, from what's typed there already
+    suggest(prompt) {
+      const p = String(prompt || "").trim();
+      if (/^(please\s+)?(make|change|turn|put|add|remove|replace|give|swap|fix|recolou?r)\b/i.test(p)) return "edit";
+      if (p.split(/\s+/).length >= 4) return "guide";  // a description already: draw it following the picture
+      return "prompt";
+    },
+  };
+
+  const CanvasLogic = {
+    SIDES: [512, 768, 1024],
+    side(family) { return family === "sd15" ? 512 : 1024; },
+    // the first frame: half over the picture's right side (extend to the right), or the whole empty board
+    startFrame(w, h, side) {
+      if (!w || !h) return { fx: 0, fy: 0 };
+      return { fx: CanvasLogic.snap(w - side / 2), fy: CanvasLogic.snap((h - side) / 2) };
+    },
+    snap(v) { return Math.round(v / 8) * 8; },
+    // the board after a fill (the frame may stick out on any side): the old board goes at (dx, dy) on the new one
+    grow(w, h, fx, fy, fw, fh) {
+      const dx = Math.max(0, -fx), dy = Math.max(0, -fy);
+      return { w: Math.max(w, fx + fw) + dx, h: Math.max(h, fy + fh) + dy, dx, dy };
+    },
+    // the part of board space the view shows: the board and the frame, with room around them to drag the frame into
+    bounds(w, h, fx, fy, side) {
+      if (!w || !h) return { x0: fx, y0: fy, x1: fx + side, y1: fy + side };  // an empty board: just the frame
+      const m = side / 2;
+      const x0 = Math.min(0, fx) - m, y0 = Math.min(0, fy) - m;
+      return { x0, y0, x1: Math.max(w, fx + side) + m, y1: Math.max(h, fy + side) + m };
+    },
+    // how much of the frame is over the board (0 = all empty, 1 = all picture): what Fill will do
+    overlap(w, h, fx, fy, side) {
+      const ox = Math.max(0, Math.min(w, fx + side) - Math.max(0, fx));
+      const oy = Math.max(0, Math.min(h, fy + side) - Math.max(0, fy));
+      return (ox * oy) / (side * side);
+    },
+  };
+
+  const UNDO = 8;
+
+  const Mixin = {
+    data() {
+      return {
+        i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
+        cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "" },
+      };
+    },
+    watch: {
+      tab(t) { if (t === "i2i" && this.i2iView === "canvas") this.$nextTick(() => this.cnvDraw()); },
+      i2iView(v) { if (v === "canvas") this.$nextTick(() => this.cnvDraw()); },
+    },
+    mounted() {
+      window.addEventListener("resize", () => { if (this.tab === "i2i" && this.i2iView === "canvas") this.cnvDraw(); });
+    },
+    computed: {
+      I2I_GROUPS: () => I2I_GROUPS,
+      cnvSides: () => CanvasLogic.SIDES,
+      cnvWhat() {  // what ✨ Fill will do with the frame where it is
+        const c = this.cnv;
+        if (!c.w) return "new";
+        const o = CanvasLogic.overlap(c.w, c.h, c.fx, c.fy, c.side);
+        return o <= 0.001 ? "away" : o >= 0.999 ? "redraw" : "extend";
+      },
+    },
+    methods: {
+      i2iGroup() {
+        if (this.i2iView === "canvas") return "fix";
+        const g = I2I_GROUPS.find((x) => x.modes.includes(this.form.i2i_mode));
+        return g ? g.id : "edit";
+      },
+      inI2iGroup(mode) {
+        const g = I2I_GROUPS.find((x) => x.id === this.i2iGroup());
+        return !!g && g.modes.includes(mode);
+      },
+      pickI2iGroup(g) {
+        if (g.id === this.i2iGroup() && this.i2iView !== "canvas") return;
+        this.i2iView = "i2i";
+        this.setI2iMode(g.modes[0]);
+      },
+      pickI2iMode(m) {
+        this.i2iView = "i2i";
+        this.setI2iMode(m);
+      },
+
+      // ------------------------------------------------------------------ 🧱 Canvas
+      async openCanvas() {
+        this.i2iView = "canvas";
+        if (!this._cvBoard) await this.cnvStart(this.form.init_image);
+        this.$nextTick(() => this.cnvDraw());
+      },
+      async cnvStart(path) {
+        const side = this.cnv.side || CanvasLogic.side(this.family);
+        const board = document.createElement("canvas");
+        let w = 0, h = 0;
+        if (path) {
+          const im = await this.cnvLoad(path);
+          if (im) {
+            w = im.width; h = im.height;
+            const k = Math.min(1, 2048 / Math.max(w, h));  // (a very big photo is worked on at 2048 at most)
+            w = CanvasLogic.snap(w * k); h = CanvasLogic.snap(h * k);
+            board.width = w; board.height = h;
+            board.getContext("2d").drawImage(im, 0, 0, w, h);
+          }
+        }
+        this._cvBoard = w ? board : null;
+        this._cvUndo = [];
+        Object.assign(this.cnv, { w, h, side, undo: 0, msg: "", ...CanvasLogic.startFrame(w, h, side) });
+        this.cnvDraw();
+      },
+      async cnvLoad(path) {  // (read as bytes, not a file:// address: a picture from a file:// address would lock the canvas)
+        try {
+          return await createImageBitmap(new Blob([await this.readImageBytes(path)]));
+        } catch (e) {
+          return null;
+        }
+      },
+      cnvSetSide(s) {
+        const c = this.cnv, mid = [c.fx + c.side / 2, c.fy + c.side / 2];
+        c.side = s;
+        c.fx = CanvasLogic.snap(mid[0] - s / 2);
+        c.fy = CanvasLogic.snap(mid[1] - s / 2);
+        this._cvView = null;
+        this.cnvDraw();
+      },
+      cnvDraw() {
+        const cv = this.$refs.cnvView;
+        if (!cv) return;
+        const c = this.cnv, wrap = cv.parentElement;
+        const vb = this._cvDrag ? this._cvView : CanvasLogic.bounds(c.w, c.h, c.fx, c.fy, c.side);
+        this._cvView = vb;
+        const bw = vb.x1 - vb.x0, bh = vb.y1 - vb.y0;
+        const W = Math.max(200, wrap.clientWidth || 600), H = Math.min(620, Math.max(260, W * bh / bw));
+        const k = Math.min(W / bw, H / bh);
+        const dpr = window.devicePixelRatio || 1;
+        cv.width = Math.round(bw * k * dpr); cv.height = Math.round(bh * k * dpr);
+        cv.style.width = `${Math.round(bw * k)}px`; cv.style.height = `${Math.round(bh * k)}px`;
+        this._cvK = k;
+        const g = cv.getContext("2d");
+        g.setTransform(dpr * k, 0, 0, dpr * k, -vb.x0 * dpr * k, -vb.y0 * dpr * k);
+        g.clearRect(vb.x0, vb.y0, bw, bh);
+        if (this._cvBoard) {
+          g.fillStyle = "rgba(0,0,0,.35)";
+          g.fillRect(0, 0, c.w, c.h);
+          g.drawImage(this._cvBoard, 0, 0);
+        }
+        g.lineWidth = 3 / k;
+        g.setLineDash([10 / k, 6 / k]);
+        g.strokeStyle = "#f0961e";
+        g.strokeRect(c.fx, c.fy, c.side, c.side);
+        g.setLineDash([]);
+        g.fillStyle = "rgba(240,150,30,.10)";
+        g.fillRect(c.fx, c.fy, c.side, c.side);
+      },
+      cnvDown(e) {
+        if (this.cnv.busy) return;
+        const c = this.cnv, k = this._cvK || 1, r = e.currentTarget.getBoundingClientRect(), vb = this._cvView;
+        const x = vb.x0 + (e.clientX - r.left) / k, y = vb.y0 + (e.clientY - r.top) / k;
+        // pressing outside the frame moves it there (centred); inside, it's dragged from where you hold it
+        if (x < c.fx || y < c.fy || x > c.fx + c.side || y > c.fy + c.side) {
+          c.fx = CanvasLogic.snap(x - c.side / 2); c.fy = CanvasLogic.snap(y - c.side / 2);
+        }
+        this._cvDrag = { x, y, fx: c.fx, fy: c.fy };
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        this.cnvDraw();
+      },
+      cnvMove(e) {
+        const d = this._cvDrag;
+        if (!d) return;
+        const c = this.cnv, k = this._cvK || 1, r = e.currentTarget.getBoundingClientRect(), vb = this._cvView;
+        const x = vb.x0 + (e.clientX - r.left) / k, y = vb.y0 + (e.clientY - r.top) / k;
+        // (kept touching the board or right next to it: a frame far out in the empty would only make a separate picture)
+        c.fx = Math.max(-c.side, Math.min(c.w || 0, CanvasLogic.snap(d.fx + x - d.x)));
+        c.fy = Math.max(-c.side, Math.min(c.h || 0, CanvasLogic.snap(d.fy + y - d.y)));
+        this.cnvDraw();
+      },
+      cnvUp() {
+        this._cvDrag = null;
+        this.cnvDraw();
+      },
+      cnvNudge(dx, dy) {
+        const c = this.cnv, step = c.side / 4;
+        c.fx = CanvasLogic.snap(c.fx + dx * step); c.fy = CanvasLogic.snap(c.fy + dy * step);
+        this.cnvDraw();
+      },
+      async cnvFill() {
+        const c = this.cnv, f = this.form;
+        if (c.busy) return;
+        if (!(f.prompt || "").trim()) return (this.error = "Describe what to draw in the frame first (the prompt above ✨ Fill).");
+        if (this.cnvWhat === "away") return (this.error = "Move the frame so it touches the picture (or ↺ Start over for a new one).");
+        if (!["sd15", "sdxl"].includes(this.family)) {  // the canvas fills with SD 1.5 / SDXL (and their inpainting models)
+          const sd = this.models.find((m) => m.family === "sdxl" && m.cached !== false) || this.models.find((m) => m.family === "sd15");
+          if (!sd) return (this.error = "The canvas draws with an SD 1.5 or SDXL model: download one in the Models tab.");
+          this.selectModel(sd.id);
+          this.status = `🧱 The canvas draws with SD 1.5 / SDXL models: switched to ${sd.label}.`;
+        }
+        this.error = "";
+        c.busy = true;
+        c.msg = "";
+        try {
+          const crop = document.createElement("canvas");
+          crop.width = c.side; crop.height = c.side;
+          if (this._cvBoard) crop.getContext("2d").drawImage(this._cvBoard, -c.fx, -c.fy);
+          const prep = await call("canvas_prep", { data: crop.toDataURL("image/png") });
+          const args = JSON.parse(JSON.stringify(f));
+          delete args.cc;
+          this.cleanExtras(args);
+          for (const k of ["hires", "control", "control_image", "outpaint", "inpaint", "edit_refs"]) delete args[k];
+          Object.assign(args, { init_image: prep.path, mask: prep.mask, mask_blur: 4, only_masked: false,
+                                strength: prep.empty > 0 ? 1.0 : +c.strength, width: c.side, height: c.side,
+                                use_init_size: false, num_images: 1, fast: false, i2i_mode: "inpaint" });
+          const im = this.inpaintModel;
+          if (im && this.opts.use_inpaint_model !== false) args.model = im.id;
+          const res = await this.runJob("generate", args);
+          const rec = Array.isArray(res) ? res[res.length - 1] : null;
+          if (!rec) return;
+          const [pic, paste] = await Promise.all([this.cnvLoad(rec.path), this.cnvLoad(prep.paste)]);
+          if (!pic || !paste) return (this.error = "Couldn't read the new part to put it on the canvas.");
+          const piece = document.createElement("canvas");
+          piece.width = c.side; piece.height = c.side;
+          const pg = piece.getContext("2d");
+          pg.drawImage(pic, 0, 0, c.side, c.side);
+          pg.globalCompositeOperation = "destination-in";
+          pg.drawImage(paste, 0, 0, c.side, c.side);
+          this.cnvKeepUndo();
+          const gr = CanvasLogic.grow(c.w, c.h, c.fx, c.fy, c.side, c.side);
+          const board = document.createElement("canvas");
+          board.width = gr.w; board.height = gr.h;
+          const bg = board.getContext("2d");
+          if (this._cvBoard) bg.drawImage(this._cvBoard, gr.dx, gr.dy);
+          bg.drawImage(piece, c.fx + gr.dx, c.fy + gr.dy);
+          this._cvBoard = board;
+          Object.assign(c, { w: gr.w, h: gr.h, fx: c.fx + gr.dx, fy: c.fy + gr.dy });
+          c.msg = `Canvas ${gr.w}×${gr.h}: move the frame and ✨ Fill again to keep growing it.`;
+        } catch (e) {
+          if (!e.cancelled) this.error = e.message || String(e);
+        } finally {
+          c.busy = false;
+          this.$nextTick(() => this.cnvDraw());
+        }
+      },
+      cnvKeepUndo() {
+        const c = this.cnv;
+        this._cvUndo = (this._cvUndo || []).concat([{ board: this._cvBoard, w: c.w, h: c.h, fx: c.fx, fy: c.fy }]).slice(-UNDO);
+        c.undo = this._cvUndo.length;
+      },
+      cnvUndo() {
+        const last = (this._cvUndo || []).pop();
+        if (!last) return;
+        this._cvBoard = last.board;
+        Object.assign(this.cnv, { w: last.w, h: last.h, fx: last.fx, fy: last.fy, undo: this._cvUndo.length, msg: "" });
+        this.cnvDraw();
+      },
+      async cnvBytes() {
+        const blob = await new Promise((ok) => this._cvBoard.toBlob(ok, "image/png"));
+        return new Uint8Array(await blob.arrayBuffer());
+      },
+      async cnvSave(thenUse = false) {
+        if (!this._cvBoard || this.cnv.busy) return null;
+        const bytes = await this.cnvBytes();
+        const args = { image_id: null, path: this.form.init_image || "", editor: "Canvas",
+                       adjust: { width: this.cnv.w, height: this.cnv.h, prompt: this.form.prompt || "" } };
+        try {
+          if (!window.bee.writeAdjusted) throw new Error("No handler registered");
+          args.file = await window.bee.writeAdjusted(bytes);
+        } catch (e) {
+          if (!/No handler registered/.test(String(e.message || e))) { this.error = e.message; return null; }
+          let bin = "";
+          for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          args.data_b64 = btoa(bin);
+        }
+        try {
+          const rec = await call("adjust_save", args);
+          if (!rec) return null;
+          if (thenUse) {
+            await this.useAsStart(rec);
+            this.i2iView = "i2i";
+            this.status = "🖼 The canvas is your starting picture in Image to image.";
+          } else this.status = `💾 The canvas (${this.cnv.w}×${this.cnv.h}) is in the Library.`;
+          return rec;
+        } catch (e) {
+          this.error = e.message;
+          return null;
+        }
+      },
+      async cnvStartOver(blank = false) {
+        if (this._cvUndo && this._cvUndo.length && !confirm("Start the canvas over? What's on it now is lost unless you saved it.")) return;
+        await this.cnvStart(blank ? "" : this.form.init_image);
+      },
+    },
+  };
+
+  if (typeof window !== "undefined") { window.CanvasMixin = Mixin; window.CanvasLogic = CanvasLogic; window.DropLogic = DropLogic; window.I2I_GROUPS = I2I_GROUPS; }
+  if (typeof globalThis !== "undefined") { globalThis.CanvasMixin = Mixin; globalThis.CanvasLogic = CanvasLogic; globalThis.DropLogic = DropLogic; globalThis.I2I_GROUPS = I2I_GROUPS; }
+})();

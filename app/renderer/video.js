@@ -1,6 +1,6 @@
 // 🎬 Video: MiniMax-H3 clips with sound (backend/h3_video_engine.py): 🎯 Best motion (the original model) or ⚡ Fast
-// draft (H3-Tiny), ⭐ Star of the video (your picture's subject in a new clip) or 🖼 Start from this picture (your
-// picture moves), and 🔍 Enlarge 2× after (make it small, enlarge it: about half the time of a big clip).
+// draft (H3-Tiny), ⭐ Reference (your picture's subject in a new clip) or 🖼 Start from / 🏁 End on this picture
+// (your picture moves; both: the motion from one to the other), and 🔍 Enlarge 2× after (make it small, enlarge it: about half the time of a big clip).
 // The pure parts (VideoLogic) have no Vue in them so the tests can run them in Node.
 (function () {
   const SIZES = [
@@ -85,7 +85,8 @@
         VideoLogic: Logic,
         vid: { st: null, prompt: s.prompt || "", size: s.size || "480x480", seconds: s.seconds || 5, seed: "",
                recent: [], busy: false, msg: "", k: s.k || 0,
-               quality: s.quality || "best", enlarge: !!s.enlarge, star: s.star || "", first: s.first || "", picFor: "", sizeMsg: "" },
+               quality: s.quality || "best", enlarge: s.enlarge === undefined ? true : !!s.enlarge,  // (the best setup on a small Mac: small, then enlarged)
+               star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "" },
       };
     },
     methods: {
@@ -104,10 +105,10 @@
       vidSave() {
         const v = this.vid;
         save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge,
-                    star: v.star, first: v.first });
+                    star: v.star, first: v.first, last: v.last });
       },
       vidQuality(q) { this.vid.quality = q; this.vidSave(); },
-      // ⭐ Star of the video / 🖼 Start from this picture: one picture, in one of the two slots
+      // ⭐ Reference, or 🖼 Start from / 🏁 End on this picture (one or both): the model takes a reference or frames
       vidPickPic(slot) { this.vid.picFor = slot; this.$refs.vidPic && this.$refs.vidPic.click(); },
       vidPicPicked(e) {
         const file = e.target.files && e.target.files[0];
@@ -121,15 +122,15 @@
       vidSetPic(slot, path) {
         if (!path) return;
         this.vid[slot] = path;
-        this.vid[slot === "star" ? "first" : "star"] = "";  // the model takes one or the other
+        if (slot === "star") { this.vid.first = ""; this.vid.last = ""; } else this.vid.star = "";  // one kind or the other
         this.vid.sizeMsg = "";
         this.vidSave();
-        if (slot === "first") this.vidMatchSize(path);
+        if (slot === "first" || (slot === "last" && !this.vid.first)) this.vidMatchSize(path);
       },
       vidMatchSize(path) {  // 🖼 pick the Size with the picture's shape, by itself
         const img = new Image();
         img.onload = () => {
-          if (this.vid.first !== path) return;
+          if (this.vid.first !== path && this.vid.last !== path) return;
           const cur = this.vidWH(), z = Logic.matchSize(img.naturalWidth, img.naturalHeight, cur, (w, h) => this.vidFits(w, h, this.vid.seconds));
           if (!z) return;
           const shape = Math.abs(Math.log((z.w / z.h) / (img.naturalWidth / img.naturalHeight))) > 0.12 ? " (the nearest shape there is)" : "";
@@ -154,7 +155,7 @@
       vidMinutes() {
         const { w, h } = this.vidWH();
         return Logic.minutes(w, h, this.vid.seconds, this.vid.k, this.sys.ram_gb || 8,
-          { fast: this.vid.quality === "fast", enlarge: this.vid.enlarge, picture: !!(this.vid.star || this.vid.first) });
+          { fast: this.vid.quality === "fast", enlarge: this.vid.enlarge, picture: !!(this.vid.star || this.vid.first || this.vid.last) });
       },
       vidSetupReady() { const st = this.vid.st; return !!(st && st.accepted && st.reader_ready); },
       async makeVideo() {
@@ -171,7 +172,7 @@
           const v = this.vid;
           const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
             seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, enlarge: v.enlarge,
-            refs: v.star ? [v.star] : [], first: v.first || null });
+            refs: v.star ? [v.star] : [], first: v.first || null, last: v.last || null });
           if (rec && rec.id != null) {
             this.vidLearn(rec);
             this.status = "🎬 Clip done: it's below and in the Library";
@@ -201,6 +202,7 @@
         v.enlarge = !!s.enlarge;
         v.star = (s.refs && s.refs[0]) || "";
         v.first = s.first || "";
+        v.last = s.last || "";
         this.vidSave();
       },
       vidName(p) { return (p || "").split("/").pop(); },
