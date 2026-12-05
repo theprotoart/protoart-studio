@@ -1494,7 +1494,7 @@
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
                         :placeholder="n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
-              <div v-if="['make', 'redraw', 'hires', 'facedetail'].includes(n.type)" class="fn-loras">
+              <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type)" class="fn-loras">
                 <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
                   <input type="number" min="-2" max="2" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength">
                   <button class="fn-x" @click="flowLoraRemove(n, li)" title="Take this LoRA off the step">✕</button></span>
@@ -1506,6 +1506,14 @@
               <div v-if="n.type === 'style'" class="fn-scale"><span>Style</span>
                 <div class="seg mod-seg"><button v-for="o in [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['strong', 'Strong']]" :key="o[0]" :class="{on: (n.styleAmount || 'balanced') === o[0]}" @click="n.styleAmount = o[0]; flowSave()"
                   :title="FLOW_STYLE_AMOUNTS[o[0]]">{{ o[1] }}</button></div></div>
+              <label v-if="n.type === 'edit'" class="fn-sub" title="Image to image's two-picture recipes: their tested wording, and their LoRA when they have one (🧑 Head swap: the BFS Best Face Swap LoRA, MIT)">Recipe
+                <select :value="n.recipe || ''" @change="flowPickRecipe(n, $event.target.value)">
+                  <option value="">Your own words</option>
+                  <option v-for="r in flowRecipes()" :key="r.id" :value="r.id">{{ r.label }}{{ r.files ? ' · LoRA' : '' }}</option></select></label>
+              <div v-if="n.type === 'edit' && flowRecipeFile(n) && !flowRecipeLora(n)" class="fn-recipe-dl">
+                <button class="ghost small" :disabled="n.dl || flow.running" @click="flowRecipeDownload(n)">{{ n.dl ? 'Downloading…' : '⤓ Download its LoRA (' + (flowRecipeFile(n).hf ? 'Hugging Face' : 'Civitai') + ')' }}</button>
+                <span class="hint">{{ flowRecipe(n).licence }}</span></div>
+              <label v-if="n.type === 'edit' && (n.pics || 0) > 0" class="check fn-sub" title="A big close-up of each extra picture's face is added for the edit model, so it sees the features clearly (a small face loses its detail): better likeness for head and face swaps"><input type="checkbox" :checked="n.faceRefs !== false" @change="n.faceRefs = $event.target.checked; flowSave()"> 🔍 face close-ups</label>
               <div v-if="n.type === 'edit'" class="fn-extras">
                 <button class="link small" :disabled="(n.pics || 0) >= 3" @click="flowPics(n, 1)" title="Another picture for this edit: a character to put in, an outfit, a style. In your words the picture coming into In is Picture 1, these are Picture 2, 3, 4">＋ picture {{ (n.pics || 0) + 2 }}</button>
                 <button v-if="n.pics" class="link small" @click="flowPics(n, -1)" title="Take the last extra picture off (its cable goes too)">－ picture {{ (n.pics || 0) + 1 }}</button>
@@ -4460,6 +4468,7 @@
                  @click="$refs.editRefPick.click()" title="Then say how to use it, e.g. “paint it in the style of the second picture”">+ add</div>
             <input ref="editRefPick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="onEditRefPicked">
           </div>
+          <label v-if="(form.edit_refs || []).length" class="check" title="For each extra picture with a face, a large close-up of that face (with the hair) is added after them, so the edit model sees its features clearly: a face that's small in its picture loses its detail and the likeness suffers. Uses one more picture slot each (when there's room)"><input type="checkbox" :checked="faceRefs" @change="faceRefs = $event.target.checked; saveFaceRefs()"> 🔍 Add a close-up of each face (better likeness for face and head swaps)</label>
           <div v-if="(form.edit_refs || []).length && !editRecipe()" class="hint"><template v-if="editModelId() === 'h3_image'">Your picture is &lt;Picture 1&gt;; these are &lt;Picture 2&gt;, &lt;Picture 3&gt;… in the order shown: name them in the prompt.</template><template v-else>Refer to them in the prompt as “the second picture”, “the third picture”.</template></div>
           <button v-if="editModelId() === 'h3_image'" class="primary small h3-write" @click="h3ComposePrompt" title="Writes the instruction from what each picture brings; anything already in the prompt is kept after it as details">✍ Write the prompt from the pictures</button>
           <label v-if="EDIT_QUICK().length">Quick edits <span class="hint">a ready-made instruction in the prompt; edit it if you like</span></label>

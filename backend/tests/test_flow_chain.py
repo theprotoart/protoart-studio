@@ -182,7 +182,7 @@ def test_typed_ports_guide_reference_and_text():
     assert "reference" in ref_missing
     assert "Say what to select" in sel_words
     assert "SD 1.5 and SDXL" in guide_on_fast
-    assert "SD 1.5 or SDXL" in fd_fast and fd_sd is None
+    assert fd_fast is None and fd_sd is None  # 🎭 Face detail runs on Z-Image too now (crop, redraw, stitch back)
 
 
 def test_templates_are_valid_chains():
@@ -387,7 +387,8 @@ def test_edit_takes_extra_pictures():
     expr = """(async () => {
       const L = globalThis.FlowLogic, M = globalThis.FlowMixin.methods;
       const sent = [];
-      const me = { models: [{ id: "k", family: "flux2" }], form: { seed: 3 }, runJob: async (cmd, args) => { sent.push([cmd, args]); return { path: "/r.png" }; } };
+      const me = { models: [{ id: "k", family: "flux2" }], form: { seed: 3 }, runJob: async (cmd, args) => { sent.push([cmd, args]); return { path: "/r.png" }; },
+                   flowRecipe: () => null, flowRecipeLora: () => null };
       const n = { id: 9, type: "edit", model: "k", prompt: "the cat from Picture 2 in the pose of Picture 1", pics: 2 };
       await M.flowStep.call(me, n, { path: "/pose.png" }, { p2: { path: "/cat.png" }, p3: { path: "/style.png" } });
       const ports = L.ports(n).map((p) => p.key);
@@ -406,7 +407,7 @@ def test_edit_takes_extra_pictures():
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["args"]["init_image"] == "/pose.png" and got["args"]["refs"] == ["/cat.png", "/style.png"]
-    assert got["args"]["from_chain"] is True
+    assert got["args"]["from_chain"] is True and got["args"]["face_refs"] is True  # 🔍 face close-ups by default
     assert got["ports"] == ["in", "p2", "p3"] and got["bad"] == []
     assert "picture 2" in got["missing"]
     assert got["after"] == [1, ["p2"]]
@@ -458,3 +459,34 @@ def test_face_swap_and_style_transfer_steps():
     assert "exactly the same" in got["plain"]  # an unknown amount: balanced
     assert got["groups"] == ["change", "change"]
     assert got["tpl"] == ["pic>pic>faceswap>facedetail>tool", "pic>pic>style>hires>tool"]
+
+
+def test_edit_recipe_and_face_detail_on_a_newer_model():
+    """✏️ An Edit step with a recipe sends its LoRA and wording; 🎭 Face detail on Z-Image runs the crop-and-redraw job."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const M = globalThis.FlowMixin.methods, sent = [];
+      const rec = { id: "head_swap", label: "Head swap", prompt: "head_swap: …", files: { "4b": { name: "bfs_head_v1_flux-klein_4b" } } };
+      const me = { models: [{ id: "flux2_klein_mlx_q4", family: "flux2", engine: "mlx" }, { id: "zit", family: "zimage", engine: "mlx" }],
+                   form: { seed: 5 }, runJob: async (cmd, args) => { sent.push([cmd, args]); return { path: "/r.png" }; },
+                   flowRecipe: () => rec, flowRecipeLora: () => ({ name: "bfs_head_v1_flux-klein_4b" }) };
+      await M.flowStep.call(me, { id: 1, type: "edit", model: "flux2_klein_mlx_q4", prompt: "", recipe: "head_swap", pics: 1, loras: [] },
+                            { path: "/body.png" }, { p2: { path: "/face.png" } });
+      await M.flowStep.call(me, { id: 2, type: "facedetail", model: "zit", strength: 0.3, prompt: "" }, { path: "/x.png" }, {});
+      let err = "";
+      try { await M.flowStep.call({ ...me, flowRecipeLora: () => null }, { id: 3, type: "edit", model: "flux2_klein_mlx_q4", recipe: "head_swap", pics: 1 }, { path: "/a" }, {}); }
+      catch (e) { err = e.message; }
+      return { edit: sent[0], face: sent[1], err };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    cmd, a = got["edit"]
+    assert cmd == "edit_words" and a["loras"] == [{"name": "bfs_head_v1_flux-klein_4b", "weight": 1.0}]
+    assert a["recipe"] == "head_swap" and a["prompt"] == "head_swap: …" and a["refs"] == ["/face.png"] and a["face_refs"] is True
+    cmd, a = got["face"]
+    assert cmd == "face_redraw" and a["model"] == "zit" and a["strength"] == 0.3 and a["path"] == "/x.png"
+    assert "Download" in got["err"]

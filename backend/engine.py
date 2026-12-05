@@ -2969,6 +2969,42 @@ class Engine:
             print("[engine] picture check failed:", e, flush=True)
         return record
 
+    def _add_face_closeups(self, ref_imgs, prompt, max_refs):
+        """Face swaps keep the likeness much better when the edit model also sees a large, sharp crop of the face
+        (a face that's small in its picture loses its detail on the way in). For each extra picture with a face,
+        a close-up of its biggest face (with the hair) is added after the others and named in the prompt.
+        Uses the face detailer's face finder (RetinaFace, ~100 MB the first time); if it can't load, nothing is added."""
+        import detailer
+        from PIL import Image
+        try:
+            if self.face_finder is None:
+                self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+            ff = self.face_finder
+        except Exception as e:  # noqa: BLE001
+            print(f"[edit] face close-ups skipped: {e}", flush=True)
+            return prompt
+        if ff is None:
+            return prompt
+        notes, n0 = [], len(ref_imgs)
+        for i in range(n0):
+            if len(ref_imgs) >= max_refs:
+                break
+            im = ref_imgs[i].convert("RGB")
+            boxes = ff.find(im)
+            if not boxes:
+                continue
+            x1, y1, x2, y2 = boxes[0]
+            if (x2 - x1) > 0.55 * im.width and (y2 - y1) > 0.45 * im.height:
+                continue  # already a close-up
+            crop, _region, _mask = detailer.face_crop(im, boxes[0], padding=2.2, work=768)
+            ref_imgs.append(crop)
+            notes.append(f"Picture {len(ref_imgs) + 1} is a close-up of the face in Picture {i + 2}")
+        if notes:
+            print(f"[edit] added {len(notes)} face close-up(s)", flush=True)
+            prompt = prompt.rstrip() + " (" + "; ".join(notes) + ": use it for the face's exact features.)"
+        return prompt
+
     def _face_finder_ready(self):
         """The face finder, if its files are on this Mac (it's the one Restore faces uses). Never downloads here."""
         import detailer
@@ -6853,6 +6889,8 @@ class Engine:
                 ref_imgs.append(ImageOps.exif_transpose(Image.open(pictures.prepare(r))))
             except Exception:
                 raise UserError(f"Couldn't read the extra picture: {os.path.basename(r)}")
+        if args.get("face_refs") and combine is None and ref_imgs:  # 🔍 a big close-up of each extra picture's face
+            prompt = self._add_face_closeups(ref_imgs, prompt, 15 if h3 else 3)
         if combine is not None:  # 🧩 Combine: the scene is picture 1, the characters / things to add are the others
             image, ref_imgs, mask, prompt = self._combine_prepare(image, refs, ref_imgs, combine, prompt)
         stitch = None
@@ -7508,6 +7546,93 @@ class Engine:
                     "seconds": round(time.time() - started, 1)}
         path = self._save(out, settings, suffix="detail")
         record = self.library.add_image(path, settings, parent_id=src.get("id") if isinstance(src, dict) else None, kind="tiled")
+        record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
+        record = self._content_check(record, out)
+        self.emit({"type": "image", "record": record})
+        return record
+
+    FACE_REDRAW_FAMILIES = ("zimage", "ernie", "flux", "qwen21", "krea2")  # fast-engine kinds that start from a picture
+
+    def face_redraw(self, args):
+        """🎭 Face detail with a newer model (Chain → Face detail on Z-Image, ERNIE, FLUX…): each face is cut out
+        larger with the picture around it, redrawn lightly (strength, ~30%) by a fast-engine model that starts from a
+        picture, matched to the original's colours, and blended back with a soft oval (crop and stitch, like
+        ComfyUI's FaceDetailer / Inpaint Crop & Stitch). The rest of the picture is never touched."""
+        import numpy as np  # noqa: F401
+        import color_match
+        import detailer
+        import mlx_engine
+        from PIL import Image
+        src, image = self._source_picture(args)
+        image, alpha = split_alpha(image)
+        image = image.convert("RGB")
+        spec = all_models().get(args.get("model") or self.DETAIL_MODEL)
+        if spec is None or spec.get("engine") != "mlx" or spec.get("family") not in self.FACE_REDRAW_FAMILIES:
+            raise UserError("Face detail with a newer model needs Z-Image Turbo, ERNIE, FLUX.1, Qwen-Image or Krea 2 "
+                            "(fast engine): pick one, or an SD 1.5 / SDXL model.")
+        change = max(0.1, min(0.7, float(args.get("strength") or 0.3)))
+        seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1))
+        if self.face_finder is None:
+            self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+            self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+        boxes = self.face_finder.find(image)[:6]
+        if not boxes:
+            self.emit({"type": "status", "msg": "🎭 Face detail: no face found, the picture goes on as it was."})
+            return {"path": src["path"], "id": src.get("id")}
+        words = (args.get("prompt") or "").strip()
+        prompt = ", ".join(x for x in (words, "a detailed close-up of a face, natural skin texture, sharp eyes, "
+                                       "same person, same expression, same light and colours") if x)
+        work = 768 if 0 < total_ram_gb() < 12 else 1024
+        started = time.time()
+        self._mlx_load(spec, [])
+        self.loaded_key = None
+        self.family = spec["family"]
+        steps = int(spec["defaults"]["steps"])
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        tin, tout = tmp / f"face_in_{os.getpid()}.png", tmp / f"face_out_{os.getpid()}.png"
+        out = image
+        try:
+            for i, box in enumerate(boxes):
+                self.wait_if_paused()
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                self.emit({"type": "status", "msg": f"🎭 Face detail: face {i + 1} of {len(boxes)} ({spec['label'].split(' · ')[0]})…"})
+                crop, region, mask = detailer.face_crop(out, box, padding=1.8, work=work, hair=True)
+                crop.save(tin)
+
+                def on_event(ev, _i=i):
+                    if ev.get("type") == "progress":
+                        self.emit({"type": "progress", "image": _i + 1, "images": len(boxes), "step": ev["step"],
+                                   "steps": ev["steps"]})
+
+                self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": work,
+                                  "height": work, "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0),
+                                  "seed": seed + i, "out": str(tout), "preview": False, "init_image": str(tin),
+                                  "image_strength": 1.0 - change}, on_event=on_event)
+                new = Image.open(tout).convert("RGB").resize(crop.size, Image.LANCZOS)
+                new = color_match.keep_tones(new, crop)
+                out = detailer.paste_back(out, new, region, mask)
+        except mlx_engine.CancelledError:
+            raise Cancelled()
+        except mlx_engine.EngineError as e:
+            raise UserError(str(e))
+        finally:
+            for f in (tin, tout):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+        if alpha is not None:
+            out = out.convert("RGBA")
+            out.putalpha(alpha)
+        settings = dict(src.get("settings") or {}) if isinstance(src, dict) else {}
+        settings.update(model=spec.get("id") or args.get("model") or self.DETAIL_MODEL, prompt=prompt, width=out.width,
+                        height=out.height, steps=steps, seed=seed, engine="mlx",
+                        face_detail={"faces": len(boxes), "strength": change, "model": args.get("model") or self.DETAIL_MODEL},
+                        seconds=round(time.time() - started, 1))
+        path = self._save(out, settings, suffix="faces")
+        record = self.library.add_image(path, settings, parent_id=src.get("id") if isinstance(src, dict) else None, kind="faces")
         record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
         record = self._content_check(record, out)
         self.emit({"type": "image", "record": record})

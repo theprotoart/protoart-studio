@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -317,6 +317,8 @@ def job_label(cmd, a):
         return "Face swap"
     if cmd == "quantize":
         return f"Make a {a.get('bits', 8)}-bit copy"
+    if cmd == "face_redraw":
+        return "🎭 Face detail · " + str(a.get("model") or "Z-Image")
     if cmd == "detail_upscale":
         return "Tiled upscale · Z-Image" + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
     if cmd == "steppe_upscale":
@@ -2979,6 +2981,8 @@ def run_job(kind, a):
         return eng.steppe_upscale(a)
     if kind == "tiled_upscale":
         return eng.tiled_upscale(a)
+    if kind == "face_redraw":
+        return eng.face_redraw(a)
     if kind == "detail_upscale":  # ✨ Flow-DPO on by default: downloaded the first time (skipped offline)
         dpo = None
         if a.get("flow_dpo", True):
