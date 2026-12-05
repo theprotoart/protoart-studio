@@ -156,7 +156,10 @@
       }
       // ✏️ Edit with words reads more pictures: the one coming into In is <Picture 1>, these are Picture 2, 3, 4
       // (a character to put in, an outfit, a style), as in Image to image's extra pictures
-      if (n.type === "faceswap") out.push({ key: "face", kind: "picture", label: "face" });  // 🔁 whose face goes in
+      if (n.type === "faceswap") {  // 🔁 whose face goes in, and more photos of the same person (a closer likeness)
+        out.push({ key: "face", kind: "picture", label: "face" });
+        for (let i = 2; i < 2 + Math.min(4, Number(n.facePics) || 0); i++) out.push({ key: "f" + i, kind: "picture", label: "same face " + i });
+      }
       if (n.type === "style") out.push({ key: "style", kind: "picture", label: "style" });  // 🎨 the look to take
       if (n.type === "edit")
         for (let i = 2; i < 2 + Math.min(3, Number(n.pics) || 0); i++) out.push({ key: "p" + i, kind: "picture", label: "picture " + i });
@@ -191,6 +194,20 @@
       };
     },
     // why a model can't do a step (null when it can)
+    // a template's model: the first choice installed, or (when it isn't) downloadable, so the better model is offered;
+    // then the next choices installed; then anything installed
+    OFFER: { zimage: "zimage_turbo_mlx_q4" },  // the family's model a template offers to download
+    pickModel(prefer, have, can) {
+      const hit = (list, f) => list.find((x) => x.family === f || x.id === f);
+      const first = (prefer || [])[0];
+      if (first) {
+        // (offered: a model by its id, or the family's recommended one; never a whole family's pick or a giant download)
+        const want = Logic.OFFER[first] || first;
+        const m = hit(have, first) || (can || []).find((x) => x.id === want && Number(x.download_gb) <= 12);
+        if (m) return m;
+      }
+      return (prefer || []).map((f) => hit(have, f)).find(Boolean) || have[0] || null;
+    },
     cantWhy(m, type) {
       if (!m) return "Pick a model";
       if (type === "handfix") return Logic.faceFast(m) || (m.engine === "mlx" && ["flux2", "flux3"].includes(m.family)) ? null : `${m.label} can't fix hands here: use FLUX.2 Klein, FLUX 3 Klein, Z-Image, ERNIE or FLUX.1.`;
@@ -251,7 +268,7 @@
         return `A ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works with SD 1.5 and SDXL models: pick one, or switch the ${n.guideOn ? "guide" : "reference"} off`;
       for (const p of Logic.ports(n))
         if (!p.optional && !links.some((l) => l.to === n.id && (l.port || "in") === p.key))
-          return p.key === "in" ? "Cable a picture into its In (drag from a step's Out)" : `Cable a picture into its ${p.label} (or switch the ${p.label} off)`;
+          return p.key === "in" ? "Cable a picture into its In (drag from a step's Out)" : `Cable a picture into its ${p.label} (or ${/^(same face|picture) /.test(p.label) ? "take it off with －" : "switch the " + p.label + " off"})`;
       if (n.bypass) return null;
       if (n.type === "pic") return n.path ? null : "Choose a picture";
       if (n.type === "prompts") return (n.prompt || "").split("\n").some((x) => x.trim()) ? null : "Write one prompt per line";
@@ -290,6 +307,7 @@
     data() {
       const saved = load();
       return {
+        flowUi: { add: false, more: false },  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
@@ -319,9 +337,21 @@
     },
     methods: {
       flowType(id) { return Logic.type(id); },
-      flowModels(type) {  // only the models that can do this kind of step
-        const ok = (m) => this.isInstalled(m) && !Logic.cantWhy(m, type) && !(["edit", "style"].includes(type) && m.id === "flux2_klein9b_mlx_q4" && this.ramBlocked(m));
+      flowModels(type, keep) {  // only the models that can do this kind of step (and `keep`, the step's own, even before it's downloaded)
+        const ok = (m) => (this.isInstalled(m) || (keep && m.id === keep && this.flowCanDownload(m))) && !Logic.cantWhy(m, type)
+          && !(["edit", "style"].includes(type) && m.id === "flux2_klein9b_mlx_q4" && this.ramBlocked(m));
         return this.sortModels(this.models.filter(ok));
+      },
+      flowCanDownload(m) {  // a model this Mac can download and run
+        return !!m && !this.isInstalled(m) && Number(m.download_gb) > 0 && !this.ramBlocked(m) && !m.hidden;
+      },
+      flowModelLabel(m) { return m.label + (this.isInstalled(m) ? "" : " · ⤓ downloads before the chain runs"); },
+      // a template's step: its best model even when it isn't on this Mac yet (▶ Run chain asks to download it first), else
+      // the best one installed
+      flowPreferred(type, prefer) {
+        const have = this.flowModels(type);
+        const can = this.sortModels(this.models.filter((m) => this.flowCanDownload(m) && !Logic.cantWhy(m, type)));
+        return Logic.pickModel(prefer, have, can);
       },
       // ✏️ Edit with words can use Image to image's two-picture recipes (🧑 Head swap with the BFS LoRA, 🕺 Character into
       // pose, 🔁 Replace subject…): their tested wording, and their LoRA when they have one (Klein only)
@@ -482,8 +512,7 @@
           Object.assign(n, set);
           if (n.recipe && !(n.prompt || "").trim()) n.prompt = (this.flowRecipe(n) || {}).prompt || "";  // its tested wording
           if (prefer && ["make", "redraw", "edit", "style", "hires", "facedetail", "handfix"].includes(st.type)) {
-            const list = this.flowModels(st.type);
-            const m = prefer.map((f) => list.find((x) => x.family === f || x.id === f)).find(Boolean) || list[0];
+            const m = this.flowPreferred(st.type, prefer);
             n.model = m ? m.id : "";
           }
           return n;
@@ -517,7 +546,7 @@
         if (!n.model) return this.flowModels(n.type).length ? "Pick a model" : (["edit", "style"].includes(n.type)
           ? "No Edit with words model yet: download FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3 (Models tab)"
           : n.type === "facedetail" ? "Face detail needs an SD 1.5 or SDXL model (Models tab)" : "No model for this step yet (Models tab)");
-        if (!m || !this.isInstalled(m)) return "That model isn't on this Mac any more: pick another";
+        if (!m || (!this.isInstalled(m) && !this.flowCanDownload(m))) return "That model isn't on this Mac any more: pick another";
         const why = Logic.cantWhy(m, n.type);
         if (why) return why;
         const words = this.flow.links.some((l) => l.to === n.id && (l.port || "in") === "in" && Logic.type((this.flow.nodes.find((x) => x.id === l.from) || {}).type).out === "text");
@@ -559,6 +588,25 @@
         if (now < before) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === "p" + (before + 1)));
         n.pics = now;
         if (this.flowSyncExtraLine) this.flowSyncExtraLine(n);  // (the recipe's words name the extra pictures)
+        this.flowSave();
+      },
+      // ⚙ a Tool step's own settings (Restore faces, Enhance, Tiled upscale): unset ones come from Tools
+      flowToolBase(tool) {
+        if (tool === "faces") return this.faceArgs();
+        if (tool === "enhance") return this.post.enh;
+        if (tool === "tiled") return this.tup;
+        return {};
+      },
+      flowOpt(n, k) { return (n.opts && n.opts[k] !== undefined) ? n.opts[k] : this.flowToolBase(n.tool)[k]; },
+      flowSetOpt(n, k, v) {
+        n.opts = { ...(n.opts || {}), [k]: v };
+        this.flowSave();
+      },
+      flowResetOpts(n) { n.opts = {}; this.flowSave(); },
+      flowFacePics(n, d) {  // 🔁 ＋ / − another photo of the same person on a Face swap step (its cable goes with it)
+        const before = Number(n.facePics) || 0, now = Math.max(0, Math.min(4, before + d));
+        if (now < before) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === "f" + (before + 1)));
+        n.facePics = now;
         this.flowSave();
       },
       flowTogglePort(n, key) {  // 🦴 guide / 🖼 reference on or off (off: its cable goes too)
@@ -811,8 +859,8 @@
         const f = this.form;
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
-          n.tool, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? f.swap : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : ""]);
       },
@@ -980,7 +1028,8 @@
             if (!yes) throw new Error("🔁 Face swap not started");
             saveJSON("protoart.swapConsent", true);
           }
-          return run("faceswap", { init_image: path, face: ins.face && ins.face.path, which: n.which || "all", boost: sw.boost || 1, swapper: sw.model || "hyperswap",
+          const more = [2, 3, 4, 5].map((i) => ins["f" + i] && ins["f" + i].path).filter(Boolean);  // more photos of the same person
+          return run("faceswap", { init_image: path, face: ins.face && ins.face.path, more_faces: more, which: n.which || "all", boost: sw.boost || 1, swapper: sw.model || "hyperswap",
                                    restore: sw.restore !== false, consent: true, occlusion: sw.occlusion !== false, region: !!sw.region,
                                    strength: sw.strength ?? 0.5, expression: sw.expression || 0 });
         }
@@ -1009,9 +1058,10 @@
                                           finder: this.post.cut.finder, describe: this.post.cut.describe });
         }
         const cur = { path };
-        if (n.tool === "enhance") { const { seed, ...options } = this.post.enh; return run("postprocess", { ...cur, action: "enhance", seed, options }); }
-        if (n.tool === "faces") return run("postprocess", { ...cur, action: "faces", ...this.faceArgs() });
-        if (n.tool === "tiled") return run(...this.tiledJobArgs(cur));
+        const own = n.opts || {};  // ⚙ the step's own settings, over Tools'
+        if (n.tool === "enhance") { const { seed, ...options } = { ...this.post.enh, ...own }; return run("postprocess", { ...cur, action: "enhance", seed, options }); }
+        if (n.tool === "faces") return run("postprocess", { ...cur, action: "faces", ...this.faceArgs(), ...own });
+        if (n.tool === "tiled") return run(...this.tiledJobArgs(cur, own));
         if (n.tool === "film") return run("film", { ...cur, ...this.post.film });
         if (n.tool === "cutout") {
           const o = this.post.cut;
@@ -1032,7 +1082,7 @@
     },
   };
   // a new step's settings (and what an older saved chain's steps get when they lack one)
-  Mixin.nodeDefaults = () => ({ model: "", prompt: "", recipe: "", faceRefs: true, which: "all", styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
+  Mixin.nodeDefaults = () => ({ model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;

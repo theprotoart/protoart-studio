@@ -8,10 +8,45 @@
   const I2I_GROUPS = [
     { id: "edit", icon: "✨", title: "Edit with words", text: "Say what to change", modes: ["edit", "text", "camera"] },
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, light or face", modes: ["change", "relight", "faceswap"] },
-    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Paint over, remove, grow", modes: ["inpaint", "remove", "outpaint", "peel"] },
+    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, paint over, remove, grow", modes: ["detail", "inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, mockups", modes: ["combine", "mockup"] },
     { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },
   ];
+
+  // 🔍 Add detail (like DiffusionBee's Tile): the prompt that works best for adding detail without changing the
+  // picture (a detail prompt, not a scene: each tile sees only part of the picture), and the amounts
+  const DETAIL_PROMPT = "highly detailed, intricate detail, sharp focus, crisp clean edges, fine texture, best quality";
+  const DetailLogic = {
+    PROMPT: DETAIL_PROMPT,
+    AMOUNTS: [{ id: "light", label: "Light", v: 0.2 }, { id: "medium", label: "Medium", v: 0.3 }, { id: "strong", label: "Strong", v: 0.45 }],
+    amount(id) { return (DetailLogic.AMOUNTS.find((a) => a.id === id) || DetailLogic.AMOUNTS[1]).v; },
+    // the job for ⚡ Fast (Z-Image Turbo, tile by tile on the fast engine: fits 8 GB, no ControlNet)
+    fastJob(d, picture, seed) {
+      return ["detail_upscale", { path: picture, prompt: String(d.prompt || "").trim(), scale: d.size === 2 ? 2 : 1,
+                                  strength: DetailLogic.amount(d.amount), flow_dpo: true, seed }];
+    },
+    // 🧱 Tile ControlNet on your SD model: the settings DiffusionBee's Tile uses, at a size this Mac draws quickly
+    tileSettings(d, ramGb) {
+      return { control: { type: "tile", scale: 1, start: 0, end: 1 }, strength: DetailLogic.amount(d.amount) + 0.1,
+               steps: 20, side: ramGb && ramGb < 14 ? 640 : 896 };
+    },
+  };
+
+  // 👥 Face swap, a different face for each person: the picked faces (biggest first, as Find faces numbers them), each
+  // with its own photo and up to 4 more photos of the same person
+  const SwapPeople = {
+    list(sw) {
+      const picks = (sw.picks || []).slice().sort((a, b) => a - b);
+      if (!picks.length) return { error: "Press 🔍 Find faces, then click the faces to change." };
+      const out = [];
+      for (const i of picks) {
+        const p = (sw.people || {})[i] || {};
+        if (!p.face) return { error: `Add a photo for face ${i + 1} (or click it on the picture to leave it as it is).` };
+        out.push({ which: [i], face: p.face, more: (p.more || []).slice(0, 4) });
+      }
+      return { list: out };
+    },
+  };
 
   const DropLogic = {
     // the likeliest use of a picture dropped on the prompt box, from what's typed there already
@@ -82,6 +117,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
+        det: { how: "tile", size: 1, amount: "medium", prompt: DETAIL_PROMPT },  // 🔍 Add detail
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
     },
@@ -94,6 +130,7 @@
     },
     computed: {
       I2I_GROUPS: () => I2I_GROUPS,
+      DetailLogic: () => DetailLogic,
       cnvSides: () => CanvasLogic.SIDES,
       cnvWhat() {  // what ✨ Fill will do with the frame where it is
         const c = this.cnv;
@@ -103,6 +140,44 @@
       },
     },
     methods: {
+      detTileType() {  // the Tile ControlNet for the model at the top (SD 1.5's own, or SDXL's Union)
+        return (this.controlTypes || []).find((t) => /tile/i.test(t.id) && (t.family || "sd15") === this.family);
+      },
+      detFastReady() {
+        const m = (this.models || []).find((x) => x.id === "zimage_turbo_mlx_q4");
+        return !m || this.isInstalled(m);
+      },
+      async detRun() {  // 🔍 Add detail: ⚡ Fast (Z-Image Turbo, tile by tile) or 🧱 Tile (your SD model + Tile ControlNet)
+        const f = this.form, d = this.det;
+        if (!f.init_image) return (this.error = "Add the picture to add detail to (1 · Picture).");
+        if (!String(d.prompt || "").trim()) d.prompt = DETAIL_PROMPT;
+        this.error = "";
+        if (d.how === "tile" && !["sd15", "sdxl"].includes(this.family)) {  // (no SD model at the top: Z-Image does it)
+          d.how = "fast";
+          this.status = "🔍 The model at the top isn't SD 1.5 / SDXL, so ⚡ Z-Image adds the detail (pick an SD model for 🧱 Tile).";
+        }
+        if (d.how === "fast") {
+          const [cmd, args] = DetailLogic.fastJob(d, f.init_image, f.seed);
+          return this.runJob(cmd, args);
+        }
+        if (!["sd15", "sdxl"].includes(this.family))
+          return (this.error = "🧱 Tile uses an SD 1.5 or SDXL model: pick one in the model list at the top (the one that made the picture is best), or use ⚡ Fast.");
+        const t = this.detTileType();
+        if (!t) return (this.error = "There's no Tile ControlNet for this model yet: use ⚡ Fast, or pick an SD 1.5 model.");
+        const size = await new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([1024, 1024]); im.src = this.fileUrl(f.init_image); });
+        const ts = DetailLogic.tileSettings(d, this.sys && this.sys.ram_gb), k = ts.side / Math.max(...size);
+        const r8 = (v) => Math.max(256, Math.round((v * Math.min(1, k)) / 8) * 8);
+        const args = JSON.parse(JSON.stringify(f));
+        delete args.cc; delete args.hires; delete args.outpaint; delete args.inpaint;
+        this.cleanExtras(args);
+        Object.assign(args, { i2i_mode: "change", fast: false, prompt: d.prompt, init_image: f.init_image, control_image: f.init_image,
+                              control: { ...ts.control, type: t.id }, strength: ts.strength, steps: ts.steps, use_init_size: false,
+                              width: r8(size[0]), height: r8(size[1]) });
+        this.status = `🧱 Tile at ${args.width}×${args.height} (other models step aside so it doesn't swap)`;
+        const res = await this.runJob("generate", args);
+        if (res) this.models = await call("list_models");
+        return res;
+      },
       i2iGroup() {
         if (this.i2iView === "canvas") return "canvas";
         const g = I2I_GROUPS.find((x) => x.modes.includes(this.form.i2i_mode));
@@ -374,6 +449,8 @@
     },
   };
 
+  globalThis.DetailLogic = DetailLogic;
+  globalThis.SwapPeople = SwapPeople;
   if (typeof window !== "undefined") { window.CanvasMixin = Mixin; window.CanvasLogic = CanvasLogic; window.DropLogic = DropLogic; window.I2I_GROUPS = I2I_GROUPS; }
   if (typeof globalThis !== "undefined") { globalThis.CanvasMixin = Mixin; globalThis.CanvasLogic = CanvasLogic; globalThis.DropLogic = DropLogic; globalThis.I2I_GROUPS = I2I_GROUPS; }
 })();

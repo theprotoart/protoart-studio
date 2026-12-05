@@ -2514,6 +2514,10 @@ input[type=range]:disabled { opacity: .35; }
 /* 🔁 Face swap: more likeness photos, picking faces, marking a face by hand */
 .swap-more { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
 .swap-more-pic { position: relative; }
+.swap-people { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.swap-person { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px; border: 1px dashed rgba(255,255,255,.15); border-radius: 6px; }
+.swap-person-n { min-width: 22px; height: 22px; border-radius: 11px; background: #e8b84a; color: #111; font-weight: 700; display: grid; place-items: center; font-size: 12px; }
+.swap-more-pic.main img { outline: 2px solid #e8b84a; }
 .swap-more-pic img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; border: 1px solid #000; display: block; }
 .swap-more-pic .swap-x { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: #222; color: #fff; font-size: 10px; line-height: 18px; padding: 0; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .swap-more-add { width: 56px; height: 56px; border-radius: 4px; border: 1px dashed rgba(255,255,255,.3); background: transparent; color: inherit; font-size: 22px; cursor: pointer; }
@@ -3187,3 +3191,13 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-tpl-cats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
 .flow-tpl-cats.in-empty { max-width: 980px; margin: 14px auto; }
 @media (max-width: 1100px) { .flow-tpl-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.det-prompt { width: 100%; box-sizing: border-box; }
+.flow-more-wrap { position: relative; }
+.flow-more-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 260px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; background: #23262c; border: 1px solid rgba(255,255,255,.15); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.flow-more-menu > button { text-align: left; }
+.flow-howto { font-size: 12px; opacity: .75; cursor: help; border-bottom: 1px dotted currentColor; }
+.fn-opts { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; padding: 6px; border: 1px solid rgba(255,255,255,.1); border-radius: 6px; }
+.fn-opts input[type=range] { width: 100%; }
+.fn-opts label { font-size: 11px; }
+.swap-person .swap-more-add { width: auto; min-width: 56px; padding: 0 8px; white-space: nowrap; font-size: 14px; }

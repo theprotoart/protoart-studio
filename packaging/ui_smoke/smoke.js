@@ -135,8 +135,8 @@ const CHECK = `
       }
       await page.waitForTimeout(600);
       // Image to image's modes: click each mode button (by its words)
-      const views = t === "i2i" ? ["Restyle", "Change it", "Relight", "Edit with words", "Text & balloons", "Camera angle", "Fix and extend", "Remove", "Inpaint", "Canvas", "Combine", "Mockup"]
-        : t === "flow" ? [null, "Templates", "Your character, a pose", "Templates", "Make & refine", "Follow a pose", "+menu"] : [null];
+      const views = t === "i2i" ? ["Restyle", "Change it", "Relight", "Edit with words", "Text & balloons", "Camera angle", "Fix and extend", "Add detail", "Remove", "Inpaint", "Canvas", "Combine", "Mockup"]
+        : t === "flow" ? [null, "Templates", "Your character, a pose", "Templates", "Make & refine", "Follow a pose", "Add a step", "+menu"] : [null];
       for (const v of views) {
         if (v === "+menu") {  // 🔗 Chain: double-click the canvas → the add-a-step menu, zoomed out a little
           await page.evaluate(() => {
@@ -214,6 +214,10 @@ const CHECK = `
                                 vm.h3Sheet = { prompt: "x", width: 2208, height: 896, full_width: 3168, full_height: 1280, label: "Standard · 5 views", views: 5 }; }],
       ["models-add-civitai", (vm) => { vm.tab = "models"; vm.openModelsPanel("civitai"); }],
       ["flow-headswap", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); }],
+      ["flow-tool-settings", (vm) => { vm.tab = "flow"; vm.flowTemplate("faceswap", false); vm.flow.nodes.forEach((n) => { if (n.type === "tool" || n.type === "faceswap") { n.showOpts = true; n.facePics = 1; } }); vm.flowUi.more = true; }],
+      ["i2i-faceswap-each", (vm) => { vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "faceswap"; vm.form.swap.which = "pick"; vm.form.swap.each = true;
+                                      vm.swapView.found = [{ box: [0.1, 0.1, 0.3, 0.4] }, { box: [0.6, 0.1, 0.8, 0.4] }]; vm.swapView.for = "/tmp/p1.png";
+                                      vm.form.swap.picks = [0, 1]; vm.form.swap.people = { 0: { face: "/tmp/a.png", more: ["/tmp/b.png"] } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";

@@ -395,6 +395,10 @@ def crop_around(bbox, size, context=0.6, min_side=384, most=0.45):
     return (left, top, left + w, top + h)
 
 
+class _SameSize(Exception):
+    """(🔍 Add detail at the same size: no enlarging step)"""
+
+
 class UserError(Exception):
     """An error with a message meant for the person using the app."""
 
@@ -3268,9 +3272,38 @@ class Engine:
             return
         free, swap = _free_ram_gb(), _swap_used_gb()
         need = 1.0 if family == "sd15" else 2.0
+        if 0 <= free < need + 1.0:
+            # ⚡ this picture is drawn by PyTorch: the fast engines' models (FLUX.2 Klein 3-4 GB, SDXL, MOSS) and the
+            # helper models (prompt writer, tagger, face restorer) aren't used by it, so they step aside first. Seen
+            # on an 8 GB Mac: Klein still loaded from an edit + a Tile ControlNet picture = 200 s a step in swap;
+            # without them a few seconds a step. (They reload by themselves for their next job.)
+            freed = self._step_aside_for_pytorch()
+            if freed:
+                time.sleep(0.5)
+                free, swap = _free_ram_gb(), _swap_used_gb()
+                print(f"[memory] {family} picture: stopped {', '.join(freed)}; free {free:.1f} GB", flush=True)
+                self.emit({"type": "status", "msg": "Made room in memory for this picture (" + ", ".join(freed) + ")…"})
         if 0 <= free < need and swap > 1.5:
             print(f"[engine] short of memory before starting: free {free:.1f} GB, swap {swap:.1f} GB", flush=True)
             self.emit({"type": "memory_low", "free_gb": round(free, 1), "swap_gb": round(swap, 1), "family": family})
+
+    def _step_aside_for_pytorch(self):
+        """Stop what a PyTorch picture doesn't use. -> names of what was stopped."""
+        freed = []
+        for name, attr in (("the fast engine's model", "mlx"), ("the fast SDXL engine", "sdxl_mlx"), ("MOSS-Image", "moss")):
+            w = getattr(self, attr, None)
+            p = getattr(w, "proc", None)
+            if w is not None and p is not None and p.poll() is None:
+                try:
+                    w.stop()
+                    freed.append(name)
+                except Exception as e:  # noqa: BLE001
+                    print(f"[memory] couldn't stop {name}:", e, flush=True)
+        if any(getattr(self, a, None) is not None for a in ("interrogator", "face_restorer", "prompt_enhancer", "enhancer")):
+            freed.append("helper models")
+        self.drop_helpers()
+        self.release_memory()
+        return freed
 
     def release_memory(self):
         """Run after every job: hand cached GPU memory back to macOS (helps 8 GB Macs a lot)."""
@@ -7457,12 +7490,16 @@ class Engine:
         if spec is None:
             raise UserError("Detail upscale needs Z-Image Turbo, which isn't in this version.")
         ram = total_ram_gb()
-        scale = max(1.25, min(4.0, float(args.get("scale") or 2)))
+        # 🔍 Add detail (Image to image): scale 1 = the same size, only more detail (like DiffusionBee's Tile)
+        keep = float(args.get("scale") or 2) <= 1.0
+        scale = 1.0 if keep else max(1.25, min(4.0, float(args.get("scale") or 2)))
         limit = 4096 if ram >= 16 else 3072
         if max(image.size) * scale > limit:
             scale = limit / max(image.size)
-            if scale < 1.05:
+            if scale < 1.05 and not keep:
                 raise UserError(f"That picture is already about as big as this Mac can upscale ({limit} px).")
+        if keep and max(image.size) < 512:  # (a small picture: a little bigger, so each tile has room for detail)
+            scale = 512 / max(image.size)
         W, H = int(image.width * scale) // 16 * 16, int(image.height * scale) // 16 * 16
         change = max(0.1, min(0.6, float(args.get("strength") or 0.3)))  # how much each tile is redrawn
         seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1))
@@ -7473,9 +7510,11 @@ class Engine:
         prompt = ", ".join(x for x in (extra, "highly detailed, sharp focus, fine detail, crisp clean edges, high quality, "
                                        "same style and colours") if x)
         started = time.time()
-        self.emit({"type": "status", "msg": "Detail upscale: enlarging the picture…"})
+        self.emit({"type": "status", "msg": "Detail upscale: enlarging the picture…" if scale >= 1.05 else "Adding detail…"})
         big = None
         try:
+            if scale < 1.05:
+                raise _SameSize()
             import torch as t
             import postprocess.realesrgan as rs
             dev = t.device(self.device())
@@ -7483,6 +7522,8 @@ class Engine:
                              t.float16 if dev.type == "mps" else t.float32, self.emit, tile=192)
             if dev.type == "mps":
                 t.mps.empty_cache()
+        except _SameSize:
+            pass
         except Exception as e:  # noqa: BLE001
             print("[detail] Real-ESRGAN skipped:", e, flush=True)
         big = (big if big is not None else image).convert("RGB").resize((W, H), Image.LANCZOS)
@@ -7864,14 +7905,25 @@ class Engine:
         if not args.get("consent"):
             raise UserError("Tick “I have permission to use this face” first.")
         _, target = self._source_picture({"image_id": args.get("image_id"), "path": args.get("init_image") or args.get("path")})
-        _, face_pic = self._source_picture({"path": args.get("face")}, "face picture")
-        target, face_pic = target.convert("RGB"), face_pic.convert("RGB")
-        extra = []
-        for p in (args.get("more_faces") or [])[:4]:  # more photos of the same person, for a steadier likeness
-            try:
-                extra.append(self._source_picture({"path": p}, "face picture")[1].convert("RGB"))
-            except UserError:
-                pass
+        target = target.convert("RGB")
+
+        def photos(face, more):  # the face photo, and more photos of the same person for a steadier likeness
+            pic = self._source_picture({"path": face}, "face picture")[1].convert("RGB")
+            extra = []
+            for p in (more or [])[:4]:
+                try:
+                    extra.append(self._source_picture({"path": p}, "face picture")[1].convert("RGB"))
+                except UserError:
+                    pass
+            return pic, extra
+
+        # 👥 a different face for each person: [{which ("left:N" / [indexes] / "biggest"), face, more: [...]}], one swap
+        # after another on the same picture, each with its own photos
+        people = [p for p in (args.get("people") or []) if isinstance(p, dict) and p.get("face")]
+        if people:
+            jobs = [(photos(p["face"], p.get("more")), p.get("which") or "all") for p in people[:8]]
+        else:
+            jobs = [(photos(args.get("face"), args.get("more_faces")), args.get("which") or "all")]
         marks = args.get("marks") or None  # faces marked by hand, in the picture's own pixels
         if max(target.size) > 3072:  # very big photos: work on a copy that fits memory
             s = 3072 / max(target.size)
@@ -7892,19 +7944,27 @@ class Engine:
                 raise UserError(f"Couldn't download the face swap model {fsw.MODELS[model]['label']} (~{fsw.MODELS[model]['mb']} MB): "
                                 f"check the internet connection, or pick inswapper. ({e})")
         started = time.time()
-        try:
-            image, n = self.face_swapper.swap(face_pic, target, which=args.get("which") or "all",
-                                              source_index=args.get("face_index") or 0, boost=args.get("boost") or 1,
-                                              extra_faces=extra, marks=marks, occlusion=bool(args.get("occlusion")),
-                                              region=bool(args.get("region")),
-                                              strength=max(0.0, min(1.0, float(args.get("strength", 0.5)))),
-                                              expression=max(0.0, min(1.0, float(args.get("expression") or 0))))
-        except ValueError as e:
-            msg = str(e)
-            raise UserError(msg[:1].upper() + msg[1:] + ".")
-        info = {"faces": n, "boost": int(args.get("boost") or 1), "licence": self.face_swapper.licence,
+        image, n, photos_used = target, 0, []
+        for k, ((face_pic, extra), which) in enumerate(jobs):
+            if len(jobs) > 1:
+                self.emit({"type": "status", "msg": f"Face swap: person {k + 1} of {len(jobs)}…"})
+            try:
+                image, got = self.face_swapper.swap(face_pic, image, which=which,
+                                                    source_index=args.get("face_index") or 0, boost=args.get("boost") or 1,
+                                                    extra_faces=extra, marks=marks if len(jobs) == 1 else None,
+                                                    occlusion=bool(args.get("occlusion")), region=bool(args.get("region")),
+                                                    strength=max(0.0, min(1.0, float(args.get("strength", 0.5)))),
+                                                    expression=max(0.0, min(1.0, float(args.get("expression") or 0))))
+            except ValueError as e:
+                msg = str(e)
+                if len(jobs) > 1:
+                    msg = f"person {k + 1}: {msg}"
+                raise UserError(msg[:1].upper() + msg[1:] + ".")
+            n += got
+            photos_used.append(getattr(self.face_swapper, "photos_used", 1))
+        info = {"faces": n, **({"people": len(jobs)} if len(jobs) > 1 else {}), "boost": int(args.get("boost") or 1), "licence": self.face_swapper.licence,
                 "swapper": self.face_swapper.label,
-                "likeness_photos": getattr(self.face_swapper, "photos_used", 1), "marked_by_hand": bool(marks),
+                "likeness_photos": photos_used[0] if len(photos_used) == 1 else photos_used, "marked_by_hand": bool(marks),
                 **{k: args[k] for k in ("occlusion", "region", "strength", "expression") if args.get(k) not in (None, False, 0)}}
         if getattr(self.face_swapper, "skipped", None):
             info["skipped"] = list(self.face_swapper.skipped)

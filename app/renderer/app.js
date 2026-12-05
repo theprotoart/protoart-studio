@@ -264,7 +264,8 @@ function defaultForm() {
     moss_light: false,  // ⚡ MOSS-Image: read the prompt with Qwen3.5-2B through a Plato's Key (quicker, approximate)
     regions: { on: false, layout: "cols", ratios: "1,1", prompts: ["", ""], base: 0.2, add_main: false, refine: 0.5, boxes: [] },  // 🗺 Regional prompts (boxes: 📦 drawn areas)
     swap: { face: "", more: [], which: "all", picks: [], marks: [], boost: 1, restore: true, consent: false, model: "hyperswap",
-            occlusion: true, region: false, strength: 0.5, expression: 0 },  // 🔁 Face swap (Image to image)
+            occlusion: true, region: false, strength: 0.5, expression: 0,
+            each: false, people: {} },  // 🔁 Face swap (Image to image); 👥 each: a different face (and photos) per picked face
     vae: "",
     restore_faces: false, face_strength: 0.8, face_model: "codeformer", face_fidelity: 0.5, enhance_prompt: false, clip_skip: 1, quality_tags: true,
     init_image: "", strength: 0.6, use_init_size: false, size_link: false, size_ratio: 1,
@@ -1256,7 +1257,7 @@ const CN_GUIDES = {
     set: { scale: 1, start: 0, end: 1, use_init: false } },
   tile: { title: "Tile", what: "Adds detail while keeping the picture: sharpening, upscaling, cleaning up a blurry picture.", picture: "The picture you want more detail in.",
     models: null, modelsText: "The model that made the picture (or one in the same style).", steps: ["Put the picture in 1 · Picture with <b>Start from this picture</b> on.", "Change strength 0.3–0.5 (low keeps it the same).", "ControlNet strength 1.0, Copy from the map: Exactly; describe the picture briefly."],
-    set: { scale: 1, start: 0, end: 1, use_init: true, strength: 0.4 } },
+    set: { scale: 1, start: 0, end: 1, use_init: true, strength: 0.4, prompt: "highly detailed, intricate detail, sharp focus, crisp clean edges, fine texture, best quality" } },
 };
 const CN_NAME_GUIDES = [];  // your own ControlNets matched to a guide by name
 // CodeFormer starting points (fidelity = how much of the person's own face is kept, strength = how much of the
@@ -2029,6 +2030,9 @@ const protoartApp = createApp({
               "<b>🔗 Chain: 🖐 Fix hands, one face in a group, templates by goal</b>: a new <b>🖐 Fix hands</b> step finds each hand (Florence-2), cuts it out with room around it and draws it again (FLUX.2 Klein is told to fix it; Z-Image, ERNIE or FLUX.1 redraw it at 50%), then puts it back, the way ComfyUI users fix hands (a box with room, not the hand's outline, so a bad hand can be drawn properly). <b>🔁 Face swap → Which face</b>: every face, the biggest, or the 1st, 2nd, 3rd… from the left, so in a group photo each person can get their own face (one Face swap step each). 📚 Templates open on five goals (👤 Faces & people, 🩹 Fix & restore, 🎨 Style & look, ✨ Make & refine, ⬆ Bigger), with two new ones: <b>Fix hands and faces + upscale</b> and <b>Make it, fix hands and faces, upscale</b>. A recipe's words now name the extra pictures as you add them (“Pictures 3 and 4 are more photos of the person in Picture 2…”), and your own words get a tip when they don't mention one. <b>Downloads first</b>: ▶ Run chain lists every model and recipe LoRA the chain will download in one question before it starts.",
               "<b>Better face and head swaps</b> (from community workflows): <b>🔍 Add a close-up of each face</b> (Image to image → Edit with words, under More pictures; on by default, and on Chain's Edit steps): a large crop of each extra picture's face is added for the edit model, so a face that's small in its picture keeps its features. Chain's <b>✏️ Edit with words</b> steps can use Image to image's two-picture <b>recipes</b> (🧑 Head swap with the BFS Best Face Swap LoRA, MIT, ⤓ downloaded from the step; 🕺 Character into pose; 🔁 Replace subject…) and your <b>LoRAs</b>. <b>🎭 Face detail</b> runs on newer models too: with Z-Image, ERNIE or FLUX.1 each face is cut out larger, redrawn lightly (30%) and stitched back, the rest untouched.",
               "<b>🔗 Chain: face swap, style transfer and new recipes</b>: two new steps, <b>🔁 Face swap</b> (a Face In for whose face goes in) and <b>🎨 Style transfer</b> (a Style In; Subtle · Balanced · Strong), and eight new 📚 Templates: A character in a new pose with a new face, Face swap + detail + upscale, Head swap with an edit model + upscale, Style transfer + detail + upscale, Your SDXL / SD 1.5 look finished by a newer model, A pose with SDXL finished by a newer model, and Old photo: repair, faces, upscale, colour.",
+              "<b>🔍 Add detail</b> (Image to image → 🩹 Fix and extend → 🔍 Add detail, like DiffusionBee's Tile): one click, with the prompt that works best already in (a detail prompt, not a description). <b>🧱 Tile</b> uses the SD 1.5 / SDXL model at the top with the Tile ControlNet at a size the Mac draws quickly (the quickest: a minute or two on 8 GB); <b>⚡ Z-Image</b> redraws it tile by tile for photo-real detail, at the same size or 2× bigger. Light · Medium · Strong. Picking the Tile ControlNet in Change it fills in the same prompt when the prompt box is empty. <b>Much quicker on 8 GB Macs</b>: before an SD 1.5 / SDXL picture drawn by PyTorch (a ControlNet the fast engine can't read, like Tile), the fast engine's model (FLUX.2 Klein from an edit, 3–4 GB), MOSS and the helper models step aside, so the picture doesn't crawl through swap (seen: 200 s a step → a few seconds).",
+              "<b>👥 A different face for each person</b> (Image to image → 🔁 Face swap → 👆 Pick faces → 👥 A different face for each person): in a group photo each face you pick gets its own row, with its own photo and up to 4 more photos of that person for a closer likeness; they're swapped one after another in one go. Chain's <b>🔁 Face swap</b> step takes <b>＋ photo of this face</b> (up to 4 more, each cabled in); one Face swap step per person (Which face: 1st, 2nd… from the left).",
+              "<b>🔗 Chain, simpler</b>: one row at the top: 📚 Templates · ＋ Add a step ▾ (the step buttons, now hidden until you want them; double-click the canvas still works) · ⋯ (save, open, clear, zoom, re-use) · ? How it works · ▶ Run chain. <b>⚙ settings on Tool steps</b>: 🙂 Restore faces (CodeFormer / RestoreFormer, strength, fidelity), ⬆ Enhance &amp; upscale (2×/4×, new detail, keep the look) and 🧩 Tiled upscale (engine, size, new detail) can each have their own settings in the step; what you don't set comes from Tools. <b>Templates offer the better model</b>: a template whose best model isn't on your Mac yet (Z-Image Turbo for face detail and restoring) now picks it anyway (marked ⤓ in the step), and ▶ Run chain asks once to download it before starting; before, it quietly used an older model you had.",
               "<b>🛹 Mockup</b> (Image to image → 🧩 Combine → 🛹 Mockup): your design printed on a blank product (a skateboard deck, a t-shirt, a mug, a phone case, a poster) <b>exactly as it is</b>, with no AI redraw, so lettering and logos stay sharp. The product's outline is found by itself on a plain background (or comes from a ✂ cut-out); <b>Fill · Fit · Stretch</b>, ↻ Turn (a tall graphic turns to run along a deck by itself), Scale, Tilt, and drag the preview to move it; <b>📌 Corner pins</b> for a product photographed at an angle. <b>Blend</b>: Multiply (ink on the product; <b>Texture</b> sets how much of its light, shade and grain shows through), Soft light, Overlay or Normal, with an <b>Opacity</b> slider. 🛹 Save the mockup puts it in the Library at full size.",
               "<b>A simpler app, nothing taken away</b>: the top bar shows the parts you use most, with <b>More ▾</b> for Train, Models, Settings and How to. <b>🏠 Home</b> has a <b>🎬 Video</b> card. <b>Create</b> shows three prompt tools (Enhance, From image, Styles) and <b>⋯ More</b> for the rest; presets are one menu with <b>💾 Save…</b>. <b>Image to image</b> starts with <b>four big choices</b> (✨ Edit with words, 🎨 Restyle, 🩹 Fix and extend, 🧩 Combine) and the modes of the one you pick under them, with a wide <b>🧱 Canvas</b> button below; Create's <b>Basic / Advanced</b> switch is there too (Basic hides steps, LoRAs and the ControlNet note). <b>Tools</b> opens on <b>⚡ Quick tools</b> (one click each) with <b>🎛 All modules</b> one click away (the patchbay is all still there); Force stop and Force quit wait under <b>Engine options…</b> until something is running. <b>Models</b> starts with <b>⭐ Recommended for this Mac</b> and one <b>📥 Add a model</b> panel (pick where from: 🔗 Any link, 🎨 Civitai or 🤗 Hugging Face; a Civitai or Hugging Face link pasted in Any link switches there by itself), and <b>Settings</b> has a <b>🔍 Find a setting</b> box.",
               "<b>🖼 Drop a picture on Create's prompt box</b> and choose what it's for: <b>✏️ Edit this picture</b> (Image to image → Edit with words, with what you typed), <b>🧭 Use as a guide</b> (Change it: your prompt is drawn following it) or <b>📝 Write a prompt from it</b>. The likeliest one is lit (“make the jacket red” → Edit). <b>Auto · Draw · Edit</b> under it (and in 🖼 From image) sets what a drop does: Auto asks, Draw always writes a prompt, Edit always edits.",
@@ -2833,13 +2837,13 @@ const protoartApp = createApp({
         { id: "flow", go: "flow", icon: "🔗", title: "Chain", summary: "Send a picture from one model or tool to the next",
           sections: [
             { h: "How it works", items: [
-              "Press <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours), then add the steps that follow: <b>🔄 Redraw</b> (another model redraws it, e.g. Z-Image adding detail at 30%), <b>✏️ Edit with words</b> (say what to change), <b>🧰 Tool</b> (enhance, restore faces, tiled upscale, cut out, film look; they use the settings in Tools).",
+              "Start from <b>📚 Templates</b>, or press <b>＋ Add a step ▾</b> (or double-click the canvas) for <b>✨ Make</b> (a new picture from words) or <b>🖼 Picture</b> (one of yours), then add the steps that follow: <b>🔄 Redraw</b> (another model redraws it, e.g. Z-Image adding detail at 30%), <b>✏️ Edit with words</b> (say what to change), <b>🧰 Tool</b> (enhance, restore faces, tiled upscale, cut out, film look; they use the settings in Tools, and <b>⚙ settings</b> on a Restore faces, Enhance or Tiled upscale step gives that step its own).",
               "A new step is cabled after the last one. To wire it yourself, drag from a step's <b>Out</b> ● (right) to another step's <b>In</b> ● (left); click a cable to take it out. One Out can feed several steps, to try two finishes of the same picture.",
               "<b>Each step only lists the models that can do it</b>: some only make new pictures (MOSS-Image), some change a picture when you tell them what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3), and SD 1.5, SDXL, Z-Image, ERNIE and FLUX can redraw a picture. <i>Which model can do which step?</i> under the canvas shows every model on this Mac.",
               "Leave Make's or Redraw's words empty to use Create's prompt. Make uses Create's size; Create's LoRAs are used when the model is the same type. Every step's picture is saved in the Library; click one on the canvas to see it big.",
-              "<b>Like ComfyUI</b>: double-click the canvas to add a step (type to search); drop a cable on the empty canvas to add the step that follows; the wheel zooms, dragging the background moves around; Delete removes the picked step and ⌘↵ runs. <b>⏸</b> bypasses a step (the picture goes straight through). With <b>♻ re-use unchanged steps</b> on, a step whose settings and incoming picture are the same as last time keeps its picture, so changing the last step only makes the last step again; <b>↻</b> on a step makes it again. <b>⤓ Save</b> / <b>📂 Open</b> (or drop the .json on the canvas) keep and share chains; drop a picture on the canvas for a Picture step.",
+              "<b>Like ComfyUI</b>: double-click the canvas to add a step (type to search); drop a cable on the empty canvas to add the step that follows; the wheel zooms, dragging the background moves around; Delete removes the picked step and ⌘↵ runs. <b>⏸</b> bypasses a step (the picture goes straight through). With <b>⋯ → ♻ Re-use unchanged steps</b> on, a step whose settings and incoming picture are the same as last time keeps its picture, so changing the last step only makes the last step again; <b>↻</b> on a step makes it again. <b>⋯ → ⤓ Save chain</b> / <b>📂 Open</b> (or drop the .json on the canvas) keep and share chains; drop a picture on the canvas for a Picture step.",
               "<b>A ComfyUI workflow</b>: 📂 Open it (a .json, or a PNG ComfyUI saved), or drop it on the canvas. Samplers become Make / Redraw steps with their prompts, models and denoise; LoadImage becomes a Picture step (choose the picture in it); upscalers, FaceDetailer and background removers become Tool steps. LoRAs are named in the message (add them in Create). Nodes with no counterpart are listed.",
-              "<b>📚 Templates</b>: ready-made chains like the ComfyUI layouts people start from; each picks the best-fitting models you have. Pick one, choose your picture (or drag it from Finder onto the 🖼 Picture step, or write what to make), then ▶ Run chain.",
+              "<b>📚 Templates</b>: ready-made chains like the ComfyUI layouts people start from; each picks the best-fitting model; when the best one isn't on your Mac yet (marked ⤓ in the step), ▶ Run chain asks once to download it first. Pick one, choose your picture (or drag it from Finder onto the 🖼 Picture step, or write what to make), then ▶ Run chain.",
               "<b>More than one input</b>: on Make, Redraw and Hi-res fix, <b>🦴 guide</b> adds an input for a picture whose pose, depth or edges the new picture follows (ControlNet; pick which under Follow), and <b>🖼 reference</b> one whose style it takes (IP-Adapter). Both work with SD 1.5 and SDXL models. Cable any picture into them.",
               "<b>Words and selections travel too</b>: 📝 Describe writes the picture as a prompt (into a Make step: a new picture from it; into Redraw: its prompt when its own is empty); 📋 Prompt list (one per line) cabled into Make runs the whole chain once per line; 🎯 Select finds what you name, and the Edit with words or Redraw after it changes only that part. Blue cables carry words, pink ones a selection.",
               "<b>A step's own LoRAs</b>: ＋ LoRA… on Make, Redraw, Hi-res fix and Face detail lists your LoRAs of that model's type, each with its strength. With none, a Make step uses Create's (when the model type matches).",
@@ -2900,7 +2904,7 @@ const protoartApp = createApp({
               "<b>💡 suggest from the picture</b> (under the prompt, with FLUX.2) describes your picture on this Mac and asks for more of the same scene around it; edit it or press ✨ enhance now. A prompt that says what should be there (“more tables and chairs, a window on the left”) helps more than none.",
               "If the result still has a seam, try another seed: each one fills the space differently." ] },
             { h: "The Image to image layout", items: [
-              "From the top: <b>1 · Picture</b> (your picture, then <b>four big choices</b>: ✨ Edit with words (Edit with words, Text &amp; balloons, Camera angle), 🎨 Restyle (Change it, Relight, Face swap), 🩹 Fix and extend (Inpaint, Expand, Remove, Peel layers) and 🧩 Combine (Combine, 🛹 Mockup), and a wide <b>🧱 Canvas</b> button under them; the modes of the one you pick show under them), then <b>Sampler, steps &amp; guidance</b> and <b>LoRAs</b> (both fold up; hidden when FLUX.2 Klein does the work), <b>2 · ControlNet</b> and <b>3 · Prompt</b>. The preview and results are on the right. <b>Basic</b> (the switch at the top, the same as Create's) hides Sampler, steps &amp; guidance, LoRAs and the ControlNet note." ] },
+              "From the top: <b>1 · Picture</b> (your picture, then <b>four big choices</b>: ✨ Edit with words (Edit with words, Text &amp; balloons, Camera angle), 🎨 Restyle (Change it, Relight, Face swap), 🩹 Fix and extend (🔍 Add detail, Inpaint, Expand, Remove, Peel layers) and 🧩 Combine (Combine, 🛹 Mockup), and a wide <b>🧱 Canvas</b> button under them; the modes of the one you pick show under them), then <b>Sampler, steps &amp; guidance</b> and <b>LoRAs</b> (both fold up; hidden when FLUX.2 Klein does the work), <b>2 · ControlNet</b> and <b>3 · Prompt</b>. The preview and results are on the right. <b>Basic</b> (the switch at the top, the same as Create's) hides Sampler, steps &amp; guidance, LoRAs and the ControlNet note." ] },
             { h: "🧱 Canvas: grow a picture frame by frame", items: [
               "Image to image → <b>🧱 Canvas</b> (the wide button under the four big choices, or the link in ↔ Expand). The canvas starts from the picture in 1 · Picture (or empty, when there's none). The orange frame is what the next <b>✨ Fill the frame</b> draws: drag it (or press where it should go, or use ← ↑ ↓ →), and pick its size (512, 768 or 1024; SDXL works best at 1024, SD 1.5 at 512).",
               "<b>Half off the picture</b>: the empty part is drawn to match what's there, reaching a little into the picture so the join is redrawn too. <b>All over the picture</b>: that part is redrawn (<b>Change</b> sets how much). <b>An empty canvas</b>: a new picture. Keep the prompt about the whole scene (“a mountain lake at dawn, pine forest”), not just the new part.",
@@ -11694,15 +11698,15 @@ const protoartApp = createApp({
       else f.create_prompt = out;
       this.status = to === "tags" ? "Converted to Stable Diffusion tags (↩ undo puts yours back)" : "Converted to natural sentences (↩ undo puts yours back)";
     },
-    tiledJobArgs(cur) {  // 🧩 Tiled upscale: Z-Image Turbo (+ Flow-DPO) tile by tile, or the Create SD model (MultiDiffusion)
-      const f = this.form;
-      if (this.tup.engine === "steppe")  // 🌾 Steppe: 2× (or 4×) in one step on the fast engine, no prompt
-        return ["steppe_upscale", { ...cur, scale: this.tup.scale >= 3 ? 4 : 2, seed: f.seed }];
-      if (this.tup.engine === "z")
-        return ["detail_upscale", { ...cur, prompt: (this.tup.prompt || "").trim(), scale: this.tup.scale, strength: this.tup.strength,
-                                    flow_dpo: this.tup.flow_dpo !== false, seed: f.seed }];
-      return ["tiled_upscale", { ...cur, model: f.model, prompt: (this.tup.prompt || "").trim(), scale: this.tup.scale, strength: this.tup.strength,
-                                 steps: this.tup.steps, cfg: Math.min(f.cfg || 6, 6), sampler: f.sampler, seed: f.seed }];
+    tiledJobArgs(cur, over) {  // 🧩 Tiled upscale: Z-Image Turbo (+ Flow-DPO) tile by tile, or the Create SD model (MultiDiffusion)
+      const f = this.form, tup = { ...this.tup, ...(over || {}) };  // (over: a Chain step's own settings)
+      if (tup.engine === "steppe")  // 🌾 Steppe: 2× (or 4×) in one step on the fast engine, no prompt
+        return ["steppe_upscale", { ...cur, scale: tup.scale >= 3 ? 4 : 2, seed: f.seed }];
+      if (tup.engine === "z")
+        return ["detail_upscale", { ...cur, prompt: (tup.prompt || "").trim(), scale: tup.scale, strength: tup.strength,
+                                    flow_dpo: tup.flow_dpo !== false, seed: f.seed }];
+      return ["tiled_upscale", { ...cur, model: f.model, prompt: (tup.prompt || "").trim(), scale: tup.scale, strength: tup.strength,
+                                 steps: tup.steps, cfg: Math.min(f.cfg || 6, 6), sampler: f.sampler, seed: f.seed }];
     },
     async toolTiled() {
       this.tool.latest = null;  // the before / after shows the new picture when it's done
@@ -12615,6 +12619,7 @@ const protoartApp = createApp({
       if (c.use_init != null) f.i2i_use_init = c.use_init;
       if (c.strength != null) f.strength = c.strength;
       if (c.steps) f.steps = c.steps;
+      if (c.prompt && !(f.prompt || "").trim()) f.prompt = c.prompt;  // 🧱 Tile: the prompt that adds detail (edit it freely)
       if (c.cfg) f.cfg = c.cfg;
       // big sizes cost a lot with a ControlNet on a Mac under 16 GB: 512 there (768 has 2¼ times the work)
       const size = this.cnRecSize;
@@ -12647,6 +12652,7 @@ const protoartApp = createApp({
     },
     async generateI2I() {
       if (this.form.i2i_mode === "mockup") return this.mockSave();  // 🛹 no AI: the design printed on the product
+      if (this.form.i2i_mode === "detail") return this.detRun();  // 🔍 Add detail (⚡ Z-Image tiles, or 🧱 Tile ControlNet)
       if (await this.i2iPicsCheck()) return;  // a picture that's gone: say so plainly (it's taken off)
       if (!["edit", "remove"].includes(this.form.i2i_mode)) this.dropMismatchedLoras();
       const f = this.form;
@@ -12655,7 +12661,8 @@ const protoartApp = createApp({
       if (!f.init_image && !shapeDrawn) return (this.error = "Add a picture first.");
       if (f.i2i_mode === "faceswap") {  // 🔁 inswapper_128: no model or prompt involved
         const sw = f.swap || {};
-        if (!sw.face) return (this.error = "Add the photo of the face to use.");
+        const each = sw.which === "pick" && sw.each;  // 👥 a different face for each picked face
+        if (!sw.face && !each) return (this.error = "Add the photo of the face to use.");
         if (!loadJSON("protoart.swapConsent", false)) {  // asked once, before the first swap (and its download), then never again
           const yes = await this.confirmAsk("Face swap: before you start",
             "The first swap downloads the face-swap model (about 0.5 GB). " + (sw.model === "inswapper"
@@ -12682,7 +12689,13 @@ const protoartApp = createApp({
           extra.marks = pts;
           which = "all";
         }
-        await this.runJob("faceswap", { init_image: f.init_image, face: sw.face, which, boost: sw.boost || 1, swapper: sw.model || "hyperswap",
+        if (each) {
+          const people = window.SwapPeople.list(sw);
+          if (people.error) return (this.error = people.error);
+          extra.people = people.list;
+          delete extra.more_faces;
+        }
+        await this.runJob("faceswap", { init_image: f.init_image, face: each ? extra.people[0].face : sw.face, which, boost: sw.boost || 1, swapper: sw.model || "hyperswap",
                                         restore: sw.restore !== false, consent: true, occlusion: sw.occlusion !== false,
                                         region: !!sw.region, strength: sw.strength ?? 0.5, expression: sw.expression || 0, ...extra });
         return;
@@ -13364,6 +13377,36 @@ const protoartApp = createApp({
         const p = await this.preparePicture(window.bee.pathForFile(file));
         if (p && p !== this.form.swap.face && !this.form.swap.more.includes(p)) this.form.swap.more.push(p);
       }
+    },
+    swapPerson(i) {  // 👥 the photos for picked face i: {face, more}
+      const sw = this.form.swap;
+      if (!sw.people || typeof sw.people !== "object") sw.people = {};
+      if (!sw.people[i]) sw.people[i] = { face: "", more: [] };
+      return sw.people[i];
+    },
+    swapPersonView(i) {  // (for the page: reads only)
+      return (this.form.swap.people || {})[i] || { face: "", more: [] };
+    },
+    swapPersonAdd(i) {
+      this._swapPersonFor = i;
+      this.$refs.swapPersonPick && this.$refs.swapPersonPick.click();
+    },
+    async onSwapPersonFiles(e, i = this._swapPersonFor) {  // the first photo is the face; the next ones (up to 4) more photos of the same person
+      const files = [...(e.target?.files || e.dataTransfer?.files || [])].filter(isPicture);
+      if (e.target && e.target.value !== undefined) e.target.value = "";
+      if (i == null) return;
+      const p = this.swapPerson(i);
+      for (const file of files) {
+        const path = await this.preparePicture(window.bee.pathForFile(file));
+        if (!path || path === p.face || p.more.includes(path)) continue;
+        if (!p.face) p.face = path;
+        else if (p.more.length < 4) p.more.push(path);
+      }
+    },
+    swapPersonRemove(i, k) {  // k = -1: the main photo (the next one takes its place)
+      const p = this.swapPerson(i);
+      if (k < 0) p.face = p.more.shift() || "";
+      else p.more.splice(k, 1);
     },
     swapWhich(w) {
       this.form.swap.which = w;

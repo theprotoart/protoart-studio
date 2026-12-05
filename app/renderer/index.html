@@ -1386,22 +1386,28 @@
   <!-- 🔗 Chain: a picture flows along cables from one step to the next (flow.js) -->
   <main v-if="tab==='flow'" class="flow-tab">
     <div class="flow-bar">
-      <span class="hint">Double-click the canvas to add a step · drag from <b>Out</b> ● to <b>In</b> ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · <b>▶ Run chain</b> (right) starts it once no step shows ⚠.</span>
-      <span class="grow"></span>
-      <button class="ghost small" :class="{on: flow.tpl}" :disabled="flow.running" @click="flow.tpl = !flow.tpl" title="Ready-made chains, like the ComfyUI layouts people start from: hires fix, face detail, inpaint, pose, style, upscale, batch…">📚 Templates</button>
-      <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear">Clear</button>
-      <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save</button>
-      <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click()" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open</button>
+      <button class="ghost" :class="{on: flow.tpl}" :disabled="flow.running" @click="flow.tpl = !flow.tpl; flowUi.add = false" title="Ready-made chains by goal, like the ComfyUI layouts people start from: face swap, fix hands and faces, pose, style, upscale…">📚 Templates</button>
+      <button class="ghost" :class="{on: flowUi.add}" :disabled="flow.running" @click="flowUi.add = !flowUi.add; flow.tpl = false" title="Every kind of step (or double-click the canvas)">＋ Add a step ▾</button>
+      <span class="flow-more-wrap">
+        <button class="ghost" :class="{on: flowUi.more}" @click="flowUi.more = !flowUi.more" title="Save, open, clear, zoom, re-use">⋯</button>
+        <div v-if="flowUi.more" class="flow-more-menu" @click.self="flowUi.more = false">
+          <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport(); flowUi.more = false" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save chain…</button>
+          <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click(); flowUi.more = false" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open a chain or ComfyUI workflow…</button>
+          <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear(); flowUi.more = false">🗑 Clear the canvas</button>
+          <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ Re-use unchanged steps</label>
+          <span class="flow-zoom">Zoom <button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
+            <button class="ghost small" @click="flowZoomTo(1)" title="Back to 100%">{{ Math.round(flow.zoom * 100) }}%</button>
+            <button class="ghost small" @click="flowZoomTo(Math.min(1.6, +(flow.zoom * 1.2).toFixed(2)))" title="Zoom in">＋</button></span>
+        </div>
+      </span>
       <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp" hidden @change="flowImportFile">
-      <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ re-use unchanged steps</label>
-      <span class="flow-zoom"><button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
-        <button class="ghost small" @click="flowZoomTo(1)" title="Back to 100%">{{ Math.round(flow.zoom * 100) }}%</button>
-        <button class="ghost small" @click="flowZoomTo(Math.min(1.6, +(flow.zoom * 1.2).toFixed(2)))" title="Zoom in">＋</button></span>
+      <span class="grow"></span>
+      <span class="flow-howto" tabindex="0" title="Double-click the canvas to add a step · drag from Out ● to In ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · ▶ Run chain starts it once no step shows ⚠.">? How it works</span>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
               :title="flowBlocked() ? '⚠ ' + flowBlocked() : 'Run every step, left to right'">▶ Run chain</button>
       <button v-else class="danger" @click="flowStop">■ Stop</button>
     </div>
-    <div class="flow-palette">
+    <div v-if="flowUi.add" class="flow-palette">
       <span v-for="g in FLOW_GROUPS" :key="g.id" class="flow-group"><b>{{ g.label }}</b>
         <button v-for="t in FLOW_TYPES.filter((x) => x.group === g.id && x.id !== 'tool')" :key="t.id" class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
         <template v-if="g.id === 'finish'">
@@ -1488,18 +1494,48 @@
                 <select v-model="n.which" @change="flowSave">
                   <option value="all">Every face</option><option value="biggest">The biggest face</option>
                   <option v-for="k in 6" :key="k" :value="'left:' + (k - 1)">{{ ['1st', '2nd', '3rd', '4th', '5th', '6th'][k - 1] }} from the left</option></select></label>
-              <div class="hint">The face from the picture cabled into <b>Face</b> goes onto everyone in the picture coming in. Image to image → 🔁 Face swap's settings (swapper, strength). Only faces you have permission to use.</div>
+              <div class="fn-extras">
+                <button class="link small" :disabled="(n.facePics || 0) >= 4" @click="flowFacePics(n, 1)" title="Another photo of the same person (another angle, other light), cabled in like the Face: their likeness is averaged for a closer match">＋ photo of this face</button>
+                <button v-if="n.facePics" class="link small" @click="flowFacePics(n, -1)" title="Take the last one off (its cable goes too)">－</button>
+                <span v-if="n.facePics" class="hint">{{ n.facePics + 1 }} photos of this person</span>
+              </div>
+              <div class="hint">The face cabled into <b>Face</b> (and its extra photos) goes onto the face(s) chosen above. Group photo: one Face swap step per person, each with its own face photos. Image to image → 🔁 Face swap's settings (swapper, strength). Only faces you have permission to use.</div>
             </template>
             <template v-else-if="n.type === 'tool'">
               <select v-model="n.tool" @change="flowSave">
                 <option v-for="t in FLOW_TOOLS" :key="t.id" :value="t.id">{{ t.icon }} {{ t.label }}</option>
               </select>
-              <div class="hint">{{ flowToolHint(n.tool) }}</div>
+              <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
+              <div v-if="n.showOpts && n.tool === 'faces'" class="fn-opts">
+                <div class="seg"><button :class="{on: flowOpt(n, 'face_model') !== 'restoreformer'}" @click="flowSetOpt(n, 'face_model', 'codeformer')">CodeFormer</button>
+                  <button :class="{on: flowOpt(n, 'face_model') === 'restoreformer'}" @click="flowSetOpt(n, 'face_model', 'restoreformer')">RestoreFormer</button></div>
+                <label>Strength <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
+                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)" title="How much of the repaired face is used">
+                <template v-if="flowOpt(n, 'face_model') !== 'restoreformer'">
+                  <label title="Low: cleanest face. High: keeps more of the person's own features">Fidelity <span class="mod-val">{{ (+flowOpt(n, 'face_fidelity')).toFixed(2) }}</span></label>
+                  <input type="range" min="0" max="1" step="0.05" :value="flowOpt(n, 'face_fidelity')" @change="flowSetOpt(n, 'face_fidelity', +$event.target.value)"></template>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'enhance'" class="fn-opts">
+                <label>Bigger</label>
+                <div class="seg"><button v-for="x in [1, 2, 4]" :key="'eu' + x" :class="{on: +flowOpt(n, 'upscale_factor') === x}" @click="flowSetOpt(n, 'upscale_factor', x)">{{ x }}×</button></div>
+                <label>New detail <span class="mod-val">{{ (+flowOpt(n, 'denoise_strength')).toFixed(2) }}</span></label>
+                <input type="range" min="0" max="0.7" step="0.05" :value="flowOpt(n, 'denoise_strength')" @change="flowSetOpt(n, 'denoise_strength', +$event.target.value)">
+                <label class="check"><input type="checkbox" :checked="!!flowOpt(n, 'keep_style')" @change="flowSetOpt(n, 'keep_style', $event.target.checked)"> 🎨 Keep the picture's own look</label>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'tiled'" class="fn-opts">
+                <div class="seg"><button v-for="e in [['z', '⚡ Z-Image'], ['steppe', '🌾 Steppe'], ['sd', 'SD model']]" :key="e[0]" :class="{on: flowOpt(n, 'engine') === e[0]}" @click="flowSetOpt(n, 'engine', e[0])">{{ e[1] }}</button></div>
+                <label>Bigger</label>
+                <div class="seg"><button v-for="x in (flowOpt(n, 'engine') === 'steppe' ? [2, 4] : [1.5, 2, 3])" :key="'tu' + x" :class="{on: +flowOpt(n, 'scale') === x}" @click="flowSetOpt(n, 'scale', x)">{{ x }}×</button></div>
+                <template v-if="flowOpt(n, 'engine') !== 'steppe'">
+                  <label>New detail <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
+                  <input type="range" min="0.1" max="0.6" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)"></template>
+              </div>
+              <div v-if="n.showOpts" class="hint">This step's own settings (the rest from Tools). <button class="link small" @click="flowResetOpts(n)">use Tools' settings</button></div>
             </template>
             <template v-else>
               <select v-model="n.model" @change="flowSave">
                 <option value="">{{ flowModels(n.type).length ? 'Pick a model…' : 'No model can do this yet' }}</option>
-                <option v-for="m in flowModels(n.type)" :key="m.id" :value="m.id">{{ m.label }}</option>
+                <option v-for="m in flowModels(n.type, n.model)" :key="m.id" :value="m.id">{{ flowModelLabel(m) }}</option>
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
                         :placeholder="n.type === 'handfix' ? 'What the hands are doing (optional), e.g. holding a cup' : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
@@ -4059,6 +4095,7 @@
         <div class="seg i2i-modes">
           <button v-show="inI2iGroup('edit')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'edit'}" @click="pickI2iMode('edit')" title="Describe a change in words (FLUX.2 Klein): “make the jacket red”, “add a hat”, “make it a watercolour”">✨ Edit with words</button>
           <button v-show="inI2iGroup('change')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'change'}" @click="pickI2iMode('change')" title="Change the whole picture, keep as much as you like">🔄 Change it</button>
+          <button v-show="inI2iGroup('detail')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'detail'}" @click="pickI2iMode('detail')" title="More detail and sharpness, the picture kept (like DiffusionBee's Tile): one click, the prompt is ready">🔍 Add detail</button>
           <button v-show="inI2iGroup('inpaint')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'inpaint'}" @click="pickI2iMode('inpaint')" title="Paint over a part and redraw only that part">🖌 Inpaint</button>
           <button v-show="inI2iGroup('outpaint')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'outpaint'}" @click="pickI2iMode('outpaint')" title="Make the picture bigger and fill in the new area">↔ Expand</button>
           <button v-show="inI2iGroup('text')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'text'}" @click="pickI2iMode('text')" title="Add words, speech and thought balloons and sound effects in a real font, or replace words already in the picture">🔤 Text &amp; balloons</button>
@@ -4487,6 +4524,30 @@
           </div>
           </template>
         </template>
+        <template v-else-if="form.i2i_mode === 'detail'">
+          <div class="hint">More detail and sharper edges, your picture kept: put it in 1 · Picture and press <b>🔍 Add detail</b>. The prompt is ready (a detail prompt, not a description: each part of the picture is redrawn on its own).</div>
+          <label>How</label>
+          <div class="seg">
+            <button :class="{on: det.how === 'tile'}" @click="det.how = 'tile'" title="Your SD 1.5 / SDXL model at the top with the Tile ControlNet, like DiffusionBee's Tile: the quickest (a minute or two on an 8 GB Mac), best with the model that made the picture">🧱 Tile (your model · quickest)</button>
+            <button :class="{on: det.how === 'fast'}" @click="det.how = 'fast'" title="Z-Image Turbo redraws the picture lightly, tile by tile: photo-real detail, any picture, but about 2 minutes per 768-pixel tile on an 8 GB Mac">⚡ Z-Image (photo detail)</button>
+          </div>
+          <div v-if="det.how === 'fast'" class="hint">About 2 minutes for each 768-pixel part on an 8 GB Mac (a 1024 picture: 4 parts).<template v-if="!detFastReady()"> The first time downloads Z-Image Turbo (about 6 GB, once).</template></div>
+          <div v-if="det.how === 'tile'" class="hint">Uses <b>{{ currentModel ? currentModel.label.split(' · ')[0] : 'the model at the top' }}</b><template v-if="!['sd15', 'sdxl'].includes(family)">: pick an SD 1.5 or SDXL model at the top for Tile</template>; drawn at a size this Mac does quickly, and other models step aside first so it doesn't crawl.</div>
+          <label>Amount</label>
+          <div class="seg">
+            <button v-for="a in DetailLogic.AMOUNTS" :key="a.id" :class="{on: det.amount === a.id}" @click="det.amount = a.id">{{ a.label }}</button>
+          </div>
+          <template v-if="det.how === 'fast'">
+            <label>Size</label>
+            <div class="seg">
+              <button :class="{on: det.size === 1}" @click="det.size = 1">Keep the size</button>
+              <button :class="{on: det.size === 2}" @click="det.size = 2">2× bigger</button>
+            </div>
+          </template>
+          <label>Prompt <button class="link" @click="det.prompt = DetailLogic.PROMPT" title="The detail prompt that works best">reset</button></label>
+          <textarea v-model="det.prompt" rows="2" class="det-prompt" placeholder="highly detailed, sharp focus…"></textarea>
+          <div class="hint">Tip: add what the picture is made of (“detailed fur, embroidered fabric”), not the scene.</div>
+        </template>
         <template v-else-if="form.i2i_mode === 'mockup'">
           <div class="hint">Your design printed on the blank product in 1 · Picture, exactly as it is: the product's light, shade and texture show through, nothing is redrawn. A product on a plain background is found by itself; on a busy one, ✂ Cut it out first or use 📌 Corner pins.</div>
           <div class="mock-head">Your design</div>
@@ -4709,6 +4770,7 @@
         <template v-else-if="form.i2i_mode === 'faceswap'">
           <div class="hint">Puts the face from another photo onto the person (or people) in this picture, then tidies it with
             Restore faces. No prompt or model needed.</div>
+          <template v-if="!(form.swap.which === 'pick' && form.swap.each)">
           <label>Face to use <span class="hint">a clear, front-facing photo of one person</span></label>
           <div v-if="!form.swap.face" class="start-drop swap-drop" :class="{over: swapOver}" @dragover.prevent="swapOver = true" @dragleave="swapOver = false"
                @drop.prevent="onSwapDrop" @click="$refs.swapPick.click()">Drop the face photo here <span class="hint">(or click to choose)</span></div>
@@ -4724,6 +4786,7 @@
                       title="Add more photos of the same person (different angles and light). Their likeness is averaged with the first photo's.">＋</button>
             </div>
             <input ref="swapMorePick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff" hidden @change="onSwapMore">
+          </template>
           </template>
           <label>Which faces in the picture</label>
           <div class="seg seg-wrap">
@@ -4758,6 +4821,23 @@
               <button class="ghost small" :disabled="swapView.busy" @click="swapFindFaces">{{ swapView.busy ? 'Finding…' : '🔍 Find faces' }}</button>
               <template v-if="swapView.found && swapView.for === form.init_image"> {{ swapView.found.length ? form.swap.picks.length + ' of ' + swapView.found.length + ' picked · click a face to pick or leave it' : 'No faces found: try ✚ Mark by hand' }}</template>
             </div>
+            <template v-if="form.swap.which === 'pick'">
+              <label class="check" title="Group photos: each face you pick gets its own person's photos (and up to 4 more photos of that person for a closer likeness)"><input type="checkbox" v-model="form.swap.each"> 👥 A different face for each person</label>
+              <div v-if="form.swap.each" class="swap-people">
+                <div v-if="!form.swap.picks.length" class="hint">Click the faces to change on the picture: each gets its own row here.</div>
+                <div v-for="i in form.swap.picks.slice().sort((a, b) => a - b)" :key="'sp' + i" class="swap-person"
+                     @dragover.prevent @drop.prevent="onSwapPersonFiles($event, i)">
+                  <span class="swap-person-n">{{ i + 1 }}</span>
+                  <div v-if="swapPersonView(i).face" class="swap-more-pic main"><img :src="fileUrl(swapPersonView(i).face)" alt="">
+                    <button class="swap-x" @click="swapPersonRemove(i, -1)" title="Take this photo out">✕</button></div>
+                  <div v-for="(p, k) in swapPersonView(i).more" :key="p" class="swap-more-pic"><img :src="fileUrl(p)" alt="">
+                    <button class="swap-x" @click="swapPersonRemove(i, k)" title="Take this photo out">✕</button></div>
+                  <button v-if="swapPersonView(i).more.length < 4" class="swap-more-add" @click="swapPersonAdd(i)"
+                          :title="swapPersonView(i).face ? 'More photos of this person (other angles and light): a closer likeness' : 'The photo of the face for face ' + (i + 1) + ' (drop several: the rest are more photos of the same person)'">{{ swapPersonView(i).face ? '＋' : '＋ photo' }}</button>
+                </div>
+                <input ref="swapPersonPick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff" hidden @change="onSwapPersonFiles">
+              </div>
+            </template>
             <div v-else class="swap-mark-steps">
               <div v-if="swapView.cur" class="swap-steps-row">
                 <span v-for="st in [['eyes', '1 · 👀 Eyes'], ['nose', '2 · 👃 Nose'], ['mouth', '3 · 👄 Mouth']]" :key="st[0]" class="swap-step"
@@ -5134,8 +5214,8 @@
           <div class="hint">To keep growing it in any direction, one frame at a time: <button class="link" @click="openCanvas">🧱 Canvas</button>.</div>
           <div class="hint" v-if="outpaintSize">New size: {{ outpaintSize }}.<template v-if="form.outpaint_engine === 'model'"> Describe the whole scene in the prompt (what should appear around it).</template></div>
         </template>
-        <label v-if="!['edit', 'mockup'].includes(form.i2i_mode) && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>
-        <div v-if="!['edit', 'mockup'].includes(form.i2i_mode) && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
+        <label v-if="!['edit', 'mockup', 'detail'].includes(form.i2i_mode) && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>
+        <div v-if="!['edit', 'mockup', 'detail'].includes(form.i2i_mode) && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
           <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" class="size-pie-btn" :title="s[1] + ': the lit part is how much of the size you get'" :key="s[0]" :class="{on: form.use_init_size && (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true"><span class="size-pie" :style="{'--p': s[0] * 100 + '%'}"></span>{{ s[1] }}</button>
         </div></div>
       </div>
@@ -5146,7 +5226,7 @@
           “add sunglasses”, “replace the sky with a sunset”, “turn it into a watercolour painting”, “remove the people in the background”.</p>
         <p v-if="editModel() && !editModel().cached" class="hint warn">The first edit downloads FLUX.2 Klein (~{{ editModel().download_gb }} GB), then it works offline.</p>
       </div>
-      <div v-if="!i2iUsesKlein && !['faceswap', 'text', 'relight', 'mockup'].includes(form.i2i_mode)" class="card i2ifold adv-only" :class="{shut: i2iShut('steps')}">
+      <div v-if="!i2iUsesKlein && !['faceswap', 'text', 'relight', 'mockup', 'detail'].includes(form.i2i_mode)" class="card i2ifold adv-only" :class="{shut: i2iShut('steps')}">
         <h3 @click="i2iFoldToggle('steps')">Sampler, steps &amp; guidance <span class="hint">{{ currentModel ? currentModel.label : '' }} · model is chosen at the top</span>
           <span v-if="i2iShut('steps')" class="cfold-sum">{{ (samplers.find((x) => x.id === form.sampler) || {}).label || '' }} · {{ form.steps }} steps · CFG {{ form.cfg }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
         <label class="i2i-sampler-label">Sampler <span class="hint">· the same as Create's</span></label>
@@ -5201,7 +5281,7 @@
         <div class="hint">{{ familyLabel }} · the sampler, steps and guidance are shared with Create.</div>
       </div>
 
-      <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight', 'mockup'].includes(form.i2i_mode)" class="card i2i-loras i2ifold adv-only" :class="{shut: i2iShut('loras')}">
+      <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight', 'mockup', 'detail'].includes(form.i2i_mode)" class="card i2i-loras i2ifold adv-only" :class="{shut: i2iShut('loras')}">
         <h3 @click="i2iFoldToggle('loras', $event)">LoRAs <span class="hint">· {{ form.loras.length ? form.loras.length + ' active · ' : '' }}{{ compatibleLoras.length }} available for {{ familyLabel }} · its own list (separate from Create's)</span>
           <button v-if="form.loras.length" class="link small-link" @click="form.loras = []">clear all</button><span class="cfold-chev" aria-hidden="true"></span></h3>
         <div v-for="(l, i) in form.loras" :key="l.name" class="lora-row">
@@ -5247,7 +5327,7 @@
         <p class="hint">Run a picture through several models and tools in turn (e.g. SDXL → Z-Image for detail → MiniMax-H3 to finish) in the <b>Chain</b> tab: steps are connected with cables, and each step only offers the models that can do it.</p>
         <button class="ghost" @click="chainToFlow">🔗 Open this picture in Chain</button>
       </div>
-      <div v-if="!['change', 'faceswap', 'text', 'relight', 'mockup'].includes(form.i2i_mode)" class="card hint cn-off i2ifold adv-only" :class="{shut: i2iShut('cnoff')}">
+      <div v-if="!['change', 'faceswap', 'text', 'relight', 'mockup', 'detail'].includes(form.i2i_mode)" class="card hint cn-off i2ifold adv-only" :class="{shut: i2iShut('cnoff')}">
         <h3 class="cn-off-head" @click="i2iFoldToggle('cnoff', $event)">2 · ControlNet is off <span class="cfold-chev" aria-hidden="true"></span></h3>
         <div>ControlNet is off while {{ form.i2i_mode === 'camera' ? 'changing the camera angle' : form.i2i_mode === 'combine' ? 'combining' : form.i2i_mode === 'peel' ? 'peeling layers' : form.i2i_mode === 'remove' ? 'removing' : form.i2i_mode === 'faceswap' ? 'swapping faces' : form.i2i_mode === 'edit' ? 'editing with words' : 'inpainting or expanding' }}.</div>
         <div v-if="form.i2i_mode === 'edit'" class="cn-off-tips">Edit with words already keeps the layout, and <b>More pictures</b> above lend it a style, an outfit or a face.
@@ -5320,7 +5400,7 @@
         </template>
       </div>
 
-      <div v-if="!['faceswap', 'text', 'relight', 'mockup'].includes(form.i2i_mode) && !(form.i2i_mode === 'edit' && ['tf_shape', 'tf_pattern'].includes(form.edit_recipe))" class="card i2ifold" :class="{shut: i2iShut('prompt')}">
+      <div v-if="!['faceswap', 'text', 'relight', 'mockup', 'detail'].includes(form.i2i_mode) && !(form.i2i_mode === 'edit' && ['tf_shape', 'tf_pattern'].includes(form.edit_recipe))" class="card i2ifold" :class="{shut: i2iShut('prompt')}">
         <h3 @click="i2iFoldToggle('prompt', $event)">3 · Prompt <span v-if="i2iShut('prompt')" class="cfold-sum">{{ form.prompt ? (form.prompt.length > 60 ? form.prompt.slice(0, 59) + '…' : form.prompt) : 'empty' }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
         <textarea class="tape" v-model="form.prompt" rows="3"
                   :placeholder="form.i2i_mode === 'camera' ? 'Optional: anything to add · she is holding the sword · he is smiling…' : form.i2i_mode === 'combine' ? 'Where and doing what · sitting on the bench, waving · standing on the left, small, in the distance…' : form.i2i_mode === 'edit' ? 'The change, in a sentence: make the jacket red · add a hat · turn it into a watercolour…' : i2iUsesKlein ? 'Optional: what goes around the picture · more of the street · a sunny beach · the rest of the room…' : 'What the result should look like…'"></textarea>
@@ -5387,7 +5467,7 @@
       </div>
 
       <div class="actions" :class="{busy}">
-        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'mockup' ? '🛹 Save the mockup' : form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
+        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'mockup' ? '🛹 Save the mockup' : form.i2i_mode === 'detail' ? '🔍 Add detail' + (busy ? ' (queue)' : '') : form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
         <div v-if="busy" class="stop-group">
           <button v-if="runningJob || queue.length" class="ghost pause-btn" :class="{on: paused}" @click="togglePause"
                   :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
