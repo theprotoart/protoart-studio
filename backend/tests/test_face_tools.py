@@ -111,6 +111,8 @@ def test_box_crop_gives_a_soft_rectangle_with_room():
     m = np.asarray(mask)
     assert m[256, 256] == 255 and m[5, 5] == 0  # the hand area (a third bigger), not the whole crop
     assert m[256, 256 + 120] < 255  # softened edge
+    x_edge = int((420 - left) * 512 / 125)  # the hand's own edge is fully new (a soft edge there made ghost fingers)
+    assert m[256, x_edge - 2] == 255 and m[256, x_edge + 6] == 255
 
 
 def test_hands_with_klein_are_fixed_by_an_edit(tmp_path):

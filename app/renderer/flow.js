@@ -352,7 +352,7 @@
         FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "" },
+                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "" },
       };
     },
     computed: {
@@ -881,6 +881,19 @@
         else if (what === "faces") this.flowFindFaces(n);
         else if (what === "open" && n.rec) this.detail = n.rec;
         else if (what === "i2i" && n.rec) this.useAsStart(n.rec);
+        else if (what === "text") this.flowTextEdit(n);
+      },
+      // 🔤 Change the text in a step's picture: picture models can't spell, so it goes to Image to image → 🔤 Text &
+      // balloons (Find the text → Clear it → Type, in a real font), the writing found straight away
+      async flowTextEdit(n) {
+        const path = n.type === "pic" ? n.path : (n.rec && n.rec.path) || n.result || "";
+        if (!path) return (n.status = "Run the chain first: then 🔤 Change the text in its picture");
+        Object.assign(this.form, { init_image: path, use_init_size: true });
+        this.detail = null;
+        await this.openI2I();
+        this.pickI2iMode("text");
+        await this.$nextTick();
+        this.i2iTxFind();
       },
       flowDuplicate(n) {  // ⧉ a copy of the step (its settings, not its picture or cables) just below it
         const { id, x, y, result, rec, status, lastSig, ...rest } = n;
@@ -1127,18 +1140,29 @@
       },
       flowOpen(n) { if (n.rec) this.detail = n.rec; },
       // ---- ▶ Run: each step in turn, each with the picture from the step feeding it; every result goes to the Library
-      async flowRun() {
+      // ▶ Run chain. opts.skip: steps with a problem are passed over (⏸ as if bypassed), opts.resume: ▶ Continue: the
+      // steps that already finished are re-used, so it carries on from the one that stopped
+      async flowRun(opts = {}) {
         if (this.flow.running) return;
-        const bad = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).find(([, p]) => p);
+        this.flow.offer = "";
+        const problems = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).filter(([, p]) => p);
         if (!this.flow.nodes.length) return (this.flow.msg = "Add a step first (＋ Make, or ＋ Picture to start from one of yours), or start from a 📚 template.");
-        if (bad) { this.flow.sel = bad[0].id; return (this.flow.msg = `⚠ ${this.flowTitle(bad[0])}: ${bad[1]}`); }
+        const fixed = problems.find(([n]) => Logic.type(n.type).in !== true);  // a starting step can't be passed over
+        const bad = opts.skip ? fixed : problems[0];
+        if (bad) {
+          this.flow.sel = bad[0].id;
+          this.flow.offer = bad === fixed ? "" : "skip";
+          return (this.flow.msg = `⚠ ${this.flowTitle(bad[0])}: ${bad[1]}`);
+        }
+        const skip = new Set(opts.skip ? problems.map(([n]) => n.id) : []);
+        const reuse = this.flow.reuse || !!opts.resume;
         if (!(await this.flowDownloadsFirst())) return;
         const steps = Logic.order(this.flow.nodes, this.flow.links);
         const list = this.flow.nodes.find((n) => n.type === "prompts" && !n.bypass);
         // 📋 a prompt list runs the whole chain once per line (a batch)
         const lines = list ? (list.prompt || "").split("\n").map((x) => x.trim()).filter(Boolean) : [null];
         Object.assign(this.flow, { running: true, stopped: false, msg: "", run: "" });
-        this.flow.nodes.forEach((n) => { n.status = ""; if (!this.flow.reuse) { n.result = ""; n.lastSig = ""; } });
+        this.flow.nodes.forEach((n) => { n.status = ""; if (!reuse) { n.result = ""; n.lastSig = ""; } });
         let reused = 0, made = 0;
         try {
           for (let li = 0; li < lines.length && !this.flow.stopped; li++) {
@@ -1157,10 +1181,10 @@
               const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
               const sig = this.flowSig(n, inSig, lines[li]);
               sigs.set(n.id, sig);
-              if (n.bypass && Logic.type(n.type).in === true) {  // ⏸ bypassed: the picture goes straight through
-                results.set(n.id, src); n.status = "⏸ bypassed"; continue;
+              if ((n.bypass || skip.has(n.id)) && Logic.type(n.type).in === true) {  // ⏸ bypassed: the picture goes straight through
+                results.set(n.id, src); n.status = n.bypass ? "⏸ bypassed" : "⏭ skipped this run (" + this.flowProblem(n) + ")"; continue;
               }
-              if (this.flow.reuse && !["pic", "prompts"].includes(n.type) && n.result && n.lastSig === sig) {  // ♻ nothing changed
+              if (reuse && !["pic", "prompts"].includes(n.type) && n.result && n.lastSig === sig) {  // ♻ nothing changed
                 results.set(n.id, { path: n.result, mask: n.resultMask || null, text: n.resultText || "" });
                 n.status = "♻ unchanged, re-used"; reused++; continue;
               }
@@ -1186,12 +1210,14 @@
               n.status = n.type === "describe" ? "" : n.type === "select" ? (out.mask ? "🎯 selected" : "") : "";
             }
           }
+          if (this.flow.stopped && made + reused > 0) this.flow.offer = "resume";
           if (!this.flow.stopped)
             this.status = `🔗 Chain done${lines.length > 1 ? `: ${lines.length} prompts` : ""}` + (reused ? ` (${reused} unchanged step${reused === 1 ? "" : "s"} re-used)` : "") + " · every picture is in the Library";
         } catch (e) {
           this.error = e.message;
           const n = this.flow.nodes.find((x) => x.id === this.flow.at);
           if (n) n.status = "⚠ " + e.message;
+          this.flow.offer = "resume";
         } finally {
           Object.assign(this.flow, { running: false, at: null, run: "" });
         }

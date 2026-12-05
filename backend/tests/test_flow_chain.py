@@ -616,3 +616,40 @@ def test_dropping_several_photos():
     assert got["b"] == ["p0_0=/p/x.png", "p1_0=/p/y.png"]
     assert got["c"] == ["face=/p/f.png", "f2=/p/g.png", "f3=/p/h.png"] and got["cf"] == 2
     assert got["d"] == [["/p/1.png", 20], ["/p/2.png", 350], ["/p/3.png", 680]]
+
+
+def test_run_skips_a_problem_step_and_continues():
+    """▶ Run chain with a ⚠ step offers ▶ Run without that step (passed over like ⏸ Bypass); after a step stops,
+    ▶ Continue the run re-uses the steps that finished; 🔤 Change its text opens Image to image → Text & balloons."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const M = globalThis.FlowMixin.methods;
+      const made = [];
+      const mk = (fail) => {
+        const me = { flow: { nodes: [{ id: 1, type: "pic", path: "/a.png" }, { id: 2, type: "redraw", prompt: "x" }, { id: 3, type: "edit", prompt: "" }],
+                             links: [{ from: 1, to: 2 }, { from: 2, to: 3 }], reuse: false, offer: "" }, form: {}, status: "",
+                     flowSave() {}, flowTitle: (n) => n.type, flowDownloadsFirst: async () => true,
+                     flowSig: (n) => "s" + n.id,
+                     flowProblem: (n) => (n.type === "edit" && !n.prompt ? "Say what to change" : null),
+                     flowStep: async (n) => { if (fail && fail.n === n.id && fail.left-- > 0) throw new Error("boom"); made.push(n.id); return { path: "/out" + n.id + ".png" }; } };
+        me.flowRun = M.flowRun; return me;
+      };
+      const a = mk(); await a.flowRun(); const blocked = [a.flow.offer, made.length];
+      await a.flowRun({ skip: true }); const skipped = [a.flow.nodes[2].status.startsWith("⏭"), made.slice()];
+      made.length = 0;
+      const b = mk({ n: 3, left: 1 }); b.flow.nodes[2].prompt = "night"; await b.flowRun(); const stopped = [b.flow.offer, made.slice()];
+      made.length = 0; await b.flowRun({ resume: true });
+      const t = { form: {}, detail: 1, flow: {}, openI2I: async function () { this.tab = "i2i"; }, pickI2iMode(m) { this.mode = m; }, i2iTxFind() { this.found = true; }, $nextTick: async () => {} };
+      await M.flowTextEdit.call(t, { type: "edit", result: "/r.png" });
+      return { blocked, skipped, stopped, resumed: made, text: [t.form.init_image, t.tab, t.mode, t.found] };
+    })().then((r) => console.log(JSON.stringify(r)))"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\n{expr};"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["blocked"] == ["skip", 0]
+    assert got["skipped"] == [True, [2]]
+    assert got["stopped"] == ["resume", [2]]
+    assert got["resumed"] == [3]
+    assert got["text"] == ["/r.png", "i2i", "text", True]

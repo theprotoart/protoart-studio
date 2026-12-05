@@ -2942,6 +2942,8 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .flow-bar .hint { max-width: 520px; }
 .flow-msg { margin: 0; color: var(--amber, #e8b84a); font-size: 13px; }
+.flow-msg button { margin-left: 8px; }
+.flow-node .fn-textedit { display: block; margin: 4px auto 0; }
 .flow-canvas { flex: 1; min-height: 360px; overflow: auto; border-radius: 10px; position: relative;
   background: rgba(0,0,0,.28) radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 22px 22px;
   box-shadow: inset 0 2px 8px rgba(0,0,0,.5); }

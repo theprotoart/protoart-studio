@@ -1425,7 +1425,9 @@
       </div>
       <button v-for="t in FLOW_TEMPLATES.filter((x) => (x.cat || 'make') === flow.tplCat)" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
     </div>
-    <p v-if="flow.msg" class="flow-msg">{{ flow.msg }}</p>
+    <p v-if="flow.msg || flow.offer" class="flow-msg">{{ flow.msg }}
+      <button v-if="flow.offer === 'skip' && !flow.running" class="ghost small" @click="flowRun({ skip: true })" title="Run the chain now, passing over the steps with a ⚠ (the picture goes straight through them, like ⏸ Bypass). Fix them later and run again">▶ Run without that step</button>
+      <button v-if="flow.offer === 'resume' && !flow.running" class="ghost small" @click="flowRun({ resume: true })" title="Carry on from the step that stopped: the steps that already finished are re-used, not made again">▶ Continue the run</button></p>
     <p v-if="flow.run" class="flow-msg">📋 Prompt {{ flow.run }}</p>
     <div class="flow-canvas" ref="flowCanvas" tabindex="0" :class="{hand: flowUi.hand || flowUi.panning}" @pointerdown.capture="flowHandDown" @wheel.prevent="flowWheel" @pointerdown="flowUi.ctx = null; flowPanStart($event)" @dblclick="flowDbl" @contextmenu.prevent="flowCtxCanvas($event)"
          @keydown="flowKey" @dragover.prevent @drop.prevent="flowDrop">
@@ -1461,6 +1463,7 @@
             <button class="flow-menu-item" @click="flowCtxDo('open')"><b>🔎 Open its picture</b></button>
             <button class="flow-menu-item" @click="flowCtxDo('i2i')"><b>🖼 Send its picture to Image to image</b></button>
           </template>
+          <button v-if="(flowCtxNode().type === 'pic' && flowCtxNode().path) || flowCtxNode().rec || (flowCtxNode().result && flowCtxNode().type !== 'pic')" class="flow-menu-item" @click="flowCtxDo('text')"><b>🔤 Change the text in its picture</b><small>titles, signs, captions, in a real font (Text &amp; balloons)</small></button>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('duplicate')"><b>⧉ Duplicate</b><small>same settings, no cables</small></button>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('unlink')"><b>✂ Take its cables out</b></button>
           <button class="flow-menu-item fn-del" :disabled="flow.running" @click="flowCtxDo('remove')"><b>🗑 Remove this step</b><small>or press Delete</small></button>
@@ -1637,6 +1640,7 @@
             <div v-if="flowLive(n)" class="fn-live"><img :src="flowLive(n)" class="fn-thumb" alt="live preview">
               <span class="hint"><span class="live-dot"></span> live preview<template v-if="progress && progress.steps"> · step {{ progress.step }}/{{ progress.steps }}</template></span></div>
             <img v-else-if="n.result && n.type !== 'pic'" :src="fileUrl(n.result)" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
+            <button v-if="n.result && n.type !== 'pic' && !n.min" class="link small fn-textedit" @click="flowTextEdit(n)" title="Change the words written in this picture (a title, a sign, a caption): Image to image → 🔤 Text &amp; balloons finds them, clears them and you type the new ones in a real font. Picture models can't spell, so this is the way to get the words right">🔤 Change its text</button>
             <div v-if="n.status" class="hint fn-status">{{ n.status }}</div>
           </div>
         </div>
@@ -4587,6 +4591,7 @@
             <option v-for="m in hfModels()" :key="m.id" :value="m.id">{{ m.label }}</option>
           </select>
           <div v-else class="hint">🖐 Fix hands needs FLUX.2 Klein (best: it's told to fix the hand) or Z-Image, ERNIE or FLUX.1: download one in Models.</div>
+          <div v-if="hfModel() && !/^flux[23]_klein/.test(hfModel().id)" class="hint warn">💡 {{ hfModel().label.split(' · ')[0] }} redraws over the old hand, so a badly broken hand can stay broken.{{ hfModels().some((m) => /^flux[23]_klein/.test(m.id)) ? ' FLUX.2 Klein (in the list) is told to fix it and does better.' : ' FLUX.2 Klein 4B (Models, ~4 GB, runs on 8 GB Macs) is told to fix it and does better.' }}</div>
           <label>How much to redraw</label>
           <div class="seg">
             <button v-for="a in [[0.35, 'Light'], [0.5, 'Medium'], [0.65, 'Strong']]" :key="a[1]" :class="{on: hf.amount === a[0]}" @click="hf.amount = a[0]">{{ a[1] }}</button>

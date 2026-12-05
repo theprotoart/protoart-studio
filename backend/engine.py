@@ -7760,8 +7760,8 @@ class Engine:
                 if edit:  # ✏️ Klein: "fix the hand", the crop as the picture it edits
                     req.update(prompt=f"Fix the {what} in the middle of the picture: {prompt}. Keep everything else exactly as it is.",
                                cfg=1.0, image_paths=[str(tin)])
-                else:
-                    req.update(init_image=str(tin), image_strength=1.0 - change)
+                else:  # (a hand redrawn at half strength keeps the bad hand's outline under the new one: ghost fingers)
+                    req.update(init_image=str(tin), image_strength=1.0 - (min(0.8, change + 0.15) if hands else change))
                 self.mlx.request(req, on_event=on_event)
                 new = Image.open(tout).convert("RGB").resize(crop.size, Image.LANCZOS)
                 new = color_match.keep_tones(new, crop)

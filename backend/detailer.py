@@ -81,10 +81,17 @@ def box_crop(image, box, padding=2.5, work=768, feather=0.12):
     region = (left, top, left + side_i, top + side_i)
     crop = image.crop(region).resize((work, work), Image.LANCZOS)
     s = work / side_i
-    gx, gy = (x2 - x1) * 0.17, (y2 - y1) * 0.17
-    mask = Image.new("L", (work, work), 0)
-    ImageDraw.Draw(mask).rectangle([(x1 - gx - left) * s, (y1 - gy - top) * s, (x2 + gx - left) * s, (y2 + gy - top) * s], fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(max(1.0, work * feather / 6)))
+    # the hand and a margin round it are ALL new (a half-blended edge over the hand left see-through "ghost" fingers
+    # where the old and the new hand disagreed); the soft edge is further out, over the background
+    bw, bh = (x2 - x1) * s, (y2 - y1) * s
+    rect = lambda g: [(x1 - left) * s - bw * g, (y1 - top) * s - bh * g, (x2 - left) * s + bw * g, (y2 - top) * s + bh * g]
+    soft = Image.new("L", (work, work), 0)
+    ImageDraw.Draw(soft).rectangle(rect(0.42), fill=255)
+    soft = soft.filter(ImageFilter.GaussianBlur(max(1.0, min(bw, bh) * 0.12, work * feather / 12)))
+    core = Image.new("L", (work, work), 0)
+    ImageDraw.Draw(core).rectangle(rect(0.2), fill=255)
+    from PIL import ImageChops
+    mask = ImageChops.lighter(soft, core)
     return crop, region, mask
 
 
