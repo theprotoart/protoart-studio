@@ -7560,6 +7560,18 @@ class Engine:
 
     FACE_REDRAW_FAMILIES = ("zimage", "ernie", "flux", "qwen21", "krea2")  # fast-engine kinds that start from a picture
 
+    def hand_boxes(self, image):
+        """🖐 The hands in a picture (Florence-2 finds "hands", MIT), as boxes, biggest first."""
+        if 0 < total_ram_gb() < 16:
+            self.unload()  # Florence-2 and an image model don't fit together on small Macs
+        if self.interrogator is None:
+            from postprocess.interrogate import Interrogator
+            self.interrogator = Interrogator(self.device(), emit=self.emit)
+        _polys, boxes = self.interrogator.find_words(image, "hands")
+        boxes = [tuple(float(v) for v in b) for b in (boxes or []) if (b[2] - b[0]) >= 12 and (b[3] - b[1]) >= 12]
+        boxes.sort(key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True)
+        return boxes
+
     def face_redraw(self, args):
         """🎭 Face detail with a newer model (Chain → Face detail on Z-Image, ERNIE, FLUX…): each face is cut out
         larger with the picture around it, redrawn lightly (strength, ~30%) by a fast-engine model that starts from a
@@ -7574,38 +7586,53 @@ class Engine:
         image, alpha = split_alpha(image)
         image = image.convert("RGB")
         spec = all_models().get(args.get("model") or self.DETAIL_MODEL)
-        if spec is None or spec.get("engine") != "mlx" or spec.get("family") not in self.FACE_REDRAW_FAMILIES:
-            raise UserError("Face detail with a newer model needs Z-Image Turbo, ERNIE, FLUX.1, Qwen-Image or Krea 2 "
-                            "(fast engine): pick one, or an SD 1.5 / SDXL model.")
-        change = max(0.1, min(0.7, float(args.get("strength") or 0.3)))
+        ok_family = self.FACE_REDRAW_FAMILIES + (("flux2", "flux3") if args.get("target") == "hands" else ())
+        if spec is None or spec.get("engine") != "mlx" or spec.get("family") not in ok_family:
+            raise UserError("This needs Z-Image Turbo, ERNIE, FLUX.1, Qwen-Image or Krea 2 (fast engine)"
+                            + (", or FLUX.2 / FLUX 3 Klein" if args.get("target") == "hands" else ", or an SD 1.5 / SDXL model") + ".")
+        change = max(0.1, min(0.8, float(args.get("strength") or (0.5 if args.get("target") == "hands" else 0.3))))
         seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1))
-        if self.face_finder is None:
-            self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
-            self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
-        boxes = self.face_finder.find(image)[:6]
+        hands = args.get("target") == "hands"
+        what = "hand" if hands else "face"
+        if hands:
+            self.emit({"type": "status", "msg": "🖐 Fix hands: finding the hands (Florence-2)…"})
+            boxes = self.hand_boxes(image)[:6]
+        else:
+            if self.face_finder is None:
+                self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+            boxes = self.face_finder.find(image)[:6]
         if not boxes:
-            self.emit({"type": "status", "msg": "🎭 Face detail: no face found, the picture goes on as it was."})
+            self.emit({"type": "status", "msg": f"{'🖐 Fix hands' if hands else '🎭 Face detail'}: no {what} found, the picture goes on as it was."})
             return {"path": src["path"], "id": src.get("id")}
         words = (args.get("prompt") or "").strip()
-        prompt = ", ".join(x for x in (words, "a detailed close-up of a face, natural skin texture, sharp eyes, "
-                                       "same person, same expression, same light and colours") if x)
+        if hands:  # (a rectangle with room around it, so a bad hand can be drawn again properly: tight masks keep its shape)
+            prompt = ", ".join(x for x in (words, "a natural, well-formed human hand with five fingers, correct anatomy, "
+                                           "detailed, same skin tone, same light and colours") if x)
+        else:
+            prompt = ", ".join(x for x in (words, "a detailed close-up of a face, natural skin texture, sharp eyes, "
+                                           "same person, same expression, same light and colours") if x)
+        edit = spec.get("family") in ("flux2", "flux3")  # ✏️ an edit model is told what to fix instead
         work = 768 if 0 < total_ram_gb() < 12 else 1024
         started = time.time()
-        self._mlx_load(spec, [])
+        self._mlx_load(spec, [], **({"variant": "edit"} if edit else {}))
         self.loaded_key = None
         self.family = spec["family"]
         steps = int(spec["defaults"]["steps"])
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
-        tin, tout = tmp / f"face_in_{os.getpid()}.png", tmp / f"face_out_{os.getpid()}.png"
+        tin, tout = tmp / f"{what}_in_{os.getpid()}.png", tmp / f"{what}_out_{os.getpid()}.png"
         out = image
         try:
             for i, box in enumerate(boxes):
                 self.wait_if_paused()
                 if self.cancel_event.is_set():
                     raise Cancelled()
-                self.emit({"type": "status", "msg": f"🎭 Face detail: face {i + 1} of {len(boxes)} ({spec['label'].split(' · ')[0]})…"})
-                crop, region, mask = detailer.face_crop(out, box, padding=1.8, work=work, hair=True)
+                self.emit({"type": "status", "msg": f"{'🖐 Fix hands' if hands else '🎭 Face detail'}: {what} {i + 1} of {len(boxes)} ({spec['label'].split(' · ')[0]})…"})
+                if hands:
+                    crop, region, mask = detailer.box_crop(out, box, padding=2.5, work=work)
+                else:
+                    crop, region, mask = detailer.face_crop(out, box, padding=1.8, work=work, hair=True)
                 crop.save(tin)
 
                 def on_event(ev, _i=i):
@@ -7613,10 +7640,15 @@ class Engine:
                         self.emit({"type": "progress", "image": _i + 1, "images": len(boxes), "step": ev["step"],
                                    "steps": ev["steps"]})
 
-                self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": work,
-                                  "height": work, "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0),
-                                  "seed": seed + i, "out": str(tout), "preview": False, "init_image": str(tin),
-                                  "image_strength": 1.0 - change}, on_event=on_event)
+                req = {"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": work, "height": work,
+                       "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0), "seed": seed + i,
+                       "out": str(tout), "preview": False}
+                if edit:  # ✏️ Klein: "fix the hand", the crop as the picture it edits
+                    req.update(prompt=f"Fix the {what} in the middle of the picture: {prompt}. Keep everything else exactly as it is.",
+                               cfg=1.0, image_paths=[str(tin)])
+                else:
+                    req.update(init_image=str(tin), image_strength=1.0 - change)
+                self.mlx.request(req, on_event=on_event)
                 new = Image.open(tout).convert("RGB").resize(crop.size, Image.LANCZOS)
                 new = color_match.keep_tones(new, crop)
                 out = detailer.paste_back(out, new, region, mask)
@@ -7636,9 +7668,10 @@ class Engine:
         settings = dict(src.get("settings") or {}) if isinstance(src, dict) else {}
         settings.update(model=spec.get("id") or args.get("model") or self.DETAIL_MODEL, prompt=prompt, width=out.width,
                         height=out.height, steps=steps, seed=seed, engine="mlx",
-                        face_detail={"faces": len(boxes), "strength": change, "model": args.get("model") or self.DETAIL_MODEL},
+                        **{"hand_fix" if hands else "face_detail": {"found": len(boxes), "faces" if not hands else "hands": len(boxes),
+                                                                     "strength": change, "model": args.get("model") or self.DETAIL_MODEL}},
                         seconds=round(time.time() - started, 1))
-        path = self._save(out, settings, suffix="faces")
+        path = self._save(out, settings, suffix="hands" if hands else "faces")
         record = self.library.add_image(path, settings, parent_id=src.get("id") if isinstance(src, dict) else None, kind="faces")
         record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
         record = self._content_check(record, out)

@@ -67,6 +67,27 @@ def face_crop(image, box, padding=1.8, work=512, grow=0.18, blur=1.0, hair=False
     return crop, region, mask
 
 
+def box_crop(image, box, padding=2.5, work=768, feather=0.12):
+    """🖐 Square region around a box (a hand) with room around it, and a soft-edged RECTANGLE mask (the box made
+    a third bigger) in work-size coords. A rectangle, not the hand's outline: a tight mask keeps a bad hand's shape,
+    a box lets the model draw it again properly (the Impact Pack hand-fix finding: bbox, crop factor 2.5)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    x1, y1, x2, y2 = box
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    side = min(max(x2 - x1, y2 - y1) * padding, max(image.width, image.height))
+    left = int(max(0, min(image.width - side, cx - side / 2)))
+    top = int(max(0, min(image.height - side, cy - side / 2)))
+    side_i = int(max(8, min(side, image.width - left, image.height - top)))
+    region = (left, top, left + side_i, top + side_i)
+    crop = image.crop(region).resize((work, work), Image.LANCZOS)
+    s = work / side_i
+    gx, gy = (x2 - x1) * 0.17, (y2 - y1) * 0.17
+    mask = Image.new("L", (work, work), 0)
+    ImageDraw.Draw(mask).rectangle([(x1 - gx - left) * s, (y1 - gy - top) * s, (x2 + gx - left) * s, (y2 + gy - top) * s], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(1.0, work * feather / 6)))
+    return crop, region, mask
+
+
 def paste_back(image, new_crop, region, mask):
     """Blend the redrawn face back using the (soft) mask."""
     from PIL import Image

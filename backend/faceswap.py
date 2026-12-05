@@ -359,7 +359,8 @@ class FaceSwapper:
     def swap(self, source_image, target_image, which="all", source_index=0, boost=1, extra_faces=(), marks=None,
              occlusion=False, region=False, strength=0.5, expression=0.0):
         """Swap the source picture's face onto the target picture.
-        which: "all" faces, "biggest", an index (0 = biggest) or a list of indexes (the faces you picked).
+        which: "all" faces, "biggest", an index (0 = biggest), "left:N" (the Nth face from the left, 0 = leftmost)
+        or a list of indexes (the faces you picked).
         extra_faces: more photos of the same person (their likeness is averaged in).
         marks: faces you marked by hand (for faces the finder misses, like a creature's): a list of 5 points each
         (left eye, right eye, nose, left and right mouth corner) in the target's pixels.
@@ -381,6 +382,12 @@ class FaceSwapper:
                                  "if it's a creature, a cartoon or a face seen from the side")
             if which == "biggest":
                 chosen = tgt_faces[:1]
+            elif isinstance(which, str) and which.startswith("left:"):  # 👥 the Nth face from the left (Chain)
+                order = sorted(tgt_faces, key=lambda f: (f["box"][0] + f["box"][2]) / 2)
+                i = int(which.split(":", 1)[1] or 0)
+                if i >= len(order):
+                    raise ValueError(f"there are only {len(order)} face(s) in the picture, not a face number {i + 1} from the left")
+                chosen = [order[i]]
             elif isinstance(which, (list, tuple)):
                 chosen = [tgt_faces[int(i)] for i in which if 0 <= int(i) < len(tgt_faces)]
                 if not chosen:

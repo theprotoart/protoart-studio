@@ -1412,7 +1412,11 @@
     </div>
     <div v-if="flow.tpl" class="flow-templates">
       <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template goes under the steps already on the canvas, so two templates can be cabled together (a pose chain into a face-swap chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd"> ＋ Add it to the chain on the canvas (don't clear it): then cable the two together</label>
-      <button v-for="t in FLOW_TEMPLATES" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+      <div class="flow-tpl-cats">
+        <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" :class="{on: flow.tplCat === c.id}" @click="flow.tplCat = c.id">
+          <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
+      </div>
+      <button v-for="t in FLOW_TEMPLATES.filter((x) => (x.cat || 'make') === flow.tplCat)" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
     </div>
     <p v-if="flow.msg" class="flow-msg">{{ flow.msg }}</p>
     <p v-if="flow.run" class="flow-msg">📋 Prompt {{ flow.run }}</p>
@@ -1426,8 +1430,9 @@
         </svg>
         <div v-if="!flow.nodes.length" class="flow-empty">
           <p>Start from a template, or double-click here to add a step: <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours; or drop a picture here), then the steps that follow it.</p>
-          <div class="flow-templates in-empty">
-            <button v-for="t in FLOW_TEMPLATES.slice(0, 8)" :key="t.id" class="flow-tpl" @click.stop="flowTemplate(t.id)" @dblclick.stop :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+          <div class="flow-tpl-cats in-empty">
+            <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" @click.stop="flow.tplCat = c.id; flow.tpl = true" @dblclick.stop>
+              <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
           </div>
           <button class="ghost" @click.stop="flow.tpl = true" @dblclick.stop>All templates…</button>
         </div>
@@ -1479,6 +1484,10 @@
               <div class="hint">Tools → Relight's other settings.</div>
             </template>
             <template v-else-if="n.type === 'faceswap'">
+              <label class="fn-sub" title="Which face in the picture coming in gets the new face: for a group photo, pick one (counted from the left), and add another Face swap step for the next person">Which face
+                <select v-model="n.which" @change="flowSave">
+                  <option value="all">Every face</option><option value="biggest">The biggest face</option>
+                  <option v-for="k in 6" :key="k" :value="'left:' + (k - 1)">{{ ['1st', '2nd', '3rd', '4th', '5th', '6th'][k - 1] }} from the left</option></select></label>
               <div class="hint">The face from the picture cabled into <b>Face</b> goes onto everyone in the picture coming in. Image to image → 🔁 Face swap's settings (swapper, strength). Only faces you have permission to use.</div>
             </template>
             <template v-else-if="n.type === 'tool'">
@@ -1493,7 +1502,7 @@
                 <option v-for="m in flowModels(n.type)" :key="m.id" :value="m.id">{{ m.label }}</option>
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
-                        :placeholder="n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
+                        :placeholder="n.type === 'handfix' ? 'What the hands are doing (optional), e.g. holding a cup' : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
               <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type)" class="fn-loras">
                 <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
                   <input type="number" min="-2" max="2" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength">
@@ -1514,6 +1523,7 @@
                 <button class="ghost small" :disabled="n.dl || flow.running" @click="flowRecipeDownload(n)">{{ n.dl ? 'Downloading…' : '⤓ Download its LoRA (' + (flowRecipeFile(n).hf ? 'Hugging Face' : 'Civitai') + ')' }}</button>
                 <span class="hint">{{ flowRecipe(n).licence }}</span></div>
               <label v-if="n.type === 'edit' && (n.pics || 0) > 0" class="check fn-sub" title="A big close-up of each extra picture's face is added for the edit model, so it sees the features clearly (a small face loses its detail): better likeness for head and face swaps"><input type="checkbox" :checked="n.faceRefs !== false" @change="n.faceRefs = $event.target.checked; flowSave()"> 🔍 face close-ups</label>
+              <div v-if="n.type === 'edit' && flowUnnamedPics(n).length" class="hint fn-tip">💡 Say in your words what to take from {{ flowUnnamedPics(n).map((k) => 'Picture ' + k).join(' and ') }} (e.g. “the jacket from Picture {{ flowUnnamedPics(n)[0] }}”).</div>
               <div v-if="n.type === 'edit'" class="fn-extras">
                 <button class="link small" :disabled="(n.pics || 0) >= 3" @click="flowPics(n, 1)" title="Another picture for this edit: a character to put in, an outfit, a style. In your words the picture coming into In is Picture 1, these are Picture 2, 3, 4">＋ picture {{ (n.pics || 0) + 2 }}</button>
                 <button v-if="n.pics" class="link small" @click="flowPics(n, -1)" title="Take the last extra picture off (its cable goes too)">－ picture {{ (n.pics || 0) + 1 }}</button>
@@ -1532,7 +1542,7 @@
               <div v-if="n.type === 'hires'" class="fn-scale"><span>Bigger</span>
                 <div class="seg mod-seg"><button v-for="k in [1.5, 2]" :key="k" :class="{on: (n.scale || 1.5) === k}" @click="n.scale = k; flowSave()"
                   :title="k === 2 ? 'Twice the size (slower; the long side stops at 2048)' : 'One and a half times the size'">×{{ k }}</button></div></div>
-              <label v-if="['redraw', 'hires', 'facedetail'].includes(n.type)" class="fn-strength" :title="n.type === 'facedetail' ? 'How much each face is redrawn: 30–50% fixes it and keeps the person' : n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
+              <label v-if="['redraw', 'hires', 'facedetail', 'handfix'].includes(n.type) && !(n.type === 'handfix' && String(n.model).includes('klein'))" class="fn-strength" :title="n.type === 'facedetail' ? 'How much each face is redrawn: 30–50% fixes it and keeps the person' : n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
                 Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.1" max="0.9" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
               <div v-if="flowRedrawTip(n)" class="hint fn-tip">💡 {{ flowRedrawTip(n) }}</div>
             </template>
@@ -5476,7 +5486,7 @@
         <div class="i2i-preview-head">
           <h3>Preview</h3>
           <span class="hint" v-if="i2iRunning">{{ progressText }}</span>
-          <span class="hint" v-else-if="busy">another job is running (see Create); this one waits its turn</span>
+          <span class="hint" v-else-if="busy">another job is running (see {{ runningTabName() }}); this one waits its turn</span>
           <span class="spacer"></span>
           <label v-if="i2iLatest && form.init_image && !i2iRunning" class="check"><input type="checkbox" v-model="i2iCompare"> compare with the original</label>
           <button v-if="i2iResults.length && !i2iRunning" class="ghost small" @click="clearI2iResults"

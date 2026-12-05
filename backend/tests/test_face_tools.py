@@ -100,3 +100,48 @@ def test_face_redraw_needs_a_fast_model_and_passes_through_without_faces(tmp_pat
     except engine.UserError as err:
         assert "Z-Image" in str(err)
     assert e.face_redraw({"path": str(src), "model": "zimage_turbo_mlx_q4"}) == {"path": str(src), "id": 3}
+
+
+def test_box_crop_gives_a_soft_rectangle_with_room():
+    import detailer
+    img = Image.new("RGB", (800, 600))
+    crop, region, mask = detailer.box_crop(img, (380, 280, 420, 330), padding=2.5, work=512)
+    left, top, right, bottom = region
+    assert crop.size == (512, 512) and right - left == bottom - top == 125  # 2.5 × the hand's longer side
+    m = np.asarray(mask)
+    assert m[256, 256] == 255 and m[5, 5] == 0  # the hand area (a third bigger), not the whole crop
+    assert m[256, 256 + 120] < 255  # softened edge
+
+
+def test_hands_with_klein_are_fixed_by_an_edit(tmp_path):
+    e = _eng([])
+    e.hand_boxes = lambda image: [(300, 200, 360, 280)]
+    src = tmp_path / "in.png"
+    Image.new("RGB", (640, 480), (100, 120, 140)).save(src)
+    sent = []
+
+    class _Mlx:
+        def request(self, req, on_event=None):
+            sent.append(req)
+            Image.new("RGB", (req["width"], req["height"]), (90, 110, 130)).save(req["out"])
+
+    e.mlx = _Mlx()
+    loaded = {}
+    e._mlx_load = lambda spec, loras, **k: loaded.update(k)
+    e._source_picture = lambda a: ({"path": str(src), "id": 7, "settings": {}}, Image.open(src))
+    e.wait_if_paused = lambda: None
+    import threading
+    e.cancel_event = threading.Event()
+    e._save = lambda out, settings, suffix="": (tmp_path / f"o_{suffix}.png", out.save(tmp_path / f"o_{suffix}.png"))[0]
+    e.library = type("L", (), {"add_image": lambda self, p, s, parent_id=None, kind="": {"id": 9, "path": str(p), "kind": kind, "s": s}})()
+    e._content_check = lambda rec, im: rec
+    old_thumbs, old_home = engine.thumbs.make, engine.paths.HOME
+    try:
+        engine.thumbs.make = lambda *a, **k: None
+        engine.paths.HOME = tmp_path
+        rec = e.face_redraw({"path": str(src), "model": "flux2_klein_mlx_q4", "target": "hands"})
+    finally:
+        engine.thumbs.make, engine.paths.HOME = old_thumbs, old_home
+    assert loaded.get("variant") == "edit"
+    assert sent[0]["image_paths"] and "init_image" not in sent[0] and sent[0]["prompt"].startswith("Fix the hand")
+    assert rec["s"]["hand_fix"]["hands"] == 1 and rec["path"].endswith("o_hands.png")

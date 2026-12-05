@@ -2,6 +2,12 @@
 
 ## 1.6.38
 
+- 🖐 Chain step `handfix` → `face_redraw` with `target: "hands"`: `hand_boxes` (Florence-2 "hands", MIT; Bingsu's YOLO hand model isn't used: running it needs AGPL code), `detailer.box_crop` (square crop 2.5× the box, a feathered RECTANGLE mask a third bigger: the Impact-Pack hand-fix finding that bbox beats tight masks, denoise 0.5); FLUX.2 / FLUX 3 Klein edit the crop ("Fix the hand…", `image_paths`), fast-engine models redraw it at `strength`. Templates `fixhandsfaces`, `makefix`.
+- 🔁 Face swap `which: "left:N"` (the Nth face from the left; `faceswap.FaceSwapper.swap`), Chain's Face swap step "Which face".
+- 📚 Chain templates grouped by `cat` (`TPL_CATS`: faces · fix · style · make · bigger); the template panel and the empty canvas open on the five goals.
+- ✏️ Chain Edit steps: a recipe's words get a managed line naming Pictures 3–4 (`flowSyncExtraLine`); own words get a tip for unnamed pictures (`flowUnnamedPics`).
+- ⬇ `flowDownloadsFirst`: ▶ Run chain asks once for every model and recipe LoRA the chain will download (the download prompt), then fetches recipe LoRAs before the first step.
+- Image to image's preview names the tab of the job that's running ("see Chain", not always "see Create").
 - 🎬 Video: each stage and step is written to the backend log too (`[video] …` with the time): a clip's progress used to show only in the app.
 - 🔍 `edit_words` `face_refs`: `_add_face_closeups` adds a 768 px crop (padding 2.2, RetinaFace via the face detailer's FaceFinder) of the biggest face of each extra picture after them, within the model's picture limit, and names them in the prompt; skipped for close-ups and pictures without a face. Image to image (More pictures, `faceRefs`, remembered) and Chain Edit steps (`n.faceRefs`, default on). After xb1n0ry's Klein 9B workflow ("one full-sized high quality crop of the face").
 - 🔗 Chain Edit steps: `n.recipe` (Image to image's two-picture `EDIT_RECIPES`: wording, LoRA for Klein 4B / 9B, `recipe` id; ⤓ `flowRecipeDownload` from Hugging Face or Civitai; a problem until it's downloaded or when the model isn't Klein) and the step's own LoRAs. Templates `headswap` (recipe `head_swap`, BFS, MIT) and `faceposed` (recipe `into_pose`).

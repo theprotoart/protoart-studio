@@ -490,3 +490,42 @@ def test_edit_recipe_and_face_detail_on_a_newer_model():
     cmd, a = got["face"]
     assert cmd == "face_redraw" and a["model"] == "zit" and a["strength"] == 0.3 and a["path"] == "/x.png"
     assert "Download" in got["err"]
+
+
+def test_templates_by_goal_hands_faces_and_extra_pictures():
+    """📚 Every template sits under one of the goals; 🖐 Fix hands runs the hand job; 🔁 a face can be picked from the
+    left; ✏️ a recipe's words name Pictures 3–4; your own words get a hint for pictures they don't mention."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const L = globalThis.FlowLogic, M = globalThis.FlowMixin.methods, sent = [];
+      const cats = L.TPL_CATS.map((c) => c.id);
+      const stray = L.TEMPLATES.filter((t) => !cats.includes(t.cat)).map((t) => t.id);
+      const me = { models: [{ id: "flux2_klein_mlx_q4", family: "flux2", engine: "mlx" }], form: { seed: 1, swap: {} },
+                   runJob: async (cmd, args) => { sent.push([cmd, args]); return { path: "/r.png" }; } };
+      await M.flowStep.call(me, { id: 1, type: "handfix", model: "flux2_klein_mlx_q4", strength: 0.5, prompt: "" }, { path: "/a.png" }, {});
+      globalThis.loadJSON = () => true;
+      await M.flowStep.call(me, { id: 2, type: "faceswap", which: "left:1" }, { path: "/g.png" }, { face: { path: "/f.png" } });
+      const n = { recipe: "head_swap", pics: 3, prompt: "head_swap: the words" };
+      M.flowSyncExtraLine.call({ flowExtraLine: M.flowExtraLine }, n);
+      const after3 = n.prompt;
+      n.pics = 1; M.flowSyncExtraLine.call({ flowExtraLine: M.flowExtraLine }, n);
+      const own = M.flowUnnamedPics({ pics: 2, prompt: "put the jacket from Picture 2 on him" });
+      return { stray, hand: sent[0], swap: sent[1], after3, after1: n.prompt, own,
+               klein: L.cantWhy({ id: "k", family: "flux2", engine: "mlx", label: "K" }, "handfix"),
+               sd: L.cantWhy({ id: "s", family: "sdxl", engine: "torch", label: "S" }, "handfix") };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["stray"] == []
+    cmd, a = got["hand"]
+    assert cmd == "face_redraw" and a["target"] == "hands" and a["strength"] == 0.5
+    cmd, a = got["swap"]
+    assert cmd == "faceswap" and a["which"] == "left:1" and a["face"] == "/f.png"
+    assert got["after3"].endswith("Pictures 3 and 4 are more photos of the person in Picture 2: use them too for the exact face, hair and features.")
+    assert got["after1"] == "head_swap: the words"  # the line goes when the extra pictures do
+    assert got["own"] == [3]
+    assert got["klein"] is None and "can't fix hands" in got["sd"]
