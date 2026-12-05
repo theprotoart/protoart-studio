@@ -61,6 +61,12 @@
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
+    { id: "faceposed", icon: "🕴", label: "A character in a new pose, with a new face", tip: "Picture 1 is the pose, Picture 2 is the character (body, clothes, look), Picture 3 is the face: FLUX.2 Klein puts the character in the pose, the face is swapped in, the faces get detail and it's enlarged. Only faces you have permission to use",
+      steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "the character" }, { type: "pic", at: [0, 2], name: "the face" },
+              { type: "edit", pics: 1, at: [1, 0], prompt: "The person from Picture 2 in exactly the pose, framing and position of Picture 1: the same body, clothing, hair and look as Picture 2, only the pose and the camera angle from Picture 1. Keep the background of Picture 1.", prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
+              { type: "faceswap", at: [2, 0] }, { type: "facedetail", strength: 0.3, prefer: ["sdxl", "sd15"], at: [3, 0] },
+              { type: "tool", tool: "enhance", at: [4, 0] }],
+      links: [[0, 3], [1, 3, "p2"], [3, 4], [2, 4, "face"], [4, 5], [5, 6]] },
     { id: "headswap", icon: "🧑", label: "Head swap with an edit model + upscale", tip: "Picture 1 is the scene, Picture 2 is who: FLUX.2 Klein (or H3) puts the whole head in, hair and all, matching the light and skin tone (better than a face swap when the angle or hair differs), then faces are cleaned up and it's enlarged",
       steps: [{ type: "pic", at: [0, 0], name: "the scene" }, { type: "pic", at: [0, 1], name: "who" },
               { type: "edit", pics: 1, at: [1, 0], prompt: "Replace the head of the person in Picture 1 with the head of the person in Picture 2: their face, hair and features. Keep the clothing, body, pose, background and framing of Picture 1 exactly. Match the skin tone, lighting, colour and grain of Picture 1 so it looks like one photo.", prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
@@ -268,7 +274,7 @@
         FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, run: "" },
+                zoom: (saved && saved.zoom) || 1, menu: null, reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, run: "" },
       };
     },
     computed: {
@@ -341,13 +347,17 @@
       },
       flowExample() { this.flowTemplate("example"); },
       // 📚 a ready-made chain (TEMPLATES): its steps with the best-fitting models of yours, laid out and cabled
-      flowTemplate(id) {
+      // add = true: put it under what's on the canvas instead of replacing it (to cable two templates together)
+      flowTemplate(id, add = this.flow.tplAdd) {
         const t = TEMPLATES.find((x) => x.id === id);
         if (!t || this.flow.running) return;
-        Object.assign(this.flow, { nodes: [], links: [], msg: "", tpl: false });
+        const keep = add && this.flow.nodes.length > 0;
+        const top = keep ? Math.max(...this.flow.nodes.map((n) => n.y)) + 380 : 0;
+        if (keep) Object.assign(this.flow, { msg: "", tpl: false });
+        else Object.assign(this.flow, { nodes: [], links: [], msg: "", tpl: false });
         const made = t.steps.map((st, i) => {
           const [col, row] = st.at || [i, 0];
-          const n = this.flowAdd(st.type, { x: 30 + col * (NODE_W + 70), y: 40 + row * 330 }, false);
+          const n = this.flowAdd(st.type, { x: 30 + col * (NODE_W + 70), y: top + 40 + row * 330 }, false);
           const { prefer, at, ...set } = st;
           Object.assign(n, set);
           if (prefer && ["make", "redraw", "edit", "style", "hires", "facedetail"].includes(st.type)) {
@@ -360,6 +370,7 @@
         for (const [a, b, port] of t.links) this.flow.links.push({ from: made[a].id, to: made[b].id, ...(port ? { port } : {}) });
         this.flowSave();
         const needPic = made.some((n) => n.type === "pic");
+        if (keep) { this.flow.msg = `📚 ${t.label} added under your chain: cable a step's Out into one of its steps to join them (or take out the steps you don't need).`; return; }
         this.flow.msg = `📚 ${t.label}: ${t.tip}. ` + (needPic ? "Choose your picture in the 🖼 step, " : "Write what to make in Make (or leave it empty to use Create's prompt), ") + "then ▶ Run chain.";
       },
       flowSelect(id) { this.flow.sel = id; },

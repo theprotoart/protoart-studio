@@ -1411,6 +1411,7 @@
       </span>
     </div>
     <div v-if="flow.tpl" class="flow-templates">
+      <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template goes under the steps already on the canvas, so two templates can be cabled together (a pose chain into a face-swap chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd"> ＋ Add it to the chain on the canvas (don't clear it): then cable the two together</label>
       <button v-for="t in FLOW_TEMPLATES" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
     </div>
     <p v-if="flow.msg" class="flow-msg">{{ flow.msg }}</p>
@@ -5396,6 +5397,7 @@
           Frame <div class="seg"><button v-for="s in cnvSides" :key="s" :class="{on: cnv.side === s}" @click="cnvSetSide(s)">{{ s }}</button></div>
           <label v-if="cnvWhat === 'redraw' && cnvEngine() === 'sd'" class="cnv-strength" title="How much the part under the frame changes: low keeps it close, high redraws it">Change
             <input type="range" min="0.2" max="1" step="0.05" v-model.number="cnv.strength"> {{ Math.round(cnv.strength * 100) }}%</label>
+          <button class="ghost small" :class="{on: cnv.magnet}" @click="cnv.magnet = !cnv.magnet" title="🧲 Snap: the frame jumps onto the picture's edges, half off a side, or just touching it, so no thin empty gap is left between the parts">🧲 Snap {{ cnv.magnet ? 'on' : 'off' }}</button>
           <span class="seg cnv-nudge" title="Move the frame a quarter of its size">
             <button @click="cnvNudge(-1, 0)">←</button><button @click="cnvNudge(0, -1)">↑</button><button @click="cnvNudge(0, 1)">↓</button><button @click="cnvNudge(1, 0)">→</button></span>
         </div>

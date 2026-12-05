@@ -2,6 +2,9 @@
 
 ## 1.6.38
 
+- 🔗 Chain: 📚 Templates → "＋ Add it to the chain on the canvas" (`flow.tplAdd`; `flowTemplate(id, add)` places the template under the existing steps instead of clearing them, to cable two together); template `faceposed` (pose + character + face → Klein pose edit → Face swap → Face detail → Upscale).
+- 🧱 Canvas: 🧲 Snap (`cnv.magnet`, on by default; `CanvasLogic.magnet` pulls the frame within a tenth of its size onto the board's edges, half off a side, or just touching), and a frame over an empty gap inside it (`ragged`) is filled with a masked Edit with words of the gap (Klein or H3) instead of an error.
+
 - 🔗 Chain: step types `faceswap` (ports in + `face`; runs `faceswap` with Image to image's swap settings, asks the one-time consent) and `style` (ports in + `style`; an edit with the style as Picture 2, `FlowLogic.stylePrompt` with `styleAmount` subtle / balanced / strong from the Style transfer recipe; edit models only). Templates after common ComfyUI practice (swap → FaceDetailer at low denoise → upscale; SDXL then FLUX img2img at 0.3–0.5 (civitai "SDXL with Flux"); two-pass pose (ComfyUI docs, 0.4–0.6); Klein head swap wording (RunComfy); restore → faces → upscale → colourise last (Comfy's restore guide)): `faceswap`, `headswap`, `styletransfer`, `oldnew`, `posenew`, `restorefull`. Tests: test_flow_chain.py.
 
 - 🛹 Mockup: Blend Multiply (Texture = `print`) · Soft light (Pegtop) · Overlay · Normal (`mockup.blend`), and Opacity (`opacity` 0–1) for all of them.

@@ -3179,3 +3179,4 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .mock-empty { padding: 40px 0; text-align: center; }
 .mock-head { font-weight: 600; margin: 10px 0 4px; }
 .i2i-group.wide { grid-column: 1 / -1; min-height: 48px; }
+.flow-tpl-add { grid-column: 1 / -1; margin-bottom: 4px; }

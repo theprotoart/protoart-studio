@@ -32,6 +32,17 @@
       return { fx: CanvasLogic.snap(w - side / 2), fy: CanvasLogic.snap((h - side) / 2) };
     },
     snap(v) { return Math.round(v / 8) * 8; },
+    // 🧲 the frame pulled onto the useful places near it: lined up with the board's edges, half off a side, or just
+    // touching it, so a fill never leaves a thin empty sliver between the old picture and the new part
+    magnet(w, h, fx, fy, side, pull = side / 10) {
+      if (!w || !h) return { fx, fy };
+      const near = (v, opts) => opts.reduce((best, o) => (Math.abs(o - v) < Math.abs(best - v) ? o : best), opts[0]);
+      const pick = (v, opts) => { const o = near(v, opts); return Math.abs(o - v) <= pull ? o : v; };
+      return {
+        fx: CanvasLogic.snap(pick(fx, [0, w - side, -side / 2, w - side / 2, -side + 64, w - 64])),
+        fy: CanvasLogic.snap(pick(fy, [0, h - side, -side / 2, h - side / 2, -side + 64, h - 64])),
+      };
+    },
     // what fills the frame: ✨ FLUX.2 Klein (+ its outpaint LoRA; any Mac), ⚡ the fast model picked at the top
     // (Z-Image, ERNIE, FLUX.1, Qwen-Image, Krea 2), 🧠 MiniMax-H3-Image, or 🎨 SD 1.5 / SDXL (inpainting)
     ENGINES: ["klein", "fast", "h3", "sd"],
@@ -71,7 +82,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
-        cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine() },
+        cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
     },
     watch: {
@@ -204,6 +215,7 @@
         // pressing outside the frame moves it there (centred); inside, it's dragged from where you hold it
         if (x < c.fx || y < c.fy || x > c.fx + c.side || y > c.fy + c.side) {
           c.fx = CanvasLogic.snap(x - c.side / 2); c.fy = CanvasLogic.snap(y - c.side / 2);
+          this.cnvMagnet();
         }
         this._cvDrag = { x, y, fx: c.fx, fy: c.fy };
         e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -217,7 +229,12 @@
         // (kept touching the board or right next to it: a frame far out in the empty would only make a separate picture)
         c.fx = Math.max(-c.side, Math.min(c.w || 0, CanvasLogic.snap(d.fx + x - d.x)));
         c.fy = Math.max(-c.side, Math.min(c.h || 0, CanvasLogic.snap(d.fy + y - d.y)));
+        this.cnvMagnet();
         this.cnvDraw();
+      },
+      cnvMagnet() {  // 🧲 (on by default; the Snap switch turns it off)
+        const c = this.cnv;
+        if (c.magnet) Object.assign(c, CanvasLogic.magnet(c.w, c.h, c.fx, c.fy, c.side));
       },
       cnvUp() {
         this._cvDrag = null;
@@ -226,6 +243,7 @@
       cnvNudge(dx, dy) {
         const c = this.cnv, step = c.side / 4;
         c.fx = CanvasLogic.snap(c.fx + dx * step); c.fy = CanvasLogic.snap(c.fy + dy * step);
+        this.cnvMagnet();
         this.cnvDraw();
       },
       async cnvFill() {
@@ -249,12 +267,16 @@
           if (this._cvBoard) crop.getContext("2d").drawImage(this._cvBoard, -c.fx, -c.fy);
           const prep = await call("canvas_prep", { data: crop.toDataURL("image/png") });
           const route = CanvasLogic.route(engine, prep.empty);
-          if (route === "expand" && prep.ragged)  // (Expand continues a rectangle of picture: an empty corner inside the frame can't be)
-            return (this.error = "Part of the frame is an empty corner between two filled parts: move the frame so the picture under it is one rectangle (along one edge), or use 🎨 SD / SDXL, which can fill any shape.");
+          // an empty corner or gap inside the frame (between two filled parts): Expand only continues a rectangle of
+          // picture, so the empty part is filled in place instead: an Edit with words of just that part (its mask)
+          const gaps = route === "expand" && prep.ragged;
           const editModel = engine === "h3" ? { edit_model: "h3_image", ...this.h3EditArgs() }
             : engine === "fast" ? { edit_model: this.expandFastModel().id } : {};
           let res;
-          if (route === "expand") {  // ↔ the same as Image to image → Expand, on the picture part of the frame
+          if (gaps) {
+            res = await this.runJob("edit_words", { init_image: prep.path, mask: prep.mask, seed: f.seed, ...(engine === "h3" ? editModel : {}),
+              prompt: `Fill in the blurry, unfinished area so the picture continues naturally: ${f.prompt.trim()}. Match the style, light and colours of the rest, and keep everything else exactly as it is.` });
+          } else if (route === "expand") {  // ↔ the same as Image to image → Expand, on the picture part of the frame
             res = await this.runJob("edit_words", { init_image: prep.inner, prompt: f.prompt, seed: f.seed, ...editModel, outpaint: prep.pads });
           } else if (route === "edit") {  // ✨ the whole frame changed as described (Edit with words: FLUX.2 Klein or H3)
             res = await this.runJob("edit_words", { init_image: prep.path, prompt: f.prompt, seed: f.seed, ...(engine === "h3" ? editModel : {}) });

@@ -144,3 +144,11 @@ def test_canvas_prep_says_where_expand_would_work(tmp_path):
     assert half["pads"] == {"left": 0, "top": 0, "right": 64, "bottom": 0} and not half["ragged"]
     assert Image.open(half["inner"]).size == (64, 128)
     assert ragged["ragged"]
+
+
+def test_magnet_pulls_the_frame_onto_the_board_edges():
+    # near the right edge, half off: pulled exactly half off; near the top edge: lined up with it
+    assert _js("C.magnet(640, 480, 396, 12, 512)") == {"fx": 384, "fy": 0}
+    assert _js("C.magnet(640, 480, 200, 104, 512)") == {"fx": 200, "fy": 104}  # far from anything: left where it is
+    assert _js("C.magnet(640, 480, -250, -30, 512)") == {"fx": -256, "fy": -32}  # half off the left, near the top
+    assert _js("C.magnet(0, 0, 13, 5, 512)") == {"fx": 13, "fy": 5}  # an empty canvas: nothing to snap to
