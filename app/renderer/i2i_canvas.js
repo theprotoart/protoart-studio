@@ -15,6 +15,7 @@
 
   // 🔍 Add detail (like DiffusionBee's Tile): the prompt that works best for adding detail without changing the
   // picture (a detail prompt, not a scene: each tile sees only part of the picture), and the amounts
+  const HAND_PROMPT = "a natural, well-formed human hand with five fingers, correct anatomy, detailed, same skin tone, same light and colours";
   const DETAIL_PROMPT = "highly detailed, intricate detail, sharp focus, crisp clean edges, fine texture, best quality";
   const DetailLogic = {
     PROMPT: DETAIL_PROMPT,
@@ -128,7 +129,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
-        hf: { model: "", amount: 0.5, prompt: "" },  // 🖐 Fix hands
+        hf: { model: "", amount: 0.5, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands
         det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
@@ -143,6 +144,7 @@
     computed: {
       I2I_GROUPS: () => I2I_GROUPS,
       DetailLogic: () => DetailLogic,
+      HAND_PROMPT: () => HAND_PROMPT,
       cnvSides: () => CanvasLogic.SIDES,
       cnvWhat() {  // what ✨ Fill will do with the frame where it is
         const c = this.cnv;
@@ -165,8 +167,53 @@
         if (!f.init_image) return (this.error = "Add the picture whose hands to fix (1 · Picture).");
         if (!m) return (this.error = "🖐 Fix hands needs FLUX.2 Klein (best) or Z-Image, ERNIE or FLUX.1: download one in Models.");
         this.error = "";
+        const h = this.hf, mine = h.for === f.init_image && h.boxes.length;
+        const boxes = mine ? h.picks.map((i) => h.boxes[i]).filter(Boolean) : null;
+        if (mine && !boxes.length) return (this.error = "Pick at least one hand on the picture (click its box), or draw a box round it.");
         return this.runJob("face_redraw", { path: f.init_image, model: m.id, target: "hands", strength: Number(this.hf.amount) || 0.5,
-                                            prompt: (this.hf.prompt || "").trim(), seed: f.seed });
+                                            prompt: (this.hf.prompt || "").trim(), seed: f.seed, ...(boxes ? { boxes } : {}) });
+      },
+      async hfFind() {  // 🔍 the hands in the picture, as boxes to pick (all picked to start)
+        const f = this.form, h = this.hf;
+        if (!f.init_image || h.busy) return;
+        h.busy = true;
+        try {
+          const r = await this.runJob("find_hands", { path: f.init_image });
+          if (r) Object.assign(h, { boxes: r.boxes || [], picks: (r.boxes || []).map((_, i) => i), for: f.init_image });
+          this.status = r && r.boxes && r.boxes.length ? `🖐 ${r.boxes.length} hand${r.boxes.length === 1 ? "" : "s"} found: click a box to leave that hand, or ✚ draw a box round one it missed`
+            : "🖐 No hands found: ✚ draw a box round each hand to fix";
+        } finally { h.busy = false; }
+      },
+      hfToggle(i) {
+        const p = this.hf.picks, k = p.indexOf(i);
+        if (k >= 0) p.splice(k, 1); else p.push(i);
+      },
+      hfDown(e) {  // ✚ drawing a box round a hand the finder missed (0..1 of the picture)
+        if (!this.hf.draw) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        this.hf.drag = { x0: x, y0: y, x1: x, y1: y, r };
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      },
+      hfMove(e) {
+        const d = this.hf.drag;
+        if (!d) return;
+        d.x1 = Math.max(0, Math.min(1, (e.clientX - d.r.left) / d.r.width));
+        d.y1 = Math.max(0, Math.min(1, (e.clientY - d.r.top) / d.r.height));
+      },
+      hfUp() {
+        const d = this.hf.drag, h = this.hf;
+        h.drag = null;
+        if (!d) return;
+        const b = [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)].map((v) => Math.round(v * 10000) / 10000);
+        if (b[2] - b[0] < 0.02 || b[3] - b[1] < 0.02) return;  // (a click, not a box)
+        if (h.for !== this.form.init_image) Object.assign(h, { boxes: [], picks: [], for: this.form.init_image });
+        h.boxes.push(b);
+        h.picks.push(h.boxes.length - 1);
+        h.draw = false;
+      },
+      hfBoxStyle(b) {
+        return { left: b[0] * 100 + "%", top: b[1] * 100 + "%", width: (b[2] - b[0]) * 100 + "%", height: (b[3] - b[1]) * 100 + "%" };
       },
       detTileType() {  // the Tile ControlNet for the model at the top (SD 1.5's own; SDXL: TTPlanet's, or Union's)
         return DetailLogic.tileFor(this.controlTypes, this.family);

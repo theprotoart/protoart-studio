@@ -5202,6 +5202,7 @@ class Engine:
         from PIL import Image, ImageDraw, ImageFilter
         src, image = self._source_picture({"path": args.get("path"), "image_id": args.get("image_id")})
         image = image.convert("RGB")
+        self._florence_ready()
         if 0 < total_ram_gb() < 16:
             self.unload()  # Florence-2 and an image model don't fit together on small Macs
         if self.interrogator is None:
@@ -5242,6 +5243,7 @@ class Engine:
             raise UserError("Type what to select, e.g. “the red shirt” or “the dog”.")
         src, image = self._source_picture({"path": args.get("path"), "image_id": args.get("image_id")})
         image = image.convert("RGB")
+        self._florence_ready()
         if 0 < total_ram_gb() < 16:
             self.unload()  # Florence-2 and an image model don't fit together on small Macs
         if self.interrogator is None:
@@ -7643,10 +7645,31 @@ class Engine:
         self.emit({"type": "image", "record": record})
         return record
 
+    def find_hands(self, args):
+        """🖐 Fix hands → 🔍 Find hands: the hands in the picture as boxes (0..1 of its size), biggest first, to pick from."""
+        _src, image = self._source_picture(args)
+        image = image.convert("RGB")
+        W, H = image.size
+        boxes = self.hand_boxes(image)[:8]
+        return {"boxes": [[round(b[0] / W, 4), round(b[1] / H, 4), round(b[2] / W, 4), round(b[3] / H, 4)] for b in boxes]}
+
     FACE_REDRAW_FAMILIES = ("zimage", "ernie", "flux", "qwen21", "krea2")  # fast-engine kinds that start from a picture
+
+    def _florence_ready(self):
+        """Florence-2 (the picture reader 🖐 Fix hands and Select by words use) downloaded once if it isn't here yet:
+        the app stays offline otherwise, and its first download was blocked (Fix hands then stopped at "Loading
+        Florence-2")."""
+        from postprocess.interrogate import FLORENCE_REPO
+        from huggingface_hub import snapshot_download
+        try:
+            snapshot_download(FLORENCE_REPO, local_files_only=True)
+        except Exception:  # noqa: BLE001
+            self.emit({"type": "status", "msg": "Downloading Florence-2, the picture reader (first time only, ~1.5 GB)…"})
+            self._download_once("Finding hands", lambda: snapshot_download(FLORENCE_REPO))
 
     def hand_boxes(self, image):
         """🖐 The hands in a picture (Florence-2 finds "hands", MIT), as boxes, biggest first."""
+        self._florence_ready()
         if 0 < total_ram_gb() < 16:
             self.unload()  # Florence-2 and an image model don't fit together on small Macs
         if self.interrogator is None:
@@ -7679,7 +7702,12 @@ class Engine:
         seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1))
         hands = args.get("target") == "hands"
         what = "hand" if hands else "face"
-        if hands:
+        picked = args.get("boxes")  # 🖐 the hands you picked or drew (0..1 of the picture): no finding needed
+        if hands and picked:
+            W, H = image.size
+            boxes = [(float(b[0]) * W, float(b[1]) * H, float(b[2]) * W, float(b[3]) * H) for b in picked[:6]
+                     if len(b) == 4 and b[2] > b[0] and b[3] > b[1]]
+        elif hands:
             self.emit({"type": "status", "msg": "🖐 Fix hands: finding the hands (Florence-2)…"})
             boxes = self.hand_boxes(image)[:6]
         else:
@@ -7692,7 +7720,8 @@ class Engine:
             return {"path": src["path"], "id": src.get("id")}
         words = (args.get("prompt") or "").strip()
         if hands:  # (a rectangle with room around it, so a bad hand can be drawn again properly: tight masks keep its shape)
-            prompt = ", ".join(x for x in (words, "a natural, well-formed human hand with five fingers, correct anatomy, "
+            # (Image to image's prompt box starts with this already: then it isn't added twice)
+            prompt = words if "hand" in words.lower() else ", ".join(x for x in (words, "a natural, well-formed human hand with five fingers, correct anatomy, "
                                            "detailed, same skin tone, same light and colours") if x)
         else:
             prompt = ", ".join(x for x in (words, "a detailed close-up of a face, natural skin texture, sharp eyes, "

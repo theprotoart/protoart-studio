@@ -4587,8 +4587,25 @@
           <div class="seg">
             <button v-for="a in [[0.35, 'Light'], [0.5, 'Medium'], [0.65, 'Strong']]" :key="a[1]" :class="{on: hf.amount === a[0]}" @click="hf.amount = a[0]">{{ a[1] }}</button>
           </div>
-          <label>What the hands are doing <span class="hint">optional</span></label>
-          <input v-model="hf.prompt" type="text" placeholder="e.g. holding a cup, waving">
+          <label>Prompt <button class="link" @click="hf.prompt = HAND_PROMPT" title="The prompt that works best for hands">reset</button></label>
+          <textarea v-model="hf.prompt" rows="3" class="det-prompt"></textarea>
+          <div class="hint">Tip: say what the hands are doing at the start (“holding a red fire extinguisher, …”, “resting on her shoulder, …”).</div>
+          <label>Which hands</label>
+          <div class="row">
+            <button class="ghost small" :disabled="!form.init_image || hf.busy" @click="hfFind" title="Finds the hands in the picture and shows a box round each: click a box to leave that hand as it is">{{ hf.busy ? 'Finding…' : '🔍 Find hands' }}</button>
+            <button class="ghost small" :class="{on: hf.draw}" :disabled="!form.init_image" @click="hf.draw = !hf.draw" title="Drag on the picture to draw a box round a hand the finder missed">✚ Draw a box</button>
+            <button v-if="hf.for === form.init_image && hf.boxes.length" class="link small" @click="hf.boxes = []; hf.picks = []; hf.for = ''">clear</button>
+          </div>
+          <div v-if="form.init_image && (hf.draw || (hf.for === form.init_image && hf.boxes.length))" class="hf-stage" :class="{drawing: hf.draw}"
+               @pointerdown="hfDown" @pointermove="hfMove" @pointerup="hfUp">
+            <img :src="fileUrl(form.init_image)" alt="" draggable="false">
+            <template v-if="hf.for === form.init_image">
+              <button v-for="(b, i) in hf.boxes" :key="'hb' + i" class="hf-box" :class="{on: hf.picks.includes(i)}" :style="hfBoxStyle(b)"
+                      @pointerdown.stop @click.stop="hfToggle(i)" :title="hf.picks.includes(i) ? 'This hand will be fixed (click to leave it)' : 'Click to fix this hand'">{{ i + 1 }}</button>
+            </template>
+            <i v-if="hf.drag" class="hf-box on drawing-box" :style="hfBoxStyle([Math.min(hf.drag.x0, hf.drag.x1), Math.min(hf.drag.y0, hf.drag.y1), Math.max(hf.drag.x0, hf.drag.x1), Math.max(hf.drag.y0, hf.drag.y1)])"></i>
+          </div>
+          <div class="hint">{{ hf.for === form.init_image && hf.boxes.length ? hf.picks.length + ' of ' + hf.boxes.length + ' hands will be fixed (lit boxes): click a box to leave or pick it' : 'Without picking, every hand found is fixed.' }}</div>
         </template>
         <template v-else-if="form.i2i_mode === 'detail'">
           <div class="hint">More detail and sharper edges, your picture kept: put it in 1 · Picture and press <b>🔍 Add detail</b>. The prompt is ready (a detail prompt, not a description: each part of the picture is redrawn on its own).</div>

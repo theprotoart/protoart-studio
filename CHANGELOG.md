@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.40 (not released yet)
+
+- 🖐 Fix hands, Find hands and Select by words download Florence-2 once if it isn't here (`_florence_ready`, online for that download only): Fix hands stopped at "Loading Florence-2".
+- 🖐 Fix hands (Image to image): 🔍 Find hands (`find_hands` job → boxes 0..1), pick or ✚ draw boxes; `face_redraw` takes `boxes` (no finding then). The hand prompt is pre-filled (`HAND_PROMPT`); the engine adds its own only when the words don't mention a hand.
+
 ## 1.6.39
 
 - 🔍 Chain tool `detail` (Add detail, Z-Image Tile first via `DetailLogic.fastJob`), on the quick bar and as template `zdetail`.

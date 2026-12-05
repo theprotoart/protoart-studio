@@ -3227,3 +3227,10 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 
 .flow-canvas.hand, .flow-canvas.hand * { cursor: grab !important; }
 .flow-canvas.hand:active, .flow-canvas.hand:active * { cursor: grabbing !important; }
+
+.hf-stage { position: relative; margin: 6px 0; user-select: none; touch-action: none; }
+.hf-stage img { width: 100%; display: block; border-radius: 6px; }
+.hf-stage.drawing { cursor: crosshair; }
+.hf-box { position: absolute; border: 2px dashed rgba(255,255,255,.7); background: rgba(0,0,0,.15); color: #fff; font: 700 12px/1 sans-serif; padding: 2px; border-radius: 4px; display: flex; align-items: flex-start; justify-content: flex-start; cursor: pointer; }
+.hf-box.on { border: 2px solid #e8b84a; background: rgba(232,184,74,.22); color: #e8b84a; }
+.drawing-box { pointer-events: none; }

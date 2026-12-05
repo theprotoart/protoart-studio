@@ -282,3 +282,16 @@ def test_zimage_tile_falls_back_to_the_redraw(tmp_path):
         thumbs.make, engine.total_ram_gb = old
     assert sent and all(r["cmd"] == "generate" for r in sent)  # the Z-Image redraw did it
     assert saved["settings"]["fell_back_from"] == "Z-Image Tile" and "controlnet" not in saved["settings"]
+
+
+def test_fix_hands_with_picked_boxes(tmp_path):
+    """🖐 Picked or drawn hand boxes (0..1) are used as they are: the hand finder isn't run."""
+    e = engine.Engine.__new__(engine.Engine)
+    e.emit = lambda m: None
+    asked = []
+    e.hand_boxes = lambda im: asked.append(1) or [(0, 0, 10, 10)]
+    src = tmp_path / "p.png"
+    Image.new("RGB", (400, 200), (90, 90, 90)).save(src)
+    e._source_picture = lambda a: ({"path": str(src), "id": 1}, Image.open(src))
+    r = e.find_hands({"path": str(src)})
+    assert r["boxes"] == [[0.0, 0.0, 0.025, 0.05]] and asked == [1]
