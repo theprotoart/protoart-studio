@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.38
 
 - 🎬 Video: 🖼 Start from this picture sets the Size to the picture's shape by itself (`VideoLogic.matchSize`: the nearest shape; of those the biggest not bigger than the size picked, else the smallest; only sizes that fit the Mac), with a ✓ note. Test: `test_start_picture_picks_its_own_size`.
 

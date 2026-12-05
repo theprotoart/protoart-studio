@@ -1497,7 +1497,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.37";
+const APP_VERSION = "1.6.38";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -2005,7 +2005,7 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "Since 1.6.37", items: [
+            { h: "1.6.38: Video tab, picture reader, character sheets, training extras", items: [
               "<b>🎓 Train: watch it learn</b>: <b>💾 Save now</b> and <b>Learning speed ½× · 1× · 2×</b> while a LoRA trains; <b>📸 See it learn</b> draws the same prompt with every saved step (←/→ through them); <b>🎯 likeness</b> scores how much a character LoRA's samples look like the training faces; <b>📋 Your recipes</b> keeps your own settings by name. Ideas from ZenTrainer (MIT).",
               "<b>📋 H3 sheet designer</b> (Image to image → 📷 Camera angle → Make): clean model sheets of your character by MiniMax-H3-Image, laid out by the <b>H3 Character Sheet Designer</b> (by ukr8b3g-cmyk, MIT): Standard 5 views, Basic 4, Turnaround 3, Head 6, Expressions 6 or All 13, in the picture's style or one you pick. The sheet keeps the designer's shape and is sized for your Mac (about 2 megapixels on 8 GB; tick Full size for the designer's own 4–6 MP).",
               "<b>No more silent waits</b>: if a job is sent and the engine says nothing for 25 seconds (it's still starting, or a drive it reads is busy or asleep, e.g. a backup running on it), the status line (and the Chain) says so and what to do, instead of looking frozen. A picture dropped on the Chain that has no ComfyUI workflow inside is simply added as a 🖼 Picture step, without an error in the log.",
