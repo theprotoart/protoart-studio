@@ -529,3 +529,27 @@ def test_templates_by_goal_hands_faces_and_extra_pictures():
     assert got["after1"] == "head_swap: the words"  # the line goes when the extra pictures do
     assert got["own"] == [3]
     assert got["klein"] is None and "can't fix hands" in got["sd"]
+
+
+def test_library_picture_goes_into_chain():
+    """🔗 Send to Chain: the first empty Picture step takes it, else a new Picture step; a Library drag on the canvas too."""
+    if not shutil.which("node"):
+        return
+    expr = """(() => {
+      const M = globalThis.FlowMixin.methods;
+      const me = { tab: "library", flow: { nodes: [{ id: 1, type: "pic", path: "/a.png" }, { id: 2, type: "pic" }], links: [], next: 3, msg: "" },
+                   flowSave() {}, flowPoint: () => ({ x: 5, y: 6 }) };
+      me.flowAdd = (type, at) => { const n = { id: me.flow.next++, type, ...(at || {}) }; me.flow.nodes.push(n); return n; };
+      M.sendToChain.call(me, { path: "/b.png" });
+      const first = me.flow.nodes.map((n) => n.path || null);
+      M.sendToChain.call(me, { path: "/c.png" });
+      const ev = { dataTransfer: { files: [], getData: () => JSON.stringify({ id: 9, path: "/d.png" }) }, target: { closest: () => null } };
+      M.flowDrop.call(me, ev);
+      return { tab: me.tab, first, all: me.flow.nodes.map((n) => [n.type, n.path || null]) };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["tab"] == "flow" and got["first"] == ["/a.png", "/b.png"]
+    assert got["all"] == [["pic", "/a.png"], ["pic", "/b.png"], ["pic", "/c.png"], ["pic", "/d.png"]]

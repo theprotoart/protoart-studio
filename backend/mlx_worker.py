@@ -694,6 +694,13 @@ class Worker:
                 self.family = "flux"
             else:
                 raise ValueError(f"unknown ControlNet job {kind}")
+            # read every weight in now, a layer at a time: left lazy, the first step had to read and shrink them all
+            # inside one GPU command, which on an 8 GB Mac ran past macOS's GPU time limit ("GPU Timeout Error")
+            from mlx.utils import tree_flatten
+            for _k, v in tree_flatten(self.model.parameters()):
+                mx.eval(v)
+            gc.collect()
+            mx.clear_cache()
             self.key, self.path, self.cls_path = key, a.get("base_path"), None
             self.low_ram = bool(a.get("low_ram"))
             if self.low_ram:

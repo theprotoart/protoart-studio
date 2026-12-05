@@ -63,7 +63,7 @@
       <button class="nav-home" :class="{active: tab==='home'}" @click="tab='home'" title="Home: what each part of the app does"><i class="led"></i>🏠</button>
       <button :class="{active: tab==='create'}" @click="tab='create'"><i class="led"></i>Create</button>
       <button :class="{active: tab==='i2i'}" @click="openI2I()"><i class="led"></i>Image to image</button>
-      <button :class="{active: tab==='flow'}" @click="tab='flow'" title="Chain: send a picture from one model or tool to the next"><i class="led"></i>Chain</button>
+      <button :class="{active: tab==='flow'}" @click="tab='flow'" @dragover.prevent @drop.prevent="libDropped($event) && sendToChain(libDropped($event))" title="Chain: send a picture from one model or tool to the next (drop a Library picture here to start a chain with it)"><i class="led"></i>Chain</button>
       <button :class="{active: tab==='video'}" @click="openVideo()" title="Video: short clips with sound from a description (MiniMax-H3)"><i class="led"></i>Video</button>
       <button :class="{active: tab==='tools'}" @click="tab='tools'"><i class="led"></i>Tools</button>
       <button :class="{active: tab==='library'}" @click="openLibrary()"><i class="led"></i>Library</button>
@@ -1463,6 +1463,7 @@
             <template v-if="n.type === 'pic'">
               <img v-if="n.path" :src="fileUrl(n.path)" class="fn-thumb" alt="">
               <button class="ghost small" @click="flowPickPicture(n)" title="Or drag a picture from Finder onto this step">Choose a picture…</button>
+              <button class="ghost small" @click="flowLibPick(n)" title="Pick one of your pictures from the Library (or drag one from the Library onto the Chain tab)">📚 From the Library…</button>
               <div v-if="!n.path" class="hint">or drop a picture here</div>
               <button v-if="tool.source" class="link small" @click="n.path = tool.source.path; flowSave()">use the Tools picture</button>
             </template>
@@ -1801,7 +1802,7 @@
     </div>
     <div v-if="!libShown.length" class="empty">No images match.</div>
     <div class="gallery" :class="{selecting: selectMode}" @pointerdown="galDown">
-      <figure v-for="r in libShown" :key="r.id" :data-id="r.id" @click="onThumbClick(r)" @contextmenu.prevent="openCtx($event, r)" :class="{picked: selected.includes(r.id), covered: covered(r)}">
+      <figure v-for="r in libShown" :key="r.id" :data-id="r.id" :draggable="!selectMode" @dragstart="libDragStart($event, r)" @click="onThumbClick(r)" @contextmenu.prevent="openCtx($event, r)" :class="{picked: selected.includes(r.id), covered: covered(r)}">
         <span v-if="selectMode" class="pick">{{ selected.includes(r.id) ? '✓' : '' }}</span>
         <img :src="thumbUrl(r)" loading="lazy" decoding="async"><span v-if="covered(r)" class="nsfw-cover">NSFW · hidden</span>
         <span v-else-if="r.nsfw && !hideNsfw" class="badge nsfw-badge" :title="nsfwReason(r)">18+</span>
@@ -1813,6 +1814,7 @@
           <button class="to-i2i" @click.stop="useForAngles(r)" title="See this picture from other angles, make a turnaround or an expression sheet (Image to image → 📷 Camera angle, FLUX.2 Klein)">📷 Angles</button>
           <button v-if="r.prompt" class="to-i2i" @click.stop="reusePrompt(r)" title="Reuse this picture's prompt in Create (keeps your current model and settings)">↺ Prompt</button>
           <button class="to-i2i" @click.stop="openInTools(r)" title="Send to Tools (enhance, restore faces, depth map, edit…)">🧰 Tools</button>
+          <button class="to-i2i" @click.stop="sendToChain(r)" title="Send to Chain: the picture goes into a 🖼 Picture step (or drag it onto the Chain tab)">🔗 Chain</button>
         </div>
       </figure>
     </div>
@@ -6994,6 +6996,7 @@
       <button v-if="ctx.ids.length === 1" @click="copyPicture(ctx.r); ctx = null">⧉ Copy picture</button>
       <button v-if="ctx.ids.length === 1" @click="toggleStar(ctx.r); ctx = null">{{ ctx.r.starred ? '★ Unstar' : '☆ Star' }}</button>
       <button v-if="ctx.ids.length === 1" @click="useAsStart(ctx.r); ctx = null">🖼 Send to Image to image</button>
+      <button v-if="ctx.ids.length === 1" @click="sendToChain(ctx.r); ctx = null">🔗 Send to Chain</button>
       <button v-if="ctx.ids.length === 1" @click="openInTools(ctx.r); ctx = null">🧰 Send to Tools</button>
       <button v-if="ctx.ids.length === 1" @click="showInFolder(ctx.r.path); ctx = null">Show in Finder</button>
       <hr>
@@ -7201,6 +7204,7 @@
           <button v-if="detailOriginalPrompt" @click="reusePrompt(detail, true)" title="The prompt as you typed it, before Enhance prompt or wildcards changed it">↺ Original prompt</button>
           <button @click="reuse(detail)" :title="['word_edit', 'combined', 'camera_angle'].includes(detail.kind) ? 'Put everything that made this picture back in Image to image: the picture it started from, the recipe and its card (Fill a shape, Seamless pattern, a look), the edit model, speed and seed' : 'Load everything that made this picture: prompt, model, LoRAs, size, steps, sampler and seed'">Use these settings</button>
           <button @click="useAsStart(detail)">🖼 Send to Image to image</button>
+          <button @click="sendToChain(detail); detail = null">🔗 Send to Chain</button>
           <button @click="useAsShape(detail)" title="Turn this picture into a solid black shape (its outline if it's see-through, otherwise its dark parts) for Image to image → 🔤 Fill a shape">⬛ Use as a shape</button>
           <button @click="useForAngles(detail)" title="See this picture from other angles, make a turnaround or an expression sheet (FLUX.2 Klein)">📷 Other angles / sheets</button>
           <button @click="openInTools(detail)">🧰 Send to Tools</button>

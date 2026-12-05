@@ -303,6 +303,11 @@
   const KEY = "protoart.flow";
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
 
+  // a Library picture dragged in (its id and path), or null
+  const libDropped = (e) => {
+    try { const d = JSON.parse(e.dataTransfer.getData("text/x-protoart-image") || "null"); return d && d.path ? d : null; } catch { return null; }
+  };
+
   const Mixin = {
     data() {
       const saved = load();
@@ -833,7 +838,41 @@
         r.onload = () => this.flowImportText(String(r.result || ""));
         r.readAsText(file);
       },
+      // 🔗 a Library picture into Chain: the first empty 🖼 Picture step takes it, or a new Picture step is added
+      sendToChain(r, at) {
+        const path = r && r.path;
+        if (!path) return;
+        this.tab = "flow";
+        const empty = this.flow.nodes.find((n) => n.type === "pic" && !n.path);
+        if (empty) {
+          empty.path = path;
+          this.flow.msg = "🖼 The picture is in the Picture step.";
+        } else {
+          const n = this.flowAdd("pic", at, false);
+          n.path = path;
+          this.flow.msg = this.flow.nodes.length > 1 ? "🖼 Added as a new Picture step: cable its Out into the step that should use it."
+            : "🖼 Your picture is in: now add the steps that follow it (📚 Templates or ＋ Add a step).";
+        }
+        this.flowSave();
+      },
+      flowLibPick(n) {  // 📚 a Picture step's picture from the Library
+        this.openLibPicker("A picture for this Chain step", (r) => { n.path = r.path; this.flowSave(); });
+      },
+      libDragStart(e, r) {  // a Library picture dragged onto the Chain tab (or its canvas)
+        try { e.dataTransfer.setData("text/x-protoart-image", JSON.stringify({ id: r.id, path: r.path })); } catch { /* old drag */ }
+      },
+      libDropped(e) { return libDropped(e); },
       flowDrop(e) {
+        const lib = libDropped(e);
+        if (lib) {  // from the Library: onto a Picture step, or a new one where it was dropped
+          const el = e.target && e.target.closest && e.target.closest("[data-flow-node]");
+          const onto = el && this.flow.nodes.find((x) => String(x.id) === el.dataset.flowNode);
+          if (onto && onto.type === "pic") { onto.path = lib.path; this.flowSave(); return; }
+          const n = this.flowAdd("pic", this.flowPoint(e), false);
+          n.path = lib.path;
+          this.flowSave();
+          return;
+        }
         const file = [...(e.dataTransfer?.files || [])][0];
         if (!file) return;
         if (/\.json$/i.test(file.name)) { const r = new FileReader(); r.onload = () => this.flowImportText(String(r.result || "")); r.readAsText(file); return; }

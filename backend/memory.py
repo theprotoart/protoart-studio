@@ -16,12 +16,13 @@ import jobclock
 
 # GB a job needs free to run without swapping (its own models and work, roughly; measured on an 8 GB M1)
 NEEDS = {"heal": 1.5, "peel": 2.0, "cutout": 1.0, "papercut": 1.0, "harmonize": 2.5, "relight": 3.0,
-         "faceswap": 1.5, "faceswap_faces": 1.0, "tiled_upscale": 2.5, "detail_upscale": 3.0, "postprocess": 2.0,
+         "faceswap": 1.5, "faceswap_faces": 1.0, "tiled_upscale": 2.5, "detail_upscale": 4.5, "postprocess": 2.0,
          "interrogate": 2.0, "enhance_prompt": 3.0, "find_text": 1.5, "find_words": 1.5, "vectorize": 0.5,
          "film": 0.5, "fx": 0.5, "make3d": 4.0}
 # jobs that never use the Create image model held by PyTorch (it can go too when memory is short)
 NO_IMAGE_MODEL = {"heal", "peel", "cutout", "papercut", "faceswap", "faceswap_faces", "interrogate", "find_text",
-                  "find_words", "vectorize", "film", "fx", "make3d"}
+                  "find_words", "vectorize", "film", "fx", "make3d",
+                  "detail_upscale"}  # (🧱 Z-Image Tile with an SD 1.5 model still loaded: a GPU timeout on 8 GB)
 BIG_MAC_GB = 24
 
 

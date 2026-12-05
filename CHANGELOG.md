@@ -2,6 +2,8 @@
 
 ## 1.6.39 (not released yet)
 
+- 🔗 Library → Chain: `sendToChain(r)` (Library tile 🔗 Chain, right-click menu, details), Library tiles draggable onto the Chain tab or canvas (`text/x-protoart-image`), 📚 From the Library… on Picture steps (`flowLibPick`).
+- 🧱 Z-Image Tile on 8 GB: `memory.NO_IMAGE_MODEL` includes `detail_upscale` (the PyTorch SD model is freed; need 4.5 GB), and the worker reads every weight in (`mx.eval` per array) before the first step (a "GPU Timeout Error" otherwise).
 - 🧱 Z-Image Tile, FLUX.1 upscaler and 🌾 Steppe downloads: `Engine._download_once` lets the app online for the one-time file (it stayed offline, so Z-Image Tile always fell back to the Z-Image redraw).
 
 ## 1.6.38
