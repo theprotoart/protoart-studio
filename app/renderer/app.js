@@ -2026,7 +2026,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.38: Video tab, picture reader, character sheets, training extras", items: [
-              "<b>A simpler app, nothing taken away</b>: the top bar shows the parts you use most, with <b>More ▾</b> for Train, Models, Settings and How to. <b>🏠 Home</b> has a <b>🎬 Video</b> card. <b>Create</b> shows three prompt tools (Enhance, From image, Styles) and <b>⋯ More</b> for the rest; presets are one menu with <b>💾 Save…</b>. <b>Image to image</b> starts with <b>four big choices</b> (✨ Edit with words, 🎨 Restyle, 🩹 Fix and extend, 🧩 Combine) and the modes of the one you pick under them; Create's <b>Basic / Advanced</b> switch is there too (Basic hides steps, LoRAs and the ControlNet note). <b>Tools</b> opens on <b>⚡ Quick tools</b> (one click each) with <b>🎛 All modules</b> one click away (the patchbay is all still there); Force stop and Force quit wait under <b>Engine options…</b> until something is running. <b>Models</b> starts with <b>⭐ Recommended for this Mac</b>, and <b>Settings</b> has a <b>🔍 Find a setting</b> box.",
+              "<b>A simpler app, nothing taken away</b>: the top bar shows the parts you use most, with <b>More ▾</b> for Train, Models, Settings and How to. <b>🏠 Home</b> has a <b>🎬 Video</b> card. <b>Create</b> shows three prompt tools (Enhance, From image, Styles) and <b>⋯ More</b> for the rest; presets are one menu with <b>💾 Save…</b>. <b>Image to image</b> starts with <b>four big choices</b> (✨ Edit with words, 🎨 Restyle, 🩹 Fix and extend, 🧩 Combine) and the modes of the one you pick under them; Create's <b>Basic / Advanced</b> switch is there too (Basic hides steps, LoRAs and the ControlNet note). <b>Tools</b> opens on <b>⚡ Quick tools</b> (one click each) with <b>🎛 All modules</b> one click away (the patchbay is all still there); Force stop and Force quit wait under <b>Engine options…</b> until something is running. <b>Models</b> starts with <b>⭐ Recommended for this Mac</b> and one <b>📥 Add a model</b> panel (pick where from: 🔗 Any link, 🎨 Civitai or 🤗 Hugging Face; a Civitai or Hugging Face link pasted in Any link switches there by itself), and <b>Settings</b> has a <b>🔍 Find a setting</b> box.",
               "<b>🖼 Drop a picture on Create's prompt box</b> and choose what it's for: <b>✏️ Edit this picture</b> (Image to image → Edit with words, with what you typed), <b>🧭 Use as a guide</b> (Change it: your prompt is drawn following it) or <b>📝 Write a prompt from it</b>. The likeliest one is lit (“make the jacket red” → Edit). <b>Auto · Draw · Edit</b> under it (and in 🖼 From image) sets what a drop does: Auto asks, Draw always writes a prompt, Edit always edits.",
               "<b>🧱 Canvas</b> (Image to image → 🩹 Fix and extend → 🧱 Canvas): a board you grow one frame at a time. Drag the frame half off the picture and <b>✨ Fill the frame</b>: the empty part is drawn to match and the seam is blended. Do it again in any direction, or put the frame over the picture to redraw that part (<b>Change</b> sets how much). ↶ Undo, 💾 Save to Library, 🖼 Use as the picture. With SD 1.5 and SDXL models (an inpainting model when you have one).",
               "<b>🎬 Video: start and end pictures</b>: <b>🏁 End on this picture</b> joins 🖼 Start from this picture, and with both the clip moves from one to the other. The picture slot that was ⭐ Star of the video is now <b>⭐ Reference</b>, and Video starts on the best setup (🎯 Best motion, small size, 🔍 Enlarge 2×).",
@@ -3277,7 +3277,7 @@ const protoartApp = createApp({
               "Text in pictures, hands, faces and small details are often wrong. Don't rely on a picture as a factual record of a real person, place or event.",
               "<b>Hide NSFW</b> and <b>Hide People</b> help keep unwanted content out of view, but they're filters, not guarantees: names, tags and the on-device picture checker can miss things." ] },
             { h: "Models and licences", items: [
-              "<b>⭐ Recommended for this Mac</b> (top of Models): a few models that cover most of what people make, picked for this Mac's memory, each with what it's good at and ⬇ Download (or ✓ On this Mac · Use it →). <b>Train, Models, Settings and How to</b> are under <b>More ▾</b> in the top bar. <b>🔍 Find a setting</b> (top of Settings) shows only the sections that mention what you type.",
+              "<b>⭐ Recommended for this Mac</b> (top of Models): a few models that cover most of what people make, picked for this Mac's memory, each with what it's good at and ⬇ Download (or ✓ On this Mac · Use it →). <b>📥 Add a model</b> is one panel for downloads: pick <b>🔗 Any link</b> (workflows, add-ons, or any model link: it's sent to the right side), <b>🎨 Civitai</b> or <b>🤗 Hugging Face</b>. <b>Train, Models, Settings and How to</b> are under <b>More ▾</b> in the top bar. <b>🔍 Find a setting</b> (top of Settings) shows only the sections that mention what you type.",
               "Each model and LoRA has its own licence, set by whoever made it (for example Apache-2.0 for FLUX.1 Schnell and ERNIE-Image, CreativeML OpenRAIL for Stable Diffusion, non-commercial for some others). Some don't allow commercial use or certain kinds of content. Check the licence on the model's page (Hugging Face or Civitai) before using pictures commercially.",
               "Models and LoRAs you download from Civitai or Hugging Face are made by other people; Protoart Studio doesn't review them.",
               "LoRAs that copy a real person's likeness, or an artist's style, may be restricted by law or by the person's rights where you live. Don't make pictures that harm, mislead or harass real people." ] },
@@ -3686,8 +3686,9 @@ const protoartApp = createApp({
       shop: { family: "all", search: "", fav: false }, // Models tab
       labsBusy: false,  // 🧪 a Labs test is running
       qDrag: null,  // ≡ a queued job being dragged: { id, over, above }
-      mpanels: { link: false, own: false, civitai: false, hub: false, fix: false, trig: false, tags: false },
-      link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add from link
+      mpanels: { link: false, own: false, fix: false, trig: false, tags: false },  // (link = 📥 Add a model: Any link, Civitai or Hugging Face)
+      link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add a model → 🔗 Any link
+      addFrom: "link",  // Models → 📥 Add a model: where from (link · civitai · hub)
       addons: { list: [], values: {}, text: {}, running: null, installing: false },  // 🧩 Tools → Add-ons
       fastDefault: loadJSON("protoart.fastDefault", true),
       jobEngines: {},  // job id -> "mlx" | "torch": the engine it actually ran on (🔥 / 🐌 in the queue)  // ⚡ Fast mode on for SD 1.5 / SDXL models unless you turn it off
@@ -5522,10 +5523,11 @@ const protoartApp = createApp({
       this.openModelsPanel(which === "hub" ? "hub" : which === "civitai" ? "civitai" : "own");
     },
     openModelsPanel(which) {
-      this.mpanels[which] = true;
+      const add = ["link", "civitai", "hub"].includes(which);  // (one 📥 Add a model panel, with where from)
+      if (add) { this.mpanels.link = true; this.addFrom = which; } else this.mpanels[which] = true;
       this.tab = "models";
       this.$nextTick(() => {
-        const el = document.getElementById("mp-" + which);
+        const el = document.getElementById(add ? "mp-add" : "mp-" + which);
         el?.scrollIntoView({ behavior: "smooth", block: "start" });
         if (which === "hub") setTimeout(() => this.$refs.hubInput?.focus(), 350);
         if (which === "civitai") setTimeout(() => this.$refs.civInput?.focus(), 350);
@@ -5861,16 +5863,14 @@ const protoartApp = createApp({
       try {
         const r = await callWithin(150000, "link_check", { url });
         if (r.kind === "civitai") {
-          Object.assign(this.mpanels, { civitai: true });
+          this.addFrom = "civitai";  // (the same panel, its Civitai side)
           this.civ.url = url;
-          this.link.res = { note: "That's a Civitai link: it's opened in Add from Civitai below." };
-          this.$nextTick(() => document.getElementById("mp-civitai")?.scrollIntoView({ behavior: "smooth" }));
+          this.link.res = { note: "That's a Civitai link: it's opened under 🎨 Civitai." };
           await this.civInspect();
         } else if (r.kind === "huggingface") {
-          Object.assign(this.mpanels, { hub: true });
+          this.addFrom = "hub";
           this.hub.source = url;
-          this.link.res = { note: "That's a Hugging Face model: it's opened in Add from Hugging Face below." };
-          this.$nextTick(() => document.getElementById("mp-hub")?.scrollIntoView({ behavior: "smooth" }));
+          this.link.res = { note: "That's a Hugging Face model: it's opened under 🤗 Hugging Face." };
           await this.hubInspect();
         } else this.link.res = r;  // (a 🧩 add-on comes with its summary: the card shows it with Install)
       } catch (e) { this.link.error = e.message; }

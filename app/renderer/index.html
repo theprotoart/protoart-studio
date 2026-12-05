@@ -1779,9 +1779,16 @@
         </div>
       </section>
       <!-- 📥 one box for any link: a ComfyUI workflow, a Civitai / Hugging Face model page, a GitHub repository -->
-      <section class="mpanel" id="mp-link" :class="{open: mpanels.link}">
-        <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add from link <span class="hint">· a ComfyUI workflow, a Civitai or Hugging Face model, or a 🧩 add-on on GitHub or Codeberg</span></h3>
+      <section class="mpanel" id="mp-add" :class="{open: mpanels.link}">
+        <h3 @click="toggleModelsPanel('link')"><i class="led" :class="{on: mpanels.link}"></i>📥 Add a model <span class="hint">· from any link, Civitai or Hugging Face: pick where, paste, Check<template v-if="addedModels.length"> · {{ addedModels.length }} added from Hugging Face</template></span></h3>
         <div v-if="mpanels.link" class="mpanel-body">
+          <div class="seg add-from" role="tablist" aria-label="Where to download from">
+            <button :class="{on: addFrom === 'link'}" @click="addFrom = 'link'" title="Any link: a ComfyUI workflow, a Civitai or Hugging Face model, or a 🧩 add-on on GitHub or Codeberg (it's sent to the right place)">🔗 Any link</button>
+            <button :class="{on: addFrom === 'civitai'}" @click="addFrom = 'civitai'" title="LoRAs, embeddings, VAEs, SD 1.5 / SDXL ControlNets and SD 1.5 / SDXL / Pony checkpoints">🎨 Civitai</button>
+            <button :class="{on: addFrom === 'hub'}" @click="addFrom = 'hub'" title="Base models (diffusers, single files, fast-engine versions): downloads once, then works offline">🤗 Hugging Face</button>
+          </div>
+          <div v-if="addFrom === 'civitai'" class="hint add-from-hint">LoRAs, embeddings, VAEs, SD 1.5 / SDXL ControlNets and SD 1.5 / SDXL / Pony checkpoints · {{ civ.keySet ? 'signed in (API key saved)' : 'needs a free account for most downloads' }}</div>
+          <div v-if="addFrom === 'link'" id="mp-link">
           <p class="hint">Paste a link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside) is read,
             never run: its model, LoRAs, prompt and settings go into Create, and anything missing can be installed here.</p>
           <div class="row">
@@ -1834,10 +1841,7 @@
               <span v-if="link.res.installed && !link.res.update" class="hint">It's in Tools → 🧩 Add-ons</span></div>
           </div>
         </div>
-      </section>
-      <section class="mpanel" id="mp-civitai" :class="{open: mpanels.civitai}">
-        <h3 @click="toggleModelsPanel('civitai')"><i class="led" :class="{on: mpanels.civitai}"></i>Add from Civitai <span class="hint">· LoRAs, embeddings, VAEs, SD 1.5 / SDXL ControlNets and SD 1.5 / SDXL / Pony checkpoints · {{ civ.keySet ? 'signed in (API key saved)' : 'needs a free account for most downloads' }}</span></h3>
-        <div v-if="mpanels.civitai" class="mpanel-body">
+          <div v-else-if="addFrom === 'civitai'" id="mp-civitai">
     <p class="hint">Paste the link of a model page on <a href="https://civitai.com/models" target="_blank">civitai.com</a>
       (pick the version on the page first, if it has several). It downloads into the right folder for its type, with its trigger words.</p>
     <div class="row">
@@ -1909,10 +1913,7 @@
       <p class="hint" style="margin: 0 10px 8px">Kept only on this Mac and sent only to civitai.com, never shown again.</p>
     </details>
         </div>
-      </section>
-      <section class="mpanel" id="mp-hub" :class="{open: mpanels.hub}">
-        <h3 @click="toggleModelsPanel('hub')"><i class="led" :class="{on: mpanels.hub}"></i>Add from Hugging Face <span class="hint">· downloads once, then works offline<template v-if="addedModels.length"> · {{ addedModels.length }} added</template></span></h3>
-        <div v-if="mpanels.hub" class="mpanel-body">
+          <div v-else id="mp-hub">
     <p class="hint">Add new base models from Hugging Face as they come out. Paste a model id (like
       <code>stabilityai/sdxl-turbo</code>), a link to the model page, or a link to a single SD 1.5 / SDXL
       <code>.safetensors</code> checkpoint. It downloads the first time you generate with it.
@@ -1969,7 +1970,10 @@
           <button class="ghost small" :disabled="!unlocked[m.id]" @click="hubRemove(m)">Remove</button></td></tr>
     </table>
         </div>
+        </div>
       </section>
+      
+      
       <section class="mpanel" id="mp-fix" :class="{open: mpanels.fix}">
         <h3 id="lora-fix" @click="toggleModelsPanel('fix')"><i class="led" :class="{on: mpanels.fix}"></i>Fix a type <span class="hint">· a LoRA or base model file listed under the wrong model type</span></h3>
         <div v-if="mpanels.fix" class="mpanel-body">
@@ -2142,7 +2146,7 @@
             </div></td>
           <td class="hint path-cell" :title="x.file">{{ x.file }}</td>
         </tr>
-        <tr v-if="!extrasShown.length"><td class="hint" colspan="3">Nothing here yet. Add from Civitai (above) or drop files into the folder.</td></tr>
+        <tr v-if="!extrasShown.length"><td class="hint" colspan="3">Nothing here yet. 📥 Add a model → Civitai (above) or drop files into the folder.</td></tr>
       </table>
       </template>
     </section>

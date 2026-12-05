@@ -3157,3 +3157,6 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* 🔍 Settings: find a setting */
 .set-search { min-width: 260px; flex: 0 1 380px; margin-right: 8px; }
 .set-cols .set-sec.search-miss { display: none !important; }
+/* 📦 Models → 📥 Add a model: where from */
+.add-from { margin-bottom: 8px; }
+.add-from-hint { margin: -2px 0 8px; }
