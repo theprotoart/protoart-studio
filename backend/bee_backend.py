@@ -1426,6 +1426,42 @@ def handle_quick(cmd, a):
         out = tmp / f"{str(a.get('name') or 'drawing')[:20]}_{os.getpid()}_{int(_t.time() * 1000)}.png"
         im.save(out)
         return {"path": str(out), "width": im.width, "height": im.height}
+    if cmd in ("mockup_preview", "mockup_save"):  # 🛹 Mockup: a design printed on a blank product (no AI: exact)
+        import mockup
+        prod, des = str(a.get("product") or ""), str(a.get("design") or "")
+        if not prod or not des:
+            raise ValueError("Add the blank product (1 · Picture) and your design first.")
+        o = a.get("place") if isinstance(a.get("place"), dict) else {}
+        try:
+            if cmd == "mockup_preview":
+                import base64
+                import io
+                from PIL import Image
+                res, info = mockup.preview(prod, des, o, int(a.get("side") or mockup.MAX_PREVIEW))
+                buf = io.BytesIO()
+                Image.fromarray(res).save(buf, "PNG", compress_level=1)
+                return {"data": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), **info,
+                        "width": res.shape[1], "height": res.shape[0]}
+            import uuid
+            import edits
+            from PIL import Image
+            res, info = mockup.full(prod, des, o)
+        except mockup.MockupError as e:
+            raise ValueError(str(e))
+        tmp_dir = os.path.realpath(str(paths.HOME / "adjust"))
+        os.makedirs(tmp_dir, exist_ok=True)
+        f = os.path.join(tmp_dir, f"mockup_{uuid.uuid4().hex[:8]}.png")
+        im = Image.fromarray(res)
+        (im if im.getextrema()[3][0] < 255 else im.convert("RGB")).save(f)
+        info_ = {"source_id": a.get("image_id"), "source_path": prod, "editor": "Mockup", "settings": {}}
+        try:
+            return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info_, emit,
+                                             extra={"mockup": {"design": des, **o, "turn": info["turn"]}}, suffix="mockup")
+        finally:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
     if cmd == "canvas_prep":  # 🧱 Canvas: what's under the frame (a PNG with see-through empty parts) -> inpaint inputs
         import base64
         import io
@@ -2692,7 +2728,7 @@ def run_side(mid, cmd, a):
 
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
 # app stays responsive (an unanswered Check used to leave every other button waiting)
-NET_QUICK = ("select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
+NET_QUICK = ("select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
              "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts")  # (that one isn't online, but can take a while for a big folder)
 
 

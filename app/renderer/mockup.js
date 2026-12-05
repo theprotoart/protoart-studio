@@ -1,0 +1,115 @@
+// 🛹 Mockup (Image to image → 🧩 Combine → Mockup): your design printed on a blank product exactly as it is (no AI):
+// the product's outline is found (or comes from a ✂ cut-out), the design is placed in it (Fill / Fit / Stretch, scale,
+// move by dragging, tilt; or 4 corner pins for a product shot at an angle) and the product's light and shade are
+// printed over it (backend/mockup.py). The preview follows every change; Save puts the full-size picture in the Library.
+(function () {
+  const Mixin = {
+    data() {
+      return {
+        mock: { design: "", fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", print: 0.85, pins: false,
+                corners: null, prev: null, busy: false, err: "", over: false },
+      };
+    },
+    watch: {
+      "form.init_image"() { if (this.form.i2i_mode === "mockup") { this.mock.corners = null; this.mockPreview(); } },
+      "form.i2i_mode"(m) { if (m === "mockup") this.mockPreview(); },
+    },
+    methods: {
+      mockPlace() {
+        const m = this.mock;
+        return m.pins && m.corners ? { corners: m.corners, turn: m.turn, print: m.print }
+          : { fit: m.fit, scale: m.scale, dx: m.dx, dy: m.dy, angle: m.angle, turn: m.turn, print: m.print };
+      },
+      mockPreview() {  // (a quick redraw at up to 900 pixels, at most one at a time: the latest settings win)
+        const m = this.mock;
+        if (!this.form.init_image || !m.design) { m.prev = null; return; }
+        if (m.busy) { m._again = true; return; }
+        m.busy = true;
+        m._again = false;
+        call("mockup_preview", { product: this.form.init_image, design: m.design, place: this.mockPlace() })
+          .then((r) => { m.prev = r; m.err = r.found ? "" : "The product's outline wasn't found (its background isn't plain), so the design covers the whole picture: ✂ Cut out the product first, or use 📌 Corner pins."; if (!m.corners) m.corners = r.corners; })
+          .catch((e) => { m.err = e.message; })
+          .finally(() => { m.busy = false; if (m._again) this.mockPreview(); });
+      },
+      mockSet(k, v) {
+        this.mock[k] = v;
+        this.mockPreview();
+      },
+      mockReset() {
+        Object.assign(this.mock, { fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", corners: null });
+        this.mockPreview();
+      },
+      mockTurn() {  // a quarter turn more (from what auto chose)
+        const now = this.mock.turn === "auto" ? (this.mock.prev ? this.mock.prev.turn : 0) : this.mock.turn;
+        this.mockSet("turn", (now + 1) % 4);
+      },
+      mockPinsToggle() {
+        this.mock.pins = !this.mock.pins;
+        if (this.mock.pins && this.mock.prev && !this.mock.corners) this.mock.corners = this.mock.prev.corners;
+        this.mockPreview();
+      },
+      async mockPickDesign() {
+        this.openLibPicker("Your design for the mockup", (r) => { this.mockSet("design", r.path); });
+      },
+      mockDesignFile(e) {
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (f) this.mockSet("design", window.bee.pathForFile(f));
+      },
+      mockDrop(e) {
+        this.mock.over = false;
+        const f = [...(e.dataTransfer?.files || [])].find(isPicture);
+        if (f) this.mockSet("design", window.bee.pathForFile(f));
+      },
+      // dragging on the preview: moves the design (or the nearest corner pin), in the full picture's pixels
+      mockDown(e) {
+        const p = this.mock.prev;
+        if (!p) return;
+        const r = e.currentTarget.getBoundingClientRect(), k = p.width / r.width / p.scale;  // screen px → full-size px
+        const x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k;
+        let pin = -1;
+        if (this.mock.pins && this.mock.corners) {
+          let best = Infinity;
+          this.mock.corners.forEach((c, i) => { const d = Math.hypot(c[0] - x, c[1] - y); if (d < best) { best = d; pin = i; } });
+        }
+        this._mockDrag = { x, y, k, pin, dx: this.mock.dx, dy: this.mock.dy, box: p.box };
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        if (pin >= 0) { this.mock.corners.splice(pin, 1, [Math.round(x), Math.round(y)]); this.mockPreview(); }
+      },
+      mockMove(e) {
+        const d = this._mockDrag;
+        if (!d) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        const x = (e.clientX - r.left) * d.k, y = (e.clientY - r.top) * d.k;
+        if (d.pin >= 0) this.mock.corners.splice(d.pin, 1, [Math.round(x), Math.round(y)]);
+        else {
+          const bw = Math.max(1, d.box[2] - d.box[0]), bh = Math.max(1, d.box[3] - d.box[1]);
+          this.mock.dx = Math.round((d.dx + (x - d.x) / bw) * 1000) / 1000;
+          this.mock.dy = Math.round((d.dy + (y - d.y) / bh) * 1000) / 1000;
+        }
+        this.mockPreview();
+      },
+      mockUp() { this._mockDrag = null; },
+      mockPinStyle(c) {  // a corner pin over the preview, placed in % of the picture
+        const p = this.mock.prev;
+        if (!p) return {};
+        const W = p.width / p.scale, H = p.height / p.scale;
+        return { left: `${(c[0] / W) * 100}%`, top: `${(c[1] / H) * 100}%` };
+      },
+      async mockSave() {
+        const m = this.mock;
+        if (!this.form.init_image) return (this.error = "Add the blank product first (1 · Picture): a skateboard deck, a t-shirt, a mug…");
+        if (!m.design) return (this.error = "Add your design (the picture to print on it).");
+        this.error = "";
+        try {
+          const rec = await call("mockup_save", { product: this.form.init_image, design: m.design, place: this.mockPlace() });
+          if (rec) {
+            if (!this.session.some((x) => x.id === rec.id)) this.session.unshift({ ...rec, _tab: "i2i" });  // (with Image to image's results)
+            this.status = "🛹 The mockup is in the Library (full size). ✨ Edit with words can put it in a scene: “on a skate park ramp at sunset”.";
+          }
+        } catch (e) { this.error = e.message; }
+      },
+    },
+  };
+  if (typeof window !== "undefined") window.MockupMixin = Mixin;
+})();

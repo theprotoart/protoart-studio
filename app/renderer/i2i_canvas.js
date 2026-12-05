@@ -9,7 +9,7 @@
     { id: "edit", icon: "✨", title: "Edit with words", text: "Say what to change", modes: ["edit", "text", "camera"] },
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, light or face", modes: ["change", "relight", "faceswap"] },
     { id: "fix", icon: "🩹", title: "Fix and extend", text: "Paint over, remove, grow", modes: ["inpaint", "remove", "outpaint", "peel"] },
-    { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together", modes: ["combine"] },
+    { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, mockups", modes: ["combine", "mockup"] },
   ];
 
   const DropLogic = {

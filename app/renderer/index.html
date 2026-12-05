@@ -4040,6 +4040,7 @@
           <button v-show="inI2iGroup('relight')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'relight'}" @click="pickI2iMode('relight')" title="New light on the picture (IC-Light): described in words or copied from a reference picture, on your own background or a new one">💡 Relight</button>
           <button v-show="inI2iGroup('remove')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'remove'}" @click="pickI2iMode('remove')" title="Paint over something and it disappears, filled in from what's around it (no prompt or model needed)">🩹 Remove</button>
           <button v-show="inI2iGroup('combine')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'combine'}" @click="pickI2iMode('combine')" title="Put a character (or anything) from another picture into this scene, just by asking: “add this character sitting on the bench”. Its light is matched to the scene">🧩 Combine</button>
+          <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup'}" @click="pickI2iMode('mockup')" title="Print your design on a blank product (a skateboard deck, a t-shirt, a mug): exactly as it is, with the product's light and shade, no AI redraw">🛹 Mockup</button>
           <button v-show="inI2iGroup('camera')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" title="See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)">📷 Camera angle</button>
           <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
           <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap'}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
@@ -4460,6 +4461,36 @@
             <button v-for="q in EDIT_QUICK()" :key="q.label" @click="useEditQuick(q)" :title="(q.tip ? q.tip + '\n\n' : '') + q.prompt">{{ q.label }}</button>
           </div>
           </template>
+        </template>
+        <template v-else-if="form.i2i_mode === 'mockup'">
+          <div class="hint">Your design printed on the blank product in 1 · Picture, exactly as it is: the product's light, shade and texture show through, nothing is redrawn. A product on a plain background is found by itself; on a busy one, ✂ Cut it out first or use 📌 Corner pins.</div>
+          <div class="mock-head">Your design</div>
+          <div class="mock-design" :class="{over: mock.over}" @dragover.prevent="mock.over = true" @dragleave="mock.over = false" @drop.prevent="mockDrop">
+            <img v-if="mock.design" :src="fileUrl(mock.design)" alt="">
+            <span v-else class="hint">Drop your design here (a PNG with a see-through background prints only its shapes)</span>
+            <span class="mock-design-btns">
+              <button class="ghost small" @click="$refs.mockPick.click()">Choose…</button>
+              <button class="ghost small" @click="mockPickDesign">From the Library…</button>
+              <button v-if="mock.design" class="link" @click="mockSet('design', '')">remove</button></span>
+            <input ref="mockPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" style="display:none" @change="mockDesignFile">
+          </div>
+          <div class="row mock-row">Place
+            <div class="seg"><button :class="{on: !mock.pins}" @click="mock.pins && mockPinsToggle()" title="The design in the product's outline: drag the preview to move it">🧲 In the outline</button><button :class="{on: mock.pins}" @click="mock.pins || mockPinsToggle()" title="A product photographed at an angle: drag the 4 corners on the preview onto it">📌 Corner pins</button></div>
+          </div>
+          <template v-if="!mock.pins">
+            <div class="row mock-row">Size
+              <div class="seg"><button v-for="o in [['fill', 'Fill', 'Covers the whole product (the edges of the design may be cut)'], ['fit', 'Fit', 'All of the design shows'], ['stretch', 'Stretch', 'Stretched to the product’s shape']]" :key="o[0]" :class="{on: mock.fit === o[0]}" @click="mockSet('fit', o[0])" :title="o[2]">{{ o[1] }}</button></div>
+              <button class="ghost small" @click="mockTurn" title="Turn the design a quarter (it's turned by itself to run along the product)">↻ Turn</button>
+            </div>
+            <label class="mock-slider">Scale <input type="range" min="0.3" max="2.5" step="0.01" :value="mock.scale" @input="mockSet('scale', +$event.target.value)"> {{ Math.round(mock.scale * 100) }}%</label>
+            <label class="mock-slider">Tilt <input type="range" min="-45" max="45" step="0.5" :value="mock.angle" @input="mockSet('angle', +$event.target.value)"> {{ mock.angle }}°</label>
+          </template>
+          <template v-else>
+            <div class="row mock-row"><button class="ghost small" @click="mockTurn" title="Turn the design a quarter inside the 4 corners">↻ Turn</button>
+              <span class="hint">Drag each orange pin onto a corner of the printed area.</span></div>
+          </template>
+          <label class="mock-slider" title="How much of the product's light and shade (wood grain, folds, shine) shows through the design">Print <input type="range" min="0" max="1" step="0.01" :value="mock.print" @input="mockSet('print', +$event.target.value)"> {{ Math.round(mock.print * 100) }}%</label>
+          <div class="row mock-row"><button class="link" @click="mockReset">↺ Reset the placement</button></div>
         </template>
         <template v-else-if="form.i2i_mode === 'combine'">
           <label class="pair-head">🧩 Scene ＋ character ➜ result <span class="hint">drop the scene on 1 and the character (or a pet, an object) on 2</span></label>
@@ -5073,8 +5104,8 @@
           <div v-if="expandAdvice" class="expand-advice" :class="expandAdvice.level">{{ expandAdvice.level === 'warn' ? '⚠ ' : '✓ ' }}{{ expandAdvice.text }}</div>
           <div class="hint" v-if="outpaintSize">New size: {{ outpaintSize }}.<template v-if="form.outpaint_engine === 'model'"> Describe the whole scene in the prompt (what should appear around it).</template></div>
         </template>
-        <label v-if="form.i2i_mode !== 'edit' && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>
-        <div v-if="form.i2i_mode !== 'edit' && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
+        <label v-if="!['edit', 'mockup'].includes(form.i2i_mode) && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="check"><input type="checkbox" v-model="form.use_init_size"> Use the picture's size (otherwise the size from Create)</label>
+        <div v-if="!['edit', 'mockup'].includes(form.i2i_mode) && !(form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model')" class="row">Size <div class="seg" title="The picture's size: smaller is quicker (½ is about 4× faster)">
           <button v-for="s in [[1, 'Full'], [0.75, '¾'], [0.5, '½']]" class="size-pie-btn" :title="s[1] + ': the lit part is how much of the size you get'" :key="s[0]" :class="{on: form.use_init_size && (form.size_scale || 1) === s[0]}" @click="form.size_scale = s[0]; form.use_init_size = true"><span class="size-pie" :style="{'--p': s[0] * 100 + '%'}"></span>{{ s[1] }}</button>
         </div></div>
       </div>
@@ -5085,7 +5116,7 @@
           “add sunglasses”, “replace the sky with a sunset”, “turn it into a watercolour painting”, “remove the people in the background”.</p>
         <p v-if="editModel() && !editModel().cached" class="hint warn">The first edit downloads FLUX.2 Klein (~{{ editModel().download_gb }} GB), then it works offline.</p>
       </div>
-      <div v-if="!i2iUsesKlein && !['faceswap', 'text', 'relight'].includes(form.i2i_mode)" class="card i2ifold adv-only" :class="{shut: i2iShut('steps')}">
+      <div v-if="!i2iUsesKlein && !['faceswap', 'text', 'relight', 'mockup'].includes(form.i2i_mode)" class="card i2ifold adv-only" :class="{shut: i2iShut('steps')}">
         <h3 @click="i2iFoldToggle('steps')">Sampler, steps &amp; guidance <span class="hint">{{ currentModel ? currentModel.label : '' }} · model is chosen at the top</span>
           <span v-if="i2iShut('steps')" class="cfold-sum">{{ (samplers.find((x) => x.id === form.sampler) || {}).label || '' }} · {{ form.steps }} steps · CFG {{ form.cfg }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
         <label class="i2i-sampler-label">Sampler <span class="hint">· the same as Create's</span></label>
@@ -5140,7 +5171,7 @@
         <div class="hint">{{ familyLabel }} · the sampler, steps and guidance are shared with Create.</div>
       </div>
 
-      <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight'].includes(form.i2i_mode)" class="card i2i-loras i2ifold adv-only" :class="{shut: i2iShut('loras')}">
+      <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight', 'mockup'].includes(form.i2i_mode)" class="card i2i-loras i2ifold adv-only" :class="{shut: i2iShut('loras')}">
         <h3 @click="i2iFoldToggle('loras', $event)">LoRAs <span class="hint">· {{ form.loras.length ? form.loras.length + ' active · ' : '' }}{{ compatibleLoras.length }} available for {{ familyLabel }} · its own list (separate from Create's)</span>
           <button v-if="form.loras.length" class="link small-link" @click="form.loras = []">clear all</button><span class="cfold-chev" aria-hidden="true"></span></h3>
         <div v-for="(l, i) in form.loras" :key="l.name" class="lora-row">
@@ -5186,7 +5217,7 @@
         <p class="hint">Run a picture through several models and tools in turn (e.g. SDXL → Z-Image for detail → MiniMax-H3 to finish) in the <b>Chain</b> tab: steps are connected with cables, and each step only offers the models that can do it.</p>
         <button class="ghost" @click="chainToFlow">🔗 Open this picture in Chain</button>
       </div>
-      <div v-if="!['change', 'faceswap', 'text', 'relight'].includes(form.i2i_mode)" class="card hint cn-off i2ifold adv-only" :class="{shut: i2iShut('cnoff')}">
+      <div v-if="!['change', 'faceswap', 'text', 'relight', 'mockup'].includes(form.i2i_mode)" class="card hint cn-off i2ifold adv-only" :class="{shut: i2iShut('cnoff')}">
         <h3 class="cn-off-head" @click="i2iFoldToggle('cnoff', $event)">2 · ControlNet is off <span class="cfold-chev" aria-hidden="true"></span></h3>
         <div>ControlNet is off while {{ form.i2i_mode === 'camera' ? 'changing the camera angle' : form.i2i_mode === 'combine' ? 'combining' : form.i2i_mode === 'peel' ? 'peeling layers' : form.i2i_mode === 'remove' ? 'removing' : form.i2i_mode === 'faceswap' ? 'swapping faces' : form.i2i_mode === 'edit' ? 'editing with words' : 'inpainting or expanding' }}.</div>
         <div v-if="form.i2i_mode === 'edit'" class="cn-off-tips">Edit with words already keeps the layout, and <b>More pictures</b> above lend it a style, an outfit or a face.
@@ -5259,7 +5290,7 @@
         </template>
       </div>
 
-      <div v-if="!['faceswap', 'text', 'relight'].includes(form.i2i_mode) && !(form.i2i_mode === 'edit' && ['tf_shape', 'tf_pattern'].includes(form.edit_recipe))" class="card i2ifold" :class="{shut: i2iShut('prompt')}">
+      <div v-if="!['faceswap', 'text', 'relight', 'mockup'].includes(form.i2i_mode) && !(form.i2i_mode === 'edit' && ['tf_shape', 'tf_pattern'].includes(form.edit_recipe))" class="card i2ifold" :class="{shut: i2iShut('prompt')}">
         <h3 @click="i2iFoldToggle('prompt', $event)">3 · Prompt <span v-if="i2iShut('prompt')" class="cfold-sum">{{ form.prompt ? (form.prompt.length > 60 ? form.prompt.slice(0, 59) + '…' : form.prompt) : 'empty' }}</span><span class="cfold-chev" aria-hidden="true"></span></h3>
         <textarea class="tape" v-model="form.prompt" rows="3"
                   :placeholder="form.i2i_mode === 'camera' ? 'Optional: anything to add · she is holding the sword · he is smiling…' : form.i2i_mode === 'combine' ? 'Where and doing what · sitting on the bench, waving · standing on the left, small, in the distance…' : form.i2i_mode === 'edit' ? 'The change, in a sentence: make the jacket red · add a hat · turn it into a watercolour…' : i2iUsesKlein ? 'Optional: what goes around the picture · more of the street · a sunny beach · the rest of the room…' : 'What the result should look like…'"></textarea>
@@ -5326,7 +5357,7 @@
       </div>
 
       <div class="actions" :class="{busy}">
-        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
+        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'mockup' ? '🛹 Save the mockup' : form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
         <div v-if="busy" class="stop-group">
           <button v-if="runningJob || queue.length" class="ghost pause-btn" :class="{on: paused}" @click="togglePause"
                   :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
@@ -5375,6 +5406,17 @@
           : cnvEngine() === 'h3' ? 'MiniMax-H3-Image: the most careful, and minutes per fill on 8 GB Macs. Each fill is also kept in the Library.'
           : cnvEngine() === 'fast' ? 'The ⚡ model at the top draws the frame from your prompt (describe the whole scene). Each fill is also kept in the Library.'
           : 'FLUX.2 Klein with its outpaint LoRA continues any picture, on any Mac. Each fill is also kept in the Library.' }}</div>
+      </div>
+      <div v-if="form.i2i_mode === 'mockup' && i2iView !== 'canvas'" class="card mockup-card">
+        <h3>🛹 Mockup <span class="hint">· {{ !form.init_image ? 'add the blank product in 1 · Picture' : !mock.design ? 'add your design on the left' : mock.pins ? 'drag the pins onto the corners' : 'drag to move the design' }}</span></h3>
+        <div v-if="mock.prev" class="mock-stage" :class="{pins: mock.pins}" @pointerdown="mockDown" @pointermove="mockMove" @pointerup="mockUp" @pointercancel="mockUp">
+          <img :src="mock.prev.data" alt="" draggable="false">
+          <template v-if="mock.pins && mock.corners"><i v-for="(c, i) in mock.corners" :key="i" class="mock-pin" :style="mockPinStyle(c)"></i></template>
+        </div>
+        <div v-else class="hint mock-empty">The preview shows here once there's a product and a design.</div>
+        <div v-if="mock.err" class="warn-text">{{ mock.err }}</div>
+        <div class="row"><button class="primary" @click="mockSave" :disabled="!mock.prev || backendDead">🛹 Save the mockup</button>
+          <span class="hint">Full size, into the Library. Then ✨ Edit with words can put it in a scene (“on a skate park ramp at sunset”).</span></div>
       </div>
       <div v-if="h3LicenceShown()" class="card cn-guide model-guide h3-licence">
         <div class="cn-guide-head"><h3>📜 MiniMax-H3-Image · licence</h3></div>
@@ -7074,6 +7116,7 @@
 <script src="flow.js"></script>
 <script src="video.js"></script>
 <script src="i2i_canvas.js"></script>
+<script src="mockup.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

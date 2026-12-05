@@ -3160,3 +3160,21 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* 📦 Models → 📥 Add a model: where from */
 .add-from { margin-bottom: 8px; }
 .add-from-hint { margin: -2px 0 8px; }
+/* 🛹 Mockup */
+.mock-design { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px; border: 1px dashed rgba(255,255,255,.25); border-radius: 8px; min-height: 64px; }
+.mock-design.over { border-color: rgba(var(--accent-rgb, 232,184,74), .9); }
+.mock-design img { max-width: 90px; max-height: 90px; object-fit: contain; border-radius: 4px; background: repeating-conic-gradient(#3a3c42 0 25%, #2e3035 0 50%) 0 0 / 12px 12px; }
+.mock-design .hint { flex: 1; }
+.mock-design-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mock-row { gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.mock-slider { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.mock-slider input { flex: 1; }
+.mockup-card { display: flex; flex-direction: column; gap: 8px; }
+.mock-stage { position: relative; align-self: center; max-width: 100%; cursor: grab; touch-action: none; user-select: none;
+  background: repeating-conic-gradient(#2a2c31 0 25%, #24262a 0 50%) 0 0 / 24px 24px; border-radius: 6px; line-height: 0; }
+.mock-stage:active { cursor: grabbing; }
+.mock-stage img { max-width: 100%; max-height: 560px; display: block; pointer-events: none; }
+.mock-pin { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #f0961e; border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+.mock-empty { padding: 40px 0; text-align: center; }
+.mock-head { font-weight: 600; margin: 10px 0 4px; }

@@ -1,0 +1,101 @@
+"""🛹 Mockup: the product's outline, the design's placement and the printed look (backend/mockup.py)."""
+import numpy as np
+from PIL import Image, ImageDraw
+
+import mockup
+
+
+def _deck(w=400, h=120, bg=(255, 255, 255), wood=(220, 190, 140)):
+    """A rounded deck on a plain background with two dark bolt holes and a darker band (its shade)."""
+    im = Image.new("RGBA", (w, h), bg + (255,))
+    g = ImageDraw.Draw(im)
+    g.rounded_rectangle([20, 15, w - 20, h - 15], radius=40, fill=wood + (255,))
+    g.rectangle([20, 90, w - 20, 100], fill=tuple(int(c * 0.6) for c in wood) + (255,))
+    for x in (80, 320):
+        g.ellipse([x - 3, 55, x + 3, 61], fill=(40, 40, 40, 255))
+    return np.asarray(im)
+
+
+def _design(w=60, h=160, colour=(200, 30, 30)):
+    return np.asarray(Image.new("RGBA", (w, h), colour + (255,)))
+
+
+def test_outline_found_on_a_plain_background_with_its_holes():
+    m, found = mockup.product_mask(_deck())
+    assert found
+    assert m[58, 80] > 0.5  # a bolt hole is inside the product (it prints dark, it isn't cut out)
+    assert m[5, 5] < 0.5 and m[60, 200] > 0.5
+    assert mockup.area_box(m) == (20, 15, 381, 106)
+
+
+def test_cut_out_picture_gives_its_own_outline_and_busy_backgrounds_say_so():
+    d = _deck().copy()
+    d[..., 3] = 0
+    d[30:90, 50:350, 3] = 255
+    m, found = mockup.product_mask(d)
+    assert found and m[60, 200] == 1 and m[10, 10] == 0
+    noise = (np.random.default_rng(1).random((120, 400, 4)) * 255).astype(np.uint8)
+    noise[..., 3] = 255
+    m, found = mockup.product_mask(noise)
+    assert not found and m.min() == 1  # (the whole picture: the page suggests Cut out or corner pins)
+
+
+def test_design_turns_to_run_along_the_product():
+    assert mockup.auto_turn((160, 60), (0, 0, 400, 120)) == 1  # a tall graphic on a deck lying flat
+    assert mockup.auto_turn((60, 160), (0, 0, 400, 120)) == 0  # already wide
+    assert mockup.auto_turn((100, 100), (0, 0, 400, 120)) == 0  # square: left as it is
+
+
+def test_printed_with_the_products_light_and_shade():
+    out, info = mockup.compose(_deck(), _design(), {"fit": "fill", "print": 1.0})
+    assert info["found"] and info["turn"] == 1
+    assert tuple(out[5, 5, :3]) == (255, 255, 255)  # outside: untouched
+    lit, band, hole = out[40, 200, :3].astype(int), out[95, 200, :3].astype(int), out[58, 80, :3].astype(int)
+    assert lit[0] > 150 and lit[1] < 60  # the design's red
+    assert band[0] < lit[0] * 0.8  # darker where the product is darker
+    assert hole.max() < 70  # a bolt hole shows through
+    flat, _ = mockup.compose(_deck(), _design(), {"fit": "fill", "print": 0.0})
+    assert tuple(flat[95, 200, :3]) == (200, 30, 30)  # Print 0: the design as it is
+
+
+def test_fit_keeps_all_of_the_design_and_fill_covers():
+    fit, _ = mockup.compose(_deck(), _design(), {"fit": "fit", "turn": 0, "print": 0})
+    fill, _ = mockup.compose(_deck(), _design(), {"fit": "fill", "turn": 0, "print": 0})
+    red = lambda a: (np.abs(a[..., :3].astype(int) - (200, 30, 30)).max(axis=2) < 3)
+    assert red(fill)[40:80, 60:340].all()
+    assert not red(fit)[60, 60] and red(fit)[60, 200]  # a tall design fitted: only the middle
+
+
+def test_corner_pins_and_moving():
+    pins = [[100, 30], [300, 30], [300, 90], [100, 90]]
+    out, info = mockup.compose(_deck(), _design(), {"corners": pins, "print": 0})
+    assert info["corners"] == pins
+    assert tuple(out[60, 200, :3]) == (200, 30, 30) and tuple(out[60, 60, :3]) != (200, 30, 30)
+    moved, _ = mockup.compose(_deck(), _design(w=40, h=40), {"fit": "fit", "turn": 0, "dx": 0.3, "print": 0})
+    red = np.abs(moved[..., :3].astype(int) - (200, 30, 30)).max(axis=2) < 3
+    xs = np.nonzero(red[60])[0]
+    assert xs.mean() > 250  # moved right by 30% of the product's width
+
+
+def test_preview_reports_full_size_coordinates(tmp_path):
+    Image.fromarray(_deck(1800, 540)).save(tmp_path / "deck.png")
+    Image.fromarray(_design()).save(tmp_path / "art.png")
+    small, info = mockup.preview(str(tmp_path / "deck.png"), str(tmp_path / "art.png"), {"fit": "fill"}, side=900)
+    assert small.shape[1] == 900 and info["scale"] == 0.5
+    assert abs(info["box"][2] - 1781) <= 3  # in the full picture's pixels
+    full, finfo = mockup.full(str(tmp_path / "deck.png"), str(tmp_path / "art.png"), {"fit": "fill"})
+    assert full.shape[:2] == (540, 1800)
+
+
+def test_preview_command(tmp_path):
+    import bee_backend
+    Image.fromarray(_deck()).save(tmp_path / "deck.png")
+    Image.fromarray(_design()).save(tmp_path / "art.png")
+    r = bee_backend.handle_quick("mockup_preview", {"product": str(tmp_path / "deck.png"), "design": str(tmp_path / "art.png"),
+                                                    "place": {"fit": "fill"}})
+    assert r["data"].startswith("data:image/png;base64,") and r["found"] and r["width"] == 400
+    try:
+        bee_backend.handle_quick("mockup_preview", {"product": str(tmp_path / "deck.png"), "design": ""})
+        assert False
+    except ValueError as e:
+        assert "design" in str(e)
