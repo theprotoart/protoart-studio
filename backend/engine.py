@@ -7599,7 +7599,9 @@ class Engine:
                 if ztile:  # (strength: how closely the new tile follows the old one; more change = freer)
                     self.mlx.request({"cmd": "control_generate", "kind": "zimage_tile", "cn_file": tile_file,
                                       "cn_config": self.ZTILE_CONFIG, "quantize": 4, "image": str(tin), "prompt": prompt,
-                                      "width": tile, "height": tile, "steps": 8, "scale": round(1.0 - change * 0.5, 3),
+                                      "width": tile, "height": tile, "steps": 8, "scale": 0.85,
+                                      # from the picture itself (not noise): Light keeps 65% of it, Medium 55%, Strong 40%
+                                      "image_strength": round(max(0.35, min(0.7, 0.95 - change * 1.25)), 3),
                                       "seed": seed + i, "out": str(tout), "low_ram": 0 < ram < 16}, on_event=on_event)
                 elif fluxup:
                     self.mlx.request({"cmd": "control_generate", "kind": "flux_upscale", "quantize": spec.get("mlx_quantize"),

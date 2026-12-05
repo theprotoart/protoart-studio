@@ -227,6 +227,7 @@ def test_add_detail_with_zimage_tile(tmp_path):
         r = sent[0]
         assert r["cn_file"] == "/hf/tile.safetensors" and r["cn_config"]["control_layers_places"] == [0, 10, 20]
         assert r["steps"] == 8 and r["quantize"] == 4 and abs(r["scale"] - 0.85) < 1e-9 and r["low_ram"] is True
+        assert abs(r["image_strength"] - 0.575) < 1e-9  # from the picture itself (Medium keeps ~57%), not from noise
         sent.clear()
         try:
             e.detail_upscale({"path": "x", "scale": 2, "engine": "fluxup"})

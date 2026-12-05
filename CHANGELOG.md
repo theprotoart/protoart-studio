@@ -2,6 +2,7 @@
 
 ## 1.6.39 (not released yet)
 
+- 🧱 Z-Image Tile starts from the picture (`Worker._ztile_from_picture`: mflux's img2img latents + the Tile ControlNet each step; `image_strength` 0.95 − 1.25 × change, 0.35–0.7) instead of noise, which redrew the subject (a fox became a cat).
 - 👥 Image to image → Face swap: 🙂 One face · 👥 A face for each person as two big choices (`swapMode`): faces found at once and all given a row, each row with a crop of its face (`swapCropStyle`). Restyle's card says "or swap faces".
 - 🖱 Chain right-click menus (`flowUi.ctx`, `flowCtx`, `flowCtxDo`, `flowDuplicate`): steps, cables (take out), canvas (the add-step menu). Face swap's 🔍 Which face is which? (`flowFindFaces` → `faceswap_faces` on the picture coming in, boxes sorted left to right; click sets `which: left:N`). Template `faceeach` (Group photo: the right face on each person).
 - 🔗 Library → Chain: `sendToChain(r)` (Library tile 🔗 Chain, right-click menu, details), Library tiles draggable onto the Chain tab or canvas (`text/x-protoart-image`), 📚 From the Library… on Picture steps (`flowLibPick`).

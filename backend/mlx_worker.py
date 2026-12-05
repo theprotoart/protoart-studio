@@ -717,8 +717,12 @@ class Worker:
             from mflux.models.z_image.variants.controlnet.control_types import ControlSpec, ControlType
             from mflux.models.z_image.variants.controlnet.controlnet_util import ZImageControlnetUtil
             ZImageControlnetUtil._preprocess = staticmethod(lambda img, control_type: img)  # Tile: the picture as it is
-            img = m.generate_image(seed=int(a.get("seed") or 0), prompt=a["prompt"],
-                                   controls=[ControlSpec(type=ControlType.canny, image_path=a["image"], strength=1.0)],
+            controls = [ControlSpec(type=ControlType.canny, image_path=a["image"], strength=1.0)]
+            if a.get("image_strength") is not None:  # starts from the picture itself: it stays the same subject
+                out = self._ztile_from_picture(m, a, controls)
+                out.save(a["out"])
+                return a["out"]
+            img = m.generate_image(seed=int(a.get("seed") or 0), prompt=a["prompt"], controls=controls,
                                    num_inference_steps=int(a.get("steps") or 8), height=int(a["height"]),
                                    width=int(a["width"]), controlnet_strength=float(a.get("scale") or 0.85))
         else:
@@ -728,6 +732,52 @@ class Worker:
                                    controlnet_strength=float(a.get("scale") or 0.6))
         img.image.save(a["out"])
         return a["out"]
+
+    @staticmethod
+    def _ztile_from_picture(m, a, controls):
+        """Z-Image Tile from the picture itself, not from noise (mflux's ZImageTurboControlnet.generate_image starts from
+        noise only: the tile then followed the picture's shapes but not always what it shows, a fox drawn as a cat).
+        The same steps, the picture's own latents noised to `image_strength` (how much of it is kept) as Z-Image's
+        image to image does, and only the remaining steps run. -> a PIL picture."""
+        import mlx.core as mx
+        from mflux.models.common.config.config import Config
+        from mflux.models.common.latent_creator.latent_creator import Img2Img, LatentCreator
+        from mflux.models.common.vae.vae_util import VAEUtil
+        from mflux.models.z_image.latent_creator import ZImageLatentCreator
+        import mflux.models.z_image.variants.controlnet.z_image_turbo_controlnet as zc
+        from mflux.models.z_image.variants.controlnet.controlnet_util import ZImageControlnetUtil
+        from mflux.utils.image_util import ImageUtil
+        W, H, seed = int(a["width"]), int(a["height"]), int(a.get("seed") or 0)
+        config = Config(width=W, height=H, guidance=0.0, scheduler="linear", image_path=a["image"],
+                        image_strength=float(a["image_strength"]), model_config=m.model_config,
+                        num_inference_steps=int(a.get("steps") or 8),
+                        controlnet_strength=float(a.get("scale") or 0.85))
+        latents = LatentCreator.create_for_txt2img_or_img2img(
+            seed=seed, width=config.width, height=config.height,
+            img2img=Img2Img(vae=m.vae, latent_creator=ZImageLatentCreator, image_path=config.image_path,
+                            sigmas=config.scheduler.sigmas, init_time_step=config.init_time_step,
+                            tiling_config=getattr(m, "tiling_config", None)))
+        text = zc.PromptEncoder.encode_prompt(prompt=a["prompt"], tokenizer=m.tokenizers["z_image"], text_encoder=m.text_encoder)
+        enc = ZImageControlnetUtil.encode_controls(vae=m.vae, width=config.width, height=config.height, controls=controls,
+                                                   control_in_dim=m.controlnet.config.control_in_dim)
+        ctx = m.callbacks.start(seed=seed, prompt=a["prompt"], config=config)
+        ctx.before_loop(latents, control_images=enc.images)
+        for t in config.time_steps:
+            merged = {}
+            for lat, sc in zip(enc.control_latents, enc.strengths):
+                for k, v in m.controlnet(x=latents, t=t, sigmas=config.scheduler.sigmas, cap_feats=text, control_context=lat,
+                                         conditioning_scale=float(config.controlnet_strength) * float(sc)).items():
+                    merged[k] = merged[k] + v if k in merged else v
+            noise = m.transformer(timestep=t, x=latents, cap_feats=text, sigmas=config.scheduler.sigmas,
+                                  controlnet_block_samples=merged)
+            latents = config.scheduler.step(noise=noise, timestep=t, latents=latents)
+            ctx.in_loop(t, latents)
+            mx.eval(latents)
+        ctx.after_loop(latents)
+        latents = ZImageLatentCreator.unpack_latents(latents, config.height, config.width)
+        decoded = VAEUtil.decode(vae=m.vae, latent=latents, tiling_config=getattr(m, "tiling_config", None))
+        return ImageUtil.to_image(decoded_latents=decoded, config=config, seed=seed, prompt=a["prompt"], quantization=None,
+                                  lora_paths=None, lora_scales=None, generation_time=0).image
 
     def _cache_zimage_tile_prompts(self):
         """The Tile model encodes the prompt inside generate_image: the same prompt for every tile is encoded once and
