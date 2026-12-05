@@ -7675,8 +7675,12 @@ class Engine:
         if self.interrogator is None:
             from postprocess.interrogate import Interrogator
             self.interrogator = Interrogator(self.device(), emit=self.emit)
-        _polys, boxes = self.interrogator.find_words(image, "hands")
-        boxes = [tuple(float(v) for v in b) for b in (boxes or []) if (b[2] - b[0]) >= 12 and (b[3] - b[1]) >= 12]
+        # (phrase grounding, a box per hand: the outline search found "hands" as one region and gave no boxes, so
+        # 🔍 Find hands found none)
+        _polys, boxes = self.interrogator.find_words(image, "hand", boxes_only=True)
+        area = image.width * image.height
+        boxes = [tuple(float(v) for v in b) for b in (boxes or []) if (b[2] - b[0]) >= 12 and (b[3] - b[1]) >= 12
+                 and (b[2] - b[0]) * (b[3] - b[1]) < area * 0.25]  # (not a whole person or the whole picture)
         boxes.sort(key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True)
         return boxes
 

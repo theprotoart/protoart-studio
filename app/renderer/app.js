@@ -2031,6 +2031,7 @@ const protoartApp = createApp({
               "<b>🔁 Face swap → Face from</b> (Chain): pick which 🖼 Picture step's face goes in, without a cable. The template <b>A character in a new pose, with their own face</b> takes the face from the character picture by itself (no third picture needed).",
               "<b>🏠 Home</b>: the Chain card shows a real chain (a character put into a new pose).",
               "<b>🔗 Chain keeps going</b>: if a step has a ⚠ (say, an Edit with words with no words yet), <b>▶ Run without that step</b> runs the chain and passes over it, like ⏸ Bypass. If a step stops or fails, <b>▶ Continue the run</b> carries on from there, re-using the steps that already finished.",
+              "<b>🖐 Find hands finds them</b>: it found none in most pictures (it asked for one outline of all the hands, which has no boxes); it now boxes each hand.",
               "<b>🖐 Fix hands: no more ghost fingers</b>: the hand and a margin round it are now fully replaced (before, the soft edge ran over the hand, so the old and new fingers showed through each other), and Z-Image, ERNIE and FLUX.1 redraw a hand a bit more strongly. FLUX.2 Klein is still the best for hands: it's told to fix the hand rather than redrawing over it.",
               "<b>🔤 Change its text</b> (Chain): under a step's picture, or on right-click, opens it in Image to image → 🔤 Text &amp; balloons with the writing already found: 🧽 Clear it, then ✏️ Type the new words in a real font (picture models can't spell, so titles and signs come out right this way).",
             ] },

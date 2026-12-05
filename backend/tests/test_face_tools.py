@@ -147,3 +147,21 @@ def test_hands_with_klein_are_fixed_by_an_edit(tmp_path):
     assert loaded.get("variant") == "edit"
     assert sent[0]["image_paths"] and "init_image" not in sent[0] and sent[0]["prompt"].startswith("Fix the hand")
     assert rec["s"]["hand_fix"]["hands"] == 1 and rec["path"].endswith("o_hands.png")
+
+
+def test_find_hands_asks_for_a_box_per_hand():
+    """🔍 Find hands: one box per hand (phrase grounding); the outline search gave one region for all and no boxes,
+    so no hands were found. A box covering most of the picture (a whole person) is left out."""
+    e = _eng([])
+    asked = []
+
+    class _Fl:
+        def find_words(self, image, words, boxes_only=False):
+            asked.append((words, boxes_only))
+            return [], [[10, 10, 60, 70], [100, 100, 130, 140], [0, 0, 600, 450]]
+    e.interrogator = _Fl()
+    e._florence_ready = lambda: None
+    e.unload = lambda: None
+    boxes = e.hand_boxes(Image.new("RGB", (640, 480)))
+    assert asked == [("hand", True)]
+    assert boxes == [(10.0, 10.0, 60.0, 70.0), (100.0, 100.0, 130.0, 140.0)]

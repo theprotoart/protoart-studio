@@ -81,7 +81,7 @@ class Interrogator:
         got = parsed.get(task, {}) if isinstance(parsed, dict) else {}
         return [list(map(float, q)) for q in (got.get("quad_boxes") or []) if len(q) == 8]
 
-    def find_words(self, image, words):
+    def find_words(self, image, words, boxes_only=False):
         """🔍 Select by words: what `words` names in the picture ("the red shirt", "the dog"), by Florence-2 (the model
         Quick describe and 🔤 Text already use: no new download). -> (polygons [[x1, y1, x2, y2, …], …], boxes
         [[x0, y0, x1, y1], …]) in the picture's pixels: its outline (referring segmentation) and, as a fallback, the box
@@ -109,6 +109,8 @@ class Interrogator:
             return parsed.get(task, {}) if isinstance(parsed, dict) else {}
 
         polys = []
+        if boxes_only:  # 🖐 one box per thing (each hand): the outline would be one region for all of them
+            return [], [list(map(float, b)) for b in (run("<CAPTION_TO_PHRASE_GROUNDING>").get("bboxes") or []) if len(b) == 4]
         for obj in run("<REFERRING_EXPRESSION_SEGMENTATION>").get("polygons") or []:
             for poly in obj if obj and isinstance(obj[0], (list, tuple)) else [obj]:
                 if len(poly) >= 6:
