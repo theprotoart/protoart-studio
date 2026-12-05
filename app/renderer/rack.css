@@ -3201,3 +3201,10 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-opts input[type=range] { width: 100%; }
 .fn-opts label { font-size: 11px; }
 .swap-person .swap-more-add { width: auto; min-width: 56px; padding: 0 8px; white-space: nowrap; font-size: 14px; }
+.flow-ctx { min-width: 230px; }
+.flow-ctx .flow-ctx-title { display: block; padding: 4px 8px 6px; font-size: 12px; opacity: .8; border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 4px; }
+.flow-ctx .flow-menu-item.fn-del b { color: #ff8a7a; }
+.fn-faces { position: relative; margin: 4px 0; }
+.fn-faces img { width: 100%; display: block; border-radius: 4px; }
+.fn-face { position: absolute; border: 2px solid rgba(255,255,255,.8); background: rgba(0,0,0,.15); color: #fff; font: 700 11px/1 sans-serif; padding: 0; border-radius: 3px; cursor: pointer; display: flex; align-items: flex-start; justify-content: flex-start; }
+.fn-face.on { border-color: #e8b84a; background: rgba(232,184,74,.25); color: #e8b84a; }

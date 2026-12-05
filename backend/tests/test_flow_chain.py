@@ -553,3 +553,31 @@ def test_library_picture_goes_into_chain():
     got = json.loads(p.stdout)
     assert got["tab"] == "flow" and got["first"] == ["/a.png", "/b.png"]
     assert got["all"] == [["pic", "/a.png"], ["pic", "/b.png"], ["pic", "/c.png"], ["pic", "/d.png"]]
+
+
+def test_group_photo_template_and_duplicate():
+    """👥 Group photo template: two Face swap steps, the 1st and the 2nd face from the left, each with its own face
+    picture; ⧉ Duplicate copies a step's settings without its picture or cables."""
+    if not shutil.which("node"):
+        return
+    expr = """(() => {
+      const L = globalThis.FlowLogic, t = L.TEMPLATES.find((x) => x.id === "faceeach");
+      const swaps = t.steps.map((s, i) => [i, s]).filter(([i, s]) => s.type === "faceswap");
+      const M = globalThis.FlowMixin.methods;
+      const me = { flow: { nodes: [{ id: 1, type: "faceswap", x: 10, y: 20, which: "left:1", facePics: 2, result: "/r.png", rec: { id: 4 } }], links: [{ from: 1, to: 2 }], next: 2, sel: null },
+                   flowSave() {} };
+      me.flowAdd = (type, at) => { const n = { id: me.flow.next++, type, ...at }; me.flow.nodes.push(n); return n; };
+      M.flowDuplicate.call(me, me.flow.nodes[0]);
+      return { cat: t.cat, which: swaps.map(([i, s]) => s.which),
+               faces: t.links.filter((l) => l[2] === "face").map((l) => [t.steps[l[0]].type, t.steps[l[1]].which]),
+               copy: me.flow.nodes[1], links: me.flow.links.length };
+    })()"""
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
+    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["cat"] == "faces" and got["which"] == ["left:0", "left:1"]
+    assert got["faces"] == [["pic", "left:0"], ["pic", "left:1"]]
+    c = got["copy"]
+    assert c["type"] == "faceswap" and c["which"] == "left:1" and c["facePics"] == 2 and c["x"] == 40 and c["y"] == 60
+    assert "result" not in c and "rec" not in c and got["links"] == 1

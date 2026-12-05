@@ -1426,12 +1426,12 @@
     </div>
     <p v-if="flow.msg" class="flow-msg">{{ flow.msg }}</p>
     <p v-if="flow.run" class="flow-msg">📋 Prompt {{ flow.run }}</p>
-    <div class="flow-canvas" ref="flowCanvas" tabindex="0" @wheel.prevent="flowWheel" @pointerdown="flowPanStart" @dblclick="flowDbl"
+    <div class="flow-canvas" ref="flowCanvas" tabindex="0" @wheel.prevent="flowWheel" @pointerdown="flowUi.ctx = null; flowPanStart($event)" @dblclick="flowDbl" @contextmenu.prevent="flowCtxCanvas($event)"
          @keydown="flowKey" @dragover.prevent @drop.prevent="flowDrop">
       <div class="flow-sizer" :style="{width: flowSize.w * flow.zoom + 'px', height: flowSize.h * flow.zoom + 'px'}">
       <div class="flow-area" :style="{width: flowSize.w + 'px', height: flowSize.h + 'px', transform: 'scale(' + flow.zoom + ')'}">
         <svg class="flow-wires" :width="flowSize.w" :height="flowSize.h">
-          <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="['k-' + l.kind, {live: l.live}]" @click="flowUnlink(l)"><title>Click to take this cable out</title></path>
+          <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="['k-' + l.kind, {live: l.live}]" @click="flowUnlink(l)" @contextmenu.prevent.stop="flowUnlink(l)"><title>Click to take this cable out</title></path>
           <path v-if="flow.wire" :d="flow.wire.d" class="flow-wire drawing"></path>
         </svg>
         <div v-if="!flow.nodes.length" class="flow-empty">
@@ -1447,8 +1447,25 @@
           <button v-for="it in flowMenuItems()" :key="it.key" class="flow-menu-item" @click="flowMenuPick(it)"><b>{{ it.label }}</b><small>{{ it.sub }}</small></button>
           <p v-if="!flowMenuItems().length" class="hint">Nothing matches</p>
         </div>
+        <div v-if="flowUi.ctx && flowCtxNode()" class="flow-menu flow-ctx" :style="{left: flowUi.ctx.x + 'px', top: flowUi.ctx.y + 'px'}" @pointerdown.stop @dblclick.stop @contextmenu.prevent.stop>
+          <b class="flow-ctx-title">{{ flowTitle(flowCtxNode()) }}</b>
+          <template v-if="flowCtxNode().type === 'pic'">
+            <button class="flow-menu-item" @click="flowCtxDo('pick')"><b>🖼 Choose a picture…</b></button>
+            <button class="flow-menu-item" @click="flowCtxDo('library')"><b>📚 From the Library…</b></button>
+          </template>
+          <button v-if="flowCtxNode().type === 'faceswap'" class="flow-menu-item" @click="flowCtxDo('faces')"><b>🔍 Which face is which?</b><small>number the faces in the picture coming in</small></button>
+          <button v-if="flowType(flowCtxNode().type).in === true" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('bypass')"><b>⏸ {{ flowCtxNode().bypass ? 'Turn back on' : 'Bypass' }}</b><small>{{ flowCtxNode().bypass ? 'this step works again' : 'the picture goes straight through' }}</small></button>
+          <button v-if="flowCtxNode().result && flowCtxNode().type !== 'pic'" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('redo')"><b>↻ Make again</b><small>on the next run (and the steps after it)</small></button>
+          <template v-if="flowCtxNode().rec">
+            <button class="flow-menu-item" @click="flowCtxDo('open')"><b>🔎 Open its picture</b></button>
+            <button class="flow-menu-item" @click="flowCtxDo('i2i')"><b>🖼 Send its picture to Image to image</b></button>
+          </template>
+          <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('duplicate')"><b>⧉ Duplicate</b><small>same settings, no cables</small></button>
+          <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('unlink')"><b>✂ Take its cables out</b></button>
+          <button class="flow-menu-item fn-del" :disabled="flow.running" @click="flowCtxDo('remove')"><b>🗑 Remove this step</b><small>or press Delete</small></button>
+        </div>
         <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), bypass: n.bypass, done: !!n.result && !n.status}]"
-             :style="{left: n.x + 'px', top: n.y + 'px'}" @pointerdown="flowSelect(n.id)">
+             :style="{left: n.x + 'px', top: n.y + 'px'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
             <span>{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template></span>
             <span class="fn-tools">
@@ -1495,6 +1512,13 @@
                 <select v-model="n.which" @change="flowSave">
                   <option value="all">Every face</option><option value="biggest">The biggest face</option>
                   <option v-for="k in 6" :key="k" :value="'left:' + (k - 1)">{{ ['1st', '2nd', '3rd', '4th', '5th', '6th'][k - 1] }} from the left</option></select></label>
+              <button class="link small" @click="flowFindFaces(n)" title="Finds the faces in the picture coming in and numbers them from the left, as Which face counts them: click one to pick it">🔍 Which face is which?</button>
+              <div v-if="flowFaces[n.id] && flowFaces[n.id].path === flowInPicture(n)" class="fn-faces">
+                <img :src="fileUrl(flowFaces[n.id].path)" alt="">
+                <button v-for="(b, i) in flowFaces[n.id].boxes" :key="'ff' + i" class="fn-face" :class="{on: n.which === 'left:' + i}"
+                        :style="{left: b[0] * 100 + '%', top: b[1] * 100 + '%', width: (b[2] - b[0]) * 100 + '%', height: (b[3] - b[1]) * 100 + '%'}"
+                        @pointerdown.stop @click.stop="flowPickFace(n, i)" :title="'Swap only this face (' + ['1st', '2nd', '3rd', '4th', '5th', '6th'][i] + ' from the left)'">{{ i + 1 }}</button>
+              </div>
               <div class="fn-extras">
                 <button class="link small" :disabled="(n.facePics || 0) >= 4" @click="flowFacePics(n, 1)" title="Another photo of the same person (another angle, other light), cabled in like the Face: their likeness is averaged for a closer match">＋ photo of this face</button>
                 <button v-if="n.facePics" class="link small" @click="flowFacePics(n, -1)" title="Take the last one off (its cable goes too)">－</button>

@@ -2026,7 +2026,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.39: Library to Chain, Z-Image Tile fixes", items: [
+            { h: "1.6.39: Library to Chain, right-click in Chain, a face per person, Z-Image Tile fixes", items: [
+              "<b>🖱 Right-click in Chain</b>: on a step for Bypass, Make again, Open its picture, Send it to Image to image, ⧉ Duplicate, ✂ Take its cables out and 🗑 Remove (Picture steps: Choose a picture… and 📚 From the Library…; Face swap: 🔍 Which face is which?); on a cable to take it out; on the canvas to add a step there.",
+              "<b>👥 The right face on each person in a group photo</b> (Chain → 📚 Templates → 👤 Faces & people → <b>Group photo: the right face on each person</b>): one 🔁 Face swap step per person, each with its own face picture cabled into Face. <b>🔍 Which face is which?</b> on a Face swap step finds the faces in the picture coming in and numbers them from the left: click the one that step should change.",
               "<b>🔗 Send a Library picture to Chain</b>: 🔗 Chain on each Library picture (and in its right-click menu and its details), or drag a picture from the Library onto the Chain tab or onto Chain's canvas. It goes into the first empty 🖼 Picture step, or a new Picture step. Picture steps also have <b>📚 From the Library…</b>.",
               "<b>🧱 Z-Image Tile runs for real now</b>: its one-time download (1.9 GB) was blocked because the app stays offline, so it quietly used the older Z-Image redraw (the soft, smeared look). On 8 GB Macs it also stopped with a GPU timeout when an SD 1.5 model was still loaded: Add detail now frees that model first and reads the Tile model in before drawing. The same download fix covers 🌾 Steppe and the 🔷 FLUX.1 upscaler.",
             ] },

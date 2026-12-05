@@ -70,6 +70,13 @@
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
+    { id: "faceeach", cat: "faces", icon: "👥", label: "Group photo: the right face on each person", tip: "Picture 1 is the group photo, Picture 2 the real face of the 1st person from the left, Picture 3 the real face of the 2nd: each Face swap step changes only its own person (🔍 Which face is which? on the step shows the numbers), then the faces get detail and it's enlarged. Add a Face swap step (and a Picture) for each more person. Only faces you have permission to use",
+      steps: [{ type: "pic", at: [0, 0], name: "the group photo" }, { type: "pic", at: [0, 1], name: "face of the 1st person from the left" },
+              { type: "pic", at: [1, 1], name: "face of the 2nd person from the left" },
+              { type: "faceswap", which: "left:0", at: [1, 0] }, { type: "faceswap", which: "left:1", at: [2, 0] },
+              { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [3, 0] },
+              { type: "tool", tool: "enhance", at: [4, 0] }],
+      links: [[0, 3], [1, 3, "face"], [3, 4], [2, 4, "face"], [4, 5], [5, 6]] },
     { id: "faceposed", cat: "faces", icon: "🕴", label: "A character in a new pose, with a new face", tip: "Picture 1 is the pose, Picture 2 is the character (body, clothes, look), Picture 3 is the face: FLUX.2 Klein puts the character in the pose, the face is swapped in, the faces get detail and it's enlarged. Only faces you have permission to use",
       steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "the character" }, { type: "pic", at: [0, 2], name: "the face" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "into_pose", faceRefs: true, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
@@ -312,7 +319,8 @@
     data() {
       const saved = load();
       return {
-        flowUi: { add: false, more: false },  // (the toolbar's ＋ Add a step and ⋯ menus)
+        flowUi: { add: false, more: false, ctx: null },
+        flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
@@ -728,6 +736,68 @@
           const n = this.flow.nodes.find((x) => x.id === this.flow.sel);
           if (n) { e.preventDefault(); this.flowRemove(n); }
         } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.flowRun(); }
+      },
+      // 🖱 right-click: a step's menu (bypass, make again, duplicate, take its cables out, remove…), a cable's (take it
+      // out), the canvas's (add a step there)
+      flowCtx(e, n) {
+        if (this.flow.running && !n) return;
+        const p = this.flowPoint(e);
+        this.flow.menu = null;
+        this.flowUi.ctx = { x: p.x, y: p.y, node: n ? n.id : null };
+      },
+      flowCtxCanvas(e) {
+        if (e.target.closest(".flow-node, .flow-menu, .flow-ctx")) return;
+        this.flowUi.ctx = null;
+        this.flowMenu(this.flowPoint(e), null);
+      },
+      flowCtxNode() { const c = this.flowUi.ctx; return c && this.flow.nodes.find((x) => x.id === c.node); },
+      flowCtxDo(what) {
+        const n = this.flowCtxNode();
+        this.flowUi.ctx = null;
+        if (!n) return;
+        if (what === "bypass") this.flowBypass(n);
+        else if (what === "redo") this.flowRedo(n);
+        else if (what === "remove") this.flowRemove(n);
+        else if (what === "unlink") { this.flow.links = this.flow.links.filter((l) => l.from !== n.id && l.to !== n.id); this.flowSave(); }
+        else if (what === "duplicate") this.flowDuplicate(n);
+        else if (what === "pick") this.flowPickPicture(n);
+        else if (what === "library") this.flowLibPick(n);
+        else if (what === "faces") this.flowFindFaces(n);
+        else if (what === "open" && n.rec) this.detail = n.rec;
+        else if (what === "i2i" && n.rec) this.useAsStart(n.rec);
+      },
+      flowDuplicate(n) {  // ⧉ a copy of the step (its settings, not its picture or cables) just below it
+        const { id, x, y, result, rec, status, lastSig, ...rest } = n;
+        const copy = this.flowAdd(n.type, { x: x + 30, y: y + 40 }, false);
+        Object.assign(copy, JSON.parse(JSON.stringify(rest)));
+        this.flow.sel = copy.id;
+        this.flowSave();
+      },
+      // 🔍 Face swap → Which face is which?: the faces in the picture coming in, numbered from the left (as Which face
+      // counts them); click one to pick it
+      flowInPicture(n) {
+        const l = this.flow.links.find((x) => x.to === n.id && (x.port || "in") === "in");
+        const a = l && this.flow.nodes.find((x) => x.id === l.from);
+        if (!a) return "";
+        return a.type === "pic" ? a.path || "" : (a.rec && a.rec.path) || (typeof a.result === "string" ? a.result : "") || "";
+      },
+      async flowFindFaces(n) {
+        const path = this.flowInPicture(n);
+        if (!path) {
+          n.status = "Cable a 🖼 Picture into its In first (or run the chain once), then 🔍 Which face is which?";
+          return;
+        }
+        n.status = "🔍 Finding the faces…";
+        try {
+          const r = await this.runJob("faceswap_faces", { path });
+          const faces = ((r && r.faces) || []).map((f) => f.box).sort((p, q) => (p[0] + p[2]) - (q[0] + q[2]));
+          this.flowFaces = { ...this.flowFaces, [n.id]: { path, boxes: faces } };
+          n.status = faces.length ? "" : "No faces found in the picture coming in.";
+        } catch (e) { n.status = "Couldn't find the faces: " + (e.message || e); }
+      },
+      flowPickFace(n, i) {
+        n.which = "left:" + i;
+        this.flowSave();
       },
       flowBypass(n) {  // ⏸ bypass: the picture goes straight through this step (ComfyUI's bypass)
         n.bypass = !n.bypass;
