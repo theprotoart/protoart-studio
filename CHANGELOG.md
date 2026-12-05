@@ -2,6 +2,8 @@
 
 ## 1.6.38
 
+- 🔗 Chain: step types `faceswap` (ports in + `face`; runs `faceswap` with Image to image's swap settings, asks the one-time consent) and `style` (ports in + `style`; an edit with the style as Picture 2, `FlowLogic.stylePrompt` with `styleAmount` subtle / balanced / strong from the Style transfer recipe; edit models only). Templates after common ComfyUI practice (swap → FaceDetailer at low denoise → upscale; SDXL then FLUX img2img at 0.3–0.5 (civitai "SDXL with Flux"); two-pass pose (ComfyUI docs, 0.4–0.6); Klein head swap wording (RunComfy); restore → faces → upscale → colourise last (Comfy's restore guide)): `faceswap`, `headswap`, `styletransfer`, `oldnew`, `posenew`, `restorefull`. Tests: test_flow_chain.py.
+
 - 🛹 Mockup: Blend Multiply (Texture = `print`) · Soft light (Pegtop) · Overlay · Normal (`mockup.blend`), and Opacity (`opacity` 0–1) for all of them.
 - 🧱 Canvas: its own wide big choice in Image to image (`I2I_GROUPS` id `canvas`, no modes; `pickI2iGroup` opens it), a link from ↔ Expand, and on the Home card; no longer a small chip under Fix and extend (a user couldn't find it).
 - ✂ Cut out on Macs under 12 GB: `_room_for_tool` puts the picture models away first (SD 1.5 in PyTorch + SDXL on the fast engine + BiRefNet ran an 8 GB Mac out of memory; macOS closed the engine). Test: test_room_for_tools.py.

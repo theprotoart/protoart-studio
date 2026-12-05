@@ -434,3 +434,27 @@ def test_a_job_the_engine_never_answers_says_so():
     body = re.search(r"engineQuiet\(started, args\) \{(.*?)\n    \},", src, re.S).group(1)
     assert "_heardAt || 0) >= started" in body and "from_chain" in body and "this.flow.msg" in body
     assert "Restart engine" in re.search(r"const ENGINE_QUIET_MSG = (.*?);\n", src, re.S).group(1)
+
+
+def test_face_swap_and_style_transfer_steps():
+    """🔁 Face swap takes the face on its own cable; 🎨 Style transfer takes the style on one and runs on the edit models."""
+    if not shutil.which("node"):
+        return
+    k, sdxl = json.dumps(MODELS["klein"]), json.dumps(MODELS["sdxl"])
+    got = _js(f"""({{
+      fs: L.ports({{ type: "faceswap" }}).map((p) => p.key),
+      st: L.ports({{ type: "style" }}).map((p) => p.key),
+      klein: L.cantWhy({k}, "style"), sdxl: L.cantWhy({sdxl}, "style"),
+      need: L.need({{ id: "b", type: "faceswap" }}, [{{ from: "a", to: "b", port: "in" }}], null),
+      prompt: L.stylePrompt("strong", "keep the red scarf"), plain: L.stylePrompt("nope", ""),
+      groups: L.TYPES.filter((t) => ["faceswap", "style"].includes(t.id)).map((t) => t.group),
+      tpl: L.TEMPLATES.filter((t) => ["faceswap", "styletransfer"].includes(t.id)).map((t) => t.steps.map((s) => s.type).join(">")),
+    }})""")
+    assert got["fs"] == ["in", "face"] and got["st"] == ["in", "style"]
+    assert got["klein"] is None and "Redraw" in got["sdxl"]  # an SDXL model can't follow an edit: it says where it fits
+    assert "face" in got["need"]  # the Face cable is needed
+    assert got["prompt"].startswith("Picture 1 is the content, Picture 2 is the style") and "from scratch" in got["prompt"] \
+        and got["prompt"].endswith("keep the red scarf")
+    assert "exactly the same" in got["plain"]  # an unknown amount: balanced
+    assert got["groups"] == ["change", "change"]
+    assert got["tpl"] == ["pic>pic>faceswap>facedetail>tool", "pic>pic>style>hires>tool"]

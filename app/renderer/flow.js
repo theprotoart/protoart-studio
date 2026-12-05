@@ -15,6 +15,8 @@
     { id: "hires", icon: "🔍", label: "Hi-res fix", in: true, out: "picture", group: "change", tip: "Bigger with real new detail: the picture is enlarged (×1.5 or ×2) and a model redraws it lightly at the new size (the classic hires fix)" },
     { id: "edit", icon: "✏️", label: "Edit with words", in: true, out: "picture", group: "change", tip: "Change the picture coming in by telling a model what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3). After 🎯 Select, only the selected part changes" },
     { id: "select", icon: "🎯", label: "Select", in: true, out: "mask", group: "change", tip: "Selects what you name (“the shirt”, “the sky”); the next Edit with words or Redraw changes only that part (inpainting)" },
+    { id: "faceswap", icon: "🔁", label: "Face swap", in: true, out: "picture", group: "change", tip: "Puts the face from the picture cabled into Face onto the people in the picture coming in (Image to image → Face swap's settings). Only faces you have permission to use" },
+    { id: "style", icon: "🎨", label: "Style transfer", in: true, out: "picture", group: "change", tip: "Redraws the picture coming in in the style of the picture cabled into Style, keeping what's in it (FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3)" },
     { id: "expand", icon: "↔", label: "Expand", in: true, out: "picture", group: "change", tip: "Makes the picture bigger on the sides you pick and fills in the new part (outpainting, FLUX.2 Klein)" },
     { id: "facedetail", icon: "🎭", label: "Face detail", in: true, out: "picture", group: "finish", tip: "Finds each face, redraws it bigger with an SD 1.5 or SDXL model and puts it back (ComfyUI's FaceDetailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
@@ -55,6 +57,32 @@
       steps: [{ type: "pic", at: [0, 0], name: "the pose" }, { type: "pic", at: [0, 1], name: "who" },
               { type: "edit", pics: 1, at: [1, 0], prompt: "The cat from Picture 2 in exactly the pose, framing and position of Picture 1, as a colourful Victorian oil painting: rich warm colours, visible brush strokes, an ornate gold frame. Keep the cat's markings and face from Picture 2.", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "flux2_klein9b_mlx_q4", "h3_image"] },
               { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
+    { id: "faceswap", icon: "🔁", label: "Face swap + detail + upscale", tip: "Picture 1 is the picture to change, Picture 2 is whose face goes in: the face is swapped, the faces are redrawn lightly for detail (SD 1.5 / SDXL), then it's sharpened and enlarged. Only faces you have permission to use",
+      steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
+              { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["sdxl", "sd15"], at: [2, 0] },
+              { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
+    { id: "headswap", icon: "🧑", label: "Head swap with an edit model + upscale", tip: "Picture 1 is the scene, Picture 2 is who: FLUX.2 Klein (or H3) puts the whole head in, hair and all, matching the light and skin tone (better than a face swap when the angle or hair differs), then faces are cleaned up and it's enlarged",
+      steps: [{ type: "pic", at: [0, 0], name: "the scene" }, { type: "pic", at: [0, 1], name: "who" },
+              { type: "edit", pics: 1, at: [1, 0], prompt: "Replace the head of the person in Picture 1 with the head of the person in Picture 2: their face, hair and features. Keep the clothing, body, pose, background and framing of Picture 1 exactly. Match the skin tone, lighting, colour and grain of Picture 1 so it looks like one photo.", prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
+              { type: "tool", tool: "faces", at: [2, 0] }, { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3], [3, 4]] },
+    { id: "oldnew", icon: "⏩", label: "Your SDXL / SD 1.5 look, finished by a newer model", tip: "Make it with an SD model (your LoRAs and styles), then a newer model (FLUX, Z-Image or ERNIE) redraws it at 40%: fixes hands, faces, text and adds detail while keeping the look, then it's enlarged",
+      steps: [{ type: "make", prefer: ["sdxl", "sd15"] }, { type: "redraw", strength: 0.4, prefer: ["flux", "zimage", "ernie", "qwen21"] },
+              { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
+    { id: "posenew", icon: "🕺", label: "A pose with SDXL, finished by a newer model", tip: "A photo of a pose guides SDXL / SD 1.5 (ControlNet), then a newer model (FLUX, Z-Image or ERNIE) redraws it at 45% for realism and detail, faces are redrawn bigger and it's enlarged",
+      steps: [{ type: "pic", name: "the pose" }, { type: "make", guideOn: true, guideType: "openpose", prefer: ["sdxl", "sd15"], at: [1, 0] },
+              { type: "redraw", strength: 0.45, prefer: ["flux", "zimage", "ernie", "qwen21"], at: [2, 0] },
+              { type: "facedetail", strength: 0.35, prefer: ["sdxl", "sd15"], at: [3, 0] }, { type: "tool", tool: "enhance", at: [4, 0] }],
+      links: [[0, 1, "guide"], [1, 2], [2, 3], [3, 4]] },
+    { id: "restorefull", icon: "🧓", label: "Old photo: repair, faces, upscale, colour", tip: "In the order restorers use: an edit model repairs scratches, creases and fading first, faces are restored, it's enlarged, and colour is added last (take the colour step out to keep it black and white)",
+      steps: [{ type: "pic" }, { type: "edit", prompt: "Restore this old photo: remove the scratches, dust, creases, stains and tears, and repair the faded and damaged areas. Keep every face, expression, detail and the composition exactly as they are. Don't add colour.", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "flux2_klein9b_mlx_q4", "h3_image"] },
+              { type: "tool", tool: "faces" }, { type: "tool", tool: "enhance" },
+              { type: "edit", prompt: "Colourise this photo with natural, realistic colours for its era: true skin tones, believable clothing and background colours. Keep every detail, face and the composition exactly.", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "flux2_klein9b_mlx_q4", "h3_image"] }],
+      links: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+    { id: "styletransfer", icon: "🎨", label: "Style transfer + detail + upscale", tip: "Picture 1 is what's in it, Picture 2 is the style: an edit model redraws Picture 1 in that style, a Hi-res fix adds detail at 1.5× the size, then it's sharpened and enlarged. On 8 GB Macs too (FLUX.2 Klein)",
+      steps: [{ type: "pic", at: [0, 0], name: "the content" }, { type: "pic", at: [0, 1], name: "the style" },
+              { type: "style", styleAmount: "balanced", at: [1, 0], prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "flux2_klein9b_mlx_q4", "h3_image"] },
+              { type: "hires", strength: 0.3, scale: 1.5, at: [2, 0], prefer: ["zimage", "sdxl", "flux", "sd15"] },
+              { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "style"], [2, 3], [3, 4]] },
     { id: "pose", icon: "🦴", label: "Follow a pose (ControlNet)", tip: "A photo of a pose guides a new picture: same pose, your words",
       steps: [{ type: "pic" }, { type: "make", guideOn: true, guideType: "openpose", prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
     { id: "style", icon: "🖌", label: "Copy a style (IP-Adapter)", tip: "A picture's style guides a new picture from your words",
@@ -75,11 +103,23 @@
               { type: "edit", prompt: "Keep everything as it is; make the lighting cinematic and the textures crisp.", prefer: ["h3_image", "flux3_klein_mlx_q4", "flux2_klein_mlx_q4"] },
               { type: "tool", tool: "faces" }], links: [[0, 1], [1, 2], [2, 3]] },
   ];
+  // 🎨 Style transfer: how much of the style (the words the edit model is given; Image to image's Style transfer recipe)
+  const STYLE_AMOUNTS = {
+    subtle: "Keep the photo's realism and detail; take on mostly the colour palette, the light and the surface texture of the style.",
+    balanced: "Redraw it fully in the style: its medium, brushwork or line, shapes, colour palette, light and finish, while the content stays exactly the same.",
+    strong: "Transform it completely into the style, as if the style's artist had made this picture from scratch: their medium, exaggeration, simplification, palette and finish everywhere, while the subject, the pose and the layout stay recognizable.",
+  };
   const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"];
   const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
-    TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, EDIT_IDS, PORT_GAP,
+    TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, EDIT_IDS, PORT_GAP, STYLE_AMOUNTS,
+    stylePrompt(amount, extra) {  // 🎨 what a Style transfer step asks the edit model
+      return "Picture 1 is the content, Picture 2 is the style: redraw Picture 1 in the style of Picture 2. " +
+        (STYLE_AMOUNTS[amount] || STYLE_AMOUNTS.balanced) +
+        " Keep everything that is in Picture 1: the same subject, faces, pose, layout and framing; take nothing that is in Picture 2 except its style." +
+        (String(extra || "").trim() ? " " + String(extra).trim() : "");
+    },
     isSD(m) { return !!m && ["sd15", "sdxl", "anima"].includes(m.family) && m.engine !== "mlx" && !m.inpaint; },
     // a step's inputs, top to bottom: its main In, then a 🦴 guide (ControlNet) and a 🖼 reference (IP-Adapter) when on
     ports(n) {
@@ -92,6 +132,8 @@
       }
       // ✏️ Edit with words reads more pictures: the one coming into In is <Picture 1>, these are Picture 2, 3, 4
       // (a character to put in, an outfit, a style), as in Image to image's extra pictures
+      if (n.type === "faceswap") out.push({ key: "face", kind: "picture", label: "face" });  // 🔁 whose face goes in
+      if (n.type === "style") out.push({ key: "style", kind: "picture", label: "style" });  // 🎨 the look to take
       if (n.type === "edit")
         for (let i = 2; i < 2 + Math.min(3, Number(n.pics) || 0); i++) out.push({ key: "p" + i, kind: "picture", label: "picture " + i });
       return out;
@@ -129,6 +171,7 @@
       if (!m) return "Pick a model";
       if (type === "facedetail") return Logic.isSD(m) ? null : `${m.label} can't redraw faces here: Face detail uses an SD 1.5 or SDXL model.`;
       if (type === "hires") type = "redraw";  // a hires fix is a light redraw at a bigger size
+      if (type === "style") type = "edit";  // 🎨 a style transfer is an edit with a second picture
       const c = Logic.caps(m);
       if (type === "make" && !c.make) return `${m.label} only fills in painted areas: use it in Image to image → Inpaint.`;
       if (type === "redraw" && !c.redraw) {
@@ -222,7 +265,7 @@
     data() {
       const saved = load();
       return {
-        FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_PORT_GAP: PORT_GAP,
+        FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
                 zoom: (saved && saved.zoom) || 1, menu: null, reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, run: "" },
@@ -252,7 +295,7 @@
     methods: {
       flowType(id) { return Logic.type(id); },
       flowModels(type) {  // only the models that can do this kind of step
-        const ok = (m) => this.isInstalled(m) && !Logic.cantWhy(m, type) && !(type === "edit" && m.id === "flux2_klein9b_mlx_q4" && this.ramBlocked(m));
+        const ok = (m) => this.isInstalled(m) && !Logic.cantWhy(m, type) && !(["edit", "style"].includes(type) && m.id === "flux2_klein9b_mlx_q4" && this.ramBlocked(m));
         return this.sortModels(this.models.filter(ok));
       },
       flowToolHint(id) { return (TOOLS.find((t) => t.id === id) || {}).hint || ""; },
@@ -278,7 +321,7 @@
         if (pos.x > 1500) { pos.x = 30; pos.y += 320; }
         const n = { id, type, x: pos.x, y: pos.y, ...Mixin.nodeDefaults() };
         if (type === "facedetail") n.strength = 0.4;
-        if (["make", "redraw", "edit", "hires", "facedetail"].includes(type)) n.model = (this.flowModels(type)[0] || {}).id || "";
+        if (["make", "redraw", "edit", "style", "hires", "facedetail"].includes(type)) n.model = (this.flowModels(type)[0] || {}).id || "";
         this.flow.nodes.push(n);
         if (autoLink && last && Logic.type(type).in === true && !Logic.canLink(this.flow.nodes, this.flow.links, last.id, id))
           this.flow.links.push({ from: last.id, to: id });  // a new step is cabled after the last one
@@ -307,7 +350,7 @@
           const n = this.flowAdd(st.type, { x: 30 + col * (NODE_W + 70), y: 40 + row * 330 }, false);
           const { prefer, at, ...set } = st;
           Object.assign(n, set);
-          if (prefer && ["make", "redraw", "edit", "hires", "facedetail"].includes(st.type)) {
+          if (prefer && ["make", "redraw", "edit", "style", "hires", "facedetail"].includes(st.type)) {
             const list = this.flowModels(st.type);
             const m = prefer.map((f) => list.find((x) => x.family === f || x.id === f)).find(Boolean) || list[0];
             n.model = m ? m.id : "";
@@ -338,8 +381,8 @@
       flowProblem(n) {
         const m = this.models.find((x) => x.id === n.model);
         const early = Logic.need(n, this.flow.links, m, { relightPrompt: (this.post?.relight?.prompt || "").trim() });
-        if (early || n.bypass || !["make", "redraw", "edit", "hires", "facedetail"].includes(n.type)) return early;
-        if (!n.model) return this.flowModels(n.type).length ? "Pick a model" : (n.type === "edit"
+        if (early || n.bypass || !["make", "redraw", "edit", "style", "hires", "facedetail"].includes(n.type)) return early;
+        if (!n.model) return this.flowModels(n.type).length ? "Pick a model" : (["edit", "style"].includes(n.type)
           ? "No Edit with words model yet: download FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3 (Models tab)"
           : n.type === "facedetail" ? "Face detail needs an SD 1.5 or SDXL model (Models tab)" : "No model for this step yet (Models tab)");
         if (!m || !this.isInstalled(m)) return "That model isn't on this Mac any more: pick another";
@@ -633,7 +676,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
-          ["edit", "expand"].includes(n.type) ? f.seed : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "faceswap" ? f.swap : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : ""]);
       },
@@ -688,7 +731,7 @@
               this.status = `🔗 Chain${this.flow.run ? " " + this.flow.run : ""} · step ${k} of ${steps.length}: ${this.flowTitle(n)}`;
               const into = this.flow.links.filter((l) => l.to === n.id);
               const from = (key) => { const l = into.find((x) => (x.port || "in") === key); return l ? results.get(l.from) : null; };
-              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4") };
+              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4"), face: from("face"), style: from("style") };
               const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
               const sig = this.flowSig(n, inSig, lines[li]);
               sigs.set(n.id, sig);
@@ -778,6 +821,22 @@
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
                                      prompt: words, seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: ["p2", "p3", "p4"].map((k) => ins[k] && ins[k].path).filter(Boolean) });
+        if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)
+          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
+                                     prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
+                                     refs: [ins.style && ins.style.path].filter(Boolean) });
+        if (n.type === "faceswap") {  // 🔁 Image to image → Face swap's settings (no model, no prompt)
+          const sw = this.form.swap || {};
+          if (!loadJSON("protoart.swapConsent", false)) {
+            const yes = await this.confirmAsk("Face swap: before you start",
+              "The first swap downloads the face-swap model (about 0.5 GB). Only swap faces of people who have given you permission, never public figures, and never to deceive or harm anyone. Every result is checked: explicit results aren't saved.\n\nBy pressing I agree, you confirm you'll use it this way. You won't be asked again.", "I agree");
+            if (!yes) throw new Error("🔁 Face swap not started");
+            saveJSON("protoart.swapConsent", true);
+          }
+          return run("faceswap", { init_image: path, face: ins.face && ins.face.path, which: "all", boost: sw.boost || 1, swapper: sw.model || "hyperswap",
+                                   restore: sw.restore !== false, consent: true, occlusion: sw.occlusion !== false, region: !!sw.region,
+                                   strength: sw.strength ?? 0.5, expression: sw.expression || 0 });
+        }
         if (n.type === "expand") {  // ↔ outpainting with FLUX.2 Klein's outpaint LoRA (Image to image → Expand)
           const a = Number(n.amount) || 256;
           const pads = n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a };

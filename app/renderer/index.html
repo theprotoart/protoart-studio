@@ -1445,7 +1445,7 @@
               <button class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRemove(n)" title="Remove this step (or press Delete)">✕</button></span></div>
           <span v-for="(p, pi) in flowPorts(n)" :key="p.key" class="fn-port in" :class="['k-' + p.kind, {extra: pi > 0}]" :style="{top: (15 + pi * FLOW_PORT_GAP) + 'px'}"
                 :data-flow-in="n.id" :data-flow-port="p.key"
-                :title="p.key === 'guide' ? 'Guide: the picture whose pose, depth or edges the new picture follows (ControlNet)' : p.key === 'ref' ? 'Reference: the picture whose style the new picture takes (IP-Adapter)' : p.kind === 'text' ? 'In (optional): words from a 📋 Prompt list or 📝 Describe, used as the prompt' : 'In: the picture this step starts from'"><i>{{ p.label }}</i></span>
+                :title="p.key === 'face' ? 'Face: the picture with the face to put in' : p.key === 'style' ? 'Style: the picture whose look to take (a painting, an illustration, a film still)' : p.key === 'guide' ? 'Guide: the picture whose pose, depth or edges the new picture follows (ControlNet)' : p.key === 'ref' ? 'Reference: the picture whose style the new picture takes (IP-Adapter)' : p.kind === 'text' ? 'In (optional): words from a 📋 Prompt list or 📝 Describe, used as the prompt' : 'In: the picture this step starts from'"><i>{{ p.label }}</i></span>
           <span class="fn-port out" :class="'k-' + flowType(n.type).out" @pointerdown.stop.prevent="flowWireStart($event, n)" title="Out: drag a cable to another step's In, or onto the canvas to add the next step"><i>{{ flowType(n.type).out === 'text' ? 'words' : flowType(n.type).out === 'mask' ? 'selection' : 'picture' }}</i></span>
           <div class="fn-body">
             <template v-if="n.type === 'pic'">
@@ -1477,6 +1477,9 @@
               <textarea v-model="n.prompt" rows="2" @change="flowSave" :placeholder="'The light, e.g. sunset from the left' + (post.relight.prompt ? ' (empty: ' + post.relight.prompt + ')' : '')"></textarea>
               <div class="hint">Tools → Relight's other settings.</div>
             </template>
+            <template v-else-if="n.type === 'faceswap'">
+              <div class="hint">The face from the picture cabled into <b>Face</b> goes onto everyone in the picture coming in. Image to image → 🔁 Face swap's settings (swapper, strength). Only faces you have permission to use.</div>
+            </template>
             <template v-else-if="n.type === 'tool'">
               <select v-model="n.tool" @change="flowSave">
                 <option v-for="t in FLOW_TOOLS" :key="t.id" :value="t.id">{{ t.icon }} {{ t.label }}</option>
@@ -1489,7 +1492,7 @@
                 <option v-for="m in flowModels(n.type)" :key="m.id" :value="m.id">{{ m.label }}</option>
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
-                        :placeholder="n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
+                        :placeholder="n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
               <div v-if="['make', 'redraw', 'hires', 'facedetail'].includes(n.type)" class="fn-loras">
                 <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
                   <input type="number" min="-2" max="2" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength">
@@ -1499,6 +1502,9 @@
                   <option v-for="l in flowLoraOptions(n)" :key="l.name" :value="l.name">{{ l.name }}</option>
                 </select>
               </div>
+              <div v-if="n.type === 'style'" class="fn-scale"><span>Style</span>
+                <div class="seg mod-seg"><button v-for="o in [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['strong', 'Strong']]" :key="o[0]" :class="{on: (n.styleAmount || 'balanced') === o[0]}" @click="n.styleAmount = o[0]; flowSave()"
+                  :title="FLOW_STYLE_AMOUNTS[o[0]]">{{ o[1] }}</button></div></div>
               <div v-if="n.type === 'edit'" class="fn-extras">
                 <button class="link small" :disabled="(n.pics || 0) >= 3" @click="flowPics(n, 1)" title="Another picture for this edit: a character to put in, an outfit, a style. In your words the picture coming into In is Picture 1, these are Picture 2, 3, 4">＋ picture {{ (n.pics || 0) + 2 }}</button>
                 <button v-if="n.pics" class="link small" @click="flowPics(n, -1)" title="Take the last extra picture off (its cable goes too)">－ picture {{ (n.pics || 0) + 1 }}</button>
