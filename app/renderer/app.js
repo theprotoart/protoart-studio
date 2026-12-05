@@ -1594,7 +1594,7 @@ const HOME_CARDS = [
   { tab: "i2i", icon: "🖼", title: "Image to image", pic: "home/i2i_after.jpg", before: "home/i2i_before.jpg", pos: "50% 30%", text: "Start from a picture: edit it with words, change its style, grow it on a 🧱 Canvas, or print your design on a product (🛹 Mockup)." },
   { tab: "video", icon: "🎬", title: "Video", pic: "home/video_bear.jpg", video: "home/video_bear.mp4", pos: "50% 40%", text: "Make your photo move, with sound: start or end on your pictures, or a new clip of your character." },
   { tab: "tools", icon: "🧰", title: "Tools", pic: "presets/tf_fx_glass.jpg", text: "Enhance and upscale, restore faces, cut out, relight, film looks, vectorize." },
-  { tab: "flow", icon: "🔗", title: "Chain", pic: "presets/tf_comic_cover.jpg", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
+  { tab: "flow", icon: "🔗", title: "Chain", pic: "home/chain.jpg", pos: "50% 40%", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
   { tab: "train", icon: "🎓", title: "Train", pic: "presets/tf_figurine_desk.jpg", text: "Teach a model a face, a character or a style from your own pictures (a LoRA)." },
   { tab: "library", icon: "📚", title: "Library", pic: "presets/tf_90s_film.jpg", text: "Every picture you've made, with its prompt and settings, to search and reuse." },
 ];
@@ -2029,6 +2029,7 @@ const protoartApp = createApp({
             { h: "1.6.40: Fix hands picks hands, the character's own face", items: [
               "<b>🖐 Fix hands</b>: 🔍 Find hands boxes each hand (click a box to leave that hand, ✚ draw a box round one it missed), the hand prompt is already in, and the hand finder (Florence-2) downloads by itself the first time.",
               "<b>🔁 Face swap → Face from</b> (Chain): pick which 🖼 Picture step's face goes in, without a cable. The template <b>A character in a new pose, with their own face</b> takes the face from the character picture by itself (no third picture needed).",
+              "<b>🏠 Home</b>: the Chain card shows a real chain (a character put into a new pose).",
             ] },
             { h: "1.6.39: replace one or several people, Fix hands in Image to image, Library to Chain, Z-Image Tile fixes", items: [
               "<b>🙂 Replace one person · 👥 Replace several people</b>: the first choice in Face swap, in Image to image and on Chain's Face swap step. In a group photo the faces are <b>A, B, C…</b> from the left (🔍 Which face is which? shows the letters on the picture); Chain's Face swap takes <b>A1, A2</b> (photos of person A), <b>B1</b>… and each 🖼 Picture step says where it goes (→ A1). Drop several photos at once: on a person's row they become that person's photos; on the canvas each becomes a Picture step. Templates: <b>Replace one person's face</b> and <b>Replace several people's faces</b>.",

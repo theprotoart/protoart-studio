@@ -5,6 +5,7 @@
 - 🔁 Chain Face swap → Face from (`flowSetFaceFrom`: a Picture step cabled into Face); template `faceposed` takes the face from the character picture (two pictures instead of three).
 - 🖐 Fix hands, Find hands and Select by words download Florence-2 once if it isn't here (`_florence_ready`, online for that download only): Fix hands stopped at "Loading Florence-2".
 - 🖐 Fix hands (Image to image): 🔍 Find hands (`find_hands` job → boxes 0..1), pick or ✚ draw boxes; `face_redraw` takes `boxes` (no finding then). The hand prompt is pre-filled (`HAND_PROMPT`); the engine adds its own only when the words don't mention a hand.
+- 🏠 Home: the Chain card picture is `home/chain.jpg` (a character-into-pose chain on the canvas).
 
 ## 1.6.39
 
