@@ -57,6 +57,19 @@ def prep(rgba, overlap=OVERLAP, feather=12):
     return Image.fromarray(start), mask, paste, empty
 
 
+def inner(rgba):
+    """For the models that expand a picture outwards (↔ Expand: FLUX.2 Klein, the fast models, MiniMax-H3): the part
+    of the frame that has picture in it (its bounding box) and how far the frame reaches past it on each side.
+    -> ((x0, y0, x1, y1), {left, top, right, bottom}) or None when the frame is all empty or all picture."""
+    a = np.asarray(rgba.convert("RGBA").split()[-1]) >= 128
+    if a.all() or not a.any():
+        return None
+    ys, xs = np.nonzero(a)
+    x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+    w, h = rgba.size
+    return (x0, y0, x1, y1), {"left": x0, "top": y0, "right": w - x1, "bottom": h - y1}
+
+
 def grow(w, h, fx, fy, fw, fh):
     """The board (w x h) after a fill of the frame at (fx, fy) (it may stick out on any side).
     -> (new w, new h, dx, dy): the old board goes at (dx, dy) on the new one."""

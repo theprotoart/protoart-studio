@@ -5349,8 +5349,11 @@
           <button class="ghost small" @click="i2iView = 'i2i'" title="Back to the picture and its tools (the canvas stays as it is)">✕ Close</button></div>
         <textarea class="tape" v-model="form.prompt" rows="2" placeholder="What to draw in the frame… (the scene, kept the same each time: “a mountain lake at dawn, pine forest”)"></textarea>
         <div class="row canvas-controls">
+          Fill with <div class="seg cnv-engines"><button v-for="e in cnvEngines()" :key="e.id" :class="{on: cnvEngine() === e.id}" @click="cnvSetEngine(e.id)" :title="e.tip">{{ e.label }}</button></div>
+        </div>
+        <div class="row canvas-controls">
           Frame <div class="seg"><button v-for="s in cnvSides" :key="s" :class="{on: cnv.side === s}" @click="cnvSetSide(s)">{{ s }}</button></div>
-          <label v-if="cnvWhat === 'redraw'" class="cnv-strength" title="How much the part under the frame changes: low keeps it close, high redraws it">Change
+          <label v-if="cnvWhat === 'redraw' && cnvEngine() === 'sd'" class="cnv-strength" title="How much the part under the frame changes: low keeps it close, high redraws it">Change
             <input type="range" min="0.2" max="1" step="0.05" v-model.number="cnv.strength"> {{ Math.round(cnv.strength * 100) }}%</label>
           <span class="seg cnv-nudge" title="Move the frame a quarter of its size">
             <button @click="cnvNudge(-1, 0)">←</button><button @click="cnvNudge(0, -1)">↑</button><button @click="cnvNudge(0, 1)">↓</button><button @click="cnvNudge(1, 0)">→</button></span>
@@ -5358,7 +5361,7 @@
         <div class="canvas-wrap"><canvas ref="cnvView" class="canvas-view" :class="{busy: cnv.busy}" @pointerdown="cnvDown" @pointermove="cnvMove" @pointerup="cnvUp" @pointercancel="cnvUp"></canvas></div>
         <div class="hint">{{ cnvWhat === 'new' ? 'An empty canvas: ✨ Fill makes a new picture in the frame (or drop a picture in 1 · Picture and ↺ Start over from it).'
           : cnvWhat === 'extend' ? 'Fill draws the empty part of the frame to match the picture (and blends the seam).'
-          : cnvWhat === 'redraw' ? 'The frame is all over the picture: Fill redraws that part (Change sets how much).'
+          : cnvWhat === 'redraw' ? (cnvEngine() === 'sd' ? 'The frame is all over the picture: Fill redraws that part (Change sets how much).' : 'The frame is all over the picture: Fill changes that part as your prompt says (✨ Edit with words: “make the sky stormy”).')
           : 'The frame is away from the picture: move it so it touches it.' }}<template v-if="cnv.msg"> · {{ cnv.msg }}</template></div>
         <div class="canvas-actions">
           <button class="primary" @click="cnvFill" :disabled="backendDead || cnv.busy">{{ cnv.busy ? '✨ Filling…' : '✨ Fill the frame' }}</button>
@@ -5368,7 +5371,10 @@
           <button class="ghost" @click="cnvStartOver(false)" :disabled="cnv.busy" :title="form.init_image ? 'Start again from the picture in 1 · Picture' : 'Start again with an empty canvas'">↺ Start over</button>
           <button v-if="runningJob && cnv.busy" class="danger" @click="cancelJob(runningJob.id)">■ Stop</button>
         </div>
-        <div class="hint">Draws with SD 1.5 and SDXL models (an inpainting model when you have one for it); your LoRAs and settings from Create apply.</div>
+        <div class="hint">{{ cnvEngine() === 'sd' ? 'SD 1.5 / SDXL inpainting (an inpainting model when you have one for it); your LoRAs and settings from Create apply.'
+          : cnvEngine() === 'h3' ? 'MiniMax-H3-Image: the most careful, and minutes per fill on 8 GB Macs. Each fill is also kept in the Library.'
+          : cnvEngine() === 'fast' ? 'The ⚡ model at the top draws the frame from your prompt (describe the whole scene). Each fill is also kept in the Library.'
+          : 'FLUX.2 Klein with its outpaint LoRA continues any picture, on any Mac. Each fill is also kept in the Library.' }}</div>
       </div>
       <div v-if="h3LicenceShown()" class="card cn-guide model-guide h3-licence">
         <div class="cn-guide-head"><h3>📜 MiniMax-H3-Image · licence</h3></div>

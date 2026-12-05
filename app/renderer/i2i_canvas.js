@@ -31,6 +31,19 @@
       return { fx: CanvasLogic.snap(w - side / 2), fy: CanvasLogic.snap((h - side) / 2) };
     },
     snap(v) { return Math.round(v / 8) * 8; },
+    // what fills the frame: ✨ FLUX.2 Klein (+ its outpaint LoRA; any Mac), ⚡ the fast model picked at the top
+    // (Z-Image, ERNIE, FLUX.1, Qwen-Image, Krea 2), 🧠 MiniMax-H3-Image, or 🎨 SD 1.5 / SDXL (inpainting)
+    ENGINES: ["klein", "fast", "h3", "sd"],
+    loadEngine() {
+      try { const v = JSON.parse(localStorage.getItem("protoart.canvasEngine") || "null"); return CanvasLogic.ENGINES.includes(v) ? v : "klein"; }
+      catch (e) { return "klein"; }
+    },
+    // which job does the fill: an outward expand (the picture part + how far the frame goes past it), an edit of the
+    // whole frame, or a new picture (an empty board); SD always inpaints
+    route(engine, empty) {
+      if (engine === "sd") return "inpaint";
+      return empty >= 0.999 ? "new" : empty <= 0.001 ? "edit" : "expand";
+    },
     // the board after a fill (the frame may stick out on any side): the old board goes at (dx, dy) on the new one
     grow(w, h, fx, fy, fw, fh) {
       const dx = Math.max(0, -fx), dy = Math.max(0, -fy);
@@ -57,7 +70,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
-        cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "" },
+        cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine() },
       };
     },
     watch: {
@@ -98,6 +111,22 @@
       },
 
       // ------------------------------------------------------------------ 🧱 Canvas
+      cnvEngines() {  // the fill choices this Mac has (the fast one: the model picked at the top, when it starts from a picture)
+        const fast = this.expandFastModel();
+        return [
+          { id: "klein", label: "✨ FLUX.2 Klein", tip: "FLUX.2 Klein 4B with its outpaint LoRA: continues any picture, on any Mac (the quickest good choice)" },
+          fast && { id: "fast", label: "⚡ " + fast.label.split(" · ")[0], tip: fast.label + " (the model at the top) draws the frame from your prompt" },
+          this.editModelH3() && { id: "h3", label: "🧠 MiniMax-H3", tip: "MiniMax-H3-Image: the most careful, the slowest (minutes per fill on 8 GB Macs)" },
+          { id: "sd", label: "🎨 SD / SDXL", tip: "Inpainting with an SD 1.5 or SDXL model (your LoRAs, an inpainting model when you have one)" },
+        ].filter(Boolean);
+      },
+      cnvSetEngine(id) {
+        this.cnv.engine = id;
+        try { localStorage.setItem("protoart.canvasEngine", JSON.stringify(id)); } catch (e) { /* (only remembered) */ }
+      },
+      cnvEngine() {  // the chosen one, if this Mac still has it (else FLUX.2 Klein)
+        return this.cnvEngines().some((e) => e.id === this.cnv.engine) ? this.cnv.engine : "klein";
+      },
       async openCanvas() {
         this.i2iView = "canvas";
         if (!this._cvBoard) await this.cnvStart(this.form.init_image);
@@ -202,7 +231,8 @@
         if (c.busy) return;
         if (!(f.prompt || "").trim()) return (this.error = "Describe what to draw in the frame first (the prompt above ✨ Fill).");
         if (this.cnvWhat === "away") return (this.error = "Move the frame so it touches the picture (or ↺ Start over for a new one).");
-        if (!["sd15", "sdxl"].includes(this.family)) {  // the canvas fills with SD 1.5 / SDXL (and their inpainting models)
+        const engine = this.cnvEngine();
+        if (engine === "sd" && !["sd15", "sdxl"].includes(this.family)) {  // 🎨 fills with SD 1.5 / SDXL (and their inpainting models)
           const sd = this.models.find((m) => m.family === "sdxl" && m.cached !== false) || this.models.find((m) => m.family === "sd15");
           if (!sd) return (this.error = "The canvas draws with an SD 1.5 or SDXL model: download one in the Models tab.");
           this.selectModel(sd.id);
@@ -216,17 +246,33 @@
           crop.width = c.side; crop.height = c.side;
           if (this._cvBoard) crop.getContext("2d").drawImage(this._cvBoard, -c.fx, -c.fy);
           const prep = await call("canvas_prep", { data: crop.toDataURL("image/png") });
-          const args = JSON.parse(JSON.stringify(f));
-          delete args.cc;
-          this.cleanExtras(args);
-          for (const k of ["hires", "control", "control_image", "outpaint", "inpaint", "edit_refs"]) delete args[k];
-          Object.assign(args, { init_image: prep.path, mask: prep.mask, mask_blur: 4, only_masked: false,
-                                strength: prep.empty > 0 ? 1.0 : +c.strength, width: c.side, height: c.side,
-                                use_init_size: false, num_images: 1, fast: false, i2i_mode: "inpaint" });
-          const im = this.inpaintModel;
-          if (im && this.opts.use_inpaint_model !== false) args.model = im.id;
-          const res = await this.runJob("generate", args);
-          const rec = Array.isArray(res) ? res[res.length - 1] : null;
+          const route = CanvasLogic.route(engine, prep.empty);
+          if (route === "expand" && prep.ragged)  // (Expand continues a rectangle of picture: an empty corner inside the frame can't be)
+            return (this.error = "Part of the frame is an empty corner between two filled parts: move the frame so the picture under it is one rectangle (along one edge), or use 🎨 SD / SDXL, which can fill any shape.");
+          const editModel = engine === "h3" ? { edit_model: "h3_image", ...this.h3EditArgs() }
+            : engine === "fast" ? { edit_model: this.expandFastModel().id } : {};
+          let res;
+          if (route === "expand") {  // ↔ the same as Image to image → Expand, on the picture part of the frame
+            res = await this.runJob("edit_words", { init_image: prep.inner, prompt: f.prompt, seed: f.seed, ...editModel, outpaint: prep.pads });
+          } else if (route === "edit") {  // ✨ the whole frame changed as described (Edit with words: FLUX.2 Klein or H3)
+            res = await this.runJob("edit_words", { init_image: prep.path, prompt: f.prompt, seed: f.seed, ...(engine === "h3" ? editModel : {}) });
+          } else if (route === "new") {  // an empty canvas: a new picture the frame's size
+            const model = engine === "h3" ? "h3_image" : engine === "fast" ? this.expandFastModel().id : "flux2_klein_mlx_q4";
+            res = await this.runJob("generate", { model, prompt: f.prompt, negative_prompt: "", seed: f.seed, num_images: 1,
+                                                  width: c.side, height: c.side, enhance_prompt: false });
+          } else {
+            const args = JSON.parse(JSON.stringify(f));
+            delete args.cc;
+            this.cleanExtras(args);
+            for (const k of ["hires", "control", "control_image", "outpaint", "inpaint", "edit_refs"]) delete args[k];
+            Object.assign(args, { init_image: prep.path, mask: prep.mask, mask_blur: 4, only_masked: false,
+                                  strength: prep.empty > 0 ? 1.0 : +c.strength, width: c.side, height: c.side,
+                                  use_init_size: false, num_images: 1, fast: false, i2i_mode: "inpaint" });
+            const im = this.inpaintModel;
+            if (im && this.opts.use_inpaint_model !== false) args.model = im.id;
+            res = await this.runJob("generate", args);
+          }
+          const rec = Array.isArray(res) ? res[res.length - 1] : res && res.path ? res : null;
           if (!rec) return;
           const [pic, paste] = await Promise.all([this.cnvLoad(rec.path), this.cnvLoad(prep.paste)]);
           if (!pic || !paste) return (this.error = "Couldn't read the new part to put it on the canvas.");

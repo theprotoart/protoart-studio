@@ -108,3 +108,38 @@ def test_canvas_prep_command(tmp_path):
     for k in ("path", "mask", "paste"):
         assert Path(out[k]).is_file()
     assert Image.open(out["paste"]).mode == "RGBA"
+
+
+def test_expand_part_and_how_far_the_frame_reaches():
+    part = canvas_fill.inner(_half(256))
+    assert part == ((0, 0, 128, 256), {"left": 0, "top": 0, "right": 128, "bottom": 0})
+    assert canvas_fill.inner(Image.new("RGBA", (64, 64), (0, 0, 0, 0))) is None  # all empty: a new picture
+    assert canvas_fill.inner(Image.new("RGBA", (64, 64), (9, 9, 9, 255))) is None  # all picture: an edit
+
+
+def test_each_fill_choice_does_the_right_job():
+    assert _js("[C.route('klein', 0.5), C.route('h3', 0), C.route('fast', 1), C.route('sd', 0.5), C.route('sd', 1)]") == \
+        ["expand", "edit", "new", "inpaint", "inpaint"]
+    assert _js("C.ENGINES") == ["klein", "fast", "h3", "sd"]
+
+
+def test_canvas_prep_says_where_expand_would_work(tmp_path):
+    import bee_backend
+    import paths
+    old = paths.HOME
+    try:
+        paths.HOME = tmp_path
+        corner = Image.new("RGBA", (128, 128), (0, 0, 0, 0))  # two filled parts with an empty corner between them
+        corner.paste(Image.new("RGBA", (64, 64), (0, 90, 200, 255)), (0, 0))
+        corner.paste(Image.new("RGBA", (128, 32), (0, 90, 200, 255)), (0, 96))
+        outs = []
+        for im in (_half(128), corner):
+            buf = io.BytesIO()
+            im.save(buf, "PNG")
+            outs.append(bee_backend.handle_quick("canvas_prep", {"data": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()}))
+    finally:
+        paths.HOME = old
+    half, ragged = outs
+    assert half["pads"] == {"left": 0, "top": 0, "right": 64, "bottom": 0} and not half["ragged"]
+    assert Image.open(half["inner"]).size == (64, 128)
+    assert ragged["ragged"]

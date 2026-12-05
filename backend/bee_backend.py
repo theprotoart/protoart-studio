@@ -1430,11 +1430,15 @@ def handle_quick(cmd, a):
         import base64
         import io
         import canvas_fill
+        import numpy as np
         from PIL import Image
         raw = base64.b64decode(str(a.get("data") or "").split(",", 1)[-1])
         if len(raw) > 60_000_000:
             raise ValueError("That frame is too big.")
-        start, mask, paste, empty = canvas_fill.prep(Image.open(io.BytesIO(raw)))
+        frame = Image.open(io.BytesIO(raw))
+        frame.load()
+        start, mask, paste, empty = canvas_fill.prep(frame)
+        part = canvas_fill.inner(frame)  # (for the models that expand a picture outwards)
         tmp = Path(paths.HOME) / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
         stem = tmp / f"canvas_{os.getpid()}_{int(_t.time() * 1000)}"
@@ -1443,7 +1447,13 @@ def handle_quick(cmd, a):
         rgba = Image.new("RGBA", paste.size, (255, 255, 255, 0))
         rgba.putalpha(paste)
         rgba.save(f"{stem}_paste.png")
-        return {"path": f"{stem}.png", "mask": f"{stem}_mask.png", "paste": f"{stem}_paste.png", "empty": round(empty, 4)}
+        out = {"path": f"{stem}.png", "mask": f"{stem}_mask.png", "paste": f"{stem}_paste.png", "empty": round(empty, 4)}
+        if part:
+            start.crop(part[0]).save(f"{stem}_inner.png")
+            x0, y0, x1, y1 = part[0]
+            hole = 1.0 - float((np.asarray(frame.convert("RGBA").split()[-1])[y0:y1, x0:x1] >= 128).mean())
+            out.update(inner=f"{stem}_inner.png", pads=part[1], ragged=hole > 0.01)  # (an empty corner inside it)
+        return out
     if cmd == "sheet_crop":  # 🧩 one figure's part of a character sheet, to touch it up in ✂ Cut out
         from PIL import Image, ImageOps
         src = Path(str(a.get("path") or ""))
