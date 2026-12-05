@@ -21,9 +21,20 @@
     AMOUNTS: [{ id: "light", label: "Light", v: 0.2 }, { id: "medium", label: "Medium", v: 0.3 }, { id: "strong", label: "Strong", v: 0.45 }],
     amount(id) { return (DetailLogic.AMOUNTS.find((a) => a.id === id) || DetailLogic.AMOUNTS[1]).v; },
     // the job for ⚡ Fast (Z-Image Turbo, tile by tile on the fast engine: fits 8 GB, no ControlNet)
+    // the tile-by-tile jobs: ⚡ Z-Image redraw (fast), 🧱 Z-Image Tile ControlNet (ztile), 🔷 FLUX.1 upscaler (fluxup)
     fastJob(d, picture, seed) {
+      const engine = { ztile: "ztile", fluxup: "fluxup" }[d.how];
       return ["detail_upscale", { path: picture, prompt: String(d.prompt || "").trim(), scale: d.size === 2 ? 2 : 1,
-                                  strength: DetailLogic.amount(d.amount), flow_dpo: true, seed }];
+                                  strength: DetailLogic.amount(d.amount), flow_dpo: !engine, seed, ...(engine ? { engine } : {}) }];
+    },
+    FLUXUP_RAM: 32,
+    // 🧱 TTPlanet's SDXL Tile Realistic (openrail): an SDXL Tile ControlNet made for photos, one file into ControlNets
+    TTPLANET: { name: "TTPLANET_Controlnet_Tile_realistic_v2_fp16.safetensors", directory: "controlnet", gb: 2.5,
+                url: "https://huggingface.co/TTPlanet/TTPLanet_SDXL_Controlnet_Tile_Realistic/resolve/main/TTPLANET_Controlnet_Tile_realistic_v2_fp16.safetensors" },
+    // the Tile ControlNet for a model family: SDXL prefers TTPlanet's (when it's there), then Union ProMax's tile
+    tileFor(types, family) {
+      const fits = (types || []).filter((t) => /tile/i.test(t.id) && (t.family || "sd15") === family);
+      return fits.find((t) => /ttplanet/i.test(t.id)) || fits.find((t) => !String(t.id).startsWith("user:")) || fits[0] || null;
     },
     // 🧱 Tile ControlNet on your SD model: the settings DiffusionBee's Tile uses, at a size this Mac draws quickly
     tileSettings(d, ramGb) {
@@ -117,7 +128,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
-        det: { how: "tile", size: 1, amount: "medium", prompt: DETAIL_PROMPT },  // 🔍 Add detail
+        det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
     },
@@ -140,8 +151,20 @@
       },
     },
     methods: {
-      detTileType() {  // the Tile ControlNet for the model at the top (SD 1.5's own, or SDXL's Union)
-        return (this.controlTypes || []).find((t) => /tile/i.test(t.id) && (t.family || "sd15") === this.family);
+      detTileType() {  // the Tile ControlNet for the model at the top (SD 1.5's own; SDXL: TTPlanet's, or Union's)
+        return DetailLogic.tileFor(this.controlTypes, this.family);
+      },
+      detHasTTPlanet() { return (this.controlTypes || []).some((t) => /ttplanet/i.test(t.id)); },
+      async detGetTTPlanet() {
+        const f = DetailLogic.TTPLANET;
+        this.det.dl = true;
+        this.status = `⤓ Downloading TTPlanet's SDXL Tile Realistic (${f.gb} GB, once)…`;
+        try {
+          await call("link_install", { url: f.url, name: f.name, directory: f.directory });
+          this.controlTypes = await call("control_types").catch(() => this.controlTypes);
+          this.status = this.detHasTTPlanet() ? "🧱 TTPlanet's Tile is in: 🧱 Tile uses it with SDXL models." : "Downloaded, but it isn't in the ControlNet list yet: see Settings → ControlNets.";
+        } catch (e) { this.error = "TTPlanet's Tile: " + (e.message || e); }
+        this.det.dl = false;
       },
       detFastReady() {
         const m = (this.models || []).find((x) => x.id === "zimage_turbo_mlx_q4");
@@ -156,7 +179,9 @@
           d.how = "fast";
           this.status = "🔍 The model at the top isn't SD 1.5 / SDXL, so ⚡ Z-Image adds the detail (pick an SD model for 🧱 Tile).";
         }
-        if (d.how === "fast") {
+        if (d.how === "fluxup" && this.sys && this.sys.ram_gb && this.sys.ram_gb < DetailLogic.FLUXUP_RAM)
+          return (this.error = `🔷 The FLUX.1 upscaler needs FLUX.1 Dev, which needs a ${DetailLogic.FLUXUP_RAM} GB Mac: use 🧱 Tile or ⚡ Z-Image here.`);
+        if (d.how !== "tile") {
           const [cmd, args] = DetailLogic.fastJob(d, f.init_image, f.seed);
           return this.runJob(cmd, args);
         }

@@ -29,6 +29,14 @@ def test_add_detail_jobs():
     t = _js("i2i_canvas.js", "[DetailLogic.tileSettings({amount: 'light'}, 8), DetailLogic.tileSettings({amount: 'light'}, 32)]")
     assert t[0]["control"]["type"] == "tile" and abs(t[0]["strength"] - 0.3) < 1e-9 and t[0]["side"] == 640 and t[1]["side"] == 896
     assert "detail" in _js("i2i_canvas.js", "DetailLogic.PROMPT")
+    z = _js("i2i_canvas.js", "DetailLogic.fastJob({how: 'ztile', size: 1, amount: 'medium'}, '/p.png', 1)[1]")
+    assert z["engine"] == "ztile" and z["flow_dpo"] is False
+    assert _js("i2i_canvas.js", "DetailLogic.fastJob({how: 'fluxup', size: 2}, '/p.png', 1)[1].engine") == "fluxup"
+    assert "engine" not in _js("i2i_canvas.js", "DetailLogic.fastJob({how: 'fast'}, '/p.png', 1)[1]")
+    types = "[{id: 'tile', family: 'sd15'}, {id: 'union:tile', family: 'sdxl'}, {id: 'user:TTPLANET_Controlnet_Tile_realistic_v2_fp16', family: 'sdxl'}]"
+    assert _js("i2i_canvas.js", f"[DetailLogic.tileFor({types}, 'sdxl').id, DetailLogic.tileFor({types}, 'sd15').id, DetailLogic.tileFor({types}, 'flux')]") == \
+        ["user:TTPLANET_Controlnet_Tile_realistic_v2_fp16", "tile", None]
+    assert _js("i2i_canvas.js", "DetailLogic.tileFor([{id: 'union:tile', family: 'sdxl'}], 'sdxl').id") == "union:tile"
     groups = _js("i2i_canvas.js", "I2I_GROUPS")
     assert next(g for g in groups if g["id"] == "fix")["modes"][0] == "detail"
 
@@ -168,3 +176,108 @@ def _room(monkeypatch):
     monkeypatch.setattr(engine, "total_ram_gb", lambda: 32.0)
     e._warn_if_short_of_memory("sd15")
     assert stopped == []  # big Macs: nothing stopped
+
+
+def _detail_engine(tmp_path, ram=8.0):
+    e = engine.Engine.__new__(engine.Engine)
+    e.said = []
+    e.emit = e.said.append
+    src = tmp_path / "in.png"
+    stripes = Image.new("RGB", (512, 512), (90, 90, 90))
+    for x in range(0, 512, 16):
+        stripes.paste((240, 240, 240), (x, 0, x + 8, 512))
+    stripes.save(src)
+    e._source_picture = lambda a: ({"path": str(src), "id": 3}, Image.open(src))
+    e._mlx_load = lambda spec, loras, **k: e.said.append({"loaded": spec["family"]})
+    sent = []
+
+    class _Mlx:
+        def request(self, req, on_event=None):
+            sent.append(req)
+            Image.open(req.get("image") or req.get("init_image")).save(req["out"])
+
+    e.mlx = _Mlx()
+    e.wait_if_paused = lambda: None
+    e.cancel_event = threading.Event()
+    e._ztile_file = lambda: "/hf/tile.safetensors"
+    e._fluxup_files = lambda: "/hf/jasper"
+    e.spec_cached = lambda spec: True
+    saved = {}
+    e._save = lambda im, settings, suffix="": (saved.update(settings=settings), tmp_path / "o.png")[1]
+
+    class _Lib:
+        def add_image(self, path, settings, **k):
+            return {"id": 1, "settings": settings}
+
+    e.library = _Lib()
+    e._content_check = lambda rec, im: rec
+    return e, sent, saved
+
+
+def test_add_detail_with_zimage_tile(tmp_path):
+    e, sent, saved = _detail_engine(tmp_path)
+    import thumbs
+    old = thumbs.make, engine.total_ram_gb
+    thumbs.make, engine.total_ram_gb = (lambda *a, **k: None), (lambda: 8.0)
+    try:
+        e.detail_upscale({"path": "x", "scale": 1, "strength": 0.3, "engine": "ztile", "seed": 5})
+        rec = saved["settings"]
+        assert rec["width"] == 512 and rec["controlnet"].endswith("lite-2601-8steps.safetensors")
+        assert sent and all(r["cmd"] == "control_generate" and r["kind"] == "zimage_tile" for r in sent)
+        r = sent[0]
+        assert r["cn_file"] == "/hf/tile.safetensors" and r["cn_config"]["control_layers_places"] == [0, 10, 20]
+        assert r["steps"] == 8 and r["quantize"] == 4 and abs(r["scale"] - 0.85) < 1e-9 and r["low_ram"] is True
+        sent.clear()
+        try:
+            e.detail_upscale({"path": "x", "scale": 2, "engine": "fluxup"})
+            assert False
+        except engine.UserError as err:  # 8 GB: FLUX.1 Dev can't run here
+            assert "32 GB" in str(err)
+        engine.total_ram_gb = lambda: 64.0
+        e.detail_upscale({"path": "x", "scale": 1, "strength": 0.3, "engine": "fluxup", "seed": 1})
+        assert sent[0]["kind"] == "flux_upscale" and saved["settings"]["licence"].startswith("FLUX.1 [dev] Non-Commercial")
+    finally:
+        thumbs.make, engine.total_ram_gb = old
+
+
+def test_worker_tile_folder_links_the_model_and_the_tile(tmp_path):
+    import os
+    import mlx_worker
+    base = tmp_path / "zimage"
+    for d in ("transformer", "vae", "text_encoder", "tokenizer"):
+        (base / d).mkdir(parents=True)
+    tile = tmp_path / "tile.safetensors"
+    tile.write_bytes(b"x")
+    old = os.environ.get("PROTOART_HOME")
+    os.environ["PROTOART_HOME"] = str(tmp_path / "home")
+    try:
+        root = Path(mlx_worker.Worker._tile_root(str(base), str(tile), {"control_layers_places": [0, 10, 20]}))
+    finally:
+        if old is None:
+            os.environ.pop("PROTOART_HOME")
+        else:
+            os.environ["PROTOART_HOME"] = old
+    assert (root / "transformer").resolve() == (base / "transformer").resolve()
+    assert (root / "controlnet" / "tile.safetensors").resolve() == tile.resolve()
+    assert json.loads((root / "controlnet" / "config.json").read_text())["control_layers_places"] == [0, 10, 20]
+
+
+def test_zimage_tile_falls_back_to_the_redraw(tmp_path):
+    e, sent, saved = _detail_engine(tmp_path)
+    ok_request = e.mlx.request
+
+    def request(req, on_event=None):
+        if req["cmd"] == "control_generate":
+            raise RuntimeError("an older fast engine")
+        return ok_request(req, on_event)
+
+    e.mlx.request = request
+    import thumbs
+    old = thumbs.make, engine.total_ram_gb
+    thumbs.make, engine.total_ram_gb = (lambda *a, **k: None), (lambda: 8.0)
+    try:
+        e.detail_upscale({"path": "x", "scale": 1, "strength": 0.3, "engine": "ztile", "seed": 5})
+    finally:
+        thumbs.make, engine.total_ram_gb = old
+    assert sent and all(r["cmd"] == "generate" for r in sent)  # the Z-Image redraw did it
+    assert saved["settings"]["fell_back_from"] == "Z-Image Tile" and "controlnet" not in saved["settings"]

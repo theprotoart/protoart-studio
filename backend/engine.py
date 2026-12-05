@@ -7486,7 +7486,32 @@ class Engine:
         from PIL import Image
         src, image = self._source_picture(args)
         image, alpha = split_alpha(image)  # a cut-out stays a cut-out
-        spec = all_models().get(self.DETAIL_MODEL)
+        # 🧱 engine "ztile": Z-Image Turbo with its Fun Tile ControlNet (alibaba-pai, Apache-2.0): each tile is drawn
+        # anew following the tile itself (like SD's Tile ControlNet), instead of a light redraw from the tile
+        ztile = args.get("engine") == "ztile"
+        if ztile and not args.get("_tried"):
+            # the newest first; when it can't run here (its download, an older fast engine…), the Z-Image redraw
+            try:
+                return self.detail_upscale({**args, "_tried": True}, flow_dpo=flow_dpo)
+            except Cancelled:
+                raise
+            except Exception as e:  # noqa: BLE001
+                print(f"[detail] Z-Image Tile didn't run ({e}); using the Z-Image redraw", flush=True)
+                self.emit({"type": "status", "msg": "Z-Image Tile couldn't run here, so Z-Image Turbo redraws it instead…"})
+                return self.detail_upscale({**args, "engine": None, "_fell_back": str(e)[:200]}, flow_dpo=flow_dpo)
+        # 🔷 engine "fluxup": FLUX.1 Dev with Jasper's upscaler ControlNet (both FLUX.1 [dev] Non-Commercial: pictures
+        # for personal use, not for selling); FLUX.1 Dev itself needs a 32 GB Mac
+        fluxup = args.get("engine") == "fluxup"
+        if ztile or fluxup:
+            flow_dpo = None
+        spec = all_models().get(self.FLUXUP_MODEL if fluxup else self.DETAIL_MODEL)
+        if fluxup:
+            if spec is None or not self.spec_cached(spec):
+                raise UserError("🔷 The FLUX.1 upscaler runs on FLUX.1 Dev: download it in Models first (32 GB Macs; "
+                                "its licence is non-commercial).")
+            if 0 < total_ram_gb() < spec.get("min_ram_gb", 32):
+                raise UserError(f"🔷 The FLUX.1 upscaler needs FLUX.1 Dev, which needs a {spec.get('min_ram_gb', 32)} GB Mac "
+                                f"(this one has {total_ram_gb():.0f} GB): use 🧱 Tile or ⚡ Z-Image.")
         if spec is None:
             raise UserError("Detail upscale needs Z-Image Turbo, which isn't in this version.")
         ram = total_ram_gb()
@@ -7535,6 +7560,9 @@ class Engine:
         boxes = [(x, y, x + tile, y + tile) for y in ys for x in xs]
         loras = [(flow_dpo, 0.6)] if flow_dpo else []
         self._mlx_load(spec, [], extra_loras=loras)
+        tile_file = self._ztile_file() if ztile else None
+        if fluxup:
+            self._fluxup_files()
         self.loaded_key = None
         self.family = spec["family"]
         acc = np.zeros((H, W, 3), np.float32)
@@ -7552,8 +7580,9 @@ class Engine:
                 self.wait_if_paused()
                 if self.cancel_event.is_set():
                     raise Cancelled()
-                self.emit({"type": "status", "msg": f"Detail upscale: tile {i + 1} of {len(boxes)} (Z-Image Turbo"
-                                                    f"{' + Flow-DPO' if flow_dpo else ''})…"})
+                self.emit({"type": "status", "msg": f"Detail upscale: tile {i + 1} of {len(boxes)} ("
+                                                    + ("FLUX.1 upscaler" if fluxup else "Z-Image Tile" if ztile else
+                                                       "Z-Image Turbo" + (" + Flow-DPO" if flow_dpo else "")) + ")…"})
                 part = big.crop(box)
                 if plain_tile(part):  # sky, a wall, a blurred background: nothing to add there, so it isn't redrawn
                     skipped += 1
@@ -7567,10 +7596,21 @@ class Engine:
                         self.emit({"type": "progress", "image": _i + 1, "images": len(boxes), "step": ev["step"],
                                    "steps": ev["steps"]})
 
-                self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": tile,
-                                  "height": tile, "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0),
-                                  "seed": seed + i, "out": str(tout), "preview": False, "init_image": str(tin),
-                                  "image_strength": 1.0 - change}, on_event=on_event)
+                if ztile:  # (strength: how closely the new tile follows the old one; more change = freer)
+                    self.mlx.request({"cmd": "control_generate", "kind": "zimage_tile", "cn_file": tile_file,
+                                      "cn_config": self.ZTILE_CONFIG, "quantize": 4, "image": str(tin), "prompt": prompt,
+                                      "width": tile, "height": tile, "steps": 8, "scale": round(1.0 - change * 0.5, 3),
+                                      "seed": seed + i, "out": str(tout), "low_ram": 0 < ram < 16}, on_event=on_event)
+                elif fluxup:
+                    self.mlx.request({"cmd": "control_generate", "kind": "flux_upscale", "quantize": spec.get("mlx_quantize"),
+                                      "image": str(tin), "prompt": prompt, "width": tile, "height": tile, "steps": 20,
+                                      "cfg": 3.5, "scale": round(0.8 - change, 3), "seed": seed + i, "out": str(tout),
+                                      "low_ram": False}, on_event=on_event)
+                else:
+                    self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": tile,
+                                      "height": tile, "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0),
+                                      "seed": seed + i, "out": str(tout), "preview": False, "init_image": str(tin),
+                                      "image_strength": 1.0 - change}, on_event=on_event)
                 new = Image.open(tout).convert("RGB").resize(part.size, Image.LANCZOS)
                 new = color_match.keep_tones(new, part)  # the tile's broad light and colour stay the original's
                 acc[box[1]:box[3], box[0]:box[2]] += np.asarray(new, np.float32) * weight
@@ -7587,9 +7627,11 @@ class Engine:
                     pass
         out = Image.fromarray(np.clip(acc / np.maximum(wsum, 1e-6), 0, 255).astype(np.uint8))
         out = put_alpha(out, alpha)
-        settings = {"model": self.DETAIL_MODEL, "prompt": prompt, "negative_prompt": "", "width": W, "height": H,
+        settings = {"model": self.FLUXUP_MODEL if fluxup else self.DETAIL_MODEL, "prompt": prompt,
+                    **({"controlnet": self.ZTILE_FILE} if ztile else {"controlnet": self.FLUXUP_REPO, "licence": "FLUX.1 [dev] Non-Commercial"} if fluxup else {}), "negative_prompt": "", "width": W, "height": H,
                     "steps": steps, "cfg": 1.0, "seed": seed, "strength": change, "engine": "mlx",
                     "loras": [{"name": "zit_fdpo_v1", "weight": 0.6}] if flow_dpo else [],
+                    **({"fell_back_from": "Z-Image Tile"} if args.get("_fell_back") else {}),
                     "detail_upscale": {"scale": round(scale, 2), "tiles": len(boxes), "plain_tiles_kept": skipped},
                     "seconds": round(time.time() - started, 1)}
         path = self._save(out, settings, suffix="detail")
@@ -7720,6 +7762,31 @@ class Engine:
         return record
 
     # ------------------------------------------------------------ 🌾 Steppe: 2× / 4× bigger in one step
+    # 🧱 Z-Image Fun Tile ControlNet 2.1, the lite one (3 control blocks, 1.9 GB; Apache-2.0): its layout from VideoX-Fun's
+    # config/z_image/z_image_control_2.1_lite.yaml
+    ZTILE_REPO = "alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.1"
+    ZTILE_FILE = "Z-Image-Turbo-Fun-Controlnet-Tile-2.1-lite-2601-8steps.safetensors"
+    ZTILE_GB = 1.9
+    ZTILE_CONFIG = {"control_layers_places": [0, 10, 20], "control_refiner_layers_places": [0, 1], "control_in_dim": 33,
+                    "add_control_noise_refiner": "control_noise_refiner"}
+
+    FLUXUP_MODEL = "flux_dev_mlx_q8"
+    FLUXUP_REPO = "jasperai/Flux.1-dev-Controlnet-Upscaler"  # FLUX.1 [dev] Non-Commercial licence
+
+    def _fluxup_files(self):
+        from huggingface_hub import snapshot_download
+        try:
+            return snapshot_download(self.FLUXUP_REPO, local_files_only=True)
+        except Exception:  # noqa: BLE001
+            self.emit({"type": "status", "msg": "Downloading the FLUX.1 upscaler ControlNet (first time only, ~3.6 GB)…"})
+            return snapshot_download(self.FLUXUP_REPO)
+
+    def _ztile_file(self):
+        from huggingface_hub import hf_hub_download, try_to_load_from_cache
+        if not isinstance(try_to_load_from_cache(self.ZTILE_REPO, self.ZTILE_FILE), str):
+            self.emit({"type": "status", "msg": f"Downloading Z-Image's Tile ControlNet (first time only, ~{self.ZTILE_GB:.1f} GB)…"})
+        return hf_hub_download(self.ZTILE_REPO, self.ZTILE_FILE)
+
     STEPPE_REPO = "TensorForger/Steppe-Flux.2"
     STEPPE_FILE = "steppe_flux_2_200M_1step.safetensors"
     STEPPE_GB = 0.45

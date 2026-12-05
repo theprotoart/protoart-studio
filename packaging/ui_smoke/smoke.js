@@ -214,6 +214,7 @@ const CHECK = `
                                 vm.h3Sheet = { prompt: "x", width: 2208, height: 896, full_width: 3168, full_height: 1280, label: "Standard · 5 views", views: 5 }; }],
       ["models-add-civitai", (vm) => { vm.tab = "models"; vm.openModelsPanel("civitai"); }],
       ["flow-headswap", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); }],
+      ["i2i-detail-fluxup", (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "detail"; vm.sys.ram_gb = 8; vm.det.how = "ztile"; }],
       ["flow-tool-settings", (vm) => { vm.tab = "flow"; vm.flowTemplate("faceswap", false); vm.flow.nodes.forEach((n) => { if (n.type === "tool" || n.type === "faceswap") { n.showOpts = true; n.facePics = 1; } }); vm.flowUi.more = true; }],
       ["i2i-faceswap-each", (vm) => { vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "faceswap"; vm.form.swap.which = "pick"; vm.form.swap.each = true;
                                       vm.swapView.found = [{ box: [0.1, 0.1, 0.3, 0.4] }, { box: [0.6, 0.1, 0.8, 0.4] }]; vm.swapView.for = "/tmp/p1.png";

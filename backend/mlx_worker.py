@@ -15,6 +15,7 @@ needs different library versions than the main engine. Talks JSON lines over std
 import gc
 import json
 import os
+from pathlib import Path
 import sys
 import threading
 import time
@@ -637,6 +638,110 @@ class Worker:
         send({"type": "progress", "image": 1, "images": 1, "step": times + 2, "steps": times + 2})
         return a["out"]
 
+    # ------------------------------------------------------------ 🧱 Tile / upscaler ControlNets (mflux's own classes)
+    @staticmethod
+    def _tile_root(base_path, cn_file, cn_config):
+        """Z-Image Fun Tile: mflux reads a ControlNet from <model folder>/controlnet/ (as an mflux-saved model has it).
+        A folder of links: the Z-Image model's own parts, and controlnet/ with the Tile file and its layout."""
+        import hashlib
+        key = hashlib.sha1(f"{base_path}|{cn_file}|{json.dumps(cn_config, sort_keys=True)}".encode()).hexdigest()[:12]
+        root = Path(os.environ.get("PROTOART_HOME") or (Path.home() / ".protoartstudio")) / "tmp" / f"zimage_tile_{key}"
+        cn = root / "controlnet"
+        if not (cn / "config.json").exists():
+            cn.mkdir(parents=True, exist_ok=True)
+            for item in Path(base_path).iterdir():
+                link = root / item.name
+                if item.name != "controlnet" and not link.exists():
+                    link.symlink_to(item.resolve())
+            f = cn / Path(cn_file).name
+            if not f.exists():
+                f.symlink_to(Path(cn_file).resolve())
+            (cn / "config.json").write_text(json.dumps(cn_config))
+        return str(root)
+
+    def control_generate(self, a):
+        """a: kind ("zimage_tile" | "flux_upscale"), base_path (the model's folder), cn_file / cn_config (Z-Image Tile),
+        quantize, image (the picture to follow), prompt, width, height, steps, scale (ControlNet strength), seed, out,
+        low_ram. The ControlNet model is kept loaded for the next tile; any other model is let go first."""
+        import mlx.core as mx
+        kind = a["kind"]
+        if not a.get("base_path"):  # (the model loaded just before: Z-Image Turbo / FLUX.1 Dev, wherever it's kept)
+            a = {**a, "base_path": self.path if self.key and self.key[0] != "control" else (self.key or [None] * 3)[2]}
+        if not a.get("base_path"):
+            raise RuntimeError("load the picture model first")
+        key = ("control", kind, a.get("base_path"), a.get("cn_file"), a.get("quantize"))
+        if self.key != key or self.model is None:
+            self.model = None
+            self.f2_cache, self.zi_cache = {}, {}
+            gc.collect()
+            mx.clear_cache()
+            from mflux.models.common.config import ModelConfig
+            t0 = time.time()
+            q = int(a["quantize"]) if a.get("quantize") else None
+            if kind == "zimage_tile":
+                from mflux.models.z_image.variants.controlnet.z_image_turbo_controlnet import ZImageTurboControlnet
+                send({"type": "status", "msg": "Loading Z-Image Turbo with its Tile ControlNet (fast engine)…"})
+                root = self._tile_root(a["base_path"], a["cn_file"], a.get("cn_config") or {})
+                self.model = ZImageTurboControlnet(quantize=q, model_path=root,
+                                                   model_config=ModelConfig.z_image_turbo_controlnet_union_2_1())
+                self.family = "zimage"
+                self._cache_zimage_tile_prompts()
+            elif kind == "flux_upscale":
+                from mflux.models.flux.variants.controlnet.flux_controlnet import Flux1Controlnet
+                send({"type": "status", "msg": "Loading FLUX.1 Dev with the upscaler ControlNet (fast engine)…"})
+                self.model = Flux1Controlnet(model_config=ModelConfig.dev_controlnet_upscaler(), quantize=q,
+                                             model_path=a["base_path"])
+                self.family = "flux"
+            else:
+                raise ValueError(f"unknown ControlNet job {kind}")
+            self.key, self.path, self.cls_path = key, a.get("base_path"), None
+            self.low_ram = bool(a.get("low_ram"))
+            if self.low_ram:
+                mx.set_cache_limit(1 << 30)
+                _vae_tiles(self.model)
+            self.model.callbacks.register(_Hooks(self))
+            print(f"[mlx] loaded {kind} in {time.time() - t0:.1f}s", file=sys.stderr, flush=True)
+        m = self.model
+        self.hooks_state = {"steps": int(a.get("steps") or 8), "preview": False}
+        if kind == "zimage_tile":
+            if getattr(m, "text_encoder", None) is None and a["prompt"] not in self.zi_cache:
+                self.key = None  # a new prompt after the text encoder was let go: load again (rare: one prompt per job)
+                return self.control_generate(a)
+            from mflux.models.z_image.variants.controlnet.control_types import ControlSpec, ControlType
+            from mflux.models.z_image.variants.controlnet.controlnet_util import ZImageControlnetUtil
+            ZImageControlnetUtil._preprocess = staticmethod(lambda img, control_type: img)  # Tile: the picture as it is
+            img = m.generate_image(seed=int(a.get("seed") or 0), prompt=a["prompt"],
+                                   controls=[ControlSpec(type=ControlType.canny, image_path=a["image"], strength=1.0)],
+                                   num_inference_steps=int(a.get("steps") or 8), height=int(a["height"]),
+                                   width=int(a["width"]), controlnet_strength=float(a.get("scale") or 0.85))
+        else:
+            img = m.generate_image(seed=int(a.get("seed") or 0), prompt=a["prompt"], controlnet_image_path=a["image"],
+                                   num_inference_steps=int(a.get("steps") or 20), height=int(a["height"]),
+                                   width=int(a["width"]), guidance=float(a.get("cfg") or 3.5),
+                                   controlnet_strength=float(a.get("scale") or 0.6))
+        img.image.save(a["out"])
+        return a["out"]
+
+    def _cache_zimage_tile_prompts(self):
+        """The Tile model encodes the prompt inside generate_image: the same prompt for every tile is encoded once and
+        kept, so on small Macs its text encoder can go while drawing (_Hooks drops it for "zimage")."""
+        import mflux.models.z_image.variants.controlnet.z_image_turbo_controlnet as zc
+        cache, orig = self.zi_cache, getattr(zc.PromptEncoder, "_protoart_orig", zc.PromptEncoder.encode_prompt)
+
+        def encode_prompt(prompt, tokenizer, text_encoder):
+            if prompt not in cache:
+                if text_encoder is None:
+                    raise RuntimeError("the text encoder was let go")
+                cache.clear()
+                cache[prompt] = orig(prompt=prompt, tokenizer=tokenizer, text_encoder=text_encoder)
+            return cache[prompt]
+
+        class _Enc:
+            _protoart_orig = staticmethod(orig)
+
+        _Enc.encode_prompt = staticmethod(encode_prompt)
+        zc.PromptEncoder = _Enc
+
     def generate(self, a):
         import mlx.core as mx
         m = self.model
@@ -969,6 +1074,10 @@ def main():
             elif cmd == "generate":
                 _peak_gb(reset=True)
                 out = worker.generate(msg)
+                send({"type": "done", "path": out, "peak_gb": _peak_gb()})
+            elif cmd == "control_generate":  # 🧱 Z-Image Tile / FLUX.1 upscaler ControlNet
+                _peak_gb(reset=True)
+                out = worker.control_generate(msg)
                 send({"type": "done", "path": out, "peak_gb": _peak_gb()})
             elif cmd == "steppe":  # 🌾 2× / 4× bigger in the FLUX.2 VAE's latent space
                 _peak_gb(reset=True)

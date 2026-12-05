@@ -320,7 +320,7 @@ def job_label(cmd, a):
     if cmd == "face_redraw":
         return "🎭 Face detail · " + str(a.get("model") or "Z-Image")
     if cmd == "detail_upscale":
-        return "Tiled upscale · Z-Image" + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
+        return "Tiled upscale · " + {"ztile": "Z-Image Tile", "fluxup": "FLUX.1 upscaler"}.get(a.get("engine"), "Z-Image") + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
     if cmd == "steppe_upscale":
         return f"🌾 Steppe {int(float(a.get('scale') or 2))}×" + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
     if cmd == "tiled_upscale":

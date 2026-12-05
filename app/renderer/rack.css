@@ -1355,7 +1355,7 @@ label:has(> input[type=checkbox]:checked), [data-theme="dark"] label:has(> input
   border-color: #7a4300; box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .7), 0 0 14px rgba(var(--accent-rgb), .3), inset 0 1px 0 rgba(255, 255, 255, .5);
 }
 .rack-module .mod-seg-wrap { flex-wrap: wrap; gap: 0; }
-.rack-module .mod-seg-wrap button { flex: 1 1 30%; }
+.rack-module .mod-seg-wrap button { flex: 1 1 30%; min-width: 96px; }
 .rack-module select, .rack-module input[type=number], .rack-module input:not([type]) { width: 100%; box-sizing: border-box; }
 .rack-module .mod-switches { display: grid; gap: 8px; margin-top: 6px; }
 .rack-module .mod-switch {

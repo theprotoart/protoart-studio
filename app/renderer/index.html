@@ -1523,7 +1523,7 @@
                 <label class="check"><input type="checkbox" :checked="!!flowOpt(n, 'keep_style')" @change="flowSetOpt(n, 'keep_style', $event.target.checked)"> 🎨 Keep the picture's own look</label>
               </div>
               <div v-if="n.showOpts && n.tool === 'tiled'" class="fn-opts">
-                <div class="seg"><button v-for="e in [['z', '⚡ Z-Image'], ['steppe', '🌾 Steppe'], ['sd', 'SD model']]" :key="e[0]" :class="{on: flowOpt(n, 'engine') === e[0]}" @click="flowSetOpt(n, 'engine', e[0])">{{ e[1] }}</button></div>
+                <div class="seg seg-wrap"><button v-for="e in [['ztile', '🧱 Z-Image Tile'], ['z', '⚡ Z-Image'], ['steppe', '🌾 Steppe'], ['sd', 'SD model']]" :key="e[0]" :class="{on: flowOpt(n, 'engine') === e[0]}" @click="flowSetOpt(n, 'engine', e[0])">{{ e[1] }}</button></div>
                 <label>Bigger</label>
                 <div class="seg"><button v-for="x in (flowOpt(n, 'engine') === 'steppe' ? [2, 4] : [1.5, 2, 3])" :key="'tu' + x" :class="{on: +flowOpt(n, 'scale') === x}" @click="flowSetOpt(n, 'scale', x)">{{ x }}×</button></div>
                 <template v-if="flowOpt(n, 'engine') !== 'steppe'">
@@ -3830,14 +3830,17 @@
         </div>
         <div class="card rack-module tiled-module" :class="{active: !!tiledJob}">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🧩</span>
-            <h3>Tiled upscale</h3><button class="mod-reset" @click.stop="resetToolPart('tiled')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">{{ tup.engine === 'steppe' ? '🌾 Steppe · seconds, no prompt' : tup.engine === 'z' ? '⚡ Z-Image Turbo' + (tup.flow_dpo ? ' + ✨ Flow-DPO' : '') : 'MultiDiffusion · ' + (currentModel && ['sd15', 'sdxl'].includes(family) ? currentModel.label : 'needs an SD 1.5 / SDXL model in Create') }}</span></div>
+            <h3>Tiled upscale</h3><button class="mod-reset" @click.stop="resetToolPart('tiled')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">{{ tup.engine === 'steppe' ? '🌾 Steppe · seconds, no prompt' : tup.engine === 'ztile' ? '🧱 Z-Image Tile ControlNet · the newest' : tup.engine === 'fluxup' ? '🔷 FLUX.1 upscaler · non-commercial' : tup.engine === 'z' ? '⚡ Z-Image Turbo' + (tup.flow_dpo ? ' + ✨ Flow-DPO' : '') : 'MultiDiffusion · ' + (currentModel && ['sd15', 'sdxl'].includes(family) ? currentModel.label : 'needs an SD 1.5 / SDXL model in Create') }}</span></div>
           <p class="mod-desc" title="The picture is enlarged, then the Create model redraws it lightly in overlapping tiles, averaged at every step so there are no seams. It uses a short detail prompt, not Create's (each tile would redraw that whole scene).">Enlarges the picture and lets your Create model add real detail, tile by tile, with no seams.</p>
           <label>Redraw with</label>
-          <div class="seg mod-seg">
+          <div class="seg mod-seg mod-seg-wrap">
             <button :class="{on: tup.engine === 'steppe'}" @click="tup.engine = 'steppe'; if (tup.scale !== 2 && tup.scale !== 4) tup.scale = 2" title="🌾 Steppe (TensorForger, MIT): a small model doubles the picture in one step on the fast engine, in seconds. It sharpens and adds fine detail but doesn't redraw. Borrows FLUX.2 Klein's or FLUX 3's picture decoder; downloads 0.45 GB the first time">🌾 Steppe</button>
+            <button :class="{on: tup.engine === 'ztile'}" @click="tup.engine = 'ztile'" title="The newest: Z-Image Turbo with its own Tile ControlNet (alibaba-pai's Fun Tile 2.1 lite, Apache-2.0) draws each tile anew following the picture, 8 steps. 1.9 GB the first time. If it can't run, the Z-Image redraw does it">🧱 Z-Image Tile</button>
             <button :class="{on: tup.engine === 'z'}" @click="tup.engine = 'z'" title="Z-Image Turbo redraws each tile lightly: photoreal detail, fits 8 GB Macs. Downloads Z-Image Turbo the first time">⚡ Z-Image</button>
+            <button :class="{on: tup.engine === 'fluxup'}" @click="tup.engine = 'fluxup'" :disabled="!!(sys.ram_gb && sys.ram_gb < 32)" :title="'FLUX.1 Dev with Jasper\'s upscaler ControlNet (needs FLUX.1 Dev, a 32 GB Mac). Licence: FLUX.1 [dev] Non-Commercial: pictures for personal use only, not to sell or for client work' + (sys.ram_gb && sys.ram_gb < 32 ? ' · this Mac has ' + Math.round(sys.ram_gb) + ' GB' : '')">🔷 FLUX.1 ⓘ</button>
             <button :class="{on: !['z', 'steppe'].includes(tup.engine)}" @click="tup.engine = 'sd'" title="Your Create model (SD 1.5 or SDXL), MultiDiffusion: good for drawings and anime with an anime model">SD model</button>
           </div>
+          <p class="mod-note">🔷 FLUX.1 upscaler: non-commercial licence (personal use only), 32 GB Macs.</p>
           <label v-if="tup.engine === 'z'" class="check" title="Flow-DPO (a 170 MB LoRA for Z-Image Turbo, Apache-2.0) gives richer, less flat light and texture. Downloaded the first time"><input type="checkbox" v-model="tup.flow_dpo"> ✨ Flow-DPO <span class="hint">(richer light; downloads 170 MB once)</span></label>
           <label v-if="!['z', 'steppe'].includes(tup.engine)">Preset</label>
           <div v-if="!['z', 'steppe'].includes(tup.engine)" class="seg mod-seg tup-presets">
@@ -3854,7 +3857,7 @@
           <input v-if="!['z', 'steppe'].includes(tup.engine)" type="range" min="10" max="40" step="1" v-model.number="tup.steps" title="Only the last part of the steps is used (as in image to image)">
           <label v-if="tup.engine !== 'steppe'" title="Optional: words for the texture or style to add (oil paint, film grain, skin pores…). Don't describe the whole scene: each tile would try to draw it again">Detail prompt <span class="hint">optional</span></label>
           <input v-if="tup.engine !== 'steppe'" v-model="tup.prompt" class="mod-input" placeholder="empty = just sharper detail · or e.g. oil painting texture, film grain">
-          <p class="mod-note">{{ !tool.source ? 'Pick a picture above.' : tup.engine === 'steppe' ? 'Seconds, not minutes: 2× in one step (4× is two). It keeps the picture exactly and sharpens it; to add new detail, use Z-Image Turbo.' : tup.engine === 'z' ? 'Tile by tile at ' + (sys.ram_gb && sys.ram_gb < 12 ? 768 : 1024) + ' px: about 2 minutes a tile on an 8 GB Mac (a 1024 picture at 1.5× or 2×: 9 tiles, ~20 min). Lower New detail = fewer steps a tile.' : tiledEstimate }}</p>
+          <p class="mod-note">{{ !tool.source ? 'Pick a picture above.' : tup.engine === 'steppe' ? 'Seconds, not minutes: 2× in one step (4× is two). It keeps the picture exactly and sharpens it; to add new detail, use Z-Image Turbo.' : tup.engine === 'fluxup' ? 'FLUX.1 Dev + Jasper\'s upscaler ControlNet, tile by tile (32 GB Macs). Non-commercial licence: personal use only.' : ['z', 'ztile'].includes(tup.engine) ? 'Tile by tile at ' + (sys.ram_gb && sys.ram_gb < 12 ? 768 : 1024) + ' px: about 2 minutes a tile on an 8 GB Mac (a 1024 picture at 1.5× or 2×: 9 tiles, ~20 min). Lower New detail = fewer steps a tile.' : tiledEstimate }}</p>
           <div class="mod-foot">
             <button class="primary mod-go" :disabled="!tool.source || !!tiledJob || (!['z', 'steppe'].includes(tup.engine) && !['sd15', 'sdxl'].includes(family))" @click="toolTiled">{{ tiledJob ? 'Upscaling…' : 'Upscale' }}</button>
             <span class="mod-plate">Tiler · TD-8</span>
@@ -4528,16 +4531,21 @@
           <div class="hint">More detail and sharper edges, your picture kept: put it in 1 · Picture and press <b>🔍 Add detail</b>. The prompt is ready (a detail prompt, not a description: each part of the picture is redrawn on its own).</div>
           <label>How</label>
           <div class="seg">
-            <button :class="{on: det.how === 'tile'}" @click="det.how = 'tile'" title="Your SD 1.5 / SDXL model at the top with the Tile ControlNet, like DiffusionBee's Tile: the quickest (a minute or two on an 8 GB Mac), best with the model that made the picture">🧱 Tile (your model · quickest)</button>
-            <button :class="{on: det.how === 'fast'}" @click="det.how = 'fast'" title="Z-Image Turbo redraws the picture lightly, tile by tile: photo-real detail, any picture, but about 2 minutes per 768-pixel tile on an 8 GB Mac">⚡ Z-Image (photo detail)</button>
+            <button :class="{on: det.how === 'ztile'}" @click="det.how = 'ztile'" title="Z-Image Turbo with its own Tile ControlNet (alibaba-pai's Fun Tile 2.1 lite, Apache-2.0): each part is drawn anew following your picture, like SD's Tile but with a newer model. Downloads 1.9 GB the first time (and Z-Image Turbo if it isn't here)">🧱 Z-Image Tile (newest)</button>
+            <button :class="{on: det.how === 'tile'}" @click="det.how = 'tile'" title="Your SD 1.5 / SDXL model at the top with the Tile ControlNet, like DiffusionBee's Tile: the quickest (a minute or two on an 8 GB Mac), best with the model that made the picture">🎨 SD Tile (your model)</button>
+            <button :class="{on: det.how === 'fast'}" @click="det.how = 'fast'" title="Z-Image Turbo redraws the picture lightly, tile by tile: photo-real detail, any picture, but about 2 minutes per 768-pixel tile on an 8 GB Mac">⚡ Z-Image redraw</button>
+            <button :class="{on: det.how === 'fluxup'}" @click="det.how = 'fluxup'" :disabled="!!(sys.ram_gb && sys.ram_gb < DetailLogic.FLUXUP_RAM)" :title="'FLUX.1 Dev with Jasper\'s upscaler ControlNet: very clean, natural detail. Needs FLUX.1 Dev (a ' + DetailLogic.FLUXUP_RAM + ' GB Mac). Licence: FLUX.1 [dev] Non-Commercial, so pictures for personal use only, not to sell or for client work' + (sys.ram_gb && sys.ram_gb < DetailLogic.FLUXUP_RAM ? ' · this Mac has ' + Math.round(sys.ram_gb) + ' GB' : '')">🔷 FLUX.1 upscaler</button>
           </div>
+          <div v-if="det.how === 'fluxup' || (sys.ram_gb && sys.ram_gb < DetailLogic.FLUXUP_RAM)" class="hint">🔷 FLUX.1 upscaler: <b>non-commercial licence</b> (personal use only, not for selling or client work)<template v-if="sys.ram_gb && sys.ram_gb < DetailLogic.FLUXUP_RAM">; it needs a {{ DetailLogic.FLUXUP_RAM }} GB Mac (FLUX.1 Dev), so it's off on this one</template>.</div>
+          <div v-if="det.how === 'ztile'" class="hint">Each part is drawn anew from your picture, 8 steps. The first time downloads the Tile ControlNet (1.9 GB)<template v-if="!detFastReady()"> and Z-Image Turbo (about 6 GB)</template>.</div>
+          <div v-if="det.how === 'tile' && family === 'sdxl' && !detHasTTPlanet()" class="hint">SDXL: <button class="link small" :disabled="det.dl" @click="detGetTTPlanet">⤓ get TTPlanet's Tile Realistic</button> (2.5 GB, made for photos; otherwise Union ProMax's tile is used).</div>
           <div v-if="det.how === 'fast'" class="hint">About 2 minutes for each 768-pixel part on an 8 GB Mac (a 1024 picture: 4 parts).<template v-if="!detFastReady()"> The first time downloads Z-Image Turbo (about 6 GB, once).</template></div>
           <div v-if="det.how === 'tile'" class="hint">Uses <b>{{ currentModel ? currentModel.label.split(' · ')[0] : 'the model at the top' }}</b><template v-if="!['sd15', 'sdxl'].includes(family)">: pick an SD 1.5 or SDXL model at the top for Tile</template>; drawn at a size this Mac does quickly, and other models step aside first so it doesn't crawl.</div>
           <label>Amount</label>
           <div class="seg">
             <button v-for="a in DetailLogic.AMOUNTS" :key="a.id" :class="{on: det.amount === a.id}" @click="det.amount = a.id">{{ a.label }}</button>
           </div>
-          <template v-if="det.how === 'fast'">
+          <template v-if="det.how !== 'tile'">
             <label>Size</label>
             <div class="seg">
               <button :class="{on: det.size === 1}" @click="det.size = 1">Keep the size</button>
