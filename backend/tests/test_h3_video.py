@@ -254,3 +254,17 @@ def test_video_choices_reach_the_worker(tmp_path):
     finally:
         paths.HOME, paths.hub_cache, h3_engine._run, h3_engine.ready, h3_engine.files, hve._enlarge, hve.FILES, \
             h3_tiny.ready, h3_tiny.best = old
+
+
+def test_start_picture_picks_its_own_size():
+    """🖼 Start from this picture: the Size is set to the picture's shape; a small size stays small."""
+    m = lambda w, h, cw, ch: _vjs(f"(() => {{ const z = L.matchSize({w}, {h}, {{w: {cw}, h: {ch}}}); return z.w + 'x' + z.h; }})()")
+    assert m(6000, 4000, 480, 480) == "480x320"        # a landscape photo (3:2), small
+    assert m(6000, 4000, 768, 768) == "672x448"        # …bigger when a bigger size was picked
+    assert m(3000, 4500, 480, 480) == "320x480"        # upright
+    assert m(4032, 3024, 480, 480) == "480x320"        # 4:3: the nearest shape there is
+    assert m(1920, 1080, 480, 480) == "864x480"        # 16:9: its smallest size
+    assert m(1080, 1920, 768, 768) == "576x1024"
+    assert m(1000, 1000, 672, 448) == "480x480"        # square
+    assert _vjs("L.matchSize(0, 0, null)") is None
+    assert _vjs("(() => { const z = L.matchSize(6000, 4000, {w: 768, h: 768}, (w, h) => w * h < 200000); return z.w + 'x' + z.h; })()") == "480x320"

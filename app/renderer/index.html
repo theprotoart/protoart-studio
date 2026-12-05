@@ -1538,7 +1538,7 @@
         </div></div>
       <div class="vid-row"><span class="vid-label">Picture <span class="hint">(optional)</span></span>
         <div class="vid-pics">
-          <div v-for="slot in [['star', '⭐ Star of the video', 'Who or what the clip is about: your cat, a person, a product, in a new scene. Call it “Picture 1” in the description if you like.'], ['first', '🖼 Start from this picture', 'The clip starts from this picture and it comes to life: describe what happens next. Pick a Size with the same shape as the picture: it is stretched to fit.']]" :key="slot[0]"
+          <div v-for="slot in [['star', '⭐ Star of the video', 'Who or what the clip is about: your cat, a person, a product, in a new scene. Call it “Picture 1” in the description if you like.'], ['first', '🖼 Start from this picture', 'The clip starts from this picture and it comes to life: describe what happens next. The Size is set to the picture’s shape by itself.']]" :key="slot[0]"
                class="vid-pic" :class="{on: vid[slot[0]]}" :title="slot[2]"
                @dragover.prevent @drop.prevent="vidDrop(slot[0], $event)">
             <img v-if="vid[slot[0]]" :src="fileUrl(vid[slot[0]])" alt="">
@@ -1551,6 +1551,7 @@
             </div>
           </div>
           <input ref="vidPic" type="file" accept="image/*" style="display:none" @change="vidPicPicked">
+          <div v-if="vid.first && vid.sizeMsg" class="hint">✓ {{ vid.sizeMsg }}</div>
         </div></div>
       <div class="vid-row"><span class="vid-label">Size</span>
         <div class="vid-sizes">

@@ -28,6 +28,19 @@
   const FAST_STEPS = 6;  // ⚡ H3-Tiny's few-step file
 
   const Logic = {
+    // 🖼 Start from this picture: the size with the picture's shape (it's stretched onto the clip); of those the
+    // biggest that isn't bigger than the size picked now (so a small size stays small), else the smallest.
+    // fits(w, h): it fits this Mac's memory.
+    matchSize(picW, picH, cur, fits = () => true) {
+      if (!(picW > 0 && picH > 0)) return null;
+      const r = Math.log(picW / picH), area = cur ? cur.w * cur.h : 480 * 480;
+      const ok = SIZES.filter((z) => fits(z.w, z.h));
+      if (!ok.length) return null;
+      const off = (z) => Math.abs(Math.log(z.w / z.h) - r);
+      const best = Math.min(...ok.map(off));
+      const same = ok.filter((z) => off(z) - best < 0.02).sort((a, b) => a.w * a.h - b.w * b.h);
+      return same.filter((z) => z.w * z.h <= area * 1.01).pop() || same[0];
+    },
     SIZES, LENGTHS, STEPS, FAST_STEPS,
     frames(seconds) {  // pixel frames (snapped up to 17n+5, the decoder's grid) and latent frames
       let n = Math.max(1, Math.round(seconds * 24));
@@ -72,7 +85,7 @@
         VideoLogic: Logic,
         vid: { st: null, prompt: s.prompt || "", size: s.size || "480x480", seconds: s.seconds || 5, seed: "",
                recent: [], busy: false, msg: "", k: s.k || 0,
-               quality: s.quality || "best", enlarge: !!s.enlarge, star: s.star || "", first: s.first || "", picFor: "" },
+               quality: s.quality || "best", enlarge: !!s.enlarge, star: s.star || "", first: s.first || "", picFor: "", sizeMsg: "" },
       };
     },
     methods: {
@@ -109,7 +122,21 @@
         if (!path) return;
         this.vid[slot] = path;
         this.vid[slot === "star" ? "first" : "star"] = "";  // the model takes one or the other
+        this.vid.sizeMsg = "";
         this.vidSave();
+        if (slot === "first") this.vidMatchSize(path);
+      },
+      vidMatchSize(path) {  // 🖼 pick the Size with the picture's shape, by itself
+        const img = new Image();
+        img.onload = () => {
+          if (this.vid.first !== path) return;
+          const cur = this.vidWH(), z = Logic.matchSize(img.naturalWidth, img.naturalHeight, cur, (w, h) => this.vidFits(w, h, this.vid.seconds));
+          if (!z) return;
+          const shape = Math.abs(Math.log((z.w / z.h) / (img.naturalWidth / img.naturalHeight))) > 0.12 ? " (the nearest shape there is)" : "";
+          if (z.w !== cur.w || z.h !== cur.h) { this.vid.size = `${z.w}x${z.h}`; this.vidSave(); }
+          this.vid.sizeMsg = `Size set to ${z.w}×${z.h} to match your picture${shape}`;
+        };
+        img.src = this.fileUrl(path);
       },
       vidClearPic(slot) { this.vid[slot] = ""; this.vidSave(); },
       async vidAccept(on) {
