@@ -2276,7 +2276,14 @@ class Engine:
                        "vae": "turning it into video and sound", "enlarge": "enlarging every frame 2×"}
         t0 = time.time()
 
+        last_logged = {"k": None}
+
         def on_event(ev):
+            k = (ev.get("type"), ev.get("stage"), ev.get("step") if ev.get("type") != "download" else None)
+            if ev.get("type") != "download" and k != last_logged["k"]:  # (the backend log shows where a clip is, too)
+                last_logged["k"] = k
+                print(f"[video] {ev.get('type')} {ev.get('stage') or ''} {ev.get('step') or ''}/{ev.get('steps') or ''} "
+                      f"{time.strftime('%H:%M:%S')}", flush=True)
             if ev.get("type") == "download":
                 tot = max(1, ev["total"])
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 1e6), "steps": int(tot / 1e6)})

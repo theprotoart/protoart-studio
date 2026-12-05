@@ -2,6 +2,7 @@
 
 ## 1.6.38
 
+- 🎬 Video: each stage and step is written to the backend log too (`[video] …` with the time): a clip's progress used to show only in the app.
 - 🔍 `edit_words` `face_refs`: `_add_face_closeups` adds a 768 px crop (padding 2.2, RetinaFace via the face detailer's FaceFinder) of the biggest face of each extra picture after them, within the model's picture limit, and names them in the prompt; skipped for close-ups and pictures without a face. Image to image (More pictures, `faceRefs`, remembered) and Chain Edit steps (`n.faceRefs`, default on). After xb1n0ry's Klein 9B workflow ("one full-sized high quality crop of the face").
 - 🔗 Chain Edit steps: `n.recipe` (Image to image's two-picture `EDIT_RECIPES`: wording, LoRA for Klein 4B / 9B, `recipe` id; ⤓ `flowRecipeDownload` from Hugging Face or Civitai; a problem until it's downloaded or when the model isn't Klein) and the step's own LoRAs. Templates `headswap` (recipe `head_swap`, BFS, MIT) and `faceposed` (recipe `into_pose`).
 - 🎭 `face_redraw` job (Chain Face detail on Z-Image / ERNIE / FLUX.1 / Qwen-Image / Krea 2): each face (up to 6) cropped at 1.8× with the hair (768 px under 12 GB, else 1024), redrawn by the fast engine at `strength` (0.3), `color_match.keep_tones` to the original crop, blended back with the soft oval; no faces → the picture passes through. After the pastebin Z-Image workflow (face crop redrawn at 0.3). Face swap / pose templates prefer Z-Image for it. Tests: test_face_tools.py, test_flow_chain.py.
