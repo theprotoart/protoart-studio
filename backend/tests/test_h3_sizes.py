@@ -41,3 +41,4 @@ def test_lcm_and_sixteen_mp_in_the_app():
     assert '{ id: "xxl", label: "16 MP", side: 4096 }' in app and 'h3_sampler: this.form.h3_sampler' in app
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert "form.h3_sampler = 'lcm'" in html and "'2048', '4096']" in html
+

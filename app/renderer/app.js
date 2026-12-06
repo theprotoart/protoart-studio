@@ -2041,6 +2041,7 @@ const protoartApp = createApp({
               "<b>🧠 MiniMax-H3-Image at 16 MP</b>, the size it's trained on: Create's size buttons have <b>16 MP</b> (3552 × 4736 for a 3:4 portrait, 4736 × 3552 landscape) and Image to image's 🧠 Work size has <b>16 MP</b>. It's slow on small Macs (best with 32 GB or more): the time is shown before it starts.",
               "<b>MiniMax's edit speed-up</b>: drawing at 8 MP or more, your photo goes in at about 2 MP and each outfit, product or background picture at about 1 MP, while the result stays full size (about twice as fast as feeding them in full).",
               "<b>Sampler for MiniMax-H3</b> (Create and Edit with words): <b>Euler</b> (as before) or <b>LCM</b>, what MiniMax's ComfyUI template uses (fresh noise each step, at 1.1 going down to 0.9). Same time; try both on your pictures.",
+              "<b>v-prediction SDXL checkpoints</b> (NoobAI-XL V-Pred and others with a “v_pred” mark) now draw properly: they get a v-prediction scheduler with zero terminal SNR instead of coming out grey and washed out.",
               "If Protoart Studio is updated while it's open (a new version dragged into Applications), it now says so and asks you to quit and reopen it, instead of “The engine stopped again … No module named 'types'”.",
             ] },
             { h: "1.6.40: Face &amp; head swap up front, Fix hands that finds and fixes hands, Chain keeps going", items: [

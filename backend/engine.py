@@ -502,6 +502,25 @@ def _adapter_id(name):
     return "l_" + re.sub(r"\W", "_", name)
 
 
+def _use_v_prediction(pipe, file, emit=lambda m: None):
+    """A v-prediction checkpoint (NoobAI-XL V-Pred and others mark it with a "v_pred" key, often with "ztsnr"): its
+    scheduler predicts v, with zero terminal SNR and trailing timesteps. The offline recipe says epsilon, which made
+    these models come out grey and washed out. Every sampler is built from this config, so they all follow it."""
+    try:
+        import loras as lora_scan
+        header = lora_scan.read_safetensors_header(file)
+    except Exception:  # noqa: BLE001
+        return False
+    if "v_pred" not in header:
+        return False
+    # (v-pred SDXL models are trained with zero terminal SNR, which needs the trailing timesteps)
+    extra = {"prediction_type": "v_prediction", "rescale_betas_zero_snr": True, "timestep_spacing": "trailing"}
+    pipe.scheduler = pipe.scheduler.__class__.from_config(pipe.scheduler.config, **extra)
+    pipe._protoart_vpred = True
+    emit({"type": "status", "msg": "This is a v-prediction model: using its v-prediction scheduler"})
+    return True
+
+
 def _custom_models():
     """User checkpoints dropped into ~/.beestudio/models/<file>.safetensors."""
     out = {}
@@ -1520,6 +1539,7 @@ class Engine:
                     pipe = cls.from_single_file(spec["file"], torch_dtype=dtype, unet=unet, **fkw)
                 else:
                     pipe = cls.from_single_file(spec["file"], torch_dtype=dtype, **fkw)
+                _use_v_prediction(pipe, spec["file"], self.emit)
             elif spec.get("sdnq") and spec.get("local_dir"):  # a smaller copy made in Tools → Quantize
                 import sdnq
                 unet = sdnq.load_sdnq_model(str(Path(spec["local_dir"]) / "unet"), model_cls=diffusers.UNet2DConditionModel,
