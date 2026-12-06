@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.40 (not released yet)
+## 1.6.40
 
 - 🔁 Chain Face swap → Face from (`flowSetFaceFrom`: a Picture step cabled into Face); template `faceposed` takes the face from the character picture (two pictures instead of three).
 - 🖐 Fix hands, Find hands and Select by words download Florence-2 once if it isn't here (`_florence_ready`, online for that download only): Fix hands stopped at "Loading Florence-2".

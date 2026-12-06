@@ -1498,7 +1498,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.39";
+const APP_VERSION = "1.6.40";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -2026,7 +2026,7 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.40: Fix hands picks hands, the character's own face", items: [
+            { h: "1.6.40: Face &amp; head swap up front, Fix hands that finds and fixes hands, Chain keeps going", items: [
               "<b>🖐 Fix hands</b>: 🔍 Find hands boxes each hand (click a box to leave that hand, ✚ draw a box round one it missed), the hand prompt is already in, and the hand finder (Florence-2) downloads by itself the first time.",
               "<b>🔁 Face swap → Face from</b> (Chain): pick which 🖼 Picture step's face goes in, without a cable. The template <b>A character in a new pose, with their own face</b> takes the face from the character picture by itself (no third picture needed).",
               "<b>🏠 Home</b>: the Chain card shows a real chain (a character put into a new pose).",
