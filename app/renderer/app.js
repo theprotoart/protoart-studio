@@ -1231,6 +1231,11 @@ const TYPE_FLAVORS = [{ id: "pony", label: "Pony", flavor: true }, { id: "illust
                       { id: "noobai", label: "NoobAI", flavor: true }];  // Fix a type: SDXL kinds
 const LORA_TYPE_LABEL = { flux2: "Klein", moss: "MOSS", h3: "MiniMax-H3", ideogram4: "Ideogram 4" };  // shorter button names where FAMILY_LABEL is long
 const SD_FAMILIES = ["sd15", "sdxl", "sd2"];
+// 🎨 Styles → ★ Popular: a starting dozen across the categories (the grid opens here)
+const STYLE_POPULAR = ["Photo/High Quality Photo", "Photo/Warm Portrait Film Photo", "Photo/Classic Film Photo", "Photo/Noir Photo",
+  "Photo/Vintage Photo", "Photo/Drone Photo", "Illustration/Anime", "Illustration/Studio Anime", "Illustration/Comic 1",
+  "Illustration/Whimsical Watercolor", "Illustration/LowRes Pixel Art", "Illustration/Pop-Art", "Wild/Low-Poly Render",
+  "Wild/Miniature Diorama", "Wild/Paper Cut Diorama", "Effects/Pencil Sketch", "Effects/Stained Glass", "Effects/Double Exposure"];
 const NEW_FAST = ["zimage", "qwen21", "krea2", "fibo2", "ideogram4"];  // FLUX.2 [klein] 4B: named by the model, so its LoRAs and models match
 const OPTS_KEY = "beestudio.opts";
 const PERF_KEY = "protoart.perf";
@@ -2041,6 +2046,7 @@ const protoartApp = createApp({
               "<b>🧠 MiniMax-H3-Image at 16 MP</b>, the size it's trained on: Create's size buttons have <b>16 MP</b> (3552 × 4736 for a 3:4 portrait, 4736 × 3552 landscape) and Image to image's 🧠 Work size has <b>16 MP</b>. It's slow on small Macs (best with 32 GB or more): the time is shown before it starts.",
               "<b>MiniMax's edit speed-up</b>: drawing at 8 MP or more, your photo goes in at about 2 MP and each outfit, product or background picture at about 1 MP, while the result stays full size (about twice as fast as feeding them in full).",
               "<b>Sampler for MiniMax-H3</b> (Create and Edit with words): <b>Euler</b> (as before) or <b>LCM</b>, what MiniMax's ComfyUI template uses (fresh noise each step, at 1.1 going down to 0.9). Same time; try both on your pictures.",
+              "<b>🎨 Styles as a picture grid</b>: a card per style with <b>No Style</b> first, tabs for <b>★ Popular</b> (it opens there), <b>All</b>, <b>♥ Favourites</b> (press ♡ on a card) and each category, and search. <b>🐶 Make previews</b> (under the grid) makes the same corgi on a grassy hill in every style shown, with the model picked in Create, one after another in the queue; the cards then show them (stop any time; the ones done are kept). Until then a card shows the style's initials.",
               "<b>🎨 Styles fit SD 1.5 and SDXL</b>: those models read only about 77 words' worth of prompt, and the long style descriptions (made for Z-Image) went in front, so your own words were cut off. On SD 1.5 and SDXL (Pony, Illustrious…) each of the 149 styles now adds a few short tags after your words and its own negative prompt; Z-Image, FLUX, Klein and MiniMax keep the full description. Look-alike styles got clearer names (Comic 1 / 2 / 3 → American Comic Cover, European Comic, Ligne Claire Sci-Fi; the two Marble Statues and Low-Polys).",
               "<b>v-prediction SDXL checkpoints</b> (NoobAI-XL V-Pred and others with a “v_pred” mark) now draw properly: they get a v-prediction scheduler with zero terminal SNR instead of coming out grey and washed out.",
               "If Protoart Studio is updated while it's open (a new version dragged into Applications), it now says so and asks you to quit and reopen it, instead of “The engine stopped again … No module named 'types'”.",
@@ -3704,7 +3710,10 @@ const protoartApp = createApp({
       film: { applied: null },
       recLoraBusy: false,
       pairOver: "",  // ➕ the two-picture layout's drop box under the pointer  // ✨ a recommended LoRA (Flow-DPO) downloading
-      zstyle: { applied: null, cat: "Photo", q: "" },  // 🎨 Styles (ZImagePowerNodes templates)
+      zstyle: { applied: null, cat: "Popular", q: "" },  // 🎨 Styles (ZImagePowerNodes templates + ours): the grid's tab and search
+      styleFavs: loadJSON("protoart.styleFavs", []),     // ♥ favourite styles ("cat-name" ids, kept on this Mac)
+      stylePics: {},                                     // 🐶 the corgi preview made on this Mac for each style {id: path}
+      stylePrev: { busy: false, stop: false, done: 0, total: 0, v: 0 },  // 🐶 Make previews: progress
       relightJob: false,
       // 🧊 Make 3D (Idol, 16 GB+ Macs): quality, kind of picture, the last result and the viewer's points
       // 🔤 Fill a shape: where the shape comes from (a word in a built-in font, a ready shape, or your own picture)
@@ -8340,6 +8349,7 @@ const protoartApp = createApp({
       saveJSON("protoart.i2iFolds", this.i2iFolds);
     },
     togglePtool(k) {  // one prompt-tool panel open at a time (Wildcards keeps its own switch)
+      if (k === "zstyle" && this.ptool !== "zstyle") this.loadStylePics();
       if (k === "wild") {
         this.ptool = "";
         return this.openWildcards();
@@ -14098,10 +14108,76 @@ const protoartApp = createApp({
       this.form.prompt = ex.text;
       this.film.applied = null;
     },
-    zstyleList() {  // 🎨 the styles in the picked category, or matching the search (any category)
-      const all = window.Z_STYLES || [], q = (this.zstyle.q || "").trim().toLowerCase();
-      return q ? all.filter((S) => S.name.toLowerCase().includes(q) || this.zstyleLabel(S).toLowerCase().includes(q))
-        : all.filter((S) => S.cat === this.zstyle.cat);
+    zstyleList() {  // 🎨 the styles in the picked tab (All, ★ Popular, ♥ Favourites or a category), or matching the search
+      const all = window.Z_STYLES || [], q = (this.zstyle.q || "").trim().toLowerCase(), c = this.zstyle.cat;
+      if (q) return all.filter((S) => S.name.toLowerCase().includes(q) || this.zstyleLabel(S).toLowerCase().includes(q) || S.cat.toLowerCase() === q);
+      if (c === "All") return all;
+      if (c === "Popular") return all.filter((S) => STYLE_POPULAR.includes(S.cat + "/" + S.name));
+      if (c === "Favourites") return all.filter((S) => this.styleFavs.includes(this.styleId(S)));
+      return all.filter((S) => S.cat === c);
+    },
+    styleId(S) { return (S.cat + "-" + S.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); },
+    styleFav(S) {  // ♥ on a card: add or take it out of Favourites
+      const id = this.styleId(S), f = this.styleFavs;
+      this.styleFavs = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
+      saveJSON("protoart.styleFavs", this.styleFavs);
+    },
+    stylePic(S) {  // the card's picture: the corgi made on this Mac (none yet: the card shows the style's initials)
+      const p = this.stylePics[this.styleId(S)];
+      return p ? this.fileUrl(p) + "?v=" + this.stylePrev.v : "";
+    },
+    async loadStylePics() {
+      try { this.stylePics = (await call("style_previews")) || {}; } catch { this.stylePics = {}; }
+    },
+    stylePromptFor(S, subject, family) {  // a style on a prompt, the way applyZStyle puts it (for the previews)
+      const tags = SD_FAMILIES.includes(family) && (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
+      if (tags) return { prompt: subject + ", " + tags[0], negative_prompt: tags[1] };
+      return { prompt: S.pre + subject + (S.post ? "\n" + S.post.trim() : ""), negative_prompt: "" };
+    },
+    // 🐶 Make previews: the same corgi, seed and size for every style without a picture yet, with the model picked in
+    // Create (Z-Image Turbo is what the styles are written for); each picture becomes its card. Stop any time.
+    async makeStylePreviews(onlyShown) {
+      const P = this.stylePrev;
+      if (P.busy) { P.stop = true; this.status = "🐶 Stopping after this picture…"; return; }
+      await this.loadStylePics();
+      const list = (onlyShown ? this.zstyleList() : window.Z_STYLES || []).filter((S) => !this.stylePics[this.styleId(S)]);
+      if (!list.length) return (this.status = "🐶 Every style shown has its corgi already");
+      const m = this.currentModel, fam = this.family;
+      if (!m) return (this.error = "Pick a model in Create first (Z-Image Turbo is what the styles are written for).");
+      const side = fam === "sd15" ? 512 : 768;
+      const each = { zimage: 50, flux2: 35, flux: 70, sd15: 15, sdxl: 40 }[fam] || 60;  // seconds a picture on an 8 GB Mac, roughly
+      const mins = Math.max(1, Math.round((list.length * each) / 60));
+      const ok = await this.confirmAsk(`Make ${list.length} style previews?`,
+        `A corgi on a grassy hill in each style, with ${m.label} at ${side} × ${side}, one after another: roughly ${mins} minutes on an 8 GB Mac. ` +
+        "You can keep using the app (they wait in the queue) and stop any time; the ones done are kept.", "Make them");
+      if (!ok) return;
+      Object.assign(P, { busy: true, stop: false, done: 0, total: list.length });
+      const subject = "a corgi sitting on a grassy hill, facing the viewer";
+      try {
+        for (const S of list) {
+          if (P.stop) break;
+          const st = this.stylePromptFor(S, subject, fam);
+          const res = await this.runJob("generate", { model: m.id, ...st, seed: 7, num_images: 1, width: side, height: side,
+                                                     steps: this.form.steps, cfg: this.form.cfg, sampler: this.form.sampler,
+                                                     enhance_prompt: false, loras: [], style_preview: true });
+          const rec = Array.isArray(res) ? res[0] : null;
+          if (!rec) break;  // stopped, or failed (the error is shown)
+          const r = await call("style_preview_save", { src: rec.path, id: this.styleId(S) });
+          if (r && r.path) this.stylePics = { ...this.stylePics, [this.styleId(S)]: r.path };
+          if (rec.id != null) {  // (the full-size picture isn't kept in the Library: it goes to the Trash)
+            try {
+              const d = await call("library_delete", { ids: [rec.id], delete_files: false });
+              await window.bee.trash(d.paths || []);
+              this.session = this.session.filter((x) => x.id !== rec.id);
+            } catch { /* kept in the Library then */ }
+          }
+          P.done += 1;
+          P.v += 1;
+        }
+      } finally {
+        P.busy = false;
+        this.status = `🐶 ${P.done} style preview${P.done === 1 ? "" : "s"} made` + (P.done < P.total ? ` (${P.total - P.done} to go: press 🐶 again to carry on)` : "");
+      }
     },
     zstyleLabel(S) { return (window.STYLE_LABELS || {})[S.cat + "/" + S.name] || S.name; },
     zstyleTagForm() {  // SD 1.5 / SDXL (Pony, Illustrious…) read 77 tokens: short tags after your words, + a negative

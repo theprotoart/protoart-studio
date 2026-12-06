@@ -3242,3 +3242,18 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 
 .swap-box-live { position: absolute; border: 2px dashed var(--amber, #ffae2b); background: rgba(255, 174, 43, 0.12); pointer-events: none; border-radius: 4px; }
 .swap-mark-how { margin-bottom: 6px; }
+
+/* 🎨 Styles grid: a picture card per style (the corgi made on this Mac, else the style's initials) */
+.zstyle-tabs { flex-wrap: wrap; }
+.zstyle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 440px; overflow-y: auto; padding: 4px 2px 8px; }
+.zcard { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 8px; border: 2px solid transparent; background: rgba(255,255,255,0.03); cursor: pointer; text-align: center; color: inherit; font: inherit; }
+.zcard:hover { background: rgba(255,255,255,0.07); }
+.zcard.on { border-color: var(--amber, #ffae2b); box-shadow: 0 0 10px rgba(255,174,43,0.35); }
+.zcard-pic { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: linear-gradient(135deg, #2c2f36, #1c1e22); }
+.zcard-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zcard-pic i { font-style: normal; font-size: 20px; font-weight: 700; letter-spacing: 1px; color: rgba(255,255,255,0.35); }
+.zcard.none .zcard-pic b { font-weight: 500; color: rgba(255,255,255,0.6); }
+.zcard-name { font-size: 11px; line-height: 1.2; min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.zcard-fav { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,0.55); color: #ddd; font-size: 13px; line-height: 22px; cursor: pointer; opacity: 0; }
+.zcard:hover .zcard-fav, .zcard-fav.on { opacity: 1; }
+.zcard-fav.on { color: #ff6b81; }

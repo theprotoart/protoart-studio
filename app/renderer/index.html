@@ -479,16 +479,22 @@
         </div>
         <div v-if="ptool === 'zstyle'" class="wild-panel ptool-panel zstyle-panel">
           <div class="zstyle-top">
-            <div class="seg"><button v-for="c in ['Photo', 'Illustration', 'Wild', 'Effects']" :key="c" :class="{on: zstyle.cat === c}" @click="zstyle.cat = c">{{ c }}</button></div>
+            <div class="seg zstyle-tabs"><button v-for="c in ['Popular', 'All', 'Favourites', 'Photo', 'Illustration', 'Wild', 'Effects']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''">{{ {Popular: '★ Popular', Favourites: '♥ Favourites'}[c] || c }}</button></div>
             <input v-model="zstyle.q" type="search" placeholder="Search styles…" class="zstyle-search">
           </div>
-          <div class="zstyle-list">
-            <button v-for="S in zstyleList()" :key="S.cat + '/' + S.name" class="chip trig" :class="{on: zstyle.applied && zstyle.applied.name === S.name && (!zstyle.applied.cat || zstyle.applied.cat === S.cat)}"
-                    @click="applyZStyle(S.name, S.cat)" :title="zstyleTip(S)">{{ zstyleLabel(S) }}</button>
+          <div class="zstyle-grid">
+            <button class="zcard none" :class="{on: !zstyle.applied}" @click="applyZStyle('')" title="No style: your prompt as written"><span class="zcard-pic"><b>No Style</b></span><span class="zcard-name">none</span></button>
+            <div v-for="S in zstyleList()" :key="S.cat + '/' + S.name" class="zcard" :class="{on: zstyle.applied && zstyle.applied.name === S.name && (!zstyle.applied.cat || zstyle.applied.cat === S.cat)}"
+                 role="button" tabindex="0" @click="applyZStyle(S.name, S.cat)" @keydown.enter="applyZStyle(S.name, S.cat)" :title="zstyleTip(S)">
+              <span class="zcard-pic"><img v-if="stylePic(S)" :src="stylePic(S)" alt="" loading="lazy"><i v-else>{{ zstyleLabel(S).split(/[\s/&-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') }}</i></span>
+              <span class="zcard-name">{{ zstyleLabel(S) }}</span>
+              <button class="zcard-fav" :class="{on: styleFavs.includes(styleId(S))}" @click.stop="styleFav(S)" :title="styleFavs.includes(styleId(S)) ? 'Take out of ♥ Favourites' : 'Add to ♥ Favourites'">{{ styleFavs.includes(styleId(S)) ? '♥' : '♡' }}</button>
+            </div>
+            <div v-if="!zstyleList().length" class="hint">{{ zstyle.cat === 'Favourites' && !zstyle.q ? 'No favourites yet: press ♡ on a style to keep it here.' : 'No style matches.' }}</div>
           </div>
-          <div class="hint"><template v-if="zstyleTagForm()"><b>For this model (SD reads only 77 tokens):</b> a short form goes after your words and its negative into the negative prompt. </template><template v-else>Wraps your prompt in the style's description. </template>Click another to swap, the same one again to take it off. Styles from
-            <a href="#" @click.prevent="openLink('zpower')">ZImagePowerNodes</a> (Martin Rizzo, MIT).
-            <button v-if="zstyle.applied" class="link" @click="applyZStyle('')">✕ no style</button></div>
+          <div class="hint"><template v-if="zstyleTagForm()"><b>For this model (SD reads only 77 tokens):</b> a short form goes after your words and its negative into the negative prompt. </template><template v-else>Wraps your prompt in the style's description. </template>Click another to swap, the same one again to take it off.
+            <button class="link" @click="makeStylePreviews(true)" :title="stylePrev.busy ? 'Stop after the picture being made' : 'Make the missing preview pictures for the styles shown here: the same corgi in each, with the model picked in Create'">{{ stylePrev.busy ? '■ Stop previews (' + stylePrev.done + ' of ' + stylePrev.total + ')' : '🐶 Make previews' }}</button>
+            · Styles from <a href="#" @click.prevent="openLink('zpower')">ZImagePowerNodes</a> (Martin Rizzo, MIT) and our own.</div>
         </div>
         <div v-if="ptool === 'saved'" class="wild-panel ptool-panel">
           <div class="row small prompt-presets">

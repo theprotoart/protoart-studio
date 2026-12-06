@@ -223,6 +223,7 @@ const CHECK = `
       ["i2i-faceswap-each", (vm) => { vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "faceswap"; vm.form.swap.which = "pick"; vm.form.swap.each = true;
                                       vm.swapView.found = [{ box: [0.1, 0.1, 0.3, 0.4] }, { box: [0.6, 0.1, 0.8, 0.4] }]; vm.swapView.for = "/tmp/p1.png";
                                       vm.form.swap.picks = [0, 1]; vm.form.swap.people = { 0: { face: "/tmp/a.png", more: ["/tmp/b.png"] } }; }],
+      ["create-styles", (vm) => { vm.queue = []; vm.tab = "create"; vm.ptool = "zstyle"; vm.zstyle.cat = "Popular"; vm.styleFavs = ["photo-noir-photo"]; setTimeout(() => document.querySelector(".zstyle-grid").scrollIntoView(), 150); }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";

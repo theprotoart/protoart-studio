@@ -1417,6 +1417,12 @@ def handle_quick(cmd, a):
         if not src.is_file():
             raise FileNotFoundError("The picture isn't there any more (moved or deleted).")
         return pattern.prepare(src, Path(paths.HOME) / "tmp", f"{os.getpid()}_{int(_t.time() * 1000)}")
+    if cmd == "style_previews":  # 🎨 Styles grid: the corgi preview made for each style on this Mac, {style id: path}
+        import style_previews
+        return style_previews.listing()
+    if cmd == "style_preview_save":  # 🐶 one finished preview -> a small square WebP for its card
+        import style_previews
+        return {"path": style_previews.save(a["src"], a["id"])}
     if cmd == "save_drawing":  # 🔤 a picture drawn in the app (the word shape) -> a PNG file to start from
         import base64
         import io
@@ -2732,7 +2738,7 @@ def run_side(mid, cmd, a):
 
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
 # app stays responsive (an unanswered Check used to leave every other button waiting)
-NET_QUICK = ("select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
+NET_QUICK = ("style_preview_save", "select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
              "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts")  # (that one isn't online, but can take a while for a big folder)
 
 
