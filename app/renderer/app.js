@@ -1521,7 +1521,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.40";
+const APP_VERSION = "1.6.41";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -2049,7 +2049,7 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.41: hidden pictures, drag a box over a face, resize a shape", items: [
+            { h: "1.6.41: hidden pictures, 16 MP MiniMax, styles as a picture grid, drag a box over a face", items: [
               "<b>🌀 Hidden picture</b> (Image to image → 🔤 Fill a shape): hide a spiral, a heart, a word or your own logo inside a whole scene, like the “QR Code Monster” optical illusions: up close it's a misty forest, step back or squint and the shape appears. Pick the shape, type the scene, set <b>🌀 How visible</b>. It runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (⤓ about 158 MB from Civitai), about 5 minutes on an 8 GB Mac. Klein 9B pictures are for non-commercial use.",
               "If macOS stops the graphics chip partway through a picture (“GPU Timeout”, mostly the first try on an 8 GB Mac), the fast engine now starts again and tries once more by itself.",
               "<b>▭ Drag a box over the face</b> (Face swap → ✚ Mark by hand, now the first choice): drag from the forehead to the chin and the face is marked; the engine then looks for the face inside your box and places its eyes, nose and mouth itself (a small, side-on or painted face is found more easily that way). Drag the markers if they're off; 👀 Click eyes, nose, mouth is still there for the most exact fit.",

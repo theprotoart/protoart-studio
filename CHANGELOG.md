@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.41 (not released yet)
+## 1.6.41
 
 - ▭ Face swap → Mark by hand: drag a box over a face (`swapFaceFromBox`, the default `swapView.boxing`); the job sends `mark_boxes` and the engine's `faceswap.refine_in_box` finds the face's 5 landmarks inside the box (unless you moved its markers, `mark_moved`).
 - 🌀 Hidden picture (Fill a shape → `tf_illusion`): FLUX.2 Klein 9B + the Optical Illusion LoRA (cranpeach, Civitai 2432921 / version 2735539, `QRCodeMonster_000002750`, 9B only: `editRecipeFile` falls back to `files["9b"]`), its own trigger wording with `[SCENE]`, strength `shp.ill` 0.8–1.6 (default 1.25, `illusionStrength`); the shape is drawn as Picture 1 as in Fill a shape, never in two steps. Tested on an 8 GB Mac: ~5 min at 768 × 768 from a copy on the Mac's drive.
