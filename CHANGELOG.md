@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.41 (not released yet)
+
+- ▭ Face swap → Mark by hand: drag a box over a face (`swapFaceFromBox`, the default `swapView.boxing`); the job sends `mark_boxes` and the engine's `faceswap.refine_in_box` finds the face's 5 landmarks inside the box (unless you moved its markers, `mark_moved`).
+- ⤢ Fill a shape: `shp.size` (20–160 %, around the middle) for ready shapes, patterns and words.
+- The engine stopping because the app was replaced while open (`appReplaced`: Info.plist version ≠ the running one, or a missing standard module) says to quit and reopen instead of "stopped again".
+
 ## 1.6.40
 
 - 🔁 Chain Face swap → Face from (`flowSetFaceFrom`: a Picture step cabled into Face); template `faceposed` takes the face from the character picture (two pictures instead of three).

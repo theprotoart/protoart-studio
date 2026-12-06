@@ -3236,3 +3236,9 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .hf-box { position: absolute; border: 2px dashed rgba(255,255,255,.7); background: rgba(0,0,0,.15); color: #fff; font: 700 12px/1 sans-serif; padding: 2px; border-radius: 4px; display: flex; align-items: flex-start; justify-content: flex-start; cursor: pointer; }
 .hf-box.on { border: 2px solid #e8b84a; background: rgba(232,184,74,.22); color: #e8b84a; }
 .drawing-box { pointer-events: none; }
+
+.shape-size { align-items: center; gap: 8px; margin-top: 6px; }
+.shape-size input[type=range] { flex: 1; min-width: 120px; max-width: 260px; }
+
+.swap-box-live { position: absolute; border: 2px dashed var(--amber, #ffae2b); background: rgba(255, 174, 43, 0.12); pointer-events: none; border-radius: 4px; }
+.swap-mark-how { margin-bottom: 6px; }

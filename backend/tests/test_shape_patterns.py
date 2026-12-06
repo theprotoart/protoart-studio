@@ -44,6 +44,9 @@ const { chromium } = require('playwright');
     res.turns = [await c({}), await c({ flipH: true }), await c({ flipV: true }), await c({ rot: 90 }), await c({ rot: 180 })];
     const h = async (st) => { const cv = document.createElement('canvas'); await fn.call({ shp: Object.assign({ how: 'ready', ready: 'heart' }, st) }, cv, 256, 256); return [dark(cv, 128, 200), dark(cv, 128, 56)]; };
     res.heartFlip = [await h({}), await h({ flipV: true })];
+    // ⤢ Size: half size leaves the corners of a full-frame pattern white; 100% is as before
+    const sz = async (size) => { const cv = document.createElement('canvas'); await fn.call({ shp: { how: 'ready', ready: 'checker2', size } }, cv, 256, 256); return dark(cv, 20, 20); };
+    res.size = [await sz(100), await sz(50)];
     return res;
   }, [process.argv[1], process.argv[2]]);
   console.log(JSON.stringify(out)); await b.close();
@@ -59,3 +62,4 @@ const { chromium } = require('playwright');
         assert out[pid]["ok"] and 0.2 < out[pid]["black"] < 0.8, (pid, out[pid])
     assert out["turns"] == [True, False, False, False, True]  # (a 2 × 2 board turned 180° looks the same)
     assert out["heartFlip"] == [[True, False], [False, True]]  # the point at the bottom; flipped: at the top
+    assert out["size"] == [True, False]  # half size: the corner is background

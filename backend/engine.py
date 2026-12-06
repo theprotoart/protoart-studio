@@ -8061,11 +8061,13 @@ class Engine:
         else:
             jobs = [(photos(args.get("face"), args.get("more_faces")), args.get("which") or "all")]
         marks = args.get("marks") or None  # faces marked by hand, in the picture's own pixels
+        boxes = list(args.get("mark_boxes") or [])  # ▭ the boxes dragged over faces (None for a face clicked by hand)
         if max(target.size) > 3072:  # very big photos: work on a copy that fits memory
             s = 3072 / max(target.size)
             target = target.resize((int(target.width * s), int(target.height * s)))
             if marks:
                 marks = [[[x * s, y * s] for x, y in m] for m in marks]
+            boxes = [[v * s for v in b] if b else None for b in boxes]
         model = fsw.model_of(args.get("swapper"))  # ★ HyperSwap 1c (default) or inswapper 128
         if self.face_swapper is None or getattr(self.face_swapper, "model", "inswapper") != model:
             if self.face_finder is None:
@@ -8079,6 +8081,15 @@ class Engine:
                     raise
                 raise UserError(f"Couldn't download the face swap model {fsw.MODELS[model]['label']} (~{fsw.MODELS[model]['mb']} MB): "
                                 f"check the internet connection, or pick inswapper. ({e})")
+        refined = 0
+        if marks and any(boxes):  # ▭ a boxed face: the face finder, looking only there, places its eyes, nose and mouth
+            marks = [list(m) for m in marks]
+            for i, b in enumerate(boxes[:len(marks)]):
+                if b and not (args.get("mark_moved") or [False] * len(marks))[i]:
+                    got = fsw.refine_in_box(self.face_finder.net, target, b)
+                    if got:
+                        marks[i] = got
+                        refined += 1
         started = time.time()
         image, n, photos_used = target, 0, []
         for k, ((face_pic, extra), which) in enumerate(jobs):
@@ -8100,7 +8111,7 @@ class Engine:
             photos_used.append(getattr(self.face_swapper, "photos_used", 1))
         info = {"faces": n, **({"people": len(jobs)} if len(jobs) > 1 else {}), "boost": int(args.get("boost") or 1), "licence": self.face_swapper.licence,
                 "swapper": self.face_swapper.label,
-                "likeness_photos": photos_used[0] if len(photos_used) == 1 else photos_used, "marked_by_hand": bool(marks),
+                "likeness_photos": photos_used[0] if len(photos_used) == 1 else photos_used, "marked_by_hand": bool(marks), **({"boxed_faces_found": refined} if refined else {}),
                 **{k: args[k] for k in ("occlusion", "region", "strength", "expression") if args.get(k) not in (None, False, 0)}}
         if getattr(self.face_swapper, "skipped", None):
             info["skipped"] = list(self.face_swapper.skipped)

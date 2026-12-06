@@ -4278,6 +4278,12 @@
             <div v-else-if="shp.how === 'ready'" class="shape-ready">
               <button v-for="sh in shapeList()" :key="sh.id" :class="{on: shp.ready === sh.id}" :title="sh.tip" @click="shp.ready = sh.id; shpSave()">{{ sh.label }}</button>
             </div>
+            <div v-if="shp.how !== 'own'" class="row small shape-size">
+              <label title="Make the shape or word smaller (more background round it) or bigger (it runs off the edges); 100% fills the frame as before">⤢ Size</label>
+              <input type="range" min="20" max="160" step="5" :value="shp.size || 100" @input="shp.size = +$event.target.value; shpSave()" aria-label="Shape size">
+              <span class="hint">{{ shp.size || 100 }}%</span>
+              <button v-if="(shp.size || 100) !== 100" class="link" @click="shp.size = 100; shpSave()">reset</button>
+            </div>
             <div v-if="shp.how === 'ready'" class="row small shape-turn">
               <button class="ghost small" @click="shpTurn(90)" title="Turn the shape a quarter turn clockwise">↻ Rotate</button>
               <button class="ghost small" :class="{on: shp.flipH}" @click="shpFlip('h')" title="Flip it left to right (a mirror image)">⇋ Flip</button>
@@ -4910,6 +4916,7 @@
                         @click.stop="swapTogglePick(i)" :title="form.swap.picks.includes(i) ? 'This face will change (click to leave it)' : 'Click to change this face'">{{ i + 1 }}</button>
               </template>
               <template v-if="form.swap.which === 'mark'">
+                <div v-if="swapView.boxDrag" class="swap-box-live" :style="swapBoxStyle()"></div>
                 <svg class="swap-paint" viewBox="0 0 1000 1000" preserveAspectRatio="none">
                   <path v-for="(st, i) in [...((swapView.cur && swapView.cur.paint) || []), ...(swapView.stroke ? [swapView.stroke] : [])]" :key="'sp' + i"
                         :d="swapStrokePath(st)" :class="'swap-paint-' + st.step" vector-effect="non-scaling-stroke"></path>
@@ -4947,6 +4954,11 @@
               </div>
             </template>
             <div v-else class="swap-mark-steps">
+              <div class="seg small swap-mark-how">
+                <button :class="{on: swapView.boxing}" @click="swapBoxing(true)" title="Drag a box over each face, forehead to chin: the eyes, nose and mouth markers go where they usually are; drag them onto the real ones for the best fit">▭ Drag a box over the face</button>
+                <button :class="{on: !swapView.boxing}" @click="swapBoxing(false)" title="Click (or paint over) the eyes, then the nose, then the mouth corners: the most exact">👀 Click eyes, nose, mouth</button>
+              </div>
+              <div v-if="swapView.boxing" class="hint"><b>Drag a box over a face, from its forehead to its chin.</b> Then drag the markers onto its eyes, nose and mouth if they're off. Box as many faces as you want.</div>
               <div v-if="swapView.cur" class="swap-steps-row">
                 <span v-for="st in [['eyes', '1 · 👀 Eyes'], ['nose', '2 · 👃 Nose'], ['mouth', '3 · 👄 Mouth']]" :key="st[0]" class="swap-step"
                       :class="{on: swapView.cur.step === st[0], done: ['eyes', 'nose', 'mouth'].indexOf(st[0]) < ['eyes', 'nose', 'mouth'].indexOf(swapView.cur.step)}">{{ st[1] }}</span>

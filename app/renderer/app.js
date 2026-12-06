@@ -20,6 +20,15 @@ let currentTab = "create";
 // 🔁 Face swap → ✚ Mark by hand: the swapper places a face by 5 points (the eye on the picture's left, the other eye,
 // the nose tip, the mouth's left and right corners). What wasn't marked is filled in from the usual proportions of a
 // face (ArcFace's template). f: {eyes: [p, p] | null, nose: p | null, mouth: [p] | [p, p] | null}, points 0..1.
+// ▭ A face box (0..1 of the picture, any two corners, forehead to chin) -> a marked face: eyes, nose tip and mouth
+// corners where they sit in an average face that fills the box. null for a box too small to be a face.
+function swapFaceFromBox(b) {
+  const x0 = Math.min(b[0], b[2]), x1 = Math.max(b[0], b[2]), y0 = Math.min(b[1], b[3]), y1 = Math.max(b[1], b[3]);
+  const w = x1 - x0, h = y1 - y0;
+  if (w < 0.015 || h < 0.015) return null;
+  const at = (fx, fy) => [+(x0 + w * fx).toFixed(4), +(y0 + h * fy).toFixed(4)];
+  return { eyes: [at(0.33, 0.42), at(0.67, 0.42)], nose: at(0.5, 0.62), mouth: [at(0.37, 0.79), at(0.63, 0.79)], box: [x0, y0, x1, y1] };
+}
 function swapFivePoints(f, W, H) {
   const P = (p) => [p[0] * W, p[1] * H], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
   const len = (v) => Math.hypot(v[0], v[1]) || 1, perp = (d) => [-d[1], d[0]];  // d → pointing "down" the face
@@ -1893,7 +1902,7 @@ const protoartApp = createApp({
       chain: { steps: loadJSON("protoart.chain", []).map((x) => ({ lora: "", lora_weight: 1, extra: "", ...x, result: "", q: "" })),
                running: false, stopped: false, at: -1, done: 0 },  // 🔗 Model chain
       swapOver: false,
-      swapView: { found: null, for: "", w: 0, h: 0, cur: null, busy: false, stroke: null },  // cur: the face being marked {step, eyes, nose, mouth}  // 🔁 the faces found / being marked
+      swapView: { found: null, for: "", w: 0, h: 0, cur: null, busy: false, stroke: null, boxing: true, boxDrag: null },  // cur: the face being marked {step, eyes, nose, mouth}  // 🔁 the faces found / being marked
       libPicker: { open: false, rows: [], text: "", more: false, onPick: null, title: "" },  // 📚 pick a picture from the Library for a box
       promptBox: null,       // the 📒 My prompts window: {name} = saving, {name: null} = managing
       undoNegative: null,
@@ -2026,6 +2035,11 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.41: drag a box over a face, resize a shape", items: [
+              "<b>▭ Drag a box over the face</b> (Face swap → ✚ Mark by hand, now the first choice): drag from the forehead to the chin and the face is marked; the engine then looks for the face inside your box and places its eyes, nose and mouth itself (a small, side-on or painted face is found more easily that way). Drag the markers if they're off; 👀 Click eyes, nose, mouth is still there for the most exact fit.",
+              "<b>⤢ Size</b> in 🔤 Fill a shape: make the shape or word smaller (more background round it) or bigger (it runs off the edges), next to ↻ Rotate and the flips.",
+              "If Protoart Studio is updated while it's open (a new version dragged into Applications), it now says so and asks you to quit and reopen it, instead of “The engine stopped again … No module named 'types'”.",
+            ] },
             { h: "1.6.40: Face &amp; head swap up front, Fix hands that finds and fixes hands, Chain keeps going", items: [
               "<b>🖐 Fix hands</b>: 🔍 Find hands boxes each hand (click a box to leave that hand, ✚ draw a box round one it missed), the hand prompt is already in, and the hand finder (Florence-2) downloads by itself the first time.",
               "<b>🔁 Face swap → Face from</b> (Chain): pick which 🖼 Picture step's face goes in, without a cable. The template <b>A character in a new pose, with their own face</b> takes the face from the character picture by itself (no third picture needed).",
@@ -8580,6 +8594,8 @@ const protoartApp = createApp({
         const sh = SHAPES.find((x) => x.id === s.ready) || SHAPES[0];
         g.save();  // ↻ turned and ⇋ / ⇵ flipped around the middle
         g.translate(W / 2, H / 2); g.rotate(((+s.rot || 0) % 360) * Math.PI / 180); g.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1); g.translate(-W / 2, -H / 2);
+        const big = Math.max(0.2, Math.min(1.6, (+s.size || 100) / 100));  // ⤢ Size: smaller or bigger round the middle (bigger runs off the edges)
+        if (big !== 1) { g.translate(W / 2, H / 2); g.scale(big, big); g.translate(-W / 2, -H / 2); }
         if (sh.draw) sh.draw(g, W, H, fg, bg);  // a full-frame pattern
         else {
           const k = Math.min(W, H) * 0.86 / 100;
@@ -8602,6 +8618,7 @@ const protoartApp = createApp({
       const m = g.measureText("H"), capH = (m.actualBoundingBoxAscent || 72) / 100;  // cap height per px of font size
       const gap = 0.28;
       px = Math.min(px, (H * 0.84) / (lines.length * capH + (lines.length - 1) * capH * gap));
+      px *= Math.max(0.2, Math.min(1.6, (+s.size || 100) / 100));  // ⤢ Size
       g.font = font(px);
       const step = px * capH * (1 + gap), block = px * capH * lines.length + px * capH * gap * (lines.length - 1);
       const top = (H - block) / 2 + px * capH;
@@ -11504,6 +11521,12 @@ const protoartApp = createApp({
     onEngineExit(info) {
       this.backendDead = true;
       this.endLostCalls();
+      if (info.replaced || /No module named '(types|enum|re|json|os|abc|functools|collections)'/.test(info.tail || "")) {
+        this.holdJobs();
+        this.error = "Protoart Studio was updated (or moved) while it was open, so its engine can't start from the old " +
+          "copy. Quit it (⌘Q) and open it again; your pictures, settings and models are kept.";
+        return;
+      }
       const killed = info.signal === "SIGKILL" || info.signal === "SIGTERM";
       const why = killed
         ? "macOS stopped it, usually because the Mac ran out of memory. Close other big apps, use a smaller size or fewer extras (Hi-res fix and Face detailer use the most)."
@@ -12707,10 +12730,15 @@ const protoartApp = createApp({
         }
         if (which === "mark") {
           const W = this.swapView.w, H = this.swapView.h;
-          if (!(sw.marks || []).length || !W) return (this.error = "Mark a face first: click its 2 eyes, nose and 2 mouth corners on the picture.");
+          if (!(sw.marks || []).length || !W) return (this.error = "Mark a face first: drag a box over it (forehead to chin), or click its eyes, nose and mouth.");
           const pts = sw.marks.map((m) => swapFivePoints(m, W, H));
           if (pts.some((x) => !x)) return (this.error = "A marked face needs both eyes, or the nose and the mouth: mark more of it.");
           extra.marks = pts;
+          // ▭ boxed faces: the engine looks for the face inside its box first (unless you moved its markers yourself)
+          if (sw.marks.some((m) => m.box)) {
+            extra.mark_boxes = sw.marks.map((m) => (m.box ? [m.box[0] * W, m.box[1] * H, m.box[2] * W, m.box[3] * H] : null));
+            extra.mark_moved = sw.marks.map((m) => !!m.moved);
+          }
           which = "all";
         }
         if (each) {
@@ -13438,7 +13466,7 @@ const protoartApp = createApp({
       if (w === "mark") {
         if (this.swapView.for !== this.form.init_image) this.form.swap.marks = [];
         this.form.swap.marks = (this.form.swap.marks || []).filter((m) => m && !Array.isArray(m));  // (older marks: 5 bare points)
-        if (!this.form.swap.marks.length) this.swapMarkStart();
+        if (!this.form.swap.marks.length && !this.swapView.boxing) this.swapMarkStart();
       }
     },
     async swapFindFaces() {
@@ -13489,6 +13517,7 @@ const protoartApp = createApp({
       this.swapView.cur = { step: "eyes", eyes: [], nose: [], mouth: [], paint: [] };
     },
     swapMarkDown(e) {  // click a feature, or paint over it with the brush (each stroke becomes its point)
+      if (this.form.swap.which === "mark" && this.swapView.boxing && this.$refs.swapImg && !e.button) return this.swapBoxDown(e);
       if (this.form.swap.which !== "mark" || !this.swapView.cur || !this.$refs.swapImg || e.button) return;
       e.preventDefault();
       const c = this.swapView.cur, stroke = { step: c.step, pts: [this.swapMarkPoint(e)] };
@@ -13502,6 +13531,39 @@ const protoartApp = createApp({
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
+    },
+    // ▭ Drag a box over the face: the eyes, nose and mouth go where they usually sit in a face that fills the box;
+    // drag any marker to fit it better
+    swapBoxDown(e) {
+      e.preventDefault();
+      const a = this.swapMarkPoint(e);
+      this.swapView.boxDrag = { a, b: a };
+      const move = (ev) => { if (this.swapView.boxDrag) this.swapView.boxDrag = { a, b: this.swapMarkPoint(ev) }; };
+      const up = () => {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+        const d = this.swapView.boxDrag;
+        this.swapView.boxDrag = null;
+        if (!d) return;
+        const face = swapFaceFromBox([d.a[0], d.a[1], d.b[0], d.b[1]]);
+        if (!face) { this.status = "Drag from one corner of the face to the other (forehead to chin)"; return; }
+        this.swapView.cur = null;
+        this.form.swap.marks.push(face);
+        this.swapView.for = this.form.init_image;
+        this.status = `Face ${this.form.swap.marks.length} marked: drag its eye, nose and mouth markers onto the real ones for the best fit, box another face, or press 🔁 Swap`;
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    },
+    swapBoxStyle() {
+      const d = this.swapView.boxDrag;
+      if (!d) return null;
+      const [x0, x1] = [d.a[0], d.b[0]].sort((p, q) => p - q), [y0, y1] = [d.a[1], d.b[1]].sort((p, q) => p - q);
+      return { left: x0 * 100 + "%", top: y0 * 100 + "%", width: (x1 - x0) * 100 + "%", height: (y1 - y0) * 100 + "%" };
+    },
+    swapBoxing(on) {
+      this.swapView.boxing = !!on;
+      if (on) this.swapView.cur = null;
+      else if (!this.form.swap.marks.length) this.swapMarkStart();
     },
     swapMarkStroke(st) {
       const c = this.swapView.cur;
@@ -13590,6 +13652,7 @@ const protoartApp = createApp({
       const move = (ev) => {
         this._swapDragged = true;
         const pt = this.swapMarkPoint(ev);
+        if (face.box) face.moved = true;  // (your own placement wins over the face finder's)
         if (d.key === "nose" && !Array.isArray(face.nose)) face.nose = pt;
         else face[d.key].splice(d.j, 1, pt);
       };

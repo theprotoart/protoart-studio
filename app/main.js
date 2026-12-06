@@ -37,6 +37,19 @@ let jobsInQueue = 0; // from the backend's "queue" messages; dev auto-restart wa
 let stderrTail = "";
 let quitting = false;
 
+// The app was replaced on disk while it was open (a new version dragged into Applications): its engine then starts
+// from a half-copied or newer Python ("No module named 'types'"), and the fix is to quit and open it again.
+function appReplaced() {
+  if (!PACKAGED) return false;
+  try {
+    const plist = fs.readFileSync(path.join(process.resourcesPath, "..", "Info.plist"), "utf8");
+    const m = plist.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/);
+    return !m || m[1] !== app.getVersion();
+  } catch {
+    return true;  // (Info.plist gone mid-copy)
+  }
+}
+
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
@@ -89,7 +102,7 @@ function startBackend() {
     if (!quitting && !proc.expectedExit) {
       const why = signal ? `(ended by signal ${signal})` : `(exit code ${code})`;
       console.error("backend stopped unexpectedly", why);
-      send("backend:exit", { code, signal: signal || null, tail: stderrTail + "\n" + why });
+      send("backend:exit", { code, signal: signal || null, tail: stderrTail + "\n" + why, replaced: appReplaced() });
     }
   });
   proc.on("error", (err) => send("backend:exit", { code: -1, tail: String(err) }));

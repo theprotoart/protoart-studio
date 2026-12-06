@@ -99,3 +99,64 @@ def test_a_failing_extra_is_skipped():
         raise RuntimeError("bad shape")
     s._extra["occluder"] = FakeNet(boom)
     assert s._try("occlusion", s.occlusion_mask, np.zeros((64, 64, 3), np.uint8)) is None and s.skipped == ["occlusion"]
+
+
+def test_face_boxed_by_hand():
+    """▭ Drag a box over the face: the five points come from the box (eyes above the nose above the mouth, inside
+    it), and the engine's face finder, looking only inside the box, places them on the real face when it finds one."""
+    import re
+    import subprocess
+    import shutil
+    import json as _json
+    import faceswap
+    from PIL import Image
+    app = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
+    if shutil.which("node"):
+        i = app.index("function swapFaceFromBox(")
+        fn = app[i:app.index("\n}\n", i) + 2]
+        js = fn + "\nconsole.log(JSON.stringify([swapFaceFromBox([0.6, 0.5, 0.2, 0.1]), swapFaceFromBox([0.1, 0.1, 0.11, 0.3])]));"
+        out = _json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30).stdout)
+        f, tiny = out
+        assert tiny is None
+        assert f["box"] == [0.2, 0.1, 0.6, 0.5]
+        (lx, ly), (rx, ry) = f["eyes"]
+        assert 0.2 < lx < rx < 0.6 and ly == ry < f["nose"][1] < f["mouth"][0][1] < 0.5
+    assert re.search(r"extra\.mark_boxes = ", app)
+
+    class Net:
+        def detect_faces(self, bgr, conf_threshold=0.5):
+            h, w = bgr.shape[:2]  # one face in the middle of whatever it is shown
+            return [[w * 0.3, h * 0.3, w * 0.7, h * 0.7, 0.9, w * 0.4, h * 0.45, w * 0.6, h * 0.45, w * 0.5, h * 0.55,
+                     w * 0.42, h * 0.62, w * 0.58, h * 0.62]]
+    stub = False
+    try:
+        import torch  # noqa: F401
+    except ImportError:  # (no torch on this machine: find_faces only needs its no_grad; taken away again below)
+        import contextlib
+        import types
+        sys.modules["torch"] = types.SimpleNamespace(no_grad=contextlib.nullcontext)
+        stub = True
+    try:
+        check_refine(faceswap)
+    finally:
+        if stub:
+            sys.modules.pop("torch", None)
+
+
+def check_refine(faceswap):
+    from PIL import Image
+
+    class Net:
+        def detect_faces(self, bgr, conf_threshold=0.5):
+            h, w = bgr.shape[:2]  # one face in the middle of whatever it is shown
+            return [[w * 0.3, h * 0.3, w * 0.7, h * 0.7, 0.9, w * 0.4, h * 0.45, w * 0.6, h * 0.45, w * 0.5, h * 0.55,
+                     w * 0.42, h * 0.62, w * 0.58, h * 0.62]]
+    img = Image.new("RGB", (1000, 800))
+    lm = faceswap.refine_in_box(Net(), img, [400, 300, 600, 500])
+    assert lm and len(lm) == 5
+    assert 400 < lm[0][0] < lm[1][0] < 600 and 300 < lm[0][1] < lm[3][1] < 500  # back in the picture's pixels, in the box
+
+    class Nobody:
+        def detect_faces(self, bgr, conf_threshold=0.5):
+            return []
+    assert faceswap.refine_in_box(Nobody(), img, [400, 300, 600, 500]) is None

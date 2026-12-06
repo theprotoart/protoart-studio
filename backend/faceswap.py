@@ -120,6 +120,31 @@ def find_faces(face_net, image, min_score=0.6):
     return out
 
 
+def refine_in_box(face_net, image, box, min_score=0.3):
+    """▭ A face boxed by hand: look for it inside the box (cut out with room round it and enlarged, so a small or
+    stylised face is found more easily) -> its 5 landmarks in the picture's pixels, or None to keep the box's guess."""
+    x0, y0, x1, y1 = [float(v) for v in box]
+    w, h = x1 - x0, y1 - y0
+    if w < 8 or h < 8:
+        return None
+    pad = 0.35
+    L, T = max(0, int(x0 - w * pad)), max(0, int(y0 - h * pad))
+    R, B = min(image.width, int(x1 + w * pad)), min(image.height, int(y1 + h * pad))
+    crop = image.crop((L, T, R, B))
+    k = max(1.0, 512 / max(crop.size))
+    if k > 1:
+        crop = crop.resize((int(crop.width * k), int(crop.height * k)))
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    for f in find_faces(face_net, crop, min_score=min_score):
+        fx0, fy0, fx1, fy1 = [v / k for v in f["box"]]
+        if L + fx0 <= cx <= L + fx1 and T + fy0 <= cy <= T + fy1:  # (the face the box is round)
+            lm = f["landmarks"] / k
+            lm[:, 0] += L
+            lm[:, 1] += T
+            return lm.tolist()
+    return None
+
+
 class FaceSwapper:
     def __init__(self, face_net, emit=None, model=DEFAULT):
         """face_net: facexlib's RetinaFace (detailer.FaceFinder(...).net). model: "hyperswap" (default) or "inswapper"."""
