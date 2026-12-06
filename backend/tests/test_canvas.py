@@ -76,7 +76,7 @@ def test_canvas_view_logic():
 
 def test_big_choices_hold_every_mode_once():
     groups = _js("G")
-    assert [g["id"] for g in groups] == ["edit", "restyle", "fix", "combine", "canvas"]  # (🧱 Canvas: its own view)
+    assert [g["id"] for g in groups] == ["edit", "faces", "restyle", "fix", "combine", "canvas"]  # (🧱 Canvas: its own view)
     assert next(g for g in groups if g["id"] == "canvas")["modes"] == []
     modes = [m for g in groups for m in g["modes"]]
     assert len(modes) == len(set(modes))

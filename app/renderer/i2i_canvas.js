@@ -7,10 +7,11 @@
 (function () {
   const I2I_GROUPS = [
     { id: "edit", icon: "✨", title: "Edit with words", text: "Say what to change", modes: ["edit", "text", "camera"] },
-    { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, new light, or swap faces", modes: ["change", "relight", "faceswap"] },
+    { id: "faces", icon: "🔁", title: "Face & head swap", text: "Someone's face (or whole head, hair too) on a person", modes: ["faceswap"] },
+    { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look or new light", modes: ["change", "relight"] },
     { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, fix hands, paint over, grow", modes: ["detail", "hands", "inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, mockups", modes: ["combine", "mockup"] },
-    { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },
+    { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [] },
   ];
 
   // 🔍 Add detail (like DiffusionBee's Tile): the prompt that works best for adding detail without changing the
@@ -269,6 +270,7 @@
       },
       i2iGroup() {
         if (this.i2iView === "canvas") return "canvas";
+        if (this.isHeadSwap()) return "faces";  // 🧑 Head swap is Edit with words' recipe, shown under Face & head swap
         const g = I2I_GROUPS.find((x) => x.modes.includes(this.form.i2i_mode));
         return g ? g.id : "edit";
       },
@@ -276,14 +278,22 @@
         const g = I2I_GROUPS.find((x) => x.id === this.i2iGroup());
         return !!g && g.modes.includes(mode);
       },
+      isHeadSwap() { return this.form.i2i_mode === "edit" && this.form.edit_recipe === "head_swap"; },
+      pickHeadSwap() {  // 🧑 Head swap: ✨ Edit with words with the BFS Head swap recipe (Picture 2: the head to put in)
+        this.i2iView = "i2i";
+        this.setI2iMode("edit");
+        if (this.form.edit_recipe !== "head_swap") this.pickEditRecipe("head_swap");
+      },
       pickI2iGroup(g) {
         if (g.id === "canvas") return this.openCanvas();  // 🧱 its own view, not a mode
         if (g.id === this.i2iGroup() && this.i2iView !== "canvas") return;
+        if (this.isHeadSwap() && g.id !== "faces") this.pickEditRecipe("head_swap");  // (leaving it: the recipe comes off)
         this.i2iView = "i2i";
         this.setI2iMode(g.modes[0]);
       },
       pickI2iMode(m) {
         this.i2iView = "i2i";
+        if (this.isHeadSwap() && m !== "edit") this.pickEditRecipe("head_swap");
         this.setI2iMode(m);
       },
 

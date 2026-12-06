@@ -9,6 +9,7 @@
 - 🔗 Chain: `flowRun({ skip })` passes over ⚠ steps (▶ Run without that step, `flow.offer`), `flowRun({ resume })` re-uses finished steps after a stop or error (▶ Continue the run).
 - 🖐 Fix hands: `detailer.box_crop` mask has a solid core (box + 20%) and feathers out to box + 42% (the soft edge crossed the hand: ghost fingers); img2img models redraw hands at strength + 0.15; a hint in Image to image when the model isn't Klein.
 - 🖐 Find hands found no hands: `hand_boxes` used Florence-2's outline search (one region, no boxes); now phrase grounding (`find_words(..., boxes_only=True)`), a box per hand, whole-person boxes left out.
+- 🔁 Image to image: Face & head swap is its own group (`I2I_GROUPS` id `faces`), out of Restyle, with 🧑 Head swap (`pickHeadSwap`: edit mode + the `head_swap` recipe, `isHeadSwap` keeps the group lit); Chain bar ＋ 🧑 Head swap (`flowAddHeadSwap`); the mode bar hides for a one-mode group; Canvas no longer wide (six cards, three rows).
 - 🖐 Fix hands with Klein: `_fix_words` says where the hand is in its crop (a hand at the picture's edge isn't in the middle) and to keep the photo's look; the Image to image tip no longer gives an object as its example.
 - 🔤 Chain: `flowTextEdit` (🔤 Change its text under a result, and on right-click) opens Image to image → Text & balloons with the picture and finds the writing.
 

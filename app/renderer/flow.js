@@ -500,6 +500,14 @@
         const t = TOOLS.find((x) => x.id === n.tool);
         return t ? t.icon + " " + t.label : "🧰 Tool";
       },
+      flowAddHeadSwap() {  // ＋ 🧑 Head swap on the bar: an Edit with words step with the Head swap recipe and a Picture 2
+        const n = this.flowAdd("edit");
+        const klein = this.flowModels("edit").find((m) => String(m.id).startsWith("flux2_klein"));
+        if (klein) n.model = klein.id;
+        this.flowPickRecipe(n, "head_swap");
+        this.flowSave();
+        return n;
+      },
       flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar
         const n = this.flowAdd("tool");
         n.tool = tool;

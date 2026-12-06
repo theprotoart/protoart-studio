@@ -1409,7 +1409,10 @@
     </div>
     <div v-if="flowUi.add" class="flow-palette">
       <span v-for="g in FLOW_GROUPS" :key="g.id" class="flow-group"><b>{{ g.label }}</b>
-        <button v-for="t in FLOW_TYPES.filter((x) => x.group === g.id && x.id !== 'tool')" :key="t.id" class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
+        <template v-for="t in FLOW_TYPES.filter((x) => x.group === g.id && x.id !== 'tool')" :key="t.id">
+          <button class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
+          <button v-if="t.id === 'faceswap'" class="ghost small" :disabled="flow.running" @click="flowAddHeadSwap()" title="The whole head (face, hair, head shape) from Picture 2 onto the person coming in: an ✏️ Edit with words step with the 🧑 Head swap recipe (FLUX.2 Klein + the BFS LoRA, MIT)">＋ 🧑 Head swap</button>
+        </template>
         <template v-if="g.id === 'finish'">
           <button v-for="q in FLOW_QUICK" :key="q.tool" class="ghost small" :disabled="flow.running" @click="flowAddTool(q.tool)" :title="q.tip">＋ {{ q.icon }} {{ q.label }}</button>
           <button class="ghost small" :disabled="flow.running" @click="flowAdd('tool')" :title="FLOW_TYPES.find((x) => x.id === 'tool').tip">＋ 🧰 Other tool</button>
@@ -4151,8 +4154,8 @@
           <button v-for="g in I2I_GROUPS" :key="g.id" class="i2i-group" :class="{on: i2iGroup() === g.id, wide: g.wide}" @click="pickI2iGroup(g)">
             <span class="ig-icon">{{ g.icon }}</span><b>{{ g.title }}</b><small>{{ g.text }}</small></button>
         </div>
-        <div class="seg i2i-modes">
-          <button v-show="inI2iGroup('edit')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'edit'}" @click="pickI2iMode('edit')" title="Describe a change in words (FLUX.2 Klein): “make the jacket red”, “add a hat”, “make it a watercolour”">✨ Edit with words</button>
+        <div v-show="i2iGroup() === 'faces' || (I2I_GROUPS.find((g) => g.id === i2iGroup()) || {modes: []}).modes.length > 1" class="seg i2i-modes">
+          <button v-show="inI2iGroup('edit') && !isHeadSwap()" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'edit'}" @click="pickI2iMode('edit')" title="Describe a change in words (FLUX.2 Klein): “make the jacket red”, “add a hat”, “make it a watercolour”">✨ Edit with words</button>
           <button v-show="inI2iGroup('change')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'change'}" @click="pickI2iMode('change')" title="Change the whole picture, keep as much as you like">🔄 Change it</button>
           <button v-show="inI2iGroup('detail')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'detail'}" @click="pickI2iMode('detail')" title="More detail and sharpness, the picture kept (like DiffusionBee's Tile): one click, the prompt is ready">🔍 Add detail</button>
           <button v-show="inI2iGroup('hands')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'hands'}" @click="pickI2iMode('hands')" title="Finds each hand and draws it again (extra or missing fingers, melted hands), the rest of the picture kept">🖐 Fix hands</button>
@@ -4165,7 +4168,8 @@
           <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup'}" @click="pickI2iMode('mockup')" title="Print your design on a blank product (a skateboard deck, a t-shirt, a mug): exactly as it is, with the product's light and shade, no AI redraw">🛹 Mockup</button>
           <button v-show="inI2iGroup('camera')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" title="See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)">📷 Camera angle</button>
           <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
-          <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap'}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
+          <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap' && !isHeadSwap()}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
+          <button v-show="i2iGroup() === 'faces'" :class="{on: i2iView !== 'canvas' && isHeadSwap()}" @click="pickHeadSwap()" title="The whole head from another photo (face, hair, head shape) onto the person in this picture, in its light and pose: FLUX.2 Klein with the BFS Head swap LoRA (MIT, downloaded the first time). Picture 2 is the head to put in. Only people you have permission to use">🧑 Head swap</button>
         </div>
         <div v-if="(form.i2i_mode === 'inpaint' || (form.i2i_mode === 'outpaint' && form.outpaint_engine === 'model')) && inpaintModels.some((m) => m.family === family)" class="hint inpaint-model-note">
           <label class="check" title="Inpainting models are made for filling in painted areas: edges blend in better. Off: your model at the top does it.">
