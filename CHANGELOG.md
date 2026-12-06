@@ -6,6 +6,7 @@
 - ⤢ Fill a shape: `shp.size` (20–160 %, around the middle) for ready shapes, patterns and words.
 - 🧠 MiniMax-H3: 16 MP sizes (`h3_engine.SIZES` 3552 × 4736 / 4736 × 3552, `MAX_SIDE` 5632; Create tier `xxl`, Edit work size `4096`, `snap` to 32 up to 5632 for h3); at 8 MP or more the references go in at 2 MP (Picture 1) and 1 MP (the rest) (`_h3_ref_sides`, `h3_engine.mp_side`), as in MiniMax's ComfyUI write-ups.
 - 🧠 MiniMax-H3 sampler: `h3_sampler: "lcm"` sets `H3_LCM=1.1,0.9` in the worker; vendored `dit.py` gets an LCM path (clean guess, fresh noise for the next level at s_noise 1.1 → 0.9, ComfyUI's SamplerLCM), Euler unchanged (SOURCE.txt notes the change).
+- 🎨 Styles phase 1: `style_tags.js` (`STYLE_TAGS` "cat/name" → [tags, negative] for all 149, `STYLE_LABELS` clearer names, saved names unchanged); `applyZStyle(name, cat)` on SD families puts the tags after your words and the negative in the negative prompt (both taken off again); the 123 count is now 149.
 - v-prediction checkpoints: `_use_v_prediction` (a `v_pred` key in your own SDXL file) sets `prediction_type=v_prediction`, `rescale_betas_zero_snr`, `timestep_spacing=trailing` on the scheduler every sampler is built from.
 - The engine stopping because the app was replaced while open (`appReplaced`: Info.plist version ≠ the running one, or a missing standard module) says to quit and reopen instead of "stopped again".
 

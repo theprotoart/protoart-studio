@@ -2041,6 +2041,7 @@ const protoartApp = createApp({
               "<b>🧠 MiniMax-H3-Image at 16 MP</b>, the size it's trained on: Create's size buttons have <b>16 MP</b> (3552 × 4736 for a 3:4 portrait, 4736 × 3552 landscape) and Image to image's 🧠 Work size has <b>16 MP</b>. It's slow on small Macs (best with 32 GB or more): the time is shown before it starts.",
               "<b>MiniMax's edit speed-up</b>: drawing at 8 MP or more, your photo goes in at about 2 MP and each outfit, product or background picture at about 1 MP, while the result stays full size (about twice as fast as feeding them in full).",
               "<b>Sampler for MiniMax-H3</b> (Create and Edit with words): <b>Euler</b> (as before) or <b>LCM</b>, what MiniMax's ComfyUI template uses (fresh noise each step, at 1.1 going down to 0.9). Same time; try both on your pictures.",
+              "<b>🎨 Styles fit SD 1.5 and SDXL</b>: those models read only about 77 words' worth of prompt, and the long style descriptions (made for Z-Image) went in front, so your own words were cut off. On SD 1.5 and SDXL (Pony, Illustrious…) each of the 149 styles now adds a few short tags after your words and its own negative prompt; Z-Image, FLUX, Klein and MiniMax keep the full description. Look-alike styles got clearer names (Comic 1 / 2 / 3 → American Comic Cover, European Comic, Ligne Claire Sci-Fi; the two Marble Statues and Low-Polys).",
               "<b>v-prediction SDXL checkpoints</b> (NoobAI-XL V-Pred and others with a “v_pred” mark) now draw properly: they get a v-prediction scheduler with zero terminal SNR instead of coming out grey and washed out.",
               "If Protoart Studio is updated while it's open (a new version dragged into Applications), it now says so and asks you to quit and reopen it, instead of “The engine stopped again … No module named 'types'”.",
             ] },
@@ -14099,25 +14100,46 @@ const protoartApp = createApp({
     },
     zstyleList() {  // 🎨 the styles in the picked category, or matching the search (any category)
       const all = window.Z_STYLES || [], q = (this.zstyle.q || "").trim().toLowerCase();
-      return q ? all.filter((S) => S.name.toLowerCase().includes(q)) : all.filter((S) => S.cat === this.zstyle.cat);
+      return q ? all.filter((S) => S.name.toLowerCase().includes(q) || this.zstyleLabel(S).toLowerCase().includes(q))
+        : all.filter((S) => S.cat === this.zstyle.cat);
     },
-    applyZStyle(name) {  // 🎨 wraps the prompt in a style (another click swaps it, the same one takes it off)
+    zstyleLabel(S) { return (window.STYLE_LABELS || {})[S.cat + "/" + S.name] || S.name; },
+    zstyleTagForm() {  // SD 1.5 / SDXL (Pony, Illustrious…) read 77 tokens: short tags after your words, + a negative
+      return SD_FAMILIES.includes(this.family);
+    },
+    zstyleTip(S) {
+      const t = this.zstyleTagForm() && (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
+      return t ? `For this model: "…, ${t[0]}" (negative: ${t[1]})` : (S.pre + "…" + S.post).replace(/\s+/g, " ").trim().slice(0, 300);
+    },
+    applyZStyle(name, cat) {  // 🎨 wraps the prompt in a style (another click swaps it, the same one takes it off)
       const f = this.form, a = this.zstyle.applied;
       if (a) {
         let p = f.prompt;
-        if (p.startsWith(a.pre)) p = p.slice(a.pre.length);
+        if (a.pre && p.startsWith(a.pre)) p = p.slice(a.pre.length);
         if (a.post && p.endsWith(a.post)) p = p.slice(0, -a.post.length);
         f.prompt = p;
+        if (a.neg) f.negative_prompt = (f.negative_prompt || "").replace(a.neg, "");
         this.zstyle.applied = null;
       }
-      if (!name || (a && a.name === name)) return;
-      const S = (window.Z_STYLES || []).find((x) => x.name === name);
+      if (!name || (a && a.name === name && (!cat || a.cat === cat))) return;
+      const all = window.Z_STYLES || [];
+      const S = all.find((x) => x.name === name && (!cat || x.cat === cat));
       if (!S) return;
       if (!f.prompt.trim()) { this.error = "Type what the picture shows first, then pick a style."; return; }
-      const post = S.post ? "\n" + S.post.trim() : "";
-      f.prompt = S.pre + f.prompt.trim() + post;
-      this.zstyle.applied = { name, pre: S.pre, post };
-      this.status = `🎨 ${name} style on the prompt`;
+      const tags = this.zstyleTagForm() && (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
+      if (tags) {
+        // SD reads only the first 77 tokens: your words first, the style's few tags after them, its negative below
+        const post = ", " + tags[0];
+        const neg = (f.negative_prompt || "").trim() ? ", " + tags[1] : tags[1];
+        f.prompt = f.prompt.trim() + post;
+        f.negative_prompt = (f.negative_prompt || "").trim() + neg;
+        this.zstyle.applied = { name, cat: S.cat, pre: "", post, neg, tags: true };
+      } else {
+        const post = S.post ? "\n" + S.post.trim() : "";
+        f.prompt = S.pre + f.prompt.trim() + post;
+        this.zstyle.applied = { name, cat: S.cat, pre: S.pre, post };
+      }
+      this.status = `🎨 ${this.zstyleLabel(S)} style on the prompt` + (tags ? " (short form for this model, with a negative)" : "");
     },
     applyFilmLook(id) {  // 🎞 wraps the prompt in a film look (another click swaps it, the same one takes it off)
       const f = this.form, a = this.film.applied;

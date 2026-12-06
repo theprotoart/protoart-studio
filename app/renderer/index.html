@@ -416,7 +416,7 @@
                   :title="'Enhance: rewrite your prompt with more detail (' + (naturalPrompts() ? 'a detailed description' : 'tags, best for ' + familyLabel) + ')'">
             <i class="ptool-lamp" :class="{on: form.enhance_prompt}"></i>✨<b>Enhance</b></button>
           <button class="ptool" :class="{open: ptool === 'image'}" @click="togglePtool('image')" title="Turn a picture into a prompt (or drop a picture on the prompt box)">🖼<b>From image</b></button>
-          <button class="ptool" :class="{open: ptool === 'zstyle', on: !!zstyle.applied}" @click="togglePtool('zstyle')" title="Styles: wrap your prompt in one of 123 photo, illustration and wild styles (made for Z-Image Turbo; fine with other models that read sentences). Click another to swap, the same one to take it off">🎨<b>Styles</b></button>
+          <button class="ptool" :class="{open: ptool === 'zstyle', on: !!zstyle.applied}" @click="togglePtool('zstyle')" title="Styles: wrap your prompt in one of 149 photo, illustration, wild and effect styles (sentences for Z-Image, FLUX, Klein and MiniMax; a short form with a negative for SD 1.5 and SDXL). Click another to swap, the same one to take it off">🎨<b>Styles</b></button>
           <template v-if="ptoolsMore || ['saved', 'random', 'ideas', 'film', 'convert'].includes(ptool) || wild.open || batch.open">
           <button class="ptool" :class="{open: ptool === 'saved'}" @click="togglePtool('saved')" title="📒 Prompts you saved: use one, or save this one">📒<b>Saved</b></button>
           <button class="ptool" :class="{open: ptool === 'random'}" @click="randomPrompt(); ptool = 'random'; wild.open = false"
@@ -483,10 +483,10 @@
             <input v-model="zstyle.q" type="search" placeholder="Search styles…" class="zstyle-search">
           </div>
           <div class="zstyle-list">
-            <button v-for="S in zstyleList()" :key="S.name" class="chip trig" :class="{on: zstyle.applied && zstyle.applied.name === S.name}"
-                    @click="applyZStyle(S.name)" :title="(S.pre + '…' + S.post).replace(/\s+/g, ' ').trim().slice(0, 300)">{{ S.name }}</button>
+            <button v-for="S in zstyleList()" :key="S.cat + '/' + S.name" class="chip trig" :class="{on: zstyle.applied && zstyle.applied.name === S.name && (!zstyle.applied.cat || zstyle.applied.cat === S.cat)}"
+                    @click="applyZStyle(S.name, S.cat)" :title="zstyleTip(S)">{{ zstyleLabel(S) }}</button>
           </div>
-          <div class="hint">Wraps your prompt in the style's description; click another to swap, the same one again to take it off. Styles from
+          <div class="hint"><template v-if="zstyleTagForm()"><b>For this model (SD reads only 77 tokens):</b> a short form goes after your words and its negative into the negative prompt. </template><template v-else>Wraps your prompt in the style's description. </template>Click another to swap, the same one again to take it off. Styles from
             <a href="#" @click.prevent="openLink('zpower')">ZImagePowerNodes</a> (Martin Rizzo, MIT).
             <button v-if="zstyle.applied" class="link" @click="applyZStyle('')">✕ no style</button></div>
         </div>
@@ -1312,14 +1312,14 @@
       <button v-if="tab === 'create' && ['zimage', 'flux2', 'flux3'].includes(family) && (opts.hidden_guides || []).includes('zstyles')" class="ghost small h3-presets-show"
               @click="opts.hidden_guides = opts.hidden_guides.filter((k) => k !== 'zstyles'); saveOpts()" title="Show the 🎨 style presets again">🎨 Show style presets</button>
       <div v-if="tab === 'create' && ['zimage', 'flux2', 'flux3'].includes(family) && !(opts.hidden_guides || []).includes('zstyles')" class="card cn-guide model-guide h3-presets zstyle-card">
-        <div class="cn-guide-head"><h3>🎨 Style presets <span class="hint">· 123 styles from ZImagePowerNodes (made for Z-Image Turbo, fine with FLUX): type what the picture shows, then pick a style: it goes on top of your prompt · press it again to take it off</span></h3><span class="grow"></span>
+        <div class="cn-guide-head"><h3>🎨 Style presets <span class="hint">· 149 styles (from ZImagePowerNodes, made for Z-Image Turbo, plus our own; SD 1.5 and SDXL get a short form): type what the picture shows, then pick a style: it goes on top of your prompt · press it again to take it off</span></h3><span class="grow"></span>
           <button class="ghost small" @click="hideModelGuide('zstyles')" title="Fold the styles away (a small button brings them back)">✕</button></div>
         <div class="zstyle-top">
           <div class="seg"><button v-for="c in ['Photo', 'Illustration', 'Wild', 'Effects']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''">{{ c }}</button></div>
           <input v-model="zstyle.q" type="search" placeholder="Search styles…" class="zstyle-search">
         </div>
         <div class="seg seg-wrap edit-recipes zstyle-list">
-          <button v-for="S in zstyleList()" :key="S.name" :class="{on: zstyle.applied && zstyle.applied.name === S.name}" @click="applyZStyle(S.name)" :title="S.pre + '…' + (S.post || '')">{{ S.name }}</button>
+          <button v-for="S in zstyleList()" :key="S.cat + '/' + S.name" :class="{on: zstyle.applied && zstyle.applied.name === S.name && (!zstyle.applied.cat || zstyle.applied.cat === S.cat)}" @click="applyZStyle(S.name, S.cat)" :title="zstyleTip(S)">{{ zstyleLabel(S) }}</button>
           <button :class="{on: !zstyle.applied}" @click="applyZStyle('')" title="No style: your prompt as written">✕ None</button>
         </div>
       </div>
@@ -7349,6 +7349,7 @@
 <script src="puppet.js"></script>
 <script src="tag_dictionary.js"></script>
 <script src="zimage_styles.js"></script>
+<script src="style_tags.js"></script>
 <script src="gender_swap.js"></script>
 <script src="text_tool.js"></script>
 <script src="prompt_generator.js"></script>

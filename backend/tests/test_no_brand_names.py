@@ -22,3 +22,7 @@ def test_one_name_for_how_much_to_change():
     html = (R / "index.html").read_text()
     assert "Change strength" not in html and "Denoise (change strength)" not in html
     assert html.count("How much to change") >= 4
+
+
+def test_style_tags_have_no_brand_names():
+    assert not re.search(BRANDS, (R / "style_tags.js").read_text())
