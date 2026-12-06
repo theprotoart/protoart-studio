@@ -39,6 +39,12 @@ def friendly(msg):
     return msg
 
 
+class GpuTimeout(EngineError):
+    """macOS's GPU watchdog stopped the fast engine ("GPU Timeout Error"): on 8 GB Macs it happens on a first try
+    while weights are still coming in from the drive. The worker can't be used after it (the next call failed with a
+    confusing "scaled_dot_product_attention(): incompatible function arguments"), so it's started again."""
+
+
 class CancelledError(Exception):
     pass
 
@@ -148,7 +154,7 @@ class MlxEngine:
     def start(self):
         if self.proc and self.proc.poll() is None:
             return
-        self.q = queue.Queue()
+        q = self.q = queue.Queue()  # this worker's own queue: a killed worker's last "exit" can't reach the next one
         env = dict(os.environ, PYTHONUNBUFFERED="1")
         self.proc = subprocess.Popen([str(self.python), str(self.worker_script)], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -158,10 +164,10 @@ class MlxEngine:
         def read_out():
             for line in proc.stdout:
                 try:
-                    self.q.put(json.loads(line))
+                    q.put(json.loads(line))
                 except ValueError:
                     print("[mlx]", line.rstrip(), file=sys.stderr, flush=True)
-            self.q.put({"type": "exit"})
+            q.put({"type": "exit"})
 
         def read_err():
             for line in proc.stderr:
@@ -205,8 +211,34 @@ class MlxEngine:
             except Exception:
                 p.kill()
 
-    def request(self, msg, on_event=None, finish=("done", "loaded"), skip_event=None):
-        """Send one command and wait for its result, passing progress/preview/status events on."""
+    def request(self, msg, on_event=None, finish=("done", "loaded"), skip_event=None, _retry=True):
+        """Send one command and wait for its result, passing progress/preview/status events on.
+
+        A picture stopped by macOS's GPU watchdog is tried once more in a fresh worker with the same model loaded again
+        (🌀 Hidden picture on an 8 GB Mac: every first try timed out after ~14 s, every second try worked)."""
+        try:
+            ev = self._request(msg, on_event, finish, skip_event)
+        except GpuTimeout:
+            last = getattr(self, "_last_load", None)
+            if not _retry or msg.get("cmd") != "generate" or not last or self.cancel_event.is_set():
+                raise
+            self.emit({"type": "status", "msg": "macOS stopped the graphics chip (GPU timeout): starting the fast engine "
+                                                "again and trying once more…"})
+            p, self.proc = self.proc, None
+            if p and p.poll() is None:
+                try:
+                    p.kill()
+                except Exception:  # noqa: BLE001
+                    pass
+            self._request(dict(last), None, ("done", "loaded"), None)
+            ev = self.request(msg, on_event, finish, skip_event, _retry=False)
+        if msg.get("cmd") == "load":
+            self._last_load = dict(msg)
+        elif msg.get("cmd") == "unload":
+            self._last_load = None
+        return ev
+
+    def _request(self, msg, on_event, finish, skip_event):
         self.start()
         self._cmd = msg.get("cmd")
         if self._cmd not in ("load", "unload", "write", "ping"):  # 🔥 this job's picture is made on the fast engine
@@ -267,7 +299,10 @@ class MlxEngine:
             if t == "error":
                 if ev.get("cancelled"):
                     raise CancelledError()
-                raise EngineError(friendly(ev.get("msg")) or "fast engine error")
+                raw = str(ev.get("msg") or "")
+                if "GPU Timeout" in raw or "kIOGPUCommandBufferCallbackErrorTimeout" in raw:
+                    raise GpuTimeout(friendly(raw) or raw)
+                raise EngineError(friendly(raw) or "fast engine error")
             if t == "exit":
                 self.proc = None
                 if sent_cancel:

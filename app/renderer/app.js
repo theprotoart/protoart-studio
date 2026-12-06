@@ -1039,6 +1039,15 @@ const EDIT_RECIPES = [
             { id: "around", kind: "item", label: "What's around it", ph: "[BACKGROUND]", dflt: "a green meadow" }],
     prompt: "Make a brand-new, full-colour, realistic picture. Picture 1 is only a layout guide: use its dark shape for the outline and nothing else from it: not its colours, not its edges.\nThe background: [BACKGROUND] fills the entire frame from edge to edge, in its own natural colours, lit and detailed like a real scene. There is no white, grey or plain empty area anywhere: every part outside the shape shows [BACKGROUND].\nThe shape: in the exact outline of the dark shape from Picture 1 (same position, size, proportions, every edge and corner), the shape is made entirely of [MATERIAL], in its own natural colours, packed densely right up to the edges, with real texture, highlights and shadows, sitting on or in the background as part of the same scene. If the shape is lettering, every letter stays clearly readable with its exact form and spacing.\nThe shape reads instantly from a distance against the background. The shape has no outline, border, stroke or drop shadow: where the material ends, the background begins. Nothing dark, grey or white remains from the guide. No extra text.",
     licence: "no LoRA: the edit model alone" },
+  // 🌀 Hidden picture (optical illusion, the "QR Code Monster" idea): the shape is hidden in a whole scene, seen when you
+  // squint or step back. FLUX.2 Klein 9B + the Optical Illusion LoRA (cranpeach, Civitai; its own trigger wording, kept
+  // exactly). 9B only: there's no 4B version. Tested on an 8 GB Mac: ~5 min at 768 from a copy on the Mac's own drive
+  { id: "tf_illusion", label: "🌀 Hidden picture", group: "shape", by: "cranpeach", files: { "9b": { url: "https://civitai.com/models/2432921?modelVersionId=2735539", name: "QRCodeMonster_000002750", mb: 158 } },
+    p1: "the shape (black on white)", weight: 1.25, nostyle: true,
+    tip: "Hides the shape (a spiral, a word, a heart, your own logo) inside a whole scene: up close it's a forest or a village, step back or squint and the shape appears. FLUX.2 Klein 9B with the Optical Illusion LoRA (about 158 MB, from Civitai).",
+    slots: [{ id: "scene", kind: "item", label: "The scene", ph: "[SCENE]", dflt: "a misty pine forest at dawn with sunbeams" }],
+    prompt: "turn the image into [SCENE] while preserving the outlines and shapes of the original image",
+    licence: "LoRA: images may be sold; FLUX.2 Klein 9B itself is non-commercial (FLUX Non-Commercial licence)" },
   // 🔁 Seamless pattern: a tile that repeats with no visible join (fabric, wallpaper, game texture). Its own card builds
   // the wording; the picture is shifted by half and the cross where the edges meet is repainted (pattern.py)
   { id: "tf_pattern", label: "🔁 Seamless pattern", group: "pattern", by: "", files: null, p1: "the picture", prompt: "",
@@ -2040,7 +2049,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.41: drag a box over a face, resize a shape", items: [
+            { h: "1.6.41: hidden pictures, drag a box over a face, resize a shape", items: [
+              "<b>🌀 Hidden picture</b> (Image to image → 🔤 Fill a shape): hide a spiral, a heart, a word or your own logo inside a whole scene, like the “QR Code Monster” optical illusions: up close it's a misty forest, step back or squint and the shape appears. Pick the shape, type the scene, set <b>🌀 How visible</b>. It runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (⤓ about 158 MB from Civitai), about 5 minutes on an 8 GB Mac. Klein 9B pictures are for non-commercial use.",
+              "If macOS stops the graphics chip partway through a picture (“GPU Timeout”, mostly the first try on an 8 GB Mac), the fast engine now starts again and tries once more by itself.",
               "<b>▭ Drag a box over the face</b> (Face swap → ✚ Mark by hand, now the first choice): drag from the forehead to the chin and the face is marked; the engine then looks for the face inside your box and places its eyes, nose and mouth itself (a small, side-on or painted face is found more easily that way). Drag the markers if they're off; 👀 Click eyes, nose, mouth is still there for the most exact fit.",
               "<b>⤢ Size</b> in 🔤 Fill a shape: make the shape or word smaller (more background round it) or bigger (it runs off the edges), next to ↻ Rotate and the flips.",
               "<b>🧠 MiniMax-H3-Image at 16 MP</b>, the size it's trained on: Create's size buttons have <b>16 MP</b> (3552 × 4736 for a 3:4 portrait, 4736 × 3552 landscape) and Image to image's 🧠 Work size has <b>16 MP</b>. It's slow on small Macs (best with 32 GB or more): the time is shown before it starts.",
@@ -3027,6 +3038,14 @@ const protoartApp = createApp({
               "<b>4 Speed</b>: <b>✂ More accurate</b> (the default) makes it in 2 steps: first what it's put on, over the whole picture, then the filling inside the shape only, so the outline is exact and nothing spills over (about twice as long; the first step also lands in your Library). <b>⚡ Quicker</b> does it in one step, with the outline followed more loosely.",
               "<b>⚙ More options</b>: <b>🔤 Use your own font</b> (any font installed on this Mac, or 📂 a .ttf / .otf file, kept until the app closes), <b>Stack the letters</b>, <b>◐ Invert</b> (the filling goes all around the shape instead: letters cut out of a field of flowers) and <b>a look to follow</b> (an optional style picture).",
               "<b>MiniMax-H3-Image</b> gives the best result (about 20 minutes a step on an 8 GB Mac); <b>FLUX.2 Klein</b> is much quicker for tries. Thick, bold fonts and simple shapes work best: thin lines and small gaps get lost in the filling. While Fill a shape is picked, the tools that don't apply (painting, More pictures, Quick edits, the prompt box) are hidden.",
+            ] },
+            { h: "🌀 Hidden picture: a shape hidden in a scene (optical illusion)", items: [
+              "Image to image → ✨ Edit with words → 🔤 Fill a shape → <b>🌀 Hidden picture</b>. The shape is hidden in a whole scene: up close you see the scene, and when you step back, squint or look at a small copy the shape appears (the “QR Code Monster” illusions).",
+              "<b>1 Pick a shape</b> as in Fill a shape: a ⭐ ready shape (🌀 spiral, @ bold spiral, rings, checkerboards, a heart, a star…), a 🔤 word in a thick font, or 🖼 your own black shape on white (a logo, a silhouette). <b>⤢ Size</b>, ↻ Rotate, the flips and ◐ Invert work too.",
+              "<b>2 Hide it in</b>: the scene, e.g. “a misty pine forest at dawn with sunbeams”, “a cozy mountain village with snowy rooftops at dusk”, “ocean waves at sunset”, “a field of sunflowers”. Scenes with lots of shapes to bend (trees, roofs, clouds, waves, rocks) hide it best.",
+              "<b>🌀 How visible</b>: 1.25 is the LoRA maker's suggestion. Lower (towards 0.8) hides the shape more; higher (up to 1.6) shows it boldly, but it can start to look painted on, like pale bands across the sky.",
+              "It runs on <b>FLUX.2 Klein 9B</b> with the <b>Optical Illusion LoRA</b> by cranpeach (⤓ Download on the card, about 158 MB from Civitai; Civitai may ask for your API key). On an 8 GB Mac a 768 × 768 picture takes about 5 minutes once Klein 9B is on the Mac's own drive (the first picture copies it there, about 9 GB, if there's room). If macOS stops the graphics chip (“GPU Timeout”), it tries once more by itself.",
+              "Licence: the LoRA allows selling the images, but FLUX.2 Klein 9B is <b>non-commercial</b> (FLUX Non-Commercial licence), so pictures made with it are for personal use.",
             ] },
             { h: "✨ Effects lab: sparkler trails, engraving, fluted glass", items: [
               "Tools → <b>✨ Effects lab</b> (also the patchbay's <b>FX</b> module). Pick an effect, see it in the module's 👁 preview, then <b>✨ Make it</b>. No model or download; a second or two.",
@@ -5178,7 +5197,7 @@ const protoartApp = createApp({
     },
     "post.film": { deep: true, handler() { if (this.filmLive) this.filmPreview(); } },
     "post.fx": { deep: true, handler() { if (this.fxPrev || this.post.fx.effect !== "sparkler") this.fxPreview(); } },
-    "form.edit_recipe"(v) { if (v === "tf_shape") this.$nextTick(() => this.shapePreview()); },
+    "form.edit_recipe"(v) { if (v === "tf_shape" || v === "tf_illusion") this.$nextTick(() => this.shapePreview()); },
     family() {  // Pony ↔ SD 1.5: Create's ControlNet switches to the same kind made for the new model type
       const cc = this.form.cc;
       if (cc && cc.type && this.ccTypeNow && this.ccTypeNow !== cc.type) { cc.type = this.ccTypeNow; this.ccMap = null; }
@@ -8682,13 +8701,20 @@ const protoartApp = createApp({
       const p = this.shp, w = (this.form.tf && this.form.tf.words) || {};
       const shape = p.how === "word" ? `the word “${p.word}” (${this.shapeFontOwn() || p.font}${p.stack ? ", stacked" : ""})`
         : p.how === "ready" ? (SHAPES.find((x) => x.id === p.ready) || {}).tip || p.ready : "your own shape";
+      if (this.form.edit_recipe === "tf_illusion")
+        return { "Shape": shape, "Hidden in": String(w.scene || "").trim() || "a misty pine forest at dawn with sunbeams (example)",
+                 "Inverted": p.invert ? "yes" : "", "Strength": String(this.illusionStrength()), ...(extra || {}) };
       return { "Shape": shape, "Filled with": String(w.material || "").trim() || "yellow flowers (example)",
                "Put on": String(w.around || "").trim() || "a green meadow (example)", "Inverted": p.invert ? "yes" : "", "Text style": this.textFx() ? this.textFx().label : "",
                "Outline": p.how === "own" ? "" : p.exact ? "✂ More accurate (2 steps)" : "⚡ Quicker (1 step)", ...(extra || {}) };
     },
+    illusionStrength() {  // 🌀 how strongly the shape shows through: 0.8 (hidden, subtle) to 1.6 (bold); 1.25 as its maker suggests
+      const v = +this.shp.ill;
+      return v >= 0.8 && v <= 1.6 ? v : 1.25;
+    },
     shapeState() {  // 🔤 the Fill a shape card as it is, so ↺ Use these settings can put it back
       const w = this.form.tf.words || {}, pics = this.form.tf.pics || {};
-      return { shp: JSON.parse(JSON.stringify(this.shp)), words: { material: w.material || "", around: w.around || "" },
+      return { shp: JSON.parse(JSON.stringify(this.shp)), words: { material: w.material || "", around: w.around || "", scene: w.scene || "" },
                pics: { style: pics.style || "" }, own: this.shp.how === "own" ? this.form.init_image || "" : "" };
     },
     async shapeExact(rec) {  // ✂ Exact outline: 1 the background over the whole frame, 2 the material painted in the shape only
@@ -11206,7 +11232,7 @@ const protoartApp = createApp({
     editRecipe() { return EDIT_RECIPES.find((r) => r.id === this.form.edit_recipe) || null; },
     editRecipeFile(r = this.editRecipe()) {  // the LoRA for the Klein model Edit with words uses now (9B when picked and there's one)
       if (!r || !r.files) return null;
-      return (this.editModelId() === "flux2_klein9b_mlx_q4" && r.files["9b"]) || r.files["4b"];
+      return (this.editModelId() === "flux2_klein9b_mlx_q4" && r.files["9b"]) || r.files["4b"] || r.files["9b"];  // 🌀 9B only
     },
     editRecipeLora(r = this.editRecipe()) {  // that LoRA in your LoRA list, if it's downloaded (any letter case)
       const f = this.editRecipeFile(r), want = f && f.name.toLowerCase();
@@ -11233,6 +11259,7 @@ const protoartApp = createApp({
         this.status = `${r.label} runs on FLUX.2 Klein (${f.edit_model.includes("9b") ? "9B" : "4B"}): it keeps the photo's own detail and the face closer than MiniMax-H3.`;
       }
       if (!r && old && f.prompt === old.prompt) f.prompt = "";
+      if (r && r.id === "tf_illusion") this.status = "🌀 Hidden picture runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (about 5 minutes on an 8 GB Mac).";
       if (r && r.files && !r.files["9b"] && this.form.edit_model === "flux2_klein9b_mlx_q4") this.status = `${r.label} is made for Klein 4B: it uses 4B.`;
       this.recipeMsg = "";
     },
@@ -11268,7 +11295,8 @@ const protoartApp = createApp({
       if (!r) return {};
       if (!r.files) return { recipe: r.id };  // no LoRA: the edit model you picked
       const l = this.editRecipeLora(r), file = this.editRecipeFile(r);
-      return { recipe: r.id, loras: l ? [{ name: l.name, weight: 1.0 }] : [],
+      const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
+      return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
                edit_model: file === r.files["9b"] ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" };
     },
     async loadStoppedTraining() {  // ▶ Continue: the last stopped training, if its progress is still there
@@ -12721,7 +12749,7 @@ const protoartApp = createApp({
       if (await this.i2iPicsCheck()) return;  // a picture that's gone: say so plainly (it's taken off)
       if (!["edit", "remove"].includes(this.form.i2i_mode)) this.dropMismatchedLoras();
       const f = this.form;
-      const shapeDrawn = f.i2i_mode === "edit" && ((f.edit_recipe === "tf_shape" && this.shp.how !== "own")  // 🔤 drawn for you
+      const shapeDrawn = f.i2i_mode === "edit" && ((["tf_shape", "tf_illusion"].includes(f.edit_recipe) && this.shp.how !== "own")  // 🔤 drawn for you
                                                    || (f.edit_recipe === "tf_pattern" && this.pat.from === "words"));  // 🔁 from words
       if (!f.init_image && !shapeDrawn) return (this.error = "Add a picture first.");
       if (f.i2i_mode === "faceswap") {  // 🔁 inswapper_128: no model or prompt involved
@@ -12845,7 +12873,7 @@ const protoartApp = createApp({
             f.init_image = path; this.controlMap = null;
           }
           if (!f.init_image) return (this.error = "🔤 Fill a shape: drop your black shape on white in the box first.");
-          if (this.shp.exact && this.shp.how !== "own" && !this.textFx()) return this.shapeExact(rec);  // ✂ the exact outline, in 2 steps
+          if (rec.id === "tf_shape" && this.shp.exact && this.shp.how !== "own" && !this.textFx()) return this.shapeExact(rec);  // ✂ the exact outline, in 2 steps
           if (this.shp.how === "own" && this.shp.invert) {  // ◐ Invert your own shape: white on black, made in the backend
             const size = await new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([1024, 1024]); im.src = this.fileUrl(f.init_image); });
             const k = Math.min(1, 1536 / Math.max(...size));
@@ -12855,8 +12883,10 @@ const protoartApp = createApp({
             } catch (e) { return (this.error = "Couldn't invert the shape: " + (e.message || e)); }
           }
         }
+        if (rec && rec.id === "tf_illusion" && !this.editRecipeLora(rec))
+          return (this.error = "🌀 Hidden picture needs its LoRA first: press ⤓ Download on its card (about 158 MB, from Civitai).");
         // 🔤 Fill a shape always builds from its own wording (its card has no prompt box; an older prompt left in it was used)
-        const tfb = rec && rec.slots ? this.tfBuild(rec, rec.group === "shape" ? (this.textFx() ? TEXT_FX_PROMPT : rec.prompt) : f.prompt) : null;  // 🎭 Transform a person: its boxes
+        const tfb = rec && rec.slots ? this.tfBuild(rec, rec.group === "shape" ? (rec.id === "tf_shape" && this.textFx() ? TEXT_FX_PROMPT : rec.prompt) : f.prompt) : null;  // 🎭 Transform a person: its boxes
         if (tfb && tfb.refs.length > this.editRefMax())
           return (this.error = `${rec.label}: this edit model takes ${this.editRefMax()} extra pictures and there are ${tfb.refs.length}. Type some of the items instead of dropping a picture, or pick FLUX 3 (9) or MiniMax-H3 (15) as the edit model.`);
         if (rec && !rec.slots) {  // 🧬 / 🔁 two-picture recipes
@@ -16346,7 +16376,7 @@ const protoartApp = createApp({
       if (st.words) f.tf.words = { ...(f.tf.words || {}), ...st.words };
       if (st.pics) f.tf.pics = { ...(f.tf.pics || {}), ...st.pics };
       let pic = s.init_image || "";
-      if (s.recipe === "tf_shape") pic = st.own || "";  // a word or a ready shape is drawn again from the card
+      if (s.recipe === "tf_shape" || s.recipe === "tf_illusion") pic = st.own || "";  // a word or a ready shape is drawn again from the card
       if (s.recipe === "tf_pattern") pic = st.picture || "";
       if (pic) { f.init_image = pic; this.controlMap = null; }
       if (!s.recipe) {
