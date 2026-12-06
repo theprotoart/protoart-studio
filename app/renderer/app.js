@@ -2038,6 +2038,9 @@ const protoartApp = createApp({
             { h: "1.6.41: drag a box over a face, resize a shape", items: [
               "<b>▭ Drag a box over the face</b> (Face swap → ✚ Mark by hand, now the first choice): drag from the forehead to the chin and the face is marked; the engine then looks for the face inside your box and places its eyes, nose and mouth itself (a small, side-on or painted face is found more easily that way). Drag the markers if they're off; 👀 Click eyes, nose, mouth is still there for the most exact fit.",
               "<b>⤢ Size</b> in 🔤 Fill a shape: make the shape or word smaller (more background round it) or bigger (it runs off the edges), next to ↻ Rotate and the flips.",
+              "<b>🧠 MiniMax-H3-Image at 16 MP</b>, the size it's trained on: Create's size buttons have <b>16 MP</b> (3552 × 4736 for a 3:4 portrait, 4736 × 3552 landscape) and Image to image's 🧠 Work size has <b>16 MP</b>. It's slow on small Macs (best with 32 GB or more): the time is shown before it starts.",
+              "<b>MiniMax's edit speed-up</b>: drawing at 8 MP or more, your photo goes in at about 2 MP and each outfit, product or background picture at about 1 MP, while the result stays full size (about twice as fast as feeding them in full).",
+              "<b>Sampler for MiniMax-H3</b> (Create and Edit with words): <b>Euler</b> (as before) or <b>LCM</b>, what MiniMax's ComfyUI template uses (fresh noise each step, at 1.1 going down to 0.9). Same time; try both on your pictures.",
               "If Protoart Studio is updated while it's open (a new version dragged into Applications), it now says so and asks you to quit and reopen it, instead of “The engine stopped again … No module named 'types'”.",
             ] },
             { h: "1.6.40: Face &amp; head swap up front, Fix hands that finds and fixes hands, Chain keeps going", items: [
@@ -4841,9 +4844,10 @@ const protoartApp = createApp({
       const t = { sd15: [512, 640, 768], sdxl: [768, 1024, 1280], anima: [768, 1024, 1280], ernie: [640, 768, 1024], flux: [512, 768, 1024], flux2: [512, 768, 1024], flux3: [768, 1024, 1280],
                   moss: [768, 1024, 1456], fibo2: [1024, 1536, 2048], krea2: [1024, 1536, 2048], other: [512, 768, 1024] };
       const [s, m, l] = t[this.family] || t.other;
-      if (this.family === "h3")  // MiniMax-H3-Image is made for big pictures: up to 2048 (about 4 / 6 / 9 / 13 min on 8 GB)
+      if (this.family === "h3")  // MiniMax-H3-Image is made for big pictures: up to 2048 (about 4 / 6 / 9 / 13 min on 8 GB),
+        // and 16 MP, what it's trained on (3552 × 4736 for a 3:4 portrait: slow, best on 32 GB Macs)
         return [{ id: "s", label: "Draft", side: 1024 }, { id: "m", label: "Medium", side: 1280 }, { id: "l", label: "Large", side: 1536 },
-                { id: "xl", label: "Best", side: 2048 }];
+                { id: "xl", label: "Best", side: 2048 }, { id: "xxl", label: "16 MP", side: 4096 }];
       // models made for bigger pictures get a fourth button at their published best size
       if (this.family === "zimage")  // Z-Image Turbo: the official demo's 1024 / 1280 / 1536 sizes (768 for quick drafts)
         return [{ id: "s", label: "Draft", side: 768 }, { id: "m", label: "Medium", side: 1024 }, { id: "l", label: "Large", side: 1280 },
@@ -5550,6 +5554,7 @@ const protoartApp = createApp({
     },
     // -------------------------------------------------------------- size / steps
     snap(v) {
+      if (this.family === "h3") return Math.min(5632, Math.max(256, Math.round(v / 32) * 32));  // (16 MP: 3552 × 4736)
       const m = SD_FAMILIES.includes(this.family) || this.family === "anima" ? 8 : 16;
       return Math.min(2048, Math.max(256, Math.round(v / m) * m));
     },
@@ -10963,7 +10968,8 @@ const protoartApp = createApp({
     },
     h3EditArgs() {  // MiniMax-H3-Image's edit size (768 / 896 / 1024) and how big the extra pictures go in
       // on a Mac under 16 GB an edit has no ⚡ speed (it needs a 2048 work size, which runs out of memory there)
-      return { h3_side: this.form.h3_side || "", h3_ref_detail: !!this.form.h3_ref_detail, h3_speed: this.h3SpeedEdit() ? this.form.h3_speed || "" : "" };
+      return { h3_side: this.form.h3_side || "", h3_ref_detail: !!this.form.h3_ref_detail, h3_speed: this.h3SpeedEdit() ? this.form.h3_speed || "" : "",
+               h3_sampler: this.form.h3_sampler || "" };
     },
     h3RoleOf(i) {  // 🧩 the role of picture i (0 = your picture, 1… = More pictures)
       const r = this.form.h3_roles || [];

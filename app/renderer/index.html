@@ -968,13 +968,13 @@
         </div>
         <div class="span2 size-row">
           <div><label>Width</label>
-            <input title="Width in pixels" type="number" list="dims-list" min="256" max="2048" step="8" :value="form.width"
+            <input title="Width in pixels" type="number" list="dims-list" min="256" :max="family === 'h3' ? 5632 : 2048" step="8" :value="form.width"
                    @input="setSide('width', $event.target.value, false)" @change="setSide('width', $event.target.value, true)"></div>
           <button class="ghost link-btn" :class="{on: form.size_link}" @click="toggleSizeLink"
                   :title="form.size_link ? 'Width and height are linked (keeps the shape). Click to unlink.' : 'Link width and height to keep the shape'">
             🔗</button>
           <div><label>Height</label>
-            <input title="Height in pixels" type="number" list="dims-list" min="256" max="2048" step="8" :value="form.height"
+            <input title="Height in pixels" type="number" list="dims-list" min="256" :max="family === 'h3' ? 5632 : 2048" step="8" :value="form.height"
                    @input="setSide('height', $event.target.value, false)" @change="setSide('height', $event.target.value, true)"></div>
           <button class="ghost link-btn" @click="swapSize" title="Swap width and height (portrait ⇄ landscape)">⇄</button>
           <datalist id="dims-list"><option v-for="v in dims" :key="v" :value="v"></option></datalist>
@@ -985,6 +985,11 @@
             <button :class="{on: form.h3_speed === 'fast'}" @click="h3SetSpeed('fast', 'create')" title="A quick draft in 2 steps (the pDMD few-step LoRA, about 2 GB, downloaded the first time): about a third of the time, good for checking the layout and colours. Up close it looks grainy and plastic, with a fine dotted texture: make the final one with Balanced or ★ Best">⚡ Draft</button>
             <button :class="{on: form.h3_speed === 'balanced'}" @click="h3SetSpeed('balanced', 'create')" title="A faster good picture in 4 steps (the same LoRA): about two thirds of the time, much cleaner than ⚡ Draft; a little less fine detail than ★ Best">Balanced</button>
             <button :class="{on: !form.h3_speed}" @click="form.h3_speed = ''" title="The usual 6 steps: the best result">★ Best</button>
+          </div>
+          <label title="How the steps are taken. Euler: h3-image-mlx's own (as before). LCM: what MiniMax's ComfyUI template uses (SamplerLCM, fresh noise each step at 1.1 → 0.9): often crisper skin and texture. Same time either way">Sampler</label>
+          <div class="seg mod-seg h3-sampler">
+            <button :class="{on: form.h3_sampler !== 'lcm'}" @click="form.h3_sampler = ''">Euler</button>
+            <button :class="{on: form.h3_sampler === 'lcm'}" @click="form.h3_sampler = 'lcm'">LCM (ComfyUI's)</button>
           </div></template>
         </div>
         <div v-if="family === 'h3' && form.h3_speed" class="span2 hint h3-speed-note">⚡ {{ form.h3_speed === 'fast' ? 'Draft' : 'Balanced' }} draws at 2048 (🧠 Best quality), the size its speed-up is made for; smaller, it uses ★ Best's 6 steps.</div>
@@ -4539,9 +4544,14 @@
             </template>
             <label title="The size MiniMax-H3-Image works at (the bigger, the sharper faces and lettering come out, and the longer it takes)">🧠 Work size</label>
             <div class="seg mod-seg">
-              <button v-for="z in ['768', '896', '1024', '1280', '1536', '2048']" :key="z" :title="'about ' + h3EditMinutes({h3_side: z, refs: new Array((form.edit_refs || []).filter(Boolean).length).fill(1)}) + ' min on this Mac' + (z === '2048' ? ': its best, for a final picture' : '')" :class="{on: (form.h3_side || (sys.ram_gb && sys.ram_gb < 12 ? '768' : '1024')) === z}" @click="form.h3_side = z">{{ z }}</button>
+              <button v-for="z in ['768', '896', '1024', '1280', '1536', '2048', '4096']" :key="z" :title="(z === '4096' ? '16 MP (3552 × 4736 for a 3:4 portrait): the size MiniMax-H3 is trained on. Your picture goes in at 2 MP and the extra pictures at 1 MP (MiniMax\'s own speed-up). ' : '') + 'about ' + h3EditMinutes({h3_side: z, refs: new Array((form.edit_refs || []).filter(Boolean).length).fill(1)}) + ' min on this Mac' + (z === '2048' ? ': its best, for a final picture' : '')" :class="{on: (form.h3_side || (sys.ram_gb && sys.ram_gb < 12 ? '768' : '1024')) === z}" @click="form.h3_side = z">{{ z === '4096' ? '16 MP' : z }}</button>
             </div>
             <div class="span2 hint h3-time" :class="{slow: h3EditMinutes({refs: new Array((form.edit_refs || []).filter(Boolean).length).fill(1)}) > 15}">⏱ {{ h3TimeNote() }}</div>
+            <label title="How the steps are taken. Euler: h3-image-mlx's own (as before). LCM: what MiniMax's ComfyUI template uses (SamplerLCM, fresh noise each step at 1.1 → 0.9). Same time either way">Sampler</label>
+            <div class="seg mod-seg h3-sampler">
+              <button :class="{on: form.h3_sampler !== 'lcm'}" @click="form.h3_sampler = ''">Euler</button>
+              <button :class="{on: form.h3_sampler === 'lcm'}" @click="form.h3_sampler = 'lcm'">LCM (ComfyUI's)</button>
+            </div>
             <label class="check" title="More pictures go in at 512 (a quarter of the work of 1024 each: enough for a face, an outfit or a style). Tick this for 768 when small details matter (lettering on a label, a pattern), about twice as long per picture"><input type="checkbox" v-model="form.h3_ref_detail"> More pictures in more detail <span class="hint">(slower)</span></label>
           </template>
           <template v-if="!['tf_shape', 'tf_pattern'].includes(form.edit_recipe)">  <!-- 🔤 Fill a shape has its own simple card: none of this -->

@@ -32,7 +32,10 @@ LICENCE_NAME = "MiniMax-H3-Image Community License"
 LICENCE_URL = "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE"
 EXCLUDED = "the United States, the European Union, the United Kingdom and the Republic of Korea"
 SIZES = [(1024, 1024), (896, 1152), (1152, 896), (832, 1216), (1216, 832), (768, 1344), (1344, 768),
-         (1536, 1536), (2048, 2048), (1536, 2048), (2048, 1536)]
+         (1536, 1536), (2048, 2048), (1536, 2048), (2048, 1536),
+         (3552, 4736), (4736, 3552), (4096, 4096)]  # 16 MP: what the model is trained on (MiniMax's ComfyUI examples)
+MAX_SIDE = 5632  # (their campaign-board example is 5472 × 3072)
+SAMPLERS = ("euler", "lcm")  # euler: h3-image-mlx's own; lcm: ComfyUI's template (SamplerLCM, s_noise 1.1 → 0.9)
 
 
 class H3Error(Exception):
@@ -320,14 +323,25 @@ def fast_lora(download=False):
     return hf_hub_download(FAST_REPO, FAST_FILE)
 
 
+def mp_side(path, megapixels):
+    """The short side a reference picture goes in at to be about this many megapixels (its own shape kept): MiniMax's
+    speed-up for edits, the person at 2 MP and each outfit or product picture at 1 MP while drawing at 16 MP."""
+    from PIL import Image
+    with Image.open(path) as im:
+        w, h = im.size
+    short, long_ = min(w, h), max(w, h)
+    side = (megapixels * 1e6 * short / long_) ** 0.5
+    return max(256, min(short, int(side) // 32 * 32))
+
+
 def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_event=lambda ev: None,
-            cancel_event=None, ref_sides=None, loras=None, steps=6, preview=False, embedding=None):
+            cancel_event=None, ref_sides=None, loras=None, steps=6, preview=False, embedding=None, sampler="euler"):
     """One picture -> out (PNG). refs: reference pictures (Edit: "<Picture 1>" is the first); ref_sides: the short side
     each goes in at (each costs as much work as the picture drawn: (side/32)² tokens). Returns the timings."""
     if not ready():
         raise H3Error("MiniMax-H3-Image isn't on this Mac yet.")
-    if not (256 <= width <= 4096 and 256 <= height <= 4096 and width % 32 == 0 and height % 32 == 0):
-        raise H3Error("MiniMax-H3-Image needs a width and height that are multiples of 32 (256 to 4096).")
+    if not (256 <= width <= MAX_SIDE and 256 <= height <= MAX_SIDE and width % 32 == 0 and height % 32 == 0):
+        raise H3Error(f"MiniMax-H3-Image needs a width and height that are multiples of 32 (256 to {MAX_SIDE}).")
     refs = [str(r) for r in refs][:16]
     cache_dir = paths.HOME / "h3-prompts"
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -340,6 +354,7 @@ def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_e
             "prompt": prompt, "width": width, "height": height, "seed": int(seed) % 2**31, "refs": refs, "ref_sides": sides,
             "loras": [[str(f), float(w)] for f, w in (loras or [])],  # your MiniMax-H3 LoRAs: (file, strength)
             "steps": int(steps),  # 6, or 2 / 3 with the few-step LoRA among the loras
+            "sampler": sampler if sampler in SAMPLERS else "euler",
             "preview": bool(preview),  # live preview after each step (once its colours are learned: h3_worker)
             "preview_factors": str(paths.HOME / "h3_preview_colours.json"),
             "paths": {k: str(v) for k, v in files().items()}}))

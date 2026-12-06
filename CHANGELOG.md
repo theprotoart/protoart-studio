@@ -4,6 +4,8 @@
 
 - ▭ Face swap → Mark by hand: drag a box over a face (`swapFaceFromBox`, the default `swapView.boxing`); the job sends `mark_boxes` and the engine's `faceswap.refine_in_box` finds the face's 5 landmarks inside the box (unless you moved its markers, `mark_moved`).
 - ⤢ Fill a shape: `shp.size` (20–160 %, around the middle) for ready shapes, patterns and words.
+- 🧠 MiniMax-H3: 16 MP sizes (`h3_engine.SIZES` 3552 × 4736 / 4736 × 3552, `MAX_SIDE` 5632; Create tier `xxl`, Edit work size `4096`, `snap` to 32 up to 5632 for h3); at 8 MP or more the references go in at 2 MP (Picture 1) and 1 MP (the rest) (`_h3_ref_sides`, `h3_engine.mp_side`), as in MiniMax's ComfyUI write-ups.
+- 🧠 MiniMax-H3 sampler: `h3_sampler: "lcm"` sets `H3_LCM=1.1,0.9` in the worker; vendored `dit.py` gets an LCM path (clean guess, fresh noise for the next level at s_noise 1.1 → 0.9, ComfyUI's SamplerLCM), Euler unchanged (SOURCE.txt notes the change).
 - The engine stopping because the app was replaced while open (`appReplaced`: Info.plist version ≠ the running one, or a missing standard module) says to quit and reopen instead of "stopped again".
 
 ## 1.6.40

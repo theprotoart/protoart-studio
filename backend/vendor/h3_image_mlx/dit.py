@@ -210,6 +210,9 @@ def denoise(
     sound = mx.array(rng.standard_normal((2 * audio, 32), dtype=np.float32)) if audio else None
     profile["setup_s"] = time.perf_counter() - began
     last = len(sigmas) - 2
+    # (Protoart) H3_LCM="s_noise,s_noise_end": ComfyUI's LCM sampling instead of these deterministic steps
+    lcm_noise = [float(v) for v in os.environ["H3_LCM"].split(",")][:2] if os.environ.get("H3_LCM") else None
+    lcm_rng = np.random.default_rng(seed + 1)
     for step, (sigma, next_sigma) in enumerate(itertools.pairwise(sigmas)):
         start = time.monotonic()
         previous = None
@@ -260,7 +263,18 @@ def denoise(
                 ww, bb = ww + part * head[k], bb + part * bias[k]
         elif len(head) > 1 and step:
             ww, bb = ww + head[step], bb + bias[step]
-        patches = patches + (sigma - next_sigma) * (x[2 * audio :] @ ww.T + bb)
+        velocity = x[2 * audio :] @ ww.T + bb
+        if lcm_noise:  # (Protoart) LCM, as ComfyUI's SamplerLCM: the clean guess, then fresh noise for the next level,
+            # its strength going from s_noise to s_noise_end over the steps
+            clean = patches - sigma * velocity
+            if next_sigma > 0:
+                s_noise = lcm_noise[0] + (lcm_noise[1] - lcm_noise[0]) * (step / max(1, last))
+                fresh = mx.array(lcm_rng.standard_normal(patches.shape, dtype=np.float32))
+                patches = (1 - next_sigma) * clean + next_sigma * s_noise * fresh
+            else:
+                patches = clean
+        else:
+            patches = patches + (sigma - next_sigma) * velocity
         if audio:
             out = x[: 2 * audio] @ w["final_layer.audio_out.weight"].T + w["final_layer.audio_out.bias"]
             sound = sound + (sigma - next_sigma) * out

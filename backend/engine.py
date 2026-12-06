@@ -2456,8 +2456,19 @@ class Engine:
         finally:
             net.set_online(False)
 
+    @staticmethod
+    def _h3_ref_sides(refs, width, height, first=None, extra=512):
+        """The short side each reference picture goes in at. Drawing at 8 MP or more (16 MP is what MiniMax-H3 is made
+        for), MiniMax's own speed-up: the person (Picture 1) at about 2 MP and each outfit, product or background
+        picture at about 1 MP; the result stays at the full size and it draws about twice as fast. Smaller pictures:
+        Picture 1 at the size drawn and the extras at `extra`."""
+        import h3_engine
+        if width * height >= 8e6:
+            return [h3_engine.mp_side(r, 2.0 if i == 0 else 1.0) for i, r in enumerate(refs)]
+        return [first or min(width, height)] + [extra] * (len(refs) - 1)
+
     def _h3_picture(self, prompt, out, width, height, seed, refs=(), image=1, images=1, extra_steps=0, ref_sides=None,
-                    loras=None, steps=6):
+                    loras=None, steps=6, sampler="euler"):
         """One MiniMax-H3-Image picture into out, with one progress bar for its stages. -> timings"""
         import h3_engine
         py = self._h3_python()
@@ -2488,7 +2499,7 @@ class Engine:
 
         try:
             return h3_engine.picture(py, prompt, out, width, height, seed, refs, on_event, self.cancel_event, ref_sides,
-                                     loras=loras, steps=steps, preview=getattr(self, "previews", False))
+                                     loras=loras, steps=steps, preview=getattr(self, "previews", False), sampler=sampler)
         except h3_engine.Cancelled:
             raise Cancelled()
         except h3_engine.H3Error as e:
@@ -2536,8 +2547,8 @@ class Engine:
                 self.emit({"type": "status", "msg": "MiniMax-H3-Image: ⚡ Draft / Balanced need pictures of about 2048 px "
                            "(they speckle smaller): drawing with ★ Best's 6 steps"})
             timings = self._h3_picture(p_run, out, draw_w, draw_h, img_seed, refs, i + 1, n,
-                                       ref_sides=[min(draw_w, draw_h)] + [512] * (len(refs) - 1) if refs else None,
-                                       loras=h3_loras, steps=h3_steps)
+                                       ref_sides=self._h3_ref_sides(refs, draw_w, draw_h) if refs else None,
+                                       loras=h3_loras, steps=h3_steps, sampler=args.get("h3_sampler") or "euler")
             image = Image.open(out).convert("RGB")
             if image.size != (width, height):
                 image = image.resize((width, height), Image.LANCZOS)
@@ -6969,11 +6980,11 @@ class Engine:
             self._h3_prepare(spec)
             # each picture it's given costs as much as the one it draws: on smaller Macs edits work at 768 (~5-6 min)
             # unless Full size is ticked (1024, ~12 min on an 8 GB M1)
-            sizes = {"768": 768, "896": 896, "1024": 1024, "1280": 1280, "1536": 1536, "2048": 2048}
+            sizes = {"768": 768, "896": 896, "1024": 1024, "1280": 1280, "1536": 1536, "2048": 2048, "4096": 4096}
             side = sizes.get(str(args.get("h3_side") or ""), 1024 if args.get("h3_full") or not 0 < ram < 12 else 768)
-            scale = side / max(1.0, (image.width * image.height) ** 0.5)
-            width = max(256, min(4096, int(image.width * scale) // 32 * 32))
-            height = max(256, min(4096, int(image.height * scale) // 32 * 32))
+            scale = side / max(1.0, (image.width * image.height) ** 0.5)  # (4096: 16 MP, e.g. 3552 × 4736 for 3:4)
+            width = max(256, min(h3_engine.MAX_SIDE, int(image.width * scale) // 32 * 32))
+            height = max(256, min(h3_engine.MAX_SIDE, int(image.height * scale) // 32 * 32))
             steps = self._h3_steps(args, width, height)  # 6, or ⚡ 2 / 4 with the few-step LoRA at 2048 px and up
             if steps == 6 and self._h3_steps(args) < 6:
                 self.emit({"type": "status", "msg": "MiniMax-H3-Image: ⚡ Draft / Balanced need a work size of 2048 "
@@ -6992,7 +7003,8 @@ class Engine:
                 # an outfit or a style) unless "Extra pictures in detail" is ticked
                 extra = 768 if args.get("h3_ref_detail") else 512
                 self._h3_picture(prompt, out, width, height, seed, ref_files,
-                                 ref_sides=[side] + [extra] * (len(ref_files) - 1), steps=steps)
+                                 ref_sides=self._h3_ref_sides(ref_files, width, height, first=side, extra=extra), steps=steps,
+                                 sampler=args.get("h3_sampler") or "euler")
                 result = Image.open(out).convert("RGB")
             finally:
                 for f in [out, *ref_files]:

@@ -83,7 +83,7 @@ def test_h3_live_preview_watches_the_loop():
 
 def test_wired_through():
     eng = (BACKEND / "engine.py").read_text()
-    assert "loras=loras, steps=steps, preview=getattr(self, \"previews\", False))" in eng
+    assert "loras=loras, steps=steps, preview=getattr(self, \"previews\", False), sampler=sampler)" in eng
     assert '"preview": self.previews}' in eng
     assert '"preview_factors": str(paths.HOME / "h3_preview_colours.json")' in (BACKEND / "h3_engine.py").read_text()
     moss = (BACKEND / "moss_worker.py").read_text()

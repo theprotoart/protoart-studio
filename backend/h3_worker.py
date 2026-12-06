@@ -330,6 +330,8 @@ def stage(name, work):
         steps = int(req.get("steps") or 6)
         if steps < 6:  # ⚡ the few-step LoRA is among the loras: h3-image-mlx's few-step grid (shift 12, as tested)
             os.environ["H3_STEPS"], os.environ["H3_SHIFT"] = str(steps), "12"
+        if req.get("sampler") == "lcm":  # ComfyUI's template: SamplerLCM, fresh noise each step at 1.1 → 0.9 strength
+            os.environ["H3_LCM"] = "1.1,0.9"
         e = mx.load(str(work / "embedding.safetensors"))
         zs = []
         if refs:
