@@ -231,6 +231,9 @@ const CHECK = `
       ["i2i-tryon", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickTryOn(); }],
       ["i2i-mix", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickMix(); }],
       ["create-fibo", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.form.model = "fibo2_turbo_mlx_q4"; vm.form.prompt = "a jazz club, a guitarist on stage, a couple watching"; }],
+      ["i2i-restore-folder", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.pickEditRecipe("tf_repair_colour"); vm.rf.folder = "/Users/test/Scans";
+                                       setTimeout(() => document.querySelector(".restore-folder").scrollIntoView(), 150); }],
+      ["create-klein-transparent", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.form.model = "klein"; vm.form.transparent = true; vm.form.prompt = "a glass butterfly"; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";

@@ -23,13 +23,13 @@ def test_lora_weight_matches_the_configured_alpha():
 def test_wired_in():
     e = (ROOT / "engine.py").read_text()
     assert 'if finder == "alphaanything":' in e and "def alpha_anything(self, image, describe" in e
-    assert '"rgba": {"alpha": files[alpha_mlx.ALPHA_FILE]' in e and "ALPHA_MIN_RAM = 15.5" in e
+    assert '"rgba": {"alpha": files[alpha_mlx.ALPHA_FILE]' in e and "ALPHA_MIN_RAM = 7.5" in e  # (8 GB Macs since 1.6.43)
     w = (ROOT / "mlx_worker.py").read_text()
     assert "def _rgba(self, rgba):" in w and "alpha_mlx.decode_rgba(self.model.vae, packed, self._alpha)" in w
     assert 'self.w.final = (latents, int(config.height), int(config.width))' in w
     b = (ROOT / "bee_backend.py").read_text()
     assert 'a.get("finder") != "alphaanything"' in b and 'eng._cut_describe = a.get("describe")' in b
     a = (ROOT.parent / "app" / "renderer" / "app.js").read_text()
-    assert 'id: "alphaanything"' in a and "(this.sys.ram_gb || 0) >= 15.5" in a
+    assert 'id: "alphaanything"' in a and "(this.sys.ram_gb || 0) >= 7.5" in a
     h = (ROOT.parent / "app" / "renderer" / "index.html").read_text()
     assert 'v-model="post.cut.describe"' in h

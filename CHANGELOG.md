@@ -2,6 +2,11 @@
 
 ## 1.6.43 (not released yet)
 
+- ✏️ FIBO 2.0 in Edit with words: `mlx_edit_class` (Fibo2Edit) used for `variant="edit"`; the worker passes `image_paths` (and `mask_path`) to a generic model whose `generate_image` takes them; Image to image's model list has FIBO 2.0 Edit Turbo.
+- 🔁 Remix: `fibo_caption` with `image` → FIBO-vlm `inspire` (the prompt, if any, as the change); Create's FIBO card.
+- 🫥 Transparent background (Create, FLUX.2 Klein): `transparent` → Klein 9B + AlphaAnything T2RGBA LoRA (`_alpha_files`) and `rgba` on the request; the RGBA picture is saved as PNG. ✂️ Smart cut-out on 8 GB (`ALPHA_MIN_RAM` 7.5); 🧅 Peel layers `describe` lifts the described part with AlphaAnything.
+- Klein 9B first for 🖐 Fix hands and FIBO's hand fix when it's on this Mac. 🎨 Styles on a FIBO caption set `style_medium` / `artistic_style` (put back on the next click). Quoted words → `text_render`.
+- 📁 Restore a folder (`restore_batch.py`, `restore_folder` job): mirrored output, scanner-edge trim (only at a clear edge; white print borders kept), black-and-white kept or colourized, optional SeedVR2 2×, `.part` writes, `_restore_attempts.json` / `_restore_failed.txt`; `edit_words(_return_image)` keeps these out of the Library.
 - FIBO 2.0 Edit Turbo: the ready-made mflux-community 4-bit copy (`fibo2_turbo_mlx_q4`, 7.2 GB, pinned revision, `min_ram_gb` 8, no load-time shrinking); Dev the same, 16 GB Macs. Sizes Draft 768 / Medium 1024 / Best 1216; ★ 1216 preset.
 - ✍️ FIBO captions: `fibo_caption` job; quick = the small prompt writer fills a labelled-line form (`fibo_caption.py`, `PromptEnhancer.write`), the JSON is built in code (falls back to `short_description`); detailed = FIBO-vlm (`mlx_worker` `fibo_caption`: mflux FiboVLM 4-bit, picture model let go first). Create card under the prompt with ↩ my words.
 - 🙂 🖐 FIBO: `fiboFix` after each picture: `face_redraw` faces (Z-Image Turbo, 30%) then hands (FLUX.2 Klein 4B), on by default (`form.fibo_fix`).

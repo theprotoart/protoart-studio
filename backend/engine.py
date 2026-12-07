@@ -217,6 +217,7 @@ MODELS = {
         "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/fibo-2-0-edit-turbo-mflux-q4",
         "mlx_revision": "b7c949d7e2a9e3e6b86859a3a97a40f7318293c4", "mlx_base": "fibo2-edit-turbo",
         "mlx_class": "mflux.models.fibo2.variants.txt2img.fibo2:Fibo2", "mflux_min": [0, 24],
+        "mlx_edit_class": "mflux.models.fibo2.variants.edit.fibo2_edit:Fibo2Edit",  # ✏️ Edit with words (1-5 pictures, a mask)
         "download_gb": 7.2, "engine_gb": 1.5, "min_ram_gb": 8, "license": "CC BY-NC 4.0 (Bria)",
         "defaults": {"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0},
     },
@@ -224,6 +225,7 @@ MODELS = {
         "label": "FIBO 2.0 Dev · 4-bit · ⚡ fast engine (16 GB Macs, non-commercial, slow)", "family": "fibo2",
         "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/fibo-2-0-dev-mflux-q4", "mlx_base": "fibo2",
         "mlx_class": "mflux.models.fibo2.variants.txt2img.fibo2:Fibo2", "mflux_min": [0, 24],
+        "mlx_edit_class": "mflux.models.fibo2.variants.edit.fibo2_edit:Fibo2Edit",  # ✏️ Edit with words (1-5 pictures, a mask)
         "download_gb": 7.2, "engine_gb": 1.5, "min_ram_gb": 16, "license": "CC BY-NC 4.0 (Bria)",
         "defaults": {"width": 1024, "height": 1024, "steps": 30, "cfg": 5.0},
     },
@@ -2015,6 +2017,20 @@ class Engine:
             # mflux's image strength is how much of the picture to keep: the opposite of "change strength"
             mlx_strength = max(0.05, min(0.95, 1.0 - float(args.get("strength", 0.6))))
         from PIL import Image
+        transparent = None
+        if args.get("transparent") and spec["family"] == "flux2" and not args.get("init_image") and not args.get("pose_image"):
+            # 🫥 Transparent background: FLUX.2 Klein 9B with AlphaAnything's text-to-RGBA LoRA and its alpha branch
+            # beside the picture decoder (alpha_mlx.py); its LoRA is made for 9B, so 9B draws it
+            import alpha_mlx
+            if model_id != self.ALPHA_MODEL:
+                model_id, spec = self.ALPHA_MODEL, all_models()[self.ALPHA_MODEL]
+                self.emit({"type": "status", "msg": "🫥 See-through pictures are drawn by FLUX.2 Klein 9B (AlphaAnything)"})
+            files, _cfg, scale = self._alpha_files(alpha_mlx.T2RGBA)
+            transparent = {"rgba": {"alpha": files[alpha_mlx.ALPHA_FILE], "config": files[alpha_mlx.CONFIG_FILE]},
+                           "lora": (files[alpha_mlx.LORA_FILE], scale)}
+            add = "isolated on a transparent background"
+            fix = lambda t: t if add in str(t).lower() else str(t).rstrip(" .") + f", {add}."
+            prompt = [fix(x) for x in prompt] if isinstance(prompt, list) else fix(prompt)
         fam = spec["family"]
         fam_name = FAMILY_NAMES.get(fam, fam)
         pose = args.get("pose_image") if fam in ("flux2", "ernie") and not args.get("init_image") else None
@@ -2033,7 +2049,8 @@ class Engine:
                 pose_files = self._klein_pose_pass(spec if fam == "flux2" else all_models()["flux2_klein_mlx_q4"],
                                                    args, prompt, width, height, n, seed,
                                                    args.get("loras") if fam == "flux2" else [], fam == "ernie")
-            ram = self._mlx_load(spec, args.get("loras") or []) if fam != "flux2" or not pose else total_ram_gb()
+            ram = (self._mlx_load(spec, args.get("loras") or [], extra_loras=[transparent["lora"]] if transparent else None)
+                   if fam != "flux2" or not pose else total_ram_gb())
             self.loaded_key = None
             self.family = fam
             out_dir = paths.HOME / "tmp"
@@ -2042,7 +2059,7 @@ class Engine:
             # makes it twice as big in seconds (FLUX.2 Klein / FLUX 3, which have the decoder Steppe works with).
             draw_w, draw_h = width, height
             if (fam in ("flux2", "flux3") and not mlx_init and not pose and args.get("fit_memory", True) is not False
-                    and not args.get("_raw")):
+                    and not args.get("_raw") and not transparent):
                 import memory
                 fit = memory.fits_px(model_id, "generate")
                 if width * height > fit and self._steppe_available():
@@ -2084,6 +2101,8 @@ class Engine:
                            "out": str(out), "preview": self.previews, "step_reuse": step_reuse(args, steps)}
                     if mlx_init:  # start from a picture (model chain, image to image): FLUX.1 and ERNIE
                         req.update(init_image=mlx_init, image_strength=mlx_strength)
+                    if transparent:  # 🫥 the alpha branch makes it an RGBA picture
+                        req["rgba"] = transparent["rgba"]
                     if pose:  # ERNIE redraws Klein's posed picture: the pose stays, ERNIE's look takes over
                         change = max(0.2, min(0.9, float(args.get("pose_ernie_change") or 0.55)))
                         req.update(init_image=pose_files[i], image_strength=1.0 - change)
@@ -2098,7 +2117,9 @@ class Engine:
                         self.emit({"type": "skipped", "image": i + 1, "images": n})
                         continue
                     raise
-                image = Image.open(out).convert("RGB")
+                image = Image.open(out)
+                image = image.convert("RGBA") if transparent and image.mode == "RGBA" else image.convert("RGB")
+                image.load()
                 try:
                     out.unlink()
                 except OSError:
@@ -2118,7 +2139,7 @@ class Engine:
                 print(f"[timing] fast engine image {i + 1}/{n}: {secs:.1f}s for {steps} steps at {draw_w}x{draw_h} "
                       f"({secs / max(1, steps):.2f}s/step)", flush=True)
                 face_info = None
-                if args.get("restore_faces"):
+                if args.get("restore_faces") and image.mode != "RGBA":
                     image, face_info = self._restore_faces(image, args)
                 settings = {
                     "model": model_id, "prompt": p_i, "negative_prompt": n_i,
@@ -2947,7 +2968,8 @@ class Engine:
         load_started = time.time()
         self.mlx.request({"cmd": "load", "repo": spec["mlx_repo"], "base": spec.get("mlx_base"),
                           "revision": spec.get("mlx_revision"), "variant": variant,
-                          "quantize": spec.get("mlx_quantize"), "patterns": spec.get("mlx_patterns"), "cls": spec.get("mlx_class"),
+                          "quantize": spec.get("mlx_quantize"), "patterns": spec.get("mlx_patterns"),
+                          "cls": spec.get("mlx_edit_class") if variant == "edit" and spec.get("mlx_edit_class") else spec.get("mlx_class"),
                           "save_copy": bool(spec.get("mlx_save_copy")),
                           "auto_copy": self.library.get_setting("auto_keep_copies", True) is not False,
                           "label": spec["label"], "size_gb": spec.get("download_gb"),
@@ -3591,6 +3613,65 @@ class Engine:
         print(f"[timing] SeedVR2 {factor:g}x: {time.time() - started:.1f}s to {out.width}x{out.height}", flush=True)
         return out
 
+    def restore_folder(self, args):
+        """📁 Restore a folder (restore_batch.py): each photo under `folder` without a result in `out` yet: the scanner
+        edge trimmed, restored with ✨ Edit with words on the model picked (FLUX.2 Klein, FIBO 2.0, MiniMax-H3…),
+        optionally made 2× bigger with 🌱 SeedVR2, and saved under `out` with the same subfolders and name. Black-and-
+        white photos stay black and white. Stop any time; Run again carries on. -> {"done", "skipped", "failed", "left"}"""
+        import restore_batch as rb
+        from PIL import Image, ImageOps
+        folder, out = Path(str(args.get("folder") or "")), Path(str(args.get("out") or ""))
+        if not folder.is_dir():
+            raise UserError("📁 Restore a folder: pick the folder with your scans first.")
+        if not str(out).strip() or out == folder:
+            out = folder.parent / (folder.name + " Restored")
+        png = bool(args.get("png"))
+        todo = [p for p in rb.photos(folder, out) if not rb.result_path(p, folder, out, png).exists()]
+        if not todo:
+            return {"done": 0, "skipped": 0, "failed": 0, "left": 0, "out": str(out)}
+        attempts = rb.Attempts(out)
+        mode = str(args.get("colour") or "keep")  # keep: colour stays colour, b&w stays b&w; colourize: b&w gets colour
+        done = skipped = failed = 0
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        for i, src in enumerate(todo):
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            rel = src.relative_to(folder)
+            if attempts.count(rel) >= rb.MAX_ATTEMPTS:
+                skipped += 1
+                continue
+            attempts.start(rel)
+            self.emit({"type": "status", "msg": f"📁 Restoring {rel} ({i + 1} of {len(todo)})…"})
+            try:
+                import pictures
+                im = ImageOps.exif_transpose(Image.open(pictures.prepare(str(src)))).convert("RGB")
+                if args.get("trim", True) is not False:
+                    im, _trimmed = rb.trim_scanner_edge(im)
+                grey = rb.is_grey(im)
+                prompt = rb.PROMPT_COLOURIZE if grey and mode == "colourize" else rb.PROMPT_BW if grey else rb.PROMPT_COLOUR
+                work = tmp / f"restore_{os.getpid()}.png"
+                im.save(work)
+                r = self.edit_words({"path": str(work), "prompt": prompt, "edit_model": args.get("edit_model"),
+                                     "keep_faces": True, "seed": args.get("seed"), "_return_image": True,
+                                     **({k: args[k] for k in ("h3_side", "h3_speed", "h3_sampler") if args.get(k)})})
+                result = r["image"] if isinstance(r, dict) and r.get("image") is not None else im
+                if args.get("seedvr2"):
+                    result = self.seedvr2_upscale(result, 2.0)
+                keep_grey = grey and mode != "colourize"
+                rb.save(result, rb.result_path(src, folder, out, png), grey=keep_grey)
+                done += 1
+            except (Cancelled, KeyboardInterrupt):
+                raise
+            except Exception as e:  # noqa: BLE001  (the next photo goes on; this one is tried again next Run)
+                failed += 1
+                print(f"[restore] {rel}: {e}", flush=True)
+                if attempts.count(rel) >= rb.MAX_ATTEMPTS:
+                    attempts.failed(rel, str(e)[:200])
+            self.emit({"type": "progress", "image": i + 1, "images": len(todo), "step": 1, "steps": 1})
+        left = sum(1 for p in rb.photos(folder, out) if not rb.result_path(p, folder, out, png).exists())
+        return {"done": done, "skipped": skipped, "failed": failed, "left": left, "out": str(out)}
+
     def fibo_caption(self, args):
         """✍️ FIBO 2.0 caption: plain words -> the JSON caption FIBO was trained on (fibo_caption.py). quick: the app's
         small prompt writer fills in a form (seconds); detailed: Bria's FIBO-vlm in the fast engine (~9 min on 8 GB).
@@ -3600,18 +3681,24 @@ class Engine:
         import mlx_engine
         import net
         prompt = (args.get("prompt") or "").strip()
-        if not prompt:
+        image = None
+        if args.get("image"):  # 🔁 Remix: FIBO-vlm reads a picture into a caption (prompt: optional changes)
+            import pictures
+            image = str(pictures.prepare(args["image"]))
+            if fc.is_caption(prompt):
+                prompt = ""
+        if not prompt and not image:
             raise UserError("Type what the picture shows first.")
-        if fc.is_caption(prompt):
+        if image is None and fc.is_caption(prompt):
             return {"caption": prompt, "by": "yours", "ok": True}
         started = time.time()
-        if args.get("detailed"):
+        if args.get("detailed") or image:
             self.unload()  # FIBO-vlm alone peaks at ~8.5 GB: nothing else in memory
             self.loaded_key = None
             self.mlx.install()
             try:
                 ev = self.mlx.request({"cmd": "fibo_caption", "prompt": prompt, "seed": args.get("seed") or 42,
-                                       "allow_download": net.is_online()},
+                                       "image": image, "allow_download": net.is_online()},
                                       on_event=lambda ev: ev.get("type") == "status" and self.emit(ev), finish=("done",))
             except mlx_engine.CancelledError:
                 raise Cancelled()
@@ -5736,7 +5823,27 @@ class Engine:
 
     # ------------------------------------------------------------ ✂️ AlphaAnything (16 GB Macs)
     ALPHA_MODEL = "flux2_klein9b_mlx_q4"
-    ALPHA_MIN_RAM = 15.5
+    ALPHA_MIN_RAM = 7.5  # (8 GB Macs too since 1.6.43: Klein 9B runs there from a copy on the Mac's own drive)
+
+    def _alpha_files(self, sub):
+        """AlphaAnything's adapter for FLUX.2 Klein 9B (I2RGBA: cut-outs, T2RGBA: see-through pictures from words):
+        its LoRA, alpha branch and config (downloaded once, ~0.4 GB each) and the LoRA weight. -> (files, cfg, scale)"""
+        import json as _json
+        import alpha_mlx
+        from huggingface_hub import hf_hub_download, try_to_load_from_cache
+        names = (alpha_mlx.LORA_FILE, alpha_mlx.ALPHA_FILE, alpha_mlx.CONFIG_FILE)
+        files = {n: try_to_load_from_cache(alpha_mlx.REPO, f"{sub}/{n}") for n in names}
+        if not all(isinstance(v, str) for v in files.values()):
+            self.emit({"type": "status", "msg": "Downloading AlphaAnything (first time only, ~0.4 GB)…"})
+            files = self._download_once("AlphaAnything", lambda: {n: hf_hub_download(alpha_mlx.REPO, f"{sub}/{n}") for n in names})
+        cfg = _json.loads(Path(files[alpha_mlx.CONFIG_FILE]).read_text())
+        try:
+            from safetensors import safe_open
+            with safe_open(files[alpha_mlx.LORA_FILE], framework="np") as f:
+                meta = f.metadata() or {}
+        except Exception:  # noqa: BLE001
+            meta = {}
+        return files, cfg, alpha_mlx.lora_scale(cfg, meta)
 
     def alpha_anything(self, image, describe, emit=None):
         """✂️ AlphaAnything (Apache-2.0, on FLUX.2 Klein 9B, FLUX Non-Commercial): the thing you describe, cut out with
@@ -5752,24 +5859,14 @@ class Engine:
         emit = emit or self.emit
         ram = total_ram_gb()
         if 0 < ram < self.ALPHA_MIN_RAM:
-            raise UserError(f"✂️ Smart cut-out needs a Mac with 16 GB of memory or more (this one has {ram:.0f} GB): "
+            raise UserError(f"✂️ Smart cut-out needs a Mac with 8 GB of memory or more (this one has {ram:.0f} GB): "
                             "it runs the 9-billion-parameter FLUX.2 Klein. Use another finder here.")
         if not describe:
             raise UserError("✂️ Smart cut-out: describe what to cut out (e.g. “the glass vase with the flowers”).")
         spec = all_models().get(self.ALPHA_MODEL)
         if spec is None:
             raise UserError("✂️ Smart cut-out needs FLUX.2 Klein 9B, which isn't in this version.")
-        files = {}
-        for name in (alpha_mlx.LORA_FILE, alpha_mlx.ALPHA_FILE, alpha_mlx.CONFIG_FILE):
-            files[name] = hf_hub_download(alpha_mlx.REPO, f"{alpha_mlx.I2RGBA}/{name}")
-        cfg = _json.loads(Path(files[alpha_mlx.CONFIG_FILE]).read_text())
-        try:
-            from safetensors import safe_open
-            with safe_open(files[alpha_mlx.LORA_FILE], framework="np") as f:
-                meta = f.metadata() or {}
-        except Exception:  # noqa: BLE001
-            meta = {}
-        scale = alpha_mlx.lora_scale(cfg, meta)
+        files, cfg, scale = self._alpha_files(alpha_mlx.I2RGBA)
         emit({"type": "status", "msg": "✂️ Loading FLUX.2 Klein 9B with AlphaAnything…"})
         self._mlx_load(spec, [], variant="edit", extra_loras=[(files[alpha_mlx.LORA_FILE], scale)])
         # the picture goes in at about a megapixel (AlphaAnything's training size), in 16s, and comes back the same size
@@ -7059,8 +7156,9 @@ class Engine:
         edit_id = args.get("edit_model") or self.EDIT_MODEL
         spec = all_models().get(edit_id)
         h3 = bool(spec and spec.get("h3"))  # MiniMax-H3-Image edits too (the picture and the extras as its references)
-        if not h3 and (spec is None or spec.get("family") not in ("flux2", "flux3") or spec.get("engine") != "mlx"):
-            edit_id, spec = self.EDIT_MODEL, all_models().get(self.EDIT_MODEL)  # only Klein models (FLUX.2, FLUX 3) edit
+        if not h3 and (spec is None or spec.get("engine") != "mlx" or not (spec.get("family") in ("flux2", "flux3")
+                                                                         or spec.get("mlx_edit_class"))):
+            edit_id, spec = self.EDIT_MODEL, all_models().get(self.EDIT_MODEL)  # Klein (FLUX.2, FLUX 3) and FIBO 2.0 edit
         if spec is None:
             raise UserError("Edit with words needs the FLUX.2 Klein model, which isn't in this version.")
         self.emit({"type": "job_model", "model": edit_id})  # ⏱ / 📐 measured per model
@@ -7191,7 +7289,7 @@ class Engine:
                     self._edit_fit(im.convert("RGB"), ref_area).save(p)
                     ref_files.append(str(p))
                 out = tmp / f"edit_out_{os.getpid()}.png"
-                self.emit({"type": "status", "msg": f"Editing with {'FLUX 3 Klein' if spec.get('family') == 'flux3' else 'FLUX.2 Klein'} (fast engine)…"})
+                self.emit({"type": "status", "msg": f"Editing with {'FLUX 3 Klein' if spec.get('family') == 'flux3' else 'FIBO 2.0' if spec.get('family') == 'fibo2' else 'FLUX.2 Klein'} (fast engine)…"})
                 face_files = []
                 # one progress bar for the whole job: a retry or a 🙂 Keep faces pass adds its steps to the same bar
                 # (each pass used to start the bar and the time left again, which looked like it was stuck)
@@ -7350,6 +7448,8 @@ class Engine:
             # 🔁 Replace subject / 🧑 Head swap put a person from another photo into the picture: the same safeguard as
             # face swap (never saved when the checker is clearly sure the result is explicit)
             self._swap_safeguard(result, "Replace subject" if recipe == "replace_subject" else "Head swap")
+        if args.get("_return_image"):  # (📁 Restore a folder: the picture itself, saved in your output folder only)
+            return {"image": result, "settings": settings}
         kind = "combined" if combine is not None else "camera_angle" if isinstance(args.get("camera"), dict) else "word_edit"
         path = self._save(result, settings, suffix={"combined": "combined", "camera_angle": "angle"}.get(kind, "wordedit"))
         record = self.library.add_image(path, settings, parent_id=src.get("id"), kind=kind)
@@ -7490,15 +7590,25 @@ class Engine:
         emit = emit or self.emit
         src, image = self._source_picture(args)
         image = image.convert("RGB")
-        try:
-            mask = detailer.decode_mask(args.get("mask"), image.size)
-        except Exception:
-            raise UserError("Couldn't read the painted area.")
-        if not mask.getbbox():
-            raise UserError("Paint over or select the part to peel off first.")
-        emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 2})
+        describe = str(args.get("describe") or "").strip()
         matte = None
-        if args.get("tidy"):
+        if describe:  # ✂️ Smart: AlphaAnything lifts the part described, see-through edges and all (no painting)
+            import numpy as np
+            from PIL import Image as _Image
+            emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 2})
+            matte = self.alpha_anything(image, describe, emit)
+            mask = _Image.fromarray(((matte > 0.04) * 255).astype(np.uint8), "L")
+            if not mask.getbbox():
+                raise UserError(f"✂️ Nothing like “{describe[:60]}” was found: describe it another way, or paint over it.")
+        else:
+            try:
+                mask = detailer.decode_mask(args.get("mask"), image.size)
+            except Exception:
+                raise UserError("Couldn't read the painted area.")
+            if not mask.getbbox():
+                raise UserError("Paint over or select the part to peel off first, or describe it (✂️ Smart).")
+        emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 2})
+        if args.get("tidy") and matte is None:
             import postprocess.cutout as cut
             m = self._cut_matte(src, image, emit)
             matte = cut.refine(m, threshold=0.5, softness=0.1, grow=0)

@@ -158,7 +158,9 @@
     methods: {
       hfModels() {  // 🖐 the models that can redraw a hand here (as Chain's Fix hands step): FLUX.2 Klein first
         const list = this.flowModels ? this.flowModels("handfix") : [];
-        return list.slice().sort((a, b) => (String(b.id).startsWith("flux2_klein") ? 1 : 0) - (String(a.id).startsWith("flux2_klein") ? 1 : 0));
+        // FLUX.2 Klein first, 9B before 4B when it's on this Mac (it draws hands better; ~5 min on 8 GB from its copy)
+        const rank = (m) => (m.id === "flux2_klein9b_mlx_q4" && m.cached !== false ? 2 : String(m.id).startsWith("flux2_klein") ? 1 : 0);
+        return list.slice().sort((a, b) => rank(b) - rank(a));
       },
       hfModel() {
         const list = this.hfModels();

@@ -63,3 +63,24 @@ def test_seedvr2_upscaler():
     eng = (ROOT / "backend" / "engine.py").read_text()
     assert 'get("upscaler") == "seedvr2"' in eng and "def seedvr2_upscale(self, image, factor=2.0):" in eng
     assert '{ id: "seedvr2", group: "all"' in (ROOT / "app" / "renderer" / "app.js").read_text()
+
+
+def test_quoted_words_kept():
+    cap = fc.build(fc.parse("SUMMARY: a bakery at dawn\nTEXT: none"), 'a bakery with a sign that says "FRESH BREAD"')
+    assert cap["text_render"] == [{"text": "FRESH BREAD"}]
+
+
+def test_more_fibo_and_klein_places():
+    eng = (ROOT / "backend" / "engine.py").read_text()
+    assert '"mlx_edit_class": "mflux.models.fibo2.variants.edit.fibo2_edit:Fibo2Edit"' in eng
+    assert 'spec.get("mlx_edit_class") if variant == "edit"' in eng and "or spec.get(\"mlx_edit_class\"))" in eng
+    assert "ALPHA_MIN_RAM = 7.5" in eng and "def _alpha_files(self, sub):" in eng
+    assert 'if args.get("transparent") and spec["family"] == "flux2"' in eng and 'req["rgba"] = transparent["rgba"]' in eng
+    assert 'describe = str(args.get("describe") or "").strip()' in eng  # 🧅 Peel layers ✂️ Smart
+    worker = (ROOT / "backend" / "mlx_worker.py").read_text()
+    assert "generic_edit" in worker and "vlm.inspire(" in worker
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert 'if (id === "fibo2_turbo_mlx_q4")' in app and "async fiboRemixPicked(e)" in app and "a.caption" in app
+    assert '(this.sys.ram_gb || 0) >= 7.5 ? [{ id: "alphaanything"' in app
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert 'v-model="form.transparent"' in html and 'v-model="peel.describe"' in html and 'value="fibo2_turbo_mlx_q4"' in html

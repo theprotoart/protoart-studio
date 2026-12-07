@@ -331,7 +331,13 @@ class Worker:
             send({"type": "status", "msg": "✍️ Loading FIBO-vlm, the caption writer (the first time it downloads ~8 GB)…"})
             vlm = FiboVLM(quantize=4)
             send({"type": "status", "msg": "✍️ FIBO-vlm is writing the caption (several minutes on an 8 GB Mac)…"})
-            cap = vlm.generate(prompt=str(a.get("prompt") or ""), seed=int(a.get("seed") or 42))
+            if a.get("image"):  # 🔁 Remix: a caption of this picture (with what to change, if anything was typed)
+                from PIL import Image
+                im = Image.open(a["image"]).convert("RGB")
+                im.thumbnail((1024, 1024))
+                cap = vlm.inspire(image=im, prompt=str(a.get("prompt") or "") or None, seed=int(a.get("seed") or 42))
+            else:
+                cap = vlm.generate(prompt=str(a.get("prompt") or ""), seed=int(a.get("seed") or 42))
         finally:
             hc.HF_HUB_OFFLINE = was[0]
             if was[1] is None:
@@ -989,9 +995,13 @@ class Worker:
             kw["image_path"] = a["init_image"]
             kw["image_strength"] = float(a.get("image_strength") or 0.4)
         if a.get("image_paths"):
-            if self.family not in ("flux2", "flux3") or (self.key and self.key[3] != "edit"):
-                raise RuntimeError("reference pictures need FLUX.2 or FLUX 3 loaded for editing")
+            import inspect
+            generic_edit = bool(self.cls_path) and "image_paths" in inspect.signature(m.generate_image).parameters  # (FIBO 2.0's edit model)
+            if not generic_edit and (self.family not in ("flux2", "flux3") or (self.key and self.key[3] != "edit")):
+                raise RuntimeError("reference pictures need FLUX.2, FLUX 3 or FIBO 2.0 loaded for editing")
             kw["image_paths"] = list(a["image_paths"])
+            if generic_edit and a.get("mask_path"):  # FIBO 2.0: only the painted area changes
+                kw["mask_path"] = a["mask_path"]
         rgba = a.get("rgba") if self.family == "flux2" else None
         self.keep_final, self.final = bool(rgba), None
         res = m.generate_image(**kw)

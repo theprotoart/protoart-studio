@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -306,6 +306,8 @@ def job_label(cmd, a):
                 "depth": "Depth map"}.get(a.get("action"), "Post-process") + \
             (f" · image #{a.get('image_id')}" if a.get("image_id") is not None
              else f" · {Path(str(a['path'])).name}" if a.get("path") else "")
+    if cmd == "restore_folder":
+        return f"📁 Restore a folder · {Path(str(a.get('folder') or '')).name}"
     if cmd == "fibo_caption":
         return "✍️ FIBO caption" + (" (detailed, FIBO-vlm)" if a.get("detailed") else "")
     if cmd == "enhance_prompt":
@@ -2941,6 +2943,8 @@ def run_job(kind, a):
         return eng.enhance_prompt(a)
     if kind == "fibo_caption":
         return eng.fibo_caption(a)
+    if kind == "restore_folder":
+        return eng.restore_folder(a)
     if kind == "plan_regions":
         return eng.plan_regions(a)
     if kind == "compare":

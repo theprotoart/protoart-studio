@@ -101,6 +101,10 @@ def build(form, prompt):
     text = (form.get("TEXT") or "").strip()
     if text and text.lower().strip(". ") not in ("none", "no", "no text", "-"):
         cap["text_render"] = [{"text": t.strip(" \"'“”")} for t in re.split(r'"\s*,\s*"|;', text) if t.strip(" \"'“”")][:4]
+    quoted = [a or b for a, b in re.findall(r'"([^"]{1,80})"|“([^”]{1,80})”', prompt)]
+    if quoted:  # 🔤 words you put in quotes are what the picture must say, exactly (FIBO draws text_render)
+        have = {t["text"] for t in cap.get("text_render") or []}
+        cap["text_render"] = [*(cap.get("text_render") or []), *({"text": q} for q in quoted if q not in have)][:6]
     # (the request itself, kept word for word as the context, so nothing asked for is lost)
     cap["context"] = prompt.strip()[:600]
     return cap

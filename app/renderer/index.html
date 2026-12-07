@@ -107,7 +107,10 @@
         <select title="The model Image to image uses: FLUX.2 Klein for Edit with words and Expand, or an SD 1.5 / SDXL model for the other modes" :value="i2iModelValue()" @change="pickI2iModel($event.target.value)">
           <optgroup v-if="editModel()" label="FLUX.2 · ✨ Edit with words (uses More pictures instead of Instant look / ControlNet)">
             <option value="flux2_klein_mlx_q4" :disabled="form.i2i_mode === 'inpaint'">FLUX.2 Klein 4B · {{ form.i2i_mode === 'inpaint' ? '— not an inpainting model' : form.i2i_mode === 'outpaint' ? '↔ Expand with the outpaint LoRA' : '✨ Edit with words' }}{{ editModel().cached ? '' : ' · ' + Math.round(editModel().download_gb) + ' GB download' }}</option>
-            <option v-if="editModel9() && form.i2i_mode !== 'outpaint'" value="flux2_klein9b_mlx_q4" :disabled="form.i2i_mode === 'inpaint' || ramBlocked(editModel9())">FLUX.2 Klein 9B · ✨ Edit with words (sharper){{ ramBlocked(editModel9()) ? ' — needs ' + editModel9().min_ram_gb + ' GB memory' : editModel9().cached ? '' : ' · ' + Math.round(editModel9().download_gb) + ' GB download' }}</option>
+            <option v-if="editModel9() && form.i2i_mode !== 'outpaint'" value="flux2_klein9b_mlx_q4" :disabled="form.i2i_mode === 'inpaint' || ramBlocked(editModel9())">FLUX.2 Klein 9B · ✨ Edit with words (★ sharper, ~5 min on 8 GB){{ ramBlocked(editModel9()) ? ' — needs ' + editModel9().min_ram_gb + ' GB memory' : editModel9().cached ? '' : ' · ' + Math.round(editModel9().download_gb) + ' GB download' }}</option>
+          </optgroup>
+          <optgroup v-if="editModelFibo()" label="FIBO 2.0 · ✨ Edit with words (keeps everything you don't name; non-commercial)">
+            <option value="fibo2_turbo_mlx_q4" :disabled="['inpaint', 'outpaint'].includes(form.i2i_mode) || ramBlocked(editModelFibo())">FIBO 2.0 Edit Turbo · ✨ Edit with words (best for light, colours, season){{ ['inpaint', 'outpaint'].includes(form.i2i_mode) ? ' — not for this mode' : editModelFibo().cached ? '' : ' · ' + Math.round(editModelFibo().download_gb) + ' GB download' }}</option>
           </optgroup>
           <optgroup v-if="editModelF3()" label="FLUX 3 Image Klein · ✨ Edit with words (up to 9 More pictures)">
             <option value="flux3_klein_mlx_q4" :disabled="['inpaint', 'outpaint'].includes(form.i2i_mode) || ramBlocked(editModelF3())">FLUX 3 Image Klein · ✨ Edit with words{{ ['inpaint', 'outpaint'].includes(form.i2i_mode) ? ' — not for this mode' : editModelF3().cached ? '' : ' · ' + Math.round(editModelF3().download_gb) + ' GB download' }}</option>
@@ -411,14 +414,20 @@
             </div>
           </div>
         </div>
+        <div v-if="family === 'flux2'" class="fibo-card">  <!-- 🫥 see-through pictures: Klein 9B + AlphaAnything (text to RGBA) -->
+          <label class="check" title="The picture comes out with a see-through background, as a PNG: stickers, logos, game sprites, product shots, lettering. See-through parts (glass, wings, smoke, hair) get partial transparency. Drawn by FLUX.2 Klein 9B with AlphaAnything (~0.4 GB once); a few minutes on an 8 GB Mac; non-commercial licence"><input type="checkbox" v-model="form.transparent"> 🫥 Transparent background (PNG)</label>
+          <div v-if="form.transparent" class="hint">Describe just the thing (“a glass butterfly with translucent wings”); “isolated on a transparent background” is added for you. Drawn by FLUX.2 Klein 9B{{ form.model !== 'flux2_klein9b_mlx_q4' ? ' (picked for this)' : '' }}.</div>
+        </div>
         <div v-if="family === 'fibo2'" class="fibo-card">  <!-- ✍️ FIBO 2.0 reads JSON captions best (fibo_caption.py) -->
           <div class="row small">
             <button class="ghost small" :disabled="!(form.prompt || '').trim()" @click="fiboCaption(false)" title="The app's small prompt writer turns your words into a FIBO caption (who and what is where, what they do and look at, the light, the camera): a few seconds. You can change it before pressing Generate">✍️ Quick caption</button>
             <button class="ghost small" :disabled="!(form.prompt || '').trim()" @click="fiboCaption(true)" title="Bria's own caption writer, FIBO-vlm (an ~8 GB download the first time): a much more detailed caption, but slow on small Macs (about 9 minutes on an 8 GB Mac)">✍️ Detailed caption (FIBO-vlm)</button>
+            <button class="ghost small" @click="$refs.fiboRemixPick.click()" title="🔁 Remix a picture: FIBO-vlm reads it into a caption (who and what is where, the light, the camera). Change any part of the caption (the light, someone's clothes, the season) and Generate: FIBO redraws it with the rest kept. Anything typed in the prompt first is taken as what to change. About 9 minutes on an 8 GB Mac">🔁 Remix a picture…</button>
+            <input ref="fiboRemixPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="fiboRemixPicked">
             <button v-if="fiboWords" class="link" @click="form.prompt = fiboWords; fiboWords = ''" title="Put your own words back instead of the caption">↩ my words</button>
           </div>
           <label class="check" title="After each FIBO picture, every face is redrawn close up (Z-Image Turbo) and every hand too (FLUX.2 Klein), then put back: small faces and hands in group shots come out much better. Adds a few minutes"><input type="checkbox" :checked="form.fibo_fix !== false" @change="form.fibo_fix = $event.target.checked"> 🙂 🖐 Fix faces and hands afterwards</label>
-          <div class="hint">FIBO 2.0 draws best from a caption, at 1024 (★ 1216 for the best faces and hands). Its pictures are for <b>non-commercial use</b> (CC BY-NC 4.0, Bria).</div>
+          <div class="hint">FIBO 2.0 draws best from a caption, at 1024 (★ 1216 for the best faces and hands). Words the picture must show: put them in "quotes" (a sign, a poster title, a label) and the caption keeps them exactly. 🎨 Styles set the caption's own style fields. Its pictures are for <b>non-commercial use</b> (CC BY-NC 4.0, Bria).</div>
         </div>
         <div class="ptools" role="toolbar" aria-label="Prompt tools">
           <button class="ptool" :class="{open: ptool === 'enhance'}" @click="togglePtool('enhance')"
@@ -4479,6 +4488,22 @@
             <div v-if="!form.init_image && !(editRecipe().group === 'shape' && (form.tf.words.word || '').trim())" class="hint warn">{{ editRecipe().group === 'shape' ? 'Type a word, or drop a black shape on white in the first box.' : 'Drop ' + (editRecipe().p1 === 'the photo' ? 'the photo' : editRecipe().p1 === 'the shape' ? 'a picture of the object or shape' : editRecipe().p1 === 'your picture' ? 'your picture' : 'a photo of the person') + ' in the first box.' }}</div>
           </div>
           </Teleport>
+          <div v-if="editRecipe() && ['tf_repair_colour', 'tf_repair_bw', 'tf_colourize'].includes(editRecipe().id)" class="recipe-card restore-folder">
+            <div class="shape-step">📁 Or restore a whole folder</div>
+            <div class="hint">Every photo in a folder (and its subfolders), one after another, with the edit model picked above. The grey scanner edge is trimmed, black-and-white photos stay black and white, and the results go to a second folder with the same subfolders and names. Stop any time: Run again carries on, skipping photos already done. Try 3–5 photos first.</div>
+            <div class="row small">
+              <button class="ghost small" @click="rfPick('folder')">📂 Scans: {{ rf.folder ? rf.folder.split('/').pop() : 'pick a folder…' }}</button>
+              <button class="ghost small" @click="rfPick('out')" :title="rf.out || 'Next to it, named “… Restored”'">📁 Results: {{ rf.out ? rf.out.split('/').pop() : (rf.folder ? rf.folder.split('/').pop() + ' Restored' : '…') }}</button>
+            </div>
+            <div class="seg mod-seg">
+              <button :class="{on: rf.colour !== 'colourize'}" @click="rf.colour = 'keep'" title="Colour photos are restored in colour; black-and-white ones stay black and white">Keep black &amp; white</button>
+              <button :class="{on: rf.colour === 'colourize'}" @click="rf.colour = 'colourize'" title="Black-and-white photos are given natural colours too">🎨 Colourize them</button>
+            </div>
+            <label class="check" title="Each result made 2× bigger with SeedVR2 (real detail, a few minutes a photo on an 8 GB Mac)"><input type="checkbox" v-model="rf.seedvr2"> 🌱 Then 2× bigger with SeedVR2</label>
+            <label class="check"><input type="checkbox" v-model="rf.trim"> ✂ Trim the scanner edge</label>
+            <button class="primary small" :disabled="!rf.folder" @click="rfRun">📁 Restore the folder</button>
+            <div v-if="rf.msg" class="hint">{{ rf.msg }}</div>
+          </div>
           <div v-if="editRecipe() && !editRecipe().slots && !editRecipe().group" class="recipe-card">
             <div class="pair-layout" title="Drop a picture on each box (or click to pick one)">
               <div class="pair-slot" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"
@@ -4814,6 +4839,9 @@
           </div>
           <label class="check" title="Uses ✂ Cut out's model to follow the exact edge of what's inside your selection (hair, fur, soft edges). Slower: about 15–30 s on an 8 GB Mac">
             <input type="checkbox" v-model="peel.tidy"> ✂ Follow the edge exactly (hair, fur)</label>
+          <div class="row small peel-smart" title="✂️ Smart: no painting. Describe the part (“the guitar”, “the woman in the red coat”, “the lamp and its shade”) and AlphaAnything with FLUX.2 Klein 9B lifts it, see-through edges and all (glass, hair, smoke). “The background without the people” gives the empty scene. A few minutes each; downloads Klein 9B (~9.5 GB) and AlphaAnything (~0.4 GB) the first time; non-commercial">
+            <input v-model="peel.describe" class="sel-words" placeholder="✂️ Smart: or describe the part to lift, e.g. the guitar" @keydown.enter.prevent="peelOff">
+          </div>
           <div v-if="peel.layers.length" class="peel-list">
             <div class="hint">Layers, top first · the scene above is what's left behind them</div>
             <div v-for="(l, i) in peel.layers" :key="l.path" class="peel-row">

@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -1810,7 +1810,7 @@ const protoartApp = createApp({
       modelKind: loadJSON("protoart.modelKind", ""),  // Create's model list filter ('' = all kinds)
       loraKind: "",                                      // LoRA list filter ('' = all)   // the brush-size ring that follows the pointer while painting
       initDims: null,
-      peel: { original: "", current: "", layers: [], tidy: false, saved: null, busy: false },  // 🧅 Peel layers (working files)
+      peel: { original: "", current: "", layers: [], tidy: false, saved: null, busy: false, describe: "" },  // 🧅 Peel layers (working files)
       placeDrag: null,       // 🧩 Combine: the box being moved or resized
       resetFlip: false,      // the Reset all lever, while it's flipped (it springs back by itself)
       resetUndo: null,       // Create settings before "Reset to defaults", for one undo
@@ -2051,11 +2051,17 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.43: FIBO 2.0 on 8 GB Macs, captions, SeedVR2", items: [
+            { h: "1.6.43: FIBO 2.0 on 8 GB Macs (captions, edits, remix), transparent pictures, SeedVR2, restore a folder", items: [
               "<b>FIBO 2.0 Edit Turbo on 8 GB Macs</b>: Bria's model now uses a ready-made 4-bit copy (7.2 GB instead of 25.5) and runs on 8 GB Macs: a 1024 × 1024 picture in about 4 minutes (4 steps) or 8 (8 steps), ★ 1216 for the best faces and hands. Its pictures are for non-commercial use (CC BY-NC 4.0). FIBO 2.0 Dev stays for 16 GB Macs (it takes 30–50 steps).",
               "<b>✍️ FIBO captions</b> (under Create's prompt when FIBO 2.0 is picked): FIBO draws best from a caption that says who and what is where, what they do and look at, the light and the camera. <b>✍️ Quick caption</b> writes one from your words in seconds; <b>✍️ Detailed caption</b> uses Bria's own FIBO-vlm (about 8 GB once, about 9 minutes on an 8 GB Mac). The caption goes in the prompt box to change as you like; ↩ my words puts yours back. In a test, plain words gave three men instead of a couple; the caption got the couple, watching the stage.",
               "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default for FIBO 2.0): each face is redrawn close up with Z-Image Turbo and each hand with FLUX.2 Klein, then put back.",
               "<b>🌱 SeedVR2</b> in Tools → Enhance & upscale → ⏩ Instant: ByteDance's one-step AI upscaler (3B, 4-bit, about 2 GB once, Apache-2.0) makes up real skin, hair and fabric detail instead of smoothing it. 768 → 1536 took about 4 minutes on an 8 GB Mac.",
+              "<b>✏️ FIBO 2.0 in Edit with words</b> (pick it in Image to image's model list): FIBO's edits keep everything you don't name, the best choice for changing just the light, the colours, the time of day or the season (in a test the faces, hands and guitar stayed exactly the same). Painting an area works as with Klein; up to 3 More pictures.",
+              "<b>🔁 Remix a picture</b> (Create → FIBO 2.0 → 🔁 Remix a picture…): FIBO-vlm reads the picture into a caption; change any part (the lighting, someone's clothes, the season, one object) and Generate: the rest is kept. Type a change in the prompt first and it's taken into the caption.",
+              "<b>🫥 Transparent background</b> (Create, with FLUX.2 Klein): a see-through PNG straight from the model (AlphaAnything with Klein 9B): stickers, logos, game sprites, product shots, lettering, with glass, wings, smoke and hair partly see-through.",
+              "<b>✂️ Smart cut-out on 8 GB Macs</b> (Tools → Cut out → ✂️ Smart) and in <b>🧅 Peel layers</b>: describe the part (“the guitar”, “the background without the people”) and it's lifted onto its own layer, no painting, see-through edges and all.",
+              "<b>📁 Restore a whole folder</b> (Edit with words → 🧽 Repair & colourize / 🧹 Repair, keep black & white): every scan in a folder restored one after another with the model you pick, the grey scanner edge trimmed, black and white kept (or 🎨 colourized), optionally 2× bigger with 🌱 SeedVR2, results in a second folder with the same names; Run again carries on.",
+              "<b>Klein 9B where it helps</b>: 🖐 Fix hands (and FIBO's automatic hand fix) uses FLUX.2 Klein 9B when it's on this Mac; Klein 9B is marked ★ sharper in Edit with words. 🎨 Styles on a FIBO caption set its style fields; words in \"quotes\" stay exactly as written in FIBO captions.",
               "<b>One styles panel</b>: the second list of style names beside the preview is gone (Create → 🎨 Styles has them all, with pictures); <b>🐶 Make previews (N missing)</b> is a button at the top while a tab still has styles without a picture. The MiniMax-H3 time left now counts the size really drawn.",
             ] },
             { h: "1.6.42: 35 new styles, try on clothes up front, big MiniMax pictures much sooner", items: [
@@ -3056,8 +3062,19 @@ const protoartApp = createApp({
             { h: "FIBO 2.0: captions, sizes, faces and hands", items: [
               "Pick <b>FIBO 2.0 Edit Turbo</b> at the top of Create (Models → download it the first time, 7.2 GB). Type what the picture shows, then press <b>✍️ Quick caption</b> (seconds) or <b>✍️ Detailed caption</b> (Bria's FIBO-vlm: about 8 GB once, about 9 minutes on an 8 GB Mac). The caption replaces your words in the prompt box: read it, change anything (\"faces visible\", \"close-up\"…), then Generate. <b>↩ my words</b> puts your own words back.",
               "<b>Size</b>: Draft 768, Medium 1024, ★ Best 1216 (the best faces and hands). Bigger than about 2 MP stretches people. <b>Steps</b>: 4 (about 4 minutes at 1024 on an 8 GB Mac) or 8 for a cleaner final picture.",
-              "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default): every face is redrawn close up with Z-Image Turbo and every hand with FLUX.2 Klein 4B, if they're on this Mac. Turn it off for quicker tries.",
+              "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default): every face is redrawn close up with Z-Image Turbo and every hand with FLUX.2 Klein (9B when it's on this Mac, else 4B). Turn it off for quicker tries.",
+              "<b>✏️ Edit with FIBO</b>: in Image to image, pick FIBO 2.0 Edit Turbo in the model list, then Edit with words as usual. It keeps everything you don't name, so it's best for “make it dusk”, “change the lighting to cool blue”, “make it winter”. <b>🔁 Remix a picture…</b> (Create, FIBO 2.0): FIBO-vlm reads a picture into a caption (about 9 minutes on 8 GB); change any part and Generate. <b>🎨 Styles</b> on a caption set its style fields. Words in \"quotes\" are kept exactly.",
               "The first picture copies FIBO onto this Mac's own drive (about 7 GB, if there's room): read from an external drive, the graphics chip timed out on every first try. FIBO 2.0's pictures are for <b>non-commercial use</b> (CC BY-NC 4.0, Bria).",
+            ] },
+            { h: "🫥 See-through pictures, ✂️ Smart cut-outs and layers (AlphaAnything)", items: [
+              "<b>🫥 Transparent background</b>: Create → pick FLUX.2 Klein (4B or 9B) → tick 🫥 Transparent background (PNG) under the prompt. Describe just the thing (“a glass butterfly with translucent wings”, “a neon sign that says \"OPEN\"”). It's drawn by FLUX.2 Klein 9B with AlphaAnything (~0.4 GB once): see-through parts come out partly transparent. A few minutes on an 8 GB Mac.",
+              "<b>✂️ Smart cut-out</b>: Tools → Cut out → ✂️ Smart (describe it): type what to cut out and Klein 9B lifts it with its soft edges. <b>🧅 Peel layers</b> (Image to image → Fix and extend): type the part in “✂️ Smart: describe the part” and press Enter instead of painting; “the background without the people” gives the empty scene.",
+              "Klein 9B and AlphaAnything's Klein add-ons are for <b>non-commercial use</b> (FLUX Non-Commercial licence).",
+            ] },
+            { h: "📁 Restore a whole folder of old photos", items: [
+              "Image to image → ✨ Edit with words → 🛠 Restore & technical → 🧽 Repair & colourize (or 🧹 Repair, keep black & white). Under it, <b>📁 Or restore a whole folder</b>: pick the folder with your scans (subfolders too) and, if you like, where the results go (else a folder next to it named “… Restored”).",
+              "Each photo: the grey scanner edge trimmed (a white print border is kept), restored with the edit model picked in Image to image's model list (FLUX.2 Klein, FIBO 2.0, MiniMax-H3…), black and white kept or 🎨 colourized, then optionally 🌱 2× bigger with SeedVR2. Saved as JPEG with the same subfolder and name.",
+              "Stop any time: the photo in progress isn't saved, and pressing Restore the folder again carries on, skipping photos already done. A photo that fails twice is skipped and listed in _restore_failed.txt in the results folder (delete it and _restore_attempts.json to try those again). Try 3–5 photos first, and check small faces in group photos.",
             ] },
             { h: "👗 Try on clothes and 🧩 Mix two pictures", items: [
               "Image to image → <b>🧩 Combine</b> → <b>👗 Try on clothes</b>. Drop the person's photo in 1 · Picture, then a piece in each box you want to change: <b>Top or jacket</b>, <b>Trousers or skirt</b>, <b>Shoes</b>, <b>Hat, bag or jewellery</b>, or <b>a whole outfit</b>. Each box takes a picture, a few words, or both. Only the pieces you add change; the face, hair, pose and background stay. FLUX.2 Klein takes 3 pictures (type the rest); MiniMax-H3 up to 15.",
@@ -3762,6 +3779,7 @@ const protoartApp = createApp({
       recLoraBusy: false,
       pairOver: "",  // ➕ the two-picture layout's drop box under the pointer  // ✨ a recommended LoRA (Flow-DPO) downloading
       fiboWords: "",  // ✍️ FIBO caption: your own words, to put back (↩ my words)
+      rf: { folder: "", out: "", colour: "keep", seedvr2: false, trim: true, msg: "" },  // 📁 Restore a folder
       zstyle: { applied: null, cat: "Popular", q: "" },  // 🎨 Styles (ZImagePowerNodes templates + ours): the grid's tab and search
       styleFavs: loadJSON("protoart.styleFavs", []),     // ♥ favourite styles ("cat-name" ids, kept on this Mac)
       stylePics: {},                                     // 🐶 the corgi preview made on this Mac for each style {id: path}
@@ -8067,6 +8085,8 @@ const protoartApp = createApp({
     cleanExtras(args) {
       // send only the extras that are switched on (and that this model can use)
       const sd = ["sd15", "sdxl"].includes(this.family) && this.currentModel?.engine !== "mlx";
+      if (this.family !== "flux2" || !args.transparent) delete args.transparent;  // 🫥 Klein 9B + AlphaAnything only
+      if (this.family !== "fibo2") delete args.fibo_fix;
       if (!sd || !args.hires?.on) delete args.hires;
       if (!sd || !args.face_detailer?.on) delete args.face_detailer;
       if (!sd || !args.ip_adapter?.image) delete args.ip_adapter;
@@ -8311,11 +8331,41 @@ const protoartApp = createApp({
         ? "✍️ The writer didn't fill in the form: your words went in as the caption's description (try again, or ✍️ Detailed caption)."
         : `✍️ Caption written (${res.by === "FIBO-vlm" ? "FIBO-vlm" : "quick"}): change anything you like, then Generate. ↩ my words puts yours back.`;
     },
+    async rfPick(which) {  // 📁 Restore a folder: the scans' folder, or where the results go
+      const p = await window.bee.pickFolder({ title: which === "folder" ? "The folder with your scanned photos" : "Where the restored photos go",
+                                              defaultPath: this.rf[which] || this.rf.folder || undefined, button: "Use this folder" });
+      if (p) this.rf[which] = Array.isArray(p) ? p[0] : p;
+    },
+    async rfRun() {
+      const r = this.rf;
+      if (!r.folder) return;
+      r.msg = "";
+      const res = await this.runJob("restore_folder", { folder: r.folder, out: r.out, colour: r.colour, seedvr2: !!r.seedvr2, trim: r.trim !== false,
+                                                        edit_model: this.editModelId(), seed: this.form.seed, ...this.h3EditArgs() });
+      if (!res) return;
+      r.msg = `📁 ${res.done} restored${res.failed ? `, ${res.failed} failed (tried again next Run)` : ""}${res.skipped ? `, ${res.skipped} skipped after 2 failures (listed in _restore_failed.txt)` : ""}` +
+        (res.left ? ` · ${res.left} still to do: press Restore the folder again` : " · all done") + ` → ${res.out}`;
+    },
+    async fiboRemixPicked(e) {  // 🔁 Remix: a picture -> FIBO-vlm's caption of it, in the prompt box to change
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      const path = await this.preparePicture(window.bee.pathForFile(file));
+      if (!path) return;
+      const words = (this.form.prompt || "").trim(), change = words && !words.startsWith("{") ? words : "";
+      if (!(await this.confirmAsk("Remix this picture with FIBO?", "FIBO-vlm reads the picture into a caption" + (change ? ` with your change (“${change.slice(0, 80)}”)` : "") +
+        ". It downloads about 8 GB the first time and takes about 9 minutes on an 8 GB Mac. Then change any part of the caption and press Generate.", "🔁 Read it"))) return;
+      const res = await this.runJob("fibo_caption", { prompt: change, image: path, seed: this.form.seed });
+      if (!res || !res.caption) return;
+      if (words && !words.startsWith("{")) this.fiboWords = words;
+      this.form.prompt = res.caption;
+      this.status = "🔁 The picture as a caption: change what you like (the lighting, a person's clothes, the season…), keep the seed, and Generate.";
+    },
     async fiboFix(res) {  // 🙂 🖐 after a FIBO 2.0 picture: each face (Z-Image Turbo) and hand (FLUX.2 Klein) redrawn close up
       const recs = (Array.isArray(res) ? res : [res]).filter((r) => r && r.path);
       const have = (id) => this.models.find((m) => m.id === id && this.isInstalled(m));
-      const face = have("zimage_turbo_mlx_q4"), hand = have("flux2_klein_mlx_q4");
-      if (!face && !hand) { this.status = "🙂 🖐 Fixing faces and hands needs Z-Image Turbo or FLUX.2 Klein 4B (Models)."; return; }
+      const face = have("zimage_turbo_mlx_q4"), hand = have("flux2_klein9b_mlx_q4") || have("flux2_klein_mlx_q4");  // (9B draws hands better)
+      if (!face && !hand) { this.status = "🙂 🖐 Fixing faces and hands needs Z-Image Turbo or FLUX.2 Klein (Models)."; return; }
       for (const r of recs) {
         let path = r.path;
         if (face) {
@@ -9839,9 +9889,9 @@ const protoartApp = createApp({
               { id: "u2net_human_seg", label: "People", tip: "U²-Net human (from rembg): people only, whole body · ~168 MB once" },
               { id: "isnet-general-use", label: "General", tip: "IS-Net (from rembg): another all-round finder, try it when BiRefNet misses · ~170 MB once" },
               { id: "u2net", label: "Classic", tip: "U²-Net (from rembg): the original background remover · ~168 MB once" },
-              // ✂️ AlphaAnything on FLUX.2 Klein 9B: only on Macs with 16 GB or more (it needs the 9B model in memory)
-              ...((this.sys.ram_gb || 0) >= 15.5 ? [{ id: "alphaanything", label: "✂️ Smart (describe it)",
-                tip: "AlphaAnything on FLUX.2 Klein 9B: type what to cut out; keeps see-through parts (glass, hair, smoke, lace). A minute or two; downloads FLUX.2 Klein 9B (~6 GB, non-commercial licence) and AlphaAnything the first time" }] : [])];
+              // ✂️ AlphaAnything on FLUX.2 Klein 9B: 8 GB Macs too since 1.6.43 (Klein 9B from a copy on the Mac's own drive)
+              ...((this.sys.ram_gb || 0) >= 7.5 ? [{ id: "alphaanything", label: "✂️ Smart (describe it)",
+                tip: "AlphaAnything on FLUX.2 Klein 9B: type what to cut out; keeps see-through parts (glass, hair, smoke, lace). A minute or two on 16 GB Macs, a few minutes on 8 GB; downloads FLUX.2 Klein 9B (~9.5 GB, non-commercial licence) and AlphaAnything the first time" }] : [])];
     },
     pickCutFinder(id) {  // another finder: run it on the picture again (refining settings stay)
       if (this.post.cut.finder === id) return;
@@ -13119,6 +13169,12 @@ const protoartApp = createApp({
         if (!["edit", "camera"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
         return;
       }
+      if (id === "fibo2_turbo_mlx_q4") {  // FIBO 2.0 Edit Turbo: ✨ Edit with words (keeps what you don't name)
+        this.form.edit_model = id;
+        if (!["edit", "camera", "combine"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
+        this.status = "FIBO 2.0 edits keep everything you don't name: best for the light, colours, time of day, season or one thing changed (non-commercial).";
+        return;
+      }
       if (id === "flux3_klein_mlx_q4") {  // FLUX 3 Image Klein: ✨ Edit with words (not Expand or inpaint)
         this.form.edit_model = id;
         if (!["edit", "camera", "combine"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
@@ -13148,12 +13204,17 @@ const protoartApp = createApp({
     editModelF3() {  // FLUX 3 Image Klein, which edits with up to 10 pictures
       return this.models.find((m) => m.id === "flux3_klein_mlx_q4") || null;
     },
+    editModelFibo() {  // FIBO 2.0 Edit Turbo: edits that keep everything not named (the light, colours, season…)
+      return this.models.find((m) => m.id === "fibo2_turbo_mlx_q4") || null;
+    },
     editModelH3() {  // MiniMax-H3-Image, which edits too (the picture and the extras are its references)
       return this.models.find((m) => m.id === "h3_image") || null;
     },
     editModelId() {  // Edit with words: H3 or 9B when picked (and this Mac has room for it), else 4B
       if (this.form.edit_model === "h3_image" && this.editModelH3() && !["outpaint", "combine"].includes(this.form.i2i_mode)) return "h3_image";
       if (this.form.edit_model === "flux3_klein_mlx_q4" && this.editModelF3() && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "flux3_klein_mlx_q4";
+      if (this.form.edit_model === "fibo2_turbo_mlx_q4" && this.editModelFibo() && !this.ramBlocked(this.editModelFibo())
+          && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "fibo2_turbo_mlx_q4";
       const nine = this.editModel9();
       return this.form.edit_model === "flux2_klein9b_mlx_q4" && nine && !this.ramBlocked(nine) ? nine.id : "flux2_klein_mlx_q4";
     },
@@ -13296,14 +13357,16 @@ const protoartApp = createApp({
     // ---------------------------------------------------------------- 🧅 Peel layers
     async peelOff() {
       const f = this.form, P = this.peel;
-      if (!this.maskIsFor("i2i", f.init_image)) return (this.error = "Paint over or select the part to peel off first (the 👤 Subject and ⬚ Object tools find it for you).");
+      const describe = (P.describe || "").trim();  // ✂️ Smart: AlphaAnything lifts what's described (no painting)
+      if (!describe && !this.maskIsFor("i2i", f.init_image)) return (this.error = "Paint over or select the part to peel off first (the 👤 Subject and ⬚ Object tools find it for you), or describe it in ✂️ Smart.");
       if (!P.layers.length || P.current !== f.init_image) Object.assign(P, { original: f.init_image, current: f.init_image, layers: [], saved: null });
       this.error = "";
       P.busy = true;
       try {
-        const res = await this.runJob("peel", { init_image: f.init_image, mask: this.mask.data, tidy: !!P.tidy });
+        const res = await this.runJob("peel", { init_image: f.init_image, mask: describe ? null : this.mask.data, tidy: !!P.tidy, describe });
         if (!res || !res.layer) return;
-        P.layers.unshift({ path: res.layer, before: f.init_image, name: "Layer " + (P.layers.length + 1), visible: true });
+        P.layers.unshift({ path: res.layer, before: f.init_image, name: describe ? describe.slice(0, 40) : "Layer " + (P.layers.length + 1), visible: true });
+        if (describe) P.describe = "";
         P.current = res.background;
         P.saved = null;
         f.init_image = res.background;  // the next part is peeled from what's left
@@ -14300,7 +14363,14 @@ const protoartApp = createApp({
     },
     applyZStyle(name, cat) {  // 🎨 wraps the prompt in a style (another click swaps it, the same one takes it off)
       const f = this.form, a = this.zstyle.applied;
-      if (a) {
+      if (a && a.caption) {  // ✍️ FIBO caption: the style's fields put back as they were
+        try {
+          const c = JSON.parse(f.prompt);
+          for (const [k, v] of Object.entries(a.caption)) { if (v === undefined) delete c[k]; else c[k] = v; }
+          f.prompt = JSON.stringify(c, null, 1);
+        } catch { /* the caption was edited into something else: leave it */ }
+        this.zstyle.applied = null;
+      } else if (a) {
         let p = f.prompt;
         if (a.pre && p.startsWith(a.pre)) p = p.slice(a.pre.length);
         if (a.post && p.endsWith(a.post)) p = p.slice(0, -a.post.length);
@@ -14313,6 +14383,21 @@ const protoartApp = createApp({
       const S = all.find((x) => x.name === name && (!cat || x.cat === cat));
       if (!S) return;
       if (!f.prompt.trim()) { this.error = "Type what the picture shows first, then pick a style."; return; }
+      let cap = null;
+      if (this.family === "fibo2" && f.prompt.trim().startsWith("{")) { try { cap = JSON.parse(f.prompt); } catch { cap = null; } }
+      if (cap && typeof cap === "object") {
+        // ✍️ FIBO 2.0 reads captions: the style goes into the caption's own style fields (it follows those much more
+        // closely than words wrapped round the JSON), and comes out again on the next click
+        const t = (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
+        const medium = S.cat === "Photo" ? "photograph" : this.zstyleLabel(S).toLowerCase();
+        const keep = { style_medium: cap.style_medium, artistic_style: cap.artistic_style };
+        cap.style_medium = medium;
+        cap.artistic_style = t ? t[0] : this.zstyleLabel(S);
+        f.prompt = JSON.stringify(cap, null, 1);
+        this.zstyle.applied = { name, cat: S.cat, pre: "", post: "", caption: keep };
+        this.status = `🎨 ${this.zstyleLabel(S)} set in the caption's style (style_medium, artistic_style)`;
+        return;
+      }
       const tags = this.zstyleTagForm() && (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
       if (tags) {
         // SD reads only the first 77 tokens: your words first, the style's few tags after them, its negative below
