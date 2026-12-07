@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.42 (not released yet)
+
+- 🎨 Styles phase 3: 35 of our own appended to `zimage_styles.js` (Photo 6, Illustration 7, new categories Art 12 and Design 10), each with a `STYLE_TAGS` tag form and negative (184 in all); Art and Design tabs; 7 added to `STYLE_POPULAR`; How to → 🎨 Styles.
+
 ## 1.6.41
 
 - ▭ Face swap → Mark by hand: drag a box over a face (`swapFaceFromBox`, the default `swapView.boxing`); the job sends `mark_boxes` and the engine's `faceswap.refine_in_box` finds the face's 5 landmarks inside the box (unless you moved its markers, `mark_moved`).

@@ -1,4 +1,4 @@
-/* 🎨 Styles for SD 1.5 / SDXL / Pony / Illustrious: a short tag form and a negative for each of the 149 styles in
+/* 🎨 Styles for SD 1.5 / SDXL / Pony / Illustrious: a short tag form and a negative for each of the 184 styles in
  * zimage_styles.js. Those were written as long sentences for Z-Image Turbo; SD reads only 77 tokens, so a long style
  * put in front of your prompt pushed your own words out. Here the style is a few tags that go after your words, and its
  * negative goes into the negative prompt. Protoart Studio's own wording (Apache-2.0).
@@ -160,6 +160,42 @@
     "Effects/Hologram": ["cyan hologram, translucent, scan lines, glowing particles, projected light", "solid, opaque, blurry"],
     "Effects/Embroidered Patch": ["embroidered patch, satin stitches, thread texture, merrowed border", "photo, print, blurry"],
     "Effects/Layered Paper Cut": ["layered paper cut art, stacked colored paper, soft shadows between layers", "photo, 3d render, blurry"],
+    // ---------------------------------------------------------------- 1.6.42: our own new styles
+    "Photo/Product Packshot": ["product photo, studio packshot, seamless background, softbox lighting, soft shadow, sharp detail, commercial", PHOTO_NEG + ", cluttered background"],
+    "Photo/Fashion Editorial": ["fashion editorial photo, magazine, bold pose, hard light, styled outfit, high contrast", PHOTO_NEG],
+    "Photo/Architecture Photo": ["architecture photo, straight verticals, wide angle, clean lines, symmetry, soft daylight, minimal", PHOTO_NEG + ", tilted, distorted"],
+    "Photo/Food Photo": ["food photography, appetizing, natural window light, shallow depth of field, styled table, warm tones", PHOTO_NEG + ", unappetizing"],
+    "Photo/Macro Close-Up": ["macro photo, extreme close-up, tiny details, very shallow depth of field, creamy bokeh, diffused light", PHOTO_NEG],
+    "Photo/Long Exposure": ["long exposure photo, silky water, motion blur streaks, light trails, tripod, blue hour, calm", PHOTO_NEG],
+    "Art/Oil Painting": ["oil painting, canvas texture, visible brushstrokes, impasto, rich colors, classical lighting", ART_NEG],
+    "Art/Impressionist Painting": ["impressionist painting, broken color, loose brushstrokes, dappled sunlight, plein air, soft edges", ART_NEG],
+    "Art/Gouache Painting": ["gouache painting, matte opaque paint, flat color shapes, limited palette, paper texture, illustration", ART_NEG],
+    "Art/Ink Wash Painting": ["ink wash painting, sumi-e, black ink, grey washes, rice paper, brushstrokes, negative space, minimal", "photo, color, 3d render, blurry"],
+    "Art/Palette Knife Painting": ["palette knife painting, thick acrylic, impasto, textured paint, bold colors, abstract edges", ART_NEG],
+    "Art/Charcoal Drawing": ["charcoal drawing, smudged shading, rich blacks, textured paper, expressive lines, monochrome", "photo, color, 3d render, blurry"],
+    "Art/Colored Pencil": ["colored pencil drawing, hatching, layered colors, paper texture, soft shading, hand-drawn", ART_NEG],
+    "Art/Line Art": ["line art, clean black outlines, ink, white background, no shading, minimal", "color, shading, photo, blurry"],
+    "Art/Ballpoint Sketch": ["ballpoint pen sketch, blue ink, crosshatching, notebook paper, loose lines, hand-drawn", "photo, painting, blurry"],
+    "Art/Linocut Print": ["linocut print, block print, carved lines, bold black ink, high contrast, cream paper, handmade", "photo, gradient, 3d render, blurry"],
+    "Art/Woodblock Print": ["woodblock print, flat colors, black outlines, wood grain texture, stylized, aged paper", "photo, 3d render, blurry"],
+    "Art/Screen Print": ["screen print, silkscreen poster, flat ink colors, halftone, slight misregistration, bold shapes", "photo, gradient, blurry"],
+    "Illustration/Children's Book": ["children's book illustration, picture book, soft rounded shapes, warm muted colors, watercolor and pencil, cute", ART_NEG],
+    "Illustration/Art Deco Poster": ["art deco poster, geometric, sunburst, symmetrical, gold and teal, airbrushed gradients, 1920s", ART_NEG],
+    "Illustration/Fantasy Art": ["fantasy art, epic, painterly, magical light, detailed, book cover, jewel tones", ART_NEG],
+    "Illustration/Dark Fantasy": ["dark fantasy, gothic, brooding, ominous, mist, muted colors, dramatic shadows, painterly", ART_NEG + ", bright, cheerful"],
+    "Illustration/Isometric Illustration": ["isometric illustration, isometric view, floating diorama, vector, clean, soft gradients, bright", ART_NEG + ", perspective"],
+    "Illustration/Pixel Art 16-bit": ["pixel art, 16-bit, crisp pixels, limited palette, dithering, retro game", "blurry, smooth, photo, 3d render"],
+    "Illustration/Retro Game Sprite": ["pixel art sprite, game character, full body, side view, dark outline, few colors, plain background", "blurry, photo, 3d render, background scenery"],
+    "Design/Clay Figure": ["claymation, plasticine figure, modelling clay, fingerprints, stop motion, soft lighting, cute", "photo, realistic skin, blurry"],
+    "Design/Origami": ["origami, folded paper, sharp creases, geometric facets, paper craft, soft light", "photo, realistic, blurry"],
+    "Design/Felt Craft": ["needle felt, wool figure, fuzzy texture, handmade craft, cute, soft warm light", "photo, realistic, blurry"],
+    "Design/Glass Sculpture": ["glass sculpture, translucent, refraction, caustics, reflections, studio lighting, dark background", "opaque, blurry, deformed"],
+    "Design/Voxel Art": ["voxel art, made of cubes, blocky, 3d render, ambient occlusion, bright colors, isometric", "smooth, photo, blurry"],
+    "Design/Flat Vector": ["flat vector illustration, solid colors, geometric shapes, minimal, clean, white background", "photo, texture, gradient, 3d render, blurry"],
+    "Design/Logo Mark": ["logo, simple icon, flat, bold shapes, two colors, centered, white background, minimal", "photo, text, letters, gradient, 3d, blurry"],
+    "Design/Sticker": ["die-cut sticker, white border, cartoon, thick outlines, bright flat colors, glossy, plain background", "photo, blurry, deformed"],
+    "Design/Silhouette Art": ["silhouette, solid black shape, sunset gradient background, minimal, graphic, high contrast", "detailed face, photo texture, blurry"],
+    "Design/Neon Poster": ["neon poster, glowing magenta and cyan, black background, graphic, light bloom, synthwave, electric", ART_NEG + ", dull, daylight"],
   };
   // clearer names for look-alike styles (the saved name stays the same, so older pictures and presets still find them)
   const LABELS = {

@@ -1,4 +1,4 @@
-"""🎨 Styles on SD 1.5 / SDXL: every one of the 149 styles has a short tag form and a negative (SD reads 77 tokens, so
+"""🎨 Styles on SD 1.5 / SDXL: every one of the styles (149, then 184) has a short tag form and a negative (SD reads 77 tokens, so
 the long sentence styles pushed your own words out); the style goes after your words; look-alike styles get clearer
 names without changing the saved name."""
 import json
@@ -10,7 +10,7 @@ R = Path(__file__).resolve().parents[2] / "app" / "renderer"
 
 
 def _load():
-    js = ("global.window = {};\n" + (R / "zimage_styles.js").read_text() + "\n" + (R / "style_tags.js").read_text() +
+    js = ("global.window = {};\n" + f"require({json.dumps(str(R / 'zimage_styles.js'))});" + f"require({json.dumps(str(R / 'style_tags.js'))});" +
           "\nconsole.log(JSON.stringify({s: window.Z_STYLES.map((x) => x.cat + '/' + x.name), t: window.STYLE_TAGS, l: window.STYLE_LABELS}));")
     p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-500:]

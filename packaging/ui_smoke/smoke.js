@@ -226,6 +226,7 @@ const CHECK = `
       ["create-styles", (vm) => { vm.queue = []; vm.tab = "create"; vm.ptool = "zstyle"; vm.zstyle.cat = "Popular"; vm.styleFavs = ["photo-noir-photo"]; setTimeout(() => document.querySelector(".zstyle-grid").scrollIntoView(), 150); }],
       ["i2i-illusion", (vm) => { vm.queue = []; vm.tab = "i2i"; vm.form.i2i_mode = "edit"; vm.error = ""; vm.pickEditRecipe("tf_illusion"); vm.shp.how = "ready"; vm.shp.ready = "spiral_bold";
                                  setTimeout(() => document.querySelector(".shape-card").scrollIntoView(), 150); }],
+      ["create-styles-art", (vm) => { vm.queue = []; vm.tab = "create"; vm.ptool = "zstyle"; vm.zstyle.q = ""; vm.zstyle.cat = "Art"; setTimeout(() => document.querySelector(".zstyle-grid").scrollIntoView(), 150); }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";

@@ -1244,7 +1244,8 @@ const SD_FAMILIES = ["sd15", "sdxl", "sd2"];
 const STYLE_POPULAR = ["Photo/High Quality Photo", "Photo/Warm Portrait Film Photo", "Photo/Classic Film Photo", "Photo/Noir Photo",
   "Photo/Vintage Photo", "Photo/Drone Photo", "Illustration/Anime", "Illustration/Studio Anime", "Illustration/Comic 1",
   "Illustration/Whimsical Watercolor", "Illustration/LowRes Pixel Art", "Illustration/Pop-Art", "Wild/Low-Poly Render",
-  "Wild/Miniature Diorama", "Wild/Paper Cut Diorama", "Effects/Pencil Sketch", "Effects/Stained Glass", "Effects/Double Exposure"];
+  "Wild/Miniature Diorama", "Wild/Paper Cut Diorama", "Effects/Pencil Sketch", "Effects/Stained Glass", "Effects/Double Exposure",
+  "Photo/Product Packshot", "Art/Oil Painting", "Art/Line Art", "Design/Clay Figure", "Design/Origami", "Design/Flat Vector", "Design/Neon Poster"];
 const NEW_FAST = ["zimage", "qwen21", "krea2", "fibo2", "ideogram4"];  // FLUX.2 [klein] 4B: named by the model, so its LoRAs and models match
 const OPTS_KEY = "beestudio.opts";
 const PERF_KEY = "protoart.perf";
@@ -2049,6 +2050,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.42: 35 new styles", items: [
+              "<b>🎨 35 new styles</b>, written by us, with two new tabs: <b>Art</b> (oil, impressionist, gouache, ink wash and palette-knife painting; charcoal, coloured pencil, line art and ballpoint sketch; linocut, woodblock and screen print) and <b>Design</b> (clay figure, origami, felt, glass sculpture, voxel art, flat vector, logo mark, sticker, silhouette, neon poster). <b>Photo</b> adds product packshot, fashion editorial, architecture, food, macro and long exposure; <b>Illustration</b> adds children's book, Art Deco poster, fantasy, dark fantasy, isometric, 16-bit pixel art and a game sprite. Each has a sentence form and a short SD form with its own negative, like the rest. Seven are in ★ Popular. Press <b>🐶 Make previews</b> to draw their corgis (only the styles without one are made).",
+            ] },
             { h: "1.6.41: hidden pictures, 16 MP MiniMax, styles as a picture grid, drag a box over a face", items: [
               "<b>🌀 Hidden picture</b> (Image to image → 🔤 Fill a shape): hide a spiral, a heart, a word or your own logo inside a whole scene, like the “QR Code Monster” optical illusions: up close it's a misty forest, step back or squint and the shape appears. Pick the shape, type the scene, set <b>🌀 How visible</b>. It runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (⤓ about 158 MB from Civitai), about 5 minutes on an 8 GB Mac. Klein 9B pictures are for non-commercial use.",
               "If macOS stops the graphics chip partway through a picture (“GPU Timeout”, mostly the first try on an 8 GB Mac), the fast engine now starts again and tries once more by itself.",
@@ -3038,6 +3042,13 @@ const protoartApp = createApp({
               "<b>4 Speed</b>: <b>✂ More accurate</b> (the default) makes it in 2 steps: first what it's put on, over the whole picture, then the filling inside the shape only, so the outline is exact and nothing spills over (about twice as long; the first step also lands in your Library). <b>⚡ Quicker</b> does it in one step, with the outline followed more loosely.",
               "<b>⚙ More options</b>: <b>🔤 Use your own font</b> (any font installed on this Mac, or 📂 a .ttf / .otf file, kept until the app closes), <b>Stack the letters</b>, <b>◐ Invert</b> (the filling goes all around the shape instead: letters cut out of a field of flowers) and <b>a look to follow</b> (an optional style picture).",
               "<b>MiniMax-H3-Image</b> gives the best result (about 20 minutes a step on an 8 GB Mac); <b>FLUX.2 Klein</b> is much quicker for tries. Thick, bold fonts and simple shapes work best: thin lines and small gaps get lost in the filling. While Fill a shape is picked, the tools that don't apply (painting, More pictures, Quick edits, the prompt box) are hidden.",
+            ] },
+            { h: "🎨 Styles: pick a look for your picture", items: [
+              "Create → <b>🎨 Styles</b> (beside 🎞 Film look). Type what the picture shows, then click a style card: it wraps your prompt. Click another to swap, the same one (or <b>No Style</b>) to take it off.",
+              "<b>Tabs</b>: ★ Popular (it opens there), All, ♥ Favourites (press ♡ on a card), then Photo, Illustration, Art (painting, drawing, printmaking), Design (craft, 3D, logos, stickers), Wild and Effects. The search box finds a style by name.",
+              "<b>Which model</b>: on Z-Image, FLUX, Klein and MiniMax-H3 a style adds a description around your words; on SD 1.5 and SDXL (Pony, Illustrious…) it adds a few short tags after your words and its own negative prompt, so your words aren't cut off.",
+              "<b>🐶 Make previews</b>: draws the same corgi on a grassy hill in every style that has no picture yet, with the model picked in Create (Z-Image Turbo is what most styles are written for). It runs one after another (about 50 s a picture on an 8 GB Mac) and can be stopped and started again; only the missing ones are made.",
+              "184 styles: 125 from ZImagePowerNodes by Martin Rizzo (MIT) and 59 written for Protoart Studio.",
             ] },
             { h: "🌀 Hidden picture: a shape hidden in a scene (optical illusion)", items: [
               "Image to image → ✨ Edit with words → 🔤 Fill a shape → <b>🌀 Hidden picture</b>. The shape is hidden in a whole scene: up close you see the scene, and when you step back, squint or look at a small copy the shape appears (the “QR Code Monster” illusions).",

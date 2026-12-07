@@ -2,7 +2,8 @@
  * Z-Image Turbo and fine with other models that read sentences. From ComfyUI-ZImagePowerNodes v1.0 styles
  * (https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes), MIT License, Copyright (c) 2026 Martin Rizzo.
  * pre + your prompt + post; their optional extra-content switch is left out.
- * The two Crime Game ones and all of "Effects" (photo-effect looks, 1.6.31) are Protoart Studio's own, not from ZImagePowerNodes. */
+ * The two Crime Game ones, all of "Effects" (photo-effect looks, 1.6.31) and the 35 at the end (1.6.42, with the new
+ * "Art" and "Design" categories) are Protoart Studio's own, not from ZImagePowerNodes. */
 window.Z_STYLES = [
 {
 "name": "Phone Photo",
@@ -897,5 +898,215 @@ window.Z_STYLES = [
 "cat": "Effects",
 "pre": "A layered paper-cut artwork of ",
 "post": "Cut from many stacked sheets of thick matte coloured paper, clean smooth curved edges, soft real shadows between the layers giving depth, fine paper texture, a few curled quilled details, softly lit from one side; a handmade paper diorama."
+},
+{
+"name": "Product Packshot",
+"cat": "Photo",
+"pre": "A professional studio product photograph of ",
+"post": "Shot on a seamless light grey background with large soft boxes, a gentle gradient behind it, crisp clean edges, a soft contact shadow and a faint reflection under it; every material rendered exactly, glass clear, metal with clean highlights, labels sharp. Catalogue-quality, centred, nothing else in frame."
+},
+{
+"name": "Fashion Editorial",
+"cat": "Photo",
+"pre": "A high-fashion magazine editorial photograph of ",
+"post": "A confident pose, styled clothes with strong silhouettes, a bold location or a colour backdrop, a hard key light with crisp shadows mixed with soft fill, rich contrast, polished skin that keeps its texture, a deliberate asymmetric composition with room for a headline."
+},
+{
+"name": "Architecture Photo",
+"cat": "Photo",
+"pre": "An architectural photograph of ",
+"post": "Perfectly straight verticals, a wide rectilinear lens, a calm symmetric composition, clean lines and repeating shapes, soft overcast or late-afternoon light raking across the surfaces, true materials (concrete, glass, timber, stone), a clear sky, very few people, crisp and quiet."
+},
+{
+"name": "Food Photo",
+"cat": "Photo",
+"pre": "An appetising food photograph of ",
+"post": "Styled on a textured table with a linen napkin and a few scattered ingredients, soft side light from a window, gentle shadows, steam or glistening sauce where it fits, a shallow depth of field with the front of the dish sharp, warm natural colours, shot from a 45-degree angle."
+},
+{
+"name": "Macro Close-Up",
+"cat": "Photo",
+"pre": "An extreme macro photograph of ",
+"post": "Seen far larger than life, the tiniest textures revealed (fine hairs, droplets, pores, fibres), a razor-thin plane of focus with everything else melting into creamy blur, soft diffused light, rich colour, a dark or softly coloured background."
+},
+{
+"name": "Long Exposure",
+"cat": "Photo",
+"pre": "A long-exposure photograph of ",
+"post": "The camera on a tripod, everything still is pin-sharp while everything moving is smoothed: water turned to silk or mist, clouds streaked across the sky, light trails from passing lights; calm blue-hour light, a minimal composition."
+},
+{
+"name": "Oil Painting",
+"cat": "Art",
+"pre": "A classical oil painting on canvas of ",
+"post": "Rich layered colour, visible brushwork and impasto in the highlights, soft blended shadows, warm glazes, a gently lit subject against a deep background, the faint weave of the canvas showing through; it looks hung in a gallery."
+},
+{
+"name": "Impressionist Painting",
+"cat": "Art",
+"pre": "An impressionist painting of ",
+"post": "Painted outdoors in quick broken strokes of pure colour placed side by side, shimmering sunlight and coloured shadows, soft edges, the light and atmosphere of the moment matter more than detail."
+},
+{
+"name": "Gouache Painting",
+"cat": "Art",
+"pre": "A gouache painting of ",
+"post": "Flat, matte, opaque colour shapes with soft painted edges, a limited cheerful palette, simple shading in two or three tones, a little brush texture and paper showing at the edges; like a mid-century picture-book page."
+},
+{
+"name": "Ink Wash Painting",
+"cat": "Art",
+"pre": "A traditional East Asian ink wash painting of ",
+"post": "Black ink in many greys on white rice paper, a few confident brushstrokes, soft wet washes that bleed and fade, lots of empty space, a misty, quiet mood; a small red seal stamp in a corner."
+},
+{
+"name": "Palette Knife Painting",
+"cat": "Art",
+"pre": "A bold acrylic palette-knife painting of ",
+"post": "Thick ridges of paint laid on with a knife, sharp flat planes of bright colour, chunky texture you could touch, strong light and shadow, abstracted edges; energetic and modern."
+},
+{
+"name": "Charcoal Drawing",
+"cat": "Art",
+"pre": "A charcoal drawing of ",
+"post": "Rich velvety blacks, smudged soft greys and lifted white highlights on textured off-white paper, expressive gestural lines, dramatic light and shadow, charcoal dust at the edges."
+},
+{
+"name": "Colored Pencil",
+"cat": "Art",
+"pre": "A coloured pencil drawing of ",
+"post": "Layered, gently hatched strokes of many colours, soft blended shading, the grain of the paper showing through, bright but soft colour, careful detail; hand-drawn and warm."
+},
+{
+"name": "Line Art",
+"cat": "Art",
+"pre": "Clean black line art of ",
+"post": "Confident outlines of even and varying weight, no shading and no colour, white background, simple and readable, like an inked page ready for colouring."
+},
+{
+"name": "Ballpoint Sketch",
+"cat": "Art",
+"pre": "A ballpoint pen sketch of ",
+"post": "Blue ballpoint ink on lined notebook paper, quick searching lines, dense crosshatching in the shadows, a few construction lines left in, a lively hand-drawn feel."
+},
+{
+"name": "Linocut Print",
+"cat": "Art",
+"pre": "A linocut print of ",
+"post": "Bold carved shapes in black ink on cream paper, chunky gouged lines and textures, high contrast, slight unevenness where the ink is thin, one or two flat accent colours; handmade and graphic."
+},
+{
+"name": "Woodblock Print",
+"cat": "Art",
+"pre": "A traditional woodblock print of ",
+"post": "Flat areas of soft colour with crisp black outlines, gentle gradients printed into the sky and water, visible wood grain in the colour, stylised waves, clouds and patterns, a calm balanced composition on aged paper."
+},
+{
+"name": "Screen Print",
+"cat": "Art",
+"pre": "A screen-printed poster of ",
+"post": "Three or four flat ink colours that overlap and misregister slightly, halftone dot shading, bold simplified shapes, a slightly rough ink texture on heavy paper; a gig-poster look."
+},
+{
+"name": "Children's Book",
+"cat": "Illustration",
+"pre": "A warm children's picture-book illustration of ",
+"post": "Soft rounded shapes, gentle friendly faces, a cosy palette of muted warm colours, simple textured backgrounds, painted with watercolour and coloured pencil, a sweet and calm bedtime-story mood."
+},
+{
+"name": "Art Deco Poster",
+"cat": "Illustration",
+"pre": "An Art Deco travel poster of ",
+"post": "Bold geometric shapes, sweeping lines and sunbursts, a strong symmetrical composition, a limited palette of deep teal, gold, cream and black, smooth airbrushed gradients, elegant stylised figures; 1920s glamour."
+},
+{
+"name": "Fantasy Art",
+"cat": "Illustration",
+"pre": "An epic fantasy illustration of ",
+"post": "A painterly book-cover scene, heroic composition, magical glowing light, sweeping landscapes with castles or mountains behind, rich jewel colours, fine detail in armour, cloth and creatures."
+},
+{
+"name": "Dark Fantasy",
+"cat": "Illustration",
+"pre": "A dark fantasy painting of ",
+"post": "Gothic and brooding, deep shadows with a few cold glows, mist, ruins and twisted shapes, a muted palette of greys, deep reds and sickly greens, weathered textures, ominous and beautiful."
+},
+{
+"name": "Isometric Illustration",
+"cat": "Illustration",
+"pre": "A clean isometric illustration of ",
+"post": "Seen from a true isometric angle with no perspective, a small self-contained scene on a floating block, crisp vector shapes, soft gradients, gentle shadows, a fresh bright palette, lots of tiny charming details."
+},
+{
+"name": "Pixel Art 16-bit",
+"cat": "Illustration",
+"pre": "A detailed 16-bit pixel art scene of ",
+"post": "Crisp square pixels with no blur, a rich but limited palette, careful dithering in the shading, clear readable shapes, a colourful background; like a scene from a classic console game."
+},
+{
+"name": "Retro Game Sprite",
+"cat": "Illustration",
+"pre": "A retro video game character sprite of ",
+"post": "A small full-body pixel art sprite, side view, chunky readable pixels with a dark outline, four to eight colours, centred on a plain flat background with nothing else; ready for a game."
+},
+{
+"name": "Clay Figure",
+"cat": "Design",
+"pre": "A handmade plasticine clay figure of ",
+"post": "Sculpted from smooth colourful modelling clay, soft rounded shapes, visible fingerprints and tool marks, little bead eyes, set in a tiny clay scene, soft studio light; like a frame from a stop-motion film."
+},
+{
+"name": "Origami",
+"cat": "Design",
+"pre": "An origami paper sculpture of ",
+"post": "Folded from crisp coloured paper, sharp creases and flat geometric facets, a few layered folds, sitting on a plain table, soft directional light showing every fold."
+},
+{
+"name": "Felt Craft",
+"cat": "Design",
+"pre": "A cute needle-felted wool figure of ",
+"post": "Made from soft fuzzy felt with tiny fibres catching the light, rounded simple shapes, stitched details and little button eyes, set on a knitted blanket, warm soft light; handmade and cosy."
+},
+{
+"name": "Glass Sculpture",
+"cat": "Design",
+"pre": "A hand-blown glass sculpture of ",
+"post": "Clear and coloured glass with smooth flowing curves, bright reflections and refractions, light passing through and casting coloured caustics on a white surface, a dark gradient behind it."
+},
+{
+"name": "Voxel Art",
+"cat": "Design",
+"pre": "A voxel art model of ",
+"post": "Built entirely from small cubes, clean flat-coloured blocks, a cheerful palette, soft ambient occlusion in the corners, a little floating island base, rendered like a 3D game asset."
+},
+{
+"name": "Flat Vector",
+"cat": "Design",
+"pre": "A flat vector illustration of ",
+"post": "Clean geometric shapes, solid fills with no texture, one or two subtle shadows, a fresh limited palette, generous white space, crisp edges; ready for a website or an app."
+},
+{
+"name": "Logo Mark",
+"cat": "Design",
+"pre": "A simple modern logo mark of ",
+"post": "One clean, bold, symmetrical symbol, two colours at most, thick even shapes that still read at a tiny size, centred on a plain white background, no text, no mockup."
+},
+{
+"name": "Sticker",
+"cat": "Design",
+"pre": "A die-cut vinyl sticker of ",
+"post": "A bold cute cartoon with thick outlines and bright flat colours, surrounded by a clean white sticker border, a slight glossy sheen, on a plain light background with a soft shadow."
+},
+{
+"name": "Silhouette Art",
+"cat": "Design",
+"pre": "A striking silhouette artwork of ",
+"post": "The subject as a solid black silhouette with a crisp, recognisable outline against a glowing sunset gradient, a few other silhouettes of trees or hills, simple and graphic."
+},
+{
+"name": "Neon Poster",
+"cat": "Design",
+"pre": "A neon-soaked graphic poster of ",
+"post": "Glowing magenta, cyan and violet light against deep black, sharp graphic shapes, a synth-grid horizon, light bloom and a little chromatic fringing, bold and electric."
 }
 ];
