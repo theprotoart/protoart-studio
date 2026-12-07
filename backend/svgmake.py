@@ -224,6 +224,13 @@ def send(m): print(json.dumps(m), flush=True)
 try:
     send({"type": "status", "msg": "✒️ Unlimited-SVG: getting ready…"})
     import mlx.core as mx
+    if a.get("small_mac"):
+        # 8 GB Macs: mlx-vlm "wires" the model while it writes (pins it in memory, never paged out) up to macOS's
+        # whole recommended working set; with the model's ~4 GB pinned, the Mac froze and restarted during the
+        # photo test. Here nothing is pinned, the cache is kept small and the total is capped.
+        mx.set_wired_limit = lambda *_a, **_k: 0
+        mx.set_cache_limit(1 << 30)
+        mx.set_memory_limit(int(a.get("memory_gb", 5.5) * 1e9))
     from mlx_vlm import load, stream_generate
     from mlx_vlm.prompt_utils import apply_chat_template
     try:
@@ -399,7 +406,8 @@ def draw(image, kind="drawing", emit=None, cancel_event=None, on_progress=None, 
         r = _run_py(_DRAW, {"path": str(folder()), "image": str(p), "max_tokens": MAX_TOKENS,
                             "temperature": TEMPERATURE.get(kind, 0.0),
                             # 8 GB Macs: a long answer's memory (the KV cache) kept at 8-bit
-                            "kv_bits": 8 if 0 < ram < 12 else None},
+                            "kv_bits": 8 if 0 < ram < 12 else None,
+                            "small_mac": bool(0 < ram < 12), "memory_gb": 5.5},
                     emit, cancel_event, "svg", on_msg=on_progress)
     svg, cut = clean(r.get("text") or "")
     svg = crop_to(svg, box, size=image.size)

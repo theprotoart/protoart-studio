@@ -146,3 +146,12 @@ def test_tidy_and_own_size():
     out = svgmake.crop_to(svg, (0, 341, 2048, 1365), size=(1200, 800))
     assert 'width="1200"' in out and 'height="800"' in out
     assert "*.py" not in svgmake.SMALL
+
+
+def test_nothing_pinned_on_small_macs():
+    """The 8 GB Mac restarted during the photo test: mlx-vlm pins ("wires") the model while writing. On small Macs
+    the worker turns that off, keeps the cache small and caps memory."""
+    d = svgmake._DRAW
+    assert "mx.set_wired_limit = lambda" in d and "mx.set_memory_limit(" in d and "mx.set_cache_limit(1 << 30)" in d
+    src = (Path(__file__).resolve().parents[1] / "svgmake.py").read_text()
+    assert '"small_mac": bool(0 < ram < 12)' in src
