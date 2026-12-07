@@ -177,6 +177,10 @@ def describe(model, version):
         notes.append("🧩 A MOSS-Image checkpoint: the first picture converts it to the app's MOSS-Image format "
                      "(a few minutes, once). It uses MOSS-Image's own prompt reader and picture decoder, so MOSS-Image "
                      "is downloaded too if it isn't on this Mac yet.")
+    elif kind == "checkpoint" and fam == "flux2" and re.search(r"klein", str(version.get("baseModel") or ""), re.I):
+        notes.append("🧩 A FLUX.2 Klein checkpoint: the first picture makes a 4-bit copy of it for the fast engine "
+                     "(about 10–20 minutes, once) and uses the ready-made FLUX.2 Klein's text reader and picture "
+                     "decoder (downloaded too if they aren't on this Mac). A “base” Klein takes more steps (about 28).")
     elif kind == "checkpoint" and fam not in ("sd15", "sdxl"):
         ok = False
         notes.append(f"{version.get('baseModel') or 'This'} checkpoints can't be loaded from a single file yet: "

@@ -320,9 +320,14 @@ def inspect_local(path):
         if any(m in k.lower() for k in keys for m in ("lora_up", "lora_down", "lora_a", "lora_b")):
             raise ValueError(f"{p.name} is a LoRA, not a base model. Add its folder under LoRA folders instead.")
         family = _family_from_keys(keys)
+        klein = None
         if family is None:
-            raise ValueError(f"{p.name}: only SD 1.5, SDXL and MOSS-Image single-file checkpoints can be added as files. "
-                             "For other model types, add the model's folder (the one with model_index.json).")
+            import klein_ckpt  # 🧩 a FLUX.2 Klein 4B / 9B checkpoint: made into a fast-engine 4-bit copy on first use
+            klein = klein_ckpt.detect_file(p)
+            family = "flux2" if klein else None
+        if family is None:
+            raise ValueError(f"{p.name}: only SD 1.5, SDXL, MOSS-Image and FLUX.2 Klein single-file checkpoints can be "
+                             "added as files. For other model types, add the model's folder (the one with model_index.json).")
     elif suffix == ".ckpt":
         family = "sdxl" if p.stat().st_size > 5e9 else "sd15"
         notes.append("Older .ckpt format: guessed the type from its size. .safetensors files are safer and load faster.")
@@ -331,6 +336,9 @@ def inspect_local(path):
     out = {"id": "local:" + str(p), "path": str(p), "kind": "file", "family": family,
            "family_label": FAMILY_LABEL[family], "class_name": None,
            "label": p.stem.replace("_", " "), "download_gb": round(p.stat().st_size / 1e9, 1), "notes": notes}
+    if suffix == ".safetensors" and family == "flux2" and klein:
+        out.update(klein=klein["size"], klein_dtype=klein["dtype"])
+        return out
     if suffix == ".safetensors" and is_inpaint_file(p):
         out["inpaint"] = True
         notes.append("An inpainting model: used by Image to image → Inpaint and Expand (not Create).")
@@ -418,7 +426,38 @@ def _scan_dirs():
                     found.append(dict(_scan_cache[key], source_dir=str(root)))
             except OSError:
                 continue
+    found += _klein_in_lora_dirs({f.get("path") for f in found})
     return found
+
+
+def _klein_in_lora_dirs(seen):
+    """FLUX.2 Klein checkpoints kept in a LoRA folder (they're often saved there by mistake): listed as models too."""
+    from pathlib import Path
+    out = []
+    try:
+        import loras
+        import paths
+        dirs = [str(paths.LORAS_DIR)] + list(loras.EXTRA_DIRS)
+    except Exception:  # noqa: BLE001
+        return out
+    for d in dict.fromkeys(dirs):
+        root = Path(d)
+        if not root.is_dir() or any(str(root).startswith(str(md)) for md in MODEL_DIRS):
+            continue
+        for f in root.rglob("*.safetensors"):
+            try:
+                if f.name.startswith("._") or str(f) in seen or f.stat().st_size < 3e9:
+                    continue
+                st = f.stat()
+                key = ("klein", str(f), st.st_mtime, st.st_size)
+                if key not in _scan_cache:
+                    import klein_ckpt
+                    _scan_cache[key] = inspect_local(f) if klein_ckpt.detect_file(f) else None
+                if _scan_cache[key]:
+                    out.append(dict(_scan_cache[key], source_dir=str(root)))
+            except (OSError, ValueError):
+                continue
+    return out
 
 
 def local_to_spec(m):
@@ -442,6 +481,18 @@ def local_to_spec(m):
         spec.update(label=f"{m.get('label') or m['path']} (your MOSS-Image file)", engine="mlx", moss=True,
                     moss_file=m["path"], file=m["path"], min_ram_gb=8, quant="8-bit MLX",
                     defaults={"width": 1024, "height": 1024, "steps": 8 if turbo else 30, "cfg": 1.0 if turbo else 3.0})
+        return spec
+    if m.get("klein") and m.get("kind") != "folder":
+        # 🧩 your FLUX.2 Klein checkpoint: on the fast engine, from its 4-bit copy (made once, klein_ckpt.py), with the
+        # ready-made Klein's text reader and picture decoder
+        import klein_ckpt
+        size = m["klein"]
+        base = klein_ckpt.looks_like_base(m["path"])
+        spec.update(label=f"{m.get('label') or m['path']} (your FLUX.2 Klein {size.upper()} file)", engine="mlx",
+                    klein_file=m["path"], klein_size=size, mlx_base=f"flux2-klein-{size}", mlx_repo="",
+                    quant="Q4 MLX", download_gb=0, engine_gb=1.5, license="as its maker says (FLUX.2 Klein: non-commercial)",
+                    min_ram_gb=16 if size == "9b" else 8, low_memory_min_ram_gb=8 if size == "9b" else None,
+                    defaults={"width": 1024, "height": 1024, "steps": 28 if base else 4, "cfg": 3.5 if base else 1.0})
         return spec
     if m.get("kind") == "folder":
         spec["local_dir"] = m["path"]
