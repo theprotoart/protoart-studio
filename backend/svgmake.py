@@ -207,7 +207,35 @@ try:
     import mlx.core as mx
     from mlx_vlm import load, stream_generate
     from mlx_vlm.prompt_utils import apply_chat_template
-    model, processor = load(a["path"])
+    try:
+        model, processor = load(a["path"])
+    except Exception:
+        # mlx-vlm's own route hides the real reason its Unlimited-SVG processor didn't load (it then asks
+        # transformers, which knows nothing of it): build the same processor by hand from the folder's own files
+        import traceback
+        from pathlib import Path
+        traceback.print_exc()
+        send({"type": "status", "msg": "✒️ Unlimited-SVG: reading its settings another way…"})
+        from mlx_vlm.models.unlimited_svg.processing_unlimited_svg import UnlimitedSVGProcessor
+        from mlx_vlm.utils import StoppingCriteria, load_model, load_tokenizer
+        p = Path(a["path"])
+        try:
+            processor = UnlimitedSVGProcessor.from_pretrained(str(p), trust_remote_code=True)
+        except Exception:
+            traceback.print_exc()
+            from transformers import PreTrainedTokenizerFast
+            tc = json.loads((p / "tokenizer_config.json").read_text())
+            tok = PreTrainedTokenizerFast(tokenizer_file=str(p / "tokenizer.json"), bos_token=tc.get("bos_token"),
+                                          eos_token=tc.get("eos_token"), pad_token=tc.get("pad_token"))
+            pc = {k: v for k, v in json.loads((p / "processor_config.json").read_text()).items() if k != "processor_class"}
+            processor = UnlimitedSVGProcessor(tokenizer=tok, **pc)
+        model = load_model(p)
+        processor.detokenizer = load_tokenizer(p, return_tokenizer=False)(processor.tokenizer)
+        processor.tokenizer.stopping_criteria = StoppingCriteria(
+            getattr(model.config, "eos_token_id", None), processor.tokenizer,
+            additional_eos_token_ids=getattr(processor, "additional_eos_token_ids", ()))
+        if hasattr(model, "attach_processor"):
+            model.attach_processor(processor)
     prompt = apply_chat_template(processor, model.config, "<image> SVG:", num_images=1)
     kw = {"max_tokens": int(a["max_tokens"]), "temperature": float(a["temperature"])}
     if a.get("kv_bits"):

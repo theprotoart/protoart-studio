@@ -119,3 +119,11 @@ def test_reader_files_kept_and_repaired():
         ns["copy_small"](a, b)
         got = sorted(p.name for p in Path(b).iterdir())
         assert got == ["config.json", "processor_config.json", "tokenizer.json"] and (Path(b) / "config.json").read_text() == "ours"
+
+
+def test_processor_built_by_hand_when_mlx_vlm_cannot():
+    """On the Mac, mlx-vlm's load() failed with transformers' "Unrecognized processing class" although every file was
+    there (its own processor route hid the real error): the worker then builds UnlimitedSVGProcessor from the folder."""
+    d = svgmake._DRAW
+    assert "UnlimitedSVGProcessor(tokenizer=tok, **pc)" in d and "load_model(p)" in d and "StoppingCriteria(" in d
+    compile(d, "draw", "exec")
