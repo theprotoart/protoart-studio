@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -1959,6 +1959,7 @@ const protoartApp = createApp({
       // ⏩ Instant: which upscaler (all but UltraSharp download once from their authors' releases)
       UPSCALERS: [
         // group: which list it's in; speed: how long it takes; pick: shown as a ⚡ Fastest / ★ Best quality button
+        { id: "seedvr2", group: "all", speed: "slow", label: "🌱 SeedVR2", tip: "SeedVR2 3B by ByteDance (4-bit, ~2 GB once; Apache-2.0): a one-step AI upscaler that makes up real detail (skin, hair, fabric, sharper eyes) instead of smoothing. A few minutes on an 8 GB Mac (768 → 1536 took about 4); best at 2×" },
         { id: "ultrasharp", group: "all", speed: "fast", label: "4x-UltraSharp", tip: "Sharp and crisp, for photos and renders (built in; non-commercial licence: CC BY-NC-SA)" },
         { id: "ultrasharpv2", group: "all", speed: "slow", pick: "quality", label: "UltraSharp V2", tip: "4x-UltraSharpV2 by Kim2091 (a DAT2 transformer): the most detail and the cleanest result for photos, art and anime alike; removes JPEG blocks, halos and noise. Slow: about 1–3 minutes for a 1024 px picture on an 8 GB Mac (~140 MB once; non-commercial licence: CC BY-NC-SA)" },
         { id: "ultrasharpv2_lite", group: "all", speed: "fast", pick: "fast", label: "UltraSharp V2 Lite", tip: "4x-UltraSharpV2 Lite by Kim2091 (RealPLKSR): most of V2's quality at a fraction of the time, for photos, art and anime (~30 MB once; non-commercial licence: CC BY-NC-SA)" },
@@ -2050,9 +2051,16 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.42: 35 new styles, try on clothes up front, big MiniMax pictures in minutes", items: [
+            { h: "1.6.43: FIBO 2.0 on 8 GB Macs, captions, SeedVR2", items: [
+              "<b>FIBO 2.0 Edit Turbo on 8 GB Macs</b>: Bria's model now uses a ready-made 4-bit copy (7.2 GB instead of 25.5) and runs on 8 GB Macs: a 1024 × 1024 picture in about 4 minutes (4 steps) or 8 (8 steps), ★ 1216 for the best faces and hands. Its pictures are for non-commercial use (CC BY-NC 4.0). FIBO 2.0 Dev stays for 16 GB Macs (it takes 30–50 steps).",
+              "<b>✍️ FIBO captions</b> (under Create's prompt when FIBO 2.0 is picked): FIBO draws best from a caption that says who and what is where, what they do and look at, the light and the camera. <b>✍️ Quick caption</b> writes one from your words in seconds; <b>✍️ Detailed caption</b> uses Bria's own FIBO-vlm (about 8 GB once, about 9 minutes on an 8 GB Mac). The caption goes in the prompt box to change as you like; ↩ my words puts yours back. In a test, plain words gave three men instead of a couple; the caption got the couple, watching the stage.",
+              "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default for FIBO 2.0): each face is redrawn close up with Z-Image Turbo and each hand with FLUX.2 Klein, then put back.",
+              "<b>🌱 SeedVR2</b> in Tools → Enhance & upscale → ⏩ Instant: ByteDance's one-step AI upscaler (3B, 4-bit, about 2 GB once, Apache-2.0) makes up real skin, hair and fabric detail instead of smoothing it. 768 → 1536 took about 4 minutes on an 8 GB Mac.",
+              "<b>One styles panel</b>: the second list of style names beside the preview is gone (Create → 🎨 Styles has them all, with pictures); <b>🐶 Make previews (N missing)</b> is a button at the top while a tab still has styles without a picture. The MiniMax-H3 time left now counts the size really drawn.",
+            ] },
+            { h: "1.6.42: 35 new styles, try on clothes up front, big MiniMax pictures much sooner", items: [
               "<b>👗 Try on clothes</b> and <b>🧩 Mix two pictures</b> are now buttons under Image to image → <b>🧩 Combine</b>, next to Combine and Mockup. Try on clothes has a box each for a top or jacket, trousers or skirt, shoes, and a hat, bag or jewellery (a picture, words or both), or a whole outfit; Mix two pictures opens the two-picture recipes (character into a pose or a scene, replace subject, style transfer…). Only their own card shows, not every look.",
-              "<b>⬆ Big MiniMax-H3 pictures in minutes</b>: above about 6.5 MP (16 MP: 3552 × 4736 took over an hour on an 8 GB Mac) it now draws the same shape at about 2 MP and Real-ESRGAN enlarges it to your size; untick <b>⬆ Draw at about 2 MP, then enlarge</b> to draw at the full size. The size list has the exact 3:4 and 4:3 shape MiniMax trains on at <b>1, 2, 3 and 16 MP</b> (864 × 1152, 1248 × 1664, 1536 × 2048, 3552 × 4736).",
+              "<b>⬆ Big MiniMax-H3 pictures much sooner</b>: above about 6.5 MP (16 MP: 3552 × 4736 takes hours on an 8 GB Mac) it now draws the same shape at about 2 MP and Real-ESRGAN enlarges it to your size, so it takes about as long as a 2 MP picture (roughly 30–40 minutes on an 8 GB Mac); the time-left figure now counts the size really drawn; untick <b>⬆ Draw at about 2 MP, then enlarge</b> to draw at the full size. The size list has the exact 3:4 and 4:3 shape MiniMax trains on at <b>1, 2, 3 and 16 MP</b> (864 × 1152, 1248 × 1664, 1536 × 2048, 3552 × 4736).",
               "<b>🎨 35 new styles</b>, written by us, with two new tabs: <b>Art</b> (oil, impressionist, gouache, ink wash and palette-knife painting; charcoal, coloured pencil, line art and ballpoint sketch; linocut, woodblock and screen print) and <b>Design</b> (clay figure, origami, felt, glass sculpture, voxel art, flat vector, logo mark, sticker, silhouette, neon poster). <b>Photo</b> adds product packshot, fashion editorial, architecture, food, macro and long exposure; <b>Illustration</b> adds children's book, Art Deco poster, fantasy, dark fantasy, isometric, 16-bit pixel art and a game sprite. Each has a sentence form and a short SD form with its own negative, like the rest. Seven are in ★ Popular. Press <b>🐶 Make previews</b> to draw their corgis (only the styles without one are made).",
             ] },
             { h: "1.6.41: hidden pictures, 16 MP MiniMax, styles as a picture grid, drag a box over a face", items: [
@@ -3045,6 +3053,12 @@ const protoartApp = createApp({
               "<b>⚙ More options</b>: <b>🔤 Use your own font</b> (any font installed on this Mac, or 📂 a .ttf / .otf file, kept until the app closes), <b>Stack the letters</b>, <b>◐ Invert</b> (the filling goes all around the shape instead: letters cut out of a field of flowers) and <b>a look to follow</b> (an optional style picture).",
               "<b>MiniMax-H3-Image</b> gives the best result (about 20 minutes a step on an 8 GB Mac); <b>FLUX.2 Klein</b> is much quicker for tries. Thick, bold fonts and simple shapes work best: thin lines and small gaps get lost in the filling. While Fill a shape is picked, the tools that don't apply (painting, More pictures, Quick edits, the prompt box) are hidden.",
             ] },
+            { h: "FIBO 2.0: captions, sizes, faces and hands", items: [
+              "Pick <b>FIBO 2.0 Edit Turbo</b> at the top of Create (Models → download it the first time, 7.2 GB). Type what the picture shows, then press <b>✍️ Quick caption</b> (seconds) or <b>✍️ Detailed caption</b> (Bria's FIBO-vlm: about 8 GB once, about 9 minutes on an 8 GB Mac). The caption replaces your words in the prompt box: read it, change anything (\"faces visible\", \"close-up\"…), then Generate. <b>↩ my words</b> puts your own words back.",
+              "<b>Size</b>: Draft 768, Medium 1024, ★ Best 1216 (the best faces and hands). Bigger than about 2 MP stretches people. <b>Steps</b>: 4 (about 4 minutes at 1024 on an 8 GB Mac) or 8 for a cleaner final picture.",
+              "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default): every face is redrawn close up with Z-Image Turbo and every hand with FLUX.2 Klein 4B, if they're on this Mac. Turn it off for quicker tries.",
+              "The first picture copies FIBO onto this Mac's own drive (about 7 GB, if there's room): read from an external drive, the graphics chip timed out on every first try. FIBO 2.0's pictures are for <b>non-commercial use</b> (CC BY-NC 4.0, Bria).",
+            ] },
             { h: "👗 Try on clothes and 🧩 Mix two pictures", items: [
               "Image to image → <b>🧩 Combine</b> → <b>👗 Try on clothes</b>. Drop the person's photo in 1 · Picture, then a piece in each box you want to change: <b>Top or jacket</b>, <b>Trousers or skirt</b>, <b>Shoes</b>, <b>Hat, bag or jewellery</b>, or <b>a whole outfit</b>. Each box takes a picture, a few words, or both. Only the pieces you add change; the face, hair, pose and background stay. FLUX.2 Klein takes 3 pictures (type the rest); MiniMax-H3 up to 15.",
               "<b>🧩 Mix two pictures</b>: pick a recipe (character into a pose or a scene, anime ⇄ real, replace subject, copy pose, style transfer…), drop Picture 1 and Picture 2, press ✨ Edit. Some recipes download a small community LoRA the first time.",
@@ -3747,6 +3761,7 @@ const protoartApp = createApp({
       film: { applied: null },
       recLoraBusy: false,
       pairOver: "",  // ➕ the two-picture layout's drop box under the pointer  // ✨ a recommended LoRA (Flow-DPO) downloading
+      fiboWords: "",  // ✍️ FIBO caption: your own words, to put back (↩ my words)
       zstyle: { applied: null, cat: "Popular", q: "" },  // 🎨 Styles (ZImagePowerNodes templates + ours): the grid's tab and search
       styleFavs: loadJSON("protoart.styleFavs", []),     // ♥ favourite styles ("cat-name" ids, kept on this Mac)
       stylePics: {},                                     // 🐶 the corgi preview made on this Mac for each style {id: path}
@@ -4890,7 +4905,7 @@ const protoartApp = createApp({
     sizeTiers() {
       // Small / Medium / Large for each model type (side of an equivalent square).
       const t = { sd15: [512, 640, 768], sdxl: [768, 1024, 1280], anima: [768, 1024, 1280], ernie: [640, 768, 1024], flux: [512, 768, 1024], flux2: [512, 768, 1024], flux3: [768, 1024, 1280],
-                  moss: [768, 1024, 1456], fibo2: [1024, 1536, 2048], krea2: [1024, 1536, 2048], other: [512, 768, 1024] };
+                  moss: [768, 1024, 1456], fibo2: [768, 1024, 1216], krea2: [1024, 1536, 2048], other: [512, 768, 1024] };
       const [s, m, l] = t[this.family] || t.other;
       if (this.family === "h3")  // MiniMax-H3-Image is made for big pictures: up to 2048 (about 4 / 6 / 9 / 13 min on 8 GB),
         // and 16 MP, what it's trained on (3552 × 4736 for a 3:4 portrait: slow, best on 32 GB Macs)
@@ -4903,6 +4918,8 @@ const protoartApp = createApp({
       if (this.family === "ideogram4")  // Ideogram 4: 256–2048 px, best at 2048 × 2048 (its own README)
         return [{ id: "s", label: "Draft", side: 768 }, { id: "m", label: "Medium", side: 1024 }, { id: "l", label: "Large", side: 1536 },
                 { id: "xl", label: "Best", side: 2048 }];
+      if (this.family === "fibo2")  // FIBO 2.0 (Edit Turbo on an 8 GB Mac: 1024 ~4 min, 1216 ~11 min at 8 steps; past ~2 MP it stretches people)
+        return [{ id: "s", label: "Draft", side: 768 }, { id: "m", label: "Medium", side: 1024 }, { id: "xl", label: "Best", side: 1216 }];
       if (this.family === "qwen21")  // Qwen-Image 2.1: native 2K (2048 × 2048 is its default)
         return [{ id: "s", label: "Draft", side: 1024 }, { id: "m", label: "Medium", side: 1536 }, { id: "xl", label: "Best", side: 2048 }];
       if (this.family === "sd15")  // SD 1.5 also gets 704: a little more detail than 640, still quick on 8 GB
@@ -4963,7 +4980,7 @@ const protoartApp = createApp({
                         ["Portrait 3:4", 864, 1152], ["Landscape 4:3", 1152, 864], ["Poster 4:5", 896, 1120], ["Tall 9:16", 768, 1360],
                         ["Wide 16:9", 1360, 768], ["Banner 3:1", 1776, 592], ["Tall banner 1:3", 592, 1776],
                         ["Large square", 1536, 1536], ["Best square", 2048, 2048]];
-      sets.fibo2 = [["Square 1:1", 1024, 1024], ["Portrait 2:3", 832, 1248], ["Landscape 3:2", 1248, 832],  // Bria's published sizes
+      sets.fibo2 = [["★ Best faces and hands: square 1216", 1216, 1216], ["Square 1:1", 1024, 1024], ["Portrait 2:3", 832, 1248], ["Landscape 3:2", 1248, 832],  // Bria's published sizes
                     ["Portrait 3:4", 864, 1152], ["Landscape 4:3", 1152, 864], ["Portrait 4:5", 896, 1120], ["Landscape 5:4", 1120, 896],
                     ["Tall 9:16", 792, 1408], ["Wide 16:9", 1408, 792], ["Tall 9:21", 672, 1568], ["Cinema 21:9", 1568, 672],
                     ["2K square", 2048, 2048], ["2K 3:4", 1536, 2048], ["2K 4:3", 2048, 1536], ["2K 9:16", 1152, 2048], ["2K 16:9", 2048, 1152]];
@@ -5113,6 +5130,17 @@ const protoartApp = createApp({
         : ` · ${left.perStep.toFixed(1)} s/step · ${this.formatDuration(left.seconds)} left`;
       return text;
     },
+    jobDrawMp(j, fam) {
+      // ⏱ the megapixels a job really draws: MiniMax-H3 above about 6.5 MP draws at about 2 MP (4 MP with 🧠 Best
+      // quality) and Real-ESRGAN enlarges it (`extra` seconds); 🧠 Best quality alone draws at about 4 MP. Timing the
+      // whole 16 MP said almost 4 hours for a picture made in minutes.
+      const px = (j.width || 1024) * (j.height || 1024);
+      if (fam === "h3") {
+        if (j.h3_upscale !== false && px > 2560 * 2560) return { mp: (j.h3_best ? 2048 * 2048 : 2_100_000) / 1e6, extra: Math.round(px / 1e6 * 6) };
+        if (j.h3_best && px < 2048 * 2048 * 0.9) return { mp: 2048 * 2048 / 1e6, extra: 0 };
+      }
+      return { mp: px / 1e6, extra: 0 };
+    },
     jobEtas() {
       // Estimated seconds for each queued job, plus when it should finish (cumulative).
       let clock = 0;
@@ -5122,12 +5150,13 @@ const protoartApp = createApp({
         const elapsed = j.state === "running" && this.jobStartedAt ? (this.clockNow() - this.jobStartedAt) / 1000 : 0;
         if (j.cmd === "generate") {
           const fam = this.models.find((m) => m.id === j.model)?.family || "sdxl";
-          const mp = ((j.width || 1024) * (j.height || 1024)) / 1e6;
+          const dm = this.jobDrawMp(j, fam);  // ⬆ MiniMax-H3 big sizes: drawn at about 2 MP, then enlarged
+          const mp = dm.mp;
           const p = this.perf.models[perfKey(j)] || {};
           if (!p.sps) measured = false;
           const sps = (p.sps || DEFAULT_SPS_PER_MP[fam]) * mp;
           const steps = Math.max(1, Math.ceil((j.steps || 25) * (j.strength || 1)));
-          est = sps * (steps + 2) * (j.images || 1); // +2 steps' worth for decoding/saving each image
+          est = (sps * (steps + 2) + dm.extra) * (j.images || 1); // +2 steps' worth for decoding/saving each image
           if (j.model !== loaded) est += p.load ?? DEFAULT_LOAD_S[fam];
           if (j.enhance) est += this.perf.jobs.enhance_prompt ?? DEFAULT_JOB_S.enhance_prompt;
           loaded = j.model;
@@ -8268,6 +8297,33 @@ const protoartApp = createApp({
       if (this.fastEngineBlockers && !this.fastEngineBlockers.length) ga.ui_engine = "mlx";  // (its own time-left figures)
       const res = await this.runJob("generate", ga);
       if (res) this.models = await call("list_models"); // refresh "downloaded" flags
+      if (res && this.family === "fibo2" && this.form.fibo_fix !== false) await this.fiboFix(res);
+    },
+    async fiboCaption(detailed) {  // ✍️ FIBO 2.0: your words -> the JSON caption it was trained on (shown in the prompt box)
+      const words = (this.form.prompt || "").trim();
+      if (!words) return;
+      if (detailed && !(await this.confirmAsk("Write a detailed caption with FIBO-vlm?",
+        "Bria's own caption writer: much more detailed than ✍️ Quick caption, but it downloads about 8 GB the first time and takes about 9 minutes a caption on an 8 GB Mac (the picture model is let go while it writes).", "✍️ Write it"))) return;
+      const res = await this.runJob("fibo_caption", { prompt: words, detailed: !!detailed, seed: this.form.seed });
+      if (!res || !res.caption) return;
+      if (res.by !== "yours") { this.fiboWords = words; this.form.prompt = res.caption; }
+      this.status = res.by === "yours" ? "✍️ It's a caption already." : res.ok === false
+        ? "✍️ The writer didn't fill in the form: your words went in as the caption's description (try again, or ✍️ Detailed caption)."
+        : `✍️ Caption written (${res.by === "FIBO-vlm" ? "FIBO-vlm" : "quick"}): change anything you like, then Generate. ↩ my words puts yours back.`;
+    },
+    async fiboFix(res) {  // 🙂 🖐 after a FIBO 2.0 picture: each face (Z-Image Turbo) and hand (FLUX.2 Klein) redrawn close up
+      const recs = (Array.isArray(res) ? res : [res]).filter((r) => r && r.path);
+      const have = (id) => this.models.find((m) => m.id === id && this.isInstalled(m));
+      const face = have("zimage_turbo_mlx_q4"), hand = have("flux2_klein_mlx_q4");
+      if (!face && !hand) { this.status = "🙂 🖐 Fixing faces and hands needs Z-Image Turbo or FLUX.2 Klein 4B (Models)."; return; }
+      for (const r of recs) {
+        let path = r.path;
+        if (face) {
+          const f = await this.runJob("face_redraw", { path, model: face.id, strength: 0.3, prompt: "", seed: this.form.seed });
+          if (f && f.path) path = f.path;
+        }
+        if (hand) await this.runJob("face_redraw", { path, model: hand.id, target: "hands", strength: 0.5, prompt: "", seed: this.form.seed });
+      }
     },
 
     // -------------------------------------------------------------- wildcards & prompt lists
@@ -11660,7 +11716,7 @@ const protoartApp = createApp({
         const t = this.timing;
         if (t.job === job.id && t.stepTimes.length >= 3 && !t.phase && !t.hadPhase) {  // (not a one-time conversion's pace)
           const sorted = [...t.stepTimes].sort((a, b) => a - b);
-          const mp = ((job.width || 1024) * (job.height || 1024)) / 1e6;
+          const mp = this.jobDrawMp(job, this.models.find((m) => m.id === job.model)?.family).mp;  // (the size really drawn)
           const p = (this.perf.models[perfKey(job)] ||= {});
           p.sps = ema(p.sps, sorted[Math.floor(sorted.length / 2)] / 1000 / mp);
           if (this.firstStepAt && job.model !== this.lastModel) {
@@ -14176,9 +14232,10 @@ const protoartApp = createApp({
       this.styleFavs = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
       saveJSON("protoart.styleFavs", this.styleFavs);
     },
-    stylePic(S) {  // the card's picture: the corgi made on this Mac (none yet: the card shows the style's initials)
-      const p = this.stylePics[this.styleId(S)];
-      return p ? this.fileUrl(p) + "?v=" + this.stylePrev.v : "";
+    stylePic(S) {  // the card's picture: one made on this Mac, else the corgi that comes with the app (none: its initials)
+      const id = this.styleId(S), p = this.stylePics[id];
+      if (p) return this.fileUrl(p) + "?v=" + this.stylePrev.v;
+      return (window.STYLE_THUMBS || []).includes(id) ? "assets/styles/" + id + ".webp" : "";
     },
     async loadStylePics() {
       try { this.stylePics = (await call("style_previews")) || {}; } catch { this.stylePics = {}; }

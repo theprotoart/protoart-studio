@@ -257,6 +257,92 @@ class Worker:
         self.path = None
         self.reuse = {"skip": frozenset(), "next": 0, "prev": None, "reused": 0, "ratio": 0.0}
 
+    SEEDVR2_REPO = "AbstractFramework/seedvr2-3b-4bit"  # SeedVR2 3B (ByteDance, Apache-2.0), 4-bit, mflux's layout
+
+    def seedvr2(self, a):
+        """🌱 SeedVR2 (ByteDance, Apache-2.0): a one-step diffusion upscaler that makes up real detail (skin, hair,
+        fabric). On an 8 GB M1: 768 -> 1536 in ~4 minutes, peak 5.4 GB, once the 3B transformer is let go before the
+        picture is decoded and the decoder works in 256-pixel tiles (with both loaded it ran out of graphics memory)."""
+        import mlx.core as mx
+        from huggingface_hub import snapshot_download
+        from mflux.models.common.config import ModelConfig
+        from mflux.models.common.vae.tiling_config import TilingConfig
+        from mflux.models.seedvr2 import SeedVR2
+        import mflux.models.seedvr2.variants.upscale.seedvr2 as sv
+        from mflux.utils.scale_factor import ScaleFactor
+        self.model, self.key = None, None
+        gc.collect()
+        mx.clear_cache()
+        mx.set_cache_limit(1 << 30)
+        try:
+            path = snapshot_download(self.SEEDVR2_REPO, local_files_only=True)
+        except Exception:
+            if not a.get("allow_download"):
+                raise RuntimeError("offline: SeedVR2 isn't downloaded yet")
+            import huggingface_hub.constants as hc
+            hc.HF_HUB_OFFLINE = False
+            os.environ["HF_HUB_OFFLINE"] = "0"
+            send({"type": "status", "msg": "🌱 Downloading SeedVR2 (first time only, ~2 GB)…"})
+            try:
+                path = snapshot_download(self.SEEDVR2_REPO)
+            finally:
+                hc.HF_HUB_OFFLINE = True
+                os.environ["HF_HUB_OFFLINE"] = "1"
+        send({"type": "status", "msg": "🌱 SeedVR2 is adding detail…"})
+        m = SeedVR2(model_path=path, model_config=ModelConfig.seedvr2_3b())
+        m.tiling_config = TilingConfig(vae_decode_tile_size=256, vae_encode_tile_size=256, vae_encode_tile_overlap=32)
+        orig = sv.VAEUtil.decode
+
+        def decode(*args, **kw):  # the transformer is done after its one step: let it go before decoding
+            m.transformer = None
+            gc.collect()
+            mx.clear_cache()
+            send({"type": "status", "msg": "🌱 SeedVR2: putting the bigger picture together…"})
+            return orig(*args, **kw)
+        sv.VAEUtil.decode = decode
+        try:
+            factor = float(a.get("factor") or 2)
+            img = m.generate_image(seed=int(a.get("seed") or 42), image_path=a["image"],
+                                   resolution=ScaleFactor(int(factor) if factor.is_integer() else factor),
+                                   softness=float(a.get("softness") or 0.0))
+            img.save(a["out"])
+        finally:
+            sv.VAEUtil.decode = orig
+            m = None
+            gc.collect()
+            mx.clear_cache()
+        return a["out"]
+
+    def fibo_caption(self, a):
+        """✍️ Bria's FIBO-vlm (mflux's FiboVLM; a Qwen3-VL model trained to write FIBO's JSON captions, ~8 GB, shrunk to
+        4-bit while loading) turns plain words into a FIBO 2.0 caption. The picture model is let go first and FIBO-vlm
+        afterwards: on an 8 GB Mac it peaks at ~8.5 GB and takes ~9 minutes a caption."""
+        import mlx.core as mx
+        self.model, self.key = None, None
+        gc.collect()
+        mx.clear_cache()
+        import huggingface_hub.constants as hc
+        was = hc.HF_HUB_OFFLINE, os.environ.get("HF_HUB_OFFLINE")
+        if a.get("allow_download"):
+            hc.HF_HUB_OFFLINE = False
+            os.environ["HF_HUB_OFFLINE"] = "0"
+        try:
+            from mflux.models.fibo_vlm.model.fibo_vlm import FiboVLM
+            send({"type": "status", "msg": "✍️ Loading FIBO-vlm, the caption writer (the first time it downloads ~8 GB)…"})
+            vlm = FiboVLM(quantize=4)
+            send({"type": "status", "msg": "✍️ FIBO-vlm is writing the caption (several minutes on an 8 GB Mac)…"})
+            cap = vlm.generate(prompt=str(a.get("prompt") or ""), seed=int(a.get("seed") or 42))
+        finally:
+            hc.HF_HUB_OFFLINE = was[0]
+            if was[1] is None:
+                os.environ.pop("HF_HUB_OFFLINE", None)
+            else:
+                os.environ["HF_HUB_OFFLINE"] = was[1]
+            vlm = None
+            gc.collect()
+            mx.clear_cache()
+        return cap
+
     def load(self, repo, base="ernie-image-turbo", loras=None, low_ram=False, force=False, allow_download=False,
              label=None, size_gb=None, revision=None, variant=None, quantize=None, patterns=None, cls=None, save_copy=False):
         loras = [tuple(x) for x in (loras or [])]
@@ -1132,6 +1218,12 @@ def main():
                 _peak_gb(reset=True)
                 out = worker.generate(msg)
                 send({"type": "done", "path": out, "peak_gb": _peak_gb()})
+            elif cmd == "seedvr2":  # 🌱 SeedVR2 3B (4-bit) upscale, nothing else kept loaded
+                _peak_gb(reset=True)
+                out = worker.seedvr2(msg)
+                send({"type": "done", "path": out, "peak_gb": _peak_gb()})
+            elif cmd == "fibo_caption":  # ✍️ FIBO-vlm writes a FIBO 2.0 caption (nothing else is kept loaded)
+                send({"type": "done", "caption": worker.fibo_caption(msg)})
             elif cmd == "control_generate":  # 🧱 Z-Image Tile / FLUX.1 upscaler ControlNet
                 _peak_gb(reset=True)
                 out = worker.control_generate(msg)

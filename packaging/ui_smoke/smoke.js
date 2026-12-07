@@ -26,6 +26,7 @@ const MOCK = `
       { id: "sdxl", label: "SDXL Base 1.0 · 8-bit", family: "sdxl", downloaded: true, installed: true },
       { id: "klein", label: "FLUX.2 Klein 4B · 4-bit", family: "flux2", engine: "mlx", downloaded: true, installed: true },
       { id: "zimage_turbo_mlx_q4", label: "Z-Image Turbo · 4-bit · ⚡ fast engine", family: "zimage", engine: "mlx", download_gb: 5.9, enough_ram: true },
+      { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true },
     ],
     read_settings: {}, privacy_get: { strict: false }, main_folder_get: { path: "/Users/test/Protoart", subs: [], access: true },
     images_dir_get: { path: "/Users/test/Pictures/Protoart", access: true, default: true }, store_info: { kinds: [] }, log_tail: { text: "" },
@@ -226,9 +227,10 @@ const CHECK = `
       ["create-styles", (vm) => { vm.queue = []; vm.tab = "create"; vm.ptool = "zstyle"; vm.zstyle.cat = "Popular"; vm.styleFavs = ["photo-noir-photo"]; setTimeout(() => document.querySelector(".zstyle-grid").scrollIntoView(), 150); }],
       ["i2i-illusion", (vm) => { vm.queue = []; vm.tab = "i2i"; vm.form.i2i_mode = "edit"; vm.error = ""; vm.pickEditRecipe("tf_illusion"); vm.shp.how = "ready"; vm.shp.ready = "spiral_bold";
                                  setTimeout(() => document.querySelector(".shape-card").scrollIntoView(), 150); }],
-      ["create-styles-art", (vm) => { vm.queue = []; vm.tab = "create"; vm.ptool = "zstyle"; vm.zstyle.q = ""; vm.zstyle.cat = "Art"; setTimeout(() => document.querySelector(".zstyle-grid").scrollIntoView(), 150); }],
+      ["create-styles-art", (vm) => { vm.queue = []; vm.tab = "create"; vm.ptool = "zstyle"; vm.zstyle.q = ""; vm.zstyle.cat = "Art"; setTimeout(() => document.querySelector(".zstyle-top").scrollIntoView(), 150); }],
       ["i2i-tryon", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickTryOn(); }],
       ["i2i-mix", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickMix(); }],
+      ["create-fibo", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.form.model = "fibo2_turbo_mlx_q4"; vm.form.prompt = "a jazz club, a guitarist on stage, a couple watching"; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";

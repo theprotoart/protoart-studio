@@ -47,3 +47,16 @@ def test_grid_in_the_app():
         assert f'"name": "{n.split("/", 1)[1]}"' in styles, n
     bee = (Path(__file__).resolve().parents[1] / "bee_backend.py").read_text()
     assert 'if cmd == "style_previews":' in bee and '"style_preview_save"' in bee
+
+
+def test_one_styles_panel_and_shipped_previews():
+    """🎨 One place for styles (the grid in Create → 🎨 Styles): the second copy (the Style presets card of name buttons)
+    is gone. Previews that come with the app (assets/styles, listed in style_thumbs.js) show when this Mac has made
+    none; 🐶 Make previews is a button at the top, only while pictures are missing."""
+    from pathlib import Path
+    R = Path(__file__).resolve().parents[2] / "app" / "renderer"
+    html, app = (R / "index.html").read_text(), (R / "app.js").read_text()
+    assert "zstyle-card" not in html and "Show style presets" not in html
+    assert '<script src="style_thumbs.js"></script>' in html and "window.STYLE_THUMBS" in (R / "style_thumbs.js").read_text()
+    assert '"assets/styles/" + id + ".webp"' in app
+    assert html.count("makeStylePreviews(true)") == 1 and 'zstyleList().some((S) => !stylePic(S))' in html

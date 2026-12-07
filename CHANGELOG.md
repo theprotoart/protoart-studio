@@ -1,9 +1,18 @@
 # Changelog
 
+## 1.6.43 (not released yet)
+
+- FIBO 2.0 Edit Turbo: the ready-made mflux-community 4-bit copy (`fibo2_turbo_mlx_q4`, 7.2 GB, pinned revision, `min_ram_gb` 8, no load-time shrinking); Dev the same, 16 GB Macs. Sizes Draft 768 / Medium 1024 / Best 1216; ★ 1216 preset.
+- ✍️ FIBO captions: `fibo_caption` job; quick = the small prompt writer fills a labelled-line form (`fibo_caption.py`, `PromptEnhancer.write`), the JSON is built in code (falls back to `short_description`); detailed = FIBO-vlm (`mlx_worker` `fibo_caption`: mflux FiboVLM 4-bit, picture model let go first). Create card under the prompt with ↩ my words.
+- 🙂 🖐 FIBO: `fiboFix` after each picture: `face_redraw` faces (Z-Image Turbo, 30%) then hands (FLUX.2 Klein 4B), on by default (`form.fibo_fix`).
+- 🌱 SeedVR2 3B 4-bit as a ⏩ Instant upscaler (`seedvr2_upscale`, `mlx_worker` `seedvr2`: transformer let go before decoding, 256-px decoder tiles; it ran out of graphics memory on 8 GB otherwise).
+- 🎨 One styles panel: the Style presets card (name buttons beside the preview) is gone; 🐶 Make previews is a button at the top of 🎨 Styles, shown only while a tab has pictures missing; previews that come with the app (`assets/styles/<id>.webp`, listed in `style_thumbs.js`) show when this Mac has made none.
+- ⏱ MiniMax-H3 time left counts the size really drawn (`jobDrawMp`); its tooltip and notes no longer say "about 10 minutes".
+
 ## 1.6.42
 
 - 👗 Combine → Try on clothes (`pickTryOn`: Edit with words + `tf_outfit`) and 🧩 Mix two pictures (`pickMix`, `i2iMix`: the two-picture recipes); `isCombineEdit` shows them under Combine with only their own card.
-- ⬆ MiniMax-H3 Create above `H3_UPSCALE_ABOVE` (2560², ~6.5 MP) draws at `H3_DRAW_PX` (~2 MP; 4 MP with Best) in the same shape (`h3_draw_size`) and enlarges with Real-ESRGAN general x4v3 (`_h3_enlarge`); `h3_upscale: false` draws full size. Size list: exact 3:4 / 4:3 at 1, 2, 3 and 16 MP.
+- ⬆ MiniMax-H3 Create above `H3_UPSCALE_ABOVE` (2560², ~6.5 MP) draws at `H3_DRAW_PX` (~2 MP; 4 MP with Best) in the same shape (`h3_draw_size`) and enlarges with Real-ESRGAN general x4v3 (`_h3_enlarge`); `h3_upscale: false` draws full size. Size list: exact 3:4 / 4:3 at 1, 2, 3 and 16 MP. Time left (`jobDrawMp`, and the queue's `h3_best` / `h3_upscale`) counts the size really drawn (it said ~4 h for a 16 MP picture drawn at 2 MP).
 - 🎨 Styles phase 3: 35 of our own appended to `zimage_styles.js` (Photo 6, Illustration 7, new categories Art 12 and Design 10), each with a `STYLE_TAGS` tag form and negative (184 in all); Art and Design tabs; 7 added to `STYLE_POPULAR`; How to → 🎨 Styles.
 
 ## 1.6.41

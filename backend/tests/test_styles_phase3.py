@@ -36,7 +36,7 @@ def test_new_styles_and_tags():
 def test_tabs_and_popular():
     html = (R / "index.html").read_text()
     app = (R / "app.js").read_text()
-    assert "'Art', 'Design', 'Wild', 'Effects']" in html and "184 styles" in html
+    assert "'Art', 'Design', 'Wild', 'Effects']" in html and "one of 184" in html
     for sid in ("Art/Oil Painting", "Design/Clay Figure", "Design/Flat Vector"):
         assert f'"{sid}"' in app[app.index("const STYLE_POPULAR"):app.index("];", app.index("const STYLE_POPULAR"))]
 

@@ -411,6 +411,15 @@
             </div>
           </div>
         </div>
+        <div v-if="family === 'fibo2'" class="fibo-card">  <!-- ✍️ FIBO 2.0 reads JSON captions best (fibo_caption.py) -->
+          <div class="row small">
+            <button class="ghost small" :disabled="!(form.prompt || '').trim()" @click="fiboCaption(false)" title="The app's small prompt writer turns your words into a FIBO caption (who and what is where, what they do and look at, the light, the camera): a few seconds. You can change it before pressing Generate">✍️ Quick caption</button>
+            <button class="ghost small" :disabled="!(form.prompt || '').trim()" @click="fiboCaption(true)" title="Bria's own caption writer, FIBO-vlm (an ~8 GB download the first time): a much more detailed caption, but slow on small Macs (about 9 minutes on an 8 GB Mac)">✍️ Detailed caption (FIBO-vlm)</button>
+            <button v-if="fiboWords" class="link" @click="form.prompt = fiboWords; fiboWords = ''" title="Put your own words back instead of the caption">↩ my words</button>
+          </div>
+          <label class="check" title="After each FIBO picture, every face is redrawn close up (Z-Image Turbo) and every hand too (FLUX.2 Klein), then put back: small faces and hands in group shots come out much better. Adds a few minutes"><input type="checkbox" :checked="form.fibo_fix !== false" @change="form.fibo_fix = $event.target.checked"> 🙂 🖐 Fix faces and hands afterwards</label>
+          <div class="hint">FIBO 2.0 draws best from a caption, at 1024 (★ 1216 for the best faces and hands). Its pictures are for <b>non-commercial use</b> (CC BY-NC 4.0, Bria).</div>
+        </div>
         <div class="ptools" role="toolbar" aria-label="Prompt tools">
           <button class="ptool" :class="{open: ptool === 'enhance'}" @click="togglePtool('enhance')"
                   :title="'Enhance: rewrite your prompt with more detail (' + (naturalPrompts() ? 'a detailed description' : 'tags, best for ' + familyLabel) + ')'">
@@ -481,6 +490,8 @@
           <div class="zstyle-top">
             <div class="seg zstyle-tabs"><button v-for="c in ['Popular', 'All', 'Favourites', 'Photo', 'Illustration', 'Art', 'Design', 'Wild', 'Effects']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''">{{ {Popular: '★ Popular', Favourites: '♥ Favourites'}[c] || c }}</button></div>
             <input v-model="zstyle.q" type="search" placeholder="Search styles…" class="zstyle-search">
+            <button v-if="stylePrev.busy || zstyleList().some((S) => !stylePic(S))" class="ghost small zstyle-prev-btn" @click="makeStylePreviews(true)"
+                    :title="stylePrev.busy ? 'Stop after the picture being made' : 'Draw the missing preview pictures for the styles in this tab: the same corgi on a grassy hill in each, with the model picked in Create (Z-Image Turbo suits most styles). They run one after another in the queue'">{{ stylePrev.busy ? '■ Stop previews (' + stylePrev.done + ' of ' + stylePrev.total + ')' : '🐶 Make previews (' + zstyleList().filter((S) => !stylePic(S)).length + ' missing)' }}</button>
           </div>
           <div class="zstyle-grid">
             <button class="zcard none" :class="{on: !zstyle.applied}" @click="applyZStyle('')" title="No style: your prompt as written"><span class="zcard-pic"><b>No Style</b></span><span class="zcard-name">none</span></button>
@@ -493,7 +504,7 @@
             <div v-if="!zstyleList().length" class="hint">{{ zstyle.cat === 'Favourites' && !zstyle.q ? 'No favourites yet: press ♡ on a style to keep it here.' : 'No style matches.' }}</div>
           </div>
           <div class="hint"><template v-if="zstyleTagForm()"><b>For this model (SD reads only 77 tokens):</b> a short form goes after your words and its negative into the negative prompt. </template><template v-else>Wraps your prompt in the style's description. </template>Click another to swap, the same one again to take it off.
-            <button class="link" @click="makeStylePreviews(true)" :title="stylePrev.busy ? 'Stop after the picture being made' : 'Make the missing preview pictures for the styles shown here: the same corgi in each, with the model picked in Create'">{{ stylePrev.busy ? '■ Stop previews (' + stylePrev.done + ' of ' + stylePrev.total + ')' : '🐶 Make previews' }}</button>
+
             · Styles from <a href="#" @click.prevent="openLink('zpower')">ZImagePowerNodes</a> (Martin Rizzo, MIT) and our own.</div>
         </div>
         <div v-if="ptool === 'saved'" class="wild-panel ptool-panel">
@@ -986,7 +997,7 @@
           <datalist id="dims-list"><option v-for="v in dims" :key="v" :value="v"></option></datalist>
           <div class="hint size-hint">{{ form.width }} × {{ form.height }} · {{ aspectText }}<template v-if="form.size_link"> · linked</template></div>
           <label v-if="family === 'h3'" class="check" title="MiniMax-H3-Image is made for big pictures: it draws at about 2048 × 2048 (the same shape as your size) and the result is shrunk to your size. Much more detail and fewer odd faces, about 3 times as long (about 13 minutes on an 8 GB Mac)"><input type="checkbox" v-model="form.h3_best"> 🧠 Best quality (draws at 2048, ~13 min)</label>
-          <label v-if="family === 'h3' && form.width * form.height > 2560 * 2560" class="check" title="Pictures this big (16 MP: 3552 × 4736) took over an hour on an 8 GB Mac. On: MiniMax-H3 draws the same shape at about 2 MP (4 MP with 🧠 Best quality) and Real-ESRGAN enlarges it to your size, about 10 minutes in all. Off: drawn at the full size (the finest detail, very slow)"><input type="checkbox" :checked="form.h3_upscale !== false" @change="form.h3_upscale = $event.target.checked"> ⬆ Draw at about 2 MP, then enlarge (much quicker)</label>
+          <label v-if="family === 'h3' && form.width * form.height > 2560 * 2560" class="check" title="Pictures this big (16 MP: 3552 × 4736) take hours on an 8 GB Mac. On: MiniMax-H3 draws the same shape at about 2 MP (4 MP with 🧠 Best quality) and Real-ESRGAN enlarges it to your size: about the time of a 2 MP picture (roughly 30–40 minutes on an 8 GB Mac) plus a minute or two. Off: drawn at the full size (the finest detail, very slow)"><input type="checkbox" :checked="form.h3_upscale !== false" @change="form.h3_upscale = $event.target.checked"> ⬆ Draw at about 2 MP, then enlarge (much quicker)</label>
           <template v-if="family === 'h3'"><label title="How many steps MiniMax-H3-Image draws in: ⚡ Draft 2 and Balanced 4 (with a few-step LoRA, downloaded once, about 2 GB), ★ Best the usual 6. Draft and Balanced are made for big pictures (2048 px and up)">⚡ Speed</label>
             <div class="seg mod-seg h3-speed">
             <button :class="{on: form.h3_speed === 'fast'}" @click="h3SetSpeed('fast', 'create')" title="A quick draft in 2 steps (the pDMD few-step LoRA, about 2 GB, downloaded the first time): about a third of the time, good for checking the layout and colours. Up close it looks grainy and plastic, with a fine dotted texture: make the final one with Balanced or ★ Best">⚡ Draft</button>
@@ -1316,20 +1327,7 @@
         <p class="hint">🎲 Random prompt fills the picked layout with a new subject that suits it (🎲 any layout: any of them; ✕ None: ordinary prompts).</p>
         <p class="hint">Lettering and small labels come out right at bigger sizes: tick 🧠 Best quality (under the size) for the final picture. Words to show go in "double quotes".</p>
       </div>
-      <button v-if="tab === 'create' && ['zimage', 'flux2', 'flux3'].includes(family) && (opts.hidden_guides || []).includes('zstyles')" class="ghost small h3-presets-show"
-              @click="opts.hidden_guides = opts.hidden_guides.filter((k) => k !== 'zstyles'); saveOpts()" title="Show the 🎨 style presets again">🎨 Show style presets</button>
-      <div v-if="tab === 'create' && ['zimage', 'flux2', 'flux3'].includes(family) && !(opts.hidden_guides || []).includes('zstyles')" class="card cn-guide model-guide h3-presets zstyle-card">
-        <div class="cn-guide-head"><h3>🎨 Style presets <span class="hint">· 184 styles (125 from ZImagePowerNodes, made for Z-Image Turbo, plus 59 of our own; SD 1.5 and SDXL get a short form): type what the picture shows, then pick a style: it goes on top of your prompt · press it again to take it off</span></h3><span class="grow"></span>
-          <button class="ghost small" @click="hideModelGuide('zstyles')" title="Fold the styles away (a small button brings them back)">✕</button></div>
-        <div class="zstyle-top">
-          <div class="seg"><button v-for="c in ['Photo', 'Illustration', 'Art', 'Design', 'Wild', 'Effects']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''">{{ c }}</button></div>
-          <input v-model="zstyle.q" type="search" placeholder="Search styles…" class="zstyle-search">
-        </div>
-        <div class="seg seg-wrap edit-recipes zstyle-list">
-          <button v-for="S in zstyleList()" :key="S.cat + '/' + S.name" :class="{on: zstyle.applied && zstyle.applied.name === S.name && (!zstyle.applied.cat || zstyle.applied.cat === S.cat)}" @click="applyZStyle(S.name, S.cat)" :title="zstyleTip(S)">{{ zstyleLabel(S) }}</button>
-          <button :class="{on: !zstyle.applied}" @click="applyZStyle('')" title="No style: your prompt as written">✕ None</button>
-        </div>
-      </div>
+      <!-- (🎨 the Style presets card that sat here, a second copy of the styles as name buttons, is gone: Create → 🎨 Styles has them all, with pictures) -->
       <div v-if="modelGuide()" class="card cn-guide model-guide">
         <div class="cn-guide-head"><h3>💡 {{ modelGuide().title }} <span class="hint">· suggested settings</span></h3><span class="grow"></span>
           <button class="primary small" @click="applyModelGuide" title="Set the steps, guidance, strength and size this model works best with">Use these settings</button>
@@ -7382,6 +7380,7 @@
 <script src="tag_dictionary.js"></script>
 <script src="zimage_styles.js"></script>
 <script src="style_tags.js"></script>
+<script src="style_thumbs.js"></script>
 <script src="gender_swap.js"></script>
 <script src="text_tool.js"></script>
 <script src="prompt_generator.js"></script>

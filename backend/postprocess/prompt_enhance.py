@@ -387,6 +387,23 @@ class PromptEnhancer:
         result = tok.decode(out[0][start:], skip_special_tokens=True)
         return clean(result, prompt, style)
 
+    def write(self, messages, limit=300, temperature=0.4, cancel_event=None):
+        """The small writer's plain answer to these messages (✍️ FIBO's caption form): the fast engine (MLX), else
+        PyTorch. No cleaning: the caller reads the lines."""
+        quick = self._fast(messages, limit, temperature, 0.9, 1.05)
+        if quick is not None:
+            return quick
+        import torch
+        tok, model = self._load()
+        text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = tok(text, return_tensors="pt").to(self.device)
+        start = inputs["input_ids"].shape[1]
+        self.emit({"type": "status", "msg": "Writing the caption…"})
+        with torch.no_grad():
+            out = model.generate(**inputs, max_new_tokens=limit, do_sample=True, temperature=temperature, top_p=0.9,
+                                 repetition_penalty=1.05, pad_token_id=tok.eos_token_id)
+        return tok.decode(out[0][start:], skip_special_tokens=True)
+
     def plan_layout(self, sentence, cancel_event=None):
         """✨ Plan the layout (Create → Regions): the model's raw answer, one "PLACE: subject" line per area
         (read by region_plan.parse_lines)."""

@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -306,6 +306,8 @@ def job_label(cmd, a):
                 "depth": "Depth map"}.get(a.get("action"), "Post-process") + \
             (f" · image #{a.get('image_id')}" if a.get("image_id") is not None
              else f" · {Path(str(a['path'])).name}" if a.get("path") else "")
+    if cmd == "fibo_caption":
+        return "✍️ FIBO caption" + (" (detailed, FIBO-vlm)" if a.get("detailed") else "")
     if cmd == "enhance_prompt":
         return {"to_tags": "Convert the prompt to tags", "to_natural": "Convert the prompt to sentences"}.get(
             a.get("family"), "Enhance prompt")
@@ -406,6 +408,10 @@ class JobQueue:
         if j["cmd"] in ("edit_words", "heal", "peel") and a.get("init_image") and not a.get("from_tools"):
             info["i2i"] = True  # Edit with words / Remove: progress shows in Image to image, where they were started
         if j["cmd"] == "generate":  # what the UI needs to estimate how long the job will take
+            if a.get("h3_best"):  # ⬆ / 🧠 MiniMax-H3: the size it really draws at (jobDrawMp)
+                info["h3_best"] = True
+            if a.get("h3_upscale") is False:
+                info["h3_upscale"] = False
             info.update(steps=a.get("steps"), images=a.get("num_images") or 1, width=a.get("width"),
                         height=a.get("height"), strength=a.get("strength") if a.get("init_image") else None,
                         enhance=bool(a.get("enhance_prompt")), faces=bool(a.get("restore_faces")),
@@ -2665,7 +2671,7 @@ def _handle_line(line):
         job = {"id": mid, "cmd": cmd, "args": a, "label": job_label(cmd, a), "model": a.get("model")}
         jobs.make_way(None if cmd == "preload" else (a.get("model") or (a.get("base") or {}).get("model")))
         # Image -> prompt is quick and the user is waiting on it, so it jumps the queue.
-        jobs.put(job, front=cmd in ("interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))
+        jobs.put(job, front=cmd in ("fibo_caption", "interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))
         return
     if cmd in NET_QUICK:  # these wait on the internet: never hold up the other buttons while they do
         threading.Thread(target=run_quick, args=(mid, cmd, a), daemon=True).start()
@@ -2933,6 +2939,8 @@ def run_job(kind, a):
         return eng.interrogate(a)
     if kind == "enhance_prompt":
         return eng.enhance_prompt(a)
+    if kind == "fibo_caption":
+        return eng.fibo_caption(a)
     if kind == "plan_regions":
         return eng.plan_regions(a)
     if kind == "compare":

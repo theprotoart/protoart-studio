@@ -206,21 +206,25 @@ MODELS = {
     # 8 GB text reader. 32 GB Macs keep it all loaded; on 16-24 GB Macs (low_ram) the fast engine reads each new prompt
     # with the text reader on its own, then loads the ~6.5 GB picture model (mlx_worker: peak ~9 GB, same pictures).
     # FIBO 2.0 by Bria (8.1B, structured JSON captions or a short sentence; Qwen3-VL 4B text encoder, FLUX.2 VAE).
-    # Gated (accept the licence on Hugging Face and save a token in Settings → Models); CC BY-NC 4.0: non-commercial
-    # use only, commercial use needs Bria's own agreement. The official full-size files (~25.5 GB) are shrunk to 4-bit
-    # by the fast engine as they load; it peaks at about 18 GB at 1024 px, so 24 GB Macs and up.
+    # CC BY-NC 4.0: non-commercial use only, commercial use needs Bria's own agreement. The ready-made 4-bit copies from
+    # mflux-community (7.2 GB: transformer 4.3, text encoder 2.3, VAE 0.2) instead of Bria's 25.5 GB originals shrunk
+    # while loading (that peaked at ~18 GB). Tested on an 8 GB M1 (1.6.43): Edit Turbo makes pictures from words too,
+    # 1024 x 1024 in 4 steps ~4 min, 8 steps ~8 min, 1216 x 1216 8 steps ~11.5 min (peak 7.7-8.3 GB), read from a copy
+    # on the Mac's own drive (from the external drive every first try hit the GPU timeout). Dev (30-50 steps with
+    # guidance, twice the work a step) would take hours there: 16 GB Macs and up.
     "fibo2_turbo_mlx_q4": {
-        "label": "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (24 GB Macs, non-commercial)", "family": "fibo2",
-        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "briaai/Fibo-2.0-edit-turbo", "mlx_base": "fibo2-edit-turbo",
-        "mlx_class": "mflux.models.fibo2.variants.txt2img.fibo2:Fibo2", "mlx_quantize": 4, "mflux_min": [0, 24],
-        "download_gb": 25.5, "engine_gb": 1.5, "min_ram_gb": 24, "license": "CC BY-NC 4.0 (Bria)", "gated": True,
+        "label": "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", "family": "fibo2",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/fibo-2-0-edit-turbo-mflux-q4",
+        "mlx_revision": "b7c949d7e2a9e3e6b86859a3a97a40f7318293c4", "mlx_base": "fibo2-edit-turbo",
+        "mlx_class": "mflux.models.fibo2.variants.txt2img.fibo2:Fibo2", "mflux_min": [0, 24],
+        "download_gb": 7.2, "engine_gb": 1.5, "min_ram_gb": 8, "license": "CC BY-NC 4.0 (Bria)",
         "defaults": {"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0},
     },
     "fibo2_dev_mlx_q4": {
-        "label": "FIBO 2.0 Dev · 4-bit · ⚡ fast engine (24 GB Macs, non-commercial, slow)", "family": "fibo2",
-        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "briaai/Fibo-2.0-dev", "mlx_base": "fibo2",
-        "mlx_class": "mflux.models.fibo2.variants.txt2img.fibo2:Fibo2", "mlx_quantize": 4, "mflux_min": [0, 24],
-        "download_gb": 25.5, "engine_gb": 1.5, "min_ram_gb": 24, "license": "CC BY-NC 4.0 (Bria)", "gated": True,
+        "label": "FIBO 2.0 Dev · 4-bit · ⚡ fast engine (16 GB Macs, non-commercial, slow)", "family": "fibo2",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/fibo-2-0-dev-mflux-q4", "mlx_base": "fibo2",
+        "mlx_class": "mflux.models.fibo2.variants.txt2img.fibo2:Fibo2", "mflux_min": [0, 24],
+        "download_gb": 7.2, "engine_gb": 1.5, "min_ram_gb": 16, "license": "CC BY-NC 4.0 (Bria)",
         "defaults": {"width": 1024, "height": 1024, "steps": 30, "cfg": 5.0},
     },
     "krea2_turbo_mlx_q4": {
@@ -3553,6 +3557,83 @@ class Engine:
         print(f"[timing] prompt writer (fast engine): {time.time() - started:.1f}s", flush=True)
         return ev.get("text") or ""
 
+    def seedvr2_upscale(self, image, factor=2.0):
+        """🌱 SeedVR2 3B (ByteDance, Apache-2.0) in the fast engine: factor× bigger with real detail made up (a few
+        minutes on 8 GB). Everything else is let go first; the worker lets SeedVR2 go after."""
+        import mlx_engine
+        import net
+        from PIL import Image
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        tin, tout = tmp / f"seedvr2_in_{os.getpid()}.png", tmp / f"seedvr2_out_{os.getpid()}.png"
+        image.convert("RGB").save(tin)
+        self.unload()
+        self.loaded_key = None
+        self.mlx.install()
+        started = time.time()
+        try:
+            self.mlx.request({"cmd": "seedvr2", "image": str(tin), "out": str(tout), "factor": float(factor),
+                              "allow_download": net.is_online()},
+                             on_event=lambda ev: ev.get("type") == "status" and self.emit(ev), finish=("done",))
+            out = Image.open(tout).convert("RGB")
+            out.load()
+        except mlx_engine.CancelledError:
+            raise Cancelled()
+        except mlx_engine.EngineError as e:
+            raise UserError(f"SeedVR2 didn't finish: {e}")
+        finally:
+            self.mlx.stop()
+            for f in (tin, tout):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+        print(f"[timing] SeedVR2 {factor:g}x: {time.time() - started:.1f}s to {out.width}x{out.height}", flush=True)
+        return out
+
+    def fibo_caption(self, args):
+        """✍️ FIBO 2.0 caption: plain words -> the JSON caption FIBO was trained on (fibo_caption.py). quick: the app's
+        small prompt writer fills in a form (seconds); detailed: Bria's FIBO-vlm in the fast engine (~9 min on 8 GB).
+        A prompt that's already a caption comes back as it is. -> {"caption", "by", "ok"}"""
+        import json as _json
+        import fibo_caption as fc
+        import mlx_engine
+        import net
+        prompt = (args.get("prompt") or "").strip()
+        if not prompt:
+            raise UserError("Type what the picture shows first.")
+        if fc.is_caption(prompt):
+            return {"caption": prompt, "by": "yours", "ok": True}
+        started = time.time()
+        if args.get("detailed"):
+            self.unload()  # FIBO-vlm alone peaks at ~8.5 GB: nothing else in memory
+            self.loaded_key = None
+            self.mlx.install()
+            try:
+                ev = self.mlx.request({"cmd": "fibo_caption", "prompt": prompt, "seed": args.get("seed") or 42,
+                                       "allow_download": net.is_online()},
+                                      on_event=lambda ev: ev.get("type") == "status" and self.emit(ev), finish=("done",))
+            except mlx_engine.CancelledError:
+                raise Cancelled()
+            except mlx_engine.EngineError as e:
+                raise UserError(f"FIBO-vlm couldn't write the caption: {e}")
+            finally:
+                self.mlx.stop()  # (its memory back at once)
+            raw = ev.get("caption") or ""
+            try:
+                cap = _json.dumps(_json.loads(raw), ensure_ascii=False, indent=1)
+            except ValueError:
+                raise UserError("FIBO-vlm's caption came out cut short: press ✍️ again, or use the quick caption.")
+            print(f"[timing] FIBO-vlm caption: {time.time() - started:.1f}s", flush=True)
+            return {"caption": cap, "by": "FIBO-vlm", "ok": True}
+        pe = self.get_prompt_enhancer()
+        if 0 < total_ram_gb() < 12 and self._holds_model():
+            self.unload()  # 8 GB Macs: an image model and the writer don't fit together
+        self.emit({"type": "status", "msg": "✍️ Writing the FIBO caption…"})
+        cap, ok = fc.quick(prompt, lambda m, n: pe.write(m, n, cancel_event=self.cancel_event))
+        print(f"[timing] FIBO quick caption: {time.time() - started:.1f}s ok={ok}", flush=True)
+        return {"caption": cap, "by": "quick", "ok": ok}
+
     def _holds_model(self):
         """An image model is in memory: the PyTorch pipeline, or the fast engine / MOSS-Image worker process."""
         busy = lambda e: e is not None and getattr(e, "proc", None) is not None and e.proc.poll() is None
@@ -5435,6 +5516,12 @@ class Engine:
                 out = cnet.depth_image(est, out, style, threshold=thr, near=near)
                 settings["depth"] = {"model": cnet.DEPTH_MODELS[size][0], "size": size, "style": style,
                                      **({"threshold": thr} if thr > 0 else {}), **({"near": near} if near < 1 else {})}
+                continue
+            if step == "enhance" and (args.get("options") or {}).get("instant") \
+                    and (args.get("options") or {}).get("upscaler") == "seedvr2":
+                factor = float((args.get("options") or {}).get("upscale_factor") or 2)
+                out = self.seedvr2_upscale(out, factor)
+                settings["enhance"] = {"instant": True, "upscaler": "SeedVR2 3B (4-bit)", "upscale_factor": factor}
                 continue
             if step == "enhance" and (args.get("options") or {}).get("instant") \
                     and (args.get("options") or {}).get("upscaler") in _EXTRA_UPSCALERS:
