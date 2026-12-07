@@ -134,6 +134,10 @@ try:
     say(f"Unlimited-SVG: downloading the full-size model (~{a['full_gb']:.0f} GB, temporary)…")
     src = snapshot_download(a["repo"], revision=a.get("revision"))
     say("Unlimited-SVG: making the 8-bit Mac version (a few minutes)…")
+    import mlx.core as mx
+    # on the processor, not the graphics chip: writing a 3 GB part in one go took longer than macOS lets the chip
+    # work on one task (a "GPU Timeout" on an 8 GB Mac); the processor has no such limit and this is done only once
+    mx.set_default_device(mx.cpu)
     from mlx_vlm.convert import convert
     out = a["out"]
     shutil.rmtree(out, ignore_errors=True)

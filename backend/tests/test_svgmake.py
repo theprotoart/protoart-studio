@@ -86,3 +86,8 @@ def test_ui_has_the_switch_and_setup():
     assert "setVecMethod('ai')" in html and "setupSvg" in html and "post.vec.kind = 'photo'" in html
     assert '"svg_setup"' in js and 'method: v.method === "ai" ? "ai" : "trace"' in js
     assert "AI redraw" in js  # How to + What's new
+
+
+def test_conversion_on_the_processor():
+    """The one-time 8-bit conversion hit a GPU Timeout on the 8 GB Mac while saving: it runs on the processor."""
+    assert "mx.set_default_device(mx.cpu)" in svgmake._CONVERT
