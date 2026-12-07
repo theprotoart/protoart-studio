@@ -2054,6 +2054,10 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>📥 Drop files on the window to add them</b>: drag LoRAs, picture models, VAEs, ControlNets or embeddings (.safetensors), a FLUX.2 Klein text reader (.safetensors or .gguf), or a workflow (.json / .zip) anywhere onto the app. It says what each file is and, with <b>Add</b>, copies it into the app's folder for its kind (on the same drive a copy takes no extra space); the file you dropped isn't changed. Pictures still go to the area you drop them on.",
+              "<b>🔤 Your own text reader for FLUX.2 Klein</b>: Klein reads your prompt with Qwen3 (4B with Qwen3-4B, 9B with Qwen3-8B). A changed copy of that reader (an “uncensored” / abliterated one, as a .safetensors or a llama.cpp .gguf file) dropped on the window or installed from Hugging Face is listed as a model, <b>FLUX.2 Klein 4B · with reader …</b>. The first picture makes its fast-engine copy (one time, ~2.5 GB for 4B; the picture model and decoder are Klein's own, linked); LoRAs work as with Klein. A reader for another size is refused with the reason.",
+              "<b>📥 Hugging Face links to LoRAs and single files</b> (Models → 📥 Add from link or ⬇ Hugging Face): a link to a LoRA, a FLUX.2 Klein or MOSS-Image file, a VAE or a text reader, or a repo of them, lists each file with what it is and an <b>Install</b> button (into the app's folder for its kind), instead of “Only SD 1.5 and SDXL single-file checkpoints”. <b>CivArchive</b> links (civarchive.com) work like Civitai ones; for a model Civitai removed, it says to download it from a place its CivArchive page lists and drop it on the window.",
+              "<b>The window no longer goes blank on 8 GB Macs</b>: on Macs with 12 GB or less the app's window is drawn without the graphics chip, which the picture and video models need all of (the window could turn into a smeared, scratched texture when memory ran out). If the window's drawing ever stops anyway, it's reloaded by itself.",
               "<b>🌊 Depth map and ✏️ Edge map (Canny) in Chain</b> (🧰 Tool step): Depth Anything V2 (Small, Apache-2.0) and Canny edges, as pictures. Wire one into ✏️ Edit with words with FLUX.2 Klein and describe the new picture: the layout or the outlines are kept, the words change the rest. ComfyUI workflows that do this (DepthAnything_V2 or Canny → ReferenceLatent) now open in Chain as 🖼 Picture → 🧰 Tool → ✏️ Edit, with Canny's thresholds and any second reference picture.",
               "<b>🎨 Kandinsky ImageSR 2.0</b> (Enhance → ⏩ Instant → Upscaler): Kandinsky Lab's AI upscaler (MIT), ×2 or ×4, with a Creativity slider (0 stays closest to your picture, 8 makes up the most detail). A 4-bit Mac build (~4.6 GB once) in its own space. It works in 1024 px tiles, so a ×4 of a big picture takes a while on an 8 GB Mac.",
               "<b>🧩 Your own FLUX.2 Klein checkpoints</b>: a Klein 4B or 9B fine-tune or merge in one file (from Civitai or elsewhere; bf16, fp8 or ComfyUI's int8), in a models folder or even a LoRA folder, is now listed as a model (“your FLUX.2 Klein 9B file”). The first picture makes a 4-bit copy of it for the fast engine (about 10–20 minutes, once; the original is only read) and uses the ready-made Klein's text reader and picture decoder. Civitai downloads of Klein checkpoints are allowed. A file with “base” in its name starts at 28 steps (base Klein isn't a 4-step model).",
@@ -3000,6 +3004,10 @@ const protoartApp = createApp({
               "Image to image → <b>🧱 Canvas</b> (the wide button under the four big choices, or the link in ↔ Expand). The canvas starts from the picture in 1 · Picture (or empty, when there's none). The orange frame is what the next <b>✨ Fill the frame</b> draws: drag it (or press where it should go, or use ← ↑ ↓ →), and pick its size (512, 768 or 1024; SDXL works best at 1024, SD 1.5 at 512).",
               "<b>Half off the picture</b>: the empty part is drawn to match what's there, reaching a little into the picture so the join is redrawn too. <b>All over the picture</b>: that part is redrawn (<b>Change</b> sets how much). <b>An empty canvas</b>: a new picture. Keep the prompt about the whole scene (“a mountain lake at dawn, pine forest”), not just the new part.",
               "<b>↶ Undo</b> (the last 8 fills), <b>💾 Save to Library</b>, <b>🖼 Use as the picture</b> (saves it and opens it in Image to image to touch it up) and <b>↺ Start over</b>. <b>Fill with</b>: <b>✨ FLUX.2 Klein</b> (the default: continues any picture with its outpaint LoRA, on any Mac), <b>⚡ the fast model at the top</b> (Z-Image, ERNIE, FLUX.1, Qwen-Image, Krea 2: they draw the frame from your prompt), <b>🧠 MiniMax-H3-Image</b> (the most careful, minutes per fill on 8 GB Macs) or <b>🎨 SD / SDXL</b> (inpainting, with your LoRAs, an inpainting model when you have one). With Klein, the fast models and H3 a frame all over the picture is changed as the prompt says (Edit with words), and each fill is also kept in the Library. <b>🧲 Snap</b> (on by default) pulls the frame onto the picture's edges, half off a side, or just touching it, so no thin gap is left; a frame over an empty corner between two filled parts is still filled: that gap alone is filled in with an Edit with words. MOSS-Image only makes new pictures, so it isn't offered here." ] },
+            { h: "📥 Adding files you downloaded", items: [
+              "Drag the file anywhere onto the app's window. LoRAs, picture models (SD 1.5, SDXL, MOSS-Image, FLUX.2 Klein), VAEs, ControlNets and embeddings are .safetensors files; a FLUX.2 Klein text reader can also be a .gguf. The app reads only the file's list of layers to say what it is, then <b>Add</b> copies it into its folder for that kind (Settings → Model files shows where). The file you dropped stays as it is, so you can delete your download afterwards.",
+              "Workflows (.json or Civitai's .zip) dropped outside the Chain canvas offer <b>Open in Chain</b>. Older .ckpt / .pt files aren't added directly (they can hold hidden code): turn a .ckpt model into .safetensors in Tools → 🔁 Convert first. GGUF picture models aren't supported; use the .safetensors version.",
+              "<b>A Klein text reader</b> (for example an abliterated Qwen3-4B for Klein 4B) becomes a model of its own in the list: <b>FLUX.2 Klein 4B · with reader …</b>. Pick it like any model; the first picture takes a few minutes to make its copy. A reader made for Klein 4B doesn't fit Klein 9B (and the other way round)." ] },
             { h: "🧩 Add-ons", items: [
               "An add-on is a small tool someone made for Protoart Studio. To add one: <b>Models → 📥 Add from link</b>, paste its GitHub or Codeberg link, press <b>Check</b>. You'll see what it does, who made it, its licence and whether it uses the internet. Install only add-ons from people you trust.",
               "Press <b>Install</b> (it downloads the version you saw and whatever it needs, in its own space). It then has a card in <b>Tools</b>: open a picture, set its options, press <b>🧩 Run</b>. Results go to the Library. <b>Remove</b> on the card deletes it; Check its link again to see if there's an update." ] },
@@ -3844,6 +3852,7 @@ const protoartApp = createApp({
       qDrag: null,  // ≡ a queued job being dragged: { id, over, above }
       mpanels: { link: false, own: false, fix: false, trig: false, tags: false },  // (link = 📥 Add a model: Any link, Civitai or Hugging Face)
       link: { url: "", busy: false, error: "", res: null, installing: {} },  // Models → 📥 Add a model → 🔗 Any link
+      dropAdd: { over: false, files: null },  // 📥 model files dropped anywhere on the window
       addFrom: "link",  // Models → 📥 Add a model: where from (link · civitai · hub)
       addons: { list: [], values: {}, text: {}, running: null, installing: false },  // 🧩 Tools → Add-ons
       fastDefault: loadJSON("protoart.fastDefault", true),
@@ -5410,6 +5419,7 @@ const protoartApp = createApp({
       saveJSON(OPTS_KEY, this.opts);
     }
     window.bee.onMenu && window.bee.onMenu((what) => this.menuAction(what));  // Help menu in the Mac menu bar
+    this.dropAddListen();  // 📥 LoRAs, models, text readers, workflows dropped anywhere on the window
     if (this.splatOn) this.splStatus();  // 🧊 Make 3D: is this Mac big enough, is it set up
     this.addonRefresh();  // 🧩 installed add-ons (Tools shows their cards)
     setupPanelFolds();  // every panel with a title folds (click the title)
@@ -6064,6 +6074,66 @@ const protoartApp = createApp({
       } catch (e) { this.link.error = e.message; }
       this.link.busy = false;
     },
+    // 📥 Files dropped anywhere on the window: model files (.safetensors / .gguf) are added to the app's folder for
+    // their kind; a workflow no drop area took opens in Chain. Pictures still go to the area they're dropped on.
+    dropAddListen() {
+      const MODEL = /\.(safetensors|gguf)$/i, ANY = /\.(safetensors|gguf|ckpt|pt|pth|bin|json|zip)$/i;
+      const modelish = (e) => [...(e.dataTransfer?.items || [])].some((i) => i.kind === "file" && (!i.type || i.type === "application/octet-stream"));
+      const ownArea = (e) => e.target && e.target.closest && e.target.closest(".convert-module, .convert-panel, .convert-card");
+      let depth = 0;
+      window.addEventListener("dragenter", (e) => { if (modelish(e) && !ownArea(e)) { depth++; this.dropAdd.over = true; } });
+      window.addEventListener("dragleave", () => { if (depth > 0 && --depth === 0) this.dropAdd.over = false; });
+      window.addEventListener("dragover", (e) => { if (modelish(e)) e.preventDefault(); });
+      window.addEventListener("drop", (e) => {  // (before the drop areas: model files are the app's, not a picture's)
+        depth = 0;
+        this.dropAdd.over = false;
+        const files = [...(e.dataTransfer?.files || [])];
+        if (!files.length || ownArea(e) || !files.some((f) => MODEL.test(f.name))) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.dropAddFiles(files.filter((f) => ANY.test(f.name)).map((f) => window.bee.pathForFile(f)));
+      }, true);
+      window.addEventListener("drop", (e) => {  // a workflow (.json / .zip) no drop area took: open it in Chain
+        if (e.defaultPrevented) return;
+        const files = [...(e.dataTransfer?.files || [])].filter((f) => /\.(json|zip)$/i.test(f.name));
+        if (!files.length) return;
+        e.preventDefault();
+        this.dropAddFiles(files.map((f) => window.bee.pathForFile(f)));
+      });
+    },
+    async dropAddFiles(paths) {
+      paths = paths.filter(Boolean);
+      if (!paths.length) return;
+      try {
+        const r = await call("file_check", { paths });
+        this.dropAdd.files = r.files.map((f) => ({ ...f, busy: "", done: "", error: "" }));
+      } catch (e) { this.status = e.message; }
+    },
+    dropAddWhere(store) {
+      return { loras: "LoRAs", models: "models", vaes: "VAEs", controlnets: "ControlNets", embeddings: "embeddings",
+               text_encoders: "text readers" }[store] || store;
+    },
+    async dropAddOne(f) {
+      f.busy = "Adding…";
+      f.error = "";
+      try {
+        const r = await this.runJob("file_add", { path: f.path, store: f.store });
+        f.done = r && r.had ? "was already there" : "added";
+        this.models = await call("list_models");
+        await this.refreshLoras();
+        await this.refreshExtras();
+        this.status = `${f.name} ${f.done}: ` + ({ loras: "it's in the LoRA list", models: "it's in the model list",
+          text_encoders: `it's in the model list as FLUX.2 Klein ${(f.klein || "").toUpperCase()} · with reader …` }[f.store] || "ready to use");
+      } catch (e) { if (!e.cancelled) f.error = e.message; }
+      f.busy = "";
+    },
+    async dropAddAll() {
+      for (const f of this.dropAdd.files || []) if (f.store && !f.done && !f.already) await this.dropAddOne(f);
+    },
+    dropAddWorkflow(f) {
+      this.dropAdd.files = null;
+      this.linkOpenInChain(f.path);
+    },
     async linkOpenInChain(path) {  // 🔗 a workflow read by 📥 Add from link, as Chain steps
       const p = path || this.link.res?.path;
       if (!p) return;
@@ -6125,10 +6195,11 @@ const protoartApp = createApp({
       return { checkpoints: "base model", loras: "LoRA", vae: "VAE", controlnet: "ControlNet", diffusion_models: "ComfyUI model part",
                text_encoders: "ComfyUI text encoder", clip_vision: "ComfyUI image encoder", upscale_models: "upscaler" }[d] || d || "";
     },
-    async linkInstall(f) {
+    async linkInstall(f, picked = false) {  // picked: a file you chose on Hugging Face (📥 a link to files)
       this.link.installing = { ...this.link.installing, [f.name]: "Installing…" };
+      this.link.error = "";
       try {
-        await call("link_install", { url: f.url, name: f.name, directory: f.directory });
+        await call("link_install", { url: f.url, name: f.name, directory: f.directory, picked });
         f.have = true;
         this.models = await call("list_models");
         await this.refreshLoras();

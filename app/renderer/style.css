@@ -696,3 +696,10 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 
 /* ⚠ the negative prompt works against the prompt */
 .neg-clash { margin: 4px 0 6px; padding: 6px 10px; border-radius: 6px; background: rgba(245, 192, 74, .12); border: 1px solid rgba(245, 192, 74, .45); color: #f5c04a; font-size: 13px; line-height: 1.35; }
+
+/* 📥 files dropped on the window */
+.drop-add-over { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.45); border: 3px dashed var(--accent, #e8a33d); }
+.drop-add-over > div { background: var(--panel, #222); padding: 14px 20px; border-radius: 10px; max-width: 520px; text-align: center; }
+.confirm.drop-add { max-width: 720px; width: 100%; }
+.confirm.drop-add .link-files td:nth-child(2) { word-break: break-word; }

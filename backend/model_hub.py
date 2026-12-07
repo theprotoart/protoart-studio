@@ -166,9 +166,9 @@ def inspect(text):
             family = _family_from_keys(keys)
         except Exception:
             pass
-        if family is None:
-            raise ValueError("Only SD 1.5 and SDXL single-file checkpoints can be added this way. "
-                             "For other models, use the model's main Hugging Face id.")
+        if family is None or family == "moss":
+            # a LoRA, a FLUX.2 Klein / MOSS-Image file, a VAE, a text reader…: installed into the app's folder for it
+            return _files_found(repo, {filename: files[filename]}, info)
         size = files[filename]
         class_name = None
         variant = None
@@ -189,8 +189,9 @@ def inspect(text):
                 "mlx_revision": getattr(info, "sha", None), "steps": steps, "cfg": cfg}
     else:
         if "model_index.json" not in files:
-            raise ValueError(f"{repo} isn't a diffusers model (no model_index.json). If it's a single checkpoint, "
-                             "paste the link to its .safetensors file instead.")
+            if any(n.lower().endswith((".safetensors", ".gguf")) for n in files):
+                return _files_found(repo, files, info)  # LoRAs, single-file models, readers: one by one
+            raise ValueError(f"{repo} isn't a diffusers model (no model_index.json) and has no .safetensors files.")
         with open(hf_hub_download(repo, "model_index.json")) as f:
             index = json.load(f)
         class_name = index.get("_class_name", "")
@@ -218,6 +219,33 @@ def inspect(text):
     return {"id": model_id_for(repo, filename), "repo": repo, "file": filename, "family": family,
             "family_label": FAMILY_LABEL[family], "class_name": class_name, "variant": variant,
             "download_gb": gb, "label": label, "notes": notes}
+
+
+def _hf_header(repo, filename):
+    """A Hugging Face .safetensors file's list of layers, read without downloading it."""
+    from huggingface_hub import get_safetensors_metadata
+    meta = get_safetensors_metadata(repo, filename=filename)
+    header = {"__metadata__": dict(meta.metadata or {})}
+    for fm in meta.files_metadata.values():
+        header["__metadata__"].update(fm.metadata or {})
+        for k, t in fm.tensors.items():
+            header[k] = {"dtype": t.dtype, "shape": list(t.shape)}
+    return header
+
+
+def _files_found(repo, files, info):
+    """📥 A Hugging Face link to files the app adds one by one (not a whole model): what each is, and its folder."""
+    import file_add
+    rows, more = file_add.hf_files(repo, files, lambda n: _hf_header(repo, n))
+    notes = []
+    if more:
+        notes.append(f"{more} more files aren't shown: paste the link to one file to add it.")
+    if getattr(info, "gated", False):
+        import os
+        notes.append("This repo is gated: open its page on huggingface.co while signed in and accept its conditions"
+                     + ("." if os.environ.get("HF_TOKEN") else ", and save a Hugging Face access token below (free account)."))
+    return {"kind": "files", "id": "files:" + repo, "repo": repo, "files": rows, "notes": notes,
+            "label": repo.split("/")[1].replace("_", " ")}
 
 
 def to_spec(m):
@@ -427,7 +455,42 @@ def _scan_dirs():
             except OSError:
                 continue
     found += _klein_in_lora_dirs({f.get("path") for f in found})
+    found += klein_readers()
     return found
+
+
+def klein_readers():
+    """🔤 Your own FLUX.2 Klein text readers (in the app's text_encoders folder): each is a model in the list, the
+    ready-made Klein of its size with that reader (klein_te.py)."""
+    from pathlib import Path
+    out = []
+    try:
+        import paths
+        root = Path(paths.TEXT_ENCODERS_DIR)
+    except Exception:  # noqa: BLE001
+        return out
+    if not root.is_dir():
+        return out
+    for f in sorted(list(root.rglob("*.safetensors")) + list(root.rglob("*.gguf"))):
+        try:
+            if f.name.startswith("._"):
+                continue
+            st = f.stat()
+            if st.st_size < 5e8:
+                continue
+            key = ("reader", str(f), st.st_mtime, st.st_size)
+            if key not in _scan_cache:
+                import klein_te
+                info = klein_te.detect_file(f)
+                _scan_cache[key] = {"id": "reader:" + str(f), "path": str(f), "kind": "reader", "family": "flux2",
+                                    "family_label": FAMILY_LABEL["flux2"], "class_name": None, "klein": info["size"],
+                                    "klein_te": str(f), "label": f.stem.replace("_", " "), "notes": [],
+                                    "download_gb": round(st.st_size / 1e9, 1)} if info and info.get("size") else None
+            if _scan_cache[key]:
+                out.append(dict(_scan_cache[key], source_dir=str(root)))
+        except (OSError, ValueError):
+            continue
+    return out
 
 
 def _klein_in_lora_dirs(seen):
@@ -481,6 +544,17 @@ def local_to_spec(m):
         spec.update(label=f"{m.get('label') or m['path']} (your MOSS-Image file)", engine="mlx", moss=True,
                     moss_file=m["path"], file=m["path"], min_ram_gb=8, quant="8-bit MLX",
                     defaults={"width": 1024, "height": 1024, "steps": 8 if turbo else 30, "cfg": 1.0 if turbo else 3.0})
+        return spec
+    if m.get("klein_te"):
+        # 🔤 your own text reader for FLUX.2 Klein: the ready-made Klein of its size, with that reader swapped in (its
+        # fast-engine copy is made once, klein_te.py)
+        size = m["klein"]
+        spec.update(label=f"FLUX.2 Klein {size.upper()} · with reader {m.get('label') or m['path']}", engine="mlx",
+                    klein_te=m["path"], klein_size=size, mlx_base=f"flux2-klein-{size}", mlx_repo="",
+                    quant="Q4 MLX", download_gb=0, engine_gb=1.5, license="FLUX.2 Klein's (non-commercial for 9B); "
+                    "the reader's as its maker says", min_ram_gb=16 if size == "9b" else 8,
+                    low_memory_min_ram_gb=8 if size == "9b" else None,
+                    defaults={"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0})
         return spec
     if m.get("klein") and m.get("kind") != "folder":
         # 🧩 your FLUX.2 Klein checkpoint: on the fast engine, from its 4-bit copy (made once, klein_ckpt.py), with the

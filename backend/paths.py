@@ -28,10 +28,12 @@ VAE_DIR = HOME / "vaes"  # VAE files (from Civitai or your own) for SD 1.5 / SDX
 CONTROLNET_DIR = HOME / "controlnets"  # your own SD 1.5 ControlNet files (e.g. QR Code Monster from Civitai)
 EMBEDDINGS_DIR = HOME / "embeddings"  # embeddings (textual inversions) added in the app
 CONVERTED_DIR = HOME / "converted"  # models the app converted (Models → Convert)
+TEXT_ENCODERS_DIR = HOME / "text_encoders"  # 🔤 your own FLUX.2 Klein text readers (Qwen3, .safetensors / .gguf)
 
 # 📦 Model files the app keeps (Settings → Model files: move them to another drive). name -> attribute here
 STORE = {"loras": "LORAS_DIR", "models": "MODELS_DIR", "quantized": "QUANT_DIR", "vaes": "VAE_DIR",
-         "controlnets": "CONTROLNET_DIR", "embeddings": "EMBEDDINGS_DIR", "converted": "CONVERTED_DIR"}
+         "controlnets": "CONTROLNET_DIR", "embeddings": "EMBEDDINGS_DIR", "converted": "CONVERTED_DIR",
+         "text_encoders": "TEXT_ENCODERS_DIR"}
 STORE_ROOT = None  # the folder they're in when moved off the data folder (None: in the data folder)
 
 

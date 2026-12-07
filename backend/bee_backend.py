@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -266,7 +266,9 @@ def job_label(cmd, a):
     if cmd == "civitai_download":
         return "Download from Civitai · " + str(a.get("name") or a.get("url") or "")
     if cmd == "link_install":
-        return "Install from a workflow · " + str(a.get("name") or a.get("url") or "")
+        return "Install from a link · " + str(a.get("name") or a.get("url") or "")
+    if cmd == "file_add":
+        return "📥 Add · " + os.path.basename(str(a.get("path") or ""))
     if cmd == "addon_install":
         return "Install the add-on · " + str(a.get("name") or a.get("repo") or "")
     if cmd == "addon_run":
@@ -1240,6 +1242,16 @@ def handle_quick(cmd, a):
                 net.set_online(was)
             return {"set": True, "ok": True}
         return {"set": bool(tok)}
+    if cmd == "file_check":  # 📥 files dropped on the window: what each is, and where it would go (nothing copied)
+        import file_add
+        out = []
+        for p in [str(x) for x in (a.get("paths") or [])][:20]:
+            try:
+                out.append(file_add.check(p))
+            except (ValueError, OSError) as e:
+                out.append({"path": p, "name": os.path.basename(p), "kind": "unknown", "store": None,
+                            "label": "can't read", "note": str(e)})
+        return {"files": out}
     if cmd == "model_inspect":
         if net.strict:
             raise ValueError("Strict offline mode is on (Settings → Privacy), so Hugging Face can't be checked.")
@@ -2248,17 +2260,18 @@ def link_install_job(a, eng):
     from engine import UserError
     if net.strict:
         raise UserError("Strict offline mode is on (Settings → Privacy): turn it off to install.")
+    import file_add
     f = {"name": str(a.get("name") or ""), "directory": str(a.get("directory") or ""), "url": str(a.get("url") or "")}
-    store, why = link_import.install_target(f)
+    store, why = link_import.install_target(f, picked=bool(a.get("picked")))
     if not store:
         raise UserError(f"{f['name']} can't be installed from here: {why}.")
-    dest = {"loras": paths.LORAS_DIR, "models": paths.MODELS_DIR, "vaes": paths.VAE_DIR, "controlnets": paths.CONTROLNET_DIR}[store]
+    dest = file_add.dest_dir(store)
     from urllib.parse import urlparse
     host = urlparse(f["url"]).netloc.lower().removeprefix("www.")
     if host in ("civitai.com", "civitai.red"):
         return civitai_job({"url": f["url"], "dest": str(dest), "name": f["name"], "skip_existing": True}, eng)
     name = link_import.re.sub(r"[^\w.\- ]+", "_", os.path.basename(f["name"])) or "model.safetensors"
-    if not name.lower().endswith(".safetensors"):
+    if not (name.lower().endswith(".safetensors") or (store == "text_encoders" and name.lower().endswith(".gguf"))):
         raise UserError("Only .safetensors files are installed (other kinds can hold hidden code).")
     os.makedirs(dest, exist_ok=True)
     final = os.path.join(str(dest), name)
@@ -2269,9 +2282,37 @@ def link_install_job(a, eng):
         net.curl_download(link_import.direct_url(f["url"]), final, label=name, emit=eng.emit, cancel_event=eng.cancel_event)
     finally:
         net.set_online(False)
+    if store == "text_encoders":  # 🔤 checked now it's here: a reader that fits neither Klein isn't kept
+        import klein_te
+        info = klein_te.detect_file(final)
+        if not info or not info.get("size"):
+            try:
+                os.remove(final)  # (the file this job just downloaded, not one of yours)
+            except OSError:
+                pass
+            raise UserError(f"{name} downloaded, but it isn't a text reader for FLUX.2 Klein 4B or 9B, so it wasn't kept.")
     model_hub.invalidate()
     eng.emit({"type": "status", "msg": f"{name} installed in {dest}"})
     return {"path": final, "store": store}
+
+
+def file_add_job(a, eng):
+    """📥 A file dropped on the window -> copied into the app's folder for its kind (a clone on the same drive:
+    instant, no extra space). The file you dropped is only read."""
+    import file_add
+    from engine import UserError
+    path = str(a.get("path") or "")
+    eng.emit({"type": "status", "msg": f"Adding {os.path.basename(path)}…"})
+    try:
+        r = file_add.add(path, a.get("store") or None)
+    except (ValueError, OSError) as e:
+        raise UserError(str(e))
+    model_hub.invalidate()
+    where = {"loras": "the LoRA list", "models": "the model list", "vaes": "Create → VAE", "controlnets": "ControlNet",
+             "embeddings": "Embeddings", "text_encoders": "the model list (FLUX.2 Klein · with reader …)"}.get(r["store"], r["store"])
+    eng.emit({"type": "status", "msg": f"{os.path.basename(r['path'])} " + ("was already there" if r.get("had") else "added")
+              + f": it's in {where}"})
+    return r
 
 
 def addon_install_job(a, eng):
@@ -2975,6 +3016,8 @@ def run_job(kind, a):
         return civitai_job(a, eng)
     if kind == "link_install":
         return link_install_job(a, eng)
+    if kind == "file_add":
+        return file_add_job(a, eng)
     if kind == "addon_install":
         return addon_install_job(a, eng)
     if kind == "addon_run":

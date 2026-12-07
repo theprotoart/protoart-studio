@@ -40,6 +40,9 @@ LoadImageOutput ConditioningSetTimestepRange ConditioningSetMask ThresholdMask C
 TextEncodeHunyuanVideo_ImageToVideo PatchModelAddDownscale RescaleCFG SelfAttentionGuidance TomePatchModel
 UpscaleModelLoader ImageScaleToMaxDimension ResizeAndPadImage EmptyChromaRadianceLatentImage""".split())
 DIRS = {"checkpoints": "models", "loras": "loras", "vae": "vaes", "controlnet": "controlnets"}  # (paths.STORE names)
+# also installable when you pick the file yourself (📥 a Hugging Face link to files): not offered for a workflow's
+# parts, where these are usually the standard ones the app already has its own version of
+PICKED_DIRS = {**DIRS, "text_encoders": "text_encoders", "embeddings": "embeddings"}
 SAFE_HOSTS = ("huggingface.co", "civitai.com", "civitai.red")
 # where code repositories can come from: host -> its API for a repository ({o}/{r}). Codeberg runs Forgejo (Gitea's API)
 FORGES = {"github.com": "https://api.github.com/repos/{o}/{r}", "codeberg.org": "https://codeberg.org/api/v1/repos/{o}/{r}"}
@@ -55,7 +58,7 @@ def kind_of(url):
     if re.search(r"\.(json|png|webp|jpe?g)$", path, re.I) or host == "raw.githubusercontent.com" \
             or (host == "gist.githubusercontent.com"):
         return "file"
-    if host in ("civitai.com", "civitai.red"):
+    if host in ("civitai.com", "civitai.red", "civitai.green", "civarchive.com"):
         return "civitai"
     if host == "huggingface.co":
         return "huggingface"
@@ -282,10 +285,11 @@ def recipe_for(files):
     return None
 
 
-def install_target(f):
-    """Where a missing file can go (Protoart folder name) and from where, or None with why not."""
+def install_target(f, picked=False):
+    """Where a missing file can go (Protoart folder name) and from where, or None with why not.
+    picked: you chose this file yourself (a Hugging Face link to files), so text readers and embeddings can go too."""
     url = f.get("url") or ""
-    store = DIRS.get(f.get("directory"))
+    store = (PICKED_DIRS if picked else DIRS).get(f.get("directory"))
     if not store:
         return None, ("a part in ComfyUI's own format: not needed, the app uses its own version of this kind of model "
                       "(pick it in Create, or get it in Models)")
@@ -294,7 +298,8 @@ def install_target(f):
     host = urlparse(url).netloc.lower().removeprefix("www.")
     if host not in SAFE_HOSTS:
         return None, f"it's on {host}: only Hugging Face and Civitai links are installed from the app"
-    if not re.search(r"\.safetensors(\?|$)", url, re.I) and host == "huggingface.co":
+    if host == "huggingface.co" and not re.search(r"\.safetensors(\?|$)", url, re.I) and \
+            not (store == "text_encoders" and re.search(r"\.gguf(\?|$)", url, re.I)):
         return None, "only .safetensors files are installed (other kinds can hold hidden code)"
     return store, None
 

@@ -69,7 +69,7 @@ def parse_ref(text):
         return None, int(m.group(1))
     m = re.search(r"modelVersionId=(\d+)", t)
     v = int(m.group(1)) if m else None
-    m = re.search(r"civitai\.(?:com|green|red)/models/(\d+)", t)
+    m = re.search(r"(?:civitai\.(?:com|green|red)|civarchive\.com)/models/(\d+)", t)  # (CivArchive keeps Civitai's numbers)
     if m:
         return int(m.group(1)), v
     if t.isdigit():
@@ -263,6 +263,17 @@ def recommended_strength(version, model=None):
 
 
 def inspect(text, token=None, get=_get_json):
+    try:
+        return _inspect(text, token, get)
+    except ValueError as e:
+        if "civarchive.com" in (text or "") and "doesn't have that model" in str(e):
+            raise ValueError("Civitai doesn't have this model any more (CivArchive keeps a record of removed ones). "
+                             "Its CivArchive page lists other places to download it: download the file there, then "
+                             "drop it on the app's window to add it.")
+        raise
+
+
+def _inspect(text, token=None, get=_get_json):
     model_id, version_id = parse_ref(text)
     if version_id and not model_id:
         version = get(f"{API}/model-versions/{version_id}", token)

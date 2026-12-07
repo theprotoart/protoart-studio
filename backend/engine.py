@@ -1302,6 +1302,8 @@ class Engine:
             return anima.is_cached(bool(spec.get("anima_turbo")))
         if spec.get("klein_file"):  # 🧩 your Klein checkpoint: its 4-bit copy is made on first use
             return os.path.exists(spec["klein_file"])
+        if spec.get("klein_te"):  # 🔤 your Klein text reader: its copy is made on first use
+            return os.path.exists(spec["klein_te"])
         if self.local_copy(spec):
             return True
         if spec.get("file") or spec.get("tdict") or spec.get("local_dir"):
@@ -2930,6 +2932,8 @@ class Engine:
         fam_name = FAMILY_NAMES.get(fam, fam)
         if spec.get("klein_file"):  # 🧩 your FLUX.2 Klein checkpoint: its 4-bit copy (made once)
             spec = dict(spec, mlx_repo=str(self._klein_prepare(spec)), mlx_revision=None)
+        if spec.get("klein_te"):  # 🔤 the ready-made Klein with your own text reader (made once)
+            spec = dict(spec, mlx_repo=str(self._klein_reader_prepare(spec)), mlx_revision=None)
         if self.pipe is not None or self.enhancer is not None:
             self.unload(keep_mlx=True)  # only one big model in memory at a time
             self.enhancer = None
@@ -3001,27 +3005,13 @@ class Engine:
         engine's Python; ~10-20 minutes for 9B on an 8 GB Mac). Needs the ready-made Klein of the same size (its text
         reader and picture decoder are used): downloaded first when it isn't on this Mac."""
         import klein_ckpt
-        import mlx_engine
-        import net
         src, size = spec["klein_file"], spec.get("klein_size") or "9b"
         hub = _hub_dir()
         if klein_ckpt.ready(src, hub):
             return klein_ckpt.out_dir(src, hub)
         if not os.path.exists(src):
             raise UserError(f"{os.path.basename(src)} isn't there any more (is its drive connected?).")
-        ref = klein_ckpt.reference_dir(size, hub)
-        if ref is None:
-            repo, rev = klein_ckpt.REF_REPOS[size]
-            if not net.is_online():
-                raise UserError(f"Your Klein file uses the ready-made FLUX.2 Klein {size.upper()}'s text reader and "
-                                "picture decoder: connect to the internet once so it can download (~9.5 GB).")
-            self.emit({"type": "status", "msg": f"Downloading FLUX.2 Klein {size.upper()} (its text reader and picture "
-                                                "decoder are used with your file; one time)…"})
-            from huggingface_hub import snapshot_download
-            snapshot_download(repo, revision=rev)
-            ref = klein_ckpt.reference_dir(size, hub)
-            if ref is None:
-                raise UserError(f"FLUX.2 Klein {size.upper()} didn't download completely: try again.")
+        ref = self._klein_reference(size, hub, "Your Klein file uses")
         out = klein_ckpt.out_dir(src, hub)
         need = 5.5 if size == "9b" else 2.8
         if free_disk_gb(out.parent if out.parent.exists() else paths.HOME) < need + 2:
@@ -3029,6 +3019,36 @@ class Engine:
         out.parent.mkdir(parents=True, exist_ok=True)
         if free_disk_gb(out.parent) < need + 1:
             raise UserError(f"Making the 4-bit copy of your Klein file needs about {need:.0f} GB free.")
+        name = os.path.basename(src)
+        result = self._fast_convert("klein_ckpt.py", [src, str(ref), str(out)], f"🧩 Making a 4-bit copy of {name}",
+                                    f"{name} couldn't be made into a fast-engine copy")
+        print(f"[timing] 🧩 Klein checkpoint copy: {result}", flush=True)
+        return out
+
+    def _klein_reference(self, size, hub, who):
+        """The ready-made FLUX.2 Klein of this size (its folder), downloaded first when it isn't on this Mac."""
+        import klein_ckpt
+        import net
+        ref = klein_ckpt.reference_dir(size, hub)
+        if ref is not None:
+            return ref
+        repo, rev = klein_ckpt.REF_REPOS[size]
+        if not net.is_online():
+            raise UserError(f"{who} the ready-made FLUX.2 Klein {size.upper()}'s parts: connect to the internet once "
+                            "so it can download (~9.5 GB).")
+        self.emit({"type": "status", "msg": f"Downloading FLUX.2 Klein {size.upper()} (its parts are used with your "
+                                            "file; one time)…"})
+        from huggingface_hub import snapshot_download
+        snapshot_download(repo, revision=rev)
+        ref = klein_ckpt.reference_dir(size, hub)
+        if ref is None:
+            raise UserError(f"FLUX.2 Klein {size.upper()} didn't download completely: try again.")
+        return ref
+
+    def _fast_convert(self, script, argv, saying, failed):
+        """Run one of the app's converters (`script convert …argv`) in the fast engine's Python, with nothing else
+        in memory, showing its progress. -> its "done" message."""
+        import mlx_engine
         self.unload()  # the conversion reads big layers: nothing else in memory
         self.loaded_key = None
         if self.mlx is not None:
@@ -3036,11 +3056,11 @@ class Engine:
         else:
             self.mlx = mlx_engine.MlxEngine(self.emit, self.cancel_event, self.pause_event)
         self.mlx.install()
-        name = os.path.basename(src)
-        self.emit({"type": "status", "msg": f"🧩 Making a 4-bit copy of {name} for the fast engine (one time)…"})
+        self.emit({"type": "status", "msg": f"{saying} for the fast engine (one time)…"})
         started = time.time()
-        p = subprocess.Popen([str(mlx_engine.PY), str(Path(__file__).resolve().parent / "klein_ckpt.py"), "convert",
-                              src, str(ref), str(out)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        tag = "[" + script.rsplit(".", 1)[0] + "]"
+        p = subprocess.Popen([str(mlx_engine.PY), str(Path(__file__).resolve().parent / script), "convert", *argv],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                              cwd=str(Path(__file__).resolve().parent), env=dict(os.environ, PYTHONUNBUFFERED="1"))
         tail = []
 
@@ -3048,7 +3068,7 @@ class Engine:
             for line in p.stderr:
                 tail.append(line.rstrip())
                 del tail[:-30]
-                print("[klein-ckpt]", line.rstrip(), flush=True)
+                print(tag, line.rstrip(), flush=True)
 
         threading.Thread(target=read_err, daemon=True).start()
         result = None
@@ -3062,15 +3082,36 @@ class Engine:
                 continue
             if ev.get("type") == "progress":
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["done"], "steps": ev["total"]})
-                self.emit({"type": "status", "msg": f"🧩 Making a 4-bit copy of {name} (one time): {ev['done']} of "
-                                                    f"{ev['total']} layers"})
+                self.emit({"type": "status", "msg": f"{saying} (one time): {ev['done']} of {ev['total']} layers"})
             elif ev.get("type") in ("done", "error"):
                 result = ev
         p.wait()
         if not result or result.get("type") == "error":
-            raise UserError(f"{name} couldn't be made into a fast-engine copy: "
-                            + ((result or {}).get("msg") or "\n".join(tail[-4:]) or "it stopped"))
-        print(f"[timing] 🧩 Klein checkpoint copy: {time.time() - started:.0f}s, {result}", flush=True)
+            raise UserError(f"{failed}: " + ((result or {}).get("msg") or "\n".join(tail[-4:]) or "it stopped"))
+        result["seconds"] = round(time.time() - started)
+        return result
+
+    def _klein_reader_prepare(self, spec):
+        """🔤 The ready-made FLUX.2 Klein with your own text reader swapped in -> its folder, made once (klein_te.py,
+        in the fast engine's Python). The picture model and decoder are linked, only the reader is written (~2.5 GB
+        for 4B, ~4.5 GB for 9B)."""
+        import klein_te
+        src, size = spec["klein_te"], spec.get("klein_size") or "4b"
+        out = klein_te.out_dir(src, size)
+        if klein_te.ready(src, size):
+            return out
+        if not os.path.exists(src):
+            raise UserError(f"{os.path.basename(src)} isn't there any more (is its drive connected?).")
+        ref = self._klein_reference(size, _hub_dir(), "Your text reader is used with")
+        need = 4.5 if size == "9b" else 2.5
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if free_disk_gb(out.parent) < need + 1:
+            raise UserError(f"Making the fast-engine copy of your text reader needs about {need:.1f} GB free on this "
+                            "Mac's drive.")
+        name = os.path.basename(src)
+        result = self._fast_convert("klein_te.py", [src, str(ref), str(out)], f"🔤 Making the fast-engine copy of {name}",
+                                    f"{name} couldn't be used as Klein's text reader")
+        print(f"[timing] 🔤 Klein reader copy: {result}", flush=True)
         return out
 
     # ------------------------------------------------------------ keeping a model ready
@@ -3091,6 +3132,10 @@ class Engine:
             import klein_ckpt
             if not klein_ckpt.ready(spec["klein_file"], _hub_dir()):
                 return {"skipped": "its 4-bit copy is made when you first make a picture with it"}
+        if spec.get("klein_te"):
+            import klein_te
+            if not klein_te.ready(spec["klein_te"], spec.get("klein_size") or "4b"):
+                return {"skipped": "its copy is made when you first make a picture with it"}
         if spec.get("moss"):  # MOSS-Image loads its parts one at a time for each picture: nothing to keep ready
             return {"skipped": "MOSS-Image loads when you make a picture"}
         if spec.get("h3"):  # MiniMax-H3-Image runs in its own process for each picture: nothing to keep ready

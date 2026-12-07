@@ -10,6 +10,13 @@ const ROOT = path.join(__dirname, "..");
 // (app.isPackaged only checks that the executable isn't named "Electron", which it still is inside
 // Protoart Studio.app, so also check whether these files live inside an app bundle's Resources folder.)
 const PACKAGED = app.isPackaged || __dirname.startsWith(process.resourcesPath + path.sep);
+
+// Small Macs (8–12 GB): the window draws on the processor, not the graphics chip. The image models use nearly all
+// of the chip's memory; under that pressure macOS reset the window's drawing process and the window was left
+// showing one texture smeared over everything ("the screen went blank", Dec 2026). The window is simple enough
+// that the processor draws it just as fast. PROTOART_GPU_UI=1 turns the chip back on.
+const SMALL_MAC = require("os").totalmem() <= 12.5 * 1024 ** 3;
+if (SMALL_MAC && process.env.PROTOART_GPU_UI !== "1") app.disableHardwareAcceleration();
 const BACKEND = PACKAGED
   ? path.join(process.resourcesPath, "backend", "bee_backend.py")
   : path.join(ROOT, "backend", "bee_backend.py");
@@ -190,6 +197,13 @@ function createWindow() {
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
+  // If the page's process or the drawing process is stopped (memory pressure), bring the window back by itself
+  // instead of leaving it blank; the engine keeps running, so jobs aren't lost.
+  win.webContents.on("render-process-gone", (_e, d) => {
+    console.error("window process gone:", d && d.reason);
+    if (d && d.reason !== "clean-exit") setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 800);
+  });
+  win.on("unresponsive", () => console.error("window not responding"));
   // Right-click in a text box (prompts, names, search boxes): the usual Cut / Copy / Paste / Select All, with
   // spelling suggestions. Elsewhere the page shows its own menus (pictures, models, LoRAs, folders, the queue).
   win.webContents.on("context-menu", (_e, params) => {
@@ -771,6 +785,12 @@ app.whenReady().then(() => {
     send("backend:exit", { code: -1, tail: String(err) });
   }
   if (!PACKAGED) watchForUpdates();
+});
+app.on("child-process-gone", (_e, d) => {  // the drawing (GPU) process stopped: repaint, then reload if needed
+  if (!d || d.type !== "GPU" || !win || win.isDestroyed()) return;
+  console.error("drawing process gone:", d.reason);
+  win.webContents.invalidate();
+  setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 1500);
 });
 app.on("before-quit", () => {
   quitting = true;

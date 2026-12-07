@@ -2085,7 +2085,23 @@
         <button class="primary" @click="hfSaveToken(false, true)" :disabled="!hub.token.trim()">Save &amp; check again</button>
       </div>
     </div>
-    <div v-if="hub.found" class="hub-card">
+    <div v-if="hub.found && hub.found.kind === 'files'" class="hub-card link-card">
+      <div><b>{{ hub.found.repo }}</b> <span class="hint">· files the app adds one by one</span></div>
+      <div v-for="n in hub.found.notes" :key="n" class="hint">• {{ n }}</div>
+      <table class="link-files">
+        <tr v-for="f in hub.found.files" :key="f.path_in_repo">
+          <td>{{ f.have ? '✓' : f.store ? '⬇' : '✗' }}</td>
+          <td><b>{{ f.name }}</b> <span class="hint">{{ f.label }}<template v-if="f.size_gb"> · {{ f.size_gb }} GB</template></span>
+            <div v-if="f.note" class="hint">{{ f.note }}</div></td>
+          <td class="hint">
+            <template v-if="f.have">added</template>
+            <template v-else-if="f.store"><button class="small" :disabled="link.installing[f.name]" @click="linkInstall(f, true)">{{ link.installing[f.name] || 'Install' }}</button></template>
+            <template v-else>not used by the app</template></td>
+        </tr>
+      </table>
+      <div v-if="link.error" class="warn-text">{{ link.error }}</div>
+    </div>
+    <div v-else-if="hub.found" class="hub-card">
       <div><b>{{ hub.found.repo }}</b><span v-if="hub.found.file"> · {{ hub.found.file }}</span></div>
       <div class="hint">Type: {{ hub.found.family_label }}<template v-if="hub.found.class_name"> ({{ hub.found.class_name }})</template>
         · download ≈ {{ hub.found.download_gb }} GB</div>
@@ -7110,6 +7126,33 @@
       <div class="row end">
         <button @click="confirmDel=null">Cancel</button>
         <button class="danger" @click="doDelete">{{ opts.trash ? 'Move to Trash' : 'Delete permanently' }}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================ 📥 FILES DROPPED ON THE WINDOW ============================ -->
+  <div v-if="dropAdd.over" class="drop-add-over"><div>📥 Drop to add: LoRAs, models, VAEs, ControlNets, text readers (.safetensors / .gguf) or workflows (.json / .zip)</div></div>
+  <div v-if="dropAdd.files" class="modal top" @click.self="dropAdd.files = null">
+    <div class="confirm drop-add">
+      <h3>📥 Add to the app</h3>
+      <p class="hint">Each file is copied into the app's folder for its kind (on the same drive it's a clone: instant, no extra space). The file you dropped isn't changed.</p>
+      <table class="link-files">
+        <tr v-for="f in dropAdd.files" :key="f.path">
+          <td>{{ f.done ? '✓' : f.store || f.kind === 'workflow' ? '📥' : '✗' }}</td>
+          <td><b>{{ f.name }}</b> <span class="hint">{{ f.label }}<template v-if="f.size_gb"> · {{ f.size_gb }} GB</template></span>
+            <div v-if="f.note" class="hint">{{ f.note }}</div>
+            <div v-if="f.error" class="warn-text">{{ f.error }}</div></td>
+          <td class="hint">
+            <template v-if="f.done">{{ f.done }}</template>
+            <template v-else-if="f.already">already in the app ({{ dropAddWhere(f.already) }})</template>
+            <template v-else-if="f.kind === 'workflow'"><button class="small" @click="dropAddWorkflow(f)">Open in Chain</button></template>
+            <template v-else-if="f.store"><button class="small primary" :disabled="!!f.busy" @click="dropAddOne(f)">{{ f.busy || 'Add' }}</button></template>
+            <template v-else>not used by the app</template></td>
+        </tr>
+      </table>
+      <div class="row end">
+        <button v-if="dropAdd.files.filter(f => f.store && !f.done && !f.already).length > 1" class="primary" @click="dropAddAll">Add all</button>
+        <button @click="dropAdd.files = null">Close</button>
       </div>
     </div>
   </div>
