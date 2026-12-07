@@ -155,3 +155,14 @@ def test_nothing_pinned_on_small_macs():
     assert "mx.set_wired_limit = lambda" in d and "mx.set_memory_limit(" in d and "mx.set_cache_limit(1 << 30)" in d
     src = (Path(__file__).resolve().parents[1] / "svgmake.py").read_text()
     assert '"small_mac": bool(0 < ram < 12)' in src
+
+
+def test_repeated_attributes_made_valid():
+    """The photo test's SVG had fill="…" twice in one path: not valid XML, so browsers refuse the whole picture."""
+    import xml.etree.ElementTree as ET
+    raw = '<svg viewBox="0 0 10 10"><path fill="#f9e9da" d="M1 1L5 5" fill="none" stroke="#81543d"/><rect width="2"/></svg>'
+    svg, _ = svgmake.clean(raw)
+    root = ET.fromstring(svg)
+    path = root[0]
+    assert path.get("fill") == "none" and path.get("stroke") == "#81543d" and path.get("d") == "M1 1L5 5"
+    assert svg.count("fill=") == 1

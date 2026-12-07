@@ -379,9 +379,28 @@ def clean(text):
         t = re.sub(rf"<{tag}\b[^>]*/?>", "", t, flags=re.I)
     t = re.sub(r"""\son[a-z]+\s*=\s*("[^"]*"|'[^']*')""", " ", t, flags=re.I)
     t = re.sub(r"(\b(?:xlink:)?href\s*=\s*)([\"'])(?!#|data:image/)[^\"']*\2", r"\1\2#\2", t, flags=re.I)
+    t = _dedupe_attributes(t)
     if "xmlns=" not in t[:300]:
         t = t.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
     return t, cut
+
+
+_TAG = re.compile(r"<([A-Za-z][\w:.-]*)((?:\s+[^\s=>/]+\s*=\s*(?:\"[^\"]*\"|'[^']*'))*)\s*(/?)>")
+_ATTR = re.compile(r"\s+([^\s=>/]+)\s*=\s*(\"[^\"]*\"|'[^']*')")
+
+
+def _dedupe_attributes(t):
+    """The model sometimes writes an attribute twice in one tag (fill="…" fill="…"): that isn't valid XML, so
+    browsers and editors refuse the whole file. The last one is kept: the model writes it as a correction (a
+    line drawn as fill="#…" d="…" fill="none" stroke="…")."""
+    def fix(m):
+        vals = {}
+        for name, val in _ATTR.findall(m.group(2)):
+            vals[name] = val  # (insertion order of the first time it was written; the last value)
+        if len(vals) == len(_ATTR.findall(m.group(2))):
+            return m.group(0)
+        return f"<{m.group(1)}{''.join(f' {k}={v}' for k, v in vals.items())}{m.group(3)}>"
+    return _TAG.sub(fix, t)
 
 
 def count_shapes(svg):
