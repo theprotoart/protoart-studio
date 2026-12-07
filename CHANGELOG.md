@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.42 (not released yet)
+## 1.6.42
 
 - 👗 Combine → Try on clothes (`pickTryOn`: Edit with words + `tf_outfit`) and 🧩 Mix two pictures (`pickMix`, `i2iMix`: the two-picture recipes); `isCombineEdit` shows them under Combine with only their own card.
 - ⬆ MiniMax-H3 Create above `H3_UPSCALE_ABOVE` (2560², ~6.5 MP) draws at `H3_DRAW_PX` (~2 MP; 4 MP with Best) in the same shape (`h3_draw_size`) and enlarges with Real-ESRGAN general x4v3 (`_h3_enlarge`); `h3_upscale: false` draws full size. Size list: exact 3:4 / 4:3 at 1, 2, 3 and 16 MP.
