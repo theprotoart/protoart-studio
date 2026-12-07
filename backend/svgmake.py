@@ -30,7 +30,7 @@ PY = VENV / "bin" / "python"
 SPEC = "mlx-vlm==0.8.3"   # exact tested version
 INSTALL_GB = 2.5
 REPO = "baidu/Unlimited-SVG"
-REVISION = None          # pinned after the first Mac test (the set-up records the one it used)
+REVISION = "b639846504cd82058351bd2db65da17c4a848b6c"  # the one the Mac test used
 PAGE = "https://huggingface.co/baidu/Unlimited-SVG"
 LABEL = "Unlimited-SVG"
 FULL_GB, KEEP_GB = 6.7, 3.9
@@ -57,9 +57,23 @@ def installed():
     return PY.exists() and (VENV / ".protoart-installed").exists() and os.path.exists(os.path.realpath(PY))
 
 
-def ready():
+# the small files that tell mlx-vlm how to read text and pictures for this model (its tokenizer and processor);
+# mlx-vlm's conversion doesn't carry all of them over, and without them the model can't be loaded
+SMALL = ["*.json", "*.py", "*.txt", "*.model", "*.jinja", "*.tiktoken"]
+KEEP_OURS = ("config.json", "model.safetensors.index.json", "protoart_source.json")
+
+
+def _has_reader_files(d):
+    return any((d / n).exists() for n in ("tokenizer.json", "tokenizer_config.json", "tokenizer.model"))
+
+
+def weights_made():
     d = folder()
-    return (d / "config.json").exists() and any(d.glob("*.safetensors")) and installed()
+    return (d / "config.json").exists() and any(d.glob("*.safetensors"))
+
+
+def ready():
+    return weights_made() and _has_reader_files(folder()) and installed()
 
 
 def _ram_gb():
@@ -125,10 +139,26 @@ def _run_py(code, args, emit, cancel_event, what, on_msg=None):
     return result
 
 
+_SMALL_COPY = r'''
+SMALL = %r
+KEEP_OURS = %r
+def copy_small(src, out):
+    """The tokenizer and processor files from Baidu's folder, beside the 8-bit weights (ours kept)."""
+    import fnmatch
+    for root, _, files in os.walk(src):
+        for f in files:
+            rel = os.path.relpath(os.path.join(root, f), src)
+            if "/" in rel or f in KEEP_OURS or f.endswith(".safetensors.index.json"):
+                continue
+            if any(fnmatch.fnmatch(f, p) for p in SMALL) and not os.path.exists(os.path.join(out, f)):
+                shutil.copyfile(os.path.join(root, f), os.path.join(out, f))
+''' % (SMALL, KEEP_OURS)
+
 _CONVERT = r'''
 import json, os, shutil, sys
 a = json.loads(sys.argv[1])
 def say(m): print(json.dumps({"type": "status", "msg": m}), flush=True)
+''' + _SMALL_COPY + r'''
 try:
     from huggingface_hub import snapshot_download
     say(f"Unlimited-SVG: downloading the full-size model (~{a['full_gb']:.0f} GB, temporary)…")
@@ -144,8 +174,24 @@ try:
     convert(hf_path=src, mlx_path=out, quantize=True, q_bits=8, q_group_size=64)
     if not any(f.endswith(".safetensors") for f in os.listdir(out)):
         raise RuntimeError("the 8-bit copy wasn't written")
+    copy_small(src, out)
     with open(os.path.join(out, "protoart_source.json"), "w") as f:
         json.dump({"repo": a["repo"], "revision": os.path.basename(src.rstrip("/")), "bits": 8}, f)
+    print(json.dumps({"type": "done", "src": src}), flush=True)
+except Exception as e:
+    import traceback; traceback.print_exc()
+    print(json.dumps({"type": "error", "msg": f"{type(e).__name__}: {e}"}), flush=True)
+'''
+
+_REPAIR = r'''
+import json, os, shutil, sys
+a = json.loads(sys.argv[1])
+''' + _SMALL_COPY + r'''
+try:
+    from huggingface_hub import snapshot_download
+    print(json.dumps({"type": "status", "msg": "Unlimited-SVG: fetching its reader files (small, one time)…"}), flush=True)
+    src = snapshot_download(a["repo"], revision=a.get("revision"), allow_patterns=SMALL)
+    copy_small(src, a["out"])
     print(json.dumps({"type": "done", "src": src}), flush=True)
 except Exception as e:
     import traceback; traceback.print_exc()
@@ -195,6 +241,13 @@ def setup(emit, cancel_event=None):
     if not vlm.allow_install_now():
         raise SvgError("Setting up Unlimited-SVG needs the internet once.")
     out = folder()
+    if weights_made() and installed():  # the 8-bit copy is there but its reader files aren't: only those
+        _run_py(_REPAIR, {"repo": REPO, "revision": REVISION, "out": str(out), "online": True}, emit, cancel_event,
+                "svg-setup")
+        if not ready():
+            raise SvgError("Unlimited-SVG's reader files couldn't be fetched: try again.")
+        emit({"type": "status", "msg": "Unlimited-SVG is ready"})
+        return status()
     out.parent.mkdir(parents=True, exist_ok=True)
     free = shutil.disk_usage(out.parent).free / 2**30
     if free < FULL_GB + KEEP_GB + 1:

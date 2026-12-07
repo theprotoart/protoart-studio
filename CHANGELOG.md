@@ -2,6 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
+- ✒️ Unlimited-SVG: the tokenizer / processor files are copied beside the 8-bit weights (mlx-vlm's conversion left them out and the model couldn't load); a copy without them fetches only those (small). Revision pinned (b639846). 🎨 Kandinsky ImageSR build pinned (ac6513c). Mac test: ×4 of a 512 portrait in 377 s (9 tiles, ~42 s each), peak 9.9 GB; skin, freckles, eyelashes and hair redrawn sharply.
 - ✒️ Unlimited-SVG set-up: the 8-bit conversion runs on the processor (the Mac test hit a GPU Timeout saving a part). Mac tests: 🫥 cut-outs and a see-through butterfly at 1024 work (~9 min a cut-out, ~4.5 min the butterfly, peak 10.3 GB with swap); 🎬 🚀 3 steps: the 2 s puppy clip in 19.5 min (8 steps: ~27), 155 s a step; 🔊 its sound levelled from -12.8 to -16 LUFS.
 - 🎨 `kandinsky_sr.py`: Kandinsky ImageSR 2.0 as an ⏩ Instant upscaler (`upscaler="kandinsky"`, `creativity` 0–8): vanch007's MLX runtime (pinned commit, installed from its archive into `venv-kandinsky`) and 4-bit build, one short-lived process; ×1–2 → ×2, ×3–4 → ×4, resized to the exact factor; everything else unloaded first. Creativity slider and tile count in Enhance.
 - 🫥 `alpha_mlx`: the alpha branch's cross-attention runs in query slices (~0.5 GB of scores each): at 1024 it asked Metal for one 8 GB buffer (limit 4 GB) and the transparent picture failed on 8 GB Macs. Mac test: the Klein checkpoint copy (9B DARE merge, ComfyUI int8) converted in 288 s and drew in 241 s at peak 6.4 GB, the same as the ready-made Klein 9B.

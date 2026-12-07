@@ -91,3 +91,31 @@ def test_ui_has_the_switch_and_setup():
 def test_conversion_on_the_processor():
     """The one-time 8-bit conversion hit a GPU Timeout on the 8 GB Mac while saving: it runs on the processor."""
     assert "mx.set_default_device(mx.cpu)" in svgmake._CONVERT
+
+
+def test_reader_files_kept_and_repaired():
+    """The Mac test's 8-bit copy had no tokenizer or processor files (mlx-vlm's conversion left them out), so it
+    couldn't load: they're copied beside the weights, and a copy without them gets only those fetched."""
+    import tempfile
+    assert "copy_small(src, out)" in svgmake._CONVERT and "allow_patterns=SMALL" in svgmake._REPAIR
+    real = svgmake.folder
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        (d / "config.json").write_text("{}")
+        (d / "model.safetensors").write_bytes(b"")
+        svgmake.folder = lambda: d
+        try:
+            assert svgmake.weights_made() and not svgmake._has_reader_files(d)
+            (d / "tokenizer_config.json").write_text("{}")
+            assert svgmake._has_reader_files(d)
+        finally:
+            svgmake.folder = real
+    ns = {}
+    exec("import os, shutil\n" + svgmake._SMALL_COPY, ns)
+    with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+        for n in ("tokenizer.json", "processor_config.json", "config.json", "model-00001.safetensors", "README.md"):
+            (Path(a) / n).write_text("x")
+        (Path(b) / "config.json").write_text("ours")
+        ns["copy_small"](a, b)
+        got = sorted(p.name for p in Path(b).iterdir())
+        assert got == ["config.json", "processor_config.json", "tokenizer.json"] and (Path(b) / "config.json").read_text() == "ours"
