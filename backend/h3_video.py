@@ -99,11 +99,28 @@ def segments(tags, ref_rows, audio, video_rows):
     return out
 
 
-def sigmas(steps, shift):
-    """linspace(1, 0, steps+1) with the flow shift s*x / (1 + (s-1)*x), in float32 as the reference builds it."""
-    base = np.linspace(1, 0, steps + 1, dtype=np.float32)
+def sigmas(steps, shift, subset=None):
+    """linspace(1, 0, steps+1) with the flow shift s*x / (1 + (s-1)*x), in float32 as the reference builds it.
+    subset (points, picks): the schedule a few-step adapter was distilled on instead, e.g. ⚡ 3 steps: TaoMate's
+    points 0, 16, 33, 49 of the 50-point grid linspace(1, 0, 50) (video 1, .96117, .85333, 0 at shift 12)."""
+    if subset:
+        points, picks = subset
+        base = np.linspace(1, 0, int(points), dtype=np.float32)[list(picks)]
+    else:
+        base = np.linspace(1, 0, steps + 1, dtype=np.float32)
     s = np.float32(shift)
     return (s * base / (np.float32(1) + np.float32(shift - 1) * base)).astype(np.float32)
+
+
+# ⚡ 3 steps: TaoLiveAIGC's TaoMate-H3 3-step adapter (Kijai's rank-19 ComfyUI copy), run on the schedule it was
+# distilled on (as found by Phosphene, MIT: github.com/mrbizarro/phosphene, docs/H3_ENGINE.md).
+SCHEDULES = {"fast3": (50, (0, 16, 33, 49))}
+
+
+def schedule(name, steps):
+    """-> (steps, subset) for a named schedule; anything else: the even grid of `steps`."""
+    sub = SCHEDULES.get(name or "")
+    return (len(sub[1]) - 1, sub) if sub else (int(steps), None)
 
 
 # ------------------------------------------------------------------------------------------------- H3-Tiny
@@ -302,7 +319,7 @@ def _block(w, core, b, x, angles, tab, segments):
 
 
 def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=None, progress=lambda s, n, secs: None,
-            cancel=lambda: False, tags=None, refs=(), anchors=None):
+            cancel=lambda: False, tags=None, refs=(), anchors=None, sched=None):
     """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy.
 
     `refs`: reference pictures (Ref2VA), each its normalized VAE latent (24, H, W) from encode_references, with the
@@ -328,7 +345,8 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
     nframes, lat = frames_for(seconds)
     audio = audio_latents(nframes)
     rows, cols = height // 32, width // 32
-    sv, sa = sigmas(steps, SHIFT_VIDEO), sigmas(steps, SHIFT_AUDIO)
+    steps, subset = schedule(sched, steps)
+    sv, sa = sigmas(steps, SHIFT_VIDEO, subset), sigmas(steps, SHIFT_AUDIO, subset)
     blocks = block_names(w.header)  # 50 in MiniMax-H3, 42 in H3-Tiny
     mods = []
     if is_fewstep(w.header):  # H3-Tiny few-step: each step's modulation from its time t and its endpoint r

@@ -234,6 +234,12 @@ const CHECK = `
       ["i2i-restore-folder", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.pickEditRecipe("tf_repair_colour"); vm.rf.folder = "/Users/test/Scans";
                                        setTimeout(() => document.querySelector(".restore-folder").scrollIntoView(), 150); }],
       ["create-klein-transparent", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.form.model = "klein"; vm.form.transparent = true; vm.form.prompt = "a glass butterfly"; }],
+      ["tools-vector-ai", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "tools"; vm.setToolsView("modules"); vm.post.vec.method = "ai";
+                                    vm.svgSt = { ready: false, supported: true, enough_ram: true, full_gb: 6.7, keep_gb: 3.9, min_ram: 8 };
+                                    setTimeout(() => document.querySelector("#rack-vector").scrollIntoView(), 150); }],
+      ["video-fast3", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video"; vm.vid.quality = "fast3"; vm.vid.prompt = 'She says "hello" and waves';
+                                vm.vid.st = { accepted: true, ready: true, reader_ready: true, download_gb: 0, four: true, sizes: [], lengths: [], steps: 8,
+                                              fast: { ready: false, download_gb: 18.1 }, fast3: { ready: false, download_mb: 182, steps: 3 } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";

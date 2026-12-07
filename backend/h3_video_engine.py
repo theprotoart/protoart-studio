@@ -29,6 +29,14 @@ FILES = [  # (path in the repository and in the downloads folder, bytes)
     ("loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1956193000),
 ]
 DOWNLOAD_GB = sum(b for _, b in FILES) / 1e9
+# ⚡ 3 steps: TaoLiveAIGC's TaoMate-H3 3-step adapter, Kijai's rank-19 ComfyUI copy (182 MB; alpha = rank), used in
+# place of the 8-step turbo LoRA on the schedule it was distilled on (h3_video.SCHEDULES["fast3"]). A MiniMax H3 Model
+# Derivative: the MiniMax H3 Community License, the same one accepted for the video model. Fetched from its author's
+# page at a pinned revision and checked (size and SHA-256), never re-hosted. Found through Phosphene (MIT).
+FAST3 = {"repo": "Kijai/MiniMax-H3_comfy", "revision": "098f8c48fccead9a93191c166ca31a130659d3bd",
+         "file": "loras/minimax_h3_taomate_3step_lora_avg_rank_19_bf16.safetensors", "bytes": 181697688,
+         "sha256": "de9663d974a884b477556748239c6f28239f7ca1825be270f98f023ff5dab6a7", "steps": 3,
+         "page": "https://huggingface.co/TaoLiveAIGC/TaoMate-H3"}
 LICENCE_NAME = "MiniMax H3 Community License"
 LICENCE_URL = "https://huggingface.co/MiniMaxAI/MiniMax-H3"
 SIZES = [(480, 480), (640, 640), (768, 768), (864, 480), (1024, 576), (1344, 768), (480, 864), (576, 1024),
@@ -82,7 +90,8 @@ def status():
     need = sum(b for p, b in FILES if not _have(downloads() / p, b))
     return {"accepted": licence_accepted(), "ready": ready(), "download_gb": round(need / 1e9, 1), "four": four_ready(),
             "reader_ready": h3_engine.ready(), "downloads": str(downloads()), "licence": LICENCE_NAME,
-            "url": LICENCE_URL, "sizes": SIZES, "lengths": LENGTHS, "steps": STEPS, "fast": _fast_status()}
+            "url": LICENCE_URL, "sizes": SIZES, "lengths": LENGTHS, "steps": STEPS, "fast": _fast_status(),
+            "fast3": {"ready": fast3_ready(), "download_mb": round(FAST3["bytes"] / 1e6), "steps": FAST3["steps"]}}
 
 
 def _fast_status():
@@ -95,6 +104,47 @@ def _fast_status():
                 "decoders": vae_ready(), "steps": h3_tiny.STEPS}
     except Exception as e:  # noqa: BLE001
         return {"ready": False, "error": str(e)[:200]}
+
+
+def fast3_path():
+    return downloads() / "fast3" / Path(FAST3["file"]).name
+
+
+def fast3_ready():
+    return _have(fast3_path(), FAST3["bytes"])
+
+
+def download_fast3(on_event, cancel_event=None):
+    """The 3-step adapter (182 MB), once; checked against its SHA-256 before it's kept."""
+    import hashlib
+    if not licence_accepted():
+        raise VideoError(f"Accept the {LICENCE_NAME} first.")
+    if fast3_ready():
+        return
+    dest = fast3_path()
+    url = f"https://huggingface.co/{FAST3['repo']}/resolve/{FAST3['revision']}/{FAST3['file']}"
+    got, last = [0], [0.0]
+
+    def tick(n):
+        got[0] += n
+        if time.time() - last[0] > 1.5:
+            last[0] = time.time()
+            on_event({"type": "download", "done": got[0], "total": FAST3["bytes"]})
+
+    try:
+        h3_engine._fetch(url, dest, FAST3["bytes"], tick, cancel_event)
+    except h3_engine.Cancelled:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise VideoError(f"Couldn't download the 3-step adapter ({str(e)[:200]}). Check the internet connection and "
+                         "try again.")
+    h = hashlib.sha256()
+    with open(dest, "rb") as f:
+        for chunk in iter(lambda: f.read(8 << 20), b""):
+            h.update(chunk)
+    if h.hexdigest() != FAST3["sha256"]:
+        dest.unlink(missing_ok=True)
+        raise VideoError("The 3-step adapter didn't match its checksum, so it was deleted. Try again.")
 
 
 def vae_ready():
@@ -196,11 +246,14 @@ def star_prompt(prompt, refs):
 
 
 def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
-         refs=(), first=None, fast=False, enlarge=False, last=None):
+         refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
     refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
-    first frame); last: 🏁 End on this picture (its last frame; with first: the motion from one to the other). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). enlarge: every frame 2× with Real-ESRGAN after."""
+    first frame); last: 🏁 End on this picture (its last frame; with first: the motion from one to the other). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after.
+    The prompt gets its guards first (h3_guards: no sung lines, no invented rings, no "…" in spoken words)."""
+    import h3_guards
+    prompt, guards = h3_guards.apply(prompt)
     refs = [str(r) for r in (refs or []) if r]
     if refs and (first or last):
         raise VideoError(REF_OR_FRAMES)
@@ -222,12 +275,19 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     if fast:
         f = {**f, "dit": h3_tiny.best(), "lora": ""}
         steps = h3_tiny.STEPS
-    elif four_ready():  # ⚡ the 4-bit copy and the LoRA on this Mac's drive: much less to read every step
+    if quick3 and not fast:
+        if not fast3_ready():
+            raise VideoError("⚡ 3 steps' adapter isn't on this Mac yet.")
+    sched = None
+    if not fast and four_ready():  # ⚡ the 4-bit copy and the LoRA on this Mac's drive: much less to read every step
         f = {**f, **four_files()}
+    if quick3 and not fast:  # the 3-step adapter in place of the 8-step turbo LoRA, on its own schedule
+        f = {**f, "lora": fast3_path()}
+        steps, sched = FAST3["steps"], "fast3"
     work = Path(tempfile.mkdtemp(prefix="h3v-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").exists() else None))
     (work / "request.json").write_text(json.dumps({
         "prompt": star_prompt(prompt, refs), "width": int(width), "height": int(height), "seconds": float(seconds),
-        "seed": int(seed) % 2**31, "steps": int(steps), "refs": refs, "first": first or None, "last": last or None,
+        "seed": int(seed) % 2**31, "steps": int(steps), "schedule": sched, "refs": refs, "first": first or None, "last": last or None,
         "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
                   "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}
@@ -239,6 +299,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
             timings[s] = (done or {}).get("seconds")
             if s == "vae":
                 timings["frames"] = (done or {}).get("frames")
+                timings["sound"] = (done or {}).get("levelled")
         if enlarge:
             on_event({"type": "stage", "stage": "enlarge"})
             t = time.time()
@@ -248,7 +309,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
         shutil.rmtree(work, ignore_errors=True)
         raise
     return {"dir": str(work), "video": str(work / "video.mp4"), "audio": str(work / "audio.wav"),
-            "poster": str(work / "poster.png"), "timings": timings}
+            "poster": str(work / "poster.png"), "timings": timings, "guards": guards, "prompt_used": prompt}
 
 
 def _enlarge(python, work, on_event, cancel_event=None):

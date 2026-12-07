@@ -26,6 +26,7 @@
   ];
   const STEPS = 8;  // the turbo LoRA's
   const FAST_STEPS = 6;  // ⚡ H3-Tiny's few-step file
+  const FAST3_STEPS = 3;  // 🚀 the full model with TaoMate's 3-step adapter
 
   const Logic = {
     // 🖼 Start from this picture: the size with the picture's shape (it's stretched onto the clip); of those the
@@ -41,7 +42,8 @@
       const same = ok.filter((z) => off(z) - best < 0.02).sort((a, b) => a.w * a.h - b.w * b.h);
       return same.filter((z) => z.w * z.h <= area * 1.01).pop() || same[0];
     },
-    SIZES, LENGTHS, STEPS, FAST_STEPS,
+    SIZES, LENGTHS, STEPS, FAST_STEPS, FAST3_STEPS,
+    stepsFor(quality) { return quality === "fast" ? FAST_STEPS * 0.9 : quality === "fast3" ? FAST3_STEPS : STEPS; },
     frames(seconds) {  // pixel frames (snapped up to 17n+5, the decoder's grid) and latent frames
       let n = Math.max(1, Math.round(seconds * 24));
       while (n % 17 !== 5) n++;
@@ -68,7 +70,7 @@
       const px = (w * h * Logic.frames(seconds).frames) / (480 * 480 * 56);
       const decode = 6 * px * (ram >= 16 ? 0.5 : 1);
       const enlarge = opts.enlarge ? 1.4 * (w * h * Logic.frames(seconds).frames) / (480 * 320 * 124) * (ram >= 16 ? 0.6 : 1) : 0;
-      const steps = opts.fast ? FAST_STEPS * 0.9 : STEPS;
+      const steps = opts.fast ? FAST_STEPS * 0.9 : opts.fast3 ? FAST3_STEPS : STEPS;
       return Math.max(1, Math.round(Logic.stepMinutes(r) * speed * steps + decode + enlarge + (opts.picture ? 0.3 : 0) + 0.5));
     },
     say(min) { return min < 90 ? `${min} min` : `${(min / 60).toFixed(min < 600 ? 1 : 0)} h`; },
@@ -155,7 +157,7 @@
       vidMinutes() {
         const { w, h } = this.vidWH();
         return Logic.minutes(w, h, this.vid.seconds, this.vid.k, this.sys.ram_gb || 8,
-          { fast: this.vid.quality === "fast", enlarge: this.vid.enlarge, picture: !!(this.vid.star || this.vid.first || this.vid.last) });
+          { fast: this.vid.quality === "fast", fast3: this.vid.quality === "fast3", enlarge: this.vid.enlarge, picture: !!(this.vid.star || this.vid.first || this.vid.last) });
       },
       vidSetupReady() { const st = this.vid.st; return !!(st && st.accepted && st.reader_ready); },
       async makeVideo() {
@@ -187,7 +189,7 @@
         const dit = s.stages && s.stages.dit;
         const w = s.made_width || s.width, h = s.made_height || s.height;
         if (!(dit > 60) || !w) return;
-        const steps = s.quality === "fast" ? Logic.FAST_STEPS * 0.9 : Logic.STEPS;
+        const steps = Logic.stepsFor(s.quality);
         const k = dit / 60 / steps / Logic.stepMinutes(Logic.rows(w, h, s.clip_seconds || 5));
         this.vid.k = this.vid.k ? this.vid.k * 0.6 + k * 0.4 : k;
         this.vidSave();

@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -231,7 +231,7 @@ function defaultPost() {  // Tools settings on a fresh install
     enh: { upscale_factor: 2, num_inference_steps: 18, denoise_strength: 0.35, controlnet_scale: 0.6,
            solver: "DDIM", seed: -1, prompt: "", turbo: false, instant: false, work_size: "auto",
            keep_style: false, style_words: "", upscaler: "ultrasharp" },  // 🎨 keep the picture's own look (painting, anime…) instead of turning photographic
-    vec: { colors: 8, detail: "medium", smooth: true },   // ✒️ Vectorize
+    vec: { colors: 8, detail: "medium", smooth: true, method: "trace", kind: "drawing" },   // ✒️ Vectorize (🧠 method "ai": Unlimited-SVG)
     det: { model: "", lora: "", weight: 0.8, strength: 0.35, steps: 20 },  // model "": Create's (if SD) or the first SD 1.5  // 🔎 Detail with a LoRA (patchbay module)
     // ✂ Cut out: threshold / softness on the model's matte, grow (+) or shrink (−) in px, then the clean-ups
     cut: { threshold: 0.5, softness: 0.1, grow: 0, bg: "transparent", color: "#ffffff", clean: true, fix_edges: true, crop: false, finder: "birefnet", invert: false, describe: "" },
@@ -1924,6 +1924,7 @@ const protoartApp = createApp({
       lastAutoNegative: "",
       unlocked: {},          // model rows unlocked for Remove (locked by default)
       vecResult: null,       // the last ✒️ Vectorize result {path, shapes, colors, bytes}
+      svgSt: null,           // ✒️ Redraw with AI: Unlimited-SVG set up or not (svg_status)
       toolsUndo: null,
       libLoras: [],
       detail: null,
@@ -2051,7 +2052,11 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.43: FIBO 2.0 on 8 GB Macs (captions, edits, remix), transparent pictures, SeedVR2, restore a folder", items: [
+            { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🚀 3 steps</b> (🎬 Video → Quality): the original MiniMax-H3 model in 3 steps instead of 8, with TaoMate's 3-step adapter (182 MB the first time; same MiniMax H3 licence). The drawing part takes well under half as long; turning it into video takes as long as before. The sound can come out a little thinner. ⚡ Fast draft (H3-Tiny) and 🎯 Best motion are still there.",
+              "<b>🔊 Every video clip at one loudness</b>: MiniMax-H3 makes the sound itself, and one clip could come out much quieter than the next. Each clip's sound is now measured the way broadcasters do and set to one level (a plain volume change, never squashed; quiet clips that are meant to be quiet are left alone).",
+              "<b>🛡 Prompt guards for video</b>: a few words are added at the end of a video prompt against mistakes MiniMax-H3 is known for: spoken lines coming out sung, rings appearing on bare hands, and “…” in spoken words (made a comma or a full stop, which it says more clearly). Only when the prompt doesn't ask for the opposite. Ideas from Phosphene (MIT).",
+              "<b>🧠 AI redraw</b> (Tools → ✒️ Vectorize): Baidu's Unlimited-SVG (MIT) looks at a picture and writes it out as an editable SVG: separate shapes, gradients and real text, instead of traced colour areas. Best on logos, icons, diagrams, charts and illustrations. One-time set-up (~7 GB download for a while, 3.9 GB kept); then about 1–5 minutes a picture. ✒️ Trace is still there for instant flat-colour shapes.",
               "<b>FIBO 2.0 Edit Turbo on 8 GB Macs</b>: Bria's model now uses a ready-made 4-bit copy (7.2 GB instead of 25.5) and runs on 8 GB Macs: a 1024 × 1024 picture in about 4 minutes (4 steps) or 8 (8 steps), ★ 1216 for the best faces and hands. Its pictures are for non-commercial use (CC BY-NC 4.0). FIBO 2.0 Dev stays for 16 GB Macs (it takes 30–50 steps).",
               "<b>✍️ FIBO captions</b> (under Create's prompt when FIBO 2.0 is picked): FIBO draws best from a caption that says who and what is where, what they do and look at, the light and the camera. <b>✍️ Quick caption</b> writes one from your words in seconds; <b>✍️ Detailed caption</b> uses Bria's own FIBO-vlm (about 8 GB once, about 9 minutes on an 8 GB Mac). The caption goes in the prompt box to change as you like; ↩ my words puts yours back. In a test, plain words gave three men instead of a couple; the caption got the couple, watching the stage.",
               "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default for FIBO 2.0): each face is redrawn close up with Z-Image Turbo and each hand with FLUX.2 Klein, then put back.",
@@ -2932,7 +2937,8 @@ const protoartApp = createApp({
           sections: [
             { h: "How it works", items: [
               "<b>Describe the clip</b>: what happens and how the camera moves, the light and the style, and what it sounds like (what someone says, in quotes; music; sounds). MiniMax-H3 makes the picture and the sound together, 24 frames a second.",
-              "<b>Quality</b>: <b>🎯 Best motion</b> is the original MiniMax-H3 model: livelier, more natural movement (a running puppy really gallops). <b>⚡ Fast draft</b> is H3-Tiny, a smaller version: about a quarter quicker, for a first look at an idea, with stiffer motion (about 18 GB the first time you use it, then a 4-bit copy is made once).",
+              "<b>Quality</b>: <b>🎯 Best motion</b> is the original MiniMax-H3 model: livelier, more natural movement (a running puppy really gallops). <b>⚡ Fast draft</b> is H3-Tiny, a smaller version: about a quarter quicker, for a first look at an idea, with stiffer motion (about 18 GB the first time you use it, then a 4-bit copy is made once). <b>🚀 3 steps</b> is the original model again, in 3 steps instead of 8, with TaoMate's 3-step adapter (182 MB the first time, checked before it's used; the same MiniMax H3 licence): the drawing takes well under half as long, the motion stays the original model's, and the sound can come out a little thinner.",
+              "<b>🔊 Loudness</b>: every clip's sound is measured (the broadcast way, in LUFS) and set to one level, -16 LUFS, with a plain volume change that never pushes the loudest moment past the ceiling. Near-silent clips (meant to be quiet) and clips already at the level are left as they are. <b>🛡 Prompt guards</b>: when someone speaks (words in quotes with says, asks, whispers…) and nothing sings, “Every line is spoken in a natural talking voice, not sung.” is added; when hands are in the shot and no rings, gloves or jewellery are asked for, “Every hand in the shot is bare, with no rings or jewellery on any finger.”; and “…” inside spoken words becomes a comma or a full stop. The clip's settings in the Library list the guards used.",
               "<b>Pictures</b> (optional): <b>⭐ Reference</b>: your cat, a person or a product in a new clip (call it “Picture 1” in the description, e.g. “the cat from Picture 1 chases a butterfly”); the picture itself isn't in the clip. <b>🖼 Start from this picture</b>: the clip starts from your picture and it comes to life. <b>🏁 End on this picture</b>: the clip lands on your picture. Start and end together: the clip makes the motion from one to the other (the bear lying on its rock → the bear drinking at the pond). The Size is set to the picture's shape by itself. A Reference and start / end pictures can't be mixed: the video model was made for one kind or the other; to have your character in a moving clip, put them in the start picture. Choose… or drop a picture on a slot.",
               "<b>🔍 Enlarge 2× after</b>: every frame is made twice as big at the end (Real-ESRGAN x2plus, a minute or two). Making a clip small and enlarging it takes about half the time of making it big, with a little less fine detail: e.g. 480 × 320 enlarged to 960 × 640.",
               "<b>Size and length</b>: square 480 / 640 / 768, wide up to 1344 × 768, tall up to 768 × 1344; 2, 5, 10 or 15 seconds. The model was made for 5 to 15 seconds at a 768 short side: 2 s and smaller sizes are quicker tests and may look rougher. Sizes and lengths too big for this Mac's memory are greyed out.",
@@ -3181,6 +3187,7 @@ const protoartApp = createApp({
               "<b>Remove objects in Tools</b>: press <b>🖌 Paint</b> in the module, paint on the picture on the left (all the selection tools work), choose <b>✨ Smart fill</b> (rebuilds what was behind it) or <b>⚡ Quick fill</b> (instant, for small spots), and press <b>🩹 Remove</b>.",
               "<b>🩹 Remove objects</b>: opens the picture in Image to image in Remove mode. Paint over what you want gone and press <b>🩹 Remove</b>; it's filled in from what's around it. The result is saved as a new picture in the Library (“Objects removed”); the original stays.",
               "<b>✒️ Vectorize</b>: makes an SVG of flat colour shapes, saved next to your pictures (Show in Finder opens it). <b>Colours</b>: fewer gives bolder, simpler shapes (logos: 2–6; illustrations: 8–16). <b>Detail</b>: Simple, Balanced or Detailed. <b>Smooth curves</b> off gives straight edges, for pixel art and geometric logos. Photos come out like a screen-printed poster.",
+              "<b>🧠 AI redraw</b> (Vectorize's second button): Unlimited-SVG (Baidu, MIT licence) redraws the picture as SVG code, the way an artist would with a pen tool: shapes, gradients and real, editable text. Say whether <b>the picture is a drawing</b> (logos, icons, diagrams, charts, screenshots: drawn exactly, the same each time) or <b>a photo</b> (a little freer, different each time). <b>⬇ Set up Unlimited-SVG</b> once: it downloads Baidu's model (~7 GB, for a while), makes an 8-bit Mac copy (3.9 GB, kept with your downloaded models) and deletes the big one. A picture takes about 1–5 minutes (busy photos longer); other models are taken out of memory first on 8 GB Macs. See-through parts are drawn on white. Very busy pictures can reach its length limit (30,000 words of code): the SVG still opens, but the last part may be missing (a note says so). Scripts and outside links are never kept in the SVG. The SVG is saved next to your pictures (Show in Finder).",
               "<b>↺ Reset Tools settings</b> (top of the right-hand column) puts Enhance, Restore faces, Depth and Vectorize back to their starting settings; <b>undo</b> brings yours back." ] },
             { h: "⏻ Engine: force stop & force quit", items: [
               "They show while something is running or the engine has stopped; otherwise press <b>Engine options…</b> at the top of Tools to see them.",
@@ -7797,7 +7804,7 @@ const protoartApp = createApp({
             rec = await this.runJob("film", { ...cur, ...((this.patch.copySettings[node] && this.patch.copySettings[node].film) || this.post.film) });
           } else if (id === "vector") {
             const v = this.post.vec;
-            rec = await this.runJob("vectorize", { ...cur, colors: v.colors, detail: v.detail, smooth: v.smooth });
+            rec = await this.runJob("vectorize", { ...cur, colors: v.colors, detail: v.detail, smooth: v.smooth, method: v.method === "ai" ? "ai" : "trace", kind: v.kind || "drawing" });
             if (rec) this.vecResult = rec;
           }
           if (!rec || this.patch.stopped) {
@@ -13874,9 +13881,29 @@ const protoartApp = createApp({
     },
     async toolVectorize() {
       const v = this.post.vec;
+      if (v.method === "ai") {
+        if (!this.svgSt) await this.loadSvg();
+        if (!this.svgSt?.ready) { this.error = "Set up Unlimited-SVG first (the button in ✒️ Vectorize → 🧠 AI redraw)."; return; }
+      }
       this.vecResult = null;
-      const r = await this.runJob("vectorize", { ...this.toolArgs(), colors: v.colors, detail: v.detail, smooth: v.smooth });
+      const r = await this.runJob("vectorize", { ...this.toolArgs(), colors: v.colors, detail: v.detail, smooth: v.smooth,
+                                                 method: v.method === "ai" ? "ai" : "trace", kind: v.kind || "drawing" });
       if (r) this.vecResult = r;
+    },
+    async loadSvg() {  // ✒️ Redraw with AI: is Unlimited-SVG set up on this Mac?
+      try { this.svgSt = await call("svg_status", {}); } catch { this.svgSt = { ready: false, supported: false }; }
+    },
+    async setVecMethod(m) {
+      this.post.vec.method = m;
+      if (m === "ai" && !this.svgSt) await this.loadSvg();
+    },
+    async setupSvg() {
+      const ok = await this.runJob("svg_setup", {});
+      await this.loadSvg();
+      if (ok && this.svgSt?.ready) this.status = "Unlimited-SVG is ready: ✒️ Vectorize can now redraw pictures as SVG";
+    },
+    async removeSvg() {
+      try { this.svgSt = await call("svg_remove", {}); } catch (e) { this.error = e.message; }
     },
     async useAsStart(r) {
       if (!["sd15", "sdxl"].includes(this.family)) {

@@ -61,7 +61,7 @@ def stage(name, work):
             p["dit"], e, int(req["width"]), int(req["height"]), float(req["seconds"]), int(req["seed"]),
             int(req.get("steps") or 8), p.get("lora"),
             progress=lambda s, n, secs: out(type="progress", stage="dit", step=s, steps=n, seconds=round(secs, 1)),
-            tags=None if tags is None else np.asarray(tags), refs=zs, anchors=anchors)
+            tags=None if tags is None else np.asarray(tags), refs=zs, anchors=anchors, sched=req.get("schedule"))
         np.savez(work / "latents.npz", video=video, audio=audio)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), peak_gb=round(mx.get_peak_memory() / 1e9, 2))
     elif name == "vae":
@@ -74,10 +74,12 @@ def stage(name, work):
         Image.fromarray((frames[len(frames) // 2] * 255 + 0.5).astype(np.uint8)).save(work / "poster.png")
         t_video = time.time() - t
         sound = hv.decode_audio(p["audio_vae"], z["audio"])
+        import h3_loudness
+        sound, lv = h3_loudness.level(sound, hv.SAMPLE_RATE)  # 🔊 every clip at one loudness
         hv.write_wav(work / "audio.wav", sound)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), video_s=round(t_video, 1),
             frames=int(frames.shape[0]), size=list(frames.shape[1:3]), sheet=sheet,
-            loudness=round(float(np.sqrt(np.mean(sound ** 2))), 4), peak_gb=round(mx.get_peak_memory() / 1e9, 2))
+            loudness=round(float(np.sqrt(np.mean(sound ** 2))), 4), levelled=lv, peak_gb=round(mx.get_peak_memory() / 1e9, 2))
     else:
         raise SystemExit(f"unknown stage {name}")
 

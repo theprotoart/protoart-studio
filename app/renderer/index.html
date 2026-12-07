@@ -1703,8 +1703,10 @@
         placeholder="What happens and how the camera moves, the light and the style, and what it sounds like: “she says …” in quotes, music, sounds."></textarea>
       <div class="vid-row"><span class="vid-label">Quality</span>
         <div class="seg mod-seg">
-          <button :class="{on: vid.quality !== 'fast'}" @click="vidQuality('best')"
+          <button :class="{on: vid.quality !== 'fast' && vid.quality !== 'fast3'}" @click="vidQuality('best')"
             title="The original MiniMax-H3 model: livelier, more natural motion (8 steps)">🎯 Best motion</button>
+          <button :class="{on: vid.quality === 'fast3'}" @click="vidQuality('fast3')"
+            :title="'The same original model in 3 steps instead of 8 (TaoMate\'s 3-step adapter): about 2½× quicker to draw; the sound can come out a little thinner' + (vid.st && vid.st.fast3 && !vid.st.fast3.ready ? ' · ' + vid.st.fast3.download_mb + ' MB the first time' : '')">🚀 3 steps</button>
           <button :class="{on: vid.quality === 'fast'}" @click="vidQuality('fast')"
             :title="'H3-Tiny: a smaller version for a quick look at an idea; stiffer motion (6 steps)' + (vid.st && vid.st.fast && !vid.st.fast.ready ? ' · about ' + vid.st.fast.download_gb + ' GB the first time' : '')">⚡ Fast draft</button>
         </div></div>
@@ -1746,7 +1748,7 @@
       <div class="vid-row"><span class="vid-label">Seed</span>
         <input class="vid-seed" type="number" v-model="vid.seed" placeholder="random" title="The same seed and description make the same clip"></div>
       <p class="hint">⏱ About {{ VideoLogic.say(vidMinutes()) }} on this Mac · 24 frames a second, sound included ·
-        {{ vid.quality === 'fast' ? VideoLogic.FAST_STEPS + ' steps (⚡ Fast draft)' : VideoLogic.STEPS + ' steps (turbo)' }}{{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
+        {{ vid.quality === 'fast' ? VideoLogic.FAST_STEPS + ' steps (⚡ Fast draft)' : vid.quality === 'fast3' ? VideoLogic.FAST3_STEPS + ' steps (🚀)' : VideoLogic.STEPS + ' steps (turbo)' }}{{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
       <div class="vid-go">
         <button class="primary" @click="makeVideo" :disabled="!vid.prompt.trim() || !vidSetupReady() || vid.busy">🎬 Make video</button>
         <span v-if="vid.msg" class="hint">{{ vid.msg }}</span>
@@ -1761,7 +1763,7 @@
           <audio v-if="r.settings && r.settings.audio" :src="fileUrl(r.settings.audio)" preload="auto"></audio>
           <p class="vid-prompt" :title="r.prompt">{{ r.prompt }}</p>
           <div class="vid-actions">
-            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
+            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : r.settings?.quality === 'fast3' ? '🚀 ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
             <button class="ghost" @click="vidUse(r)" title="Put this clip's description, size, length and seed back in the form">↺ Use again</button>
             <button class="ghost" @click="showInFolder(r.settings?.video || r.path)" title="Show the clip (.mp4) and its sound (.wav) in Finder">📂</button>
           </div>
@@ -3860,6 +3862,11 @@
         <div id="rack-vector" class="card rack-module vec-card" :class="{'patch-pick': patchPicked('vector')}">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">✒️</span>
             <h3>Vectorize</h3><button class="mod-reset" @click.stop="resetToolPart('vector')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span v-if="patchPicked('vector')" class="mod-editing" title="The patchbay module these settings belong to">⚙ {{ patchPickLabel() }}</span><span class="mod-sub">picture → SVG</span></div>
+          <div class="seg mod-seg">
+            <button :class="{on: (post.vec.method || 'trace') === 'trace'}" @click="setVecMethod('trace')" title="Traces flat colour areas: instant, for logos, icons, stickers and cut files">Trace</button>
+            <button :class="{on: post.vec.method === 'ai'}" @click="setVecMethod('ai')" title="Unlimited-SVG (Baidu, MIT) looks at the picture and redraws it as SVG code: real shapes, gradients and text. A few minutes a picture">🧠 AI redraw</button>
+          </div>
+          <template v-if="post.vec.method !== 'ai'">
           <p class="mod-desc" title="The SVG scales to any size without blur and opens in Illustrator, Affinity, Inkscape, Figma or Cricut. Photos become a poster-like look.">Flat colour shapes for logos, icons, stickers and cut files.</p>
           <label>Colours <span class="mod-val">{{ post.vec.colors }}</span></label>
           <input type="range" min="2" max="24" step="1" v-model.number="post.vec.colors" title="Fewer = simpler, bolder shapes">
@@ -3873,14 +3880,31 @@
             <button :class="{on: post.vec.smooth}" @click="post.vec.smooth = true" title="Curved outlines, like drawn with a pen tool">Smooth</button>
             <button :class="{on: !post.vec.smooth}" @click="post.vec.smooth = false" title="Straight edges: pixel art and geometric logos">Sharp</button>
           </div>
+          </template>
+          <template v-else>
+            <p class="mod-desc">Unlimited-SVG redraws the picture as an editable SVG: separate shapes, gradients and real text, not traced blobs. Best on logos, icons, diagrams, charts and illustrations; photos come out like a detailed vector illustration. About 1–5 minutes (longer for busy photos).</p>
+            <label>The picture is</label>
+            <div class="seg mod-seg">
+              <button :class="{on: (post.vec.kind || 'drawing') === 'drawing'}" @click="post.vec.kind = 'drawing'" title="Logos, icons, diagrams, charts, drawings, screenshots: drawn exactly, the same each time">A drawing</button>
+              <button :class="{on: post.vec.kind === 'photo'}" @click="post.vec.kind = 'photo'" title="Photos and painted scenes: a little freer, a different result each time">A photo</button>
+            </div>
+            <p v-if="svgSt && !svgSt.supported" class="mod-note">Needs a Mac with Apple Silicon (M1 or newer).</p>
+            <p v-else-if="svgSt && !svgSt.enough_ram" class="mod-note">Needs a Mac with {{ svgSt.min_ram }} GB of memory or more.</p>
+            <div v-else-if="svgSt && !svgSt.ready" class="mod-note">
+              One-time set-up: downloads the model (~{{ Math.round(svgSt.full_gb) }} GB for a while), makes an 8-bit Mac copy ({{ svgSt.keep_gb }} GB, kept with your downloaded models) and deletes the big one.
+              <button class="chip" :disabled="!!queue.find((j) => j.cmd === 'svg_setup')" @click="setupSvg">⬇ Set up Unlimited-SVG</button>
+            </div>
+            <p v-else-if="svgSt && svgSt.ready" class="mod-note">Unlimited-SVG is set up · <button class="link" @click="removeSvg" title="Delete the 3.9 GB model (set it up again any time)">remove</button></p>
+          </template>
           <div v-if="vecResult" class="vec-result">
             <img :src="fileUrl(vecResult.path)" alt="Vector result">
-            <p class="mod-note">{{ vecResult.shapes }} shapes · {{ vecResult.colors }} colours · {{ Math.round(vecResult.bytes / 1024) }} KB
+            <p v-if="vecResult.cut_short" class="mod-note">It reached the length limit, so the last part may be missing: try “A drawing”, or a simpler crop.</p>
+            <p class="mod-note">{{ vecResult.shapes }} shapes · {{ vecResult.colors }} colours · {{ Math.round(vecResult.bytes / 1024) }} KB<span v-if="vecResult.seconds"> · {{ Math.round(vecResult.seconds) }} s</span>
               · <button class="link" @click="showInFolder(vecResult.path)">Show in Finder</button>
               · <button class="link" @click="vecResult = null" title="Take the result off this panel (the SVG file stays where it was saved)">✕ clear</button></p>
           </div>
           <div class="mod-foot">
-            <button class="primary mod-go" :disabled="!tool.source || !!vecJob" @click="toolVectorize">{{ vecJob ? 'Tracing…' : 'Vectorize' }}</button>
+            <button class="primary mod-go" :disabled="!tool.source || !!vecJob" @click="toolVectorize">{{ vecJob ? (post.vec.method === 'ai' ? 'Redrawing…' : 'Tracing…') : (post.vec.method === 'ai' ? '🧠 Redraw as SVG' : 'Vectorize') }}</button>
             <span class="mod-plate">Vector tracer · VT-4</span>
           </div>
         </div>

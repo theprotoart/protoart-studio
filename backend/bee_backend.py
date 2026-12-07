@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_faces", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -256,6 +256,8 @@ def job_label(cmd, a):
         return "🎯 Likeness of the samples"
     if cmd == "store_move":
         return "Move model files" + (f" to {os.path.basename(str(a.get('dest')))}" if a.get("dest") else " back to this Mac")
+    if cmd == "svg_setup":
+        return "Set up Unlimited-SVG (one time)"
     if cmd == "zeng_setup":
         import zengineer
         return f"Set up {(zengineer.MODELS.get(str(a.get('id'))) or {}).get('label', 'the prompt writer')} (one time)"
@@ -374,6 +376,8 @@ def job_label(cmd, a):
         return "Combine · " + ((a.get("prompt") or "")[:40] or "add to the scene")
     if cmd == "edit_words":
         return "Edit with words · " + ((a.get("prompt") or "")[:40] or "FLUX.2")
+    if cmd == "vectorize" and a.get("method") == "ai":
+        return "✒️ Redraw as SVG (Unlimited-SVG)"
     if cmd == "vectorize":
         return f"Vectorize · {a.get('colors') or 8} colours"
     return "Image → prompt (" + ("tags" if a.get("mode") == "tags" else "describe") + ")"
@@ -1245,6 +1249,13 @@ def handle_quick(cmd, a):
             return vlm.set_choice(str(a.get("reader") or "qwen"))
         except vlm.VlmError as e:
             raise ValueError(str(e))
+    if cmd == "svg_status":  # ✒️ Vectorize → 🧠 AI redraw (Unlimited-SVG): set up or not
+        import svgmake
+        return svgmake.status()
+    if cmd == "svg_remove":
+        import svgmake
+        svgmake.remove()
+        return svgmake.status()
     if cmd == "zeng_status":  # ✨ Enhance → Z-Engineer V4 / V6 and the bigger writers: set up or not
         import zengineer
         return zengineer.status()
@@ -2904,6 +2915,19 @@ def run_job(kind, a):
         return eng.delete_model(a)
     if kind == "store_move":
         return store_move(a, eng)
+    if kind == "svg_setup":
+        import svgmake
+        from engine import UserError
+        if net.strict:
+            raise UserError("Strict offline mode is on (Settings → Privacy): turn it off to set up Unlimited-SVG.")
+        was = net.is_online()
+        net.set_online(True)
+        try:
+            return svgmake.setup(eng.emit, eng.cancel_event)
+        except svgmake.SvgError as e:
+            raise UserError(str(e))
+        finally:
+            net.set_online(was)
     if kind == "zeng_setup":
         import zengineer
         from engine import UserError

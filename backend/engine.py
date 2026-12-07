@@ -2309,6 +2309,7 @@ class Engine:
         seconds = float(args.get("seconds") or 5)
         seed = int(args["seed"]) if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)
         fast = args.get("quality") == "fast"  # ⚡ Fast draft (H3-Tiny) or 🎯 Best motion (the original model)
+        quick3 = args.get("quality") == "fast3"  # ⚡ 3 steps: the original model with the 3-step adapter
         enlarge = bool(args.get("enlarge"))  # 🔍 every frame 2× after (Real-ESRGAN x2plus)
         refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Reference
         first = args.get("first") or None  # 🖼 Start from this picture
@@ -2385,8 +2386,18 @@ class Engine:
                     net.set_online(False)
             if not fast and not hve.four_ready():
                 hve.make_four(py, on_event, self.cancel_event)
+            if quick3 and not hve.fast3_ready():
+                if net.strict:
+                    raise UserError("🎬 ⚡ 3 steps isn't on this Mac yet: turn off Strict offline (Settings → Privacy) "
+                                    "for the one-time download (182 MB).")
+                self.emit({"type": "status", "msg": "🎬 Downloading the 3-step adapter (one time, 182 MB)…"})
+                net.set_online(True)
+                try:
+                    hve.download_fast3(on_event, self.cancel_event)
+                finally:
+                    net.set_online(False)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
-                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last)
+                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last, quick3=quick3)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -2407,8 +2418,9 @@ class Engine:
         out_w, out_h = (width * 2, height * 2) if enlarge else (width, height)
         settings = {"model": "h3_tiny_video" if fast else "h3_video", "prompt": prompt, "negative_prompt": "",
                     "width": out_w, "height": out_h, "made_width": width, "made_height": height,
-                    "quality": "fast" if fast else "best", "enlarge": enlarge, "refs": refs, "first": first, "last": last,
-                    "steps": 6 if fast else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
+                    "quality": "fast" if fast else "fast3" if quick3 else "best", "enlarge": enlarge, "refs": refs,
+                    "first": first, "last": last, "guards": res.get("guards") or [],
+                    "steps": 6 if fast else hve.FAST3["steps"] if quick3 else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
                     "video": str(dst["video"]), "audio": str(dst["audio"]), "clip_seconds": seconds, "fps": 24,
                     "frames": res["timings"].get("frames"), "stages": res["timings"],
                     "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}
@@ -8453,6 +8465,8 @@ class Engine:
         """✒️ Vectorize: an SVG of flat colour shapes, saved next to the pictures (not in the Library)."""
         import postprocess.vectorize as vec
         src, image = self._source_picture(args)
+        if args.get("method") == "ai":
+            return self._vectorize_ai(args, src, image)
         colors = int(args.get("colors") or 8)
         detail = args.get("detail") if args.get("detail") in vec.DETAIL else "medium"
         self.emit({"type": "status", "msg": f"Tracing {colors} colours…"})
@@ -8471,6 +8485,56 @@ class Engine:
         self.emit({"type": "status", "msg": f"Vector saved: {out.name} ({stats['shapes']} shapes)"})
         return {"path": str(out), "source": src["path"], "source_id": src.get("id"), **stats,
                 "colors_asked": colors, "detail": detail}
+
+    def _vector_out(self, src, tail):
+        day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
+        day.mkdir(parents=True, exist_ok=True)
+        stem = Path(src["path"]).stem
+        out = day / f"{stem}_{tail}.svg"
+        n = 2
+        while out.exists():
+            out = day / f"{stem}_{tail}~{n}.svg"
+            n += 1
+        return out
+
+    def _vectorize_ai(self, args, src, image):
+        """✒️ Vectorize → 🧠 AI redraw: Unlimited-SVG writes the picture out as SVG code (svgmake.py)."""
+        import svgmake
+        if not svgmake.ready():
+            raise UserError("Set up Unlimited-SVG first (✒️ Vectorize → AI redraw → Set up, one time, ~7 GB "
+                            "download for a while, 3.9 GB kept).")
+        kind = "photo" if args.get("kind") == "photo" else "drawing"
+        if 0 < total_ram_gb() < 16:
+            self.unload()  # ~5–6 GB while it writes: nothing else in memory on 8 GB Macs
+            self.loaded_key = None
+            try:
+                self.mlx.stop()
+            except Exception:  # noqa: BLE001
+                pass
+        started = time.time()
+        self.emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 100})
+
+        def prog(m):
+            n, mx_ = int(m.get("tokens") or 0), int(m.get("max") or svgmake.MAX_TOKENS)
+            tps = float(m.get("tps") or 0)
+            self.emit({"type": "status", "msg": f"✒️ Redrawing as SVG… {n:,} words of code"
+                                                + (f" ({tps:.0f}/s)" if tps else "")})
+            self.emit({"type": "progress", "image": 1, "images": 1, "step": min(99, n * 100 // max(1, mx_)), "steps": 100})
+
+        try:
+            svg, info = svgmake.draw(image, kind, self.emit, self.cancel_event, on_progress=prog)
+        except svgmake.SvgError as e:
+            raise UserError(str(e))
+        out = self._vector_out(src, "ai_vector")
+        out.write_text(svg, encoding="utf-8")
+        print(f"[timing] Unlimited-SVG: {time.time() - started:.1f}s, {info.get('tokens')} tokens, "
+              f"peak {info.get('peak_gb')} GB", flush=True)
+        self.emit({"type": "progress", "image": 1, "images": 1, "step": 100, "steps": 100})
+        self.emit({"type": "status", "msg": f"SVG saved: {out.name} ({info['shapes']} shapes)"
+                                            + (" · it reached the length limit, so the last part may be missing"
+                                               if info.get("cut_short") else "")})
+        return {"path": str(out), "source": src["path"], "source_id": src.get("id"), "method": "ai", "kind": kind,
+                **info}
 
     def _swap_safeguard(self, image, what):
         """A result that puts a real person's face or body into a picture (face swap, 🔁 Replace subject) is never
