@@ -2,6 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
+- 📥 Civitai "Workflows" pages: `civitai.describe` → `kind="workflow"` (`_pick_workflow`: .json, then .zip, then a picture); the panel hands the file to `link_check` with `as_file` (Civitai key sent only to Civitai's own addresses). `link_import`: extension from the first bytes (`_named`), `.zip` unpacked flat and safely (`workflow_files`: .json / .png only, size-capped, no paths), the biggest workflow opened, the rest listed; results carry `path`. 🔗 Open in Chain on the workflow card. `comfy_chain` reads `Flux2Scheduler` (steps, size).
 - 🎬 🚀 3 steps (`quality="fast3"`): TaoMate-H3's 3-step adapter (Kijai's rank-19 ComfyUI copy, pinned revision, size + SHA-256 checked, `download_fast3`) in place of the 8-step turbo LoRA, on its distillation schedule (`h3_video.SCHEDULES["fast3"]`: points 0, 16, 33, 49 of `linspace(1, 0, 50)`, shift 12 / 3). Estimates use 3 steps.
 - 🔊 `h3_loudness.py`: BS.1770 integrated loudness (K-weighting, 400 ms blocks, -70 / -10 gates) on the decoded stereo, plain gain to -16 LUFS, held under a -1.5 dBFS sample peak; near-silent (< -40 LUFS) and within 0.5 LU left alone. Reported as `stages.sound`.
 - 🛡 `h3_guards.py`: ellipses in spoken words fixed; "spoken, not sung" and "bare hands" sentences appended when they apply. Used in `h3_video_engine.clip`; the guards used are kept in the clip's settings. Schedule, targets and guards follow Phosphene (MIT).

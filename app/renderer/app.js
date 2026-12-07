@@ -2053,6 +2053,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>📥 Civitai workflows</b>: a Civitai page of the <i>Workflows</i> kind (pasted in Models → 🎨 Civitai or 📥 Add from link) no longer says “Workflows isn't supported yet”: its workflow file is downloaded (a .json, or a .zip of them, unpacked safely) and read, never run, with its models and LoRAs checked. New <b>🔗 Open in Chain</b> button on any workflow: its samplers become ✨ Make / 🔄 Redraw steps. FLUX.2 Klein workflows (Flux2Scheduler) now bring their steps and size along.",
               "<b>🚀 3 steps</b> (🎬 Video → Quality): the original MiniMax-H3 model in 3 steps instead of 8, with TaoMate's 3-step adapter (182 MB the first time; same MiniMax H3 licence). The drawing part takes well under half as long; turning it into video takes as long as before. The sound can come out a little thinner. ⚡ Fast draft (H3-Tiny) and 🎯 Best motion are still there.",
               "<b>🔊 Every video clip at one loudness</b>: MiniMax-H3 makes the sound itself, and one clip could come out much quieter than the next. Each clip's sound is now measured the way broadcasters do and set to one level (a plain volume change, never squashed; quiet clips that are meant to be quiet are left alone).",
               "<b>🛡 Prompt guards for video</b>: a few words are added at the end of a video prompt against mistakes MiniMax-H3 is known for: spoken lines coming out sung, rings appearing on bare hands, and “…” in spoken words (made a comma or a full stop, which it says more clearly). Only when the prompt doesn't ask for the opposite. Ideas from Phosphene (MIT).",
@@ -2201,7 +2202,7 @@ const protoartApp = createApp({
               "<b>Codeberg links</b> work in <b>📥 Add from link</b> like GitHub ones: an add-on's page (Install), a repository of ComfyUI workflows (pick one) or a workflow file.",
               "<b>🧩 Add-ons</b>: small tools other people make. Paste the link of an add-on's GitHub or Codeberg page in <b>Models → 📥 Add from link</b>, press Check, read who made it and what it needs, then press <b>Install</b>: it appears as a card in <b>Tools</b> with its own settings and a Run button, and what it makes goes to the Library. Each add-on gets its own space: it can't change your files or the app, has no internet unless it says it needs it, and Remove deletes it. Want to make one? See docs/ADDONS.md (there's an example: Pixel art).",
               "<b>↔ Expand the background</b> (Image to image → ✨ Edit with words → 🛠 Edit, restore &amp; technical): zooms out to show more of the place around your subject, filled in to match. Say what's around it if you like (words or a picture).",
-              "<b>📥 Add from link</b> (Models, at the top): paste any link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside, on GitHub, Hugging Face, Civitai or anywhere) is read, never run: <b>Use its settings in Create</b> puts in its prompt, model (or one of the same kind), LoRAs, size, steps, sampler, guidance and seed; its models and LoRAs are listed as ✓ on this Mac, ⬇ Install (when the workflow says where to get them, from Hugging Face or Civitai) or ✗ with why; ComfyUI-only custom nodes are named. Workflows the app already has built in (like the BFS head swap) offer <b>Open it</b>. A GitHub repository full of workflows lists them to pick from; Civitai and Hugging Face links open in their own panels.",
+              "<b>📥 Add from link</b> (Models, at the top): paste any link and press Check. A <b>ComfyUI workflow</b> (a .json, or a picture with its workflow inside, on GitHub, Hugging Face, Civitai or anywhere; a Civitai <i>Workflows</i> page too, its .json or .zip downloaded and unpacked safely, the biggest workflow shown and the others listed) is read, never run: <b>🔗 Open in Chain</b> turns it into Chain steps; <b>Use its settings in Create</b> puts in its prompt, model (or one of the same kind), LoRAs, size, steps, sampler, guidance and seed; its models and LoRAs are listed as ✓ on this Mac, ⬇ Install (when the workflow says where to get them, from Hugging Face or Civitai) or ✗ with why; ComfyUI-only custom nodes are named. Workflows the app already has built in (like the BFS head swap) offer <b>Open it</b>. A GitHub repository full of workflows lists them to pick from; Civitai and Hugging Face links open in their own panels.",
               "<b>⚡ Fast mode on the fast engine</b>: Fast mode (6 steps with the LCM LoRA) now runs on the Apple GPU too, for SDXL, Pony and SD 1.5: about an SDXL picture a minute on an 8 GB Mac.",
               "<b>More shapes for SDXL</b>: 21:9 (1536 × 640) and 9:21 (640 × 1536), the cinema and tall-phone shapes Civitai offers, at Medium and Large.",
               "<b>⚡ SD 1.5 on the fast engine too</b>, and <b>🔍 Hi-res fix</b>: SD 1.5 models (your own files, SD 1.5 itself and its 8-bit copy) now make Create and Change it pictures on the Apple GPU like SDXL, with LoRAs, embeddings, CLIP skip, FreeU and Hi-res fix; Hi-res fix also runs on the fast engine for SDXL and Pony. DiffusionBee's own model files and inpainting models still use the standard engine.",
@@ -6020,6 +6021,13 @@ const protoartApp = createApp({
       Object.assign(this.civ, { busy: true, error: "", found: null, msg: "", needKey: "", last: "inspect" });
       try {
         const f = await callWithin(90000, "civitai_inspect", { url });
+        if (f.kind === "workflow" && f.ok && f.file) {  // a Workflows page: read like any workflow link (📥 Add from link)
+          this.civ.busy = false;
+          this.addFrom = "link";
+          this.link.url = f.page || url;
+          await this.linkCheck(f.file.url, `“${f.name}” (Civitai, ${f.base_model || "workflow"})`);
+          return;
+        }
         this.civ.found = f;
         this.civ.dest = (f.destinations[0] || {}).path || "";
       } catch (e) {
@@ -6028,12 +6036,14 @@ const protoartApp = createApp({
       this.civ.busy = false;
     },
     // 📥 Add from link: what the link is; a workflow's report; Civitai / Hugging Face links go to their own panels
-    async linkCheck() {
-      const url = (this.link.url || "").trim();
+    async linkCheck(fileUrl, from) {
+      const url = (typeof fileUrl === "string" && fileUrl) || (this.link.url || "").trim();
       if (!url) return;
       Object.assign(this.link, { busy: true, error: "", res: null, installing: {} });
       try {
-        const r = await callWithin(150000, "link_check", { url });
+        const asFile = typeof fileUrl === "string" && !!fileUrl;  // a Civitai workflow's own file
+        const r = await callWithin(150000, "link_check", asFile ? { url, as_file: true } : { url });
+        if (asFile && r.kind === "workflow") r.from = from || "";
         if (r.kind === "civitai") {
           this.addFrom = "civitai";  // (the same panel, its Civitai side)
           this.civ.url = url;
@@ -6047,6 +6057,13 @@ const protoartApp = createApp({
         } else this.link.res = r;  // (a 🧩 add-on comes with its summary: the card shows it with Install)
       } catch (e) { this.link.error = e.message; }
       this.link.busy = false;
+    },
+    async linkOpenInChain(path) {  // 🔗 a workflow read by 📥 Add from link, as Chain steps
+      const p = path || this.link.res?.path;
+      if (!p) return;
+      this.tab = "flow";
+      const ok = await this.flowImportComfy({ path: p });
+      if (ok !== false) this.status = "The workflow is open in 🔗 Chain: check the steps, then ▶ Run";
     },
     // 🧩 Add-ons: installed from a GitHub link (📥 Add from link), run from Tools
     async addonInstall() {

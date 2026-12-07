@@ -78,29 +78,92 @@ def direct_url(url):
     return url.strip()
 
 
-def fetch(url, dest_dir):
-    """Download a workflow file (at most MAX_MB) with curl; -> its path."""
+def fetch(url, dest_dir, headers=None):
+    """Download a workflow file (at most MAX_MB) with curl; -> its path. A name with no extension (Civitai's
+    /api/download/models/<id>) is given one from what the file turns out to be (.json, .zip or a picture)."""
     import subprocess
     import net
     name = re.sub(r"[^\w.\-]+", "_", os.path.basename(urlparse(url).path) or "workflow.json")[:80] or "workflow.json"
     dest = Path(dest_dir) / name
     dest.parent.mkdir(parents=True, exist_ok=True)
+    extra = []
+    for k, v in (headers or {}).items():  # (Civitai's key, only ever for Civitai's own addresses: see the caller)
+        extra += ["-H", f"{k}: {v}"]
     r = subprocess.run([net.CURL, "-sS", "-L", "--fail", "--proto", "=https", "--proto-redir", "=https",
                         "--max-filesize", str(MAX_MB * 1024 * 1024), "--max-time", "120", "-A", "ProtoartStudio",
-                        "-o", str(dest), direct_url(url)], capture_output=True, text=True)
+                        *extra, "-o", str(dest), direct_url(url)], capture_output=True, text=True)
     if r.returncode != 0:
         msg = (r.stderr or "").strip().splitlines()[-1:] or [""]
         if "maximum file size" in msg[0].lower():
             raise ValueError(f"That file is over {MAX_MB} MB: too big to be a workflow.")
         raise ConnectionError(f"Couldn't download it ({msg[0][:160] or 'error ' + str(r.returncode)}).")
-    return str(dest)
+    return str(_named(dest))
+
+
+def _named(path):
+    """A downloaded file without a usable extension gets the one its first bytes say."""
+    p = Path(path)
+    if p.suffix.lower() in (".json", ".zip", ".png", ".webp", ".jpg", ".jpeg"):
+        return p
+    head = p.read_bytes()[:16]
+    ext = (".zip" if head.startswith(b"PK\x03\x04") else ".png" if head.startswith(b"\x89PNG")
+           else ".webp" if head[:4] == b"RIFF" else ".jpg" if head.startswith(b"\xff\xd8")
+           else ".json" if head.lstrip()[:1] in (b"{", b"[") else "")
+    if not ext:
+        return p
+    q = p.with_name(p.name + ext)
+    p.replace(q)
+    return q
+
+
+ZIP_MAX_FILES = 60
+
+
+def workflow_files(path):
+    """The workflow files a download holds: itself, or the .json and pictures inside a .zip (Civitai packs workflows
+    that way). Only those are unpacked, flat, by their own base name: nothing can land outside the folder, and
+    nothing in the zip is run."""
+    import zipfile
+    p = Path(path)
+    if p.suffix.lower() != ".zip":
+        return [str(p)]
+    out_dir = p.with_suffix("")  # (this download's own folder, beside it: emptied first, so a re-check starts clean)
+    import shutil
+    shutil.rmtree(out_dir, ignore_errors=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    found = []
+    with zipfile.ZipFile(p) as z:
+        for info in z.infolist()[:2000]:
+            name = os.path.basename(info.filename.replace("\\", "/"))
+            if info.is_dir() or not name or name.startswith(".") or "__MACOSX" in info.filename:
+                continue
+            if not name.lower().endswith((".json", ".png")) or info.file_size > MAX_MB * 1024 * 1024:
+                continue
+            safe = re.sub(r"[^\w.\- ]+", "_", name)[:100]
+            dest = out_dir / safe
+            n = 2
+            while dest.exists():
+                dest = out_dir / f"{Path(safe).stem}~{n}{Path(safe).suffix}"
+                n += 1
+            with z.open(info) as src, open(dest, "wb") as f:
+                f.write(src.read(MAX_MB * 1024 * 1024 + 1)[:MAX_MB * 1024 * 1024])
+            found.append(str(dest))
+            if len(found) >= ZIP_MAX_FILES:
+                break
+    return found
+
+
+def _size(graph):
+    if not isinstance(graph, dict):
+        return 0
+    return len(graph.get("nodes") or []) if "nodes" in graph else len(graph)
 
 
 # ------------------------------------------------------------------ what a ComfyUI workflow uses
 def graph_from_file(path):
     """The workflow inside a .json or a ComfyUI picture: the UI format ({"nodes": …}) or the API one."""
     p = Path(path)
-    if p.suffix.lower() == ".json":
+    if p.suffix.lower() == ".json" or p.read_bytes()[:64].lstrip()[:1] in (b"{", b"["):
         return json.loads(p.read_text(encoding="utf-8", errors="replace"))
     from PIL import Image
     with Image.open(p) as im:
@@ -318,10 +381,10 @@ def _github_without_api(owner, repo, get_text):
                                        "or try again in an hour."}
 
 
-def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch, get_text=curl_text):
+def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch, get_text=curl_text, as_file=False):
     """What a link is and what installing it means. have(directory, file name) -> True if it's on this Mac;
     read_settings(path) -> Create's settings from a workflow file (settings_import.read). Nothing is installed here."""
-    kind = kind_of(url)
+    kind = "file" if as_file else kind_of(url)  # as_file: a Civitai workflow's download link (its page sent it here)
     if kind in ("civitai", "huggingface"):
         return {"kind": kind}
     if kind == "github_repo":
@@ -357,11 +420,19 @@ def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch,
     if kind != "file":
         return {"kind": "unknown", "note": "That link isn't one the app can use: paste a link to a ComfyUI workflow "
                                            "(.json or a picture), a Civitai or Hugging Face model page, or a GitHub or Codeberg repository."}
-    path = get_file(url, tmp_dir)
-    try:
-        graph = graph_from_file(path)
-    except Exception:  # noqa: BLE001
-        graph = None
+    got = get_file(url, tmp_dir)
+    graphs = []
+    for c in workflow_files(got):  # one file, or each workflow in a .zip: the biggest is the one opened
+        try:
+            g = graph_from_file(c)
+        except Exception:  # noqa: BLE001
+            g = None
+        graphs.append((c, g))
+    if not graphs:
+        return {"kind": "unknown", "note": "That download has no workflow in it (no .json or picture)."}
+    graphs.sort(key=lambda cg: -_size(cg[1]))
+    path, graph = graphs[0]
+    also = [os.path.basename(c) for c, g in graphs[1:] if g]
     try:
         settings = read_settings(path)
     except Exception:  # noqa: BLE001
@@ -374,4 +445,5 @@ def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch,
         if not f["have"]:
             f["store"], f["why"] = install_target(f)
     return {"kind": "workflow", "name": os.path.basename(path), "settings": settings, **info,
-            "recipe": recipe_for(info["files"])}
+            "recipe": recipe_for(info["files"]), "path": path, "also": also,
+            "others": [c for c, g in graphs[1:] if g]}

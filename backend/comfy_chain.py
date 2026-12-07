@@ -33,6 +33,7 @@ WIDGETS = {
     "LatentUpscaleBy": ["upscale_method", "scale_by"], "LatentUpscale": ["upscale_method", "width", "height", "crop"],
     "FluxGuidance": ["guidance"], "CFGGuider": ["cfg"], "RandomNoise": ["noise_seed", "control_after_generate"],
     "BasicScheduler": ["scheduler", "steps", "denoise"], "KSamplerSelect": ["sampler_name"],
+    "Flux2Scheduler": ["steps", "width", "height"],  # FLUX.2 (Klein) workflows: steps, and the size it's made for
     "PrimitiveNode": ["value"], "PrimitiveString": ["value"], "PrimitiveStringMultiline": ["value"],
 }
 
@@ -213,7 +214,14 @@ def to_chain(d):
         denoise = _num(g.value(ins.get("denoise")))
         for key, kind in (("noise", "RandomNoise"), ("sigmas", "BasicScheduler"), ("sampler", "KSamplerSelect")):
             part = g.get(ins.get(key)) if isinstance(ins.get(key), tuple) else None
-            if part and part[1]["type"] == kind:
+            if part and key == "sigmas" and part[1]["type"] == "Flux2Scheduler":
+                pin = part[1]["in"]
+                step["steps"] = _num(g.value(pin.get("steps")), int)
+                fw, fh = _num(g.value(pin.get("width")), int), _num(g.value(pin.get("height")), int)
+                if fw and fh:
+                    step.setdefault("width", fw)
+                    step.setdefault("height", fh)
+            elif part and part[1]["type"] == kind:
                 pin = part[1]["in"]
                 if kind == "RandomNoise":
                     step["seed"] = _num(g.value(pin.get("noise_seed")), int)

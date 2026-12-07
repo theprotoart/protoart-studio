@@ -1093,8 +1093,13 @@ def handle_quick(cmd, a):
             raise ValueError("Strict offline mode is on (Settings → Privacy), so links can't be checked.")
         net.ensure_downloads_work()
         try:  # (connection problems are said as they are: not as a Hugging Face download problem)
-            r = link_import.check(str(a.get("url") or "").strip(), str(paths.HOME / "tmp" / "links"), _have_file,
-                                  settings_import.read)
+            url = str(a.get("url") or "").strip()
+            get_file = link_import.fetch
+            token = library.get_setting("civitai_token")
+            if a.get("as_file") and token and civitai.key_goes_to(url):  # (the key only ever goes to Civitai itself)
+                get_file = lambda u, d: link_import.fetch(u, d, {"Authorization": f"Bearer {token}"})  # noqa: E731
+            r = link_import.check(url, str(paths.HOME / "tmp" / "links"), _have_file, settings_import.read,
+                                  get_file=get_file, as_file=bool(a.get("as_file")))
             if r.get("kind") == "addon":  # 🧩 a Protoart add-on: its summary, at the exact commit Install will use
                 import addons
                 try:

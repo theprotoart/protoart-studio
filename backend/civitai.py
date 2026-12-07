@@ -130,6 +130,16 @@ def _pick_file(files):
     return next((f for f in pool if f.get("primary")), pool[0])
 
 
+def _pick_workflow(files):
+    """A workflow page's file: a .json first, then a .zip of workflows, then a picture with one inside."""
+    files = [f for f in files or [] if f.get("downloadUrl") or f.get("name")]
+    for exts in ((".json",), (".zip",), (".png", ".webp")):
+        hit = [f for f in files if str(f.get("name", "")).lower().endswith(exts)]
+        if hit:
+            return next((f for f in hit if f.get("primary")), hit[0])
+    return next((f for f in files if f.get("primary")), files[0] if files else None)
+
+
 def allowed_extensions(kind):
     # embeddings: .pt too (most older ones only come as .pt); they're read with torch's weights-only loader,
     # which can't run code. Everything else: .safetensors only.
@@ -141,14 +151,24 @@ def describe(model, version):
     version: one entry of model['modelVersions'] or /model-versions/{id} JSON."""
     mtype = (model.get("type") or (version.get("model") or {}).get("type") or "").strip()
     fam, flavor = family_of(version.get("baseModel"))
-    f = _pick_file(version.get("files"))
-    kind = ("lora" if mtype in LORA_TYPES else "checkpoint" if mtype == "Checkpoint"
+    workflow = mtype.lower() in ("workflows", "workflow")
+    f = _pick_workflow(version.get("files")) if workflow else _pick_file(version.get("files"))
+    kind = "workflow" if workflow else ("lora" if mtype in LORA_TYPES else "checkpoint" if mtype == "Checkpoint"
             else "embedding" if mtype == "TextualInversion" else "vae" if mtype.upper() == "VAE"
             else "controlnet" if mtype.lower() == "controlnet" else (mtype.lower() or "unknown"))
     notes, ok = [], True
-    if f is None:
+    if workflow:  # a ComfyUI workflow: read (never run) by 📥 Add from link, and opened in 🔗 Chain from there
+        if f is None:
+            ok = False
+            notes.append("This version has no workflow file to download.")
+        else:
+            notes.append("A ComfyUI workflow: it's read (never run), its models and LoRAs are checked, and it can be "
+                         "opened in 🔗 Chain or used in Create.")
+    elif f is None:
         ok = False
         notes.append("This version has no model file to download.")
+    if workflow:
+        pass
     elif not str(f.get("name", "")).lower().endswith(allowed_extensions(kind)):
         ok = False
         notes.append("Only .safetensors files are downloaded (other formats can run hidden code)."
@@ -182,7 +202,7 @@ def describe(model, version):
     elif kind == "lora" and fam in ("auraflow", "sd_other", "other_image", "video"):
         notes.append(f"{version.get('baseModel') or 'This'} LoRAs can't be used here yet (no {version.get('baseModel') or 'such'} "
                      "model in this app); it's saved in your LoRA folder for later or for another app.")
-    elif kind not in ("lora", "checkpoint", "embedding", "vae", "controlnet"):
+    elif kind not in ("lora", "checkpoint", "embedding", "vae", "controlnet", "workflow"):
         ok = False
         notes.append(f"{mtype or 'This kind of file'} isn't supported yet "
                      "(LoRAs, checkpoints, embeddings, VAEs and SD 1.5 / SDXL ControlNets are).")

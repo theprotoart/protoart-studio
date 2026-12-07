@@ -1945,7 +1945,9 @@
             <div v-for="w in link.res.workflows" :key="w" class="row"><button class="link" @click="link.url = w; linkCheck()">{{ decodeURIComponent(w.split('/').pop()) }}</button></div>
           </div>
           <div v-if="link.res && link.res.kind === 'workflow'" class="hub-card link-card">
-            <div><b>ComfyUI workflow</b> <span class="hint">· {{ link.res.name }}</span></div>
+            <div><b>ComfyUI workflow</b> <span class="hint">· {{ link.res.from || link.res.name }}</span></div>
+            <div v-if="link.res.also && link.res.also.length" class="hint">The download had {{ link.res.also.length + 1 }} workflows: this is the biggest ({{ link.res.name }}). Also in it:
+              <template v-for="(o, i) in link.res.others" :key="o"><button class="link" @click="linkOpenInChain(o)" title="Open this one in 🔗 Chain">{{ link.res.also[i] }}</button>{{ i < link.res.others.length - 1 ? ', ' : '' }}</template></div>
             <div v-if="link.res.recipe" class="link-recipe">✨ The app has its own version of this: <b>{{ link.res.recipe.label }}</b>
               <button class="primary small" @click="linkOpenRecipe(link.res.recipe)">Open it</button></div>
             <div v-if="link.res.settings && (link.res.settings.prompt || link.res.settings.steps)" class="hint">
@@ -1964,7 +1966,8 @@
             </table>
             <div v-if="link.res.custom.length" class="hint">✗ Needs ComfyUI-only custom nodes (they can't run here, so those parts are left out):
               {{ link.res.custom.map(c => c.type + (c.pack ? ' (' + c.pack + ')' : '')).join(', ') }}</div>
-            <div class="row"><button class="primary" @click="linkUseInCreate" :disabled="!link.res.settings || !Object.keys(link.res.settings).length">Use its settings in Create</button>
+            <div class="row"><button class="primary" @click="linkOpenInChain()" :disabled="!link.res.path" title="Each sampler becomes a ✨ Make or 🔄 Redraw step, with its model, LoRAs and prompt; upscale, face and background nodes become 🧰 Tool steps">🔗 Open in Chain</button>
+              <button @click="linkUseInCreate" :disabled="!link.res.settings || !Object.keys(link.res.settings).length">Use its settings in Create</button>
               <span class="hint" v-if="link.res.family">made for {{ familyName(link.res.family) }}</span></div>
           </div>
           <div v-if="link.res && link.res.kind === 'addon'" class="hub-card link-card addon-card">
