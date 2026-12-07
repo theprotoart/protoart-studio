@@ -127,3 +127,22 @@ def test_processor_built_by_hand_when_mlx_vlm_cannot():
     d = svgmake._DRAW
     assert "UnlimitedSVGProcessor(tokenizer=tok, **pc)" in d and "load_model(p)" in d and "StoppingCriteria(" in d
     compile(d, "draw", "exec")
+
+
+def test_tidy_and_own_size():
+    """Baidu's auto_map made mlx-vlm's first load fail and the model load twice: it's removed; and the SVG is shown
+    at the picture's own size (not the 2048 square's)."""
+    import json as _json
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        (d / "config.json").write_text(_json.dumps({"model_type": "deepseek_vl_v2", "auto_map": {"AutoConfig": "x.Y"}}))
+        (d / "tokenizer_config.json").write_text(_json.dumps({"tokenizer_class": "TokenizersBackend"}))
+        (d / "modeling_unlimitedsvg.py").write_text("import torch")
+        (d / "protoart_source.json").write_text("{}")
+        svgmake.tidy(d)
+        assert "auto_map" not in _json.loads((d / "config.json").read_text()) and not (d / "modeling_unlimitedsvg.py").exists()
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect/></svg>'
+    out = svgmake.crop_to(svg, (0, 341, 2048, 1365), size=(1200, 800))
+    assert 'width="1200"' in out and 'height="800"' in out
+    assert "*.py" not in svgmake.SMALL

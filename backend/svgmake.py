@@ -59,12 +59,31 @@ def installed():
 
 # the small files that tell mlx-vlm how to read text and pictures for this model (its tokenizer and processor);
 # mlx-vlm's conversion doesn't carry all of them over, and without them the model can't be loaded
-SMALL = ["*.json", "*.py", "*.txt", "*.model", "*.jinja", "*.tiktoken"]
+SMALL = ["*.json", "*.txt", "*.model", "*.jinja", "*.tiktoken"]  # (not Baidu's *.py: PyTorch code mlx-vlm doesn't use)
 KEEP_OURS = ("config.json", "model.safetensors.index.json", "protoart_source.json")
 
 
 def _has_reader_files(d):
     return any((d / n).exists() for n in ("tokenizer.json", "tokenizer_config.json", "tokenizer.model"))
+
+
+def tidy(d=None):
+    """Point the folder's settings at mlx-vlm's own Unlimited-SVG code only: Baidu's "auto_map" sends transformers
+    to their PyTorch files, which fail without PyTorch, so mlx-vlm's first try failed and the model loaded twice
+    (~4 minutes lost on the Mac test). Removed from the settings files, and those .py files deleted (ours only)."""
+    d = Path(d or folder())
+    for name in ("config.json", "tokenizer_config.json", "processor_config.json"):
+        f = d / name
+        try:
+            cfg = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(cfg, dict) and "auto_map" in cfg:
+            cfg.pop("auto_map")
+            f.write_text(json.dumps(cfg, indent=2))
+    for f in d.glob("*.py"):
+        if (d / "protoart_source.json").exists():
+            f.unlink()
 
 
 def weights_made():
@@ -371,6 +390,7 @@ def draw(image, kind="drawing", emit=None, cancel_event=None, on_progress=None, 
     emit = emit or (lambda m: None)
     if not ready():
         raise SvgError("Unlimited-SVG isn't set up yet.")
+    tidy()
     sq, box = prepare(image)
     ram = _ram_gb() if ram_gb is None else ram_gb
     with tempfile.TemporaryDirectory(prefix="protoart-svg-") as tmp:
@@ -382,16 +402,16 @@ def draw(image, kind="drawing", emit=None, cancel_event=None, on_progress=None, 
                             "kv_bits": 8 if 0 < ram < 12 else None},
                     emit, cancel_event, "svg", on_msg=on_progress)
     svg, cut = clean(r.get("text") or "")
-    svg = crop_to(svg, box)
+    svg = crop_to(svg, box, size=image.size)
     return svg, {"tokens": r.get("tokens"), "peak_gb": r.get("peak_gb"), "seconds": r.get("seconds"), "cut_short": cut,
                  "shapes": count_shapes(svg), "colors": count_colours(svg), "bytes": len(svg.encode("utf-8"))}
 
 
-def crop_to(svg, box, side=SIDE):
+def crop_to(svg, box, side=SIDE, size=None):
     """The model drew the letterboxed square: set the SVG's view to just the picture (white bars left out), when its
     own coordinates are that square."""
     x, y, w, h = box
-    if (x, y) == (0, 0) and w == side and h == side:
+    if (x, y) == (0, 0) and w == side and h == side and not size:
         return svg
     m = re.match(r"<svg\b[^>]*>", svg)
     if not m:
@@ -408,5 +428,6 @@ def crop_to(svg, box, side=SIDE):
     sx, sy = vw / side, vh / side
     nb = f'{vx + x * sx:g} {vy + y * sy:g} {w * sx:g} {h * sy:g}'
     new = re.sub(r'\s(width|height|viewBox)\s*=\s*"[^"]*"', "", head)
-    new = new[:-1].rstrip("/") + f' viewBox="{nb}" width="{w}" height="{h}">'
+    ow, oh = size or (w, h)  # (shown at the picture's own size)
+    new = new[:-1].rstrip("/") + f' viewBox="{nb}" width="{ow}" height="{oh}">'
     return new + svg[m.end():]
