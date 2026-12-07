@@ -203,9 +203,17 @@ TYPE_DIR = {"CheckpointLoaderSimple": "checkpoints", "CheckpointLoader": "checkp
             "StyleModelLoader": "style_models"}
 
 
+# ComfyUI custom nodes the app has its own version of (Chain turns them into its steps), and their model files
+OWN_NODES = {"SeedVR2VideoUpscaler": "🌱 SeedVR2 upscale", "SeedVR2LoadDiTModel": "🌱 SeedVR2 upscale",
+             "SeedVR2LoadVAEModel": "🌱 SeedVR2 upscale", "DepthAnything_V2": "🌊 Depth map",
+             "DepthAnythingV2Preprocessor": "🌊 Depth map", "DownloadAndLoadDepthAnythingV2Model": "🌊 Depth map",
+             "CannyEdgePreprocessor": "✏️ Edge map (Canny)"}
+OWN_FILES = (("seedvr2", "🌱 SeedVR2 upscale"), ("depth_anything", "🌊 Depth map"), ("depthanything", "🌊 Depth map"))
+
+
 def analyse(graph):
     """-> {"files": [{"name", "directory", "url"?}], "custom": [{"type", "pack"?}], "family": hint or None}"""
-    files, custom, seen = [], {}, set()
+    files, custom, seen, own = [], {}, set(), set()
     models_listed = {}
     for m in (graph.get("models") or []) if isinstance(graph, dict) else []:  # top-level "models" (with download links)
         if isinstance(m, dict) and m.get("name"):
@@ -217,7 +225,9 @@ def analyse(graph):
         pack = props.get("cnr_id") or props.get("aux_id")
         if t in settings_import.UE_NODES or "use-everywhere" in str(pack):
             continue  # (cg-use-everywhere only draws wires invisibly: nothing to run, its links are read in their place)
-        if (pack and pack != "comfy-core") or (not pack and t not in CORE and t):
+        if t in OWN_NODES:
+            own.add(OWN_NODES[t])
+        elif (pack and pack != "comfy-core") or (not pack and t not in CORE and t):
             custom[t] = pack or ""
         names = []
         if isinstance(vals, dict):  # API format: named inputs
@@ -237,7 +247,15 @@ def analyse(graph):
     for name, m in models_listed.items():  # listed but not found in a node (e.g. inside a subgraph we don't read)
         if not any(f["name"] == name for f in files):
             files.append({"name": name, "directory": str(m.get("directory") or ""), **({"url": m["url"]} if m.get("url") else {})})
-    return {"files": files, "custom": [{"type": k, "pack": v} for k, v in sorted(custom.items())],
+    kept = []
+    for f in files:  # model files of the parts the app does its own way: not needed
+        hit = next((label for key, label in OWN_FILES if key in f["name"].lower()), None)
+        if hit:
+            own.add(hit)
+        else:
+            kept.append(f)
+    files = kept
+    return {"own": sorted(own), "files": files, "custom": [{"type": k, "pack": v} for k, v in sorted(custom.items())],
             "family": family_hint([f["name"] for f in files])}
 
 
@@ -439,7 +457,7 @@ def check(url, tmp_dir, have, read_settings, get_json=curl_json, get_file=fetch,
         settings = {}
     if not graph and not settings:
         return {"kind": "unknown", "note": "No ComfyUI workflow or picture settings were found in that file."}
-    info = analyse(graph) if graph else {"files": [], "custom": [], "family": None}
+    info = analyse(graph) if graph else {"own": [], "files": [], "custom": [], "family": None}
     for f in info["files"]:
         f["have"] = bool(have(f["directory"], f["name"]))
         if not f["have"]:

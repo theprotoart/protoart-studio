@@ -13,7 +13,11 @@ EMPTY_LATENTS = ("EmptyLatentImage", "EmptySD3LatentImage", "EmptyFlux2LatentIma
                  "EmptyChromaRadianceLatentImage", "EmptyQwenImageLayeredLatentImage")
 MODEL_LOADERS = ("CheckpointLoaderSimple", "CheckpointLoader", "UNETLoader", "UnetLoaderGGUF", "CheckpointLoaderNF4")
 PASS_THROUGH = ("Reroute", "ImageScale", "ImageScaleBy", "ImageScaleToTotalPixels", "ImageResize+", "ImageResizeKJ",
-                "ImageResizeKJv2", "ImageSharpen", "ImageBlur", "ImageCompositeMasked")
+                "ImageResizeKJv2", "ImageSharpen", "ImageBlur", "ImageCompositeMasked",
+                # where a picture is shown or saved: Chain shows every step's picture anyway
+                "PreviewImage", "Preview Image", "SaveImage", "Image Save", "SaveImageWebsocket", "Image Comparer (rgthree)",
+                "ImageCompare", "PreviewAny")
+OUTPUTS = ("SaveImage", "PreviewImage", "Image Save", "SaveImageWebsocket", "Preview Image")
 # node type (or part of it) → Chain tool
 TOOLS = [("ultimatesdupscale", "tiled"), ("tiledupscal", "tiled"), ("imageupscalewithmodel", "enhance"),
          ("upscalemodel", "enhance"), ("facedetailer", "faces"), ("facerestore", "faces"), ("codeformer", "faces"),
@@ -22,7 +26,8 @@ TOOLS = [("ultimatesdupscale", "tiled"), ("tiledupscal", "tiled"), ("imageupscal
          # control maps (comfyui_controlnet_aux and ComfyUI's own Canny): for FLUX.2 Klein workflows that hand them to
          # the model as a reference picture
          ("depthanything", "depth"), ("depth_anything", "depth"), ("midas", "depth"), ("zoe", "depth"),
-         ("depthmap", "depth"), ("canny", "canny")]
+         ("depthmap", "depth"), ("canny", "canny"),
+         ("seedvr2", "seedvr2")]  # SeedVR2VideoUpscaler (numz): 🌱 SeedVR2 3B, the app's own Mac copy
 # saved-workflow widget names, in order (the API format names them itself)
 WIDGETS = {
     "KSampler": ["seed", "control_after_generate", "steps", "cfg", "sampler_name", "scheduler", "denoise"],
@@ -37,9 +42,9 @@ WIDGETS = {
     "LatentUpscaleBy": ["upscale_method", "scale_by"], "LatentUpscale": ["upscale_method", "width", "height", "crop"],
     "FluxGuidance": ["guidance"], "CFGGuider": ["cfg"], "RandomNoise": ["noise_seed", "control_after_generate"],
     "BasicScheduler": ["scheduler", "steps", "denoise"], "KSamplerSelect": ["sampler_name"],
-    "Flux2Scheduler": ["steps", "width", "height"],
+    "Flux2Scheduler": ["steps", "width", "height"],  # FLUX.2 (Klein) workflows: steps, and the size it's made for
     "Canny": ["low_threshold", "high_threshold"], "CannyEdgePreprocessor": ["low_threshold", "high_threshold", "resolution"],
-    "DepthAnythingV2Preprocessor": ["ckpt_name", "resolution"], "DepthAnything_V2": ["ckpt_name", "resolution"],  # FLUX.2 (Klein) workflows: steps, and the size it's made for
+    "DepthAnythingV2Preprocessor": ["ckpt_name", "resolution"], "DepthAnything_V2": ["ckpt_name", "resolution"],
     "PrimitiveNode": ["value"], "PrimitiveString": ["value"], "PrimitiveStringMultiline": ["value"],
 }
 
@@ -110,6 +115,23 @@ class Graph:
                     return n["in"][k]
             return None
         return v
+
+
+def _seedvr2_target(ins):
+    """SeedVR2VideoUpscaler's resolution (the short side it makes, default 1080) and max_resolution (0 = none), by name
+    (API format) or from its widget values in order (seed, [control], resolution, max_resolution, batch size…)."""
+    res, cap = _num(ins.get("resolution"), int), _num(ins.get("max_resolution"), int)
+    if res is None:
+        ints = [v for k, v in sorted(ins.items(), key=lambda kv: int(kv[0][1:]) if kv[0][1:].isdigit() else 99)
+                if k.startswith("w") and k[1:].isdigit() and isinstance(v, int) and not isinstance(v, bool)]
+        res = ints[1] if len(ints) > 1 else None
+        cap = ints[2] if len(ints) > 2 else None
+    out = {}
+    if res and 256 <= res <= 8192:
+        out["short_side"] = res
+    if cap and 256 <= cap <= 16384:
+        out["max_side"] = cap
+    return out
 
 
 def _num(v, cast=float):
@@ -201,6 +223,8 @@ def to_chain(d):
         elif _tool_of(t):
             src = next((v for k, v in n["in"].items() if k in ("image", "images", "pixels") and isinstance(v, tuple)), None)
             step = {"type": "tool", "tool": _tool_of(t), "comfy": t, "from": for_image(src)}
+            if step["tool"] == "seedvr2":  # its target: the short side in pixels (and a cap on the long side)
+                step.update(_seedvr2_target(n["in"]))
             if step["tool"] == "canny":
                 lo, hi = _num(g.value(n["in"].get("low_threshold"))), _num(g.value(n["in"].get("high_threshold")))
                 if lo is not None and hi is not None:
@@ -297,7 +321,7 @@ def to_chain(d):
         return memo[nid]
 
     # from what's saved / previewed back to where it starts; then any sampler not reached that way
-    outs = [(nid, n) for nid, n in g.nodes.items() if n["type"] in ("SaveImage", "PreviewImage", "Image Save", "SaveImageWebsocket")]
+    outs = [(nid, n) for nid, n in g.nodes.items() if n["type"] in OUTPUTS]
     for nid, n in outs:
         for_image(n["in"].get("images") or n["in"].get("image"))
     for nid, n in g.nodes.items():

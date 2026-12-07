@@ -22,7 +22,7 @@
     { id: "handfix", icon: "🖐", label: "Fix hands", in: true, out: "picture", group: "finish", tip: "Finds each hand (Florence-2), cuts it out with room around it and draws it again properly (FLUX.2 Klein is told to fix it; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
     { id: "describe", icon: "📝", label: "Describe", in: true, out: "text", group: "finish", tip: "Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty; into a Make step it re-imagines the picture" },
-    { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, restore faces, tiled upscale, cut out, film look, depth map, edge map (Canny)" },
+    { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, SeedVR2 upscale, restore faces, tiled upscale, cut out, film look, depth map, edge map (Canny)" },
   ];
   const TOOLS = [
     { id: "enhance", icon: "✨", label: "Enhance & upscale", hint: "Sharper and bigger (Tools → Enhance's settings)" },
@@ -31,6 +31,7 @@
     { id: "cutout", icon: "✂", label: "Cut out", hint: "Takes the background away (Tools → Cut out's settings)" },
     { id: "film", icon: "🎞", label: "Film look", hint: "Colour, grain and glow of a film (Tools → Film look's settings)" },
     { id: "detail", icon: "🔍", label: "Add detail (Z-Image Tile)", hint: "More detail, the picture kept: Z-Image Tile, the newest (as Image to image → Add detail); same size or 2× bigger" },
+    { id: "seedvr2", icon: "🌱", label: "SeedVR2 upscale", hint: "Bigger with real detail made up (SeedVR2 3B, 4-bit): 2× by default, a few minutes on 8 GB Macs" },
     { id: "depth", icon: "🌊", label: "Depth map (Depth Anything V2)", hint: "A grey picture of how far away everything is (near is light). Into ✏️ Edit with words (FLUX.2 Klein) it keeps the layout while the words change the rest" },
     { id: "canny", icon: "✏️", label: "Edge map (Canny)", hint: "White outlines on black. Into ✏️ Edit with words (FLUX.2 Klein) it keeps the shapes while the words change the rest" },
   ];
@@ -1010,6 +1011,7 @@
           byStep[st.id] = Object.assign(n, { sid: st.id });
           if (st.type === "tool") n.tool = st.tool;
           if (st.type === "tool" && st.tool === "canny" && st.low != null) n.opts = { low: st.low, high: st.high };
+          if (st.type === "tool" && st.tool === "seedvr2" && st.short_side) n.opts = { short_side: st.short_side, max_side: st.max_side };
           if (st.type === "edit") {  // FLUX.2 Klein with reference pictures (a depth / edge map, a person…)
             n.model = pick("edit", st.model_name);
             n.prompt = st.prompt || "";
@@ -1350,6 +1352,11 @@
           return run(...D.fastJob(d, path, this.form.seed));
         }
         if (n.tool === "film") return run("film", { ...cur, ...this.post.film });
+        if (n.tool === "seedvr2") {  // 🌱 Enhance's SeedVR2 upscaler on its own (a workflow's target size when it had one)
+          const { short_side, max_side, factor } = own;
+          return run("postprocess", { ...cur, action: "enhance", options: { instant: true, upscaler: "seedvr2", upscale_factor: factor || 2,
+                                                                             ...(short_side ? { short_side, max_side } : {}) } });
+        }
         if (n.tool === "depth") return run("postprocess", { ...cur, action: "depth", depth_model: "small", style: "gray", ...own });
         if (n.tool === "canny") return run("postprocess", { ...cur, action: "canny", low: 100, high: 200, ...own });
         if (n.tool === "cutout") {

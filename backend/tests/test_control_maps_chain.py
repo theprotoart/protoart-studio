@@ -67,3 +67,35 @@ def test_canny_image():
 def test_chain_has_the_tools():
     js = (Path(__file__).resolve().parents[2] / "app/renderer/flow.js").read_text()
     assert 'id: "depth"' in js and 'id: "canny"' in js and 'action: "canny"' in js and 'port: ["p2", "p3", "p4"][i]' in js
+
+
+def test_seedvr2_and_preview_nodes():
+    w = _wf("Canny", {"low_threshold": 0.4, "high_threshold": 0.8})
+    w["16"] = {"class_type": "PreviewImage", "inputs": {"images": ["15", 0]}}  # only previewed, never saved
+    w["30"] = {"class_type": "SeedVR2LoadDiTModel", "inputs": {"model": "seedvr2_ema_3b_fp16.safetensors"}}
+    w["31"] = {"class_type": "SeedVR2VideoUpscaler", "inputs": {"image": ["15", 0], "dit": ["30", 0], "seed": 42,
+                                                                "resolution": 2048, "max_resolution": 3000}}
+    w["32"] = {"class_type": "PreviewImage", "inputs": {"images": ["31", 0]}}
+    r = comfy_chain.to_chain(w)
+    up = next(s for s in r["steps"] if s.get("tool") == "seedvr2")
+    assert up["short_side"] == 2048 and up["max_side"] == 3000
+    edit = next(s for s in r["steps"] if s["type"] == "edit")
+    assert up["from"] == edit["id"]
+    assert "PreviewImage" not in r["skipped"] and "SeedVR2VideoUpscaler" not in r["skipped"]
+    # the saved-workflow form: widget values in order (seed, control, resolution, max_resolution, batch size…)
+    assert comfy_chain._seedvr2_target({"w0": 42, "w1": "fixed", "w2": 1080, "w3": 0, "w4": 5}) == {"short_side": 1080}
+
+
+def test_workflow_card_says_the_app_does_these():
+    import link_import
+    w = {"nodes": [
+        {"id": 1, "type": "SeedVR2LoadDiTModel", "widgets_values": ["seedvr2_ema_3b_fp16.safetensors"],
+         "properties": {"cnr_id": "seedvr2_videoupscaler"}},
+        {"id": 2, "type": "SeedVR2VideoUpscaler", "widgets_values": [42, "fixed", 2048, 0, 5],
+         "properties": {"cnr_id": "seedvr2_videoupscaler"}},
+        {"id": 3, "type": "DepthAnything_V2", "widgets_values": ["depth_anything_v2_vitl.pth", 1024],
+         "properties": {"cnr_id": "comfyui_controlnet_aux"}},
+        {"id": 4, "type": "PreviewImage", "widgets_values": [], "properties": {"cnr_id": "comfy-core"}}], "links": []}
+    info = link_import.analyse(w)
+    assert info["custom"] == [] and "🌱 SeedVR2 upscale" in info["own"] and "🌊 Depth map" in info["own"]
+    assert not any("seedvr2" in f["name"] for f in info["files"])

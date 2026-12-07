@@ -5626,7 +5626,13 @@ class Engine:
                 continue
             if step == "enhance" and (args.get("options") or {}).get("instant") \
                     and (args.get("options") or {}).get("upscaler") == "seedvr2":
-                factor = float((args.get("options") or {}).get("upscale_factor") or 2)
+                o = args.get("options") or {}
+                factor = float(o.get("upscale_factor") or 2)
+                if o.get("short_side"):  # (ComfyUI's SeedVR2 node: a short side to reach, and a cap on the long side)
+                    factor = float(o["short_side"]) / max(1, min(out.size))
+                    if o.get("max_side"):
+                        factor = min(factor, float(o["max_side"]) / max(1, max(out.size)))
+                    factor = max(1.0, min(4.0, factor))
                 out = self.seedvr2_upscale(out, factor)
                 settings["enhance"] = {"instant": True, "upscaler": "SeedVR2 3B (4-bit)", "upscale_factor": factor}
                 continue
