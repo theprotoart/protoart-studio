@@ -233,8 +233,6 @@ def rows(width, height, seconds, ntext=40):
     return ntext + 2 * h3_video.audio_latents(nframes) + lat * (width // 32) * (height // 32)
 
 
-REF_OR_FRAMES = ("Use either a ⭐ Reference or start / end pictures, not both: the video model was made for one or the other. "
-                 "To have your character in a moving clip, put them in the start picture.")
 UPSCALER = "realesrgan_x2plus"  # 🔍 Enlarge 2×: the most natural fur of the three tried on the bear test
 
 
@@ -250,13 +248,12 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
     refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
-    first frame); last: 🏁 End on this picture (its last frame; with first: the motion from one to the other). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after.
+    first frame); last: 🏁 End on this picture (its last frame; with first: the motion from one to the other).
+    References and start / end pictures can go together (e.g. the start picture, and a close-up of the person in it). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after.
     The prompt gets its guards first (h3_guards: no sung lines, no invented rings, no "…" in spoken words)."""
     import h3_guards
     prompt, guards = h3_guards.apply(prompt)
     refs = [str(r) for r in (refs or []) if r]
-    if refs and (first or last):
-        raise VideoError(REF_OR_FRAMES)
     if fast:
         import h3_tiny
         if not (h3_tiny.ready() and vae_ready()):

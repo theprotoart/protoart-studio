@@ -57,23 +57,29 @@ def positions(ntext, latent_frames, rows, cols, audio, refs=(), anchors=None):
     one integer slot of the shared clock each; the generated audio and video start where they end (diffusers'
     build_ref2va_packed_sequence). Keyframes (FL2VA; `anchors`: "first" / "last" per picture) are pictures on the
     clip's own grid, placed at the time of the first or the last generated frame, and don't move the clock (diffusers'
-    build_packed_sequence)."""
+    build_packed_sequence). Both together (⭐ references and 🖼 a start / 🏁 end picture; `anchors` None for each
+    reference): the references take their slots first, and the keyframes sit at the first / last frame of the clip
+    that starts after them."""
     grid = _grid(rows, cols)
     spans = np.array([5 / 3 * ROPE_FRAMES[i % 5] for i in range(latent_frames)])
     text = np.zeros((ntext, 3))
     text[:, 0] = np.arange(ntext)
     parts = [text]
+    kinds = list(anchors) if anchors else [None] * len(refs)
+    plain = sum(1 for a in kinds if a is None)
+    origin = ntext + plain
+    slot = 0
     for i, (h, w) in enumerate(refs):
         r = np.zeros((h * w, 3))
-        if anchors:
+        if kinds[i]:
             if (h, w) != (rows, cols):
                 raise ValueError("a keyframe must be the clip's own size")
-            r[:, 0] = ntext if anchors[i] == "first" else ntext + spans.sum() - 5 / 3
+            r[:, 0] = origin if kinds[i] == "first" else origin + spans.sum() - 5 / 3
         else:
-            r[:, 0] = ntext + i
+            r[:, 0] = ntext + slot
+            slot += 1
         r[:, 1:] = _grid(h, w)
         parts.append(r)
-    origin = ntext if anchors else ntext + len(refs)
     sound = np.zeros((2 * audio, 3))
     sound[:, 0] = np.tile(origin + np.arange(audio), 2)
     sound[:audio, 2], sound[audio:, 2] = grid[0, 1], grid[-1, 1]
@@ -259,7 +265,7 @@ def fit_keyframe(src, width, height, dst):
     return dst
 
 
-def encode_references(vae_file, refs, exact=False):
+def encode_references(vae_file, refs, exact=False):  # exact: True / False for all, or one per picture
     """Each picture through the video VAE's encoder (the same CNN as MiniMax-H3-Image's, byte for byte;
     h3-image-mlx's ref_vae.encode_reference, posterior sampled with seed 42), normalized with the video VAE's own
     latent statistics. Reference pictures go in at up to a 2048 short edge; keyframes (`exact`) at their own size,
@@ -271,12 +277,13 @@ def encode_references(vae_file, refs, exact=False):
     w = core.Weights(vae_file, True)
     stats = {k: np.asarray(w[k].astype(mx.float32)).ravel().tolist() for k in ("latents_mean", "latents_std")}
     sized = ref_vae.reference_image
-    if exact:
-        from PIL import Image
-        ref_vae.reference_image = lambda path, _: np.asarray(Image.open(path).convert("RGB"), np.float32) / 255
+    from PIL import Image
+    as_is = lambda path, _: np.asarray(Image.open(path).convert("RGB"), np.float32) / 255  # noqa: E731
+    each = list(exact) if isinstance(exact, (list, tuple)) else [bool(exact)] * len(refs)
     out = []
     try:
-        for r in refs:
+        for r, ex in zip(refs, each):
+            ref_vae.reference_image = as_is if ex else sized
             z = ref_vae.encode_reference(w, str(r), stats)
             mx.eval(z)
             out.append(np.asarray(z.astype(mx.float32)))
@@ -324,8 +331,8 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
 
     `refs`: reference pictures (Ref2VA), each its normalized VAE latent (24, H, W) from encode_references, with the
     prompt's `tags` (encode_prompt_refs). They sit before the generated rows, noised to t = 0.999 and never updated,
-    at the video modulation of t = 0.999 (r = t). `anchors` ("first" / "last" per picture) makes them keyframes
-    (FL2VA: your picture as the first and/or last frame) instead of reference pictures."""
+    at the video modulation of t = 0.999 (r = t). `anchors` ("first" / "last" per picture, None for a reference)
+    makes them keyframes (FL2VA: your picture as the first and/or last frame) instead of reference pictures."""
     import mlx.core as mx
     import h3_worker
     from h3_image_mlx.dit import curve_coordinates, precompute, prepare_text

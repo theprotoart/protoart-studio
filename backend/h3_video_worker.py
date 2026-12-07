@@ -30,13 +30,13 @@ def stage(name, work):
     p = req["paths"]
     t = time.time()
     refs = list(req.get("refs") or [])
-    # 🖼 keyframes (FL2VA): your picture as the first (and/or last) frame, stretched onto the clip's canvas
+    # 🖼 keyframes (FL2VA): your picture as the first (and/or last) frame, stretched onto the clip's canvas; with ⭐
+    # references too, the references come first (Picture 1…) and the keyframes after them
     keys = [(a, req[a]) for a in ("first", "last") if req.get(a)]
-    anchors = [a for a, _ in keys] or None
+    anchors = ([None] * len(refs) + [a for a, _ in keys]) if keys else None
+    exact = [False] * len(refs) + [True] * len(keys)
     if keys:
-        if refs:
-            raise SystemExit("reference pictures and first / last frames can't be used together")
-        refs = [str(hv.fit_keyframe(f, req["width"], req["height"], work / f"keyframe_{a}.png")) for a, f in keys]
+        refs = refs + [str(hv.fit_keyframe(f, req["width"], req["height"], work / f"keyframe_{a}.png")) for a, f in keys]
     if name == "text":
         if refs:  # 🐱 reference pictures (Ref2VA): "<Picture i>: " + each one's vision block, then the prompt
             e, tags = hv.encode_prompt_refs(p["text"], p["tokenizer"], req["prompt"], refs)
@@ -46,7 +46,7 @@ def stage(name, work):
             mx.save_safetensors(str(work / "embedding.safetensors"), {"embedding": e})
         out(type="done", stage=name, seconds=round(time.time() - t, 1), tokens=int(e.shape[0]))
     elif name == "refs":
-        zs = hv.encode_references(p["vae"], refs, exact=bool(keys))
+        zs = hv.encode_references(p["vae"], refs, exact=exact)
         np.savez(work / "references.npz", *zs)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), sizes=[list(z.shape) for z in zs],
             peak_gb=round(mx.get_peak_memory() / 1e9, 2))

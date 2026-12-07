@@ -1241,11 +1241,39 @@ const TYPE_FLAVORS = [{ id: "pony", label: "Pony", flavor: true }, { id: "illust
 const LORA_TYPE_LABEL = { flux2: "Klein", moss: "MOSS", h3: "MiniMax-H3", ideogram4: "Ideogram 4" };  // shorter button names where FAMILY_LABEL is long
 const SD_FAMILIES = ["sd15", "sdxl", "sd2"];
 // 🎨 Styles → ★ Popular: a starting dozen across the categories (the grid opens here)
-const STYLE_POPULAR = ["Photo/High Quality Photo", "Photo/Warm Portrait Film Photo", "Photo/Classic Film Photo", "Photo/Noir Photo",
-  "Photo/Vintage Photo", "Photo/Drone Photo", "Illustration/Anime", "Illustration/Studio Anime", "Illustration/Comic 1",
-  "Illustration/Whimsical Watercolor", "Illustration/LowRes Pixel Art", "Illustration/Pop-Art", "Wild/Low-Poly Render",
+const STYLE_POPULAR = ["Photo/High Quality Photo", "Photo/Nostalgic Golden Hour", "Photo/Classic Film Photo", "Photo/Noir Photo",
+  "Photo/Vintage Photo", "Photo/Drone Photo", "Illustration/Anime", "Illustration/Manga", "Illustration/Comic 1",
+  "Illustration/Whimsical Watercolor", "Illustration/Pixel Art 16-bit", "Illustration/Pop-Art", "Wild/Low-Poly Render",
   "Wild/Miniature Diorama", "Wild/Paper Cut Diorama", "Effects/Pencil Sketch", "Effects/Stained Glass", "Effects/Double Exposure",
   "Photo/Product Packshot", "Art/Oil Painting", "Art/Line Art", "Design/Clay Figure", "Design/Origami", "Design/Flat Vector", "Design/Neon Poster"];
+// 🎨 Styles retired in 1.6.43 (184 → 100: near-copies of another style). Not in the grid and no preview is made (unless
+// its preview was already made: styleRetired), but a preset, a saved setting or a ♥ Favourite that names one still works (Z_STYLES keeps them all).
+const STYLE_RETIRED = new Set([
+  "Photo/Casual Photo", "Photo/Low Quality Photo", "Photo/Nostalgic Warm Photo", "Photo/Warm Portrait Film Photo",
+  "Photo/Vibrant Analog Photo", "Photo/Sun-Kissed 35mm", "Photo/Family Album Photo", "Photo/Dramatic Dark Lighting",
+  "Photo/Dark-Side Photo", "Photo/Dramatic Light & Shadow", "Photo/Ochre & Shadows Photo",
+  "Photo/High Key Cinematic Portrait", "Photo/Top-Tier Magazine Photo", "Photo/Quiet Luxury Photo",
+  "Photo/Unconventional Viewpoint", "Photo/Dramatic Viewpoint", "Photo/Daylight Paparazzi",
+  "Photo/Vivid Daylight Photo", "Photo/Theatrical Illusion", "Photo/Production Photo",
+  "Photo/80s Dark Fantasy Photo", "Photo/Experimental Toy Camera Photo", "Photo/Spotlight Stage Photo",
+  "Photo/Minimalist Photo", "Photo/Modern Pin-Up photo", "Photo/High-Key Fashion Photo",
+  "Photo/Orthochromatic Spirit Photo", "Photo/Synthwave Photo", "Photo/Exposed Film Set", "Photo/Burning Man Playa",
+  "Photo/Pop Photo", "Photo/Unease Shadow Photo", "Photo/Teal and Orange Photo", "Photo/Pastel Dream Aesthetic",
+  "Illustration/Comic 2", "Illustration/Comic 3", "Illustration/Explosive Cover Art",
+  "Illustration/Intense Pop Illustration", "Illustration/Ultimate Anime", "Illustration/Studio Anime",
+  "Illustration/Neon Rampage Illustration", "Illustration/Cyber Idol", "Illustration/Ink Frenzy",
+  "Illustration/Ink & Shadow", "Illustration/Digital Engraving", "Illustration/Modern Ukiyo-e Print",
+  "Illustration/Digital Risograph", "Illustration/Minimalist Digital Illustration", "Illustration/LowRes Pixel Art",
+  "Illustration/Crime Game Character Portrait", "Illustration/Epic Greg", "Illustration/Dark Comic Illustration",
+  "Illustration/Electric Blue Outline", "Illustration/Unsettling", "Illustration/Retro Game Sprite",
+  "Effects/Marble Statue", "Effects/Low-Poly", "Effects/Hologram", "Effects/Layered Paper Cut",
+  "Effects/Cartoon Portrait", "Effects/Concept Art Painting", "Effects/Dramatic Light",
+  "Effects/Sparkler Light Trail", "Effects/Fluted Glass", "Effects/Made of Smoke", "Effects/Torn Paper",
+  "Wild/Retro Pinball Backglass", "Wild/Folk-Art Mosaic", "Wild/City Light Poster", "Wild/Fridge Magnet",
+  "Wild/Vintage VGA Monitor", "Wild/Ancient D&D Character Sheet", "Wild/Christmas Window Display",
+  "Wild/Little Music Box", "Wild/Hallway Frame Sign", "Wild/Victorian Scrapbook Page", "Wild/Vintage Reel Frame",
+  "Wild/Coffee-Cup Art Print", "Wild/Cassette Tape Sleeve", "Wild/Jigsaw Puzzle", "Wild/Holographic Device",
+  "Art/Ballpoint Sketch", "Design/Logo Mark", "Design/Silhouette Art"]);
 const NEW_FAST = ["zimage", "qwen21", "krea2", "fibo2", "ideogram4"];  // FLUX.2 [klein] 4B: named by the model, so its LoRAs and models match
 const OPTS_KEY = "beestudio.opts";
 const PERF_KEY = "protoart.perf";
@@ -2054,6 +2082,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🎨 100 styles instead of 184</b>: styles that looked almost the same as another one (several warm film looks, several dark moody ones, Comic 2 and 3, two of the anime styles, copies across tabs such as Marble Statue, Low-Poly and Hologram…) are out of the grid, and 🐶 Make previews no longer makes their corgis. A style whose preview was already made stays, a preset or saved setting that uses one still works, and one in your ♥ Favourites stays there.",
+              "<b>🎬 Video: a Reference and a start picture together</b>: ⭐ Reference and 🖼 Start from this picture (or 🏁 End on this picture) no longer have to be one or the other. Start from your scene, and give a close-up of the person in it as the Reference: their face stays theirs as they move. Video's How to also has two tips from people making music videos (dark scenes, several people).",
               "<b>📥 Drop files on the window to add them</b>: drag LoRAs, picture models, VAEs, ControlNets or embeddings (.safetensors), a FLUX.2 Klein text reader (.safetensors or .gguf), or a workflow (.json / .zip) anywhere onto the app. It says what each file is and, with <b>Add</b>, copies it into the app's folder for its kind (on the same drive a copy takes no extra space); the file you dropped isn't changed. Pictures still go to the area you drop them on.",
               "<b>🔤 Your own text reader for FLUX.2 Klein</b>: Klein reads your prompt with Qwen3 (4B with Qwen3-4B, 9B with Qwen3-8B). A changed copy of that reader (an “uncensored” / abliterated one, as a .safetensors or a llama.cpp .gguf file) dropped on the window or installed from Hugging Face is listed as a model, <b>FLUX.2 Klein 4B · with reader …</b>. The first picture makes its fast-engine copy (one time, ~2.5 GB for 4B; the picture model and decoder are Klein's own, linked); LoRAs work as with Klein. A reader for another size is refused with the reason.",
               "<b>📥 Hugging Face links to LoRAs and single files</b> (Models → 📥 Add from link or ⬇ Hugging Face): a link to a LoRA, a FLUX.2 Klein or MOSS-Image file, a VAE or a text reader, or a repo of them, lists each file with what it is and an <b>Install</b> button (into the app's folder for its kind), instead of “Only SD 1.5 and SDXL single-file checkpoints”. <b>CivArchive</b> links (civarchive.com) work like Civitai ones; for a model Civitai removed, it says to download it from a place its CivArchive page lists and drop it on the window.",
@@ -2950,7 +2980,8 @@ const protoartApp = createApp({
               "<b>Describe the clip</b>: what happens and how the camera moves, the light and the style, and what it sounds like (what someone says, in quotes; music; sounds). MiniMax-H3 makes the picture and the sound together, 24 frames a second.",
               "<b>Quality</b>: <b>🎯 Best motion</b> is the original MiniMax-H3 model: livelier, more natural movement (a running puppy really gallops). <b>⚡ Fast draft</b> is H3-Tiny, a smaller version: about a quarter quicker, for a first look at an idea, with stiffer motion (about 18 GB the first time you use it, then a 4-bit copy is made once). <b>🚀 3 steps</b> is the original model again, in 3 steps instead of 8, with TaoMate's 3-step adapter (182 MB the first time, checked before it's used; the same MiniMax H3 licence): the drawing takes well under half as long, the motion stays the original model's, and the sound can come out a little thinner.",
               "<b>🔊 Loudness</b>: every clip's sound is measured (the broadcast way, in LUFS) and set to one level, -16 LUFS, with a plain volume change that never pushes the loudest moment past the ceiling. Near-silent clips (meant to be quiet) and clips already at the level are left as they are. <b>🛡 Prompt guards</b>: when someone speaks (words in quotes with says, asks, whispers…) and nothing sings, “Every line is spoken in a natural talking voice, not sung.” is added; when hands are in the shot and no rings, gloves or jewellery are asked for, “Every hand in the shot is bare, with no rings or jewellery on any finger.”; and “…” inside spoken words becomes a comma or a full stop. The clip's settings in the Library list the guards used.",
-              "<b>Pictures</b> (optional): <b>⭐ Reference</b>: your cat, a person or a product in a new clip (call it “Picture 1” in the description, e.g. “the cat from Picture 1 chases a butterfly”); the picture itself isn't in the clip. <b>🖼 Start from this picture</b>: the clip starts from your picture and it comes to life. <b>🏁 End on this picture</b>: the clip lands on your picture. Start and end together: the clip makes the motion from one to the other (the bear lying on its rock → the bear drinking at the pond). The Size is set to the picture's shape by itself. A Reference and start / end pictures can't be mixed: the video model was made for one kind or the other; to have your character in a moving clip, put them in the start picture. Choose… or drop a picture on a slot.",
+              "<b>Pictures</b> (optional): <b>⭐ Reference</b>: your cat, a person or a product in a new clip (call it “Picture 1” in the description, e.g. “the cat from Picture 1 chases a butterfly”); the picture itself isn't in the clip. <b>🖼 Start from this picture</b>: the clip starts from your picture and it comes to life. <b>🏁 End on this picture</b>: the clip lands on your picture. Start and end together: the clip makes the motion from one to the other (the bear lying on its rock → the bear drinking at the pond). The Size is set to the picture's shape by itself. A Reference and start / end pictures go together: the start picture sets the scene, and a close-up of the person in it as the ⭐ Reference keeps their face the same as they move (each picture adds a little time). Choose… or drop a picture on a slot.",
+              "<b>Tips from people making music videos with MiniMax-H3</b>: <b>very dark scenes</b> can get dots or little boxes in the sky, and another seed doesn't help; making the clip bigger and enlarging it less afterwards gets rid of almost all of them (it takes longer). <b>Scenes with several people</b>: the model likes to give them the same face, so describe each person as distinctly as you can (age, hair, clothes, build), and give the one in close-up a ⭐ Reference.",
               "<b>🔍 Enlarge 2× after</b>: every frame is made twice as big at the end (Real-ESRGAN x2plus, a minute or two). Making a clip small and enlarging it takes about half the time of making it big, with a little less fine detail: e.g. 480 × 320 enlarged to 960 × 640.",
               "<b>Size and length</b>: square 480 / 640 / 768, wide up to 1344 × 768, tall up to 768 × 1344; 2, 5, 10 or 15 seconds. The model was made for 5 to 15 seconds at a 768 short side: 2 s and smaller sizes are quicker tests and may look rougher. Sizes and lengths too big for this Mac's memory are greyed out.",
               "<b>How long it takes</b>: shown under the form before you start, and closer after your first clip (the app learns this Mac's speed). On an 8 GB M1 a 2-second 480 clip took about 1.5 hours; 5 s at 480 about 2–3 hours. Big Macs take minutes. It runs in the queue: you can keep using the app, pictures wait behind it, and ■ Stop ends it.",
@@ -3107,7 +3138,7 @@ const protoartApp = createApp({
               "<b>Tabs</b>: ★ Popular (it opens there), All, ♥ Favourites (press ♡ on a card), then Photo, Illustration, Art (painting, drawing, printmaking), Design (craft, 3D, logos, stickers), Wild and Effects. The search box finds a style by name.",
               "<b>Which model</b>: on Z-Image, FLUX, Klein and MiniMax-H3 a style adds a description around your words; on SD 1.5 and SDXL (Pony, Illustrious…) it adds a few short tags after your words and its own negative prompt, so your words aren't cut off.",
               "<b>🐶 Make previews</b>: draws the same corgi on a grassy hill in every style that has no picture yet, with the model picked in Create (Z-Image Turbo is what most styles are written for). It runs one after another (about 50 s a picture on an 8 GB Mac) and can be stopped and started again; only the missing ones are made.",
-              "184 styles: 125 from ZImagePowerNodes by Martin Rizzo (MIT) and 59 written for Protoart Studio.",
+              "100 styles, from ZImagePowerNodes by Martin Rizzo (MIT) and written for Protoart Studio (84 near-copies of others were retired in 1.6.43).",
             ] },
             { h: "🌀 Hidden picture: a shape hidden in a scene (optical illusion)", items: [
               "Image to image → ✨ Edit with words → 🔤 Fill a shape → <b>🌀 Hidden picture</b>. The shape is hidden in a whole scene: up close you see the scene, and when you step back, squint or look at a small copy the shape appears (the “QR Code Monster” illusions).",
@@ -14407,12 +14438,19 @@ const protoartApp = createApp({
       this.film.applied = null;
     },
     zstyleList() {  // 🎨 the styles in the picked tab (All, ★ Popular, ♥ Favourites or a category), or matching the search
-      const all = window.Z_STYLES || [], q = (this.zstyle.q || "").trim().toLowerCase(), c = this.zstyle.cat;
+      const every = window.Z_STYLES || [], q = (this.zstyle.q || "").trim().toLowerCase(), c = this.zstyle.cat;
+      if (c === "Favourites" && !q) return every.filter((S) => this.styleFavs.includes(this.styleId(S)));  // (yours, even retired)
+      const all = every.filter((S) => !this.styleRetired(S));
       if (q) return all.filter((S) => S.name.toLowerCase().includes(q) || this.zstyleLabel(S).toLowerCase().includes(q) || S.cat.toLowerCase() === q);
       if (c === "All") return all;
       if (c === "Popular") return all.filter((S) => STYLE_POPULAR.includes(S.cat + "/" + S.name));
       if (c === "Favourites") return all.filter((S) => this.styleFavs.includes(this.styleId(S)));
       return all.filter((S) => S.cat === c);
+    },
+    styleRetired(S) {  // 🎨 one of the 84 near-copies, unless it already has its preview (bundled or made on this Mac): kept
+      if (!STYLE_RETIRED.has(S.cat + "/" + S.name)) return false;
+      const id = this.styleId(S);
+      return !this.stylePics[id] && !(window.STYLE_THUMBS || []).includes(id);
     },
     styleId(S) { return (S.cat + "-" + S.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); },
     styleFav(S) {  // ♥ on a card: add or take it out of Favourites
@@ -14439,7 +14477,8 @@ const protoartApp = createApp({
       const P = this.stylePrev;
       if (P.busy) { P.stop = true; this.status = "🐶 Stopping after this picture…"; return; }
       await this.loadStylePics();
-      const list = (onlyShown ? this.zstyleList() : window.Z_STYLES || []).filter((S) => !this.stylePics[this.styleId(S)]);
+      const list = (onlyShown ? this.zstyleList() : window.Z_STYLES || [])
+        .filter((S) => !this.styleRetired(S) && !this.stylePics[this.styleId(S)]);
       if (!list.length) return (this.status = "🐶 Every style shown has its corgi already");
       const m = this.currentModel, fam = this.family;
       if (!m) return (this.error = "Pick a model in Create first (Z-Image Turbo is what the styles are written for).");

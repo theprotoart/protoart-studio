@@ -124,7 +124,6 @@
       vidSetPic(slot, path) {
         if (!path) return;
         this.vid[slot] = path;
-        if (slot === "star") { this.vid.first = ""; this.vid.last = ""; } else this.vid.star = "";  // one kind or the other
         this.vid.sizeMsg = "";
         this.vidSave();
         if (slot === "first" || (slot === "last" && !this.vid.first)) this.vidMatchSize(path);

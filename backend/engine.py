@@ -2319,8 +2319,6 @@ class Engine:
         refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Reference
         first = args.get("first") or None  # 🖼 Start from this picture
         last = args.get("last") or None  # 🏁 End on this picture
-        if refs and (first or last):
-            raise UserError("🎬 Video: " + hve.REF_OR_FRAMES)
         if not hve.licence_accepted():
             raise UserError(f"🎬 Video: accept the {hve.LICENCE_NAME} first (the card at the top of the Video tab).")
         if not h3_engine.ready():

@@ -254,8 +254,12 @@ def test_video_choices_reach_the_worker(tmp_path):
         hve.clip("py", "a puppy runs", 480, 480, 2, 7)
         assert [s for s, _ in seen] == ["text", "dit", "vae"]  # no picture: no picture stage
         assert hve.star_prompt("<Picture 1> runs", ["x"]) == "<Picture 1> runs"
-        for bad in ({"refs": [str(pic)], "first": str(pic)}, {"refs": [str(pic)], "last": str(pic)},
-                    {"first": str(tmp_path / "gone.png")}, {"last": str(tmp_path / "gone.png")}):
+        seen.clear()
+        hve.clip("py", "the bear from Picture 1 gets up", 480, 320, 2, 7, refs=[str(pic)], first=str(pic))  # ⭐ + 🖼 together
+        req = seen[0][1]
+        assert req["refs"] == [str(pic)] and req["first"] == str(pic) and "refs" in [st for st, _ in seen]
+        for bad in ({"first": str(tmp_path / "gone.png")}, {"last": str(tmp_path / "gone.png")},
+                    {"refs": [str(pic)], "first": str(tmp_path / "gone.png")}):
             try:
                 hve.clip("py", "x", 480, 480, 2, 7, **bad)
                 raise AssertionError(bad)
@@ -278,3 +282,26 @@ def test_start_picture_picks_its_own_size():
     assert m(1000, 1000, 672, 448) == "480x480"        # square
     assert _vjs("L.matchSize(0, 0, null)") is None
     assert _vjs("(() => { const z = L.matchSize(6000, 4000, {w: 768, h: 768}, (w, h) => w * h < 200000); return z.w + 'x' + z.h; })()") == "480x320"
+
+
+def test_references_and_start_picture_together():
+    """⭐ a reference (its own size) + 🖼 a start frame and 🏁 an end frame: the reference takes slot 0 after the text,
+    the clip (audio and video) starts one slot later, and the keyframes sit at the clip's first / last frame."""
+    import numpy as np
+    import h3_video as hv
+    ntext, lat, rows, cols, audio = 10, 7, 4, 6, 20
+    p = hv.positions(ntext, lat, rows, cols, audio, [(5, 5), (rows, cols), (rows, cols)], [None, "first", "last"])
+    ref = p[ntext:ntext + 25]
+    first = p[ntext + 25:ntext + 25 + rows * cols]
+    last = p[ntext + 25 + rows * cols:ntext + 25 + 2 * rows * cols]
+    sound = p[ntext + 25 + 2 * rows * cols:ntext + 25 + 2 * rows * cols + 2 * audio]
+    video = p[-lat * rows * cols:].reshape(lat, rows * cols, 3)
+    assert np.all(ref[:, 0] == ntext)
+    assert np.all(sound[:audio, 0] == ntext + 1 + np.arange(audio))
+    assert np.all(first[:, 0] == video[0, :, 0]) and np.all(first[:, 1:] == video[0, :, 1:])
+    keys_only = hv.positions(ntext, lat, rows, cols, audio, [(rows, cols)] * 2, ["first", "last"])
+    alone_last = keys_only[ntext + rows * cols:ntext + 2 * rows * cols]
+    assert np.allclose(last[:, 0], alone_last[:, 0] + 1)  # (the same place in the clip, one slot later)
+    # one kind alone is as before
+    only_keys = hv.positions(ntext, lat, rows, cols, audio, [(rows, cols)], ["first"])
+    assert np.all(only_keys[ntext:ntext + rows * cols, 0] == ntext)
