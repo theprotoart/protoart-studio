@@ -117,7 +117,17 @@ class AlphaBranch:
         nr = self._gn(rgb.astype(mx.float32), p + ".rgb_norm")
         k, v = self._conv(nr, p + ".to_k"), self._conv(nr, p + ".to_v")
         tok = lambda t: t.reshape(n, h * wd, self.heads, hd).transpose(0, 2, 1, 3)  # noqa: E731
-        o = mx.fast.scaled_dot_product_attention(tok(q), tok(k), tok(v), scale=1.0 / math.sqrt(hd))
+        qt, kt, vt = tok(q), tok(k), tok(v)
+        mx.eval(qt, kt, vt)
+        # in slices of queries: all at once, a 1024 picture's 16,384 tokens asked Metal for one 8 GB buffer (its
+        # limit is 4 GB) on an 8 GB Mac; each slice's scores stay under ~0.5 GB, the result is the same
+        step = max(256, int(2 ** 27 // max(1, self.heads * kt.shape[2])))
+        parts = []
+        for i in range(0, qt.shape[2], step):
+            part = mx.fast.scaled_dot_product_attention(qt[:, :, i:i + step], kt, vt, scale=1.0 / math.sqrt(hd))
+            mx.eval(part)
+            parts.append(part)
+        o = mx.concatenate(parts, axis=2) if len(parts) > 1 else parts[0]
         o = o.transpose(0, 2, 1, 3).reshape(n, h, wd, c)
         return a + self._conv(o, p + ".to_out")
 

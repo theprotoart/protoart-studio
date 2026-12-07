@@ -33,3 +33,13 @@ def test_wired_in():
     assert 'id: "alphaanything"' in a and "(this.sys.ram_gb || 0) >= 7.5" in a
     h = (ROOT.parent / "app" / "renderer" / "index.html").read_text()
     assert 'v-model="post.cut.describe"' in h
+
+
+def test_cross_attention_in_slices():
+    """A 1024 picture's 16,384 tokens in one attention asked Metal for an 8 GB buffer (its limit is 4 GB) on the
+    8 GB Mac: the queries go in slices, each slice's scores well under that."""
+    src = (Path(__file__).resolve().parents[1] / "alpha_mlx.py").read_text()
+    assert "for i in range(0, qt.shape[2], step)" in src and "2 ** 27" in src
+    heads, tokens = 8, 128 * 128
+    step = max(256, int(2 ** 27 // (heads * tokens)))
+    assert heads * step * tokens * 4 < 2 ** 32 // 4  # each slice's float32 scores: under a quarter of the limit
