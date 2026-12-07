@@ -1411,7 +1411,7 @@
         <button class="ghost" :class="{on: flowUi.more}" @click="flowUi.more = !flowUi.more" title="Save, open, clear, zoom, re-use">⋯</button>
         <div v-if="flowUi.more" class="flow-more-menu" @click.self="flowUi.more = false">
           <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport(); flowUi.more = false" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save chain…</button>
-          <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click(); flowUi.more = false" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open a chain or ComfyUI workflow…</button>
+          <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click(); flowUi.more = false" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, a .zip of them as Civitai gives them, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open a chain or ComfyUI workflow…</button>
           <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear(); flowUi.more = false">🗑 Clear the canvas</button>
           <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ Re-use unchanged steps</label>
           <span class="flow-zoom">Zoom <button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
@@ -1419,7 +1419,7 @@
             <button class="ghost small" @click="flowZoomTo(Math.min(1.6, +(flow.zoom * 1.2).toFixed(2)))" title="Zoom in">＋</button></span>
         </div>
       </span>
-      <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp" hidden @change="flowImportFile">
+      <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp,.zip,application/zip" hidden @change="flowImportFile">
       <span class="grow"></span>
       <span class="flow-howto" tabindex="0" title="Double-click (or right-click) the canvas to add a step · hold Space and drag (or drag the background) to move around · drag from Out ● to In ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · ▶ Run chain starts it once no step shows ⚠.">? How it works</span>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"

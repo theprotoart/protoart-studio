@@ -613,6 +613,29 @@ def handle_quick(cmd, a):
         path = a.get("path")
         if path and not (os.path.isabs(path) and os.path.isfile(path)):
             raise ValueError("That file wasn't found.")
+        if path and path.lower().endswith(".zip"):  # a Civitai workflow download: its biggest workflow
+            import shutil
+            import tempfile
+            import link_import
+            tmp = Path(tempfile.mkdtemp(prefix="wf-", dir=str(paths.HOME / "tmp" if (paths.HOME / "tmp").is_dir() else None)))
+            z = tmp / "workflow.zip"
+            shutil.copyfile(path, z)
+            found = []
+            for f in link_import.workflow_files(str(z)):
+                try:
+                    g = link_import.graph_from_file(f)
+                except Exception:  # noqa: BLE001
+                    g = None
+                if g:
+                    found.append((link_import._size(g), f))
+            if not found:
+                raise ValueError("That .zip has no ComfyUI workflow in it (no .json, or a picture with one inside).")
+            found.sort(reverse=True)
+            r = comfy_chain.read(path=found[0][1])
+            if len(found) > 1:
+                r.setdefault("notes", []).append(f"The .zip had {len(found)} workflows: this is the biggest ({os.path.basename(found[0][1])}). "
+                             "The others: " + ", ".join(os.path.basename(f) for _, f in found[1:]))
+            return r
         if a.get("probe"):  # a picture dropped on Chain: a workflow inside it, or just a picture (no error, no traceback)
             try:
                 return comfy_chain.read(path=path, text=a.get("text"))

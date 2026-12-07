@@ -2,6 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
+- 🔗 Chain: a workflow `.zip` (as Civitai packs them) dropped on the canvas or picked with 📂 Open: `comfy_chain` unpacks it safely (`link_import.workflow_files`), opens the biggest workflow and names the others.
 - ✒️ Unlimited-SVG: an attribute written twice in one tag (the model's correction, e.g. fill then fill="none") is kept once, the last one: the file was invalid XML and browsers refused it. Mac test after the 8 GB fix: the café portrait as a photo, 16,962 words of code (414 shapes, 203 colours, 42 KB) in 5.6 min of writing at ~54 a second, peak 4.8 GB, no restart.
 - ✒️ Unlimited-SVG on 8 GB Macs: mlx-vlm pins ("wires") the model while it writes, up to macOS's whole recommended working set; the Mac froze and restarted as the photo run started. Under 12 GB nothing is pinned now, the cache stays at 1 GB and memory is capped at 5.5 GB. (Logo run after the single-load fix: loaded once, 21 s of writing, peak 4.8 GB.)
 - ✒️ Unlimited-SVG works on the 8 GB Mac: a test logo redrawn as 10 clean shapes (circle, star, badge and the letters as paths) in 35 s of writing (774 words of code, ~71 a second, peak 7.8 GB). Baidu's `auto_map` (PyTorch code) is removed from the copy's settings so mlx-vlm loads it once (it failed, then loaded twice: ~4 min lost); a processor built by hand stays as the fallback; the SVG is shown at the picture's own size.

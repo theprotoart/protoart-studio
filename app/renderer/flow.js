@@ -1105,6 +1105,7 @@
         const file = [...(e.dataTransfer?.files || [])][0];
         if (!file) return;
         if (/\.json$/i.test(file.name)) { const r = new FileReader(); r.onload = () => this.flowImportText(String(r.result || "")); r.readAsText(file); return; }
+        if (/\.zip$/i.test(file.name)) return this.flowImportComfy({ path: window.bee.pathForFile(file) });  // a Civitai workflow .zip
         if (/^image\//.test(file.type)) {  // a picture: its ComfyUI workflow if it has one, else a Picture step there
           const path = window.bee.pathForFile(file), at = this.flowPoint(e);
           const el = e.target && e.target.closest && e.target.closest("[data-flow-node]");
