@@ -142,6 +142,26 @@ def _vae_tiles(model):
         return False
 
 
+def _klein_size_check(loras, base):
+    """A FLUX.2 Klein LoRA made for the other size (4B / 9B) can't fit: say so plainly instead of mflux's shape error.
+    The size is read from the file's training notes (ss_base_model_version, e.g. "flux2_klein_9b") or its name."""
+    import re
+    import struct
+    want = "9b" if "9b" in str(base) else "4b"
+    for p, _ in loras:
+        try:
+            with open(p, "rb") as f:
+                n = struct.unpack("<Q", f.read(8))[0]
+                meta = (json.loads(f.read(n)) if n < 100_000_000 else {}).get("__metadata__") or {}
+        except (OSError, ValueError, struct.error):
+            meta = {}
+        text = " ".join(str(meta.get(k) or "") for k in ("ss_base_model_version", "modelspec.architecture")).lower()
+        m = re.search(r"klein[^a-z0-9]?(4|9)b", text) or re.search(r"klein[^a-z0-9]?(4|9)b", Path(str(p)).name.lower())
+        if m and f"{m.group(1)}b" != want:
+            raise ValueError(f"{Path(str(p)).stem} is made for FLUX.2 Klein {m.group(1)}B: pick Klein {m.group(1)}B "
+                             f"to use it (it can't fit Klein {want.upper()}).")
+
+
 def total_ram_gb():
     try:
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
@@ -395,6 +415,9 @@ class Worker:
         send({"type": "status", "msg": f"Loading {name} (fast engine)…"})
         t0 = time.time()
         import lokr_mlx  # LoKr files (Flow-DPO…) aren't mflux's: attached after the model is built
+        if self.family == "flux2":
+            _klein_size_check(loras, base)
+        # LoKr files (Flow-DPO, FLUX.2 Klein ones from ai-toolkit with BFL names…) are attached by lokr_mlx, exactly
         lokrs = [(p, s) for p, s in loras if str(p).endswith(".safetensors") and lokr_mlx.is_lokr(p)]
         plain = [(p, s) for p, s in loras if (p, s) not in lokrs]
         lora_kw = dict(lora_paths=[p for p, _ in plain] or None, lora_scales=[float(s) for _, s in plain] or None)
