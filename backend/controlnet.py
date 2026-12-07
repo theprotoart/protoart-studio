@@ -612,6 +612,18 @@ def make_map(kind, image, width, height, depth_estimator=None, already_map=False
     raise ValueError(f"Unknown control type {kind}")
 
 
+def canny_image(image, low=100, high=200):
+    """✏️ Canny edges of a picture at its own size (white lines on black), as ComfyUI's Canny node. Thresholds 0–255;
+    ComfyUI's own (0.01–0.99) are scaled up."""
+    import cv2
+    from PIL import Image
+    low, high = float(low), float(high)
+    if high <= 1:
+        low, high = low * 255, high * 255
+    gray = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2GRAY)
+    return Image.fromarray(cv2.Canny(gray, int(low), int(max(high, low + 1)))).convert("RGB")
+
+
 def depth_size(size):
     return size if size in DEPTH_MODELS else "small"
 

@@ -22,7 +22,7 @@
     { id: "handfix", icon: "🖐", label: "Fix hands", in: true, out: "picture", group: "finish", tip: "Finds each hand (Florence-2), cuts it out with room around it and draws it again properly (FLUX.2 Klein is told to fix it; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
     { id: "describe", icon: "📝", label: "Describe", in: true, out: "text", group: "finish", tip: "Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty; into a Make step it re-imagines the picture" },
-    { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, restore faces, tiled upscale, cut out, film look" },
+    { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, restore faces, tiled upscale, cut out, film look, depth map, edge map (Canny)" },
   ];
   const TOOLS = [
     { id: "enhance", icon: "✨", label: "Enhance & upscale", hint: "Sharper and bigger (Tools → Enhance's settings)" },
@@ -31,6 +31,8 @@
     { id: "cutout", icon: "✂", label: "Cut out", hint: "Takes the background away (Tools → Cut out's settings)" },
     { id: "film", icon: "🎞", label: "Film look", hint: "Colour, grain and glow of a film (Tools → Film look's settings)" },
     { id: "detail", icon: "🔍", label: "Add detail (Z-Image Tile)", hint: "More detail, the picture kept: Z-Image Tile, the newest (as Image to image → Add detail); same size or 2× bigger" },
+    { id: "depth", icon: "🌊", label: "Depth map (Depth Anything V2)", hint: "A grey picture of how far away everything is (near is light). Into ✏️ Edit with words (FLUX.2 Klein) it keeps the layout while the words change the rest" },
+    { id: "canny", icon: "✏️", label: "Edge map (Canny)", hint: "White outlines on black. Into ✏️ Edit with words (FLUX.2 Klein) it keeps the shapes while the words change the rest" },
   ];
   // the ones people look for by name, one click each on the bar (a Tool step with its tool chosen)
   const QUICK = [
@@ -1007,6 +1009,11 @@
           n.sid = st.id;
           byStep[st.id] = Object.assign(n, { sid: st.id });
           if (st.type === "tool") n.tool = st.tool;
+          if (st.type === "tool" && st.tool === "canny" && st.low != null) n.opts = { low: st.low, high: st.high };
+          if (st.type === "edit") {  // FLUX.2 Klein with reference pictures (a depth / edge map, a person…)
+            n.model = pick("edit", st.model_name);
+            n.prompt = st.prompt || "";
+          }
           if (st.type === "pic" && st.picture) notes.push(`choose the picture “${st.picture}” in its 🖼 step`);
           if (st.type === "make" || st.type === "redraw" || st.type === "hires") {
             n.model = pick(st.type, st.model_name);
@@ -1021,6 +1028,7 @@
             }
           }
           if (st.from && byStep[st.from]) this.flow.links.push({ from: byStep[st.from].id, to: n.id });
+          (st.refs || []).forEach((r, i) => { if (byStep[r]) this.flow.links.push({ from: byStep[r].id, to: n.id, port: ["p2", "p3", "p4"][i] }); });
         }
         for (const n of this.flow.nodes) delete n.sid;
         const first = r.steps.find((x) => x.type === "make");
@@ -1342,6 +1350,8 @@
           return run(...D.fastJob(d, path, this.form.seed));
         }
         if (n.tool === "film") return run("film", { ...cur, ...this.post.film });
+        if (n.tool === "depth") return run("postprocess", { ...cur, action: "depth", depth_model: "small", style: "gray", ...own });
+        if (n.tool === "canny") return run("postprocess", { ...cur, action: "canny", low: 100, high: 200, ...own });
         if (n.tool === "cutout") {
           const o = this.post.cut;
           return run("cutout", { ...cur, mode: "save", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold, softness: o.softness,

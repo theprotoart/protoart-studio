@@ -18,7 +18,11 @@ PASS_THROUGH = ("Reroute", "ImageScale", "ImageScaleBy", "ImageScaleToTotalPixel
 TOOLS = [("ultimatesdupscale", "tiled"), ("tiledupscal", "tiled"), ("imageupscalewithmodel", "enhance"),
          ("upscalemodel", "enhance"), ("facedetailer", "faces"), ("facerestore", "faces"), ("codeformer", "faces"),
          ("gfpgan", "faces"), ("rembg", "cutout"), ("removebackground", "cutout"), ("birefnet", "cutout"),
-         ("rmbg", "cutout"), ("backgroundremov", "cutout"), ("filmgrain", "film"), ("film", "film")]
+         ("rmbg", "cutout"), ("backgroundremov", "cutout"), ("filmgrain", "film"), ("film", "film"),
+         # control maps (comfyui_controlnet_aux and ComfyUI's own Canny): for FLUX.2 Klein workflows that hand them to
+         # the model as a reference picture
+         ("depthanything", "depth"), ("depth_anything", "depth"), ("midas", "depth"), ("zoe", "depth"),
+         ("depthmap", "depth"), ("canny", "canny")]
 # saved-workflow widget names, in order (the API format names them itself)
 WIDGETS = {
     "KSampler": ["seed", "control_after_generate", "steps", "cfg", "sampler_name", "scheduler", "denoise"],
@@ -33,7 +37,9 @@ WIDGETS = {
     "LatentUpscaleBy": ["upscale_method", "scale_by"], "LatentUpscale": ["upscale_method", "width", "height", "crop"],
     "FluxGuidance": ["guidance"], "CFGGuider": ["cfg"], "RandomNoise": ["noise_seed", "control_after_generate"],
     "BasicScheduler": ["scheduler", "steps", "denoise"], "KSamplerSelect": ["sampler_name"],
-    "Flux2Scheduler": ["steps", "width", "height"],  # FLUX.2 (Klein) workflows: steps, and the size it's made for
+    "Flux2Scheduler": ["steps", "width", "height"],
+    "Canny": ["low_threshold", "high_threshold"], "CannyEdgePreprocessor": ["low_threshold", "high_threshold", "resolution"],
+    "DepthAnythingV2Preprocessor": ["ckpt_name", "resolution"], "DepthAnything_V2": ["ckpt_name", "resolution"],  # FLUX.2 (Klein) workflows: steps, and the size it's made for
     "PrimitiveNode": ["value"], "PrimitiveString": ["value"], "PrimitiveStringMultiline": ["value"],
 }
 
@@ -157,6 +163,24 @@ def to_chain(d):
             got = g.get(nxt) if isinstance(nxt, tuple) else None
         return (Path(str(name)).name if name else None), list(reversed(loras))
 
+    def reference_pictures(ref):
+        """The pictures FLUX.2 Klein is given beside its prompt: ReferenceLatent nodes on the conditioning path, each
+        with a VAE-encoded picture -> their step ids, first first."""
+        out, got = [], g.get(ref) if isinstance(ref, tuple) else None
+        for _ in range(40):
+            if not got:
+                break
+            _, rn = got
+            if rn["type"] == "ReferenceLatent":
+                lat = g.get(rn["in"].get("latent")) if isinstance(rn["in"].get("latent"), tuple) else None
+                if lat and lat[1]["type"].startswith("VAEEncode"):
+                    sid = for_image(lat[1]["in"].get("pixels"))
+                    if sid:
+                        out.insert(0, sid)
+            nxt = rn["in"].get("conditioning") or rn["in"].get("conditioning_1") or rn["in"].get("positive")
+            got = g.get(nxt) if isinstance(nxt, tuple) else None
+        return out
+
     def add(step):
         step["id"] = f"c{len(steps) + 1}"
         steps.append(step)
@@ -176,7 +200,12 @@ def to_chain(d):
             sid = add({"type": "pic", "picture": str(g.value(n["in"].get("image")) or ""), "from": None})
         elif _tool_of(t):
             src = next((v for k, v in n["in"].items() if k in ("image", "images", "pixels") and isinstance(v, tuple)), None)
-            sid = add({"type": "tool", "tool": _tool_of(t), "comfy": t, "from": for_image(src)})
+            step = {"type": "tool", "tool": _tool_of(t), "comfy": t, "from": for_image(src)}
+            if step["tool"] == "canny":
+                lo, hi = _num(g.value(n["in"].get("low_threshold"))), _num(g.value(n["in"].get("high_threshold")))
+                if lo is not None and hi is not None:
+                    step.update(low=lo, high=hi)
+            sid = add(step)
         else:
             src = next((v for k, v in n["in"].items() if k in ("image", "images", "pixels") and isinstance(v, tuple)), None)
             if t not in PASS_THROUGH:
@@ -203,6 +232,7 @@ def to_chain(d):
         step = {"type": "make", "from": None}
         guider = g.get(ins.get("guider")) if isinstance(ins.get("guider"), tuple) else None
         gin = guider[1]["in"] if guider else ins
+        refs = reference_pictures(gin.get("positive") or gin.get("conditioning"))
         step["model_name"], step["loras"] = model_of(gin.get("model"))
         step["prompt"] = text(gin.get("positive") or gin.get("conditioning"))
         step["negative_prompt"] = text(gin.get("negative")) if gin.get("negative") else ""
@@ -253,6 +283,12 @@ def to_chain(d):
                 step["type"], step["from"] = "redraw", for_sampler(ins.get("latent_image"))
             else:
                 skipped.append(ln["type"])
+        if refs and step["type"] == "make":
+            # FLUX.2 Klein with reference pictures (ReferenceLatent): an edit that starts from the first one (a depth
+            # or edge map keeps the layout, a person keeps the likeness); more pictures become its extra pictures
+            step["type"], step["from"] = "edit", refs[0]
+            if len(refs) > 1:
+                step["refs"] = refs[1:4]
         if step["type"] in ("redraw", "hires"):
             step["strength"] = round(denoise, 2) if denoise is not None and denoise < 1 else 0.5
         elif denoise is not None and denoise < 1:
@@ -267,17 +303,17 @@ def to_chain(d):
     for nid, n in g.nodes.items():
         if n["type"] in SAMPLERS and nid not in memo:
             for_sampler(("link", nid))
-    if not any(s["type"] in ("make", "redraw") for s in steps):
+    if not any(s["type"] in ("make", "redraw", "edit") for s in steps):
         return None
     # prompts sent without wires (cg-use-everywhere): the settings reader knows those
-    if any(s["type"] in ("make", "redraw") and not s.get("prompt") for s in steps):
+    if any(s["type"] in ("make", "redraw", "edit") and not s.get("prompt") for s in steps):
         try:
             import settings_import
             found = settings_import.parse_comfy(d) or {}
         except Exception:  # noqa: BLE001
             found = {}
         for s in steps:
-            if s["type"] in ("make", "redraw") and not s.get("prompt") and found.get("prompt"):
+            if s["type"] in ("make", "redraw", "edit") and not s.get("prompt") and found.get("prompt"):
                 s["prompt"] = found["prompt"]
                 s["negative_prompt"] = s.get("negative_prompt") or found.get("negative_prompt", "")
     seen, uniq = set(), []

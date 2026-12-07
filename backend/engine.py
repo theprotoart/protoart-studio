@@ -5597,7 +5597,8 @@ class Engine:
         started = time.time()
 
         # "both" = enhance & upscale first, then restore faces on the sharper result (one saved image).
-        steps = {"faces": ["faces"], "enhance": ["enhance"], "both": ["enhance", "faces"], "depth": ["depth"]}.get(action)
+        steps = {"faces": ["faces"], "enhance": ["enhance"], "both": ["enhance", "faces"], "depth": ["depth"],
+                 "canny": ["canny"]}.get(action)
         if not steps:
             raise UserError(f"Unknown action: {action}")
         out = image
@@ -5615,6 +5616,13 @@ class Engine:
                 out = cnet.depth_image(est, out, style, threshold=thr, near=near)
                 settings["depth"] = {"model": cnet.DEPTH_MODELS[size][0], "size": size, "style": style,
                                      **({"threshold": thr} if thr > 0 else {}), **({"near": near} if near < 1 else {})}
+                continue
+            if step == "canny":  # ✏️ Canny edges (ComfyUI's Canny node): white lines on black, at the picture's size
+                import controlnet as cnet
+                low, high = args.get("low", 100), args.get("high", 200)
+                self.emit({"type": "status", "msg": "Finding the edges (Canny)…"})
+                out = cnet.canny_image(out, low, high)
+                settings["canny"] = {"low": low, "high": high}
                 continue
             if step == "enhance" and (args.get("options") or {}).get("instant") \
                     and (args.get("options") or {}).get("upscaler") == "seedvr2":
@@ -5717,8 +5725,8 @@ class Engine:
                 else:
                     out = restored
                 settings["face_restore"] = info
-        kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth"}[action]
-        if kind != "depth":  # (a depth map is a picture of distances: no transparency)
+        kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth", "canny": "canny"}[action]
+        if kind not in ("depth", "canny"):  # (a depth map or an edge map: no transparency)
             out = put_alpha(out, alpha)
 
         settings.update(width=out.width, height=out.height, seconds=round(time.time() - started, 1))
