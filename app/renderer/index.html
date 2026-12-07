@@ -3123,6 +3123,11 @@
                   <button v-for="u in upscalerPicks('quality')" :key="'uq' + u.id" class="chip rec" :class="{on: upscaler().id === u.id}" @click="post.enh.upscaler = u.id" :title="u.tip">{{ u.label }} <span class="hint">· {{ upscalerUse(u) }}</span></button></div>
               </div>
               <div class="hint up-tip">{{ upscaler().tip }}</div>
+              <template v-if="post.enh.upscaler === 'kandinsky'">
+                <label title="0 stays closest to your picture; 8 makes up the most new detail (Kandinsky's own presets)">Creativity <span class="mod-val">{{ post.enh.creativity ?? 4 }}</span></label>
+                <input type="range" min="0" max="8" step="1" v-model.number="post.enh.creativity">
+                <p class="hint">Runs at ×2 (for 1–2×) or ×4 (for 3–4×), then sized to exactly what you picked.<span v-if="tool.source && tool.source.width"> {{ kandinskyTiles(tool.source.width, tool.source.height, post.enh.upscale_factor) }} tiles of 1024 px.</span></p>
+              </template>
             </div>
           </template>
           <label>Look</label>

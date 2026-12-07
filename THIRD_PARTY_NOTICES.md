@@ -118,6 +118,8 @@ when you first use them, and each comes with its own licence that you accept by 
 | mlx-vlm 0.8.3 ([Blaizzy/mlx-vlm](https://github.com/Blaizzy/mlx-vlm), © 2025 Prince Canuma): installed into its own environment for Unlimited-SVG | MIT |
 | TaoMate-H3 3-step adapter ([TaoLiveAIGC/TaoMate-H3](https://huggingface.co/TaoLiveAIGC/TaoMate-H3)), rank-19 ComfyUI copy by Kijai ([Kijai/MiniMax-H3_comfy](https://huggingface.co/Kijai/MiniMax-H3_comfy) @ 098f8c4): 🎬 Video → 🚀 3 steps; downloaded on first use, checked by SHA-256, not redistributed | MiniMax H3 Community License (a MiniMax H3 Model Derivative) |
 | Phosphene ([mrbizarro/phosphene](https://github.com/mrbizarro/phosphene), © 2026 Mr. Bizarro): the 3-step schedule (points 0, 16, 33, 49 of 50), the loudness levelling targets (`h3_loudness.py`) and the prompt guards (`h3_guards.py`) follow its work; our own code | MIT |
+| Kandinsky ImageSR 2.0 ([kandinskylab/Kandinsky-ImageSR-2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)); 4-bit MLX build [vanch007/Kandinsky-ImageSR-2.0-mlx-4bit](https://huggingface.co/vanch007/Kandinsky-ImageSR-2.0-mlx-4bit), downloaded on first use; its VAE is FLUX.1-schnell's (Apache-2.0) | MIT |
+| mlx-kandinsky-imagesr-2 ([vanch007/mlx-kandinsky-imagesr-2](https://github.com/vanch007/mlx-kandinsky-imagesr-2) @ 6ff513b, © 2026 Vanch Ye): installed into its own environment for Kandinsky ImageSR | MIT |
 | Models and LoRAs you download from Civitai or add yourself | whatever their authors chose: check the model's page |
 
 Always check the model's own page for the current terms before using results commercially.

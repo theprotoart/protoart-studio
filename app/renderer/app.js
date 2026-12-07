@@ -228,7 +228,7 @@ function defaultPost() {  // Tools settings on a fresh install
     face_fidelity: 0.5,            // CodeFormer only
     do_enhance: true,
     do_faces: false,
-    enh: { upscale_factor: 2, num_inference_steps: 18, denoise_strength: 0.35, controlnet_scale: 0.6,
+    enh: { creativity: 4, upscale_factor: 2, num_inference_steps: 18, denoise_strength: 0.35, controlnet_scale: 0.6,
            solver: "DDIM", seed: -1, prompt: "", turbo: false, instant: false, work_size: "auto",
            keep_style: false, style_words: "", upscaler: "ultrasharp" },  // 🎨 keep the picture's own look (painting, anime…) instead of turning photographic
     vec: { colors: 8, detail: "medium", smooth: true, method: "trace", kind: "drawing" },   // ✒️ Vectorize (🧠 method "ai": Unlimited-SVG)
@@ -1960,6 +1960,7 @@ const protoartApp = createApp({
       // ⏩ Instant: which upscaler (all but UltraSharp download once from their authors' releases)
       UPSCALERS: [
         // group: which list it's in; speed: how long it takes; pick: shown as a ⚡ Fastest / ★ Best quality button
+        { id: "kandinsky", group: "all", speed: "slow", label: "🎨 Kandinsky SR", tip: "Kandinsky ImageSR 2.0 by Kandinsky Lab (4B, 4-bit, ~4.6 GB once; MIT): an AI upscaler that redraws fine detail, ×2 or ×4, with a Creativity setting (0 stays closest to the picture, 8 makes up the most detail). Works in 1024 px tiles: a ×4 of a 1024 picture is 25 tiles, so expect a long wait on an 8 GB Mac" },
         { id: "seedvr2", group: "all", speed: "slow", label: "🌱 SeedVR2", tip: "SeedVR2 3B by ByteDance (4-bit, ~2 GB once; Apache-2.0): a one-step AI upscaler that makes up real detail (skin, hair, fabric, sharper eyes) instead of smoothing. A few minutes on an 8 GB Mac (768 → 1536 took about 4); best at 2×" },
         { id: "ultrasharp", group: "all", speed: "fast", label: "4x-UltraSharp", tip: "Sharp and crisp, for photos and renders (built in; non-commercial licence: CC BY-NC-SA)" },
         { id: "ultrasharpv2", group: "all", speed: "slow", pick: "quality", label: "UltraSharp V2", tip: "4x-UltraSharpV2 by Kim2091 (a DAT2 transformer): the most detail and the cleanest result for photos, art and anime alike; removes JPEG blocks, halos and noise. Slow: about 1–3 minutes for a 1024 px picture on an 8 GB Mac (~140 MB once; non-commercial licence: CC BY-NC-SA)" },
@@ -2054,6 +2055,7 @@ const protoartApp = createApp({
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
               "<b>🌊 Depth map and ✏️ Edge map (Canny) in Chain</b> (🧰 Tool step): Depth Anything V2 (Small, Apache-2.0) and Canny edges, as pictures. Wire one into ✏️ Edit with words with FLUX.2 Klein and describe the new picture: the layout or the outlines are kept, the words change the rest. ComfyUI workflows that do this (DepthAnything_V2 or Canny → ReferenceLatent) now open in Chain as 🖼 Picture → 🧰 Tool → ✏️ Edit, with Canny's thresholds and any second reference picture.",
+              "<b>🎨 Kandinsky ImageSR 2.0</b> (Enhance → ⏩ Instant → Upscaler): Kandinsky Lab's AI upscaler (MIT), ×2 or ×4, with a Creativity slider (0 stays closest to your picture, 8 makes up the most detail). A 4-bit Mac build (~4.6 GB once) in its own space. It works in 1024 px tiles, so a ×4 of a big picture takes a while on an 8 GB Mac.",
               "<b>🧩 Your own FLUX.2 Klein checkpoints</b>: a Klein 4B or 9B fine-tune or merge in one file (from Civitai or elsewhere; bf16, fp8 or ComfyUI's int8), in a models folder or even a LoRA folder, is now listed as a model (“your FLUX.2 Klein 9B file”). The first picture makes a 4-bit copy of it for the fast engine (about 10–20 minutes, once; the original is only read) and uses the ready-made Klein's text reader and picture decoder. Civitai downloads of Klein checkpoints are allowed. A file with “base” in its name starts at 28 steps (base Klein isn't a 4-step model).",
               "<b>🌱 SeedVR2 upscale in Chain</b> (🧰 Tool step): the same SeedVR2 3B as Enhance's, on its own; 2× by default. A ComfyUI workflow's SeedVR2VideoUpscaler opens as this step with its target size (the short side, and its cap), and PreviewImage nodes are no longer listed as left out (Chain shows every step's picture). The workflow card says which custom nodes the app does its own way (SeedVR2, Depth Anything, Canny) instead of listing them as can't-run, and skips their model files.",
               "<b>FLUX.2 Klein LoKr files work</b>: LoKr-type LoRAs made with ai-toolkit for Klein (their layers have BFL / ComfyUI names, for example SNOFS for Klein 9B) were listed but found “none of its layers” when used: they're now fitted to the fast engine's Klein exactly. A Klein LoRA made for the other size (4B or 9B) now says so plainly instead of a shape error.",
@@ -13910,6 +13912,10 @@ const protoartApp = createApp({
       const r = await this.runJob("vectorize", { ...this.toolArgs(), colors: v.colors, detail: v.detail, smooth: v.smooth,
                                                  method: v.method === "ai" ? "ai" : "trace", kind: v.kind || "drawing" });
       if (r) this.vecResult = r;
+    },
+    kandinskyTiles(w, h, factor) {  // (as kandinsky_sr.plan: ×2 for 1–2×, ×4 above; 1024 px tiles overlapping a quarter)
+      const f = +factor <= 2 ? 2 : 4, step = 768, n = (x) => Math.max(1, Math.ceil(Math.max(0, x - 1024) / step) + 1);
+      return n(w * f) * n(h * f);
     },
     async loadSvg() {  // ✒️ Redraw with AI: is Unlimited-SVG set up on this Mac?
       try { this.svgSt = await call("svg_status", {}); } catch { this.svgSt = { ready: false, supported: false }; }

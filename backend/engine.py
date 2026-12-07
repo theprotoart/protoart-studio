@@ -3677,6 +3677,34 @@ class Engine:
         print(f"[timing] prompt writer (fast engine): {time.time() - started:.1f}s", flush=True)
         return ev.get("text") or ""
 
+    def kandinsky_upscale(self, image, factor=4.0, creativity=4):
+        """🎨 Kandinsky ImageSR 2.0 (4-bit, its own process; kandinsky_sr.py). Everything else is let go first."""
+        import kandinsky_sr
+        import net
+        self.unload()
+        self.loaded_key = None
+        if self.mlx is not None:
+            self.mlx.stop()
+        started = time.time()
+        try:
+            was = net.is_online()
+            if not kandinsky_sr.installed() or not kandinsky_sr.downloaded():
+                if net.strict:
+                    raise UserError("Kandinsky ImageSR isn't on this Mac yet: turn off Strict offline (Settings → "
+                                    "Privacy) for the one-time download (~4.6 GB).")
+                net.set_online(True)
+            try:
+                out, info = kandinsky_sr.upscale(image, factor, creativity, self.emit, self.cancel_event,
+                                                 allow_download=net.is_online())
+            finally:
+                net.set_online(was)
+        except kandinsky_sr.SrError as e:
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            raise UserError(f"Kandinsky ImageSR didn't finish: {e}")
+        print(f"[timing] 🎨 Kandinsky ImageSR: {time.time() - started:.0f}s {info}", flush=True)
+        return out
+
     def seedvr2_upscale(self, image, factor=2.0):
         """🌱 SeedVR2 3B (ByteDance, Apache-2.0) in the fast engine: factor× bigger with real detail made up (a few
         minutes on 8 GB). Everything else is let go first; the worker lets SeedVR2 go after."""
@@ -5721,6 +5749,14 @@ class Engine:
                     factor = max(1.0, min(4.0, factor))
                 out = self.seedvr2_upscale(out, factor)
                 settings["enhance"] = {"instant": True, "upscaler": "SeedVR2 3B (4-bit)", "upscale_factor": factor}
+                continue
+            if step == "enhance" and (args.get("options") or {}).get("instant") \
+                    and (args.get("options") or {}).get("upscaler") == "kandinsky":
+                o = args.get("options") or {}
+                out = self.kandinsky_upscale(out, float(o.get("upscale_factor") or 4), o.get("creativity", 4))
+                settings["enhance"] = {"instant": True, "upscaler": "Kandinsky ImageSR 2.0 (4-bit)",
+                                       "upscale_factor": float(o.get("upscale_factor") or 4),
+                                       "creativity": o.get("creativity", 4)}
                 continue
             if step == "enhance" and (args.get("options") or {}).get("instant") \
                     and (args.get("options") or {}).get("upscaler") in _EXTRA_UPSCALERS:
