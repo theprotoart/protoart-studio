@@ -42,3 +42,20 @@ def test_lcm_and_sixteen_mp_in_the_app():
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert "form.h3_sampler = 'lcm'" in html and "'2048', '4096']" in html
 
+
+
+def test_big_sizes_drawn_small_then_enlarged():
+    """⬆ 3552 × 4736 took over an hour on an 8 GB Mac: above ~6.5 MP it's drawn at about 2 MP in the same shape (4 MP
+    with 🧠 Best quality) and enlarged with Real-ESRGAN; the size presets have 3:4 / 4:3 at 1, 2, 3 and 16 MP."""
+    from engine import Engine
+    w, h = Engine.h3_draw_size(3552, 4736, Engine.H3_DRAW_PX)
+    assert w % 32 == 0 and h % 32 == 0 and abs(w / h - 0.75) < 0.01 and 1.9e6 < w * h <= 2.1e6
+    w, h = Engine.h3_draw_size(4736, 3552, 2048 * 2048)
+    assert abs(w / h - 4 / 3) < 0.01 and 3.8e6 < w * h <= 2048 * 2048
+    assert 3552 * 4736 > Engine.H3_UPSCALE_ABOVE > 2048 * 2048  # 2048 (Best) is still drawn as it is
+    src = (ROOT / "backend" / "engine.py").read_text()
+    assert 'args.get("h3_upscale", True) is not False' in src and "self._h3_enlarge(image, (width, height))" in src
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    for label, ww, hh in (("3:4 portrait · 2 MP", 1248, 1664), ("3:4 portrait · 16 MP (its training shape)", 3552, 4736)):
+        assert f'["{label}", {ww}, {hh}]' in app and ww * 4 == hh * 3
+    assert "form.h3_upscale !== false" in (ROOT / "app" / "renderer" / "index.html").read_text()

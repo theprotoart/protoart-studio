@@ -2557,7 +2557,16 @@ class Engine:
             out = out_dir / f"h3_{os.getpid()}_{i}.png"
             started = time.time()
             draw_w, draw_h = width, height
-            if args.get("h3_best") and width * height < 2048 * 2048 * 0.9:
+            upscaled = False
+            if args.get("h3_upscale", True) is not False and width * height > self.H3_UPSCALE_ABOVE:
+                # ⬆ Big sizes (3552 × 4736 took over an hour on an 8 GB Mac): drawn at about 2 MP in exactly the same
+                # shape (4 MP with 🧠 Best quality), then enlarged with Real-ESRGAN (a minute or two) to the size asked
+                draw_w, draw_h = self.h3_draw_size(width, height, 2048 * 2048 if args.get("h3_best") else self.H3_DRAW_PX)
+                upscaled = True
+                if i == 0:
+                    self.emit({"type": "status", "msg": f"MiniMax-H3-Image: drawing at {draw_w}×{draw_h}, then enlarging it "
+                                                        f"to {width}×{height} (much quicker than drawing it that big)"})
+            elif args.get("h3_best") and width * height < 2048 * 2048 * 0.9:
                 # 🧠 Best quality: drawn at about 4 megapixels (what the model is made for; MiniMax's own pipeline never
                 # draws smaller) in the same shape, then shrunk to the size asked for
                 k = (2048 * 2048 / (width * height)) ** 0.5
@@ -2570,6 +2579,8 @@ class Engine:
                                        ref_sides=self._h3_ref_sides(refs, draw_w, draw_h) if refs else None,
                                        loras=h3_loras, steps=h3_steps, sampler=args.get("h3_sampler") or "euler")
             image = Image.open(out).convert("RGB")
+            if upscaled and image.width * 1.15 < width:
+                image = self._h3_enlarge(image, (width, height))
             if image.size != (width, height):
                 image = image.resize((width, height), Image.LANCZOS)
             try:
@@ -2587,6 +2598,8 @@ class Engine:
                                   and not self._is_fast_lora(l["name"])]}
             if (draw_w, draw_h) != (width, height):
                 settings["drawn_at"] = f"{draw_w}x{draw_h}"
+            if upscaled:
+                settings["enlarged_with"] = "Real-ESRGAN general x4v3"
             if refs and args.get("init_image"):
                 settings.update(init_image=str(args["init_image"]))
             if o_i and o_i != p_run:
@@ -2603,6 +2616,35 @@ class Engine:
             results.append(record)
             self.emit({"type": "image", "record": record})
         return results
+
+    H3_UPSCALE_ABOVE = 2560 * 2560  # ⬆ above about 6.5 MP MiniMax-H3 draws smaller and enlarges (a 16 MP picture took over an hour)
+    H3_DRAW_PX = 2_100_000  # about 2 MP: the size of a 1248 × 1664 portrait
+
+    @staticmethod
+    def h3_draw_size(width, height, px):
+        """⬆ The size to draw at for (width, height): about px pixels, the same shape, multiples of 32."""
+        k = min(1.0, (px / float(width * height)) ** 0.5)
+        return max(256, int(width * k) // 32 * 32), max(256, int(height * k) // 32 * 32)
+
+    def _h3_enlarge(self, image, size):
+        """⬆ A MiniMax-H3 picture drawn at about 2 MP, enlarged to the size asked with Real-ESRGAN general x4v3 (5 MB,
+        downloaded once; tiled, so an 8 GB Mac copes), else plain resizing."""
+        from PIL import Image
+        try:
+            import torch as t
+            import postprocess.realesrgan as rs
+            dev = t.device(self.device())
+            if dev.type == "mps":
+                t.mps.empty_cache()
+            self.emit({"type": "status", "msg": f"Enlarging to {size[0]}×{size[1]}…"})
+            out = rs.upscale("realesr_general_x4v3", image, size[0] / image.width, dev,
+                             t.float16 if dev.type == "mps" else t.float32, self.emit, tile=192)
+            if dev.type == "mps":
+                t.mps.empty_cache()
+            return out.resize(size, Image.LANCZOS) if out.size != tuple(size) else out
+        except Exception as e:  # noqa: BLE001
+            print("[h3] enlarging skipped:", e, flush=True)
+            return image.resize(size, Image.LANCZOS)
 
     def h3_licence(self, args):
         """MiniMax-H3-Image's licence card: its state, or accept / withdraw it."""

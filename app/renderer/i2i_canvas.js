@@ -10,7 +10,7 @@
     { id: "faces", icon: "🔁", title: "Face & head swap", text: "Someone's face (or whole head, hair too) on a person", modes: ["faceswap"] },
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look or new light", modes: ["change", "relight"] },
     { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, fix hands, paint over, grow", modes: ["detail", "hands", "inpaint", "remove", "outpaint", "peel"] },
-    { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, mockups", modes: ["combine", "mockup"] },
+    { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, try on clothes, mockups", modes: ["combine", "mockup"] },
     { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [] },
   ];
 
@@ -130,6 +130,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
+        i2iMix: false,  // 🧩 Combine → Mix two pictures: Edit with words' two-picture recipes, shown under Combine
         hf: { model: "", amount: 0.5, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands
         det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
@@ -271,6 +272,7 @@
       i2iGroup() {
         if (this.i2iView === "canvas") return "canvas";
         if (this.isHeadSwap()) return "faces";  // 🧑 Head swap is Edit with words' recipe, shown under Face & head swap
+        if (this.isCombineEdit()) return "combine";  // 👗 Try on clothes / 🧩 Mix two pictures: Edit with words' recipes too
         const g = I2I_GROUPS.find((x) => x.modes.includes(this.form.i2i_mode));
         return g ? g.id : "edit";
       },
@@ -279,6 +281,27 @@
         return !!g && g.modes.includes(mode);
       },
       isHeadSwap() { return this.form.i2i_mode === "edit" && this.form.edit_recipe === "head_swap"; },
+      isCombineEdit() { return this.form.i2i_mode === "edit" && (this.i2iMix || this.form.edit_recipe === "tf_outfit"); },
+      isTryOn() { return this.form.i2i_mode === "edit" && this.form.edit_recipe === "tf_outfit"; },
+      leaveCombineEdit() {  // going to another mode or group: 👗 Try on clothes comes off, 🧩 Mix two pictures is left
+        this.i2iMix = false;
+        if (this.form.edit_recipe === "tf_outfit") this.pickEditRecipe("tf_outfit");
+      },
+      pickTryOn() {  // 👗 Try on clothes (Combine): Edit with words with 👗 Change outfit (a top, trousers, shoes, a hat or bag)
+        this.i2iView = "i2i";
+        this.i2iMix = false;
+        this.setI2iMode("edit");
+        if (this.form.edit_recipe !== "tf_outfit") this.pickEditRecipe("tf_outfit");
+        this.$nextTick(() => document.querySelector(".recipe-card")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      },
+      pickMix() {  // 🧩 Mix two pictures (Combine): Edit with words' two-picture recipes (🧩 Two pictures → one), opened
+        this.i2iView = "i2i";
+        if (this.form.edit_recipe === "tf_outfit") this.pickEditRecipe("tf_outfit");
+        this.setI2iMode("edit");
+        this.i2iMix = true;
+        if (this.i2iShut("pair2")) this.i2iFoldToggle("pair2");
+        this.$nextTick(() => document.querySelector(".pair2-head")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      },
       pickHeadSwap() {  // 🧑 Head swap: ✨ Edit with words with the BFS Head swap recipe (Picture 2: the head to put in)
         this.i2iView = "i2i";
         this.setI2iMode("edit");
@@ -288,12 +311,14 @@
         if (g.id === "canvas") return this.openCanvas();  // 🧱 its own view, not a mode
         if (g.id === this.i2iGroup() && this.i2iView !== "canvas") return;
         if (this.isHeadSwap() && g.id !== "faces") this.pickEditRecipe("head_swap");  // (leaving it: the recipe comes off)
+        if (this.isCombineEdit() && g.id !== "combine") this.leaveCombineEdit();
         this.i2iView = "i2i";
         this.setI2iMode(g.modes[0]);
       },
       pickI2iMode(m) {
         this.i2iView = "i2i";
         if (this.isHeadSwap() && m !== "edit") this.pickEditRecipe("head_swap");
+        if (this.isCombineEdit()) this.leaveCombineEdit();
         this.setI2iMode(m);
       },
 

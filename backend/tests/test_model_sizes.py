@@ -41,7 +41,8 @@ def test_shapes_are_makeable():
     shapes = _block("    sizePresets() {", "    livePreviewShown() {")
     for w, h in re.findall(r'\["[^"]+", (\d+), (\d+)\]', shapes):
         w, h = int(w), int(h)
-        assert 256 <= w <= 2048 and 256 <= h <= 2048, (w, h)  # the width / height boxes go up to 2048
+        top = 5632 if (w, h) in ((3552, 4736), (4736, 3552)) else 2048  # MiniMax-H3's 16 MP shape (its boxes go to 5632)
+        assert 256 <= w <= top and 256 <= h <= top, (w, h)  # the width / height boxes go up to 2048
         assert w % 8 == 0 and h % 8 == 0, (w, h)
 
 

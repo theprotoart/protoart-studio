@@ -986,6 +986,7 @@
           <datalist id="dims-list"><option v-for="v in dims" :key="v" :value="v"></option></datalist>
           <div class="hint size-hint">{{ form.width }} × {{ form.height }} · {{ aspectText }}<template v-if="form.size_link"> · linked</template></div>
           <label v-if="family === 'h3'" class="check" title="MiniMax-H3-Image is made for big pictures: it draws at about 2048 × 2048 (the same shape as your size) and the result is shrunk to your size. Much more detail and fewer odd faces, about 3 times as long (about 13 minutes on an 8 GB Mac)"><input type="checkbox" v-model="form.h3_best"> 🧠 Best quality (draws at 2048, ~13 min)</label>
+          <label v-if="family === 'h3' && form.width * form.height > 2560 * 2560" class="check" title="Pictures this big (16 MP: 3552 × 4736) took over an hour on an 8 GB Mac. On: MiniMax-H3 draws the same shape at about 2 MP (4 MP with 🧠 Best quality) and Real-ESRGAN enlarges it to your size, about 10 minutes in all. Off: drawn at the full size (the finest detail, very slow)"><input type="checkbox" :checked="form.h3_upscale !== false" @change="form.h3_upscale = $event.target.checked"> ⬆ Draw at about 2 MP, then enlarge (much quicker)</label>
           <template v-if="family === 'h3'"><label title="How many steps MiniMax-H3-Image draws in: ⚡ Draft 2 and Balanced 4 (with a few-step LoRA, downloaded once, about 2 GB), ★ Best the usual 6. Draft and Balanced are made for big pictures (2048 px and up)">⚡ Speed</label>
             <div class="seg mod-seg h3-speed">
             <button :class="{on: form.h3_speed === 'fast'}" @click="h3SetSpeed('fast', 'create')" title="A quick draft in 2 steps (the pDMD few-step LoRA, about 2 GB, downloaded the first time): about a third of the time, good for checking the layout and colours. Up close it looks grainy and plastic, with a fine dotted texture: make the final one with Balanced or ★ Best">⚡ Draft</button>
@@ -4176,6 +4177,8 @@
           <button v-show="inI2iGroup('relight')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'relight'}" @click="pickI2iMode('relight')" title="New light on the picture (IC-Light): described in words or copied from a reference picture, on your own background or a new one">💡 Relight</button>
           <button v-show="inI2iGroup('remove')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'remove'}" @click="pickI2iMode('remove')" title="Paint over something and it disappears, filled in from what's around it (no prompt or model needed)">🩹 Remove</button>
           <button v-show="inI2iGroup('combine')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'combine'}" @click="pickI2iMode('combine')" title="Put a character (or anything) from another picture into this scene, just by asking: “add this character sitting on the bench”. Its light is matched to the scene">🧩 Combine</button>
+          <button v-show="i2iGroup() === 'combine'" :class="{on: i2iView !== 'canvas' && isTryOn()}" @click="pickTryOn()" title="Try clothes on the person in this picture: drop a jacket, trousers or a skirt, shoes, and a hat, bag or jewellery in their own boxes (pictures, words or both), or a whole outfit. Only what you add changes">👗 Try on clothes</button>
+          <button v-show="i2iGroup() === 'combine'" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'edit' && i2iMix}" @click="pickMix()" title="Two pictures made into one: a recipe for each (a product into a scene, a character into a pose, a style onto a photo…), with Picture 1 and Picture 2 in their boxes">🧩 Mix two pictures</button>
           <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup'}" @click="pickI2iMode('mockup')" title="Print your design on a blank product (a skateboard deck, a t-shirt, a mug): exactly as it is, with the product's light and shade, no AI redraw">🛹 Mockup</button>
           <button v-show="inI2iGroup('camera')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" title="See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)">📷 Camera angle</button>
           <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
@@ -4201,7 +4204,8 @@
           </template>
         </template>
         <template v-else-if="form.i2i_mode === 'edit'">
-          <label class="pair-head pair-fold" :class="{shut: i2iShut('pair2')}" @click="i2iFoldToggle('pair2', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('pair2') ? '▸' : '▾' }}</span> 🧩 Two pictures → one <span v-if="i2iShut('pair2') && editRecipe() && (!editRecipe().slots && !editRecipe().group)" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a recipe, drop Picture 1 and Picture 2 in their boxes, press Generate (the prompt is written for you; edit it if you like). Some use a community LoRA for FLUX.2 Klein, downloaded the first time</span></label>
+          <template v-if="!isTryOn()">
+          <label class="pair-head pair-fold pair2-head" :class="{shut: i2iShut('pair2')}" @click="i2iFoldToggle('pair2', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('pair2') ? '▸' : '▾' }}</span> 🧩 Two pictures → one <span v-if="i2iShut('pair2') && editRecipe() && (!editRecipe().slots && !editRecipe().group)" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a recipe, drop Picture 1 and Picture 2 in their boxes, press Generate (the prompt is written for you; edit it if you like). Some use a community LoRA for FLUX.2 Klein, downloaded the first time</span></label>
           <div v-if="!i2iShut('pair2')" class="seg seg-wrap edit-recipes">
             <button v-for="r in EDIT_RECIPES().filter((x) => !x.slots && !x.group)" :key="r.id" :class="{on: form.edit_recipe === r.id}" @click="pickEditRecipe(r.id)" :title="r.tip">{{ r.label }}</button>
           </div>
@@ -4228,6 +4232,7 @@
         </div></div>
             <div id="sx-card-here"></div>
           </div>
+          </template><template v-if="!isCombineEdit()">  <!-- 👗 Try on clothes / 🧩 Mix two pictures (Combine): just their own card -->
           <label class="pair-head pair-fold" :class="{shut: i2iShut('transform')}" @click="i2iFoldToggle('transform', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('transform') ? '▸' : '▾' }}</span> 🎭 Transform a person <span v-if="i2iShut('transform') && editRecipe() && (editRecipe().slots && editRecipe().group !== 'shape')" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a look, drop a photo of the person, and optionally a style picture and the items it asks for (a picture, words, or both)</span></label>
           <div v-if="!i2iShut('transform')" class="tf-tiles">
             <button v-for="r in EDIT_RECIPES().filter((x) => x.slots && x.group !== 'shape' && !x.sec)" :key="r.id" class="tf-tile" :class="{on: form.edit_recipe === r.id}" @click="pickEditRecipe(r.id)" :title="r.tip">
@@ -4428,6 +4433,7 @@
               <div class="pattern-tiles" :style="{backgroundImage: 'url(&quot;' + fileUrl(patLast) + '&quot;)'}" title="Your latest pattern, repeated 3 × 3: there should be no lines where the copies meet"></div>
             </template>
           </div>
+          </template>
           <!-- Style transfer: its boxes appear right under its button (not after all the looks below it) -->
           <Teleport defer to="#sx-card-here" :disabled="form.edit_recipe !== 'tf_style_transfer'">
           <div v-if="editRecipe() && editRecipe().slots && editRecipe().group !== 'shape'" class="recipe-card">

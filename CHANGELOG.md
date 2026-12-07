@@ -2,6 +2,8 @@
 
 ## 1.6.42 (not released yet)
 
+- 👗 Combine → Try on clothes (`pickTryOn`: Edit with words + `tf_outfit`) and 🧩 Mix two pictures (`pickMix`, `i2iMix`: the two-picture recipes); `isCombineEdit` shows them under Combine with only their own card.
+- ⬆ MiniMax-H3 Create above `H3_UPSCALE_ABOVE` (2560², ~6.5 MP) draws at `H3_DRAW_PX` (~2 MP; 4 MP with Best) in the same shape (`h3_draw_size`) and enlarges with Real-ESRGAN general x4v3 (`_h3_enlarge`); `h3_upscale: false` draws full size. Size list: exact 3:4 / 4:3 at 1, 2, 3 and 16 MP.
 - 🎨 Styles phase 3: 35 of our own appended to `zimage_styles.js` (Photo 6, Illustration 7, new categories Art 12 and Design 10), each with a `STYLE_TAGS` tag form and negative (184 in all); Art and Design tabs; 7 added to `STYLE_POPULAR`; How to → 🎨 Styles.
 
 ## 1.6.41

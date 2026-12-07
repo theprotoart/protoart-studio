@@ -2050,7 +2050,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.42: 35 new styles", items: [
+            { h: "1.6.42: 35 new styles, try on clothes up front, big MiniMax pictures in minutes", items: [
+              "<b>👗 Try on clothes</b> and <b>🧩 Mix two pictures</b> are now buttons under Image to image → <b>🧩 Combine</b>, next to Combine and Mockup. Try on clothes has a box each for a top or jacket, trousers or skirt, shoes, and a hat, bag or jewellery (a picture, words or both), or a whole outfit; Mix two pictures opens the two-picture recipes (character into a pose or a scene, replace subject, style transfer…). Only their own card shows, not every look.",
+              "<b>⬆ Big MiniMax-H3 pictures in minutes</b>: above about 6.5 MP (16 MP: 3552 × 4736 took over an hour on an 8 GB Mac) it now draws the same shape at about 2 MP and Real-ESRGAN enlarges it to your size; untick <b>⬆ Draw at about 2 MP, then enlarge</b> to draw at the full size. The size list has the exact 3:4 and 4:3 shape MiniMax trains on at <b>1, 2, 3 and 16 MP</b> (864 × 1152, 1248 × 1664, 1536 × 2048, 3552 × 4736).",
               "<b>🎨 35 new styles</b>, written by us, with two new tabs: <b>Art</b> (oil, impressionist, gouache, ink wash and palette-knife painting; charcoal, coloured pencil, line art and ballpoint sketch; linocut, woodblock and screen print) and <b>Design</b> (clay figure, origami, felt, glass sculpture, voxel art, flat vector, logo mark, sticker, silhouette, neon poster). <b>Photo</b> adds product packshot, fashion editorial, architecture, food, macro and long exposure; <b>Illustration</b> adds children's book, Art Deco poster, fantasy, dark fantasy, isometric, 16-bit pixel art and a game sprite. Each has a sentence form and a short SD form with its own negative, like the rest. Seven are in ★ Popular. Press <b>🐶 Make previews</b> to draw their corgis (only the styles without one are made).",
             ] },
             { h: "1.6.41: hidden pictures, 16 MP MiniMax, styles as a picture grid, drag a box over a face", items: [
@@ -3042,6 +3044,11 @@ const protoartApp = createApp({
               "<b>4 Speed</b>: <b>✂ More accurate</b> (the default) makes it in 2 steps: first what it's put on, over the whole picture, then the filling inside the shape only, so the outline is exact and nothing spills over (about twice as long; the first step also lands in your Library). <b>⚡ Quicker</b> does it in one step, with the outline followed more loosely.",
               "<b>⚙ More options</b>: <b>🔤 Use your own font</b> (any font installed on this Mac, or 📂 a .ttf / .otf file, kept until the app closes), <b>Stack the letters</b>, <b>◐ Invert</b> (the filling goes all around the shape instead: letters cut out of a field of flowers) and <b>a look to follow</b> (an optional style picture).",
               "<b>MiniMax-H3-Image</b> gives the best result (about 20 minutes a step on an 8 GB Mac); <b>FLUX.2 Klein</b> is much quicker for tries. Thick, bold fonts and simple shapes work best: thin lines and small gaps get lost in the filling. While Fill a shape is picked, the tools that don't apply (painting, More pictures, Quick edits, the prompt box) are hidden.",
+            ] },
+            { h: "👗 Try on clothes and 🧩 Mix two pictures", items: [
+              "Image to image → <b>🧩 Combine</b> → <b>👗 Try on clothes</b>. Drop the person's photo in 1 · Picture, then a piece in each box you want to change: <b>Top or jacket</b>, <b>Trousers or skirt</b>, <b>Shoes</b>, <b>Hat, bag or jewellery</b>, or <b>a whole outfit</b>. Each box takes a picture, a few words, or both. Only the pieces you add change; the face, hair, pose and background stay. FLUX.2 Klein takes 3 pictures (type the rest); MiniMax-H3 up to 15.",
+              "<b>🧩 Mix two pictures</b>: pick a recipe (character into a pose or a scene, anime ⇄ real, replace subject, copy pose, style transfer…), drop Picture 1 and Picture 2, press ✨ Edit. Some recipes download a small community LoRA the first time.",
+              "To put a character from another picture into this scene just by asking, use <b>🧩 Combine</b> itself; <b>🛹 Mockup</b> prints a design on a product.",
             ] },
             { h: "🎨 Styles: pick a look for your picture", items: [
               "Create → <b>🎨 Styles</b> (beside 🎞 Film look). Type what the picture shows, then click a style card: it wraps your prompt. Click another to swap, the same one (or <b>No Style</b>) to take it off.",
@@ -4939,10 +4946,16 @@ const protoartApp = createApp({
                      ["★ Best results: square 1536 · 9 steps · guidance 4", 1536, 1536, "", { steps: 9, cfg: 4 }],
                      // the popular phone shape at 1024's worth of pixels (other apps' "9:16 · 768 × 1344"): asked for by name
                      ["Tall 768 × 1344", 768, 1344, "768×1344"], ["Wide 1344 × 768", 1344, 768, "1344×768"]];
-      sets.h3 = [["★ Best results: portrait 3:4", 1088, 1456], ["★ Best results: landscape 4:3", 1456, 1088],  // tried and loved
+      // 3:4 / 4:3 exactly, the shape MiniMax trains on (3552 × 4736), at 1, 2 and 3 MP and the full 16 MP
+      // (16 MP is drawn at about 2 MP and enlarged, unless ⬆ is turned off: drawing it took over an hour on 8 GB)
+      sets.h3 = [["3:4 portrait · 1 MP", 864, 1152], ["4:3 landscape · 1 MP", 1152, 864],
+                 ["3:4 portrait · 2 MP", 1248, 1664], ["4:3 landscape · 2 MP", 1664, 1248],
+                 ["3:4 portrait · 3 MP", 1536, 2048], ["4:3 landscape · 3 MP", 2048, 1536],
+                 ["3:4 portrait · 16 MP (its training shape)", 3552, 4736], ["4:3 landscape · 16 MP", 4736, 3552],
+                 ["★ Best results: portrait 3:4", 1088, 1456], ["★ Best results: landscape 4:3", 1456, 1088],  // tried and loved
                  ["Square 1:1", 1024, 1024], ["Portrait 7:9", 896, 1152], ["Landscape 9:7", 1152, 896],  // MiniMax-H3's own list
                  ["Portrait 2:3", 832, 1216], ["Landscape 3:2", 1216, 832], ["Tall 9:16", 768, 1344], ["Wide 16:9", 1344, 768],
-                 ["Large square", 1536, 1536], ["Big portrait 3:4", 1536, 2048], ["Big landscape 4:3", 2048, 1536], ["Best square", 2048, 2048]];
+                 ["Large square", 1536, 1536], ["Best square", 2048, 2048]];
       sets.qwen21 = [["Square 1:1", 1024, 1024], ["Portrait 3:4", 896, 1200], ["Landscape 4:3", 1200, 896],  // half of its native 2K list
                      ["Portrait 2:3", 848, 1264], ["Landscape 3:2", 1264, 848], ["Tall 9:16", 768, 1376], ["Wide 16:9", 1376, 768],
                      ["Large square", 1536, 1536], ["2K square (native)", 2048, 2048]];
