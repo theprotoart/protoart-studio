@@ -1627,14 +1627,14 @@
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
                         :placeholder="n.type === 'handfix' ? 'What the hands are doing (optional), e.g. holding a cup' : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
               <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type)" class="fn-loras">
-                <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :class="{slider: /slider/i.test(l.name)}" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
-                  <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength (a slider LoRA: below 0 is less of it, above 0 more)">
+                <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
+                  <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength: 1 = full, 0 = off, below 0 = the opposite (slider LoRAs)">
                   <button class="fn-x" @click="flowLoraRemove(n, li)" title="Take this LoRA off the step">✕</button>
                   <span class="fn-lora-range" @pointerdown.stop>
-                    <small v-if="/slider/i.test(l.name)">less</small>
-                    <input type="range" :min="/slider/i.test(l.name) ? -4 : -2" :max="/slider/i.test(l.name) ? 4 : 2" step="0.05" v-model.number="l.weight" @change="flowSave"
-                           :title="/slider/i.test(l.name) ? 'A slider LoRA: left (below 0) is less of it, right more; 0 does nothing' : 'Strength: 1 = full, 0.5 = half'">
-                    <small v-if="/slider/i.test(l.name)">more</small></span></span>
+                    <small>less</small>
+                    <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight" @change="flowSave"
+                           title="Left is less of it, right more: 1 = full strength, 0 = off; below 0 a slider LoRA does the opposite">
+                    <small>more</small></span></span>
                 <select v-if="flowLoraOptions(n).length" @change="flowLoraAdd(n, $event.target.value); $event.target.value = ''" title="This step's own LoRAs (of its model's type); with none, a Make step uses Create's">
                   <option value="">＋ LoRA…</option>
                   <option v-for="l in flowLoraOptions(n)" :key="l.name" :value="l.name">{{ l.name }}</option>

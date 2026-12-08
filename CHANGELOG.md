@@ -2,7 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
-- 🎚 Chain: each step LoRA gets a range under its name (−2…2; a "slider" LoRA −4…4 with less / more); the number box allows −10…10 like Create's.
+- 🎚 Chain: each step LoRA gets a slider under its name (−4…4, less / more); the number box allows −10…10 like Create's.
 - ⭐ Chain → My chains: `my_chains.py` (`chain_list` / `chain_save` / `chain_get` / `chain_delete`; ~/.protoartstudio/chains/<name>.json, names cleaned, written through a .part file); 📚 Templates has a ⭐ My chains category with open and ✕; ⋯ → ⭐ Save to My chains… (a name box); a ComfyUI workflow opened in Chain is kept there under its file name.
 - 🔗 Chain ✏️ Edit with words: your own FLUX.2 Klein files and Klein-with-your-reader models can be picked (`list_models` gives `klein` and `own_file`; `Logic.caps` edit); a workflow's Klein edit model is matched against them by name.
 - Saving a Hugging Face token said "cannot access local variable 're'": `handle_quick` imported `re` and `shutil` again in one branch, which made them local to the whole function (a bug since 1.6.2x); removed, and `test_local_imports` checks every backend file for it. Hugging Face links with spaces (%20) in the file name, and without https://, are read.
