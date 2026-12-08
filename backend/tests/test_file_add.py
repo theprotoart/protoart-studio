@@ -235,3 +235,10 @@ def test_a_fast_engine_part_isnt_a_klein_checkpoint():
         h[f"single_transformer_blocks.{i}.attn.to_qkv_mlp_proj.weight"] = _t([27648, 384], "U32")
     h["double_stream_modulation_img.linear.weight"] = _t([18432, 384], "U32")
     assert klein_ckpt.detect(h) is None
+
+
+def test_hugging_face_links_with_spaces():
+    import model_hub
+    r = model_hub.parse_source("https://huggingface.co/AntiLeecher/Flux-Klein-NSFW-Lora/blob/main/Flux%20Klein%20-%20NSFW%20v2.safetensors")
+    assert r == ("AntiLeecher/Flux-Klein-NSFW-Lora", "Flux Klein - NSFW v2.safetensors")
+    assert model_hub.parse_source("huggingface.co/a/b/resolve/main/x.safetensors?download=true") == ("a/b", "x.safetensors")

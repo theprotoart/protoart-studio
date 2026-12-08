@@ -109,8 +109,10 @@ USER_MODELS = []  # set by the backend from the saved setting "user_models"
 def parse_source(text):
     """-> (repo_id, filename or None)"""
     t = (text or "").strip()
-    t = re.sub(r"^https?://(www\.)?huggingface\.co/", "", t)
-    t = t.split("?")[0].strip("/")
+    t = re.sub(r"^(?:https?://)?(www\.)?huggingface\.co/", "", t)
+    t = t.split("?")[0].split("#")[0].strip("/")
+    from urllib.parse import unquote
+    t = unquote(t)  # (a link copied from the browser has %20 for each space in the file name)
     m = re.match(r"^([\w.-]+/[\w.-]+)/(?:blob|resolve)/[^/]+/(.+)$", t)
     if m:
         return m.group(1), m.group(2)
