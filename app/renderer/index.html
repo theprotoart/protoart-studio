@@ -697,6 +697,24 @@
         <span>🖼 <b>Instant look</b> <span class="hint">works with SD 1.5 and SDXL models: pick one at the top. With {{ currentModel ? currentModel.label.split(' · ')[0] : 'this model' }}, use</span></span>
         <button class="link" @click="tab = 'i2i'; form.i2i_mode = 'edit'; form.edit_recipe === 'tf_style_transfer' || pickEditRecipe('tf_style_transfer')">🎨 Style transfer →</button>
       </section>
+      <section v-if="family === 'sdxl' && currentModel?.engine !== 'mlx'" class="ipa cfold pm-sec" :class="{shut: cfShut('pm')}">
+        <label @click="cfToggle('pm', $event)">👤 Your person <button class="onoff" :class="{on: !!(form.photomaker && form.photomaker.images.length)}" @click.stop="form.photomaker && form.photomaker.images.length ? (form.photomaker.images = []) : cfToggle('pm', $event)" :title="form.photomaker && form.photomaker.images.length ? 'ON: the person from your photos. Click to switch it off (the photos are taken off)' : 'OFF: click to open it and drop photos of the person'">{{ form.photomaker && form.photomaker.images.length ? 'ON' : 'OFF' }}</button> <span class="hint">PhotoMaker V2: the same person in any picture you describe, from 1–4 photos of them</span><span v-if="cfShut('pm')" class="cfold-sum">{{ form.photomaker && form.photomaker.images.length ? form.photomaker.images.length + ' photo' + (form.photomaker.images.length > 1 ? 's' : '') : '' }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
+        <template v-if="form.photomaker">
+          <div class="pm-photos">
+            <div v-for="(p, k) in form.photomaker.images" :key="p" class="pm-photo"><img :src="fileUrl(p)" alt=""><button class="fn-x" @click="form.photomaker.images.splice(k, 1)" title="Take this photo off">✕</button></div>
+            <div v-if="form.photomaker.images.length < 4" class="ipa-drop pm-drop" :class="{over: pmDragOver}" @dragover.prevent="pmDragOver = true"
+                 @dragleave="pmDragOver = false" @drop.prevent="pmDrop" @click="$refs.pmPick.click()">
+              {{ form.photomaker.images.length ? '＋ another photo' : 'Drop 1–4 photos of the person' }} <span class="hint">(or click; clear faces, different days and angles work best)</span></div>
+          </div>
+          <template v-if="form.photomaker.images.length">
+            <label>Style strength <span class="hint">{{ form.photomaker.style }} %</span></label>
+            <input type="range" min="10" max="50" step="5" v-model.number="form.photomaker.style">
+            <div class="hint slider-help">The first steps follow your words alone, then the person comes in: 15–25 % for photos, 30–50 % for paintings and other styles (more style, a little less likeness). Name the person in the prompt (“a man …”, “a woman …”); “img” after that word is added for you.</div>
+            <div class="hint">Only photos of people who agreed. The first time it downloads PhotoMaker V2 (1.8 GB) and the face reader. PhotoMaker is Apache-2.0; its face reader (InsightFace) is for non-commercial use.</div>
+          </template>
+        </template>
+        <input ref="pmPick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.jp2,.dng" hidden @change="pmPicked">
+      </section>
       <section v-if="['sd15','sdxl'].includes(family) && currentModel?.engine !== 'mlx'" class="cc-sec ipa cfold" :class="{shut: cfShut('cc')}">
         <label @click="cfToggle('cc', $event)">🎛 ControlNet <button class="onoff" :class="{on: !!(form.cc.image && form.cc.type)}" @click.stop="form.cc.image ? (form.cc.image = '') : cfToggle('cc', $event)" :title="form.cc.image ? 'ON: the picture follows your guide picture. Click to switch it off (the guide picture is taken off)' : 'OFF: click to open it, pick what to follow and drop a guide picture'">{{ form.cc.image && form.cc.type ? 'ON' : 'OFF' }}</button> <span class="hint">follow a picture's pose, drawing, outlines or layout</span><span v-if="cfShut('cc')" class="cfold-sum">{{ form.cc.image && form.cc.type ? ((ccTypes.find((t) => t.id === form.cc.type) || {}).label || form.cc.type) : 'open to pick Pose, Drawing, Scribble, Outlines or Depth' }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
         <div v-if="!ccTypes.length" class="hint">No ControlNet for {{ family === 'sdxl' ? 'SDXL' : 'SD 1.5' }} models yet: download one in Models → ControlNet{{ family === 'sdxl' ? ' (Union ProMax covers every type)' : '' }}.</div>

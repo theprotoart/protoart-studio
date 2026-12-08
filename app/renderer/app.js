@@ -285,6 +285,7 @@ function defaultForm() {
     hires: { on: false, scale: 1.5, strength: 0.45, steps: 15 },
     face_detailer: { on: false, strength: 0.4, prompt: "", max_faces: 4, min_face_pct: 0, confidence: 0.6, mask_grow: 0.18, mask_blur: 1, hair: false },
     ip_adapter: { image: "", kind: "style", scale: 0.6, take: "all" },  // take: all / style / layout (SDXL)
+    photomaker: { images: [], style: 20 },  // 👤 PhotoMaker V2 (SDXL): your person from 1–4 photos; style = prompt-only steps %
     freeu: false,  // ✨ FreeU (SD 1.5 / SDXL)
     cfg_rescale: 0,  // 🎚 CFG rescale (SD 1.5 / SDXL)
     heal_method: "lama",
@@ -1805,6 +1806,7 @@ const protoartApp = createApp({
       loraRand: Object.assign({ min: 1, max: 2, wmin: 0.6, wmax: 1.0, every: false, knownOnly: true, picked: [], words: [] },
                               loadJSON("protoart.loraRand", {})),
       ipDragOver: false,
+      pmDragOver: false,  // 👤 PhotoMaker photos dragged over
       ccDragOver: false, ccMap: null, ccMapBusy: false,  // Create → 🦴 Pose & ControlNet
       ipKinds: [
         { id: "style", label: "Style & look", tip: "Borrows the overall look: colours, style, mood, subject" },
@@ -2082,6 +2084,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>👤 PhotoMaker V2: your person in any SDXL model</b> (Create → 👤 Your person, with an SDXL model): drop 1–4 photos of the same person and write the picture as usual (“a woman in a red coat in Paris”). The person's face comes from the photos, everything else from your words; more photos give a closer likeness. <b>Style strength</b> is how many of the first steps follow your words alone (20 % is a good start; 30–50 % for paintings and other styles). The first time it downloads PhotoMaker (1.8 GB) and the face reader. Only photos of people who agreed. PhotoMaker is Apache-2.0; its face reader (InsightFace) is for non-commercial use.",
               "<b>🔁 ReActor and ZenID workflows</b>: a ComfyUI workflow that uses ReActor (ReActorFaceSwap, ReActorRestoreFace…) or ZenID / InstantID (ApplyZenID) opens in Chain with the app's own 🔁 Face swap and face restore in their place: the picture to change and the face photo are cabled in as in the workflow. Nothing needs installing (the Add from link check lists ReActor's nodes and files as done the app's own way). Only faces you have permission to use.",
               "<b>🎚 LoRA sliders in Chain</b>: each LoRA on a step now has a slider under its name, from −4 (less) to +4 (more): 1 is full strength, 0 turns it off, and a slider LoRA (a detail or realism slider) does the opposite below 0. The number box beside it still takes an exact value.",
               "<b>⭐ My chains</b> (Chain → 📚 Templates → ⭐ My chains): chains you keep on this Mac, to open again with one click. <b>⋯ → ⭐ Save to My chains…</b> names and keeps the chain on the canvas (the same name again replaces it), and every ComfyUI workflow you open (dropped on Chain, ⋯ → Open, Civitai or 📥 Add from link) is kept there by itself under its file name. ✕ on a card removes it. ⋯ → ⤓ Save chain as a file… still makes a .json to share.",
@@ -6444,6 +6447,7 @@ const protoartApp = createApp({
       this._fastCheckT = setTimeout(() => {
         const f = this.form;
         const args = { model: f.model, sampler: f.sampler, fast: !!f.fast, prompt: f.prompt, cc: f.cc, ip_adapter: f.ip_adapter,
+                       photomaker: f.photomaker && f.photomaker.images && f.photomaker.images.length && this.family === "sdxl" ? f.photomaker : null,
                        face_id: f.face_id, instant_id: f.instant_id, var_strength: f.var_strength, regions: f.regions,
                        seamless: !!f.seamless };
         call("fast_check", args).then((r) => { this.fastCheck = r ? { ...r, model: f.model } : null; }).catch(() => {});
@@ -9105,6 +9109,26 @@ const protoartApp = createApp({
         const r = await this.runJob("control_preview", { path: cc.image, type: cc.type, already_map: cc.already_map, depth_model: "small" });
         if (r) this.ccMap = { src: r.src, for: cc.image + "|" + cc.type };
       } finally { this.ccMapBusy = false; }
+    },
+    // 👤 PhotoMaker: up to 4 photos of the same person
+    pmAdd(paths) {
+      const f = this.form;
+      if (!f.photomaker) f.photomaker = { images: [], style: 20 };
+      for (const p of paths) if (p && !f.photomaker.images.includes(p) && f.photomaker.images.length < 4) f.photomaker.images.push(p);
+    },
+    async pmDrop(e) {
+      this.pmDragOver = false;
+      const files = [...(e.dataTransfer?.files || [])].filter(isPicture).slice(0, 4);
+      const got = [];
+      for (const file of files) { const p = await this.preparePicture(window.bee.pathForFile(file)); if (p) got.push(p); }
+      this.pmAdd(got);
+    },
+    async pmPicked(e) {
+      const files = [...(e.target.files || [])].slice(0, 4);
+      e.target.value = "";
+      const got = [];
+      for (const file of files) { const p = await this.preparePicture(window.bee.pathForFile(file)); if (p) got.push(p); }
+      this.pmAdd(got);
     },
     onIpDrop(e) {
       this.ipDragOver = false;
@@ -15054,7 +15078,7 @@ const protoartApp = createApp({
     },
     // -------------------------------------------------------------- Create: fold sections down (like DiffusionBee)
     cfShut(k) {
-      if (k === "dn" || k === "regions") return this.cfolds[k] !== false;  // these start folded
+      if (k === "dn" || k === "regions" || k === "pm") return this.cfolds[k] !== false;  // these start folded
       if ((k === "ipa" || k === "cc") && this.basicMode && this.cfolds[k] === undefined) return true;  // Basic: folded (still there)  // 🎚 Denoise starts folded (most pictures start from noise)
       return !!this.cfolds[k];
     },

@@ -16,6 +16,7 @@ Copyright 2026 Protoart Studio contributors.
 | `backend/vendor/h3_character_sheet/` (📋 H3 sheet designer) | [H3 Character Sheet Designer](https://github.com/ukr8b3g-cmyk/H3-Character-Sheet-Designer) @ e6db999 (v1.5.4), © 2026 ukr8b3g-cmyk: its Python prompt builder only, unchanged; its pictures and artwork (outside its MIT grant) and its PyTorch ComfyUI nodes are not included | MIT, see `backend/vendor/h3_character_sheet/LICENSE.txt` and `NOTICE.md` |
 | `backend/tdict_reader.py` | Written for Protoart Studio to read DiffusionBee's `.tdict` file format (interoperability). No DiffusionBee code is included; DiffusionBee itself is AGPL-3.0. | Apache-2.0 (this project) |
 | `backend/klein_te.py` (GGUF reading) | Written for Protoart Studio. The GGUF file layout and the block formats it reads (Q4_0 … Q6_K) follow [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `ggml-common.h` / `ggml-quants.c`, © The ggml authors; no llama.cpp code is included. | MIT (llama.cpp) |
+| `backend/photomaker_v2.py` (ID encoder) | PhotoMaker V2's `model_v2.py` and `resampler.py` ([TencentARC/PhotoMaker](https://github.com/TencentARC/PhotoMaker) @ 060b4fc), rewritten without einops; the resampler is from IP-Adapter (tencent-ailab, Apache-2.0). © 2024 THL A29 Limited, a Tencent company. Weights: TencentARC/PhotoMaker-V2 (Apache-2.0), downloaded on first use. Face identity: InsightFace antelopev2 (non-commercial research only). | Apache-2.0 |
 
 ## Software the app is built with (bundled in the macOS app)
 

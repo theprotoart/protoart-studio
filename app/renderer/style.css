@@ -708,3 +708,10 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 .vid-cont { display: flex; gap: 10px; align-items: center; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--accent, #e8a33d); border-radius: 8px; }
 .vid-cont img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; }
 .vid-cont > div { flex: 1; min-width: 0; }
+
+/* 👤 PhotoMaker photos */
+.pm-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.pm-photo { position: relative; width: 72px; height: 72px; }
+.pm-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+.pm-photo .fn-x { position: absolute; top: 2px; right: 2px; }
+.pm-drop { flex: 1; min-width: 160px; }

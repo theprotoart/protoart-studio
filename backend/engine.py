@@ -4546,6 +4546,39 @@ class Engine:
             control = None  # (IdentityNet is the ControlNet)
             cnet_union, cnet_mode = False, None
 
+        # 👤 PhotoMaker V2 (SDXL): your person from 1–4 photos (photomaker_v2.py)
+        pmk = args.get("photomaker") if isinstance(args.get("photomaker"), dict) else None
+        pmk_photos = [str(x) for x in (pmk or {}).get("images") or [] if x][:4]
+        pm_pack = None
+        if pmk_photos:
+            if family != "sdxl" or not is_sd:
+                raise UserError("👤 PhotoMaker works with SDXL models: pick one at the top.")
+            if init_image is not None or mask is not None or control or ip or fid or iid:
+                raise UserError("👤 PhotoMaker makes new pictures from words: switch off the start picture, mask, "
+                                "ControlNet, Instant look and Keep the face (it's its own way of keeping a face).")
+            import detailer
+            import instant_id as _iid
+            import photomaker_v2 as _pm
+            import net as _net
+            try:
+                _pm.prepare(self.emit, allow_download=_net.is_online())
+            except ValueError as e:
+                raise UserError("👤 PhotoMaker: " + str(e))
+            if self.face_finder is None:
+                self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+            photos, ids = [], []
+            for k, ph in enumerate(pmk_photos):
+                pic = open_image(ph, f"photo {k + 1} of the person")
+                try:
+                    emb, _kps = _iid.face_info(self.face_finder.net, pic, emit=self.emit if not k else None)
+                except ValueError:
+                    raise UserError(f"👤 PhotoMaker: no clear face in photo {k + 1}: use photos where the face is clear "
+                                    "and not too small.")
+                photos.append(pic)
+                ids.append(emb)
+            pm_pack = {"photos": photos, "ids": ids, "style": float(20 if pmk.get("style") is None else pmk["style"]), "cache": {}}
+
         # per-image prompts: wildcards ({a|b}, __file__) pick from each image's seed
         seeds = [(seed + i) % 2**32 for i in range(n)]
         # 🎲 Small change (variation seed, SD 1.5 / SDXL): -1 picks one; strength 0 leaves the picture as it was
@@ -4648,7 +4681,27 @@ class Engine:
         self._apply_vae(vae_used, family)
         fast = bool(args.get("fast")) and family in FAST_LORAS and mask is None
         extra = [(FAST_ADAPTER, self._fast_lora_file(family), 1.0, "Fast mode (LCM)")] if fast else None
+        if pm_pack is not None:  # 👤 PhotoMaker's own LoRA for SDXL's UNet
+            import photomaker_v2 as _pm
+            extra = (extra or []) + [("photomaker_v2", _pm.lora_file(), 1.0, "PhotoMaker V2")]
         self.apply_loras(args.get("loras") or [], extra=extra)
+        if pm_pack is not None:  # its ID encoder: the person's embeddings for each prompt, then it's let go
+            import photomaker_v2 as _pm
+            self.emit({"type": "status", "msg": "👤 PhotoMaker: reading the person from your photos…"})
+            pm_dtype = self.pipe.text_encoder_2.dtype  # (the UNet may be 8-bit; the text side is float16)
+            enc, _t = _pm.load_encoder(self.device(), pm_dtype)
+            try:
+                for k in range(n):
+                    if prompts[k] not in pm_pack["cache"]:
+                        try:
+                            pm_pack["cache"][prompts[k]] = _pm.embeddings(self.pipe, enc, pm_pack["photos"], pm_pack["ids"],
+                                                                          prompts[k], negatives[k], cfg > 1, self.device(),
+                                                                          pm_dtype)
+                        except ValueError as e:
+                            raise UserError("👤 PhotoMaker: " + str(e))
+            finally:
+                del enc
+                self.release_memory()
         if is_sd:
             self._set_ip_adapter(ip.get("kind", "style") if ip else None, face=face_pack is not None,
                                  instantid=iid_pack is not None)
@@ -4823,6 +4876,18 @@ class Engine:
                 if "prompt_embeds" not in want:
                     edits = []
                     self.emit({"type": "status", "msg": "Prompt editing ([a:b:0.5]) isn't available in this mode: using the first prompt."})
+            elif pm_pack is not None:  # 👤 PhotoMaker: the prompt alone first, then the person (its style strength)
+                pk = pm_pack["cache"][prompt]
+                both = cfg > 1
+                call.update(prompt_embeds=pk["text"], pooled_prompt_embeds=pk["pooled"])
+                if both:
+                    call.update(negative_prompt_embeds=pk["negative"], negative_pooled_prompt_embeds=pk["negative_pooled"])
+                start = _pm.merge_step(pm_pack["style"], steps)
+                edits = [((start + 1) / max(1, steps), {"prompt_embeds": pk["person"], "negative_prompt_embeds": pk["negative"]})]
+                names = list(getattr(pipe, "_callback_tensor_inputs", []))
+                call["callback_on_step_end_tensor_inputs"] = [k for k in ("latents", "prompt_embeds", "add_text_embeds") if k in names]
+                if start == 0 and "prompt_embeds" in call:  # (no prompt-only steps: the person from the start)
+                    call["prompt_embeds"], edits = pk["person"], []
             elif is_sd:
                 call.update(text_args(sched[0][1] if sched else prompt, negative))
             if var_on and init_image is None and mask is None:
