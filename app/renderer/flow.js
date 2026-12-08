@@ -135,6 +135,10 @@
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
+    { id: "faceblend", cat: "faces", icon: "🧩", label: "Replace a face, Photoshop style (Photo blend, no AI) + upscale", tip: "Picture 1 is the picture to change, Picture 2 is the photo whose face goes in: the real face is lined up, its colours matched and blended in seamlessly (like Photoshop's Free Transform, Match Color and Auto-Blend Layers), then it's sharpened and enlarged. No AI look and nothing to download; best when both faces look the same way. Only faces you have permission to use",
+      steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
+              { type: "faceswap", swapModel: "blend", at: [1, 0] }, { type: "tool", tool: "enhance", at: [2, 0] }],
+      links: [[0, 2], [1, 2, "face"], [2, 3]] },
     { id: "faceeach", cat: "faces", icon: "👥", label: "Replace several people's faces (group photo)", tip: "The faces in the group photo are A, B, C… from the left (🔍 Which face is which? on the Face swap step shows the letters). Cable person A's real photo into A1 (more photos of them into A2, A3), person B's into B1…: each face gets its own person, then the faces get detail and it's enlarged. Only faces you have permission to use",
       steps: [{ type: "pic", at: [0, 0], name: "the group photo" }, { type: "pic", at: [0, 1], name: "person A" },
               { type: "pic", at: [0, 2], name: "person B" },
@@ -1439,7 +1443,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : ""]);
       },
@@ -1633,7 +1637,7 @@
           const people = n.which === "each" ? Logic.people(n, ins) : null;  // 👥 A1 A2 → face A, B1 → face B…
           if (people && !people.length) throw new Error("👥 Cable a photo into A1 (the 1st face from the left), B1…");
           return run("faceswap", { init_image: path, face: people ? people[0].face : ins.face && ins.face.path, more_faces: more,
-                                   ...(people ? { people } : {}), which: people ? "all" : n.which || "all", boost: sw.boost || 1, swapper: sw.model || "hyperswap",
+                                   ...(people ? { people } : {}), which: people ? "all" : n.which || "all", boost: sw.boost || 1, swapper: n.swapModel || sw.model || "hyperswap",
                                    restore: sw.restore !== false, consent: true, occlusion: sw.occlusion === false ? false : sw.occlusion === "many" ? "many" : true, region: !!sw.region,
                                    strength: sw.strength ?? 0.5, expression: sw.expression || 0 });
         }
@@ -1706,7 +1710,7 @@
     },
   };
   // a new step's settings (and what an older saved chain's steps get when they lack one)
-  Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
+  Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, swapModel: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;

@@ -1631,6 +1631,10 @@
                 <button :class="{on: n.which !== 'each'}" @click="n.which = n.which === 'each' ? 'all' : n.which; flowSave()" title="One new face (from Face, plus its extra photos) onto one person, or onto everyone">🙂 Replace one person</button>
                 <button :class="{on: n.which === 'each'}" @click="n.which = 'each'; flowSave()" title="Group photos: the faces are A, B, C… from the left, and each gets its own person's photos (A1, B1…)">👥 Replace several people</button>
               </div>
+              <label class="fn-sub" title="How the face goes in: an AI face swapper, or 🧩 Photo blend (the photo's real face lined up, colour-matched and blended in, no AI). Image to image → Face swap's own choice unless you pick one here">Model
+                <select :value="n.swapModel || ''" @change="n.swapModel = $event.target.value; flowSave()">
+                  <option value="">As in Image to image ({{ (swapModels.find((m) => m.id === (form.swap && form.swap.model)) || swapModels[0]).label }})</option>
+                  <option v-for="m in swapModels" :key="'fsm' + m.id" :value="m.id" :title="m.tip">{{ m.label }}</option></select></label>
               <label v-if="n.which !== 'each' && flowPicSteps().length" class="fn-sub" title="The picture whose face goes in: any 🖼 Picture step on the canvas (the same as cabling it into Face)">Face from
                 <select :value="flowFaceFrom(n)" @change="flowSetFaceFrom(n, $event.target.value)">
                   <option value="">(cable a picture into Face)</option>
