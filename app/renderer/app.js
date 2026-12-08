@@ -1273,7 +1273,7 @@ const STYLE_PREVIEW_SUBJECTS = {
   "wild-ancient-cave-painting": "one big corgi dog standing side-on, with big pointed ears, short legs and a long body, painted in red ochre and charcoal, the largest figure on the wall, in the middle",
   "illustration-modern-pin-up-illustration": "a corgi dog posing like a classic pin-up, sitting with a playful wink and a polka-dot bow on its head, the only figure in the picture, no people",
   "photo-modern-pin-up-photo": "a corgi dog posing like a classic pin-up, sitting with a playful wink and a polka-dot bow on its head, the only figure in the picture, no people",
-  "photo-architecture-photo": "a corgi dog sitting on the front steps of a modern concrete and glass house, the dog large and sharp in the foreground, the house behind it",
+  "photo-architecture-photo": "a corgi dog sitting close to the camera, filling the lower half of the frame, sharp and in focus, with a modern concrete and glass house behind it",
   "photo-dramatic-dark-lighting": "a close-up portrait of a corgi dog's face and chest, lit by one hard light from the side, the dog filling most of the frame",
 };
 // 🎨 Styles retired in 1.6.43 (184 → 100: near-copies of another style). Not in the grid and no preview is made (unless
