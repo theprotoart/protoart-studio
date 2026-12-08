@@ -27,6 +27,8 @@ HERE = Path(__file__).resolve().parent
 SIZES = {"9b": (8, 24), "4b": (5, 20)}  # (double blocks, single blocks)
 REF_REPOS = {"9b": ("mflux-community/flux2-klein-9b-mflux-q4", "fcbc7528d6b4193cca919390a2a8b5b59e601f65"),
              "4b": ("mflux-community/flux2-klein-4b-mflux-q4", None)}
+# the same layout from another maker, used when it's the one on this Mac (the app's own FLUX.2 Klein 4B is this one)
+REF_ALSO = {"4b": [("ar9av/FLUX.2-klein-4B-mflux-4bit", "86214a1c1caaea43b7c25b452b74ec08cd33d3e7")]}
 PREFIXES = ("model.diffusion_model.", "diffusion_model.", "transformer.", "model.")
 
 
@@ -119,23 +121,23 @@ def ready(path, hub=None):
 
 def reference_dir(size, hub=None):
     """The ready-made Klein copy of this size on this Mac: its copy on this Mac's drive first, else the download."""
-    repo, rev = REF_REPOS[size]
-    tag = "models--" + repo.replace("/", "--")
-    fast = _home() / "fast-copies"
-    if fast.is_dir():
-        for d in sorted(fast.glob(tag + "--*")):
-            if (d / ".protoart-done").exists() and (d / "transformer").is_dir():
-                return d
-    roots = [Path(hub)] if hub else []
-    roots.append(Path.home() / ".cache" / "huggingface" / "hub")
-    for root in roots:
-        snaps = root / tag / "snapshots"
-        if not snaps.is_dir():
-            continue
-        cands = [snaps / rev] if rev and (snaps / rev).is_dir() else sorted(snaps.iterdir())
-        for c in cands:
-            if (c / "transformer" / "model.safetensors.index.json").exists() and (c / "text_encoder").exists():
-                return c
+    for repo, rev in [REF_REPOS[size]] + REF_ALSO.get(size, []):
+        tag = "models--" + repo.replace("/", "--")
+        fast = _home() / "fast-copies"
+        if fast.is_dir():
+            for d in sorted(fast.glob(tag + "--*")):
+                if (d / ".protoart-done").exists() and (d / "transformer").is_dir():
+                    return d
+        roots = [Path(hub)] if hub else []
+        roots.append(Path.home() / ".cache" / "huggingface" / "hub")
+        for root in roots:
+            snaps = root / tag / "snapshots"
+            if not snaps.is_dir():
+                continue
+            cands = [snaps / rev] if rev and (snaps / rev).is_dir() else sorted(snaps.iterdir())
+            for c in cands:
+                if (c / "transformer" / "model.safetensors.index.json").exists() and (c / "text_encoder").exists():
+                    return c
     return None
 
 

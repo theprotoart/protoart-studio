@@ -368,6 +368,25 @@ def _read_header(path):
         return json.loads(f.read(n))
 
 
+COPY_AS_IS = re.compile(r"(?:^|\.)(?:rotary_emb|inv_freq)(?:\.|$)")  # e.g. rotary_emb.inv_freq (F32 [64])
+
+
+def _ref_tensor(fp, key):
+    """One tensor of the ready-made reader's file, as it is: (numpy float32, its dtype name)."""
+    with open(fp, "rb") as f:
+        n, = struct.unpack("<Q", f.read(8))
+        h = json.loads(f.read(n))
+        v = h[key]
+        a, b = v["data_offsets"]
+        f.seek(8 + n + a)
+        raw = np.frombuffer(f.read(b - a), np.uint8)
+    count = int(np.prod(v["shape"])) if v["shape"] else 1
+    kind = {"F32": "F32", "F16": "F16", "BF16": "BF16"}.get(v["dtype"])
+    if not kind:
+        raise ValueError(f"{key} is stored as {v['dtype']} in the ready-made reader")
+    return dequantize(raw, kind, count).reshape(v["shape"]), v["dtype"]
+
+
 def plan(src, ref_te):
     """Which of the reader file's layers makes each of the ready-made reader's layers.
     -> (files: {file name: ([layer names], metadata)}, ref_shapes, source). Raises ValueError when they don't fit."""
@@ -386,6 +405,8 @@ def plan(src, ref_te):
     missing = []
     for fn, (names, _m) in by_file.items():
         for name in names:
+            if COPY_AS_IS.search(name):
+                continue  # (a fixed table, not learned: the ready-made reader's own is kept)
             r = role(name)
             if r is None or (r not in src.by_role and not (r[1] == "head" and (None, "emb") in src.by_role)):
                 missing.append(name)
@@ -409,6 +430,12 @@ def convert(src, ref, out, say=print):
     for fn, (names, meta) in by_file.items():
         arrays = {}
         for name in names:
+            if COPY_AS_IS.search(name):
+                for key in [k for k in shapes if k.rsplit(".", 1)[0] == name or k == name]:
+                    a, dt = _ref_tensor(te / fn, key)
+                    arrays[key] = mx.array(a).astype({"F32": mx.float32, "F16": mx.float16}.get(dt, mx.bfloat16))
+                done += 1
+                continue
             r = role(name)
             w = source.weight(r if r in source.by_role else (None, "emb"))
             wkey = f"{name}.weight"

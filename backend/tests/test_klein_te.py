@@ -265,6 +265,10 @@ def test_plan_matches_every_layer_or_says_why():
         hb = json.dumps(hdr).encode()
         with open(os.path.join(te, "model.safetensors"), "wb") as f:
             f.write(struct.pack("<Q", len(hb)) + hb)
+        hdr["rotary_emb.inv_freq"] = {"dtype": "F32", "shape": [8], "data_offsets": [0, 0]}  # (kept as it is)
+        hb = json.dumps(hdr).encode()
+        with open(os.path.join(te, "model.safetensors"), "wb") as f:
+            f.write(struct.pack("<Q", len(hb)) + hb)
         by_file, shapes, src = K.plan(p, te)
         assert "lm_head" in by_file["model.safetensors"][0]  # (no output.weight in the reader: the embedding is used)
         hdr["model.layers.0.self_attn.qkv_fused.weight"] = {"dtype": "U32", "shape": [8, 8], "data_offsets": [0, 0]}
@@ -285,5 +289,37 @@ def test_out_dir_is_per_file_and_size():
             a = K.out_dir("/x/qwen3-4b-abl-q4_0.gguf", "4b")
             assert a.parent.name == "fast-copies" and "klein-4b-reader--qwen3-4b-abl-q4_0" in a.name
             assert not K.ready("/x/qwen3-4b-abl-q4_0.gguf", "4b")
+        finally:
+            os.environ.pop("PROTOART_HOME", None)
+
+
+def test_ready_made_tables_are_read_as_they_are():
+    with tempfile.TemporaryDirectory() as d:
+        a = np.arange(8, dtype=np.float32) / 7
+        b = np.array([1.5, -2.0], np.float32)
+        bb = (b.view(np.uint32) >> 16).astype(np.uint16).tobytes()
+        hdr = {"rotary_emb.inv_freq": {"dtype": "F32", "shape": [8], "data_offsets": [0, 32]},
+               "norm.weight": {"dtype": "BF16", "shape": [2], "data_offsets": [32, 36]}}
+        hb = json.dumps(hdr).encode()
+        fp = os.path.join(d, "1.safetensors")
+        with open(fp, "wb") as f:
+            f.write(struct.pack("<Q", len(hb)) + hb + a.tobytes() + bb)
+        got, dt = K._ref_tensor(fp, "rotary_emb.inv_freq")
+        assert dt == "F32" and np.array_equal(got, a)
+        got, dt = K._ref_tensor(fp, "norm.weight")
+        assert dt == "BF16" and np.array_equal(got, b)
+        assert K.COPY_AS_IS.search("rotary_emb") and not K.COPY_AS_IS.search("layers.0.self_attn.q_proj")
+
+
+def test_the_apps_own_klein_4b_is_a_reference():
+    import klein_ckpt
+    with tempfile.TemporaryDirectory() as d:
+        os.environ["PROTOART_HOME"] = d
+        try:
+            c = os.path.join(d, "fast-copies", "models--ar9av--FLUX.2-klein-4B-mflux-4bit--86214a1c")
+            os.makedirs(os.path.join(c, "transformer"))
+            open(os.path.join(c, ".protoart-done"), "w").close()
+            assert str(klein_ckpt.reference_dir("4b")) == c
+            assert klein_ckpt.reference_dir("9b") is None or "9b" in str(klein_ckpt.reference_dir("9b"))
         finally:
             os.environ.pop("PROTOART_HOME", None)
