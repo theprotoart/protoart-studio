@@ -2940,6 +2940,8 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* 🔗 Chain */
 .flow-tab { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 10px 18px 14px; gap: 8px; }
 .flow-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.flow-bar .flow-push { flex: 1; }  /* 🗑 Clear the canvas sits at the far right, away from ▶ Run chain */
+.flow-bar .flow-clear { margin-left: auto; }
 .flow-bar .hint { max-width: 520px; }
 .flow-msg { margin: 0; color: var(--amber, #e8b84a); font-size: 13px; }
 .flow-msg button { margin-left: 8px; }
@@ -2979,6 +2981,8 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-strength { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
 .fn-thumb { width: 100%; max-height: 180px; object-fit: contain; border-radius: 6px; background: #111; }
 .fn-thumb.result { cursor: zoom-in; }
+/* a step's picture (live preview while it works, then its result) sits on top, its words and LoRAs under it */
+.fn-body > .fn-live, .fn-body > .fn-thumb.result, .fn-body > .fn-textedit { order: -1; }
 .fn-problem { color: #f0a080; font-size: 12px; line-height: 1.35; }
 .fn-status { overflow-wrap: anywhere; }
 .flow-caps summary { cursor: pointer; color: var(--muted); font-size: 13px; }
@@ -3274,3 +3278,27 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-save-row input { width: 220px; }
 .flow-tpl-mine { position: relative; cursor: pointer; }
 .flow-tpl-mine .flow-tpl-del { position: absolute; top: 4px; right: 4px; padding: 0 6px; }
+
+/* 🧭 Chain for new users: start cards on the empty canvas, ▾ more options, ＋ what comes next */
+.flow-empty .flow-recipe-line { max-width: 640px; }
+.flow-start { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 14px; }
+.flow-start-card { display: flex; flex-direction: column; white-space: normal; height: auto; min-height: 0; line-height: 1.25; align-items: flex-start; gap: 3px; width: 200px; padding: 12px 14px; text-align: left;
+  border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.15)); background: rgba(255,255,255,.04); color: inherit; cursor: pointer; }
+.flow-start-card:hover { background: rgba(255,255,255,.09); border-color: var(--accent, #e2c21b); }
+.flow-start-card > span { font-size: 22px; }
+.flow-start-card small { opacity: .75; line-height: 1.3; }
+.flow-simple { white-space: nowrap; }
+.flow-allsteps { align-self: center; }
+.fn-more { align-self: flex-start; }
+.fn-next { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-top: 1px dashed rgba(255,255,255,.12); padding-top: 6px; }
+.fn-next .ghost.small { padding: 2px 7px; font-size: 11px; }
+
+/* 🧊 Depth in 3D */
+.d3-back { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 900; display: flex; align-items: center; justify-content: center; }
+.d3-box { width: min(1100px, 94vw); background: #1b1c20; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.d3-top { display: flex; align-items: center; gap: 12px; } .d3-top .hint { flex: 1; }
+.d3-canvas { width: 100%; height: min(62vh, 640px); border-radius: 8px; background: #111; cursor: grab; touch-action: none; }
+.d3-canvas:active { cursor: grabbing; }
+.d3-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.d3-controls label { display: flex; align-items: center; gap: 6px; }
+.d3-controls .grow { flex: 1; }

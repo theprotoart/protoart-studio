@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def _js(expr):
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\nconst L = globalThis.FlowLogic;\nconsole.log(JSON.stringify({expr}));"
-    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr[-800:]
     return json.loads(r.stdout)
 
@@ -122,7 +122,7 @@ def test_comfy_workflow_becomes_steps():
     })()""" % json.dumps(r)
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["ok"]
@@ -246,14 +246,14 @@ def test_run_passes_selection_words_guide_and_batches():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     one = got["one"]
     assert not one["err"] and not one["msg"], one
     kinds = [c[0] for c in one["calls"]]
-    assert kinds == ["find_words", "edit_words", "interrogate", "generate"], kinds
-    find, edit, _, gen = (c[1] for c in one["calls"])
+    assert kinds == ["find_words", "edit_words", "interrogate", "generate", "chain_embed"], kinds  # (then the chain goes into its pictures)
+    find, edit, _, gen = (c[1] for c in one["calls"][:4])
     assert find["words"] == "the shirt" and (find["width"], find["height"]) == (800, 600)
     assert edit["mask"] == "data:mask" and edit["prompt"] == "make it red" and edit["init_image"] == "/me.png"
     assert gen["prompt"] == "a red barn in snow"  # Describe's words, Make's own being empty
@@ -287,7 +287,7 @@ def test_picture_dropped_on_a_picture_step_fills_it():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["onStep"] == [[1, "pic", "/pics/cat.png"], [2, "redraw", None]] and got["probe"]
@@ -314,7 +314,7 @@ def test_guide_on_a_model_that_cannot_use_it_says_so_first():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\nconsole.log(JSON.stringify({expr}));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert "SD 1.5 and SDXL" in got["z"] and "switch the guide off" in got["z"]
@@ -344,7 +344,7 @@ def test_chain_jobs_are_tagged_and_redraw_tips():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["sent"] == [["generate", True], ["postprocess", True]]
@@ -368,7 +368,7 @@ def test_chain_step_shows_its_own_live_preview():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\nconsole.log(JSON.stringify({expr}));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     assert json.loads(p.stdout) == {"a": "data:x", "other": "", "create": ""}
 
@@ -403,7 +403,7 @@ def test_edit_takes_extra_pictures():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["args"]["init_image"] == "/pose.png" and got["args"]["refs"] == ["/cat.png", "/style.png"]
@@ -481,7 +481,7 @@ def test_edit_recipe_and_face_detail_on_a_newer_model():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     cmd, a = got["edit"]
@@ -517,7 +517,7 @@ def test_templates_by_goal_hands_faces_and_extra_pictures():
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
          f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["stray"] == []
@@ -548,7 +548,7 @@ def test_library_picture_goes_into_chain():
       return { tab: me.tab, first, all: me.flow.nodes.map((n) => [n.type, n.path || null]) };
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["tab"] == "flow" and got["first"] == ["/a.png", "/b.png"]
@@ -576,7 +576,7 @@ def test_group_photo_template_and_duplicate():
                copy: me.flow.nodes[1], nlinks: me.flow.links.length };
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["cat"] == "faces" and got["which"] == "each" and got["links"] == ["p0_0", "p1_0"]
@@ -609,7 +609,7 @@ def test_dropping_several_photos():
                d: d.flow.nodes.filter((n) => n.type === "pic").map((n) => [n.path, n.y]) };
     })()"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["a"] == ["p0_0=/p/a1.png", "p0_1=/p/a2.png"] and got["ap"] == [2, 1]
@@ -645,7 +645,7 @@ def test_run_skips_a_problem_step_and_continues():
       return { blocked, skipped, stopped, resumed: made, text: [t.form.init_image, t.tab, t.mode, t.found] };
     })().then((r) => console.log(JSON.stringify(r)))"""
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\n{expr};"
-    p = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["blocked"] == ["skip", 0]

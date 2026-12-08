@@ -43,6 +43,27 @@ def orient(raw, guide):
     return a if corr(a) >= corr(b) else b
 
 
+def camera_input(name, shape, w, h):
+    """A camera input the multi-view Depth Anything 3 exports ask for beside the picture (extrinsics_in, intrinsics_in)
+    for one picture: the camera at the origin looking ahead (identity), and a plain lens (focal length ≈ the picture's
+    width, the centre in the middle). Shaped as the model says, with 1 for the batch / views."""
+    low = str(name).lower()
+    shape = list(shape or [])
+    last = [d if isinstance(d, int) and d > 0 else None for d in shape[-2:]]
+    if "intrinsic" in low:
+        rows, cols = last[0] or 3, last[1] or 3
+        m = np.zeros((rows, cols), np.float32)
+        m[0, 0] = m[1, 1] = float(w)
+        m[0, cols - 1 if cols < 4 else 2], m[1, cols - 1 if cols < 4 else 2] = w / 2.0, h / 2.0
+        if rows > 2:
+            m[2, 2] = 1.0
+    else:  # extrinsics (world to camera), and anything else: identity
+        rows, cols = last[0] or 4, last[1] or 4
+        m = np.eye(rows, cols, dtype=np.float32)
+    lead = len(shape) - 2
+    return m.reshape([1] * max(0, lead) + [rows, cols]) if lead > 0 else m
+
+
 class DA3:
     """Depth Anything 3 (Apache-2.0 sizes) on ONNX Runtime; `guide` gives a near = 1 map to line its answer up with."""
 
@@ -83,7 +104,10 @@ class DA3:
         x = x.transpose(2, 0, 1)[None]
         if len(self.inp.shape) == 5:  # (batch, views, 3, H, W): one view
             x = x[:, None]
-        outs = self.net.run(None, {self.inp.name: x.astype(np.float32)})
+        feed = {self.inp.name: x.astype(np.float32)}
+        for i in self.net.get_inputs()[1:]:  # the Small / Base exports also want the camera: one plain view
+            feed[i.name] = camera_input(i.name, i.shape, w, h)
+        outs = self.net.run(None, feed)
         names = [o.name.lower() for o in self.net.get_outputs()]
         pick = None
         for o, n in zip(outs, names):  # the depth answer: named so, else the first H × W one

@@ -49,6 +49,18 @@
     { tool: "detail", icon: "🔍", label: "Add detail", tip: "More detail and sharper edges, the picture kept: Z-Image Tile (the newest), same size or 2× bigger" },
     { tool: "tiled", icon: "🧩", label: "Tiled upscale", tip: "Bigger with new detail, tile by tile, like ComfyUI's Ultimate SD Upscale (Tools → Tiled upscale's settings)" },
   ];
+  // 🧭 Simple view's ＋ Add a step: the steps most chains are made of (the rest behind “All steps”)
+  const SIMPLE_STEPS = ["pic", "make", "redraw", "edit", "faceswap"];
+  const SIMPLE_QUICK = ["faces", "enhance"];
+  // ＋ what usually comes next, under the last step of a chain (one click: added after it and cabled)
+  const NEXT = {
+    pic: [["edit"], ["redraw"], ["tool", "enhance"]],
+    make: [["tool", "faces"], ["tool", "enhance"], ["edit"]],
+    prompts: [["make"]],
+    describe: [["make"]],
+    select: [["edit"], ["redraw"]],
+    _: [["tool", "faces"], ["tool", "enhance"], ["edit"]],
+  };
   // 🎨 step colours (right-click a step → Colour, or its ● dot): steps that belong together, at a glance
   const COLORS = [
     { id: "", label: "None", hex: "" }, { id: "red", label: "Red", hex: "#e5484d" }, { id: "orange", label: "Orange", hex: "#f08c2b" },
@@ -88,6 +100,11 @@
       steps: [{ type: "pic" }, { type: "tool", tool: "depth" },
               { type: "edit", prompt: "Image 1 is a depth map: a new, fully detailed picture with exactly its layout and distances: a misty fantasy forest at dawn, warm light through the trees", prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4"] }],
       links: [[0, 1], [1, 2]] },
+    { id: "depthcn", cat: "depth", icon: "🏛", label: "A new picture that follows a depth map (SD ControlNet)", tip: "ComfyUI's depth ControlNet tutorial as one chain: the picture is a depth map (or any photo: its depth is made first), and an SD 1.5 / SDXL model draws your words with its layout, perspective and distances. Good for architecture, rooms, landscapes and products. Your words: Create's prompt, or the ✨ step's",
+      steps: [{ type: "pic", name: "the depth map (or a photo)" },
+              { type: "make", guideOn: true, guideType: "depth", guideScale: 0.9, at: [1, 0], prefer: ["sdxl", "sd15"],
+                prompt: "a modern house with large windows, evening light, architectural photo, highly detailed" },
+              { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 1, "guide"], [1, 2]] },
     { id: "portraitmode", cat: "depth", icon: "🔭", label: "Portrait mode (lens blur)", tip: "The subject in front stays sharp, the background blurs like a real lens, then a light film look",
       steps: [{ type: "pic" }, { type: "tool", tool: "lens_blur" }, { type: "tool", tool: "film" }], links: [[0, 1], [1, 2]] },
     { id: "newbackground", cat: "depth", icon: "🎯", label: "New background, same subject (near / far)", tip: "The background is picked by distance (no words needed) and only it is redrawn: the person or thing in front stays exactly as it is",
@@ -206,7 +223,9 @@
     ports(n) {
       const t = Logic.type(n.type);
       const out = [];
-      if (t.in) out.push({ key: "in", kind: t.in === "text" ? "text" : "picture", label: t.in === "text" ? "words" : "picture", optional: t.in === "text" });
+      if (t.in) out.push({ key: "in", kind: t.in === "text" ? "text" : "picture", optional: t.in === "text",
+                           // (✏️ with more pictures: the one coming into In is Picture 1, named as clearly as 2, 3, 4)
+                           label: t.in === "text" ? "words" : n.type === "edit" && Number(n.pics) > 0 ? "picture 1" : "picture" });
       if (["make", "redraw", "hires"].includes(n.type)) {
         if (n.guideOn) out.push({ key: "guide", kind: "picture", label: "guide" });
         if (n.refOn) out.push({ key: "ref", kind: "picture", label: "reference" });
@@ -243,7 +262,8 @@
       const GENERIC = new Set(["flux", "flux2", "klein", "9b", "4b", "lora", "loras", "model", "safetensors", "v1", "v2", "v3", "fp8",
                                "bf16", "fp16", "the", "and", "for", "your", "file", "base", "dev", "fast", "engine", "bit", "mlx"]);
       const words = (x) => String(x || "").toLowerCase().replace(/\.(safetensors|ckpt|gguf|sft)$/, "").split(/[\\/]/).pop()
-        .split(/[^a-z0-9]+/).filter((w) => w && !GENERIC.has(w) && !/^\d+$/.test(w));
+        .split(/[^a-z0-9]+/).filter((w) => w && !GENERIC.has(w) && !/^\d+$/.test(w)
+          && !/^(r|rank|dim|e|ep|epoch|step|steps)\d+$/.test(w) && !/^\d+(img|iter|steps?|k)$/.test(w));  // (rank / training numbers say nothing about what it is)
       const w = words(want);
       if (!w.length) return null;
       let best = null, bestScore = 0;
@@ -441,12 +461,15 @@
     data() {
       const saved = load();
       return {
-        flowUi: { add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
-        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
+        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "" },
+                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
+                // 🧭 Simple view (the default): the steps people use most in ＋ Add a step, and each step's extras (LoRAs, guide,
+                // reference) behind ▾ more options until one is used. Off: everything, as before
+                full: !!(saved && saved.full) },
       };
     },
     computed: {
@@ -603,6 +626,39 @@
         this.flowSave();
         return n;
       },
+      // 🧭 a step's extras (LoRAs, 🦴 guide, 🖼 reference) show in Full view, when opened with ▾ more options, or once used
+      flowAdv(n) {
+        return !!(this.flow.full || n.adv || (n.loras || []).length || n.guideOn || n.refOn);
+      },
+      flowSetFull(on) { this.flow.full = !!on; this.flowUi.allSteps = false; this.flowSave(); },
+      // ＋ what usually comes next, for a step nothing is cabled out of yet (not words or a selection's own kind)
+      flowNext(n) {
+        if (this.flow.running || this.flow.links.some((l) => l.from === n.id)) return [];
+        if (n.type === "pic" && !n.path) return [];
+        if (n.type === "tool" && ["camera", "depthmask"].includes(n.tool)) return [];
+        const list = NEXT[n.type] || NEXT._;
+        return list.filter(([type, tool]) => !(n.type === "tool" && tool && n.tool === tool)).map(([type, tool]) => {
+          const q = tool && QUICK.find((x) => x.tool === tool), t = Logic.type(type);
+          return { type, tool, label: q ? `${q.icon} ${q.label}` : `${t.icon} ${t.label}`, tip: q ? q.tip : t.tip };
+        });
+      },
+      flowAddNext(n, it) {
+        if (this.flow.running) return;
+        const below = this.flow.nodes.filter((x) => Math.abs(x.x - (n.x + NODE_W + 70)) < 40 && Math.abs(x.y - n.y) < 200).length;
+        const m = this.flowAdd(it.type, { x: n.x + NODE_W + 70, y: n.y + below * 330 }, false);
+        if (it.tool) m.tool = it.tool;
+        this.flow.links.push({ from: n.id, to: m.id });
+        this.flowSave();
+        return m;
+      },
+      // 🧭 the empty canvas's “Start from…”: a picture of yours, or words
+      flowStartWith(kind) {
+        if (this.flow.running) return;
+        const n = this.flowAdd(kind === "words" ? "make" : "pic", { x: 30, y: 40 }, false);
+        if (kind === "picture") this.$nextTick(() => this.flowPickPicture && this.flowPickPicture(n));
+        else this.flow.msg = "✨ Write what to make in the step (or in Create), then ＋ what comes next, or ▶ Run chain.";
+        return n;
+      },
       flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar
         const n = this.flowAdd("tool");
         n.tool = tool;
@@ -611,7 +667,7 @@
       },
       flowSave() {
         const nodes = this.flow.nodes.map(({ rec, status, ...n }) => n);
-        try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse })); } catch { /* full */ }
+        try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse, full: this.flow.full })); } catch { /* full */ }
       },
       flowAdd(type, at, autoLink = true) {
         const id = "n" + this.flow.next++;
@@ -638,6 +694,11 @@
         if (this.flow.running) return;
         Object.assign(this.flow, { nodes: [], links: [], msg: "" });
         this.flowSave();
+      },
+      async flowClearAsk() {  // 🗑 on the toolbar: one click from ▶ Run chain, so it asks first
+        if (this.flow.running || !this.flow.nodes.length) return;
+        if (!(await this.confirmAsk("Clear the canvas?", "Every step comes off the canvas. Chains you saved stay in 📚 Templates → ⭐ My chains, and your pictures stay in the Library.", "Clear"))) return;
+        this.flowClear();
       },
       flowExample() { this.flowTemplate("example"); },
       // 📚 a ready-made chain (TEMPLATES): its steps with the best-fitting models of yours, laid out and cabled
@@ -808,7 +869,7 @@
         if (tool === "tiled") return this.tup;
         if (tool === "detail") return { how: "ztile", size: 1, amount: "medium" };
         const D = (this.post && this.post.depth) || {};
-        if (tool === "depth") return { depth_model: D.model || "small", style: D.style || "gray", threshold: D.threshold || 0, near: D.near ?? 1 };
+        if (tool === "depth") return { depth_model: D.model || "small", style: "gray", threshold: D.threshold || 0, near: D.near ?? 1 };
         return { ...(DEPTH_FX_BASE[tool] || {}), ...((this.post && this.post.dfx && this.post.dfx[tool]) || {}) };
       },
       flowOpt(n, k) { return (n.opts && n.opts[k] !== undefined) ? n.opts[k] : this.flowToolBase(n.tool)[k]; },
@@ -882,10 +943,10 @@
         this.flowSave();
       },
       flowPicTags(n) {  // what a 🖼 Picture step is cabled into, by that input's name (A1, face, picture 2…), for its title
-        return this.flow.links.filter((l) => l.from === n.id && (l.port || "in") !== "in").map((l) => {
+        return this.flow.links.filter((l) => l.from === n.id).map((l) => {
           const to = this.flow.nodes.find((x) => x.id === l.to);
-          const port = to && Logic.ports(to).find((q) => q.key === l.port);
-          return port ? port.label : "";
+          const port = to && Logic.ports(to).find((q) => q.key === (l.port || "in"));
+          return port && port.label !== "picture" && port.label !== "words" ? port.label : "";  // (a plain In isn't named)
         }).filter(Boolean);
       },
       flowFacePics(n, d) {  // 🔁 ＋ / − another photo of the same person on a Face swap step (its cable goes with it)
@@ -1123,7 +1184,7 @@
       },
       // ⭐ My chains: saved on this Mac (~/.protoartstudio/chains), listed in 📚 Templates → ⭐ My chains
       flowChainData() {
-        return { kind: "protoart_chain", version: 1, nodes: this.flow.nodes.map(({ rec, status, result, lastSig, path, ...n }) => n), links: this.flow.links };
+        return { kind: "protoart_chain", version: 1, nodes: this.flow.nodes.map(({ rec, status, result, lastSig, path, before, resultMask, resultText, ...n }) => n), links: this.flow.links };
       },
       async flowMineLoad() {
         try { this.flow.mine = (await call("chain_list", {})).chains; } catch { this.flow.mine = []; }
@@ -1199,9 +1260,9 @@
             const want = short.toLowerCase().replace(/\.(safetensors|ckpt|gguf|sft)$/, "");
             const m = list.find((x) => (x.label || "").toLowerCase().includes(want) || String(x.path || x.id).toLowerCase().includes(want));
             if (m) return m.id;
-            const near = Logic.closest(want, list, (x) => (x.label || "") + " " + String(x.path || x.own_file || ""));
+            const fam = Logic.familyOf(want);  // (a Klein file is never matched to an SD 1.5 one by shared words like “real”)
+            const near = Logic.closest(want, fam ? list.filter((x) => x.family === fam) : list, (x) => (x.label || "") + " " + String(x.path || x.own_file || ""));
             const size = /klein/.test(want) && (/9b/.test(want) ? "9b" : /4b/.test(want) ? "4b" : "");
-            const fam = Logic.familyOf(want);
             const same = near || (size && list.find((x) => x.family === "flux2" && new RegExp(size, "i").test(x.label + " " + x.id)))
               || (fam && list.find((x) => x.family === fam));
             notes.push(`model “${short}” isn't on this Mac${same ? `: using your ${same.label}${near ? " (the closest name)" : " (the same kind)"}` : ""}`);
@@ -1209,13 +1270,20 @@
           }
           return (list[0] || {}).id || "";
         };
-        const pickLora = (l) => {  // a workflow's LoRA -> yours: the same name (without its folder), else the closest name
-          const mine = this.loras || [], short = String(l.name).split(/[\\/]/).pop().replace(/\.safetensors$/i, "");
-          const x = mine.find((y) => y.name.toLowerCase() === short.toLowerCase()) || Logic.closest(short, mine, (y) => y.name);
+        const pickLora = (l, fam) => {  // a workflow's LoRA -> yours: the same name (without its folder), else the closest name of the step's model type
+          const short = String(l.name).split(/[\\/]/).pop().replace(/\.safetensors$/i, "");
+          const mine = (this.loras || []).filter((y) => !fam || !y.family || y.family === fam);
+          const x = (this.loras || []).find((y) => y.name.toLowerCase() === short.toLowerCase()) || Logic.closest(short, mine, (y) => y.name);
           if (x && x.name.toLowerCase() !== short.toLowerCase()) notes.push(`LoRA “${short}”: using your ${x.name} (the closest name)`);
           return x ? { name: x.name, weight: l.weight ?? 1 } : null;
         };
         for (const st of r.steps) {
+          if ((st.type === "redraw" || st.type === "hires") && Logic.familyOf(st.model_name) === "flux2") {
+            // FLUX.2 / Klein image to image (a KSampler on the encoded picture): the app's Klein changes a picture by
+            // editing it, so it's an ✏️ Edit with words step: the picture stays, the prompt says what to make of it
+            st.type = "edit";
+            notes.push("Klein's image to image became ✏️ Edit with words: the picture is kept and the prompt says what to change (its denoise has no counterpart there)");
+          }
           const d = st.from ? (depth[st.from] || 0) + 1 : 0;
           depth[st.id] = d;
           const rowOf = Object.values(byStep).filter((x) => depth[x.sid] === d).length;
@@ -1229,14 +1297,22 @@
             n.model = pick("edit", st.model_name);
             n.prompt = st.prompt || "";
           }
+          const famOf = (id) => ((this.flowModels(n.type).find((m) => m.id === id)) || {}).family;
           if (st.type === "pic" && st.picture) notes.push(`choose the picture “${st.picture}” in its 🖼 step`);
           if (st.type === "make" || st.type === "redraw" || st.type === "hires") {
             n.model = pick(st.type, st.model_name);
             n.prompt = st.prompt || "";
             if (st.type !== "make" && st.strength != null) n.strength = Math.min(0.9, Math.max(0.1, st.strength));
             if (st.type === "hires" && st.scale) n.scale = st.scale;
-            if (st.loras && st.loras.length) {  // the step's own LoRAs: yours with the same name
-              const got = st.loras.map((l) => ({ l, x: pickLora(l) }));
+            if (st.guide && byStep[st.guide]) {  // 🦴 its ControlNet: the step's guide, cabled from the picture it follows
+              Object.assign(n, { guideOn: true, guideType: st.guide_type || "depth", guideScale: st.guide_scale || 0.8 });
+              this.flow.links.push({ from: byStep[st.guide].id, to: n.id, port: "guide" });
+              notes.push(`its ControlNet${st.controlnet ? ` “${st.controlnet}”` : ""} became the step's 🦴 guide (${st.guide_type || "depth"}; the app picks its own ControlNet)`);
+            }
+          }
+          if (["make", "redraw", "hires", "edit"].includes(st.type)) {
+            if (st.loras && st.loras.length) {  // the step's own LoRAs (switched-off ones aren't listed): yours with the same name
+              const got = st.loras.map((l) => ({ l, x: pickLora(l, famOf(n.model)) }));
               n.loras = got.map((g) => g.x).filter(Boolean);
               const missing = got.filter((g) => !g.x).map((g) => String(g.l.name).split(/[\\/]/).pop());
               if (missing.length) notes.push(`LoRA${missing.length > 1 ? "s" : ""} ${missing.join(", ")} not on this Mac (drop ${missing.length > 1 ? "them" : "it"} on the window to add, then to the step)`);
@@ -1340,7 +1416,19 @@
           }
           const asPicture = () => { const n = this.flowAdd("pic", at, false); n.path = path; this.flowSave(); };
           call("comfy_chain", { path, probe: true })
-            .then((r) => (r && r.found === false ? asPicture() : this.flowImportComfy({ path }))).catch(asPicture);
+            .then((r) => {
+              if (r && r.chain && this.flow.nodes.length) {  // (steps on the canvas: never replaced by a drop)
+                asPicture();
+                this.flow.msg = "ⓘ That picture was made by a chain and has it inside: drop it on an empty canvas to open the chain.";
+                return;
+              }
+              if (r && r.chain) {  // 🔗 a picture a chain made: the chain that made it (its picture steps are empty again)
+                if (this.flowImportText(JSON.stringify(r.chain)))
+                  this.flow.msg = "🔗 This picture's chain opened: choose the picture in its 🖼 step, then ▶ Run chain. (To use the picture itself instead, drop it on a 🖼 Picture step.)";
+                return;
+              }
+              return r && r.found === false ? asPicture() : this.flowImportComfy({ path });
+            }).catch(asPicture);
         }
       },
       flowSig(n, inSig, line) {  // what a step's picture depends on: unchanged → its last picture is re-used
@@ -1453,6 +1541,12 @@
             }
           }
           if (this.flow.stopped && made + reused > 0) this.flow.offer = "resume";
+          if (!this.flow.stopped && made) {  // 🔗 like ComfyUI: the chain goes inside the pictures it made (drop one on the canvas to open it)
+            const made_paths = this.flow.nodes.filter((n) => n.type !== "pic" && n.result && n.status !== "♻ unchanged, re-used").map((n) => n.result);
+            try {
+              if (made_paths.length) Promise.resolve(call("chain_embed", { paths: [...new Set(made_paths)], chain: this.flowChainData() })).catch(() => {});
+            } catch { /* (a picture without its chain is still the picture) */ }
+          }
           if (!this.flow.stopped)
             this.status = `🔗 Chain done${lines.length > 1 ? `: ${lines.length} prompts` : ""}` + (reused ? ` (${reused} unchanged step${reused === 1 ? "" : "s"} re-used)` : "") + " · every picture is in the Library";
         } catch (e) {
@@ -1612,7 +1706,7 @@
     },
   };
   // a new step's settings (and what an older saved chain's steps get when they lack one)
-  Mixin.nodeDefaults = () => ({ color: "", before: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
+  Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;

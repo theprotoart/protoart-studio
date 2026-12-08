@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def _js(file, expr):
     js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / file).read_text() + \
          f"\nconsole.log(JSON.stringify({expr}));"
-    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr[-800:]
     return json.loads(r.stdout)
 

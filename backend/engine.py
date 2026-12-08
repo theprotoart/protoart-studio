@@ -2508,6 +2508,43 @@ class Engine:
         return {"path": src["path"], "mask": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(),
                 "found": bool((m > 127).any()), "threshold": round(thr, 3), "keep": keep}
 
+    def depth_3d(self, args):
+        """🧊 The picture in 3D from its depth (postprocess/depth3d.py). Without `save`: the grid for the app's viewer
+        {w, h, z (float32, base64), rgb (uint8, base64)}; with save "glb" / "ply": that 3D file in the images folder's
+        3D folder -> {file}. The depth is kept for the same picture and depth model, so saving after looking is quick."""
+        import base64
+        import numpy as np
+        from postprocess import depth3d
+        src, image = self._source_picture({"image_id": args.get("image_id"), "path": args.get("path")})
+        image = image.convert("RGB")
+        src = src.get("path") if isinstance(src, dict) else src
+        key = (str(src), args.get("depth_model") or "small", image.size)
+        cached = getattr(self, "_depth3d", None)
+        if cached and cached[0] == key:
+            d = cached[1]
+        else:
+            d = self._depth_of(image, args.get("depth_model"))
+            self._depth3d = (key, d)
+        gw, gh, z, rgb = depth3d.grid(image, d, args.get("detail") or "balanced")
+        save = args.get("save")
+        if save in ("glb", "ply"):
+            out = paths.IMAGES_DIR / "3D"
+            out.mkdir(parents=True, exist_ok=True)
+            stem = (Path(str(src)).stem if src else "picture")[:60] or "picture"
+            path = out / f"{stem}_depth3d.{save}"
+            n = 2
+            while path.exists():
+                path = out / f"{stem}_depth3d~{n}.{save}"
+                n += 1
+            push = max(0.05, min(1.5, float(args.get("push") or 0.35)))
+            if save == "glb":
+                depth3d.write_glb(path, z, rgb, push, float(args.get("tear", 0.06) or 0))
+            else:
+                depth3d.write_ply(path, z, rgb, push)
+            return {"file": str(path)}
+        return {"w": gw, "h": gh, "z": base64.b64encode(np.ascontiguousarray(z, np.float32).tobytes()).decode(),
+                "rgb": base64.b64encode(np.ascontiguousarray(rgb, np.uint8).tobytes()).decode()}
+
     def depth_video(self, args):
         """🎬 3D camera move: a few seconds of slow push-in / pull-back / orbit / rise from one picture and its depth
         (nearer things move more), saved to the Library as a video (no sound)."""

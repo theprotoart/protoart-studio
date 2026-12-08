@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "depth_video", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -327,6 +327,8 @@ def job_label(cmd, a):
         return "🎯 Near / far mask"
     if cmd == "depth_video":
         return "🎬 3D camera move"
+    if cmd == "depth_3d":
+        return "🧊 Depth in 3D" + (f" · saving .{a.get('save')}" if a.get("save") else "")
     if cmd == "faceswap_files":
         n = len(a.get("files") or [])
         return f"Face swap · {n} file{'' if n == 1 else 's'}"
@@ -645,11 +647,27 @@ def handle_quick(cmd, a):
                              "The others: " + ", ".join(os.path.basename(f) for _, f in found[1:]))
             return r
         if a.get("probe"):  # a picture dropped on Chain: a workflow inside it, or just a picture (no error, no traceback)
+            import chain_embed
+            mine = chain_embed.read(path) if path else None
+            if mine:  # 🔗 a picture a chain made here: that chain
+                return {"chain": mine}
             try:
                 return comfy_chain.read(path=path, text=a.get("text"))
             except (ValueError, OSError):
                 return {"found": False}
         return comfy_chain.read(path=path, text=a.get("text"))
+    if cmd == "chain_embed":  # 🔗 keep the chain inside the pictures it made (unless Settings says no details in pictures)
+        import chain_embed
+        if settings.get("embed_meta") == "none":
+            return {"written": 0}
+        n = 0
+        for p in (a.get("paths") or [])[:50]:
+            if isinstance(p, str) and os.path.isabs(p) and str(Path(p).resolve()).startswith(str(paths.IMAGES_DIR.resolve())):
+                try:
+                    n += bool(chain_embed.embed(p, a.get("chain")))
+                except Exception:  # noqa: BLE001  (a picture that can't be rewritten: left as it is)
+                    pass
+        return {"written": n}
     if cmd == "pdf_prompts":  # 📄 the prompts in a PDF (Create → 📋 List, or a PDF dropped in Tools)
         import pdf_prompts
         return pdf_prompts.scan(a.get("path"))
@@ -3116,6 +3134,8 @@ def run_job(kind, a):
         return eng.depth_mask(a)
     if kind == "depth_video":
         return eng.depth_video(a)
+    if kind == "depth_3d":
+        return eng.depth_3d(a)
     if kind == "steppe_upscale":
         return eng.steppe_upscale(a)
     if kind == "tiled_upscale":

@@ -1460,7 +1460,6 @@
           <button class="ghost small" :disabled="!flow.nodes.length" @click="flowSaveMineAsk(); flowUi.more = false" title="Keep this chain on this Mac: it's listed in 📚 Templates → ⭐ My chains, to open again any time">⭐ Save to My chains…</button>
           <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport(); flowUi.more = false" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save chain as a file…</button>
           <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click(); flowUi.more = false" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, a .zip of them as Civitai gives them, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open a chain or ComfyUI workflow…</button>
-          <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear(); flowUi.more = false">🗑 Clear the canvas</button>
           <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ Re-use unchanged steps</label>
           <span class="flow-zoom">Zoom <button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
             <button class="ghost small" @click="flowZoomTo(1)" title="Back to 100%">{{ Math.round(flow.zoom * 100) }}%</button>
@@ -1473,23 +1472,27 @@
         <button class="link small" @click="flowUi.saving = false">cancel</button></span>
       <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp,.zip,application/zip" hidden @change="flowImportFile">
       <span class="grow"></span>
+      <label class="check small flow-simple" title="🧭 Simple view: ＋ Add a step shows the steps most chains are made of, and each step keeps its extras (LoRAs, guide, reference) under ▾ more options. Untick it to see everything at once"><input type="checkbox" :checked="!flow.full" @change="flowSetFull(!$event.target.checked)"> 🧭 Simple view</label>
       <span class="flow-howto" tabindex="0" title="Double-click (or right-click) the canvas to add a step · hold Space and drag (or drag the background) to move around · drag from Out ● to In ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · ▶ Run chain starts it once no step shows ⚠.">? How it works</span>
       <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
               :title="flowBlocked() ? '⚠ ' + flowBlocked() : 'Run every step, left to right'">▶ Run chain</button>
       <button v-else class="danger" @click="flowStop">■ Stop</button>
+      <span class="flow-push"></span>
+      <button class="ghost small flow-clear" :disabled="flow.running || !flow.nodes.length" @click="flowClearAsk" title="Take every step off the canvas (it asks first; chains you saved stay in ⭐ My chains)">🗑 Clear the canvas</button>
     </div>
     <div v-if="flowUi.add" class="flow-palette">
       <span v-for="g in FLOW_GROUPS" :key="g.id" class="flow-group"><b>{{ g.label }}</b>
-        <template v-for="t in FLOW_TYPES.filter((x) => x.group === g.id && x.id !== 'tool')" :key="t.id">
+        <template v-for="t in FLOW_TYPES.filter((x) => x.group === g.id && x.id !== 'tool' && (flow.full || flowUi.allSteps || FLOW_SIMPLE_STEPS.includes(x.id)))" :key="t.id">
           <button class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
           <button v-if="t.id === 'faceswap'" class="ghost small" :disabled="flow.running" @click="flowAddHeadSwap()" title="The whole head (face, hair, head shape) from Picture 2 onto the person coming in: an ✏️ Edit with words step with the 🧑 Head swap recipe (FLUX.2 Klein + the BFS LoRA, MIT)">＋ 🧑 Head swap</button>
         </template>
         <template v-if="g.id === 'finish'">
-          <button v-for="q in FLOW_QUICK" :key="q.tool" class="ghost small" :disabled="flow.running" @click="flowAddTool(q.tool)" :title="q.tip">＋ {{ q.icon }} {{ q.label }}</button>
+          <button v-for="q in FLOW_QUICK.filter((x) => flow.full || flowUi.allSteps || FLOW_SIMPLE_QUICK.includes(x.tool))" :key="q.tool" class="ghost small" :disabled="flow.running" @click="flowAddTool(q.tool)" :title="q.tip">＋ {{ q.icon }} {{ q.label }}</button>
           <button class="ghost small" :disabled="flow.running" @click="flowAdd('tool')" :title="FLOW_TYPES.find((x) => x.id === 'tool').tip">＋ 🧰 Other tool</button>
         </template>
       </span>
+      <button v-if="!flow.full" class="link small flow-allsteps" @click="flowUi.allSteps = !flowUi.allSteps" :title="flowUi.allSteps ? 'Just the steps most chains are made of' : 'Every kind of step: Hi-res fix, Select, Style transfer, Expand, Face detail, Fix hands, Relight, Describe, Prompt list and more tools'">{{ flowUi.allSteps ? '▴ fewer steps' : '▾ all steps' }}</button>
     </div>
     <div v-if="flow.tpl" class="flow-templates">
       <button class="ghost small flow-tpl-close" @click="flow.tpl = false" title="Close the templates (📚 Templates opens them again)">✕ Close</button>
@@ -1529,7 +1532,13 @@
           <path v-if="flow.wire" :d="flow.wire.d" class="flow-wire drawing"></path>
         </svg>
         <div v-if="!flow.nodes.length" class="flow-empty">
-          <p>Start from a template, or double-click here to add a step: <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours; or drop a picture here), then the steps that follow it.</p>
+          <p class="flow-recipe-line"><b>A chain is a recipe.</b> Each step takes the picture from the step before it, changes it, and hands it on. <b>▶ Run chain</b> makes them in order, and every picture lands in the Library.</p>
+          <div class="flow-start">
+            <button class="flow-start-card" @click.stop="flow.tpl = true; flowMineLoad()" @dblclick.stop><span>📚</span><b>Start from a template</b><small>a ready-made chain: pick one, add your picture, run</small></button>
+            <button class="flow-start-card" @click.stop="flowStartWith('picture')" @dblclick.stop><span>🖼</span><b>Start from a picture</b><small>one of yours (or drop it here), then ＋ what to do with it</small></button>
+            <button class="flow-start-card" @click.stop="flowStartWith('words')" @dblclick.stop><span>✨</span><b>Start from words</b><small>a new picture from a prompt, then ＋ what comes next</small></button>
+          </div>
+          <p class="hint">Or jump to a kind of template:</p>
           <div class="flow-tpl-cats in-empty">
             <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" @click.stop="flow.tplCat = c.id; flow.tpl = true; flowMineLoad()" @dblclick.stop>
               <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
@@ -1558,6 +1567,7 @@
           <template v-if="flowCtxNode().result && flowCtxNode().type !== 'pic'">
             <button v-if="flowCtxNode().before && flowCtxNode().before !== flowCtxNode().result" class="flow-menu-item" @click="flowCtxDo('compare')"><b>⇆ Before / after</b><small>what came in and what this step made</small></button>
             <button class="flow-menu-item" @click="flowCtxDo('compareAll')"><b>⇆ The whole chain so far</b><small>the starting picture and this step's result</small></button>
+            <button class="flow-menu-item" @click="d3Open({ path: flowCtxNode().result }, flowTitle(flowCtxNode())); flowUi.ctx = null"><b>🧊 View in 3D</b><small>its picture pushed out by its depth; save as .glb / .ply</small></button>
           </template>
           <div class="flow-ctx-colors"><span class="hint">🎨 Colour</span>
             <button v-for="c in FLOW_COLORS" :key="'fc' + c.id" class="fc-swatch" :class="{on: (flowCtxNode().color || '') === c.id, none: !c.id}" :style="{background: c.hex || 'transparent'}"
@@ -1742,7 +1752,7 @@
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
                         :placeholder="n.type === 'handfix' ? 'What the hands are doing (optional), e.g. holding a cup' : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
-              <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type)" class="fn-loras">
+              <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type) && flowAdv(n)" class="fn-loras">
                 <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
                   <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength: 1 = full, 0 = off, below 0 = the opposite (slider LoRAs)">
                   <button class="fn-x" @click="flowLoraRemove(n, li)" title="Take this LoRA off the step">✕</button>
@@ -1773,7 +1783,7 @@
                 <button v-if="n.pics" class="link small" @click="flowPics(n, -1)" title="Take the last extra picture off (its cable goes too)">－ picture {{ (n.pics || 0) + 1 }}</button>
                 <span v-if="n.pics" class="hint">In: Picture 1 · then {{ ['Picture 2', 'Pictures 2–3', 'Pictures 2–4'][n.pics - 1] }}</span>
               </div>
-              <div v-if="['make', 'redraw', 'hires'].includes(n.type)" class="fn-extras">
+              <div v-if="['make', 'redraw', 'hires'].includes(n.type) && flowAdv(n)" class="fn-extras">
                 <button v-if="n.guideOn || flowSDStep(n)" class="link small" :class="{on: n.guideOn}" @click="flowTogglePort(n, 'guide')" title="A guide picture: the new picture follows its pose, depth or edges (ControlNet, SD 1.5 / SDXL)">🦴 guide {{ n.guideOn ? 'on' : 'off' }}</button>
                 <button v-if="n.refOn || flowSDStep(n)" class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter, SD 1.5 / SDXL)">🖼 reference {{ n.refOn ? 'on' : 'off' }}</button>
               </div>
@@ -1789,6 +1799,8 @@
               <label v-if="['redraw', 'hires', 'facedetail', 'handfix'].includes(n.type) && !(n.type === 'handfix' && String(n.model).includes('klein'))" class="fn-strength" :title="n.type === 'facedetail' ? 'How much each face is redrawn: 30–50% fixes it and keeps the person' : n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
                 Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.1" max="0.9" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
               <div v-if="flowRedrawTip(n)" class="hint fn-tip">💡 {{ flowRedrawTip(n) }}</div>
+              <button v-if="!flow.full && ['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type) && (!flowAdv(n) || n.adv)" class="link small fn-more"
+                      @click="n.adv = !n.adv; flowSave()" :title="n.adv ? 'Fold the extras away again' : 'LoRAs' + (['make', 'redraw', 'hires'].includes(n.type) ? ', a 🦴 guide picture (pose, depth, edges) and a 🖼 style reference' : '') + ' for this step'">{{ n.adv ? '▴ fewer options' : '▾ more options' }}</button>
             </template>
             <div v-if="flowProblem(n)" class="fn-problem">⚠ {{ flowProblem(n) }}</div>
             <div v-for="(t, ti) in flowNotes(n)" :key="'nt' + ti" class="fn-note">ⓘ {{ t }}</div>
@@ -1797,6 +1809,8 @@
             <img v-else-if="n.result && n.type !== 'pic'" :src="fileUrl(n.result)" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
             <button v-if="n.result && n.type !== 'pic' && !n.min" class="link small fn-textedit" @click="flowTextEdit(n)" title="Change the words written in this picture (a title, a sign, a caption): Image to image → 🔤 Text &amp; balloons finds them, clears them and you type the new ones in a real font. Picture models can't spell, so this is the way to get the words right">🔤 Change its text</button>
             <div v-if="n.status" class="hint fn-status">{{ n.status }}</div>
+            <div v-if="flowNext(n).length && !n.min" class="fn-next" @pointerdown.stop><span class="hint">Next:</span>
+              <button v-for="it in flowNext(n)" :key="it.type + (it.tool || '')" class="ghost small" @click="flowAddNext(n, it)" :title="it.tip + ' (added after this step and cabled)'">＋ {{ it.label }}</button></div>
           </div>
         </div>
       </div>
@@ -3404,9 +3418,11 @@
           </div>
 
           <label>Look</label>
-          <div class="seg mod-seg">
+          <div class="seg mod-seg mod-seg-wrap">
             <button :class="{on: post.depth.style === 'gray'}" @click="post.depth.style = 'gray'" title="Black and white: what ControlNet and most apps expect">Grey</button>
-            <button :class="{on: post.depth.style === 'color'}" @click="post.depth.style = 'color'" title="Heat colours: easier to read by eye (not for ControlNet)">Colour</button>
+            <button :class="{on: post.depth.style === 'color'}" @click="post.depth.style = 'color'" title="Heat colours: easier to read by eye (not for ControlNet)">Heat</button>
+            <button v-for="c in [['turbo', 'Turbo', 'Rainbow (blue far, red near): the most steps of distance you can tell apart'], ['viridis', 'Viridis', 'Purple to yellow: even steps, readable when colour-blind'], ['magma', 'Magma', 'Black, purple, orange, white'], ['plasma', 'Plasma', 'Blue, pink, yellow']]" :key="'dcm' + c[0]"
+                    :class="{on: post.depth.style === c[0]}" @click="post.depth.style = c[0]" :title="c[2] + ' (not for ControlNet)'">{{ c[1] }}</button>
           </div>
           <label title="Everything farther away than this turns black: clears a busy background out of the map (0 = keep everything)">Threshold <span class="mod-val">{{ Number(post.depth.threshold || 0).toFixed(2) }}</span></label>
           <input type="range" min="0" max="0.95" step="0.01" v-model.number="post.depth.threshold" @dblclick="post.depth.threshold = 0"
@@ -3487,6 +3503,7 @@
           </template>
           <div class="mod-foot">
             <button class="primary mod-go" :disabled="!tool.source" @click="toolDepthFx">{{ post.dfxPick === 'camera' ? 'Make the clip' : 'Apply' }}</button>
+            <button class="ghost" :disabled="!tool.source || d3.busy" @click="d3Open(toolArgs(), 'Tools picture')" title="See the picture in 3D, pushed out by its depth: turn it around, then save it as a 3D file (.glb, .ply) for Blender, Unity or AR">🧊 View in 3D</button>
             <span class="mod-plate">Depth unit · DX-3</span>
           </div>
         </div>
@@ -7739,6 +7756,28 @@
     </div>
   </div>
 
+  <!-- 🧊 Depth in 3D (depth3d.js) -->
+  <div v-if="d3.open" class="d3-back" @click.self="d3Close" @keydown.esc="d3Close" tabindex="-1">
+    <div class="d3-box">
+      <div class="d3-top"><b>🧊 In 3D{{ d3.title ? ': ' + d3.title : '' }}</b>
+        <span class="hint">drag to turn · shift-drag to move · wheel to zoom · double-click: start view</span>
+        <button class="ghost small" @click="d3Close">✕ Close</button></div>
+      <canvas ref="d3Canvas" class="d3-canvas" @pointerdown.prevent="d3Down" @wheel.prevent="d3Wheel" @dblclick="d3Reset" @contextmenu.prevent></canvas>
+      <div v-if="d3.busy || d3.msg" class="hint d3-msg">{{ d3.busy && !d3.msg ? 'Working…' : d3.msg }}</div>
+      <div class="d3-controls">
+        <label title="How far it's pushed out (below 0: the other way, far things towards you)">Depth <span class="mod-val">{{ Math.round(d3.push * 100) }}%</span>
+          <input type="range" min="-1" max="1.5" step="0.05" v-model.number="d3.push" @input="d3Draw()"></label>
+        <div class="seg mod-seg" title="How fine the mesh is (more is slower to save and turn)">
+          <button v-for="o in [['fast', 'Fast'], ['balanced', 'Balanced'], ['high', 'High']]" :key="'d3' + o[0]" :class="{on: d3.detail === o[0]}" :disabled="d3.busy" @click="d3.detail = o[0]; d3Load()">{{ o[1] }}</button></div>
+        <label class="check" title="Leave out the strips between a near thing and the background behind it, so edges stay clean"><input type="checkbox" v-model="d3.tear" @change="d3Draw(true)"> Clean edges</label>
+        <span class="grow"></span>
+        <button class="ghost small" :disabled="!d3.grid" @click="d3Shot" title="A PNG of the view as it is now">📸 Save this view</button>
+        <button class="ghost small" :disabled="!d3.grid || d3.busy" @click="d3Save('glb')" title="A 3D mesh with the picture's colours (glTF .glb): Blender, Unity, Godot, online viewers, AR">💾 .glb</button>
+        <button class="ghost small" :disabled="!d3.grid || d3.busy" @click="d3Save('ply')" title="A coloured point cloud (.ply): MeshLab, CloudCompare, Blender">💾 .ply</button>
+        <button v-if="d3.file" class="link small" @click="showInFolder(d3.file)">📂 Show in Finder</button>
+      </div>
+    </div>
+  </div>
 </div>
 <script src="../node_modules/vue/dist/vue.global.prod.js"></script>
 <script src="adjust.js"></script>
@@ -7755,6 +7794,7 @@
 <script src="tips.js"></script>
 <script src="sounds.js"></script>
 <script src="flow.js"></script>
+<script src="depth3d.js"></script>
 <script src="video.js"></script>
 <script src="i2i_canvas.js"></script>
 <script src="mockup.js"></script>

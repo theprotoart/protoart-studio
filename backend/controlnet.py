@@ -670,6 +670,11 @@ def depth_levels(depth, threshold=0.0, near=1.0):
     return Image.fromarray((a * 255 + 0.5).astype(np.uint8), "L")
 
 
+# 🎨 depth map looks besides grey (easier to read by eye; not for ControlNet): "color" is the heat one it always was
+DEPTH_COLORMAPS = {"color": "COLORMAP_INFERNO", "turbo": "COLORMAP_TURBO", "viridis": "COLORMAP_VIRIDIS",
+                   "magma": "COLORMAP_MAGMA", "plasma": "COLORMAP_PLASMA"}
+
+
 def depth_image(estimator, image, style="gray", threshold=0.0, near=1.0):
     """Depth Anything V2 on a PIL image -> depth map at the image's own size (near = bright).
     style "color" maps it to a heat palette that's easier to read by eye. threshold / near: see depth_levels."""
@@ -678,8 +683,8 @@ def depth_image(estimator, image, style="gray", threshold=0.0, near=1.0):
     if depth.size != image.size:
         depth = depth.resize(image.size, Image.BICUBIC)
     depth = depth_levels(depth, threshold, near)
-    if style != "color":
+    if style not in DEPTH_COLORMAPS:
         return depth.convert("RGB")
     import cv2
-    colored = cv2.applyColorMap(np.asarray(depth), cv2.COLORMAP_INFERNO)
+    colored = cv2.applyColorMap(np.asarray(depth), getattr(cv2, DEPTH_COLORMAPS[style]))
     return Image.fromarray(cv2.cvtColor(colored, cv2.COLOR_BGR2RGB))
