@@ -2163,7 +2163,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
-              "<b>🐶 Remake one style's corgi</b>: hover a style card and press <b>↻</b> (top left) to draw that preview again with the model picked in Create; it replaces the one that came with the app. The coin, marble statue, cave painting, pin-up, architecture and dark-lighting previews now draw a corgi that fits the style (a corgi's head on the coin, a carved corgi, a big ochre corgi on the wall…) instead of a corgi on a grassy hill that got lost. 🐶 Make previews only counts styles with no picture at all. Ancient Cave Painting no longer hides your words inside a comment mark, so what you describe is painted on the wall.",
+              "Fixed: <b>TIME LEFT jumped up</b> after the first step of a slow job (✨ Edit with words with FLUX.2 Klein 9B and LoRAs: about 40 s of loading, then about 70 s a step on an 8 GB Mac). The first step's time also held the loading, and it was counted for every step still to go. Now the steps left are counted at the pace that kind of step had last time, and from the second step on at this job's own pace.",
+              "<b>🐶 Remake one style's corgi</b>: hover a style card and press <b>↻</b> (top left) to draw that preview again with the model picked in Create; it replaces the one that came with the app. The coin, marble statue, cave painting, pin-up, architecture and dark-lighting previews now draw a corgi that fits the style (a corgi's head on the coin, a carved corgi, a big ochre corgi on the wall…) instead of a corgi on a grassy hill that got lost; their old pictures no longer come with the app, so <b>🐶 Make previews (6 missing)</b> shows under those tabs (Wild, Photo, Illustration) to draw them. 🐶 Make previews only counts styles with no picture at all. Ancient Cave Painting no longer hides your words inside a comment mark, so what you describe is painted on the wall.",
               "<b>🧊 View in 3D</b> (Tools → 🌊 Depth effects, or right-click a Chain step's picture): the picture pushed out by its depth, to turn around with the mouse (drag; shift-drag moves it; the wheel zooms). Change how deep it goes (below 0 turns it inside out), how fine the mesh is, and <i>Clean edges</i> (no strips between a near thing and what's behind it). Save it as a <b>.glb</b> 3D mesh with the picture's colours (Blender, Unity, Godot, online viewers, AR) or a <b>.ply</b> point cloud, or 📸 a PNG of the view. The idea comes from ComfyUI-Depth-Visualization (GPL-3.0; none of its code is used).",
               "<b>🌊 Depth map looks</b>: besides Grey and Heat, <b>Turbo</b> (the most distance steps you can tell apart), <b>Viridis</b> (colour-blind friendly), <b>Magma</b> and <b>Plasma</b>, for reading depth by eye. A Chain depth step always makes the grey map the models need.",
               "<b>🧭 Chain is easier to start with</b>: an empty canvas offers three ways in (📚 a template, 🖼 a picture of yours, ✨ words) and says in one line what a chain is: a recipe, each step taking the picture from the one before. <b>🧭 Simple view</b> (on by default, on the toolbar) shows the steps most chains are made of in ＋ Add a step (<b>▾ all steps</b> for the rest), and keeps each step's LoRAs, guide and reference under <b>▾ more options</b> until you use them. Under the last step, <b>Next:</b> offers what usually comes next (🙂 Face fix, ⬆ Upscale, ✏️ Edit with words…) in one click, added and cabled. 🗑 Clear the canvas moved out of ⋯ to the right end of the toolbar, and asks first.",
@@ -5398,7 +5399,12 @@ const protoartApp = createApp({
             // step, e.g. reading a big model's prompt, isn't a step and made the guess swing)
             // past the typical time with only 1 step timed: project from the steps done so far (a 2-step job used
             // to sit at "~1 s left" for its whole second step)
-            est = left ? elapsed + left.seconds : Math.max(est, elapsed * pr.steps / Math.max(1, pr.step), elapsed + 5);
+            // only the first step done: its time also holds the model's loading (Klein + LoRAs: ~40 s), so
+            // elapsed × steps made the clock jump far up. The rest at this kind of step's learned pace instead
+            // (else the typical job time shared out over its steps)
+            const key2 = j.cmd === "postprocess" ? j.action : j.cmd;
+            const pace = ((this.perf.pace || {})[key2 + ":" + (j.model || "")]) || est / Math.max(1, pr.steps);
+            est = left ? elapsed + left.seconds : Math.max(elapsed + (pr.steps - pr.step) * pace + 2, elapsed + 5);
           }
         }
         const over = j.state === "running" && est - elapsed < 3;  // still running past the estimate
@@ -12115,6 +12121,12 @@ const protoartApp = createApp({
         let v = took;
         if (key === "enhance" && job.upscale) v /= (job.upscale / 2) ** 2;
         this.perf.jobs[key] = ema(this.perf.jobs[key], v);
+        const t = this.timing;  // ⏱ the time of one of its steps (✨ Edit with words: ~70 s each on an 8 GB Mac)
+        if (t.job === job.id && t.stepTimes.length >= 2 && !t.hadPhase) {
+          const sorted = [...t.stepTimes].sort((a, b) => a - b);
+          const pk = key + ":" + (job.model || "");
+          (this.perf.pace ||= {})[pk] = ema(this.perf.pace[pk], sorted[Math.floor(sorted.length / 2)] / 1000);
+        }
       }
       saveJSON(PERF_KEY, this.perf);
     },

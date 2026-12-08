@@ -1,5 +1,6 @@
 """The picture info names what was picked: a recipe's own choices (Fill a shape, Seamless pattern, a look's boxes),
 MiniMax-H3's speed and layout preset, Tools' film look."""
+import json
 import sys
 from pathlib import Path
 
@@ -44,7 +45,27 @@ def test_use_these_settings_brings_edits_back():
 def test_no_2048_edits_under_16gb_and_eta_doesnt_freeze():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert "h3_speed: this.h3SpeedEdit() ?" in app and "this.sys.ram_gb >= 15.5" in app
-    assert "elapsed * pr.steps / Math.max(1, pr.step)" in app and "taking longer than usual: almost done…" in app
+    assert "elapsed + (pr.steps - pr.step) * pace + 2" in app and "taking longer than usual: almost done…" in app
+
+
+def test_first_step_time_doesnt_make_the_clock_jump():
+    """⏱ A 4-step ✨ Edit with words (~70 s a step, ~40 s loading Klein and its LoRAs first): after step 1 the clock
+    counts the 3 steps left at the learned pace, not the time so far × 4 (that jumped from ~5 to ~8 minutes)."""
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        return
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    body = app[app.index("    jobEtas() {"):app.index("    elapsedText() {")]
+    js = ("const M = {" + body + "};\n"
+          "const now = 1000000; const me = { queue: [{ id: 1, cmd: 'edit_words', model: 'k', state: 'running' }], jobStartedAt: now - 110000,"
+          " clockNow: () => now, progress: { job: 1, step: 1, steps: 4, image: 1, images: 1 }, perf: { models: {}, jobs: { edit_words: 300 }, pace: { 'edit_words:k': 70 } },"
+          " genLeft: () => null, models: [], lastModel: 'k' };\n"
+          "console.log(JSON.stringify(M.jobEtas.call(me)[0].remaining));")
+    r = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-600:]
+    left = json.loads(r.stdout)
+    assert 200 <= left <= 220, left  # 3 × 70 s (+2), not 110 × 4 − 110 = 330
 
 
 def test_edit_pictures_go_in_at_the_working_size():
