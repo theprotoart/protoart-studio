@@ -53,6 +53,8 @@ def detect(header):
     keys = [_strip(k) for k in header if k != "__metadata__"]
     if not keys or any(m in k for k in keys for m in ("lora_", "lokr_", ".hada_")):
         return None
+    if any(k.endswith((".scales", ".biases")) for k in keys) or (header.get("__metadata__") or {}).get("mflux_version"):
+        return None  # a part of a fast-engine copy already (mflux's own files, e.g. transformer/0.safetensors), not a checkpoint
     joined = "\n".join(keys)
     if "double_blocks." in joined and "single_blocks." in joined:
         fmt = "bfl"

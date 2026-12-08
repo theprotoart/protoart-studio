@@ -223,3 +223,15 @@ def test_small_macs_draw_the_window_without_the_graphics_chip():
     main = (Path(__file__).resolve().parents[2] / "app" / "main.js").read_text()
     assert "disableHardwareAcceleration" in main and "SMALL_MAC" in main
     assert "render-process-gone" in main and "child-process-gone" in main
+
+
+def test_a_fast_engine_part_isnt_a_klein_checkpoint():
+    import klein_ckpt
+    h = {"__metadata__": {"mflux_version": "0.18.0", "quantization_level": "4"}}
+    for i in range(5):
+        h[f"transformer_blocks.{i}.attn.to_q.weight"] = _t([3072, 384], "U32")
+        h[f"transformer_blocks.{i}.attn.to_q.scales"] = _t([3072, 48])
+    for i in range(20):
+        h[f"single_transformer_blocks.{i}.attn.to_qkv_mlp_proj.weight"] = _t([27648, 384], "U32")
+    h["double_stream_modulation_img.linear.weight"] = _t([18432, 384], "U32")
+    assert klein_ckpt.detect(h) is None

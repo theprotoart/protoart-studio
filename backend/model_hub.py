@@ -484,7 +484,7 @@ def klein_readers():
                 info = klein_te.detect_file(f)
                 _scan_cache[key] = {"id": "reader:" + str(f), "path": str(f), "kind": "reader", "family": "flux2",
                                     "family_label": FAMILY_LABEL["flux2"], "class_name": None, "klein": info["size"],
-                                    "klein_te": str(f), "label": f.stem.replace("_", " "), "notes": [],
+                                    "klein_te": str(f), "label": f.stem, "notes": [],
                                     "download_gb": round(st.st_size / 1e9, 1)} if info and info.get("size") else None
             if _scan_cache[key]:
                 out.append(dict(_scan_cache[key], source_dir=str(root)))
