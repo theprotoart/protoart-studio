@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 def test_map_made_before_the_model_loads():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
-    pre = src.index('control = dict(control, _map=self.control_map(control["type"], control_src, width, height, False, "large"))')
+    pre = src.index('control = dict(control, _map=self.control_map(control["type"], control_src, width, height, False,')  # (any big depth model)
     load = src.index("self.load(model_id, force=force, low_memory=low_memory)", pre)
     assert pre < load
 

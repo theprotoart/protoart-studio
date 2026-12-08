@@ -48,7 +48,17 @@ DEPTH_MODELS = {
     "small": ("depth-anything/Depth-Anything-V2-Small-hf", 0.1, "Apache 2.0"),
     "base": ("depth-anything/Depth-Anything-V2-Base-hf", 0.4, "CC BY-NC 4.0 (non-commercial)"),
     "large": ("depth-anything/Depth-Anything-V2-Large-hf", 1.3, "CC BY-NC 4.0 (non-commercial)"),
+    # Depth Anything 3 (only its Apache-2.0 sizes; depth_models.py) and Marigold v1.1 (finest edges, slow)
+    "da3_small": ("SpatialHub/depth-anything-3-onnx", 0.14, "Apache 2.0"),
+    "da3_base": ("SpatialHub/depth-anything-3-onnx", 0.54, "Apache 2.0"),
+    "da3_large": ("SpatialHub/depth-anything-3-onnx", 1.34, "Apache 2.0"),
+    "marigold": ("prs-eth/marigold-depth-v1-1", 1.7, "CreativeML Open RAIL++-M"),
+    "marigold_fine": ("prs-eth/marigold-depth-v1-1", 1.7, "CreativeML Open RAIL++-M"),
 }
+DEPTH_LABELS = {"small": "Depth Anything V2 Small", "base": "Depth Anything V2 Base", "large": "Depth Anything V2 Large",
+                "da3_small": "Depth Anything 3 Small", "da3_base": "Depth Anything 3 Base",
+                "da3_large": "Depth Anything 3 Mono-Large", "marigold": "Marigold v1.1",
+                "marigold_fine": "Marigold v1.1 (4 runs averaged)"}
 SKIP_DBEE = set()   # kinds whose DiffusionBee file gave a broken (flat grey) result this session
 LAST_SOURCE = {}    # kind -> "diffusionbee" | "official"
 DOWNLOAD_GB = 1.45
@@ -628,9 +638,22 @@ def depth_size(size):
     return size if size in DEPTH_MODELS else "small"
 
 
+def depth_is_big(size):
+    """A depth reader that needs the picture model out of memory on an 8 GB Mac."""
+    return depth_size(size) in ("large", "da3_large", "marigold", "marigold_fine")
+
+
 def load_depth_estimator(device, size="small"):
     from transformers import pipeline
-    return pipeline("depth-estimation", model=DEPTH_MODELS[depth_size(size)][0], device=device)
+    size = depth_size(size)
+    if size.startswith("da3_"):  # Depth Anything 3: lined up with V2 Small's answer (depth_models.orient)
+        import depth_models
+        guide = pipeline("depth-estimation", model=DEPTH_MODELS["small"][0], device="cpu")
+        return depth_models.DA3(size, guide)
+    if size.startswith("marigold"):
+        import depth_models
+        return depth_models.Marigold(device, depth_models.MARIGOLD_RUNS[size])
+    return pipeline("depth-estimation", model=DEPTH_MODELS[size][0], device=device)
 
 
 def depth_levels(depth, threshold=0.0, near=1.0):

@@ -435,7 +435,8 @@
             <i class="ptool-lamp" :class="{on: form.enhance_prompt}"></i>✨<b>Enhance</b></button>
           <button class="ptool" :class="{open: ptool === 'image'}" @click="togglePtool('image')" title="Turn a picture into a prompt (or drop a picture on the prompt box)">🖼<b>From image</b></button>
           <button class="ptool" :class="{open: ptool === 'zstyle', on: !!zstyle.applied}" @click="togglePtool('zstyle')" title="Styles: wrap your prompt in one of 184 photo, illustration, art, design, wild and effect styles (sentences for Z-Image, FLUX, Klein and MiniMax; a short form with a negative for SD 1.5 and SDXL). Click another to swap, the same one to take it off">🎨<b>Styles</b></button>
-          <template v-if="ptoolsMore || ['saved', 'random', 'ideas', 'film', 'convert'].includes(ptool) || wild.open || batch.open">
+          <template v-if="ptoolsMore || ['saved', 'random', 'ideas', 'film', 'convert', 'real'].includes(ptool) || wild.open || batch.open">
+          <button class="ptool" :class="{open: ptool === 'real'}" @click="togglePtool('real')" title="📸 Real photo: five habits that make people look photographed, not drawn (one real light, real skin, small flaws, a real camera, film colour). Add one or two at a time">📸<b>Real photo</b></button>
           <button class="ptool" :class="{open: ptool === 'saved'}" @click="togglePtool('saved')" title="📒 Prompts you saved: use one, or save this one">📒<b>Saved</b></button>
           <button class="ptool" :class="{open: ptool === 'random'}" @click="randomPrompt(); ptool = 'random'; wild.open = false"
                   :title="naturalPrompts() ? 'A random scene written in sentences (what ' + familyLabel + ' reads best); its options open below' : 'A random Danbooru-style tag prompt; its options open below'">
@@ -449,7 +450,7 @@
           <button class="ptool" @click="$refs.settingsPick.click()" title="Load the settings a picture was made with (A1111, ComfyUI, InvokeAI or this app write them into PNGs), or a .json of settings / a ComfyUI workflow">📥<b>Settings</b></button>
           </template>
           <button class="ptool ptool-more" :class="{open: ptoolsMore}" @click="ptoolsMore = !ptoolsMore; saveJSONPublic('protoart.ptoolsMore', ptoolsMore)"
-                  :title="ptoolsMore ? 'Show only Enhance, From image and Styles' : 'More prompt tools: Saved, Random, Ideas, Film look, Convert, Swap gender, Wildcards, List, Load settings'">{{ ptoolsMore ? '‹' : '⋯' }}<b>{{ ptoolsMore ? 'Less' : 'More' }}</b></button>
+                  :title="ptoolsMore ? 'Show only Enhance, From image and Styles' : 'More prompt tools: Real photo, Saved, Random, Ideas, Film look, Convert, Swap gender, Wildcards, List, Load settings'">{{ ptoolsMore ? '‹' : '⋯' }}<b>{{ ptoolsMore ? 'Less' : 'More' }}</b></button>
           <input ref="settingsPick" type="file" accept=".png,.jpg,.jpeg,.webp,.json,application/json,image/png,image/jpeg,image/webp" hidden @change="onSettingsPicked">
           <button v-if="undoPrompt" class="link ptool-undo" @click="form.prompt = undoPrompt; undoPrompt = null" title="Put the prompt back as it was">↩ undo</button>
         </div>
@@ -484,6 +485,17 @@
             <button class="ghost small" @click="enhanceNow('contrast')" :disabled="!form.prompt.trim()" title="Suggests the same scene turned into its striking opposite: a waterfall frozen into blue-white ice, a summer street after light snowfall, a sunny day into a stormy night. ↩ undo puts your prompt back">🔄 Contrast prompt</button>
           </div>
           <div class="hint">{{ naturalPrompts() ? 'Writes a detailed description' : 'Writes tags (best for ' + familyLabel + ')' }} from what you typed; <i>enhance now</i> lets you read and edit it first.</div>
+        </div>
+        <div v-if="ptool === 'real'" class="wild-panel ptool-panel real-panel">
+          <div class="trig-row">
+            <button v-for="f in REAL_FIXES" :key="'rf' + f.id" class="chip trig" :class="{on: realOn(f)}" @click="realToggle(f)"
+                    :title="f.tip + ': ' + realParts(f).join(', ') + (realOn(f) ? ' (click to take it out)' : '')">{{ f.icon }} {{ f.label }}</button>
+          </div>
+          <div class="row small"><span class="hint">Light:</span>
+            <div class="seg"><button v-for="v in REAL_FIXES[0].variants" :key="'rl' + v.id" :class="{on: realLight === v.id}" @click="realSetLight(v.id)" :title="v.parts.join(', ')">{{ v.label }}</button></div>
+            <button class="ghost small" @click="realTemplate" title="Write the prompt in labelled parts (SUBJECT, POSE, FACE, OUTFIT, FRAMING, LIGHT, CAMERA, STYLE): each part said plainly. Your prompt goes into SUBJECT">📝 Write it in parts</button>
+          </div>
+          <div class="hint">Each adds a few words to the prompt; click again to take them out (↩ undo works too). Add <b>one or two at a time</b> and compare: piling all of them on (freckles everywhere, glowing rims) can look <i>more</i> AI, not less. Best with models that read sentences (Z-Image, FLUX, Klein, ERNIE, MOSS); on SD models they work as tags. Zoom in on eyes, teeth, ears and hands before you share.</div>
         </div>
         <div v-if="ptool === 'film'" class="wild-panel ptool-panel film-panel">
           <div v-for="g in FILM_GROUPS" :key="g" class="film-group">
@@ -1639,7 +1651,7 @@
                 <div class="seg"><button v-for="x in [1, 2]" :key="'ds' + x" :class="{on: +flowOpt(n, 'size') === x}" @click="flowSetOpt(n, 'size', x)">{{ x === 1 ? 'Keep the size' : '2× bigger' }}</button></div>
               </div>
               <div v-if="n.showOpts && n.tool === 'depth'" class="fn-opts">
-                <div class="seg"><button v-for="d in depthModels" :key="'fdm' + d.id" :class="{on: flowOpt(n, 'depth_model') === d.id}" :title="d.tip" @click="flowSetOpt(n, 'depth_model', d.id)">{{ d.label }}</button></div>
+                <div class="seg seg-wrap"><button v-for="d in depthModels" :key="'fdm' + d.id" :class="{on: flowOpt(n, 'depth_model') === d.id}" :title="d.tip" @click="flowSetOpt(n, 'depth_model', d.id)">{{ d.label }}</button></div>
                 <div class="seg"><button :class="{on: flowOpt(n, 'style') !== 'color'}" @click="flowSetOpt(n, 'style', 'gray')">Grey</button><button :class="{on: flowOpt(n, 'style') === 'color'}" @click="flowSetOpt(n, 'style', 'color')" title="Heat colours: easier to read by eye (not for a guide)">Colour</button></div>
                 <label>Threshold <span class="mod-val">{{ (+flowOpt(n, 'threshold') || 0).toFixed(2) }}</span></label>
                 <input type="range" min="0" max="0.95" step="0.01" :value="flowOpt(n, 'threshold') || 0" @change="flowSetOpt(n, 'threshold', +$event.target.value)" title="Everything farther than this turns black (0 = keep everything)">
@@ -3335,7 +3347,7 @@
             <h3>Depth map</h3><button class="mod-reset" @click.stop="resetToolPart('depth')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span v-if="patchPicked('depth')" class="mod-editing" title="The patchbay module these settings belong to">⚙ {{ patchPickLabel() }}</span><span class="mod-sub">Depth Anything V2</span></div>
           <p class="mod-desc" title="Use it as a ControlNet depth map in Image to image (keeps the 3-D layout while changing everything else), or for editing and 3-D work.">Near things bright, far things dark. For ControlNet and 3-D work.</p>
           <label>Model</label>
-          <div class="seg mod-seg">
+          <div class="seg mod-seg mod-seg-wrap">
             <button v-for="d in depthModels" :key="d.id" :class="{on: post.depth.model === d.id}" @click="post.depth.model = d.id"
                     :title="d.tip + ' (' + d.size + ')'">{{ d.label }}</button>
           </div>
@@ -5821,8 +5833,8 @@
           </details>
           <label class="check"><input type="checkbox" v-model="form.control.already_map" @change="controlMap = null"> My picture is already a control map (edges, depth, sketch…)</label>
           <div v-if="controlMapKind === 'depth' && !form.control.already_map" class="depth-pick">
-            <label>Depth model <span class="hint">Depth Anything V2</span></label>
-            <div class="seg">
+            <label>Depth model <span class="hint">Depth Anything V2 or 3, or Marigold</span></label>
+            <div class="seg seg-wrap">
               <button v-for="d in depthModels" :key="d.id" :class="{on: (form.control.depth_model || 'small') === d.id}"
                       @click="form.control.depth_model = d.id; controlMap = null" :title="d.tip">{{ d.label }} <small>{{ d.size }}</small></button>
             </div>

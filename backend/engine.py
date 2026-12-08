@@ -1716,10 +1716,11 @@ class Engine:
             self.depth_estimator = None
             self.release_memory()
             repo, gb, _ = cnet.DEPTH_MODELS[size]
-            if size == "large" and 0 < total_ram_gb() < 16 and self.pipe is not None:
+            if size in ("large", "da3_large", "marigold", "marigold_fine") and 0 < total_ram_gb() < 16 and self.pipe is not None:
                 self.unload()  # 8 GB Macs: make room for the large depth model
-            self.emit({"type": "status", "msg": f"Loading Depth Anything V2 {size.capitalize()}"
-                                               + ("" if self._is_cached(repo) else f" (first time ~{gb:g} GB)") + "…"})
+            cached = self._is_cached(repo) if not size.startswith("da3_") else True  # (DA3's own files: one of several in its repo)
+            self.emit({"type": "status", "msg": f"Loading {cnet.DEPTH_LABELS.get(size, size)}"
+                                               + ("" if cached else f" (first time ~{gb:g} GB)") + "…"})
             self.depth_estimator = (size, cnet.load_depth_estimator(self.device(), size))
         return self.depth_estimator[1]
 
@@ -4329,7 +4330,7 @@ class Engine:
                 return None
             import controlnet as cnet
             if (0 < ram < 16 and not control.get("already_map") and cnet.map_kind(control["type"]) == "depth"
-                    and cnet.depth_size(control.get("depth_model") or "small") == "large"):
+                    and cnet.depth_is_big(control.get("depth_model") or "small")):
                 # 8 GB Macs: the Large depth model (1.3 GB) needs the picture model out of memory while it works
                 if self.sdxl_mlx is not None:
                     self.sdxl_mlx.stop()
@@ -4832,9 +4833,10 @@ class Engine:
             self.sdxl_mlx.stop()  # only one copy of a big model in memory
         if control and not control.get("already_map") and 0 < total_ram_gb() < 16:
             import controlnet as cnet
-            if cnet.map_kind(control["type"]) == "depth" and cnet.depth_size(control.get("depth_model") or "small") == "large":
-                # 8 GB Macs: the Large depth model needs the image model out of memory, so the map is made first
-                control = dict(control, _map=self.control_map(control["type"], control_src, width, height, False, "large"))
+            if cnet.map_kind(control["type"]) == "depth" and cnet.depth_is_big(control.get("depth_model") or "small"):
+                # 8 GB Macs: the bigger depth readers need the image model out of memory, so the map is made first
+                control = dict(control, _map=self.control_map(control["type"], control_src, width, height, False,
+                                                              control.get("depth_model")))
 
         lean = self.is_lean(spec)
         lean_enc = {}
@@ -6024,11 +6026,11 @@ class Engine:
                 size = cnet.depth_size(args.get("depth_model"))
                 style = "color" if args.get("style") == "color" else "gray"
                 est = self._get_depth_estimator(size)
-                self.emit({"type": "status", "msg": f"Making a depth map (Depth Anything V2 {size.capitalize()})…"})
+                self.emit({"type": "status", "msg": f"Making a depth map ({cnet.DEPTH_LABELS.get(size, size)})…"})
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 1})
                 thr, near = float(args.get("threshold") or 0), float(args.get("near") or 1)
                 out = cnet.depth_image(est, out, style, threshold=thr, near=near)
-                settings["depth"] = {"model": cnet.DEPTH_MODELS[size][0], "size": size, "style": style,
+                settings["depth"] = {"model": cnet.DEPTH_LABELS.get(size, cnet.DEPTH_MODELS[size][0]), "size": size, "style": style,
                                      **({"threshold": thr} if thr > 0 else {}), **({"near": near} if near < 1 else {})}
                 continue
             if step == "depthfx":  # 🌊 Depth effects: 🔭 lens blur, 🌫 fog, 🧊 normal map, 👓 stereo (postprocess/depth_fx.py)

@@ -1658,6 +1658,27 @@ const QUICK_TOOLS = [
   { id: "colorize", icon: "🎨", label: "Colourise", text: "Colour for black-and-white photos", tip: "🎨 Colourise with DDColor" },
   { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
 ];
+// 📸 Real photo (Create → prompt tools): five habits that make people in pictures look photographed, not drawn (from a
+// community guide: one real light, real skin, small flaws, a real camera, film colour). Each adds a few comma-free
+// phrases; click again to take them out. One or two at a time works best: all of them at once can look more "AI".
+const REAL_FIXES = [
+  { id: "light", icon: "💡", label: "One real light", tip: "Real photos have one main light: say where it is and what it hits",
+    variants: [
+      { id: "sun", label: "Low sun", parts: ["low late-afternoon sun from one side", "warm rim light on the hair", "crisp hard shadows"] },
+      { id: "window", label: "Window", parts: ["soft daylight from a single window to one side", "gentle falloff into shadow"] },
+      { id: "overcast", label: "Overcast", parts: ["flat overcast daylight", "soft shadows under the chin and eyes"] },
+      { id: "flash", label: "Flash", parts: ["direct on-camera flash", "dark background falloff", "small hard shadow behind the subject"] },
+    ] },
+  { id: "skin", icon: "🧑", label: "Real skin", tip: "Models smooth skin by default: ask for texture",
+    parts: ["visible skin pores", "freckles of uneven size", "fine peach fuzz catching the light", "a slight shine on the nose"] },
+  { id: "flaws", icon: "🧵", label: "Small flaws", tip: "Nothing real is spotless",
+    parts: ["flyaway hairs at the hairline", "creases in the clothes", "dust and small marks on the surfaces"] },
+  { id: "camera", icon: "📷", label: "A real camera", tip: "“8k” means nothing to a model; a camera and lens do",
+    parts: ["shot on a 35mm film camera at eye level", "shallow depth of field", "focus on the eyes"] },
+  { id: "film", icon: "🎞", label: "Film colour", tip: "A print's colour and grain instead of digital gloss",
+    parts: ["warm film colour like a cinema print", "fine grain", "soft glow on the highlights"] },
+];
+const REAL_TEMPLATE = "SUBJECT: \nPOSE: \nFACE: \nOUTFIT: \nFRAMING: \nLIGHT: \nCAMERA: \nSTYLE: ";
 // 🏠 Home: one card per part of the app, with one of the app's own example pictures
 const HOME_CARDS = [
   { tab: "create", icon: "✨", title: "Create", pic: "home/create_mummy.jpg", pos: "50% 22%", text: "Describe a picture and make it. Pick a model, add LoRAs, choose a size." },
@@ -1852,7 +1873,7 @@ const protoartApp = createApp({
       selWords: "",        // 🔍 Select by words: what to select
       soundsOn: window.ProtoSound ? window.ProtoSound.enabled : true,
       TAG_DICT: window.TAG_DICT || {}, ideas: { cat: Object.keys(window.TAG_DICT || {})[0] || "", q: "" },
-      FAMILY_LABEL, TYPE_FLAVORS, LICENCES, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
+      FAMILY_LABEL, TYPE_FLAVORS, LICENCES, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, REAL_FIXES, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
       loraSort: loadJSON("protoart.loraSort", "az"),   // LoRA list order
       modelKind: loadJSON("protoart.modelKind", ""),  // Create's model list filter ('' = all kinds)
       loraKind: "",                                      // LoRA list filter ('' = all)   // the brush-size ring that follows the pointer while painting
@@ -2115,14 +2136,21 @@ const protoartApp = createApp({
           tip: "InsightFace's inswapper (the one before 1.6.31): 128 px, quick" },
       ],
       depthModels: [
-        { id: "small", label: "Small", size: "~100 MB", tip: "Fast and light (fine on 8 GB Macs). Free for any use (Apache 2.0)." },
-        { id: "base", label: "Base", size: "~400 MB", tip: "Sharper edges and finer detail; a little slower. Non-commercial use only (CC BY-NC 4.0)." },
-        { id: "large", label: "Large", size: "~1.3 GB", tip: "Best detail; slowest, and on 8 GB Macs it frees the image model first. Non-commercial use only (CC BY-NC 4.0)." },
+        { id: "small", label: "V2 Small", size: "~100 MB", tip: "Depth Anything V2 Small: fast and light (fine on 8 GB Macs). Free for any use (Apache 2.0)." },
+        { id: "base", label: "V2 Base", size: "~400 MB", tip: "Depth Anything V2 Base: sharper edges and finer detail; a little slower. Non-commercial use only (CC BY-NC 4.0)." },
+        { id: "large", label: "V2 Large", size: "~1.3 GB", tip: "Depth Anything V2 Large: more detail; slower, and on 8 GB Macs it frees the image model first. Non-commercial use only (CC BY-NC 4.0)." },
+        { id: "da3_small", label: "3 Small", size: "~140 MB", tip: "Depth Anything 3 Small (2025): newer and steadier than V2, quick. Free for any use (Apache 2.0)." },
+        { id: "da3_base", label: "3 Base", size: "~540 MB", tip: "Depth Anything 3 Base: cleaner edges and truer distances than V2 Base, and free for any use (Apache 2.0)." },
+        { id: "da3_large", label: "3 Large", size: "~1.3 GB", tip: "Depth Anything 3 Mono-Large: the most detailed of the quick ones, free for any use (Apache 2.0). On 8 GB Macs it frees the image model first." },
+        { id: "marigold", label: "Marigold", size: "~1.7 GB", tip: "Marigold v1.1: the finest edges (hair, leaves, fences), drawn by a picture model; about a minute on an 8 GB Mac. CreativeML Open RAIL++-M (free to use, with its use rules)." },
+        { id: "marigold_fine", label: "Marigold ×4", size: "~1.7 GB", tip: "Marigold v1.1, four answers averaged: steadier and cleaner, about four times as long." },
       ],
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>📸 Real photo</b> (Create → prompt tools → ⋯ More → 📸 Real photo): five habits that make people look photographed rather than drawn, each one click to add or take out: <b>💡 One real light</b> (low sun, window, overcast or flash), <b>🧑 Real skin</b>, <b>🧵 Small flaws</b>, <b>📷 A real camera</b> and <b>🎞 Film colour</b>; <b>📝 Write it in parts</b> lays the prompt out as SUBJECT, POSE, FACE, OUTFIT, FRAMING, LIGHT, CAMERA, STYLE. Add one or two at a time: all at once can look more AI.",
+              "<b>🌊 Depth Anything 3 and Marigold</b>: every depth model choice (Tools → Depth map, Depth effects, Chain, Image to image's ControlNet) now also has <b>Depth Anything 3</b> Small, Base and Large (2025: steadier and truer than V2, and all free to use, Apache-2.0) and <b>Marigold</b> (finest edges for hair and leaves, about a minute; ×4 averages four answers for a cleaner map).",
               "<b>🌊 Depth maps, many new ways</b>: <b>🌊 Character into a depth map</b> (Image to image → ✨ Edit with words → recipes, and Chain's Edit steps): Picture 1 a depth map or any photo (its depth is made for you), Picture 2 your character, creature or object: it comes out in Picture 1's pose and layout with Picture 2's look (RefControl depth LoRA for FLUX.2 Klein 4B, Apache-2.0). <b>Tools → 🌊 Depth effects</b> and new Chain 🧰 Tool steps: <b>🔭 Lens blur</b> (portrait mode: sharp at the front, middle or back), <b>🌫 Fog</b> (thicker with distance), <b>👓 Stereo 3D</b> (red-cyan or side by side), <b>🧊 Normal map</b> (OpenGL or DirectX) and <b>🎬 3D camera move</b> (push in, pull back, orbit or rise: a few seconds of parallax clip from one picture, no video model). Chain's <b>🎯 Near / far</b> step selects the subject or the background by distance, for the next step to redraw only that. Chain's Depth map step has the Tools settings (Small / Base / Large, Threshold, Near white), and a depth or edge map cabled into a 🦴 guide is now used as it is (it was made into a map again, losing detail). <b>Create → 🦴 Follow a pose → 🌊 Depth &amp; layout</b> (FLUX.2 Klein, and ERNIE through Klein): the new picture follows a depth map's whole layout, not only a pose (drop a depth map, or a photo and its depth is made). 👓 Stereo 3D also makes <b>Magic Eye</b> pictures (autostereograms: look through the picture until the shape appears), an idea from the ComfyUI anaglyph post.",
               "<b>🧑 Head swap → Version</b> (Image to image → ✨ Edit with words → 🧑 Head swap, and Chain's Edit steps): <b>Standard</b> is the BFS file used so far; <b>Alternative</b> uses the other version on BFS's page (Klein 4B: v1.1 optional; 9B: the rank-128 file from step 3500). BFS doesn't say which is better: try both on the same pictures. Each downloads the first time.",
               "<b>🎚 LoRAs for Video</b> (🎬 Video → LoRAs): your MiniMax-H3 LoRAs from Civitai or Hugging Face. A ⚡ turbo / few-step one (MiniMax H3 Turbo LoRAs and the like) replaces the built-in speed-up; others (a style, a kind of motion) go on top, up to four, each with a slider. Civitai's MiniMax H3 LoRAs are now recognised as MiniMax-H3 when you add them. An adult LoRA works with pictures too: the clip is then checked, and only an explicit clip made from a picture of someone isn't saved.",
@@ -3368,7 +3396,7 @@ const protoartApp = createApp({
             { h: "Depth map (Depth Anything V2)", items: [
               "<b>Threshold</b>: everything farther away than this turns black, so a busy background drops out of the map (good for ControlNet Depth, or a mask of what's in front). <b>Near white</b>: lower makes the nearest things fully white sooner. Double-click a slider to put it back. Press Make depth map again to see the change (Small takes seconds).",
               "Works out how far away everything is: near = bright, far = dark. Saved to the Library, linked to the original.",
-              "<b>Small</b> (~100 MB) is fast and free for any use; <b>Base</b> (~400 MB) and <b>Large</b> (~1.3 GB) show finer detail but are licensed for non-commercial use only.",
+              "<b>V2 Small</b> (~100 MB) is fast and free for any use; <b>V2 Base</b> (~400 MB) and <b>V2 Large</b> (~1.3 GB) show finer detail but are licensed for non-commercial use only. <b>Depth Anything 3</b> Small (~140 MB), Base (~540 MB) and Large (~1.3 GB) are newer, steadier and all free to use (Apache-2.0). <b>Marigold</b> (~1.7 GB) draws the finest edges (hair, leaves, fences) and takes about a minute; <b>Marigold ×4</b> averages four answers for a cleaner map.",
               "<b>Grey</b> is what ControlNet and other apps expect; <b>Colour</b> is easier to read by eye.",
               "<b>Use as a ControlNet depth map</b> sends it to Image to image, ready to make new pictures with the same 3-D layout." ] },
             { h: "🌊 Depth effects", items: [
@@ -3384,6 +3412,10 @@ const protoartApp = createApp({
               "<b>Colours</b>: <b>Natural</b> for true-to-life colours (family photos, street scenes); <b>Bold</b> for richer, livelier colours. <b>Detail</b>: <b>Quick</b> colours the big areas; <b>More</b> and <b>Most</b> find colour for smaller things too (faces in a crowd), and take longer.",
               "<b>Amount</b>: 100% uses all the new colour; lower keeps some of the old tint (a sepia print stays a little warm).",
               "Saved to the Library as <i>Colourised</i>, linked to the original. DDColor downloads the first time and is Apache-2.0: free to use, also commercially." ] },
+            { h: "📸 Real photo (prompt tool)", items: [
+              "Create → prompt tools → ⋯ More → <b>📸 Real photo</b>: five habits from photographers and prompt guides, each a click to add (and again to take out): <b>💡 One real light</b> (say where it comes from: low sun, a window, overcast sky, a flash), <b>🧑 Real skin</b> (pores, uneven freckles, fine hair, a little shine), <b>🧵 Small flaws</b> (flyaway hairs, creases, dust), <b>📷 A real camera</b> (35 mm at eye level, shallow depth of field, focus on the eyes) and <b>🎞 Film colour</b> (a print's warmth, fine grain, soft glow).",
+              "<b>📝 Write it in parts</b> lays the prompt out as SUBJECT, POSE, FACE, OUTFIT, FRAMING, LIGHT, CAMERA and STYLE lines (your prompt goes into SUBJECT): saying each part plainly works better than a long run-on sentence.",
+              "Change one thing at a time and compare. Too many at once (freckles everywhere, glowing rims on everything) reads as more AI, not less. To keep the same person across pictures, use a reference (✏️ Edit with words, 👤 Your person) rather than retyping the description." ] },
             { h: "Image → prompt & converter", items: [
               "<b>Describe</b> uses <b>Qwen3.5 4B</b>, a 2026 vision model on the Mac's GPU: a detailed prompt in sentences (subject, clothes, pose, setting, light, colours, framing, style). The first time it sets itself up and downloads ~3 GB, then it works offline. <b>Quick</b> is Florence-2 (shorter, lighter); <b>Tags</b> is the Danbooru tagger for anime models. FLUX.2 Klein can't do this: it draws pictures, it doesn't read them. On a Mac with <b>16 GB or more</b> you can pick a bigger reader in Settings → Options → 🧠 Pictures are read by: <b>Inkling 2 Mini</b> (about 10 GB on 16–24 GB Macs, 16.5 GB from 32 GB, downloaded the first time it reads a picture) writes richer, more exact descriptions; it also takes over ✨ Enhance on Automatic.",
               "Turn any image into a prompt (sentences or Danbooru tags) for the Create tab.",
@@ -3938,7 +3970,8 @@ const protoartApp = createApp({
       trigEdit: { name: "", text: "" },
       embeddings: [],
       vaes: [],
-      recipeAlt: loadJSON("protoart.recipeAlt", {}),  // 🔀 recipes set to their alternative LoRA version ({id: true})
+      recipeAlt: loadJSON("protoart.recipeAlt", {}),
+      realLight: "sun",  // 📸 Real photo: the kind of light  // 🔀 recipes set to their alternative LoRA version ({id: true})
       ipStatus: null,  // Image prompt: which adapter files are already downloaded (ip_status)
       vaeAuto: null,   // what VAE "Automatic" uses with the current model: {name, why}
       vaeByModel: loadJSON("protoart.vaeByModel", {}),   // model id -> the VAE you picked for it
@@ -6897,6 +6930,31 @@ const protoartApp = createApp({
     },
     removeWord(text, w) {
       return (text || "").replace(this.wordRe(w), "$1").replace(/\s*,\s*,/g, ",").replace(/^\s*,\s*|\s*,\s*$/g, "").trim();
+    },
+    realParts(f) {  // 📸 the phrases a Real photo fix adds (the light's chosen kind)
+      if (!f.variants) return f.parts;
+      const v = f.variants.find((x) => x.id === this.realLight) || f.variants[0];
+      return v.parts;
+    },
+    realOn(f) { return this.realParts(f).every((w) => this.inPrompt(w)); },
+    realToggle(f) {
+      const on = this.realOn(f);
+      this.undoPrompt = this.form.prompt;
+      if (f.variants) for (const v of f.variants) for (const w of v.parts) this.form.prompt = this.removeWord(this.form.prompt, w);
+      else for (const w of f.parts) this.form.prompt = this.removeWord(this.form.prompt, w);
+      if (!on) this.addPromptWords(this.realParts(f));
+    },
+    realSetLight(id) {  // another kind of light: swapped in if the light fix is on
+      const f = REAL_FIXES.find((x) => x.id === "light"), was = this.realOn(f);
+      if (was) this.realToggle(f);
+      this.realLight = id;
+      if (was) this.realToggle(f);
+    },
+    realTemplate() {  // 📝 the prompt in labelled parts (subject, pose, face, outfit, framing, light, camera, style)
+      this.undoPrompt = this.form.prompt;
+      const p = (this.form.prompt || "").trim();
+      this.form.prompt = REAL_TEMPLATE.replace("SUBJECT: ", "SUBJECT: " + (p && !/^SUBJECT:/m.test(p) ? p : ""));
+      this.status = "📝 Fill in each line (leave out the ones you don't need); ↩ undo puts your prompt back";
     },
     togglePromptWord(w) {
       if (this.inPrompt(w)) this.form.prompt = this.removeWord(this.form.prompt, w);
