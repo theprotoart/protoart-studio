@@ -1667,8 +1667,11 @@
               <div class="hint"><template v-if="n.which === 'each'">The faces in the picture coming in are <b>A, B, C…</b> from the left (🔍 Which face is which? shows them). Cable person A's real photo into <b>A1</b> (more photos of them into A2, A3), person B's into <b>B1</b>…; a face with nothing cabled stays as it is.</template><template v-else>The face cabled into <b>Face</b> (and its extra photos) goes onto the face(s) chosen above. Group photo: pick 👥 A face for each person.</template> Image to image → 🔁 Face swap's settings (swapper, strength). Only faces you have permission to use.</div>
             </template>
             <template v-else-if="n.type === 'tool'">
-              <select v-model="n.tool" @change="flowSave">
+              <select :value="n.tool" @change="flowToolPick(n, $event.target.value)">
                 <option v-for="t in FLOW_TOOLS" :key="t.id" :value="t.id">{{ t.icon }} {{ t.label }}</option>
+                <optgroup label="Faces (this step becomes a 🔁 Face swap step)">
+                  <option value="__swap">🔁 Face swap (AI)</option>
+                  <option value="__blend">🧩 Face swap · Photo blend (no AI)</option></optgroup>
               </select>
               <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail', 'depth', 'lens_blur', 'fog', 'depthmask', 'normal', 'stereo', 'camera'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
               <div v-if="n.showOpts && n.tool === 'faces'" class="fn-opts">

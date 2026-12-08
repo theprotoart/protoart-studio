@@ -663,6 +663,14 @@
         else this.flow.msg = "✨ Write what to make in the step (or in Create), then ＋ what comes next, or ▶ Run chain.";
         return n;
       },
+      // a 🧰 Tool step's list: a tool, or (Faces) the step turned into a 🔁 Face swap step, its cables kept
+      flowToolPick(n, v) {
+        if (v === "__swap" || v === "__blend") {
+          Object.assign(n, { type: "faceswap", swapModel: v === "__blend" ? "blend" : "", which: "all", showOpts: false });
+          this.flow.msg = "🔁 Now a Face swap step: cable the photo with the face into its Face (or pick it in Face from).";
+        } else n.tool = v;
+        this.flowSave();
+      },
       flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar
         const n = this.flowAdd("tool");
         n.tool = tool;

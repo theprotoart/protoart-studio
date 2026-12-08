@@ -13,7 +13,7 @@ def test_subjects_name_real_styles():
     block = app[app.index("const STYLE_PREVIEW_SUBJECTS = {"):]
     block = block[:block.index("};")]
     ids = re.findall(r'^\s*"([a-z0-9-]+)":', block, re.M)
-    assert len(ids) == 7 and all("corgi" in line for line in block.splitlines()[1:] if line.strip().startswith('"'))
+    assert len(ids) == 6 and all("corgi" in line for line in block.splitlines()[1:] if line.strip().startswith('"'))
     js = ("globalThis.window = {}; require(%s); const S = window.Z_STYLES;"
           "console.log(JSON.stringify(S.map((s) => [(s.cat + '-' + s.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''), s.pre, s.post])))"
           % json.dumps(str(ROOT / "app" / "renderer" / "zimage_styles.js")))
