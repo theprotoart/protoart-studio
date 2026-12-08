@@ -242,3 +242,34 @@ def test_hugging_face_links_with_spaces():
     r = model_hub.parse_source("https://huggingface.co/AntiLeecher/Flux-Klein-NSFW-Lora/blob/main/Flux%20Klein%20-%20NSFW%20v2.safetensors")
     assert r == ("AntiLeecher/Flux-Klein-NSFW-Lora", "Flux Klein - NSFW v2.safetensors")
     assert model_hub.parse_source("huggingface.co/a/b/resolve/main/x.safetensors?download=true") == ("a/b", "x.safetensors")
+
+
+def test_hf_header_reads_one_files_header():
+    import sys
+    import types
+    import model_hub
+
+    class T:
+        def __init__(self, dtype, shape):
+            self.dtype, self.shape = dtype, shape
+
+    class FM:
+        metadata = {"format": "pt"}
+        tensors = {"x.lora_A.weight": T("BF16", [4, 8])}
+
+    class Api:
+        def parse_safetensors_file_metadata(self, repo, filename):
+            assert (repo, filename) == ("a/b", "Flux Klein - NSFW v2.safetensors")
+            return FM()
+    fake = types.ModuleType("huggingface_hub")
+    fake.HfApi = Api
+    real = sys.modules.get("huggingface_hub")
+    sys.modules["huggingface_hub"] = fake
+    try:
+        h = model_hub._hf_header("a/b", "Flux Klein - NSFW v2.safetensors")
+        assert h["x.lora_A.weight"] == {"dtype": "BF16", "shape": [4, 8]} and h["__metadata__"]["format"] == "pt"
+    finally:
+        if real is not None:
+            sys.modules["huggingface_hub"] = real
+        else:
+            del sys.modules["huggingface_hub"]

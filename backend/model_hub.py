@@ -162,9 +162,7 @@ def inspect(text):
             raise ValueError(f"'{filename}' isn't in {repo}.")
         family = None
         try:
-            from huggingface_hub import get_safetensors_metadata
-            meta = get_safetensors_metadata(repo, filename=filename)
-            keys = [k for fm in meta.files_metadata.values() for k in fm.tensors]
+            keys = [k for k in _hf_header(repo, filename) if k != "__metadata__"]
             family = _family_from_keys(keys)
         except Exception:
             pass
@@ -224,14 +222,12 @@ def inspect(text):
 
 
 def _hf_header(repo, filename):
-    """A Hugging Face .safetensors file's list of layers, read without downloading it."""
-    from huggingface_hub import get_safetensors_metadata
-    meta = get_safetensors_metadata(repo, filename=filename)
-    header = {"__metadata__": dict(meta.metadata or {})}
-    for fm in meta.files_metadata.values():
-        header["__metadata__"].update(fm.metadata or {})
-        for k, t in fm.tensors.items():
-            header[k] = {"dtype": t.dtype, "shape": list(t.shape)}
+    """A Hugging Face .safetensors file's list of layers, read without downloading it (only its header)."""
+    from huggingface_hub import HfApi
+    fm = HfApi().parse_safetensors_file_metadata(repo, filename)  # (get_safetensors_metadata is for a whole repo)
+    header = {"__metadata__": dict(fm.metadata or {})}
+    for k, t in fm.tensors.items():
+        header[k] = {"dtype": t.dtype, "shape": list(t.shape)}
     return header
 
 
