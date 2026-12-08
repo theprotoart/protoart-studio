@@ -2547,6 +2547,9 @@ RECIPE_HF_LORAS = {
     # 🌊 Character into a depth map: thedeoxen's RefControl depth LoRA (Apache-2.0)
     ("thedeoxen/refcontrol-FLUX.2-klein-4B-reference-depth-lora", "flux2_klein_4b_refcontrol_depth.safetensors"): "flux2",
     ("F16/z-image-turbo-flow-dpo", "zit_fdpo_v1.safetensors"): "zimage",  # Flow-DPO lighting LoRA, Apache-2.0
+    # 🕺 Pose transfer for MiniMax-H3-Image (supermansundies; its page states no licence of its own, so the base
+    # model's MiniMax H3 Community License applies): fetched on this Mac when asked, never shipped with the app
+    ("supermansundies/Minimax-H3-Image-Pose-Transfer-Lora", "minimax-h3-image_pose-transfer_v2.safetensors"): "h3",
 }
 
 

@@ -1673,20 +1673,20 @@
                   <option value="__swap">🔁 Face swap (AI)</option>
                   <option value="__blend">🧩 Face swap · Photo blend (no AI)</option></optgroup>
               </select>
-              <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail', 'depth', 'lens_blur', 'fog', 'depthmask', 'normal', 'stereo', 'camera'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
+              <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail', 'depth', 'cutout', 'canny', 'shape', 'lens_blur', 'fog', 'depthmask', 'normal', 'stereo', 'camera'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
               <div v-if="n.showOpts && n.tool === 'faces'" class="fn-opts">
                 <div class="seg"><button v-for="fm in faceModels" :key="'ffm' + fm.id" :class="{on: (flowOpt(n, 'face_model') || 'codeformer') === fm.id}" :title="fm.tip" @click="flowSetOpt(n, 'face_model', fm.id)">{{ fm.label }}</button></div>
                 <label>Strength <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
-                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)" title="How much of the repaired face is used">
+                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()" title="How much of the repaired face is used">
                 <template v-if="(flowOpt(n, 'face_model') || 'codeformer') === 'codeformer'">
                   <label title="Low: cleanest face. High: keeps more of the person's own features">Fidelity <span class="mod-val">{{ (+flowOpt(n, 'face_fidelity')).toFixed(2) }}</span></label>
-                  <input type="range" min="0" max="1" step="0.05" :value="flowOpt(n, 'face_fidelity')" @change="flowSetOpt(n, 'face_fidelity', +$event.target.value)"></template>
+                  <input type="range" min="0" max="1" step="0.05" :value="flowOpt(n, 'face_fidelity')" @input="flowSetOptLive(n, 'face_fidelity', +$event.target.value)" @change="flowSave()"></template>
               </div>
               <div v-if="n.showOpts && n.tool === 'enhance'" class="fn-opts">
                 <label>Bigger</label>
                 <div class="seg"><button v-for="x in [1, 2, 4]" :key="'eu' + x" :class="{on: +flowOpt(n, 'upscale_factor') === x}" @click="flowSetOpt(n, 'upscale_factor', x)">{{ x }}×</button></div>
                 <label>New detail <span class="mod-val">{{ (+flowOpt(n, 'denoise_strength')).toFixed(2) }}</span></label>
-                <input type="range" min="0" max="0.7" step="0.05" :value="flowOpt(n, 'denoise_strength')" @change="flowSetOpt(n, 'denoise_strength', +$event.target.value)">
+                <input type="range" min="0" max="0.7" step="0.05" :value="flowOpt(n, 'denoise_strength')" @input="flowSetOptLive(n, 'denoise_strength', +$event.target.value)" @change="flowSave()">
                 <label class="check"><input type="checkbox" :checked="!!flowOpt(n, 'keep_style')" @change="flowSetOpt(n, 'keep_style', $event.target.checked)"> 🎨 Keep the picture's own look</label>
               </div>
               <div v-if="n.showOpts && n.tool === 'tiled'" class="fn-opts">
@@ -1695,7 +1695,7 @@
                 <div class="seg"><button v-for="x in (flowOpt(n, 'engine') === 'steppe' ? [2, 4] : [1.5, 2, 3])" :key="'tu' + x" :class="{on: +flowOpt(n, 'scale') === x}" @click="flowSetOpt(n, 'scale', x)">{{ x }}×</button></div>
                 <template v-if="flowOpt(n, 'engine') !== 'steppe'">
                   <label>New detail <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
-                  <input type="range" min="0.1" max="0.6" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)"></template>
+                  <input type="range" min="0.1" max="0.6" step="0.05" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()"></template>
               </div>
               <div v-if="n.showOpts && n.tool === 'detail'" class="fn-opts">
                 <div class="seg"><button v-for="e in [['ztile', '🧱 Z-Image Tile'], ['fast', '⚡ Z-Image redraw']]" :key="e[0]" :class="{on: flowOpt(n, 'how') === e[0]}" @click="flowSetOpt(n, 'how', e[0])">{{ e[1] }}</button></div>
@@ -1708,23 +1708,41 @@
                 <div class="seg seg-wrap"><button v-for="d in depthModels" :key="'fdm' + d.id" :class="{on: flowOpt(n, 'depth_model') === d.id}" :title="d.tip" @click="flowSetOpt(n, 'depth_model', d.id)">{{ d.label }}</button></div>
                 <div class="seg"><button :class="{on: flowOpt(n, 'style') !== 'color'}" @click="flowSetOpt(n, 'style', 'gray')">Grey</button><button :class="{on: flowOpt(n, 'style') === 'color'}" @click="flowSetOpt(n, 'style', 'color')" title="Heat colours: easier to read by eye (not for a guide)">Colour</button></div>
                 <label>Threshold <span class="mod-val">{{ (+flowOpt(n, 'threshold') || 0).toFixed(2) }}</span></label>
-                <input type="range" min="0" max="0.95" step="0.01" :value="flowOpt(n, 'threshold') || 0" @change="flowSetOpt(n, 'threshold', +$event.target.value)" title="Everything farther than this turns black (0 = keep everything)">
+                <input type="range" min="0" max="0.95" step="0.01" :value="flowOpt(n, 'threshold') || 0" @input="flowSetOptLive(n, 'threshold', +$event.target.value)" @change="flowSave()" title="Everything farther than this turns black (0 = keep everything)">
                 <label>Near white <span class="mod-val">{{ (+(flowOpt(n, 'near') ?? 1)).toFixed(2) }}</span></label>
-                <input type="range" min="0.3" max="1" step="0.01" :value="flowOpt(n, 'near') ?? 1" @change="flowSetOpt(n, 'near', +$event.target.value)" title="Lower: the nearest things reach white sooner">
+                <input type="range" min="0.3" max="1" step="0.01" :value="flowOpt(n, 'near') ?? 1" @input="flowSetOptLive(n, 'near', +$event.target.value)" @change="flowSave()" title="Lower: the nearest things reach white sooner">
+              </div>
+              <div v-if="n.showOpts && n.tool === 'cutout'" class="fn-opts">
+                <label title="Where the subject starts: lower keeps more (hair, fur, a tail); higher drops faint bits of background">Threshold <span class="mod-val">{{ (+flowOpt(n, 'threshold')).toFixed(2) }}</span></label>
+                <input type="range" min="0.05" max="0.95" step="0.01" :value="flowOpt(n, 'threshold')" @input="flowSetOptLive(n, 'threshold', +$event.target.value)" @change="flowSave()">
+                <label title="Make the cut-out a little bigger (+) or smaller (−) all round">Grow / shrink <span class="mod-val">{{ flowOpt(n, 'grow') || 0 }} px</span></label>
+                <input type="range" min="-20" max="20" step="1" :value="flowOpt(n, 'grow') || 0" @input="flowSetOptLive(n, 'grow', +$event.target.value)" @change="flowSave()">
+              </div>
+              <div v-if="n.showOpts && n.tool === 'canny'" class="fn-opts">
+                <label title="Edges weaker than this are dropped: higher keeps only the main outlines, lower keeps fine detail">Threshold, low <span class="mod-val">{{ flowOpt(n, 'low') }}</span></label>
+                <input type="range" min="1" max="254" step="1" :value="flowOpt(n, 'low')" @input="flowSetOptLive(n, 'low', Math.min(+$event.target.value, flowOpt(n, 'high') - 1))" @change="flowSave()">
+                <label title="Edges stronger than this are always kept (and the weaker ones joined to them)">Threshold, high <span class="mod-val">{{ flowOpt(n, 'high') }}</span></label>
+                <input type="range" min="2" max="255" step="1" :value="flowOpt(n, 'high')" @input="flowSetOptLive(n, 'high', Math.max(+$event.target.value, flowOpt(n, 'low') + 1))" @change="flowSave()">
+              </div>
+              <div v-if="n.showOpts && n.tool === 'shape'" class="fn-opts">
+                <label title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold <span class="mod-val">{{ flowOpt(n, 'threshold') }}</span></label>
+                <input type="range" min="10" max="245" step="1" :value="flowOpt(n, 'threshold')" @input="flowSetOptLive(n, 'threshold', +$event.target.value)" @change="flowSave()">
+                <label class="check"><input type="checkbox" :checked="!!flowOpt(n, 'solid')" @change="flowSetOpt(n, 'solid', $event.target.checked)"> ⬛ Solid silhouette (fill the inside)</label>
+                <label class="check"><input type="checkbox" :checked="!!flowOpt(n, 'light')" @change="flowSetOpt(n, 'light', $event.target.checked)"> Light parts are the shape</label>
               </div>
               <div v-if="n.showOpts && n.tool === 'lens_blur'" class="fn-opts">
                 <label>Sharp at</label>
                 <div class="seg"><button v-for="f in [['near', 'Front'], ['middle', 'Middle'], ['far', 'Back']]" :key="'flf' + f[0]" :class="{on: flowOpt(n, 'focus') === f[0]}" @click="flowSetOpt(n, 'focus', f[0])">{{ f[1] }}</button></div>
                 <label>Blur <span class="mod-val">{{ Math.round(flowOpt(n, 'strength') * 100) }}%</span></label>
-                <input type="range" min="0.05" max="1" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)">
+                <input type="range" min="0.05" max="1" step="0.05" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()">
                 <label title="How deep the sharp part is">Depth of field <span class="mod-val">{{ Math.round(flowOpt(n, 'dof') * 100) }}%</span></label>
-                <input type="range" min="0" max="0.5" step="0.01" :value="flowOpt(n, 'dof')" @change="flowSetOpt(n, 'dof', +$event.target.value)">
+                <input type="range" min="0" max="0.5" step="0.01" :value="flowOpt(n, 'dof')" @input="flowSetOptLive(n, 'dof', +$event.target.value)" @change="flowSave()">
               </div>
               <div v-if="n.showOpts && n.tool === 'fog'" class="fn-opts">
                 <label>Fog <span class="mod-val">{{ Math.round(flowOpt(n, 'amount') * 100) }}%</span></label>
-                <input type="range" min="0.05" max="1" step="0.05" :value="flowOpt(n, 'amount')" @change="flowSetOpt(n, 'amount', +$event.target.value)">
+                <input type="range" min="0.05" max="1" step="0.05" :value="flowOpt(n, 'amount')" @input="flowSetOptLive(n, 'amount', +$event.target.value)" @change="flowSave()">
                 <label title="How far away it begins">Starts at <span class="mod-val">{{ Math.round(flowOpt(n, 'start') * 100) }}%</span></label>
-                <input type="range" min="0" max="0.9" step="0.05" :value="flowOpt(n, 'start')" @change="flowSetOpt(n, 'start', +$event.target.value)">
+                <input type="range" min="0" max="0.9" step="0.05" :value="flowOpt(n, 'start')" @input="flowSetOptLive(n, 'start', +$event.target.value)" @change="flowSave()">
                 <label class="check"><input type="checkbox" :checked="flowOpt(n, 'cool') !== false" @change="flowSetOpt(n, 'cool', $event.target.checked)"> Far colours paler and cooler</label>
               </div>
               <div v-if="n.showOpts && n.tool === 'depthmask'" class="fn-opts">
@@ -1732,24 +1750,24 @@
                 <label class="check"><input type="checkbox" :checked="flowOpt(n, 'threshold') === 'auto'" @change="flowSetOpt(n, 'threshold', $event.target.checked ? 'auto' : 0.5)"> Find the split by itself</label>
                 <template v-if="flowOpt(n, 'threshold') !== 'auto'">
                   <label title="How much of the depth counts as near">Near is the front <span class="mod-val">{{ Math.round(flowOpt(n, 'threshold') * 100) }}%</span></label>
-                  <input type="range" min="0.05" max="0.95" step="0.05" :value="flowOpt(n, 'threshold')" @change="flowSetOpt(n, 'threshold', +$event.target.value)"></template>
+                  <input type="range" min="0.05" max="0.95" step="0.05" :value="flowOpt(n, 'threshold')" @input="flowSetOptLive(n, 'threshold', +$event.target.value)" @change="flowSave()"></template>
               </div>
               <div v-if="n.showOpts && n.tool === 'normal'" class="fn-opts">
                 <label>Strength <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(1) }}</span></label>
-                <input type="range" min="1" max="12" step="0.5" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)">
+                <input type="range" min="1" max="12" step="0.5" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()">
                 <div class="seg"><button :class="{on: !flowOpt(n, 'directx')}" @click="flowSetOpt(n, 'directx', false)" title="Blender, Unity, Godot">OpenGL</button><button :class="{on: !!flowOpt(n, 'directx')}" @click="flowSetOpt(n, 'directx', true)" title="Unreal, Substance (green flipped)">DirectX</button></div>
               </div>
               <div v-if="n.showOpts && n.tool === 'stereo'" class="fn-opts">
                 <div class="seg"><button :class="{on: !['sbs', 'magic'].includes(flowOpt(n, 'mode'))}" @click="flowSetOpt(n, 'mode', 'anaglyph')">Red-cyan</button><button :class="{on: flowOpt(n, 'mode') === 'sbs'}" @click="flowSetOpt(n, 'mode', 'sbs')">Side by side</button><button :class="{on: flowOpt(n, 'mode') === 'magic'}" @click="flowSetOpt(n, 'mode', 'magic')">Magic Eye</button></div>
                 <label>3-D strength <span class="mod-val">{{ Math.round(flowOpt(n, 'strength') * 100) }}%</span></label>
-                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)">
+                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()">
               </div>
               <div v-if="n.showOpts && n.tool === 'camera'" class="fn-opts">
                 <div class="seg"><button v-for="mv in [['push', 'Push in'], ['pull', 'Pull back'], ['orbit', 'Orbit'], ['rise', 'Rise']]" :key="'fcm' + mv[0]" :class="{on: flowOpt(n, 'motion') === mv[0]}" @click="flowSetOpt(n, 'motion', mv[0])">{{ mv[1] }}</button></div>
                 <label>Length <span class="mod-val">{{ flowOpt(n, 'seconds') }} s</span></label>
-                <input type="range" min="2" max="10" step="1" :value="flowOpt(n, 'seconds')" @change="flowSetOpt(n, 'seconds', +$event.target.value)">
+                <input type="range" min="2" max="10" step="1" :value="flowOpt(n, 'seconds')" @input="flowSetOptLive(n, 'seconds', +$event.target.value)" @change="flowSave()">
                 <label>Movement <span class="mod-val">{{ Math.round(flowOpt(n, 'amount') * 100) }}%</span></label>
-                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'amount')" @change="flowSetOpt(n, 'amount', +$event.target.value)">
+                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'amount')" @input="flowSetOptLive(n, 'amount', +$event.target.value)" @change="flowSave()">
               </div>
               <div v-if="n.showOpts" class="hint">This step's own settings (the rest from Tools). <button class="link small" @click="flowResetOpts(n)">use Tools' settings</button></div>
             </template>
@@ -4632,16 +4650,17 @@
             </div>
             <div v-if="shp.how === 'own'" class="pair-slot shape-own" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"
                  @drop.prevent="pairDrop($event, 1)" @click="$refs.startPick.click()" title="A black shape on white: a silhouette, a logo, a cut-out">
-              <img v-if="form.init_image" :src="fileUrl(form.init_image)" alt="" :style="shp.invert ? {filter: 'invert(1)'} : null">
+              <img v-if="form.init_image" v-show="!shpLive" :src="fileUrl(form.init_image)" alt="" :style="shp.invert ? {filter: 'invert(1)'} : null">
               <div v-else class="pair-empty"><b>Drop your shape here</b><span>black on white · or click</span></div>
+              <canvas v-show="shpLive" ref="shapeLive" class="shape-live" :style="shp.invert ? {filter: 'invert(1)'} : null" title="The shape as the slider moves (the finished one shows when you let go)"></canvas>
             </div>
             <canvas v-else ref="shapePrev" class="shape-prev" title="The shape your picture will take"></canvas>
             <template v-if="shp.how === 'own' && form.init_image">
               <template v-if="shp.src">
                 <label title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold <span class="mod-val">{{ shp.thr || 128 }}</span></label>
-                <input type="range" min="10" max="245" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeRemake()">
-                <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!shp.solid" @change="shp.solid = $event.target.checked; shapeRemake()"> ⬛ Solid silhouette (fill the inside)</label>
-                <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!shp.lightIsShape" @change="shp.lightIsShape = $event.target.checked; shapeRemake()"> Light parts are the shape</label>
+                <input type="range" min="10" max="245" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)">
+                <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!shp.solid" @change="shp.solid = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> ⬛ Solid silhouette (fill the inside)</label>
+                <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!shp.lightIsShape" @change="shp.lightIsShape = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> Light parts are the shape</label>
               </template>
               <button v-else class="link small-link" @click="shapeFrom(form.init_image)" title="A photo or a drawing that isn't black on white yet: make it one, with a threshold slider">⬛ Turn this picture into a black shape…</button>
             </template>

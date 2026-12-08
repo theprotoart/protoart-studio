@@ -29,6 +29,7 @@
     { id: "faces", icon: "🙂", label: "Restore faces", hint: "Cleans up faces (Tools → Restore faces' settings)" },
     { id: "tiled", icon: "🧩", label: "Tiled upscale", hint: "Bigger with new detail, tile by tile (Tools → Tiled upscale's settings)" },
     { id: "cutout", icon: "✂", label: "Cut out", hint: "Takes the background away (Tools → Cut out's settings)" },
+    { id: "shape", icon: "⬛", label: "Black shape (silhouette)", hint: "The picture's dark parts (or a cut-out's outline) as a black shape on white, with a Threshold slider in ⚙ settings: into ✏️ Edit with words to fill the shape, or as a mask" },
     { id: "film", icon: "🎞", label: "Film look", hint: "Colour, grain and glow of a film (Tools → Film look's settings)" },
     { id: "detail", icon: "🔍", label: "Add detail (Z-Image Tile)", hint: "More detail, the picture kept: Z-Image Tile, the newest (as Image to image → Add detail); same size or 2× bigger" },
     { id: "seedvr2", icon: "🌱", label: "SeedVR2 upscale", hint: "Bigger with real detail made up (SeedVR2 3B, 4-bit): 2× by default, a few minutes on 8 GB Macs" },
@@ -882,6 +883,10 @@
         if (tool === "detail") return { how: "ztile", size: 1, amount: "medium" };
         const D = (this.post && this.post.depth) || {};
         if (tool === "depth") return { depth_model: D.model || "small", style: "gray", threshold: D.threshold || 0, near: D.near ?? 1 };
+        const C = (this.post && this.post.cut) || {};
+        if (tool === "cutout") return { threshold: C.threshold ?? 0.5, grow: C.grow || 0 };
+        if (tool === "canny") return { low: 100, high: 200 };
+        if (tool === "shape") return { threshold: 128, solid: false, light: false };
         return { ...(DEPTH_FX_BASE[tool] || {}), ...((this.post && this.post.dfx && this.post.dfx[tool]) || {}) };
       },
       flowOpt(n, k) { return (n.opts && n.opts[k] !== undefined) ? n.opts[k] : this.flowToolBase(n.tool)[k]; },
@@ -889,6 +894,7 @@
         n.opts = { ...(n.opts || {}), [k]: v };
         this.flowSave();
       },
+      flowSetOptLive(n, k, v) { n.opts = { ...(n.opts || {}), [k]: v }; },  // (a slider moving: saved when it's let go)
       flowResetOpts(n) { n.opts = {}; this.flowSave(); },
       flowPersonsOf(n) { return Logic.persons(n); },
       // 🔁 Face swap → Face from: which 🖼 Picture step's face goes in (the character's, by default in the templates)
@@ -1699,10 +1705,16 @@
         }
         if (n.tool === "camera") return run("depth_video", { path, ...this.flowToolBase("camera"), ...own });
         if (n.tool === "canny") return run("postprocess", { ...cur, action: "canny", low: 100, high: 200, ...own });
+        if (n.tool === "shape") {  // ⬛ a black shape on white (no model: quick)
+          const o = { ...this.flowToolBase("shape"), ...own };
+          const r = await call("make_shape", { path, dark: false, invert: !!o.light, threshold: o.threshold, solid: !!o.solid });
+          if (!r || !r.path) throw new Error("⬛ No shape found in that picture: change Threshold in the step's ⚙ settings");
+          return { path: r.path };
+        }
         if (n.tool === "cutout") {
           const o = this.post.cut;
-          return run("cutout", { ...cur, mode: "save", finder: o.finder || "birefnet", describe: o.describe, threshold: o.threshold, softness: o.softness,
-                                         grow: o.grow, clean: o.clean, fix_edges: o.fix_edges, crop: o.crop,
+          return run("cutout", { ...cur, mode: "save", finder: o.finder || "birefnet", describe: o.describe, threshold: own.threshold ?? o.threshold, softness: o.softness,
+                                         grow: own.grow ?? o.grow, clean: o.clean, fix_edges: o.fix_edges, crop: o.crop,
                                          background: o.bg === "transparent" ? "transparent" : o.bg === "white" ? "#ffffff" : o.bg === "black" ? "#000000" : o.color });
         }
         throw new Error("Unknown tool step");

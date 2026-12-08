@@ -546,6 +546,14 @@ const EDIT_RECIPES = [
     prompt: "refcontrol", weight: 0.9, lead: true,
     licence: "Apache-2.0",
     files: { "4b": { hf: { repo: "thedeoxen/refcontrol-FLUX.2-klein-4B-reference-depth-lora", file: "flux2_klein_4b_refcontrol_depth.safetensors" }, name: "flux2_klein_4b_refcontrol_depth", mb: 0 } } },
+  // 🕺 MiniMax-H3-Image's two-picture pose LoRA: your picture (1) keeps its person and background, the one in More
+  // pictures gives the pose. Trained with the pose first, so the backend hands them over in that order (pose_first)
+  { id: "pose_transfer", label: "🕺 Pose transfer (MiniMax-H3)", by: "H3-Image Pose Transfer LoRA by supermansundies (Hugging Face)", h3: true,
+    tip: "Puts the person or character in Image 1 into the pose of the person in Image 2, keeping Image 1's background, clothes and look. Image 2 only gives the pose (its body position). Works best when both pictures have a similar camera angle and size of person. Runs on MiniMax-H3-Image (its edit model is picked for you); identity is only roughly kept, so a 🔁 Face swap after it can help.",
+    prompt: "Put the person/character from <Picture 2> into the reference pose shown in <Picture 1>. Preserve the background from <Picture 2>.",
+    weight: 1.0, pose_first: true, sampler: "lcm",
+    licence: "no licence stated on its page: the MiniMax H3 Community License (the base model's) applies",
+    files: { h3: { hf: { repo: "supermansundies/Minimax-H3-Image-Pose-Transfer-Lora", file: "minimax-h3-image_pose-transfer_v2.safetensors" }, name: "minimax-h3-image_pose-transfer_v2", mb: 298 } } },
   { id: "head_swap", label: "🧑 Head swap", by: "BFS Best Face Swap (Hugging Face, MIT)",
     tip: "Puts the head (face, hair, eye colour) of the person in Image 2 onto the person in Image 1, keeping Image 1's body, pose, light and background, and its head turn and expression. Only with people who agreed to it; explicit results are never saved (like 🔁 Face swap).",
     prompt: "head_swap: start with Picture 1 as the base image, keeping its lighting, environment, and background. remove the head from Picture 1 completely and replace it with the head from Picture 2, strictly preserving the hair, eye color, nose structure of Picture 2. copy the direction of the eye, head rotation, micro expressions from Picture 1, high quality, sharp details, 4k.",
@@ -2164,6 +2172,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🕺 Pose transfer (MiniMax-H3)</b> (Image to image → ✏️ Edit with words → recipe): your picture keeps its person, clothes and background, and takes the pose of the person in the picture you put in More pictures. It uses the H3-Image Pose Transfer LoRA (supermansundies, ~300 MB, downloaded from its page the first time; its page states no licence of its own, so MiniMax-H3's Community License applies) with its maker's settings (6 steps, LCM). Best when both pictures have a similar camera angle; the face is only roughly kept, so a 🔁 Face swap after it can help.",
+              "<b>Threshold sliders</b>: Image to image's ⬛ shape Threshold now redraws instantly as you drag (the finished shape follows when you let go: it waited for the backend at every step before). In 🔗 Chain, ✂ Cut out (Threshold, Grow / shrink), ✏️ Edge map (Threshold low / high) and the new <b>⬛ Black shape (silhouette)</b> tool (Threshold, Solid, Light parts) have them in ⚙ settings, and every Chain slider follows your hand, saved when you let go.",
               "<b>🧩 Face swap → Model → Photo blend (no AI)</b>: the classic Photoshop face replacement (Lasso, Free Transform, Match Color, Auto-Blend Layers with Seamless Tones and Colors) done in one go: the face from your photo is lined up on the other face (turned, scaled, mirrored if that fits better), its colours matched to the skin it goes on, and blended in with a seamless (Poisson) blend. It's the real photo's face, so no AI look and nothing to download, and it's free to use commercially. Best when both faces look the same way with similar light; for different angles use an AI model. Works with Keep what's in front, videos and many pictures. In 🔗 Chain: <b>＋ 🔁 Face swap</b> on the bar (or a 🧰 Tool step's list → Faces → 🧩 Face swap · Photo blend), and a 🔁 Face swap step has its own <b>Model</b> list (Photo blend included; “As in Image to image” by default), and 📚 Templates → 👤 Faces has <b>🧩 Replace a face, Photoshop style</b>.",
               "Fixed: <b>TIME LEFT jumped up</b> after the first step of a slow job (✨ Edit with words with FLUX.2 Klein 9B and LoRAs: about 40 s of loading, then about 70 s a step on an 8 GB Mac). The first step's time also held the loading, and it was counted for every step still to go. Now the steps left are counted at the pace that kind of step had last time, and from the second step on at this job's own pace.",
               "<b>🐶 Remake one style's corgi</b>: hover a style card and press <b>↻</b> (top left) to draw that preview again with the model picked in Create; it replaces the one that came with the app. The coin, marble statue, cave painting, pin-up, architecture and dark-lighting previews now draw a corgi that fits the style (a corgi's head on the coin, a carved corgi, a big ochre corgi on the wall…) instead of a corgi on a grassy hill that got lost; their old pictures no longer come with the app, so <b>🐶 Make previews (6 missing)</b> shows under those tabs (Wild, Photo, Illustration) to draw them. 🐶 Make previews only counts styles with no picture at all. Ancient Cave Painting no longer hides your words inside a comment mark, so what you describe is painted on the wall.",
@@ -3977,6 +3987,7 @@ const protoartApp = createApp({
       // 🔤 Fill a shape: where the shape comes from (a word in a built-in font, a ready shape, or your own picture)
       pat: Object.assign({ from: "words", what: "", use: "fabric", count: 1 }, loadJSON("protoart.pattern", {})),  // 🔁 Seamless pattern
       patLast: "",
+      shpLive: false,  // ⬛ the shape drawn as the Threshold slider moves (shapeLiveDraw)
       shp: Object.assign({ how: "word", word: "", font: "Protoart Bubble", stack: false, ready: "heart", invert: false, exact: true, textfx: "" }, loadJSON("protoart.fillshape", {})),
       splatOn: false,  // 🧊 Make 3D (Idol): hidden until it has been tested on a 16 GB Mac
       spl: { job: false, status: null, last: null, quality: loadJSON("protoart.splat.quality", "standard"), mode: "auto",
@@ -9211,9 +9222,51 @@ const protoartApp = createApp({
         return r.path;
       } catch (e) { this.error = "Couldn't draw the shape: " + (e.message || e); return null; }
     },
-    shapeRemake() {  // ⬛ the threshold / solid / light-parts settings changed: draw the shape again from the original
+    shapeRemake(now) {  // ⬛ the threshold / solid / light-parts settings changed: draw the shape again from the original
       clearTimeout(this._shapeT);
-      this._shapeT = setTimeout(() => this.shapeFrom(this.shp.src, true), 250);
+      this._shapeT = setTimeout(() => this.shapeFrom(this.shp.src, true), now ? 0 : 250);
+    },
+    // ⬛ the shape drawn here as the Threshold slider moves (instant: no trip to the backend for every step of the slider,
+    // which made it lag); the finished shape (cropped and centred, from the backend) replaces it when you let go
+    async shapeLiveDraw() {
+      const p = this.shp, cv = this.$refs.shapeLive;
+      if (!p.src || !cv) return;
+      if (!this._shapeImg || this._shapeImg.src !== p.src) {
+        const im = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = this.fileUrl(p.src); });
+        if (!im) return;
+        const k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
+        const d = g.getImageData(0, 0, w, h).data, lum = new Uint8Array(w * h), alpha = new Uint8Array(w * h);
+        let clear = 0;
+        for (let i = 0; i < w * h; i++) {
+          lum[i] = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000;
+          alpha[i] = d[i * 4 + 3];
+          if (alpha[i] < 13) clear++;
+        }
+        this._shapeImg = { src: p.src, w, h, lum, alpha, cutout: clear / (w * h) > 0.05 };
+      }
+      const S = this._shapeImg, thr = p.thr || 128, n = S.w * S.h, shape = new Uint8Array(n);
+      for (let i = 0; i < n; i++) shape[i] = S.cutout ? S.alpha[i] > 127 : (p.lightIsShape ? S.lum[i] >= thr : S.lum[i] < thr);
+      if (p.solid) {  // fill the holes: what the edge can't reach through the background is inside the shape
+        const seen = new Uint8Array(n), stack = [];
+        const push = (i) => { if (!seen[i] && !shape[i]) { seen[i] = 1; stack.push(i); } };
+        for (let x = 0; x < S.w; x++) { push(x); push((S.h - 1) * S.w + x); }
+        for (let y = 0; y < S.h; y++) { push(y * S.w); push(y * S.w + S.w - 1); }
+        while (stack.length) {
+          const i = stack.pop(), x = i % S.w;
+          if (x > 0) push(i - 1);
+          if (x < S.w - 1) push(i + 1);
+          if (i >= S.w) push(i - S.w);
+          if (i < n - S.w) push(i + S.w);
+        }
+        for (let i = 0; i < n; i++) if (!seen[i]) shape[i] = 1;
+      }
+      cv.width = S.w; cv.height = S.h;
+      const g = cv.getContext("2d"), out = g.createImageData(S.w, S.h);
+      for (let i = 0; i < n; i++) { const v = shape[i] ? 0 : 255; out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = v; out.data[i * 4 + 3] = 255; }
+      g.putImageData(out, 0, 0);
+      this.shpLive = true;
     },
     async shapeFrom(src, again = false) {  // ⬛ any picture -> a black shape on white (kept: the original, for the slider)
       if (!src) return;
@@ -9224,6 +9277,7 @@ const protoartApp = createApp({
                                              invert: !!p.lightIsShape, threshold: p.thr || 128, solid: !!p.solid });
         if (r && r.path && p.src === src) { this.form.init_image = r.path; this.controlMap = null; this.shpSave(); }
       } catch (e) { this.error = "Couldn't make a shape from that picture: " + (e.message || e); }
+      finally { this.shpLive = false; }
     },
     async useAsShape(rec) {  // ⬛ a picture (a cut-out, logo, silhouette) -> a solid black shape for 🔤 Fill a shape
       const p = rec && (rec.path || rec);
@@ -11697,6 +11751,7 @@ const protoartApp = createApp({
     editRecipeFile(r = this.editRecipe()) {  // the LoRA for the Klein model Edit with words uses now (9B when picked and there's one)
       if (!r || !r.files) return null;
       const files = this.recipeFiles(r);
+      if (files.h3) return files.h3;  // 🕺 a MiniMax-H3 recipe
       return (this.editModelId() === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"] || files["9b"];  // 🌀 9B only
     },
     recipeFiles(r) {  // 🔀 a recipe's LoRA files: its own, or its alternative version's when you picked that
@@ -11734,7 +11789,13 @@ const protoartApp = createApp({
       }
       if (!r && old && f.prompt === old.prompt) f.prompt = "";
       if (r && r.id === "tf_illusion") this.status = "🌀 Hidden picture runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (about 5 minutes on an 8 GB Mac).";
-      if (r && r.files && !r.files["9b"] && this.form.edit_model === "flux2_klein9b_mlx_q4") this.status = `${r.label} is made for Klein 4B: it uses 4B.`;
+      if (r && r.files && !r.files["9b"] && !r.h3 && this.form.edit_model === "flux2_klein9b_mlx_q4") this.status = `${r.label} is made for Klein 4B: it uses 4B.`;
+      if (r && r.h3) {  // 🕺 MiniMax-H3's recipe: its edit model, back to yours when you leave it
+        this._recipeSaved = Object.assign(this._recipeSaved || {}, { edit_model: f.edit_model });
+        f.edit_model = "h3_image";
+        this.status = this.editModelH3() ? `${r.label} runs on MiniMax-H3-Image. Put the pose picture in More pictures.`
+          : `${r.label} needs MiniMax-H3-Image: download it in Models first.`;
+      }
       this.recipeMsg = "";
     },
     async downloadEditRecipe() {  // the recipe's LoRA from Civitai, into your LoRA folder for FLUX.2
@@ -11770,6 +11831,8 @@ const protoartApp = createApp({
       if (!r.files) return { recipe: r.id };  // no LoRA: the edit model you picked
       const l = this.editRecipeLora(r), file = this.editRecipeFile(r);
       const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
+      if (r.h3) return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "h3_image",  // 🕺 MiniMax-H3's own
+                         pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" };
       return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
                edit_model: this.recipeIs9b(r, file) ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" };
     },

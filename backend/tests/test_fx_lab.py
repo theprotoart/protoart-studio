@@ -132,7 +132,7 @@ def test_wired_up():
     assert 'id="rack-fx"' in html and "toolPaintStart(fxPaintKind())" in html and "['paint', '🖌 Painted area']" in html
     assert 'cmd == "fx_preview"' in bee and 'kind == "fx"' in bee and "def fx(self, args" in eng
     assert "const TEXT_FX = [" in app and "TEXT_FX_PROMPT" in app and "pickTextFx(t.id)" in html
-    assert "shapeRemake()" in html and '"threshold"' in bee and 'a.get("solid")' in bee
+    assert "shapeRemake(true)" in html and '"threshold"' in bee and 'a.get("solid")' in bee
     assert "tile_thumb" not in bee and "setTileThumb" not in html  # tile pictures are the app's own; nobody can change them
     styles = (ROOT / "app" / "renderer" / "zimage_styles.js").read_text()
     assert styles.count('"cat": "Effects"') == 24 and "'Effects']" in html

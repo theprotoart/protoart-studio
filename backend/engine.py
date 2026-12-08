@@ -2711,6 +2711,18 @@ class Engine:
                 out.append([info["file"], float(r.get("weight", 1.0))])
         return out
 
+    def _h3_edit_loras(self, args):
+        """[(file, strength)] of the MiniMax-H3 LoRAs in args["loras"] (an H3 edit's): LoRAs of another type (chosen
+        for a Klein edit before) are skipped, not an error."""
+        out = []
+        if args.get("loras"):
+            available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
+            for r in args["loras"]:
+                info = available.get((r or {}).get("name"))
+                if info and info["family"] == "h3" and info["file"].endswith(".safetensors"):
+                    out.append([info["file"], float(r.get("weight", 1.0))])
+        return out
+
     @staticmethod
     def _h3_steps(args, width=None, height=None):
         """⚡ MiniMax-H3-Image's speed: "fast" 2 steps, "balanced" 4 (both with the few-step LoRA), else the usual 6.
@@ -7784,13 +7796,18 @@ class Engine:
                 im.convert("RGB").save(ref_files[-1])
             out = tmp / f"h3edit_out_{os.getpid()}.png"
             prompt = h3_engine.edit_prompt(prompt, len(ref_files))
+            # 🎚 MiniMax-H3 LoRAs for the edit (a recipe's, e.g. 🕺 Pose transfer; others of another type are left out)
+            h3_loras = self._h3_edit_loras(args)
+            pose_first = bool(args.get("pose_first")) and len(ref_files) >= 2
+            if pose_first:  # 🕺 trained with the pose as <Picture 1> and the person (kept, with its background) as <Picture 2>
+                ref_files[0], ref_files[1] = ref_files[1], ref_files[0]
             try:
                 # picture 1 goes in at the size drawn; the extras at 512 (a quarter of the work each; enough for a face,
-                # an outfit or a style) unless "Extra pictures in detail" is ticked
-                extra = 768 if args.get("h3_ref_detail") else 512
+                # an outfit or a style) unless "Extra pictures in detail" is ticked (🕺 the two pictures alike, as its maker's)
+                extra = side if pose_first else 768 if args.get("h3_ref_detail") else 512
                 self._h3_picture(prompt, out, width, height, seed, ref_files,
                                  ref_sides=self._h3_ref_sides(ref_files, width, height, first=side, extra=extra), steps=steps,
-                                 sampler=args.get("h3_sampler") or "euler")
+                                 sampler=args.get("recipe_sampler") or args.get("h3_sampler") or "euler", loras=h3_loras)
                 result = Image.open(out).convert("RGB")
             finally:
                 for f in [out, *ref_files]:
