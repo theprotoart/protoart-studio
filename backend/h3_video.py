@@ -330,8 +330,31 @@ def _block(w, core, b, x, angles, tab, segments):
     return x
 
 
+LORA_HITS = {}  # 🎚 how many of the model's layers your LoRAs reached (0 = written for other names: said so)
+
+
+class SeveralLoras:
+    """Several LoRA files beside the model's projections: each one's x·Aᵀ·Bᵀ·alpha/rank times its strength, summed
+    (core.Weights.delta reads one file; this reads each)."""
+
+    def __init__(self, items):
+        self.items = list(items)
+        self.seen = set()
+
+    def delta(self, prefix, x):
+        total = None
+        for w, s in self.items:
+            d = w.delta(prefix, x)
+            if d is not None:
+                self.seen.add(prefix)
+                LORA_HITS["layers"] = len(self.seen)
+                d = d * s
+                total = d if total is None else total + d
+        return total
+
+
 def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=None, progress=lambda s, n, secs: None,
-            cancel=lambda: False, tags=None, refs=(), anchors=None, sched=None, hold=None):
+            cancel=lambda: False, tags=None, refs=(), anchors=None, sched=None, hold=None, extra_loras=()):
     """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy.
 
     `refs`: reference pictures (Ref2VA), each its normalized VAE latent (24, H, W) from encode_references, with the
@@ -353,10 +376,13 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
     if "audio_patch_proj.weight" not in w.header:
         raise ValueError("this isn't the MiniMax-H3 video model (it has no audio input)")
     w.pool = ThreadPoolExecutor(1)  # read the next block while this one draws
-    if lora and is_fewstep(w.header):
-        lora = None  # the turbo LoRA is for the 50-block model; H3-Tiny few-step needs none
-    if lora:
-        w.lora = core.Weights(lora)
+    if is_fewstep(w.header):
+        lora, extra_loras = None, ()  # the turbo LoRA (and yours) are for the 50-block model; H3-Tiny few-step needs none
+    items = ([(lora, 1.0)] if lora else []) + [(f, float(s)) for f, s in (extra_loras or ())]
+    if len(items) == 1 and items[0][1] == 1.0:
+        w.lora = core.Weights(items[0][0])
+    elif items:  # 🎚 your LoRAs on top of the speed-up one, each at its own strength
+        w.lora = SeveralLoras([(core.Weights(f), s) for f, s in items])
     nframes, lat = frames_for(seconds)
     audio = audio_latents(nframes)
     rows, cols = height // 32, width // 32

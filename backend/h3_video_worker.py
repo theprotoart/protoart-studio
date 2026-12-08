@@ -68,9 +68,11 @@ def stage(name, work):
             p["dit"], e, int(req["width"]), int(req["height"]), float(req["seconds"]), int(req["seed"]),
             int(req.get("steps") or 8), p.get("lora"),
             progress=lambda s, n, secs: out(type="progress", stage="dit", step=s, steps=n, seconds=round(secs, 1)),
-            tags=None if tags is None else np.asarray(tags), refs=zs, anchors=anchors, sched=req.get("schedule"), hold=hold)
+            tags=None if tags is None else np.asarray(tags), refs=zs, anchors=anchors, sched=req.get("schedule"), hold=hold,
+            extra_loras=req.get("loras") or ())
         np.savez(work / "latents.npz", video=video, audio=audio)
-        out(type="done", stage=name, seconds=round(time.time() - t, 1), peak_gb=round(mx.get_peak_memory() / 1e9, 2))
+        out(type="done", stage=name, seconds=round(time.time() - t, 1), peak_gb=round(mx.get_peak_memory() / 1e9, 2),
+            lora_layers=hv.LORA_HITS.get("layers"))
     elif name == "vae":
         z = np.load(work / "latents.npz")
         frames = hv.decode_video(p["vae"], z["video"],

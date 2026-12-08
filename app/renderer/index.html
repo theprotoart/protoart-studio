@@ -1786,6 +1786,24 @@
       <div class="vid-row"><span class="vid-label">Enlarge</span>
         <label class="check" title="Every frame is made twice as big after (Real-ESRGAN x2plus, a minute or two). Pick a small size and enlarge it: about half the time of making it big, with a little less fine detail"><input type="checkbox" v-model="vid.enlarge" @change="vidSave()">
           🔍 Enlarge 2× after<span class="hint" v-if="vid.enlarge"> · the clip comes out at {{ vidWH().w * 2 }}×{{ vidWH().h * 2 }}</span></label></div>
+      <div class="vid-row vid-loras"><span class="vid-label">LoRAs</span>
+        <div class="vid-lora-list">
+          <div v-for="(l, i) in vid.loras" :key="'vl' + l.name" class="vid-lora">
+            <span class="vid-lora-name" :title="l.name">{{ vidLoraIsSpeed(l.name) ? '⚡ ' : '' }}{{ l.name }}</span>
+            <template v-if="!vidLoraIsSpeed(l.name)">
+              <input type="range" min="-2" max="2" step="0.05" v-model.number="l.weight" @change="vidSave()" title="How strongly this LoRA works (1 = as made)">
+              <input type="number" class="vid-lora-num" min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()">
+            </template>
+            <span v-else class="hint" title="A speed-up (turbo) LoRA: used in place of the app's own one, at full strength, 8 steps">in place of the built-in speed-up</span>
+            <button class="link small" @click="vidLoraOff(i)" title="Take this LoRA off">✕</button>
+          </div>
+          <select v-if="vid.loras.length < 5" :value="vid.loraPick" @change="vidLoraAdd($event.target.value)" :disabled="vid.quality === 'fast'"
+                  title="Your LoRAs of type MiniMax-H3 (from Civitai, Hugging Face or your own files). A turbo / few-step one replaces the built-in speed-up; others (a style, a motion) go on top">
+            <option value="">{{ vidLoraChoices().length ? '＋ Add a LoRA…' : 'No MiniMax-H3 LoRAs yet (add them in Models)' }}</option>
+            <option v-for="l in vidLoraChoices()" :key="'vlc' + l.name" :value="l.name">{{ vidLoraIsSpeed(l.name) ? '⚡ ' : '' }}{{ l.name }}</option>
+          </select>
+          <div v-if="vid.quality === 'fast' && vid.loras.length" class="hint">⚡ Fast draft is a smaller model: your LoRAs are left out (pick 🎯 Best motion to use them).</div>
+        </div></div>
       <div class="vid-row"><span class="vid-label">Seed</span>
         <input class="vid-seed" type="number" v-model="vid.seed" placeholder="random" title="The same seed and description make the same clip"></div>
       <p class="hint">⏱ About {{ VideoLogic.say(vidMinutes()) }} on this Mac · 24 frames a second, sound included ·

@@ -2330,6 +2330,10 @@ class Engine:
             width, height = int(cont.get("width") or width), int(cont.get("height") or height)
             cont = {"latents": cont["latents"], "video": cont.get("base_video") or cont.get("video"),
                     "audio": cont.get("audio"), "parts": int(cont.get("parts") or 1)}
+        self._video_check = False
+        vloras, speed_lora, lora_info = self._video_loras(args, fast=fast, quick3=quick3,
+                                                          pictures=bool(refs or first or last or (args.get("continue") or {}).get("refs")
+                                                                        or (args.get("continue") or {}).get("first")))
         if not hve.licence_accepted():
             raise UserError(f"🎬 Video: accept the {hve.LICENCE_NAME} first (the card at the top of the Video tab).")
         if not h3_engine.ready():
@@ -2411,7 +2415,8 @@ class Engine:
                 finally:
                     net.set_online(False)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
-                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last, quick3=quick3, cont=cont)
+                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last, quick3=quick3, cont=cont,
+                           loras=vloras, speed_lora=speed_lora)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -2420,6 +2425,12 @@ class Engine:
             if type(e).__name__ == "TinyError":
                 raise UserError(str(e))
             raise
+        if self._video_check:  # an adult LoRA with a picture of someone: an explicit clip is deleted, not saved
+            try:
+                self._check_clip(res["video"])
+            except Exception:
+                shutil.rmtree(res["dir"], ignore_errors=True)
+                raise
         day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
         day.mkdir(parents=True, exist_ok=True)
         stem = f"{datetime.now().strftime('%H%M%S')}_{_slug(prompt)}_{seed}_video"
@@ -2447,8 +2458,73 @@ class Engine:
                     "part_seconds": seconds, "parts": (cont["parts"] + 1) if cont else 1, "fps": 24,
                     **{k: str(v) for k, v in keep.items()},
                     "frames": res["timings"].get("frames"), "stages": res["timings"],
+                    **({"loras": lora_info} if lora_info else {}),
                     "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}
         return self.library.add_image(str(dst["poster"]), settings, kind="video")
+
+    def _check_clip(self, video, every_s=1.0):
+        """🎬 A clip made with an adult LoRA from a picture of someone: a frame every second is checked as a swapped
+        picture is (_swap_safeguard); an explicit one stops it (UserError: the clip isn't saved)."""
+        import cv2
+        from PIL import Image
+        cap = cv2.VideoCapture(str(video))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 24
+        step, i = max(1, int(round(fps * every_s))), 0
+        self.emit({"type": "status", "msg": "🎬 Video: checking the clip (an adult LoRA with your picture)…"})
+        try:
+            while True:
+                ok, bgr = cap.read()
+                if not ok:
+                    break
+                if i % step == 0:
+                    self._swap_safeguard(Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), "Video")
+                i += 1
+        finally:
+            cap.release()
+
+    def _video_loras(self, args, fast=False, quick3=False, pictures=False):
+        """🎚 Video's own LoRAs (args["loras"]: [{name, weight}], type MiniMax-H3). -> (extra [(file, strength)],
+        speed-up LoRA file or None, [{name, weight, speed}] for the clip's settings). An adult LoRA with a picture
+        (pictures=True) sets self._video_check: the finished clip is checked, and an explicit one isn't saved."""
+        import video_loras as vl
+        asked = [r for r in (args.get("loras") or []) if r and r.get("name")]
+        if not asked:
+            return [], None, []
+        if fast:
+            raise UserError("🎬 ⚡ Fast draft can't use LoRAs (it's a different, smaller model): pick 🎯 Best motion, "
+                            "or take the LoRAs off.")
+        rows = {r["name"]: r for r in lora_scan.all_loras(paths.LORAS_DIR)}
+        marks = nsfw_words.load_marks()["loras"]
+        extra, speed, info = [], None, []
+        for r in asked:
+            row = rows.get(r["name"])
+            if row is None or row["family"] != "h3" or not row["file"].endswith(".safetensors"):
+                raise UserError(f"🎬 LoRA '{r['name']}' wasn't made for MiniMax-H3 (if it was, set its type to MiniMax-H3 "
+                                f"in Models → Fix a type).")
+            if pictures and vl.is_adult(row, marks):
+                self._video_check = True  # with a picture: the finished clip is checked like a face swap (below)
+            try:
+                file, layers = vl.ready(row["file"], paths.HOME / "cache" / "loras-h3")
+            except Exception as e:  # noqa: BLE001
+                raise UserError(f"🎬 Couldn't read the LoRA '{r['name']}': {e}")
+            if not layers:
+                raise UserError(f"🎬 '{r['name']}' has no layers the video model can use (it may be written for another "
+                                f"program's names).")
+            weight = max(-4.0, min(4.0, float(r.get("weight", 1.0))))
+            if vl.is_speed(r["name"]) and r.get("speed", True):
+                if speed is not None:
+                    raise UserError("🎬 Only one speed-up (turbo) LoRA at a time: take one off.")
+                if quick3:
+                    raise UserError("🎬 ⚡ 3 steps has its own speed-up: pick 🎯 Best motion to use your turbo LoRA "
+                                    "instead.")
+                speed = file
+                info.append({"name": r["name"], "weight": 1.0, "speed": True})
+                continue
+            if len(extra) >= vl.MAX_EXTRA:
+                raise UserError(f"🎬 Up to {vl.MAX_EXTRA} LoRAs at a time (plus a speed-up one).")
+            extra.append([file, weight])
+            info.append({"name": r["name"], "weight": weight})
+        return extra, speed, info
 
     def _h3_prepare(self, spec):
         """Download (resumable) and make the 4-bit copy, once. Asks for nothing: the licence must be accepted first."""

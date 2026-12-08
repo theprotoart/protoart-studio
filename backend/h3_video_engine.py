@@ -249,7 +249,7 @@ def star_prompt(prompt, refs):
 
 
 def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
-         refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False, cont=None):
+         refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False, cont=None, loras=(), speed_lora=None):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
     refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
@@ -257,6 +257,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     References and start / end pictures can go together (e.g. the start picture, and a close-up of the person in it).
     cont: ➕ continue a clip ({"latents", "video", "audio"} of the clip so far, at this size, not enlarged): its last
     ~0.9 s is held at the start of this part, and the result is the whole clip with this part joined on. fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after.
+    loras: 🎚 your LoRAs on top [(file, strength)]; speed_lora: your ⚡ turbo LoRA in place of the app's own (8 steps).
     The prompt gets its guards first (h3_guards: no sung lines, no invented rings, no "…" in spoken words)."""
     import h3_guards
     prompt, guards = h3_guards.apply(prompt)
@@ -295,11 +296,14 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     if quick3 and not fast:  # the 3-step adapter in place of the 8-step turbo LoRA, on its own schedule
         f = {**f, "lora": fast3_path()}
         steps, sched = FAST3["steps"], "fast3"
+    if speed_lora and not fast and not quick3:  # 🎚 your turbo LoRA in place of the app's own, at its 8 steps
+        f = {**f, "lora": str(speed_lora)}
+        steps = STEPS
     work = Path(tempfile.mkdtemp(prefix="h3v-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").exists() else None))
     (work / "request.json").write_text(json.dumps({
         "prompt": star_prompt(prompt, refs), "width": int(width), "height": int(height), "seconds": float(seconds),
         "seed": int(seed) % 2**31, "steps": int(steps), "schedule": sched, "refs": refs, "first": first or None, "last": last or None,
-        "hold": cont or None,
+        "hold": cont or None, "loras": [[str(p), float(w)] for p, w in (loras or [])] if not fast else [],
         "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
                   "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}

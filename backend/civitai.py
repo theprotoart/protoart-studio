@@ -44,6 +44,7 @@ _BASES = [
     (r"moss", ("moss", None)),
     (r"ernie", ("ernie", None)),
     (r"chroma|hidream|hunyuan|lumina|kolors|pixart|cogview|sana", ("other_image", None)),
+    (r"minimax|^h3\b|mmh3", ("h3", None)),          # MiniMax H3 (picture and video LoRAs share its blocks)
     (r"wan|ltx|mochi|cogvideo|video|kling|seedance|veo", ("video", None)),
 ]
 # what each family is called in notes
@@ -200,6 +201,9 @@ def describe(model, version):
     elif kind == "controlnet" and fam == "sdxl":
         notes.append("SDXL ControlNets are big (often 1–2.5 GB) and slow on 8 GB Macs. Control-LoRA, LLLite and Union "
                      "files aren't supported yet: the app checks the file after downloading and tells you.")
+    elif kind == "lora" and fam == "h3":
+        notes.append("🎬 A MiniMax-H3 LoRA: pick it in 🎬 Video → LoRAs (a turbo / few-step one replaces the built-in "
+                     "speed-up) or with MiniMax-H3-Image in Create.")
     elif kind == "lora" and fam is None:
         notes.append(f"Its base model ({version.get('baseModel') or 'not given'}) isn't one this app knows; "
                      "it's saved in your LoRA folder and its type is read from the file.")

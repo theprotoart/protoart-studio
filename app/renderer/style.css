@@ -723,3 +723,10 @@ details.swap-files summary { cursor: pointer; font-size: 12px; color: var(--text
 details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .swap-file-video { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 4px; border: 1px solid #000; font-size: 20px; background: var(--panel-2, rgba(0,0,0,0.25)); }
 .swap-file-video small { font-size: 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+
+/* 🎬 Video → LoRAs */
+.vid-lora-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.vid-lora { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vid-lora-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.vid-lora input[type=range] { width: 90px; flex: 0 0 auto; }
+.vid-lora-num { width: 56px; flex: 0 0 auto; }

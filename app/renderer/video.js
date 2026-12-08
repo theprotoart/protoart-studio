@@ -43,6 +43,11 @@
       return same.filter((z) => z.w * z.h <= area * 1.01).pop() || same[0];
     },
     SIZES, LENGTHS, STEPS, FAST_STEPS, FAST3_STEPS,
+    // ⚡ a turbo / few-step LoRA by its name (backend/video_loras.py SPEED_RE, the same words)
+    isSpeedLora(name) {
+      const stem = String(name || "").replace(/\.[^.]+$/, "").replace(/\./g, " ");
+      return /(turbo|\d+[-_ ]?steps?|steps?[-_ ]?\d+|(?<![a-z])p?dm[ae]?d(?![a-z])|distill|lightning|(?<![a-z])lcm(?![a-z])|acc[-_ ]?lora)/i.test(stem);
+    },
     stepsFor(quality) { return quality === "fast" ? FAST_STEPS * 0.9 : quality === "fast3" ? FAST3_STEPS : STEPS; },
     frames(seconds) {  // pixel frames (snapped up to 17n+5, the decoder's grid) and latent frames
       let n = Math.max(1, Math.round(seconds * 24));
@@ -89,7 +94,8 @@
                recent: [], busy: false, msg: "", k: s.k || 0,
                quality: s.quality || "best", enlarge: s.enlarge === undefined ? true : !!s.enlarge,  // (the best setup on a small Mac: small, then enlarged)
                star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "",
-               cont: null },  // ➕ the clip this one continues (its Library record)
+               cont: null,  // ➕ the clip this one continues (its Library record)
+               loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "" },  // 🎚 your MiniMax-H3 LoRAs [{name, weight}]
       };
     },
     methods: {
@@ -108,8 +114,21 @@
       vidSave() {
         const v = this.vid;
         save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge,
-                    star: v.star, first: v.first, last: v.last });
+                    star: v.star, first: v.first, last: v.last, loras: v.loras });
       },
+      // 🎚 your MiniMax-H3 LoRAs (Models type MiniMax-H3): a ⚡ turbo one replaces the app's own speed-up, others go on top
+      vidLoraChoices() {
+        const on = new Set(this.vid.loras.map((l) => l.name));
+        return (this.loras || []).filter((l) => l.family === "h3" && !on.has(l.name));
+      },
+      vidLoraIsSpeed(name) { return Logic.isSpeedLora(name); },
+      vidLoraAdd(name) {
+        if (!name || this.vid.loras.some((l) => l.name === name)) return;
+        this.vid.loras.push({ name, weight: 1 });
+        this.vid.loraPick = "";
+        this.vidSave();
+      },
+      vidLoraOff(i) { this.vid.loras.splice(i, 1); this.vidSave(); },
       vidQuality(q) { this.vid.quality = q; this.vidSave(); },
       // ⭐ Reference, or 🖼 Start from / 🏁 End on this picture (one or both): the model takes a reference or frames
       vidPickPic(slot) { this.vid.picFor = slot; this.$refs.vidPic && this.$refs.vidPic.click(); },
@@ -188,6 +207,7 @@
           const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
             seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, enlarge: v.enlarge,
             refs: v.star ? [v.star] : [], first: v.cont ? null : (v.first || null), last: v.last || null,
+            loras: v.quality === "fast" ? [] : v.loras.map((l) => ({ name: l.name, weight: +l.weight })),
             continue: v.cont ? { ...v.cont.settings, width: v.cont.settings.made_width || v.cont.width,
                                  height: v.cont.settings.made_height || v.cont.height } : null });
           if (rec && rec.id != null && v.cont) v.cont = rec;  // (the next ➕ continues the whole clip so far)
