@@ -123,3 +123,29 @@ def test_reactor_face_swap_becomes_the_apps_face_swap():
     fx = next(s for s in r["steps"] if s["type"] == "tool")
     assert fx["tool"] == "faces" and fx["from"] == sw["id"]
     assert "ReActorFaceSwap" in link_import.OWN_NODES and any(k == "inswapper" for k, _ in link_import.OWN_FILES)
+
+
+def test_zenid_becomes_a_face_swap_after_the_picture():
+    import comfy_chain
+    import link_import
+    api = {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "juggernautXL.safetensors"}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "a portrait", "clip": ["1", 1]}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
+        "4": {"class_type": "LoadImage", "inputs": {"image": "face.png"}},
+        "5": {"class_type": "LoadImage", "inputs": {"image": "target.png"}},
+        "6": {"class_type": "ApplyZenID", "inputs": {"image": ["4", 0], "image_kps": ["5", 0], "model": ["1", 0],
+                                                     "positive": ["2", 0], "negative": ["3", 0]}},
+        "7": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+        "8": {"class_type": "KSampler", "inputs": {"model": ["6", 0], "positive": ["6", 1], "negative": ["6", 2],
+                                                   "latent_image": ["7", 0], "seed": 1, "steps": 20, "cfg": 5,
+                                                   "sampler_name": "euler", "scheduler": "normal", "denoise": 1}},
+        "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["1", 2]}},
+        "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0]}},
+    }
+    r = comfy_chain.to_chain(api)
+    sw = next(s for s in r["steps"] if s["type"] == "faceswap")
+    pics = {s["id"]: s["picture"] for s in r["steps"] if s["type"] == "pic"}
+    made = next(s for s in r["steps"] if s["type"] == "make")
+    assert sw["from"] == made["id"] and pics[sw["face"]] == "face.png"
+    assert "ApplyZenID" in link_import.OWN_NODES

@@ -215,11 +215,15 @@ OWN_NODES = {"SeedVR2VideoUpscaler": "🌱 SeedVR2 upscale", "SeedVR2LoadDiTMode
              "ReActorFaceSwap": "🔁 Face swap", "ReActorFaceSwapOpt": "🔁 Face swap", "ReActorOptions": "🔁 Face swap",
              "ReActorLoadFaceModel": "🔁 Face swap", "ReActorBuildFaceModel": "🔁 Face swap",
              "ReActorRestoreFace": "🙂 Restore faces", "ReActorFaceBoost": "🙂 Restore faces",
-             "ReActorMaskHelper": "🔁 Face swap"}
+             "ReActorMaskHelper": "🔁 Face swap",
+             # ZenID (vuongminh1907/ComfyUI_ZenID, InstantID-based face swap): the app's own face swap does it
+             "ApplyZenID": "🔁 Face swap", "ZenIDCombineFace": "🔁 Face swap", "InstantIDModelLoader": "🔁 Face swap",
+             "InstantIDFaceAnalysis": "🔁 Face swap", "ApplyInstantID": "🔁 Face swap"}
 OWN_FILES = (("seedvr2", "🌱 SeedVR2 upscale"), ("depth_anything", "🌊 Depth map"), ("depthanything", "🌊 Depth map"),
              ("inswapper", "🔁 Face swap"), ("reswapper", "🔁 Face swap"), ("hyperswap", "🔁 Face swap"),
              ("codeformer", "🙂 Restore faces"), ("gfpgan", "🙂 Restore faces"), ("gpen", "🙂 Restore faces"),
-             ("retinaface", "🔁 Face swap"), ("buffalo_l", "🔁 Face swap"))
+             ("retinaface", "🔁 Face swap"), ("buffalo_l", "🔁 Face swap"), ("antelopev2", "🔁 Face swap"),
+             ("instantid", "🔁 Face swap"), ("ip-adapter.bin", "🔁 Face swap"))
 
 
 def analyse(graph):

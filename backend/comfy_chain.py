@@ -341,6 +341,27 @@ def to_chain(d):
     for nid, n in g.nodes.items():
         if n["type"] in SAMPLERS and nid not in memo:
             for_sampler(("link", nid))
+    # 🔁 ZenID / InstantID face swap (ApplyZenID, ApplyInstantID): an identity adapter on the sampler, so it isn't on the
+    # picture's path. The app does it with its own Face swap: the face picture given to the adapter goes into a 🔁 Face
+    # swap step after the picture that's made (or the picture it redraws)
+    for nid, n in g.nodes.items():
+        if n["type"] not in ("ApplyZenID", "ApplyInstantID", "ApplyInstantIDAdvanced", "ZenIDCombineFace"):
+            continue
+        pics = [(k, v) for k, v in n["in"].items() if isinstance(v, tuple) and g.get(v)
+                and g.get(v)[1]["type"] in ("LoadImage", "LoadImageOutput", "Load Image")]
+        face = next((v for k, v in pics if "kps" not in k.lower() and "target" not in k.lower()), None)
+        made = [s for s in steps if s["type"] in ("make", "redraw", "edit")]
+        if face is None or not made:
+            notes.append(f"{n['type']}: add a 🔁 Face swap step after the picture and cable the face photo into its Face")
+            continue
+        last = made[-1]
+        after = [s for s in steps if s.get("from") == last["id"]]
+        sw = {"type": "faceswap", "comfy": n["type"], "from": last["id"], "face": for_image(face)}
+        sid = add(sw)
+        for s_ in after:  # what came after the picture now comes after the swap
+            s_["from"] = sid
+        notes.append(f"{n['type']} (an identity face swap) became a 🔁 Face swap step")
+        break
     if not any(s["type"] != "pic" for s in steps):  # (a workflow of tools only, e.g. a ReActor face swap, counts too)
         return None
     # prompts sent without wires (cg-use-everywhere): the settings reader knows those

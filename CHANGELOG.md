@@ -2,6 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
+- 🔁 ComfyUI workflows with ZenID / InstantID face swap (ApplyZenID, ApplyInstantID, ZenIDCombineFace: an identity adapter on the sampler): a 🔁 Face swap step after the picture made, its Face the face photo given to the adapter; their nodes and files (antelopev2, InstantID) are the app's own in the link check.
 - 🔁 ComfyUI workflows with ReActor: `comfy_chain.SWAP_NODES` (ReActorFaceSwap / Opt, roop, inswapper) → a 🔁 Face swap step with input_image as its In and source_image as its Face; ReActorRestoreFace / FaceBoost → the faces tool; a workflow of tools only (no sampler) opens too. `link_import.OWN_NODES` / `OWN_FILES` list ReActor's nodes and models (inswapper, codeformer, gfpgan, retinaface…) as done the app's own way.
 - 🎚 Chain: each step LoRA gets a slider under its name (−4…4, less / more); the number box allows −10…10 like Create's.
 - ⭐ Chain → My chains: `my_chains.py` (`chain_list` / `chain_save` / `chain_get` / `chain_delete`; ~/.protoartstudio/chains/<name>.json, names cleaned, written through a .part file); 📚 Templates has a ⭐ My chains category with open and ✕; ⋯ → ⭐ Save to My chains… (a name box); a ComfyUI workflow opened in Chain is kept there under its file name.
