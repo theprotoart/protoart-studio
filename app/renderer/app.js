@@ -1265,6 +1265,17 @@ const STYLE_POPULAR = ["Photo/High Quality Photo", "Photo/Nostalgic Golden Hour"
   "Illustration/Whimsical Watercolor", "Illustration/Pixel Art 16-bit", "Illustration/Pop-Art", "Wild/Low-Poly Render",
   "Wild/Miniature Diorama", "Wild/Paper Cut Diorama", "Effects/Pencil Sketch", "Effects/Stained Glass", "Effects/Double Exposure",
   "Photo/Product Packshot", "Art/Oil Painting", "Art/Line Art", "Design/Clay Figure", "Design/Origami", "Design/Flat Vector", "Design/Neon Poster"];
+// 🐶 a style's own corgi for its preview, where the usual one (sitting on a grassy hill) got lost: the style draws a coin,
+// a statue, a cave wall, a building or a pin-up, so the corgi has to be what that thing shows, big and alone
+const STYLE_PREVIEW_SUBJECTS = {
+  "wild-antique-silver-coin": "the head and shoulders of a corgi dog in profile, with big pointed ears and a fluffy chest, filling the whole relief",
+  "wild-marble-statue": "a life-size marble statue of a corgi dog sitting upright, with big pointed ears and a fluffy chest, the whole dog carved in white marble, filling the frame",
+  "wild-ancient-cave-painting": "one big corgi dog standing side-on, with big pointed ears, short legs and a long body, painted in red ochre and charcoal, the largest figure on the wall, in the middle",
+  "illustration-modern-pin-up-illustration": "a corgi dog posing like a classic pin-up, sitting with a playful wink and a polka-dot bow on its head, the only figure in the picture, no people",
+  "photo-modern-pin-up-photo": "a corgi dog posing like a classic pin-up, sitting with a playful wink and a polka-dot bow on its head, the only figure in the picture, no people",
+  "photo-architecture-photo": "a corgi dog sitting on the front steps of a modern concrete and glass house, the dog large and sharp in the foreground, the house behind it",
+  "photo-dramatic-dark-lighting": "a close-up portrait of a corgi dog's face and chest, lit by one hard light from the side, the dog filling most of the frame",
+};
 // 🎨 Styles retired in 1.6.43 (184 → 100: near-copies of another style). Not in the grid and no preview is made (unless
 // its preview was already made: styleRetired), but a preset, a saved setting or a ♥ Favourite that names one still works (Z_STYLES keeps them all).
 const STYLE_RETIRED = new Set([
@@ -2152,6 +2163,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🐶 Remake one style's corgi</b>: hover a style card and press <b>↻</b> (top left) to draw that preview again with the model picked in Create; it replaces the one that came with the app. The coin, marble statue, cave painting, pin-up, architecture and dark-lighting previews now draw a corgi that fits the style (a corgi's head on the coin, a carved corgi, a big ochre corgi on the wall…) instead of a corgi on a grassy hill that got lost. 🐶 Make previews only counts styles with no picture at all. Ancient Cave Painting no longer hides your words inside a comment mark, so what you describe is painted on the wall.",
               "<b>🧊 View in 3D</b> (Tools → 🌊 Depth effects, or right-click a Chain step's picture): the picture pushed out by its depth, to turn around with the mouse (drag; shift-drag moves it; the wheel zooms). Change how deep it goes (below 0 turns it inside out), how fine the mesh is, and <i>Clean edges</i> (no strips between a near thing and what's behind it). Save it as a <b>.glb</b> 3D mesh with the picture's colours (Blender, Unity, Godot, online viewers, AR) or a <b>.ply</b> point cloud, or 📸 a PNG of the view. The idea comes from ComfyUI-Depth-Visualization (GPL-3.0; none of its code is used).",
               "<b>🌊 Depth map looks</b>: besides Grey and Heat, <b>Turbo</b> (the most distance steps you can tell apart), <b>Viridis</b> (colour-blind friendly), <b>Magma</b> and <b>Plasma</b>, for reading depth by eye. A Chain depth step always makes the grey map the models need.",
               "<b>🧭 Chain is easier to start with</b>: an empty canvas offers three ways in (📚 a template, 🖼 a picture of yours, ✨ words) and says in one line what a chain is: a recipe, each step taking the picture from the one before. <b>🧭 Simple view</b> (on by default, on the toolbar) shows the steps most chains are made of in ＋ Add a step (<b>▾ all steps</b> for the rest), and keeps each step's LoRAs, guide and reference under <b>▾ more options</b> until you use them. Under the last step, <b>Next:</b> offers what usually comes next (🙂 Face fix, ⬆ Upscale, ✏️ Edit with words…) in one click, added and cabled. 🗑 Clear the canvas moved out of ⋯ to the right end of the toolbar, and asks first.",
@@ -14700,19 +14712,20 @@ const protoartApp = createApp({
     },
     // 🐶 Make previews: the same corgi, seed and size for every style without a picture yet, with the model picked in
     // Create (Z-Image Turbo is what the styles are written for); each picture becomes its card. Stop any time.
-    async makeStylePreviews(onlyShown) {
+    // one: ↻ on a card, that style's corgi made again (even when there's one)
+    async makeStylePreviews(onlyShown, one) {
       const P = this.stylePrev;
       if (P.busy) { P.stop = true; this.status = "🐶 Stopping after this picture…"; return; }
       await this.loadStylePics();
-      const list = (onlyShown ? this.zstyleList() : window.Z_STYLES || [])
-        .filter((S) => !this.styleRetired(S) && !this.stylePics[this.styleId(S)]);
+      const list = one ? [one] : (onlyShown ? this.zstyleList() : window.Z_STYLES || [])
+        .filter((S) => !this.styleRetired(S) && !this.stylePics[this.styleId(S)] && !(window.STYLE_THUMBS || []).includes(this.styleId(S)));
       if (!list.length) return (this.status = "🐶 Every style shown has its corgi already");
       const m = this.currentModel, fam = this.family;
       if (!m) return (this.error = "Pick a model in Create first (Z-Image Turbo is what the styles are written for).");
       const side = fam === "sd15" ? 512 : 768;
       const each = { zimage: 50, flux2: 35, flux: 70, sd15: 15, sdxl: 40 }[fam] || 60;  // seconds a picture on an 8 GB Mac, roughly
       const mins = Math.max(1, Math.round((list.length * each) / 60));
-      const ok = await this.confirmAsk(`Make ${list.length} style previews?`,
+      const ok = one || await this.confirmAsk(`Make ${list.length} style previews?`,
         `A corgi on a grassy hill in each style, with ${m.label} at ${side} × ${side}, one after another: roughly ${mins} minutes on an 8 GB Mac. ` +
         "You can keep using the app (they wait in the queue) and stop any time; the ones done are kept.", "Make them");
       if (!ok) return;
@@ -14721,7 +14734,7 @@ const protoartApp = createApp({
       try {
         for (const S of list) {
           if (P.stop) break;
-          const st = this.stylePromptFor(S, subject, fam);
+          const st = this.stylePromptFor(S, STYLE_PREVIEW_SUBJECTS[this.styleId(S)] || subject, fam);
           const res = await this.runJob("generate", { model: m.id, ...st, seed: 7, num_images: 1, width: side, height: side,
                                                      steps: this.form.steps, cfg: this.form.cfg, sampler: this.form.sampler,
                                                      enhance_prompt: false, loras: [], style_preview: true, job_tab: "create" });

@@ -662,8 +662,8 @@ window.Z_STYLES = [
 {
 "name": "Ancient Cave Painting",
 "cat": "Wild",
-"pre": "YOUR CONTEXT:\nPrehistoric cave painting in earthy tones, created with natural pigments on a rough cave wall. The style is primitive and symbolic, depicting simplified animals and human figures. The painting is illuminated by the irregular light of a torch resting on the ground.\nIN THE ROCK WALL:\nA minimalist prehistoric painting without outlines\nINSIDE THE PREHISTORIC PAINTING:\n<!--\n",
-"post": "\n-->\nOUTSIDE THE PREHISTORIC PAINTING:\nA cave with a rough rock wall, with visible cracks and fissures.\nThe cave is dark with dim lighting, but to the right, a tunnel can be seen, revealing the exit far in the distance under a blue sky."
+"pre": "YOUR CONTEXT:\nPrehistoric cave painting in earthy tones, created with natural pigments on a rough cave wall. The style is primitive and symbolic, depicting simplified animals and human figures. The painting is illuminated by the irregular light of a torch resting on the ground.\nIN THE ROCK WALL:\nA minimalist prehistoric painting without outlines\nINSIDE THE PREHISTORIC PAINTING:\n",
+"post": "\nOUTSIDE THE PREHISTORIC PAINTING:\nA cave with a rough rock wall, with visible cracks and fissures.\nThe cave is dark with dim lighting, but to the right, a tunnel can be seen, revealing the exit far in the distance under a blue sky."
 },
 {
 "name": "Classical Mosaic",

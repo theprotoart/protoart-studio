@@ -533,6 +533,7 @@
                  role="button" tabindex="0" @click="applyZStyle(S.name, S.cat)" @keydown.enter="applyZStyle(S.name, S.cat)" :title="zstyleTip(S)">
               <span class="zcard-pic"><img v-if="stylePic(S)" :src="stylePic(S)" alt="" loading="lazy"><i v-else>{{ zstyleLabel(S).split(/[\s/&-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') }}</i></span>
               <span class="zcard-name">{{ zstyleLabel(S) }}</span>
+              <button class="zcard-redo" :disabled="stylePrev.busy" @click.stop="makeStylePreviews(false, S)" :title="'↻ Make this style\'s corgi again' + (stylePics[styleId(S)] ? '' : ' (the one that came with the app stays until it\'s done)') + ', with the model picked in Create'">↻</button>
               <button class="zcard-fav" :class="{on: styleFavs.includes(styleId(S))}" @click.stop="styleFav(S)" :title="styleFavs.includes(styleId(S)) ? 'Take out of ♥ Favourites' : 'Add to ♥ Favourites'">{{ styleFavs.includes(styleId(S)) ? '♥' : '♡' }}</button>
             </div>
             <div v-if="!zstyleList().length" class="hint">{{ zstyle.cat === 'Favourites' && !zstyle.q ? 'No favourites yet: press ♡ on a style to keep it here.' : 'No style matches.' }}</div>
