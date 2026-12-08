@@ -73,7 +73,7 @@ def test_hidden_picture_recipe():
     assert "turn the image into [SCENE] while preserving the outlines and shapes of the original image" in rec  # its trigger words
     assert '"9b"' in rec and '"4b"' not in rec and "QRCodeMonster_000002750" in rec
     assert "illusionStrength()" in html and "form.tf.words.scene" in html
-    assert 'r.files["4b"] || r.files["9b"]' in app  # a 9B-only LoRA
+    assert 'files["4b"] || files["9b"]' in app  # a 9B-only LoRA (its 9B file when there's no 4B)
     assert 'rec.id === "tf_shape" && this.shp.exact' in app  # ✂ two steps are Fill a shape's only
 
 

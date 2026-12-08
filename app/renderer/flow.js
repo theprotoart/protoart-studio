@@ -425,7 +425,8 @@
       flowRecipeFile(n) {
         const r = this.flowRecipe(n);
         if (!r || !r.files) return null;
-        return (n.model === "flux2_klein9b_mlx_q4" && r.files["9b"]) || r.files["4b"];
+        const files = this.recipeFiles ? this.recipeFiles(r) : r.files;  // 🔀 the version picked in Image to image
+        return (n.model === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"];
       },
       flowRecipeLora(n) {
         const f = this.flowRecipeFile(n), want = f && f.name.toLowerCase();

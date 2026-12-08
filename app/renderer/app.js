@@ -538,7 +538,11 @@ const EDIT_RECIPES = [
     prompt: "head_swap: start with Picture 1 as the base image, keeping its lighting, environment, and background. remove the head from Picture 1 completely and replace it with the head from Picture 2, strictly preserving the hair, eye color, nose structure of Picture 2. copy the direction of the eye, head rotation, micro expressions from Picture 1, high quality, sharp details, 4k.",
     licence: "MIT; only with people's consent, never public figures",
     files: { "4b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_4b.safetensors" }, name: "bfs_head_v1_flux-klein_4b", mb: 0 },
-             "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3750_rank64", mb: 0 } } },
+             "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3750_rank64", mb: 0 } },
+    // 🔀 the other versions on the same page (no settings or "better" given there): picked with Version → Alternative
+    alt: { label: "Alternative", tip: "4B: BFS's v1.1 (optional) file · 9B: the rank-128 file from step 3500 (bigger, may hold more detail). Try both on the same pictures and keep what looks right.",
+           files: { "4b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1.1_optional_flux-klein_4b.safetensors" }, name: "bfs_head_v1.1_optional_flux-klein_4b", mb: 0 },
+                    "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3500_rank128.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3500_rank128", mb: 0 } } } },
   // 🎭 Transform a person: one photo of the person (Picture 1), an optional style picture, and boxes for the items the
   // prompt asks for (a picture, words, or both). The prompt's [PLACEHOLDERS] are filled in when you press Generate.
   { id: "tf_action_figure", label: "🦸 Action figure", group: "transform", by: "", files: null, p1: "the person",
@@ -2108,6 +2112,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🧑 Head swap → Version</b> (Image to image → ✨ Edit with words → 🧑 Head swap, and Chain's Edit steps): <b>Standard</b> is the BFS file used so far; <b>Alternative</b> uses the other version on BFS's page (Klein 4B: v1.1 optional; 9B: the rank-128 file from step 3500). BFS doesn't say which is better: try both on the same pictures. Each downloads the first time.",
               "<b>🎚 LoRAs for Video</b> (🎬 Video → LoRAs): your MiniMax-H3 LoRAs from Civitai or Hugging Face. A ⚡ turbo / few-step one (MiniMax H3 Turbo LoRAs and the like) replaces the built-in speed-up; others (a style, a kind of motion) go on top, up to four, each with a slider. Civitai's MiniMax H3 LoRAs are now recognised as MiniMax-H3 when you add them. An adult LoRA works with pictures too: the clip is then checked, and only an explicit clip made from a picture of someone isn't saved.",
               "<b>🔁 Face swap in videos, and in many pictures at once</b> (Image to image → 🔁 Face swap → <b>🎞 Videos and more pictures</b>): drop MP4 or MOV videos (up to 5 minutes each) and pictures, press <b>🔁 Swap in N files</b>, and the face photo goes onto the people in every one with the same model and settings. A video is changed frame by frame, keeps its sound and is saved to the Library as a video; a frame without a face stays as it is. It's one frame at a time on the processor: roughly a second or two a frame on an 8 GB Mac (a 10-second clip takes a few minutes). Every few seconds of the result is checked like a swapped picture, and an explicit result is deleted, not saved. Only faces you have permission to use.",
               "<b>🔁 More face swap models, sharper face restore, 🎨 Colourise</b> (the models VisoMaster-Fusion uses, run with the app's own code): Image to image → 🔁 Face swap → <b>Model</b> now also has <b>AlphaFace</b> (2026, best on faces turned to the side or tilted; non-commercial) and <b>GhostFace v1 / v2 / v3</b> (256 px; Apache-2.0, so free to use commercially; v1 quickest, v3 closest likeness). <b>Keep what's in front of the face</b> has <b>🔍 Thorough</b>: three occlusion finders instead of one, so a hand, a strand of hair or a cup is kept in front if any of them sees it. <b>Restore faces</b> (Create, Tools, Chain) has <b>GPEN 512</b> and <b>GPEN 1024</b>: crisp eyes, lashes and skin texture (non-commercial). <b>Tools → 🎨 Colourise</b> (also in ⚡ Quick tools) gives a black-and-white or faded photo its colour with DDColor (Natural or Bold colours, three levels of detail, an Amount slider; Apache-2.0). Each model downloads the first time it's used. Only faces you have permission to use.",
@@ -3034,7 +3039,7 @@ const protoartApp = createApp({
               "<b>🔁 Face swap</b> step (Chain → Change): the face from the picture cabled into its <b>Face</b> In goes onto the people in the picture coming in (Image to image → Face swap's settings). <b>🎨 Style transfer</b> step: the picture coming in is redrawn in the style of the one cabled into <b>Style</b> (Subtle · Balanced · Strong), by FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3.",
               "<b>Put templates together</b>: in 📚 Templates, tick <b>＋ Add it to the chain on the canvas</b> and the template goes under what's already there instead of replacing it; cable one's Out into the other's In (for example a pose chain into a face swap). <b>A character in a new pose, with a new face</b> does that in one: Picture 1 the pose, Picture 2 the character, Picture 3 the face → FLUX.2 Klein poses the character → Face swap → Face detail → Upscale.",
               "<b>📚 Templates</b> for them, in the order people use in ComfyUI: <b>Face swap + detail + upscale</b> (the swap is low resolution, so Face detail redraws the faces lightly at 30% with an SD model to bring back skin detail without losing the likeness, then it's enlarged) · <b>Head swap with an edit model</b> (FLUX.2 Klein puts the whole head in, hair and all, matching the light: better when the angle or hair differs) · <b>Style transfer + detail + upscale</b> (the style, then a Hi-res fix at 30% for detail, then enlarged).",
-              "<b>Recipes and LoRAs in Edit steps</b>: an ✏️ Edit with words step's <b>Recipe</b> list has Image to image's two-picture recipes, with their tested wording: <b>🧑 Head swap</b> (the BFS Best Face Swap LoRA for FLUX.2 Klein, MIT: press ⤓ Download in the step the first time), <b>🕺 Character into pose</b>, <b>🔁 Replace subject</b> and more. Your own LoRAs for the step's model go on it too. <b>🔍 face close-ups</b> (on by default) gives the model a large crop of each extra picture's face. <b>🎭 Face detail</b> can use Z-Image, ERNIE or FLUX.1: each face is cut out bigger, redrawn lightly and stitched back (or an SD 1.5 / SDXL model, as before).",
+              "<b>Recipes and LoRAs in Edit steps</b>: an ✏️ Edit with words step's <b>Recipe</b> list has Image to image's two-picture recipes, with their tested wording: <b>🧑 Head swap</b> (the BFS Best Face Swap LoRA for FLUX.2 Klein, MIT: press ⤓ Download in the step the first time; the <b>Version</b> picked in Image to image, Standard or Alternative, is used here too), <b>🕺 Character into pose</b>, <b>🔁 Replace subject</b> and more. Your own LoRAs for the step's model go on it too. <b>🔍 face close-ups</b> (on by default) gives the model a large crop of each extra picture's face. <b>🎭 Face detail</b> can use Z-Image, ERNIE or FLUX.1: each face is cut out bigger, redrawn lightly and stitched back (or an SD 1.5 / SDXL model, as before).",
               "<b>🖐 Fix hands</b> (Chain → Finish): each hand is found, cut out with room around it, drawn again and put back. With FLUX.2 Klein it's told to fix the hand; with Z-Image, ERNIE or FLUX.1 it's redrawn at 50% (higher redraws more). Fix hands and faces <b>before</b> enlarging: it's much quicker at the small size. Hands that are badly wrong may need a few tries (another seed). <b>🔁 Face swap → Which face</b>: for a group photo pick the person (counted from the left) and add one Face swap step per person, each with its own Face picture.",
               "<b>Old model → newer model</b>: <b>Your SDXL / SD 1.5 look, finished by a newer model</b> (make it with your SD LoRAs and styles, then FLUX, Z-Image or ERNIE redraws it at 40%: hands, faces, text and detail get fixed and the look stays) · <b>A pose with SDXL, finished by a newer model</b> (a pose photo guides SDXL through ControlNet, the newer model redraws it at 45%, faces are redrawn, then enlarged). 30–50% is the usual range: lower keeps more of the first picture.",
               "<b>Old photo: repair, faces, upscale, colour</b>: an edit model repairs scratches, creases and fading first, faces are restored, it's enlarged, and colour is added last (take the last step out, or ⏸ bypass it, to keep it black and white)." ] },
@@ -3913,6 +3918,7 @@ const protoartApp = createApp({
       trigEdit: { name: "", text: "" },
       embeddings: [],
       vaes: [],
+      recipeAlt: loadJSON("protoart.recipeAlt", {}),  // 🔀 recipes set to their alternative LoRA version ({id: true})
       ipStatus: null,  // Image prompt: which adapter files are already downloaded (ip_status)
       vaeAuto: null,   // what VAE "Automatic" uses with the current model: {name, why}
       vaeByModel: loadJSON("protoart.vaeByModel", {}),   // model id -> the VAE you picked for it
@@ -11572,7 +11578,17 @@ const protoartApp = createApp({
     editRecipe() { return EDIT_RECIPES.find((r) => r.id === this.form.edit_recipe) || null; },
     editRecipeFile(r = this.editRecipe()) {  // the LoRA for the Klein model Edit with words uses now (9B when picked and there's one)
       if (!r || !r.files) return null;
-      return (this.editModelId() === "flux2_klein9b_mlx_q4" && r.files["9b"]) || r.files["4b"] || r.files["9b"];  // 🌀 9B only
+      const files = this.recipeFiles(r);
+      return (this.editModelId() === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"] || files["9b"];  // 🌀 9B only
+    },
+    recipeFiles(r) {  // 🔀 a recipe's LoRA files: its own, or its alternative version's when you picked that
+      return (r && r.alt && (this.recipeAlt || {})[r.id] && r.alt.files) || (r && r.files) || {};
+    },
+    recipeIs9b(r, file) { return !!file && (file === (r.files || {})["9b"] || file === ((r.alt || {}).files || {})["9b"]); },
+    setRecipeAlt(r, on) {  // 🔀 Version: Standard / Alternative (kept on this Mac, for Image to image and Chain)
+      this.recipeAlt = { ...(this.recipeAlt || {}), [r.id]: !!on };
+      saveJSON("protoart.recipeAlt", this.recipeAlt);
+      this.recipeMsg = "";
     },
     editRecipeLora(r = this.editRecipe()) {  // that LoRA in your LoRA list, if it's downloaded (any letter case)
       const f = this.editRecipeFile(r), want = f && f.name.toLowerCase();
@@ -11637,7 +11653,7 @@ const protoartApp = createApp({
       const l = this.editRecipeLora(r), file = this.editRecipeFile(r);
       const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
       return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
-               edit_model: file === r.files["9b"] ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" };
+               edit_model: this.recipeIs9b(r, file) ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" };
     },
     async loadStoppedTraining() {  // ▶ Continue: the last stopped training, if its progress is still there
       try { this.train.stopped = await call("train_stopped", {}); } catch { this.train.stopped = null; }
@@ -13672,7 +13688,7 @@ const protoartApp = createApp({
           for (const sl of r.slots || []) if (sl.ph) text = text.split(sl.ph).join(sl.dflt || "");
           const head = r.head || "Picture 1 is the reference photo of the person.";
           const lora = r.files ? this.editRecipeLora(r) : null, file = r.files ? this.editRecipeFile(r) : null;
-          const own = lora ? { loras: [{ name: lora.name, weight: 1.0 }], edit_model: file === r.files["9b"] ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" } : {};
+          const own = lora ? { loras: [{ name: lora.name, weight: 1.0 }], edit_model: this.recipeIs9b(r, file) ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" } : {};
           await this.runJob("edit_words", { edit_model: this.editModelId(), ...this.h3EditArgs(), init_image: f.init_image,
                                                         prompt: head + "\n" + text, refs: [], seed, recipe: r.id, ...own,
                                                         keep_faces: !!(r.set && r.set.keep_faces), match_colors: !!(r.set && r.set.match_colors) });

@@ -4660,7 +4660,13 @@
               <input ref="pairPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="pairPicked">
             </div>
             <div class="hint">{{ editRecipe().tip }} Keep the prompt's wording{{ editRecipe().files ? ' (the LoRA learned it)' : '' }} and add to it.</div>
-            <div v-if="editRecipe().files" class="hint">LoRA: {{ editRecipe().by }} · {{ editRecipe().licence }}{{ editRecipeFile() === editRecipe().files['9b'] ? ' · the 9B version' : '' }}</div>
+            <div v-if="editRecipe().files" class="hint">LoRA: {{ editRecipe().by }} · {{ editRecipe().licence }}{{ recipeIs9b(editRecipe(), editRecipeFile()) ? ' · the 9B version' : '' }}</div>
+            <div v-if="editRecipe().alt" class="row recipe-version"><span class="hint">Version</span>
+              <div class="seg">
+                <button :class="{on: !recipeAlt[editRecipe().id]}" @click="setRecipeAlt(editRecipe(), false)" title="The file used so far">Standard</button>
+                <button :class="{on: !!recipeAlt[editRecipe().id]}" @click="setRecipeAlt(editRecipe(), true)" :title="editRecipe().alt.tip">{{ editRecipe().alt.label }}</button>
+              </div>
+              <span class="hint" :title="editRecipeFile().hf ? editRecipeFile().hf.file : ''">{{ editRecipeFile().name }}</span></div>
             <div v-if="editRecipe().files" class="row">
               <span v-if="editRecipeLora()" class="hint ok">✓ Downloaded</span>
               <button v-else class="ghost small" :disabled="recipeBusy" @click="downloadEditRecipe">{{ recipeBusy ? 'Downloading…' : '⤓ Download it (' + (editRecipeFile().mb ? '~' + editRecipeFile().mb + ' MB, ' : '') + (editRecipeFile().hf ? 'from Hugging Face)' : 'from Civitai)') }}</button>

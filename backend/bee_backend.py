@@ -2519,6 +2519,9 @@ def civitai_job(a, eng):
 RECIPE_HF_LORAS = {
     ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1_flux-klein_4b.safetensors"): "flux2",
     ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors"): "flux2",
+    # 🧑 Head swap's alternative versions (the BFS page lists them beside the main ones, without saying which is better)
+    ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1.1_optional_flux-klein_4b.safetensors"): "flux2",
+    ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1_flux-klein_9b_step3500_rank128.safetensors"): "flux2",
     ("F16/z-image-turbo-flow-dpo", "zit_fdpo_v1.safetensors"): "zimage",  # Flow-DPO lighting LoRA, Apache-2.0
 }
 

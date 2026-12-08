@@ -730,3 +730,6 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .vid-lora-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .vid-lora input[type=range] { width: 90px; flex: 0 0 auto; }
 .vid-lora-num { width: 56px; flex: 0 0 auto; }
+/* 🧑 Head swap → Version */
+.row.recipe-version { align-items: center; gap: 8px; flex-wrap: wrap; }
+.row.recipe-version .seg { flex: 0 0 auto; }
