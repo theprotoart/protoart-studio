@@ -240,6 +240,9 @@ const CHECK = `
       ["video-fast3", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video"; vm.vid.quality = "fast3"; vm.vid.prompt = 'She says "hello" and waves';
                                 vm.vid.st = { accepted: true, ready: true, reader_ready: true, download_gb: 0, four: true, sizes: [], lengths: [], steps: 8,
                                               fast: { ready: false, download_gb: 18.1 }, fast3: { ready: false, download_mb: 182, steps: 3 } }; }],
+      ["chain-lora-slider", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
+                                      vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("edit", { x: 40, y: 40 }, false);
+                                      n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }]; }],
       ["chain-mine", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.tab = "flow"; vm.flow.tpl = true; vm.flow.tplCat = "mine";
                                vm.flow.mine = [{ name: "Klein depth edit", steps: 6, source: "ComfyUI workflow", saved: 1796700000 },
                                                { name: "My portrait upscale", steps: 3, source: "", saved: 1796600000 }];

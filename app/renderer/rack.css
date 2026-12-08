@@ -3061,9 +3061,13 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-wire.k-text { stroke: #6fb7ff; }
 .flow-wire.k-mask { stroke: #ff7eb6; }
 .fn-loras { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.fn-lora { display: inline-flex; align-items: center; gap: 3px; padding: 1px 4px; border-radius: 6px; background: rgba(255,255,255,.07); font-size: 11.5px; max-width: 100%; }
+.fn-lora { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 2px 4px; border-radius: 6px; background: rgba(255,255,255,.07); font-size: 11.5px; max-width: 100%; width: 100%; }
+.fn-lora .nm { flex: 1; }
+.fn-lora-range { display: flex; align-items: center; gap: 4px; width: 100%; }
+.fn-lora-range input[type=range] { flex: 1; width: auto; padding: 0; }
+.fn-lora-range small { color: #a9a49a; font-size: 10px; }
 .fn-lora .nm { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fn-lora input { width: 52px; padding: 1px 3px; font-size: 11.5px; }
+.fn-lora input[type=number] { width: 52px; padding: 1px 3px; font-size: 11.5px; }
 .fn-loras select { font-size: 12px; max-width: 120px; }
 .fn-extras { display: flex; gap: 8px; }
 .fn-extras .link.on { color: var(--accent, #e8b84a); }
