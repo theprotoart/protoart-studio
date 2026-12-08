@@ -1100,6 +1100,7 @@
           }
           if (st.from && byStep[st.from]) this.flow.links.push({ from: byStep[st.from].id, to: n.id });
           (st.refs || []).forEach((r, i) => { if (byStep[r]) this.flow.links.push({ from: byStep[r].id, to: n.id, port: ["p2", "p3", "p4"][i] }); });
+          if (st.type === "faceswap" && st.face && byStep[st.face]) this.flow.links.push({ from: byStep[st.face].id, to: n.id, port: "face" });  // (ReActor's source image)
         }
         for (const n of this.flow.nodes) delete n.sid;
         const first = r.steps.find((x) => x.type === "make");

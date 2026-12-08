@@ -42,7 +42,8 @@ def test_what_a_workflow_uses():
     assert files["ponyDiffusionV6XL.safetensors"]["directory"] == "checkpoints"
     assert files["pencil_pony_2.0.safetensors"]["url"].endswith("pencil_pony_2.0.safetensors")  # from "models"
     assert files["flux-2-klein-4b.safetensors"]["directory"] == "diffusion_models"
-    assert {c["type"] for c in info["custom"]} == {"ReActorFaceSwap", "SomeOldCustomNode"}  # core nodes aren't listed
+    assert {c["type"] for c in info["custom"]} == {"SomeOldCustomNode"}  # core nodes aren't listed, ReActor is the app's own
+    assert any("Face swap" in str(o) for o in info["own"])
     assert L.recipe_for(info["files"])["id"] == "head_swap"                                # BFS → the app's Head swap
     api = {"4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "sd_xl_base_1.0.safetensors"}},
            "9": {"class_type": "LoraLoader", "inputs": {"lora_name": "detail.safetensors", "strength_model": 0.7}}}

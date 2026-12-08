@@ -210,8 +210,16 @@ TYPE_DIR = {"CheckpointLoaderSimple": "checkpoints", "CheckpointLoader": "checkp
 OWN_NODES = {"SeedVR2VideoUpscaler": "🌱 SeedVR2 upscale", "SeedVR2LoadDiTModel": "🌱 SeedVR2 upscale",
              "SeedVR2LoadVAEModel": "🌱 SeedVR2 upscale", "DepthAnything_V2": "🌊 Depth map",
              "DepthAnythingV2Preprocessor": "🌊 Depth map", "DownloadAndLoadDepthAnythingV2Model": "🌊 Depth map",
-             "CannyEdgePreprocessor": "✏️ Edge map (Canny)"}
-OWN_FILES = (("seedvr2", "🌱 SeedVR2 upscale"), ("depth_anything", "🌊 Depth map"), ("depthanything", "🌊 Depth map"))
+             "CannyEdgePreprocessor": "✏️ Edge map (Canny)",
+             # ReActor (Gourieff's ComfyUI-ReActor): the app's own face swap and face restore do these
+             "ReActorFaceSwap": "🔁 Face swap", "ReActorFaceSwapOpt": "🔁 Face swap", "ReActorOptions": "🔁 Face swap",
+             "ReActorLoadFaceModel": "🔁 Face swap", "ReActorBuildFaceModel": "🔁 Face swap",
+             "ReActorRestoreFace": "🙂 Restore faces", "ReActorFaceBoost": "🙂 Restore faces",
+             "ReActorMaskHelper": "🔁 Face swap"}
+OWN_FILES = (("seedvr2", "🌱 SeedVR2 upscale"), ("depth_anything", "🌊 Depth map"), ("depthanything", "🌊 Depth map"),
+             ("inswapper", "🔁 Face swap"), ("reswapper", "🔁 Face swap"), ("hyperswap", "🔁 Face swap"),
+             ("codeformer", "🙂 Restore faces"), ("gfpgan", "🙂 Restore faces"), ("gpen", "🙂 Restore faces"),
+             ("retinaface", "🔁 Face swap"), ("buffalo_l", "🔁 Face swap"))
 
 
 def analyse(graph):

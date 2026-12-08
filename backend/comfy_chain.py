@@ -27,7 +27,14 @@ TOOLS = [("ultimatesdupscale", "tiled"), ("tiledupscal", "tiled"), ("imageupscal
          # the model as a reference picture
          ("depthanything", "depth"), ("depth_anything", "depth"), ("midas", "depth"), ("zoe", "depth"),
          ("depthmap", "depth"), ("canny", "canny"),
-         ("seedvr2", "seedvr2")]  # SeedVR2VideoUpscaler (numz): 🌱 SeedVR2 3B, the app's own Mac copy
+         ("seedvr2", "seedvr2"),
+         # ReActor's own face fixers (its swap itself becomes a 🔁 Face swap step, below)
+         ("reactorrestoreface", "faces"), ("reactorfaceboost", "faces"), ("restoreface", "faces")]
+# 🔁 face-swap nodes (ReActor, and the roop / inswapper ones it grew from): the app's own Face swap step. Their inputs:
+# the picture to change, and whose face goes in
+SWAP_NODES = ("reactorfaceswap", "reactorfaceswapopt", "faceswap", "roop", "inswapper")
+SWAP_TARGET = ("input_image", "image", "target_image", "target")
+SWAP_SOURCE = ("source_image", "face_image", "source", "reference_image")  # SeedVR2VideoUpscaler (numz): 🌱 SeedVR2 3B, the app's own Mac copy
 # saved-workflow widget names, in order (the API format names them itself)
 WIDGETS = {
     "KSampler": ["seed", "control_after_generate", "steps", "cfg", "sampler_name", "scheduler", "denoise"],
@@ -220,6 +227,13 @@ def to_chain(d):
             sid = for_sampler(n["in"].get("samples"))
         elif t in ("LoadImage", "LoadImageOutput", "Load Image"):
             sid = add({"type": "pic", "picture": str(g.value(n["in"].get("image")) or ""), "from": None})
+        elif any(k in t.lower().replace(" ", "") for k in SWAP_NODES) and not _tool_of(t):
+            target = next((n["in"][k] for k in SWAP_TARGET if isinstance(n["in"].get(k), tuple)), None)
+            source = next((n["in"][k] for k in SWAP_SOURCE if isinstance(n["in"].get(k), tuple)), None)
+            step = {"type": "faceswap", "comfy": t, "from": for_image(target), "face": for_image(source) if source else None}
+            if not source:
+                notes.append(f"{t} uses a saved face model: cable a photo of the face into the 🔁 Face swap step's Face")
+            sid = add(step)
         elif _tool_of(t):
             src = next((v for k, v in n["in"].items() if k in ("image", "images", "pixels") and isinstance(v, tuple)), None)
             step = {"type": "tool", "tool": _tool_of(t), "comfy": t, "from": for_image(src)}
@@ -327,7 +341,7 @@ def to_chain(d):
     for nid, n in g.nodes.items():
         if n["type"] in SAMPLERS and nid not in memo:
             for_sampler(("link", nid))
-    if not any(s["type"] in ("make", "redraw", "edit") for s in steps):
+    if not any(s["type"] != "pic" for s in steps):  # (a workflow of tools only, e.g. a ReActor face swap, counts too)
         return None
     # prompts sent without wires (cg-use-everywhere): the settings reader knows those
     if any(s["type"] in ("make", "redraw", "edit") and not s.get("prompt") for s in steps):

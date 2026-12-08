@@ -99,3 +99,27 @@ def test_workflow_card_says_the_app_does_these():
     info = link_import.analyse(w)
     assert info["custom"] == [] and "🌱 SeedVR2 upscale" in info["own"] and "🌊 Depth map" in info["own"]
     assert not any("seedvr2" in f["name"] for f in info["files"])
+
+
+def test_reactor_face_swap_becomes_the_apps_face_swap():
+    """ReActor's ReActorFaceSwap (input_image, source_image) -> 🔁 Face swap with its Face cabled; ReActorRestoreFace ->
+    the faces tool; its nodes and files are 'done the app's own way' in the link check."""
+    import comfy_chain
+    import link_import
+    api = {
+        "1": {"class_type": "LoadImage", "inputs": {"image": "target.png"}},
+        "2": {"class_type": "LoadImage", "inputs": {"image": "face.png"}},
+        "3": {"class_type": "ReActorFaceSwap", "inputs": {"enabled": True, "input_image": ["1", 0], "source_image": ["2", 0],
+                                                          "swap_model": "inswapper_128.onnx", "facedetection": "retinaface_resnet50"}},
+        "4": {"class_type": "ReActorRestoreFace", "inputs": {"image": ["3", 0], "model": "codeformer-v0.1.0.pth"}},
+        "5": {"class_type": "SaveImage", "inputs": {"images": ["4", 0]}},
+    }
+    r = comfy_chain.to_chain(api)
+    types = [s["type"] for s in r["steps"]]
+    assert types.count("pic") == 2 and "faceswap" in types
+    sw = next(s for s in r["steps"] if s["type"] == "faceswap")
+    pics = {s["id"]: s["picture"] for s in r["steps"] if s["type"] == "pic"}
+    assert pics[sw["from"]] == "target.png" and pics[sw["face"]] == "face.png"
+    fx = next(s for s in r["steps"] if s["type"] == "tool")
+    assert fx["tool"] == "faces" and fx["from"] == sw["id"]
+    assert "ReActorFaceSwap" in link_import.OWN_NODES and any(k == "inswapper" for k, _ in link_import.OWN_FILES)
