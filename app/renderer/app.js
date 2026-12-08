@@ -223,8 +223,9 @@ const STOP_GRACE_MS = 2500; // after Stop, how long a job may take to stop by it
 function defaultPost() {  // Tools settings on a fresh install
   return {
     depth: { model: "small", style: "gray", threshold: 0, near: 1 },
+    colorize: { model: "ddcolor", size: 256, amount: 1 },  // 🎨 Colourise (DDColor)
     face_strength: 0.8,
-    face_model: "codeformer",   // or "restoreformer"
+    face_model: "codeformer",   // or "restoreformer", "gpen512", "gpen1024"
     face_fidelity: 0.5,            // CodeFormer only
     do_enhance: true,
     do_faces: false,
@@ -250,7 +251,7 @@ function defaultPost() {  // Tools settings on a fresh install
 // each Tools module's own starting settings (its ↺ reset button); the big ↺ Reset Tools settings does them all
 const TOOL_PARTS = {
   enhance: { post: ["enh", "do_enhance"] }, faces: { post: ["face_strength", "face_model", "face_fidelity", "do_faces"] },
-  depth: { post: ["depth"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
+  depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
   heal: {}, tiled: {}, quant: {}, merge: {}, convert: {},
 };
 // 😀 Expression sheets (📷 Camera angle → Picture layout): the expressions to show, picked in the window
@@ -344,7 +345,7 @@ const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for ea
 };
 // 🎚 Denoise in Create works with the model types that can start from a picture
 const DENOISE_FAMILIES = ["sd15", "sdxl", "anima", "zimage", "ernie", "flux", "qwen21", "krea2"];
-const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "H3 Character Sheet Designer (prompt builder, by ukr8b3g-cmyk)", "licence": "MIT", "note": "code only; its artwork is not included"}, {"model": "Inkling 2 Mini (bigger picture reader, 16 GB+ Macs; Thinking Machines, MLX builds by VisualInference)", "licence": "Apache-2.0", "note": "also follow Thinking Machines' acceptable use policy"}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "MiniMax-H3-Image (MiniMax; INT8 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "MiniMax-H3 video (MiniMax; INT8 files and turbo LoRA by Comfy-Org)", "licence": "MiniMax H3 Community License", "note": "Powered by MiniMax H3; read the licence for where and how it may be used. Runs with h3-image-mlx and PipeNetwork/minimax-h3-mlx's decoders (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}];
+const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "H3 Character Sheet Designer (prompt builder, by ukr8b3g-cmyk)", "licence": "MIT", "note": "code only; its artwork is not included"}, {"model": "Inkling 2 Mini (bigger picture reader, 16 GB+ Macs; Thinking Machines, MLX builds by VisualInference)", "licence": "Apache-2.0", "note": "also follow Thinking Machines' acceptable use policy"}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "AlphaFace (Face swap)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial; only faces you have permission to use"}, {"model": "GhostFace v1 / v2 / v3 (Face swap, ai-forever)", "licence": "Apache-2.0", "note": "only faces you have permission to use"}, {"model": "XSeg 1 / 2 / 3 (Face swap: keep what's in front)", "licence": "DeepFaceLab: GPL-3.0 (model files, downloaded on first use)", "note": ""}, {"model": "GPEN-BFR 512 / 1024 (face restore)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial"}, {"model": "DDColor (🎨 Colourise)", "licence": "Apache-2.0", "note": ""}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "MiniMax-H3-Image (MiniMax; INT8 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "MiniMax-H3 video (MiniMax; INT8 files and turbo LoRA by Comfy-Org)", "licence": "MiniMax H3 Community License", "note": "Powered by MiniMax H3; read the licence for where and how it may be used. Runs with h3-image-mlx and PipeNetwork/minimax-h3-mlx's decoders (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}];
 const LINKS = { discord: "https://discord.gg/zRC6zrufYE", issues: "https://github.com/theprotoart/protoart-studio/issues/new", repo: "https://github.com/theprotoart/protoart-studio", notices: "https://github.com/theprotoart/protoart-studio/blob/main/THIRD_PARTY_NOTICES.md", civitai: "https://civitai.com/user/theprotoartent677", zpower: "https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes", ernie_gallery: "https://ernieimageprompt.com",
   youtube: "https://www.youtube.com/@theprotoart", tut_create: "https://www.youtube.com/watch?v=rqVMhQy5Jf4",
   tut_i2i: "https://www.youtube.com/watch?v=nylugZEY3oM", tut_tools: "https://www.youtube.com/watch?v=7hDtAgGweO4" };
@@ -1634,11 +1635,12 @@ const RECOMMENDED_MODELS = [
 
 const QUICK_TOOLS = [
   { id: "enhance", icon: "✨", label: "Enhance", text: "Sharper and 2× bigger", tip: "✨ Enhance & upscale with its usual settings" },
-  { id: "faces", icon: "🙂", label: "Restore faces", text: "Fix blurry faces and eyes", tip: "🙂 Restore faces (CodeFormer)" },
+  { id: "faces", icon: "🙂", label: "Restore faces", text: "Fix blurry faces and eyes", tip: "🙂 Restore faces (with the model picked in its module)" },
   { id: "cutout", icon: "✂", label: "Cut out", text: "Remove the background", tip: "✂ Cut out the subject" },
   { id: "film", icon: "🎞", label: "Film look", text: "Grain, colour and light of film", tip: "🎞 Film look with its usual stock" },
   { id: "relight", icon: "💡", label: "Relight", text: "New light on the subject", tip: "💡 Relight with its usual light" },
   { id: "depth", icon: "🌊", label: "Depth map", text: "For ControlNet and 3-D", tip: "🌊 Depth map" },
+  { id: "colorize", icon: "🎨", label: "Colourise", text: "Colour for black-and-white photos", tip: "🎨 Colourise with DDColor" },
   { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
 ];
 // 🏠 Home: one card per part of the app, with one of the app's own example pictures
@@ -2075,6 +2077,28 @@ const protoartApp = createApp({
       loraFavOnly: false,  // ★ favourite models (kept on this Mac; files are never touched)
       typeLocks: loadJSON("protoart.typeLocks", {}),  // Fix a type: 🔒 rows (a type you picked is locked until you unlock it)
       sortPlan: null,      // Settings → LoRA folders → Sort into type folders (the plan, shown before moving)       // result of the last "Moved it…" 
+      // 🙂 Restore faces' models (backend/postprocess/face_restore.py MODELS)
+      faceModels: [
+        { id: "codeformer", label: "CodeFormer", tip: "Strong repair, even for very blurry or damaged faces (the default). Non-commercial licence." },
+        { id: "restoreformer", label: "RestoreFormer", tip: "Natural and faithful to the person. Free to use, including commercially." },
+        { id: "gpen512", label: "GPEN 512", tip: "GPEN-BFR: crisp eyes, lashes and skin texture, a real-photo look. ~280 MB the first time. Non-commercial licence." },
+        { id: "gpen1024", label: "GPEN 1024", tip: "GPEN-BFR at 1024 px: the finest detail, for big faces in big pictures; slower. ~290 MB the first time. Non-commercial licence." },
+      ],
+      // 🔁 Face swap's models (backend/faceswap.py MODELS): px = the face's size, mb = first download (with ArcFace)
+      swapModels: [
+        { id: "hyperswap", label: "★ HyperSwap 1c", px: 256, mb: 570, licence: "HyperSwap 1c is licensed for research use (FaceFusion’s ResearchRAIL)",
+          tip: "FaceFusion's HyperSwap 1c (2025), the default: sharp skin, eyes and outline, close likeness" },
+        { id: "alphaface", label: "AlphaFace", px: 256, mb: 0, licence: "AlphaFace is for non-commercial use (as FaceFusion lists it)",
+          tip: "AlphaFace (2026): made for faces turned to the side or tilted, where the others smear" },
+        { id: "ghost1", label: "GhostFace v1", px: 256, mb: 710, licence: "GhostFace is Apache-2.0: free to use, also commercially",
+          tip: "GhostFace (ai-forever): the quickest of the three, free to use commercially" },
+        { id: "ghost2", label: "GhostFace v2", px: 256, mb: 930, licence: "GhostFace is Apache-2.0: free to use, also commercially",
+          tip: "GhostFace (ai-forever): a closer likeness than v1, free to use commercially" },
+        { id: "ghost3", label: "GhostFace v3", px: 256, mb: 1050, licence: "GhostFace is Apache-2.0: free to use, also commercially",
+          tip: "GhostFace (ai-forever): the closest likeness of the three, the slowest, free to use commercially" },
+        { id: "inswapper", label: "inswapper", px: 128, mb: 450, licence: "inswapper_128 is licensed for non-commercial research use only",
+          tip: "InsightFace's inswapper (the one before 1.6.31): 128 px, quick" },
+      ],
       depthModels: [
         { id: "small", label: "Small", size: "~100 MB", tip: "Fast and light (fine on 8 GB Macs). Free for any use (Apache 2.0)." },
         { id: "base", label: "Base", size: "~400 MB", tip: "Sharper edges and finer detail; a little slower. Non-commercial use only (CC BY-NC 4.0)." },
@@ -2084,6 +2108,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🔁 More face swap models, sharper face restore, 🎨 Colourise</b> (the models VisoMaster-Fusion uses, run with the app's own code): Image to image → 🔁 Face swap → <b>Model</b> now also has <b>AlphaFace</b> (2026, best on faces turned to the side or tilted; non-commercial) and <b>GhostFace v1 / v2 / v3</b> (256 px; Apache-2.0, so free to use commercially; v1 quickest, v3 closest likeness). <b>Keep what's in front of the face</b> has <b>🔍 Thorough</b>: three occlusion finders instead of one, so a hand, a strand of hair or a cup is kept in front if any of them sees it. <b>Restore faces</b> (Create, Tools, Chain) has <b>GPEN 512</b> and <b>GPEN 1024</b>: crisp eyes, lashes and skin texture (non-commercial). <b>Tools → 🎨 Colourise</b> (also in ⚡ Quick tools) gives a black-and-white or faded photo its colour with DDColor (Natural or Bold colours, three levels of detail, an Amount slider; Apache-2.0). Each model downloads the first time it's used. Only faces you have permission to use.",
               "<b>👤 PhotoMaker V2: your person in any SDXL model</b> (Create → 👤 Your person, with an SDXL model): drop 1–4 photos of the same person and write the picture as usual (“a woman in a red coat in Paris”). The person's face comes from the photos, everything else from your words; more photos give a closer likeness. <b>Style strength</b> is how many of the first steps follow your words alone (20 % is a good start; 30–50 % for paintings and other styles). The first time it downloads PhotoMaker (1.8 GB) and the face reader. Only photos of people who agreed. PhotoMaker is Apache-2.0; its face reader (InsightFace) is for non-commercial use.",
               "<b>🔁 ReActor and ZenID workflows</b>: a ComfyUI workflow that uses ReActor (ReActorFaceSwap, ReActorRestoreFace…) or ZenID / InstantID (ApplyZenID) opens in Chain with the app's own 🔁 Face swap and face restore in their place: the picture to change and the face photo are cabled in as in the workflow. Nothing needs installing (the Add from link check lists ReActor's nodes and files as done the app's own way). Only faces you have permission to use.",
               "<b>🎚 LoRA sliders in Chain</b>: each LoRA on a step now has a slider under its name, from −4 (less) to +4 (more): 1 is full strength, 0 turns it off, and a slider LoRA (a detail or realism slider) does the opposite below 0. The number box beside it still takes an exact value.",
@@ -2941,7 +2966,7 @@ const protoartApp = createApp({
               "<b>CLIP skip</b> (SD 1.5 / SDXL): reads your prompt from an earlier layer of the text encoder. <b>Off</b> is normal; <b>2</b> is what many anime-style models and LoRAs were made with and often follows their style better. 3–4 is looser.",
               "Each model starts on the CLIP skip it's meant for (marked <b>★</b>): <b>2</b> for anime-style SD 1.5 models (Anything, Counterfeit, MeinaMix…), <b>Off</b> for photo and general models. SDXL always reads prompts this way, so its scale starts at <b>Standard</b>. Change it any time; your choice is remembered for that model, and <i>use recommended</i> puts it back.",
               "If a LoRA's file says which CLIP skip it was trained with, a <i>use</i> link appears under the setting. It's saved with each image and in presets, and appears in the image's details.",
-              "<b>Restore faces</b> fixes faces right after each image is made. Choose <b>CodeFormer</b> (the default: stronger repair, with a <b>Fidelity</b> slider; non-commercial licence)." ] },
+              "<b>Restore faces</b> fixes faces right after each image is made. Choose <b>CodeFormer</b> (the default: stronger repair, with a <b>Fidelity</b> slider; non-commercial licence), <b>RestoreFormer</b> (natural, free to use) or <b>GPEN 512 / 1024</b> (crisp photo-like detail; non-commercial licence)." ] },
           ] },
         { id: "models", go: "create", icon: "🧠", title: "Models & their defaults", summary: "Why each model starts with different settings, and CLIP skip",
           sections: [
@@ -3008,7 +3033,7 @@ const protoartApp = createApp({
               "<b>Old model → newer model</b>: <b>Your SDXL / SD 1.5 look, finished by a newer model</b> (make it with your SD LoRAs and styles, then FLUX, Z-Image or ERNIE redraws it at 40%: hands, faces, text and detail get fixed and the look stays) · <b>A pose with SDXL, finished by a newer model</b> (a pose photo guides SDXL through ControlNet, the newer model redraws it at 45%, faces are redrawn, then enlarged). 30–50% is the usual range: lower keeps more of the first picture.",
               "<b>Old photo: repair, faces, upscale, colour</b>: an edit model repairs scratches, creases and fading first, faces are restored, it's enlarged, and colour is added last (take the last step out, or ⏸ bypass it, to keep it black and white)." ] },
             { h: "🔁 Face swap, 🔗 model chain, Union ProMax", items: [
-              "<b>🔁 Face swap</b>: put the picture to change in 1 · Picture, pick 🔁 Face swap, drop a clear front-facing photo of the face to use, choose <i>All faces</i>, <i>The main face</i>, <i>👆 Pick faces</i> (🔍 Find faces, then click the ones to change) or <i>✚ Mark by hand</i> (for a face the finder misses, in three steps: <b>1 · Eyes</b> click (or paint over) each eye → ✓ Done; <b>2 · Nose</b> click or paint its tip; <b>3 · Mouth</b> click its two corners, or paint along it from corner to corner → ✓ Done. A face without one of them? Press <b>Skip</b>: it's filled in from the others (shown as hollow markers); a face needs both eyes, or the nose and the mouth. Drag any marker to adjust it; ＋ Mark another face for more), and tick that you have permission. <b>More photos of the same person</b> (up to 4, different angles and light) give a steadier likeness: they're averaged with the first photo. <b>Model</b>: <b>★ HyperSwap 1c</b> (FaceFusion's 2025 swapper, the default) draws the new face at 256 px, with sharper skin, eyes and outline and a closer likeness; <b>inswapper</b> is the quicker 128 px one used before 1.6.31. <i>Sharper</i> doubles that (512 / 256 px), for big, close-up faces. <i>Tidy the new face</i> runs CodeFormer (fidelity 0.7, blended 60%). About 570 MB the first time for HyperSwap (450 MB for inswapper). HyperSwap is licensed for research use (ResearchRAIL) and inswapper for non-commercial research only; every result is checked and explicit results aren't saved.",
+              "<b>🔁 Face swap</b>: put the picture to change in 1 · Picture, pick 🔁 Face swap, drop a clear front-facing photo of the face to use, choose <i>All faces</i>, <i>The main face</i>, <i>👆 Pick faces</i> (🔍 Find faces, then click the ones to change) or <i>✚ Mark by hand</i> (for a face the finder misses, in three steps: <b>1 · Eyes</b> click (or paint over) each eye → ✓ Done; <b>2 · Nose</b> click or paint its tip; <b>3 · Mouth</b> click its two corners, or paint along it from corner to corner → ✓ Done. A face without one of them? Press <b>Skip</b>: it's filled in from the others (shown as hollow markers); a face needs both eyes, or the nose and the mouth. Drag any marker to adjust it; ＋ Mark another face for more), and tick that you have permission. <b>More photos of the same person</b> (up to 4, different angles and light) give a steadier likeness: they're averaged with the first photo. <b>Model</b>: <b>★ HyperSwap 1c</b> (FaceFusion's 2025 swapper, the default) draws the new face at 256 px, with sharper skin, eyes and outline and a closer likeness; <b>AlphaFace</b> (256 px) holds up best on faces turned to the side or tilted (non-commercial); <b>GhostFace v1 / v2 / v3</b> (256 px) are free to use commercially (Apache-2.0): v1 is the quickest, v3 the closest likeness (~0.7–1 GB the first time); <b>inswapper</b> is the quicker 128 px one used before 1.6.31. <i>Sharper</i> doubles that (512 / 256 px), for big, close-up faces. <i>Keep what's in front of the face</i> → <b>🔍 Thorough</b> uses three occlusion finders (XSeg 1, 2 and 3) instead of one: slower, but a hand or hair in front is missed less often. <i>Tidy the new face</i> runs CodeFormer (fidelity 0.7, blended 60%). About 570 MB the first time for HyperSwap (450 MB for inswapper). HyperSwap is licensed for research use (ResearchRAIL) and inswapper for non-commercial research only; every result is checked and explicit results aren't saved.",
               "<b>🔗 Model chain</b> (🔄 Change it): ＋ Add a model for each step, set how much each may change (0.3–0.5 keeps the picture), write the prompt, and press ▶ Run chain. Each model redraws the last one's result: e.g. an SD 1.5 picture → SDXL for detail → FLUX.1 Schnell or ERNIE for the finish. Each step has its own <b>LoRA</b> (only ones made for that step's model type are listed) and <b>extra words</b> (picking a LoRA adds its trigger words): e.g. step 1 SD 1.5 with your character LoRA, step 2 FLUX.1 to finish it. ↑ ↓ reorder the steps; each step's result appears beside it (click it to start from that picture). Each step's picture is kept in the Library.",
               "<b>ControlNet Union ProMax</b> (SDXL models): in 2 · ControlNet pick a <i>Union ProMax</i> type (Canny, Depth, OpenPose, Line art, Scribble, Soft edges, Tile). One ~2.5 GB download covers them all. On 8 GB use 768–1024 px.",
               "<b>Which one should I use?</b> The same person in different pictures → Image prompt · <b>Face</b> (a close-up photo). A picture's style, outfit or colours → Image prompt · <b>Stronger</b>. A pose, drawing, silhouette or layout → <b>ControlNet</b> (OpenPose for poses, Line art or Scribble for drawings, Canny or Depth for shapes). They combine: Face + an OpenPose ControlNet keeps the person and copies the pose.",
@@ -3264,7 +3289,7 @@ const protoartApp = createApp({
               "Speed-ups from ProtoArt Beautify (automatic): the detail add-ons are merged into the model once; the fewest tiles that fit your Mac's memory (a 768 px picture is one tile instead of many); memory handed back to macOS after every pass; the upscaler in small pieces on 8 GB Macs.",
               "The result appears under the original with the time left; <b>■ Stop</b> works within seconds." ] },
             { h: "Restore faces", items: [
-              "Fixes blurry or distorted faces. Pick the model: <b>CodeFormer</b> (the default) repairs even badly blurred or damaged faces, with a Fidelity slider (non-commercial licence); <b>RestoreFormer</b> is natural, faithful and free for commercial use.",
+              "Fixes blurry or distorted faces. Pick the model: <b>CodeFormer</b> (the default) repairs even badly blurred or damaged faces, with a Fidelity slider (non-commercial licence); <b>RestoreFormer</b> is natural, faithful and free for commercial use; <b>GPEN 512</b> gives crisp eyes, lashes and skin texture, a real-photo look, and <b>GPEN 1024</b> works on each face at 1024 px for the finest detail on big faces in big pictures (slower; both ~280–290 MB the first time, non-commercial licence).",
               "<b>Strength</b> blends the result with the original (0.7–0.8 looks most natural). <b>Fidelity</b> (CodeFormer only): low gives the cleanest face, high (0.7+) keeps more of the person's own features.",
               "Each model downloads once, the first time you use it (RestoreFormer ~280 MB, CodeFormer ~360 MB), and is checked against a pinned SHA-256. CodeFormer's licence allows <b>non-commercial use only</b>.",
               "Tick both in <b>Run on this image</b> to enhance first, then restore faces, as one finished picture." ] },
@@ -3323,6 +3348,11 @@ const protoartApp = createApp({
               "<b>Small</b> (~100 MB) is fast and free for any use; <b>Base</b> (~400 MB) and <b>Large</b> (~1.3 GB) show finer detail but are licensed for non-commercial use only.",
               "<b>Grey</b> is what ControlNet and other apps expect; <b>Colour</b> is easier to read by eye.",
               "<b>Use as a ControlNet depth map</b> sends it to Image to image, ready to make new pictures with the same 3-D layout." ] },
+            { h: "🎨 Colourise (DDColor)", items: [
+              "Tools → <b>🎨 Colourise</b> (or ⚡ Quick tools → Colourise) gives a black-and-white or faded photo its colour. Only the colour is new: the picture's own light and shade stay at full sharpness, however big it is. A colour picture is made grey first and coloured again.",
+              "<b>Colours</b>: <b>Natural</b> for true-to-life colours (family photos, street scenes); <b>Bold</b> for richer, livelier colours. <b>Detail</b>: <b>Quick</b> colours the big areas; <b>More</b> and <b>Most</b> find colour for smaller things too (faces in a crowd), and take longer.",
+              "<b>Amount</b>: 100% uses all the new colour; lower keeps some of the old tint (a sepia print stays a little warm).",
+              "Saved to the Library as <i>Colourised</i>, linked to the original. DDColor downloads the first time and is Apache-2.0: free to use, also commercially." ] },
             { h: "Image → prompt & converter", items: [
               "<b>Describe</b> uses <b>Qwen3.5 4B</b>, a 2026 vision model on the Mac's GPU: a detailed prompt in sentences (subject, clothes, pose, setting, light, colours, framing, style). The first time it sets itself up and downloads ~3 GB, then it works offline. <b>Quick</b> is Florence-2 (shorter, lighter); <b>Tags</b> is the Danbooru tagger for anime models. FLUX.2 Klein can't do this: it draws pictures, it doesn't read them. On a Mac with <b>16 GB or more</b> you can pick a bigger reader in Settings → Options → 🧠 Pictures are read by: <b>Inkling 2 Mini</b> (about 10 GB on 16–24 GB Macs, 16.5 GB from 32 GB, downloaded the first time it reads a picture) writes richer, more exact descriptions; it also takes over ✨ Enhance on Automatic.",
               "Turn any image into a prompt (sentences or Danbooru tags) for the Create tab.",
@@ -4772,6 +4802,13 @@ const protoartApp = createApp({
       }
       return out;
     },
+    faceModelLabel() {  // 🙂 a Restore faces model's name
+      return (id) => (this.faceModels.find((m) => m.id === id) || this.faceModels[0]).label;
+    },
+    swapModel() {  // 🔁 the face swap model picked (its size, download and licence)
+      const id = (this.form.swap && this.form.swap.model) || "hyperswap";
+      return this.swapModels.find((m) => m.id === id) || this.swapModels[0];
+    },
     swapStrengthText() {  // 🔁 Face swap's likeness slider, in words
       const v = Number(this.form.swap?.strength ?? 0.5);
       return Math.abs(v - 0.5) < 0.03 ? "as the model makes it" : v < 0.5 ? `softer (${Math.round(v * 100)}%)` : `stronger (${Math.round(v * 100)}%)`;
@@ -5623,7 +5660,7 @@ const protoartApp = createApp({
         // (a Remove from Tools is tagged from_tools: Image to image's 🩹 Remove makes the same kind of picture)
         const fromJob = this.queue.find((j) => j.id === m.job);
         const sent = jobArgs.get(m.job);
-        const toolKinds = ["enhanced", "faces", "depth", "edited", "vector", "cutout", "papercut", "layer"];
+        const toolKinds = ["enhanced", "faces", "depth", "colorized", "edited", "vector", "cutout", "papercut", "layer"];
         const toolCmds = ["postprocess", "vectorize", "cutout", "papercut", "procreate_layers", "peel_save", "harmonize"];
         const cmd = sent ? sent.cmd : fromJob ? fromJob.cmd : null;
         const startedIn = jobTab.get(m.job);
@@ -7535,7 +7572,7 @@ const protoartApp = createApp({
       this.quickLast = "";
       const run = { enhance: () => this.toolEnhance(), faces: () => this.toolRestore(), cutout: () => this.toolCutout(),
                     film: () => this.toolFilm(), relight: () => this.toolRelight(), depth: () => this.toolDepth(),
-                    vectorize: () => this.toolVectorize() }[id];
+                    vectorize: () => this.toolVectorize(), colorize: () => this.toolColorize() }[id];
       if (!run) return;
       await run();
       if (!this.error) this.quickLast = q.label;
@@ -7643,7 +7680,7 @@ const protoartApp = createApp({
       target.face_strength = p.strength;
     },
     facePresetOn(target, p) {
-      return target.face_model !== "restoreformer" && Math.abs(target.face_fidelity - p.fidelity) < 0.001 && Math.abs(target.face_strength - p.strength) < 0.001;
+      return (target.face_model || "codeformer") === "codeformer" && Math.abs(target.face_fidelity - p.fidelity) < 0.001 && Math.abs(target.face_strength - p.strength) < 0.001;
     },
     patchPicked(type) {  // this rack unit belongs to the module picked on the patchbay
       return !!(this.patch.on && this.patch.sel && String(this.patch.sel).split("#")[0] === type);
@@ -13055,9 +13092,7 @@ const protoartApp = createApp({
         if (!sw.face && !each) return (this.error = "Add the photo of the face to use.");
         if (!loadJSON("protoart.swapConsent", false)) {  // asked once, before the first swap (and its download), then never again
           const yes = await this.confirmAsk("Face swap: before you start",
-            "The first swap downloads the face-swap model (about 0.5 GB). " + (sw.model === "inswapper"
-              ? "inswapper_128 is licensed for non-commercial research use only."
-              : "HyperSwap 1c is licensed for research use (FaceFusion's ResearchRAIL).")
+            "The first swap downloads the face-swap model (about 0.5–1 GB). " + this.swapModel.licence + "."
             + "\n\nOnly swap faces of people who have given you permission, never public figures, and never to deceive or harm anyone. Every result is checked: explicit results aren't saved."
             + "\n\nBy pressing I agree, you confirm you'll use it this way. You won't be asked again.", "I agree");
           if (!yes) return (this.status = "Face swap not started.");
@@ -13091,7 +13126,7 @@ const protoartApp = createApp({
           delete extra.more_faces;
         }
         await this.runJob("faceswap", { init_image: f.init_image, face: each ? extra.people[0].face : sw.face, which, boost: sw.boost || 1, swapper: sw.model || "hyperswap",
-                                        restore: sw.restore !== false, consent: true, occlusion: sw.occlusion !== false,
+                                        restore: sw.restore !== false, consent: true, occlusion: sw.occlusion === false ? false : sw.occlusion === "many" ? "many" : true,
                                         region: !!sw.region, strength: sw.strength ?? 0.5, expression: sw.expression || 0, ...extra });
         return;
       }
@@ -13704,6 +13739,7 @@ const protoartApp = createApp({
                                         engrave: ` · ${s.fx.style === "dots" ? "halftone dots" : "lines"} · ${s.fx.ink} ink · spacing ${s.fx.spacing}×`,
                                         glass: ` · ${s.fx.shape} · ribs ${s.fx.rib}× · strength ${s.fx.strength}×` }[s.fx.effect] || ""));
       if (s.papercut) out.push(`📄 ${s.papercut.edge_colour} paper · ${s.papercut.print_as} · border ${s.papercut.edge}%`);
+      if (s.colorize) out.push(`🎨 ${s.colorize.model} · ${s.colorize.size} px · ${Math.round((s.colorize.amount ?? 1) * 100)}%`);
       return out;
     },
     tfBuild(r = this.editRecipe(), prompt = this.form.prompt) {  // -> {prompt, refs}: the pictures in order and the prompt filled in
@@ -14677,10 +14713,14 @@ const protoartApp = createApp({
                depth: "Depth map", inpaint: "Inpainted", outpaint: "Expanded", grid: "Comparison grid",
                edited: "Edited", healed: "Objects removed", word_edit: "Edited with words", combined: "Combined", camera_angle: "Camera angle", faceswap: "Face swap",
                chain: "Model chain", tiled: "Tiled upscale", animation: "Animation", layer: "Layer", cutout: "Cut out", relit: "Relit", mesh3d: "3D model", splat3d: "3D splat",
-               papercut: "Paper cut-out", film: "🎞 Film look (Tools)", fx: "✨ Effects lab (Tools)" }[kind] || kind;
+               papercut: "Paper cut-out", film: "🎞 Film look (Tools)", fx: "✨ Effects lab (Tools)", colorized: "Colourised" }[kind] || kind;
     },
     depthModelInfo(id) {
       return this.depthModels.find((d) => d.id === id) || this.depthModels[0];
+    },
+    async toolColorize() {  // 🎨 Colourise (DDColor)
+      const c = this.post.colorize || { model: "ddcolor", size: 256, amount: 1 };
+      return this.toolRun("Colourising", { action: "colorize", colorize_model: c.model, size: c.size, amount: c.amount ?? 1 });
     },
     async toolDepth() {
       const { model, style } = this.post.depth;

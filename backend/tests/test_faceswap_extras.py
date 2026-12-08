@@ -58,7 +58,7 @@ def test_occlusion_and_region_masks():
 
 def test_likeness_slider():
     s = swapper()
-    s._arc = lambda image, face: np.array([0.0, 1.0], np.float32)
+    s._arc = lambda image, face, raw=False: np.array([0.0, 1.0], np.float32)
     lat = np.array([[1.0, 0.0]], np.float32)
     assert s.balanced(lat, None, {}, 0.5) is lat  # (the middle: as the model makes it)
     soft, strong = s.balanced(lat, None, {}, 0.0), s.balanced(lat, None, {}, 1.0)

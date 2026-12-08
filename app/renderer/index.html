@@ -1191,9 +1191,11 @@
             <button v-for="fp in facePresets" :key="'fp' + fp.id" class="chip" :class="{on: facePresetOn(form, fp)}" :title="fp.tip + ' — fidelity ' + fp.fidelity + ', strength ' + fp.strength" @click.stop="facePreset(form, fp)">{{ fp.label }}</button>
           </div></div>
         <div v-if="form.restore_faces" class="row">
-          <select v-model="form.face_model" title="CodeFormer: strong repair, the default (non-commercial licence). RestoreFormer: natural and faithful, free to use.">
+          <select v-model="form.face_model" title="CodeFormer: strong repair, the default (non-commercial licence). RestoreFormer: natural and faithful, free to use. GPEN: crisp, photo-like detail (non-commercial licence).">
             <option value="codeformer">CodeFormer (non-commercial)</option>
             <option value="restoreformer">RestoreFormer</option>
+            <option value="gpen512">GPEN 512 (non-commercial)</option>
+            <option value="gpen1024">GPEN 1024 (non-commercial)</option>
           </select>
           <span class="hint">strength</span>
           <input type="range" min="0.1" max="1" step="0.05" v-model.number="form.face_strength">
@@ -1605,11 +1607,10 @@
               </select>
               <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
               <div v-if="n.showOpts && n.tool === 'faces'" class="fn-opts">
-                <div class="seg"><button :class="{on: flowOpt(n, 'face_model') !== 'restoreformer'}" @click="flowSetOpt(n, 'face_model', 'codeformer')">CodeFormer</button>
-                  <button :class="{on: flowOpt(n, 'face_model') === 'restoreformer'}" @click="flowSetOpt(n, 'face_model', 'restoreformer')">RestoreFormer</button></div>
+                <div class="seg"><button v-for="fm in faceModels" :key="'ffm' + fm.id" :class="{on: (flowOpt(n, 'face_model') || 'codeformer') === fm.id}" :title="fm.tip" @click="flowSetOpt(n, 'face_model', fm.id)">{{ fm.label }}</button></div>
                 <label>Strength <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
                 <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)" title="How much of the repaired face is used">
-                <template v-if="flowOpt(n, 'face_model') !== 'restoreformer'">
+                <template v-if="(flowOpt(n, 'face_model') || 'codeformer') === 'codeformer'">
                   <label title="Low: cleanest face. High: keeps more of the person's own features">Fidelity <span class="mod-val">{{ (+flowOpt(n, 'face_fidelity')).toFixed(2) }}</span></label>
                   <input type="range" min="0" max="1" step="0.05" :value="flowOpt(n, 'face_fidelity')" @change="flowSetOpt(n, 'face_fidelity', +$event.target.value)"></template>
               </div>
@@ -3237,14 +3238,12 @@
 
         <div id="rack-faces" class="card rack-module" :class="{active: post.do_faces, 'patch-pick': patchPicked('faces')}">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🙂</span>
-            <h3>Restore faces</h3><button class="mod-reset" @click.stop="resetToolPart('faces')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span v-if="patchPicked('faces')" class="mod-editing" title="The patchbay module these settings belong to">⚙ {{ patchPickLabel() }}</span><span class="mod-sub">{{ post.face_model === 'restoreformer' ? 'RestoreFormer' : 'CodeFormer' }}</span></div>
+            <h3>Restore faces</h3><button class="mod-reset" @click.stop="resetToolPart('faces')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span v-if="patchPicked('faces')" class="mod-editing" title="The patchbay module these settings belong to">⚙ {{ patchPickLabel() }}</span><span class="mod-sub">{{ faceModelLabel(post.face_model) }}</span></div>
           <p class="mod-desc">Repairs blurry or distorted faces and eyes.</p>
           <label>Model</label>
-          <div class="seg mod-seg" @click.stop>
-            <button :class="{on: post.face_model !== 'restoreformer'}" @click="post.face_model = 'codeformer'"
-                    title="Strong repair, even for very blurry or damaged faces (the default). Non-commercial licence.">CodeFormer</button>
-            <button :class="{on: post.face_model === 'restoreformer'}" @click="post.face_model = 'restoreformer'"
-                    title="Natural and faithful to the person. Free to use, including commercially.">RestoreFormer</button>
+          <div class="seg mod-seg mod-seg-wrap" @click.stop>
+            <button v-for="fm in faceModels" :key="'tfm' + fm.id" :class="{on: (post.face_model || 'codeformer') === fm.id}" @click="post.face_model = fm.id"
+                    :title="fm.tip">{{ fm.label }}</button>
           </div>
           <label>Presets</label>
           <div class="face-presets" title="CodeFormer starting points: each sets fidelity and strength. You can still change both afterwards.">
@@ -3252,7 +3251,8 @@
           </div>
           <label>Strength <span class="mod-val">{{ post.face_strength.toFixed(2) }}</span></label>
           <input type="range" min="0.1" max="1" step="0.05" v-model.number="post.face_strength" title="How much of the repaired face is used">
-          <template v-if="post.face_model !== 'restoreformer'">
+          <p v-if="String(post.face_model).startsWith('gpen')" class="mod-note">GPEN-BFR: non-commercial licence</p>
+          <template v-if="(post.face_model || 'codeformer') === 'codeformer'">
             <label title="Low: cleanest face. High: keeps more of the person's own features.">Fidelity <span class="mod-val">{{ post.face_fidelity.toFixed(2) }}</span></label>
             <input type="range" min="0" max="1" step="0.05" v-model.number="post.face_fidelity">
             <p class="mod-note">CodeFormer: non-commercial licence</p>
@@ -3287,6 +3287,30 @@
           <div class="mod-foot">
             <button class="primary mod-go" :disabled="!tool.source" @click="toolDepth">Make depth map</button>
             <span class="mod-plate">Depth unit · DM-2</span>
+          </div>
+        </div>
+
+        <div id="rack-colorize" class="card rack-module">
+          <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🎨</span>
+            <h3>Colourise</h3><button class="mod-reset" @click.stop="resetToolPart('colorize')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">DDColor</span></div>
+          <p class="mod-desc" title="The picture's own light and shade are kept at full sharpness; only the colour is new. Works on any picture: a colour photo is made grey first and coloured again.">Colour for black-and-white or faded photos.</p>
+          <label>Colours</label>
+          <div class="seg mod-seg">
+            <button :class="{on: post.colorize.model === 'ddcolor'}" @click="post.colorize.model = 'ddcolor'" title="Natural, true-to-life colours: old family photos, street scenes">Natural</button>
+            <button :class="{on: post.colorize.model === 'artistic'}" @click="post.colorize.model = 'artistic'" title="Bolder, richer colours: posters, film stills, a livelier look">Bold</button>
+          </div>
+          <label>Detail</label>
+          <div class="seg mod-seg">
+            <button v-for="z in [256, 384, 512]" :key="'colz' + z" :class="{on: +post.colorize.size === z}" @click="post.colorize.size = z"
+                    :title="z === 256 ? 'Quick; colours the big areas well' : z === 384 ? 'Colour for smaller things too' : 'Colour for the smallest things (faces in a crowd); slowest'">{{ z === 256 ? 'Quick' : z === 384 ? 'More' : 'Most' }}</button>
+          </div>
+          <label title="How much of the new colour is used: lower keeps some of the picture's own tint (sepia, a faded print)">Amount <span class="mod-val">{{ Math.round((post.colorize.amount ?? 1) * 100) }}%</span></label>
+          <input type="range" min="0.2" max="1" step="0.05" v-model.number="post.colorize.amount" @dblclick="post.colorize.amount = 1"
+                 title="1 = all new colour · lower keeps some of the old tint (double-click: 100%)">
+          <p class="mod-note">DDColor is Apache-2.0: free to use, also commercially. The first use downloads it.</p>
+          <div class="mod-foot">
+            <button class="primary mod-go" :disabled="!tool.source" @click="toolColorize">Colourise</button>
+            <span class="mod-plate">Colour unit · CL-1</span>
           </div>
         </div>
 
@@ -5135,25 +5159,26 @@
               <div class="hint">Drag any marker to adjust it. A face needs both eyes, or the nose and the mouth; what you skip is filled in (hollow markers). Works best on faces shaped roughly like a person's.</div></div>
           </div>
           <label>Model</label>
-          <div class="seg">
-            <button :class="{on: (form.swap.model || 'hyperswap') === 'hyperswap'}" @click="form.swap.model = 'hyperswap'" title="FaceFusion's HyperSwap 1c (2025): draws the new face at 256 px, sharper skin, eyes and outline, closer likeness. ~400 MB the first time. Licence: ResearchRAIL (research use)">★ HyperSwap 1c</button>
-            <button :class="{on: form.swap.model === 'inswapper'}" @click="form.swap.model = 'inswapper'" title="InsightFace's inswapper (the one before 1.6.31): 128 px, quick. ~280 MB the first time. Licence: non-commercial research use only">inswapper</button>
-          </div>
+          <select :value="swapModel.id" @change="form.swap.model = $event.target.value" :title="swapModel.tip + '. ' + swapModel.licence">
+            <option v-for="m in swapModels" :key="'swm' + m.id" :value="m.id" :title="m.tip">{{ m.label }} · {{ m.px }} px</option>
+          </select>
+          <div class="hint">{{ swapModel.tip }}.</div>
           <label>Detail</label>
           <div class="seg">
-            <button :class="{on: form.swap.boost === 1}" @click="form.swap.boost = 1" :title="(form.swap.model === 'inswapper' ? '128' : '256') + ' px swap: quick; fine for most faces'">Normal</button>
-            <button :class="{on: form.swap.boost === 2}" @click="form.swap.boost = 2" :title="'“Pixel boost” ' + (form.swap.model === 'inswapper' ? '256' : '512') + ' px: sharper for big, close-up faces (4× the work)'">Sharper ({{ form.swap.model === 'inswapper' ? '256' : '512' }} px)</button>
+            <button :class="{on: form.swap.boost === 1}" @click="form.swap.boost = 1" :title="swapModel.px + ' px swap: quick; fine for most faces'">Normal</button>
+            <button :class="{on: form.swap.boost === 2}" @click="form.swap.boost = 2" :title="'“Pixel boost” ' + swapModel.px * 2 + ' px: sharper for big, close-up faces (4× the work)'">Sharper ({{ swapModel.px * 2 }} px)</button>
           </div>
           <label>Likeness: {{ swapStrengthText }}</label>
           <input type="range" min="0" max="1" step="0.05" :value="form.swap.strength ?? 0.5" @input="form.swap.strength = +$event.target.value"
                  title="How strongly the new face replaces the old one. The middle is the model as it is; left keeps a little of the person in the picture, right pushes the new likeness harder">
           <label class="check" title="Hair, hands, glasses or a microphone in front of the face stay in front (FaceFusion's occlusion finder, XSeg; ~70 MB the first time)"><input type="checkbox" :checked="form.swap.occlusion !== false" @change="form.swap.occlusion = $event.target.checked"> Keep what's in front of the face (hair, hands, glasses)</label>
+          <label v-if="form.swap.occlusion !== false" class="check sub-check" title="Three occlusion finders (XSeg 1, 2 and 3) instead of one: a hand, a strand of hair or a cup is kept in front if any of them sees it. A little slower; ~140 MB more the first time"><input type="checkbox" :checked="form.swap.occlusion === 'many'" @change="form.swap.occlusion = $event.target.checked ? 'many' : true"> 🔍 Thorough (three finders)</label>
           <label class="check" title="Swap only the face itself: skin, eyes, eyebrows, nose and mouth. The hairline, ears and neck stay as they are, for cleaner edges (BiSeNet face parser; ~90 MB the first time)"><input type="checkbox" v-model="form.swap.region"> Only the face itself (not the hairline, ears or neck)</label>
           <label>Keep their expression: {{ form.swap.expression ? Math.round(form.swap.expression * 100) + '%' : 'off' }}</label>
           <input type="range" min="0" max="1" step="0.05" v-model.number="form.swap.expression"
                  title="The person's own expression (smile, open mouth, raised eyebrows) brought back onto the new face with LivePortrait. Off: the swapped face as it comes. ~330 MB the first time">
           <label class="check" title="Restore faces (CodeFormer, fidelity 0.7, blended 60% so skin texture survives) after the swap"><input type="checkbox" v-model="form.swap.restore"> Tidy the new face (CodeFormer · 0.7 · 60%)</label>
-          <p class="hint">{{ form.swap.model === 'inswapper' ? 'inswapper_128 is licensed for non-commercial research use only' : 'HyperSwap 1c is licensed for research use (FaceFusion’s ResearchRAIL)' }}, and every result is checked: explicit results aren't saved. First use downloads ~{{ form.swap.model === 'inswapper' ? '450' : '570' }} MB.</p>
+          <p class="hint">{{ swapModel.licence }}, and every result is checked: explicit results aren't saved. {{ swapModel.mb ? 'First use downloads ~' + swapModel.mb + ' MB.' : 'The first use downloads it.' }}</p>
         </template>
         <template v-else-if="form.i2i_mode === 'relight'">
           <div class="hint">New light on the picture with IC-Light (on one of your Stable Diffusion 1.5 models). The same settings as Tools → 💡 Relight, where there are a few more.</div>
@@ -7474,8 +7499,7 @@
           <div class="row">
             <span class="hint">Restore faces</span>
             <select v-model="post.face_model" title="Face model">
-              <option value="codeformer">CodeFormer</option>
-              <option value="restoreformer">RestoreFormer</option>
+              <option v-for="fm in faceModels" :key="'dfm' + fm.id" :value="fm.id">{{ fm.label }}</option>
             </select>
             <input type="range" min="0.1" max="1" step="0.05" v-model.number="post.face_strength">
             <span class="hint">{{ post.face_strength.toFixed(2) }}</span>

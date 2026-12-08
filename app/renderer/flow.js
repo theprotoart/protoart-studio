@@ -1393,7 +1393,7 @@
           if (people && !people.length) throw new Error("👥 Cable a photo into A1 (the 1st face from the left), B1…");
           return run("faceswap", { init_image: path, face: people ? people[0].face : ins.face && ins.face.path, more_faces: more,
                                    ...(people ? { people } : {}), which: people ? "all" : n.which || "all", boost: sw.boost || 1, swapper: sw.model || "hyperswap",
-                                   restore: sw.restore !== false, consent: true, occlusion: sw.occlusion !== false, region: !!sw.region,
+                                   restore: sw.restore !== false, consent: true, occlusion: sw.occlusion === false ? false : sw.occlusion === "many" ? "many" : true, region: !!sw.region,
                                    strength: sw.strength ?? 0.5, expression: sw.expression || 0 });
         }
         if (n.type === "expand") {  // ↔ outpainting with FLUX.2 Klein's outpaint LoRA (Image to image → Expand)

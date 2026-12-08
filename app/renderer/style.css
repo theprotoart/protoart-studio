@@ -30,6 +30,7 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 label { display: block; color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
 label.check { display: flex; gap: 6px; align-items: center; color: var(--text); }
 label.check input { width: auto; }
+label.check.sub-check { margin-left: 22px; font-size: 12px; }
 .hint { color: var(--muted); font-size: 11px; font-weight: normal; }
 .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .row.small { font-size: 12px; gap: 14px; }

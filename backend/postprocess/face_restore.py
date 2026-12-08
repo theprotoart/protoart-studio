@@ -1,4 +1,4 @@
-"""Face restoration with RestoreFormer (default) or CodeFormer.
+"""Face restoration with CodeFormer (default), RestoreFormer or GPEN-BFR (512 / 1024).
 
 Pipeline: detect faces (RetinaFace, via facexlib) -> align each face to 512x512 ->
 restore it with the chosen model -> blend with the original by `strength` -> paste back
@@ -7,8 +7,11 @@ using a face-parsing mask so edges are seamless.
 Detection and parsing run on the CPU (small models, and more reliable than MPS);
 the restoration model itself runs on the Apple GPU when available.
 
-Both model files are official release downloads, checked against pinned SHA-256 hashes before
-they are loaded (with torch's weights_only loader, so they can't run code).
+CodeFormer and RestoreFormer are official release downloads, checked against pinned SHA-256 hashes before
+they are loaded (with torch's weights_only loader, so they can't run code). GPEN-BFR (Yang et al., CVPR 2021) comes as
+FaceFusion's ONNX files from Hugging Face (ONNX can't run code either); it works at 512 or 1024 px, so the faces are
+cut out at that size, and it's fed as FaceFusion's face_enhancer feeds it: RGB in -1..1, out -1..1. Its weights are for
+non-commercial use (FaceFusion lists it so).
 """
 import hashlib
 import urllib.request
@@ -33,6 +36,11 @@ MODELS = {
         "label": "CodeFormer",
         "mb": 360,
     },
+    # GPEN-BFR (yangxy/GPEN), FaceFusion's ONNX exports: non-commercial
+    "gpen512": {"repo": "facefusion/models-3.0.0", "file": "gpen_bfr_512.onnx", "onnx": True, "size": 512,
+                "label": "GPEN-BFR 512", "mb": 284},
+    "gpen1024": {"repo": "facefusion/models-3.0.0", "file": "gpen_bfr_1024.onnx", "onnx": True, "size": 1024,
+                 "label": "GPEN-BFR 1024", "mb": 290},
 }
 
 # Kept for anything that imported the old name.
@@ -40,7 +48,13 @@ RESTOREFORMER_URL = MODELS["restoreformer"]["url"]
 
 
 def model_key(name) -> str:
-    return "restoreformer" if str(name or "").lower() == "restoreformer" else "codeformer"  # CodeFormer is the default
+    key = str(name or "").lower()
+    return key if key in MODELS else "codeformer"  # CodeFormer is the default
+
+
+def face_size(name) -> int:
+    """The size each face is cut out at for this model (512, or 1024 for GPEN-BFR 1024)."""
+    return int(MODELS[model_key(name)].get("size", 512))
 
 
 def model_label(name) -> str:
@@ -83,25 +97,41 @@ class FaceRestorer:
         self.weights_dir = Path(weights_dir)
         self.emit = emit
         self.models = {}   # one restoration model kept loaded at a time
-        self.helper = None
+        self.helpers = {}  # face size -> facexlib's helper (512; 1024 for GPEN-BFR 1024)
 
-    def _get_helper(self):
-        if self.helper is None:
+    @property
+    def helper(self):  # (older code read .helper)
+        return self.helpers.get(512)
+
+    def _get_helper(self, size=512):
+        if size not in self.helpers:
             from facexlib.utils.face_restoration_helper import FaceRestoreHelper
-            if self.emit:
+            if self.emit and not self.helpers:
                 self.emit({"type": "status", "msg": "Preparing face detector (first time downloads ~150 MB)…"})
-            self.helper = FaceRestoreHelper(
-                upscale_factor=1, face_size=512, crop_ratio=(1, 1), det_model="retinaface_resnet50",
+            self.helpers[size] = FaceRestoreHelper(
+                upscale_factor=1, face_size=size, crop_ratio=(1, 1), det_model="retinaface_resnet50",
                 save_ext="png", use_parse=True, device=self.torch.device("cpu"),
                 model_rootpath=str(self.weights_dir / "facexlib"),
             )
-        return self.helper
+        return self.helpers[size]
 
     def _get_model(self, key: str):
         if key in self.models:
             return self.models[key]
         torch = self.torch
         info = MODELS[key]
+        if info.get("onnx"):  # GPEN-BFR: an ONNX file from Hugging Face, run on the processor
+            import onnxruntime as ort
+            from huggingface_hub import hf_hub_download, try_to_load_from_cache
+            if self.emit and not isinstance(try_to_load_from_cache(info["repo"], info["file"]), str):
+                self.emit({"type": "status", "msg": f"Downloading {info['label']} (~{info['mb']} MB), first time only…"})
+            opts = ort.SessionOptions()
+            opts.log_severity_level = 3
+            net = ort.InferenceSession(hf_hub_download(info["repo"], info["file"]), sess_options=opts,
+                                       providers=["CPUExecutionProvider"])
+            self.models.clear()
+            self.models[key] = net
+            return net
         ckpt = _download(info["url"], self.weights_dir / info["file"], self.emit,
                          sha256=info["sha256"], label=info["label"], mb=info["mb"])
         state = torch.load(ckpt, map_location="cpu", weights_only=True)
@@ -123,8 +153,8 @@ class FaceRestorer:
     def restore(self, pil_image, strength=0.8, model="restoreformer", fidelity=0.5):
         """Return (new PIL image, number of faces restored).
 
-        model: "restoreformer" (default) or "codeformer". fidelity (CodeFormer only, 0-1): higher keeps more
-        of the person's own features, lower gives a cleaner face.
+        model: "codeformer", "restoreformer", "gpen512" or "gpen1024". fidelity (CodeFormer only, 0-1): higher keeps
+        more of the person's own features, lower gives a cleaner face.
         """
         import time
         import cv2
@@ -137,7 +167,7 @@ class FaceRestorer:
         fidelity = float(max(0.0, min(1.0, fidelity)))
         bgr = cv2.cvtColor(np.array(pil_image.convert("RGB")), cv2.COLOR_RGB2BGR)
 
-        h = self._get_helper()
+        h = self._get_helper(face_size(key))
         h.clean_all()
         h.read_image(bgr)
         # finding the faces is the slow part on big pictures (RetinaFace on the processor): look on a copy whose short
@@ -149,7 +179,13 @@ class FaceRestorer:
             return pil_image, 0
 
         net = self._get_model(key)
+        onnx = bool(MODELS[key].get("onnx"))
         for face in h.cropped_faces:
+            if onnx:
+                out = self._run_onnx(net, face)
+                blended = (strength * out.astype(np.float32) + (1 - strength) * face.astype(np.float32))
+                h.add_restored_face(np.clip(blended, 0, 255).astype(np.uint8))
+                continue
             x = torch.from_numpy(face[:, :, ::-1].copy()).permute(2, 0, 1).float() / 255.0  # BGR->RGB, CHW
             x = (x - 0.5) / 0.5
             with torch.no_grad():
@@ -168,3 +204,18 @@ class FaceRestorer:
             torch.mps.empty_cache()
         print(f"[timing] face restore ({key}): {len(h.cropped_faces)} face(s) in {time.time() - started:.1f}s", flush=True)
         return Image.fromarray(cv2.cvtColor(result.astype(np.uint8), cv2.COLOR_BGR2RGB)), len(h.cropped_faces)
+
+    @staticmethod
+    def _run_onnx(net, face_bgr):
+        """GPEN-BFR on one aligned face (BGR uint8) -> the restored face (BGR uint8), fed as FaceFusion's face_enhancer
+        feeds it: RGB, -1..1, NCHW; a "weight" input (some exports have one) gets 1."""
+        x = (face_bgr[:, :, ::-1].astype(np.float32) / 255.0 - 0.5) / 0.5
+        feed = {}
+        for i in net.get_inputs():
+            if i.name == "weight":
+                feed[i.name] = np.array([1.0], dtype=np.float64 if "double" in i.type else np.float32)
+            else:
+                feed[i.name] = x.transpose(2, 0, 1)[None].astype(np.float32)
+        out = np.asarray(net.run(None, feed)[0][0], np.float32)
+        out = (np.clip(out, -1, 1) + 1) / 2
+        return (out.transpose(1, 2, 0) * 255.0).round().astype(np.uint8)[:, :, ::-1]

@@ -1062,6 +1062,7 @@ class Engine:
         self.fuse_ok = False     # plain fp16 SD/SDXL weights can have LoRAs fused
         self.embeddings = set()  # textual-inversion tokens loaded into the current model
         self.face_restorer = None  # RestoreFormer, small: kept loaded once used
+        self.colorizer = None  # 🎨 (model key, DDColor's ONNX session), kept once used
         self.enhancer = None       # Finegrain enhancer, large: shares the "big model" slot
         self.interrogator = None   # Florence-2 / WD tagger for image -> prompt
         self.output_format = ("png", 92)  # (format, JPEG quality); set from Settings for each job
@@ -3559,7 +3560,7 @@ class Engine:
                     freed.append(name)
                 except Exception as e:  # noqa: BLE001
                     print(f"[memory] couldn't stop {name}:", e, flush=True)
-        if any(getattr(self, a, None) is not None for a in ("interrogator", "face_restorer", "prompt_enhancer", "enhancer")):
+        if any(getattr(self, a, None) is not None for a in ("interrogator", "face_restorer", "prompt_enhancer", "enhancer", "colorizer")):
             freed.append("helper models")
         self.drop_helpers()
         self.release_memory()
@@ -3591,6 +3592,7 @@ class Engine:
         self.depth_estimator = None
         self.face_finder = None
         self.face_swapper = None
+        self.colorizer = None
         self.pose_detector = None
         self.nsfw_checker = None
         self.release_memory()
@@ -5840,7 +5842,7 @@ class Engine:
 
         # "both" = enhance & upscale first, then restore faces on the sharper result (one saved image).
         steps = {"faces": ["faces"], "enhance": ["enhance"], "both": ["enhance", "faces"], "depth": ["depth"],
-                 "canny": ["canny"]}.get(action)
+                 "canny": ["canny"], "colorize": ["colorize"]}.get(action)
         if not steps:
             raise UserError(f"Unknown action: {action}")
         out = image
@@ -5858,6 +5860,24 @@ class Engine:
                 out = cnet.depth_image(est, out, style, threshold=thr, near=near)
                 settings["depth"] = {"model": cnet.DEPTH_MODELS[size][0], "size": size, "style": style,
                                      **({"threshold": thr} if thr > 0 else {}), **({"near": near} if near < 1 else {})}
+                continue
+            if step == "colorize":  # 🎨 Colourise (DDColor): colour for a black-and-white or faded photo
+                import colorize as col
+                key = col.model_of(args.get("colorize_model"))
+                if getattr(self, "colorizer", None) is None or self.colorizer[0] != key:
+                    self.colorizer = None
+                    try:
+                        self.colorizer = (key, col.load(key, emit=self.emit))
+                    except Exception as e:  # noqa: BLE001
+                        if col.is_cached(key):
+                            raise
+                        raise UserError(f"Couldn't download {col.MODELS[key]['label']}: check the internet connection. ({e})")
+                size, amount = col.size_of(args.get("size") or 256), float(args.get("amount", 1.0))
+                self.emit({"type": "status", "msg": f"Colourising ({col.MODELS[key]['label']})…"})
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 1})
+                out = col.colorize(self.colorizer[1], out, size=size, amount=amount)
+                settings["colorize"] = {"model": col.MODELS[key]["label"], "size": size, "amount": round(amount, 2),
+                                        "licence": col.LICENCE}
                 continue
             if step == "canny":  # ✏️ Canny edges (ComfyUI's Canny node): white lines on black, at the picture's size
                 import controlnet as cnet
@@ -5981,7 +6001,8 @@ class Engine:
                 else:
                     out = restored
                 settings["face_restore"] = info
-        kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth", "canny": "canny"}[action]
+        kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth", "canny": "canny",
+                "colorize": "colorized"}[action]
         if kind not in ("depth", "canny"):  # (a depth map or an edge map: no transparency)
             out = put_alpha(out, alpha)
 
@@ -8615,7 +8636,7 @@ class Engine:
             if marks:
                 marks = [[[x * s, y * s] for x, y in m] for m in marks]
             boxes = [[v * s for v in b] if b else None for b in boxes]
-        model = fsw.model_of(args.get("swapper"))  # ★ HyperSwap 1c (default) or inswapper 128
+        model = fsw.model_of(args.get("swapper"))  # ★ HyperSwap 1c (default), AlphaFace, GhostFace v1-v3 or inswapper
         if self.face_swapper is None or getattr(self.face_swapper, "model", "inswapper") != model:
             if self.face_finder is None:
                 self.emit({"type": "status", "msg": "Preparing the face finder…"})
@@ -8626,8 +8647,9 @@ class Engine:
             except Exception as e:  # noqa: BLE001
                 if fsw.is_cached(model):
                     raise
-                raise UserError(f"Couldn't download the face swap model {fsw.MODELS[model]['label']} (~{fsw.MODELS[model]['mb']} MB): "
-                                f"check the internet connection, or pick inswapper. ({e})")
+                mb = fsw.download_mb(model)
+                raise UserError(f"Couldn't download the face swap model {fsw.MODELS[model]['label']}"
+                                + (f" (~{mb} MB)" if mb else "") + f": check the internet connection, or pick another model. ({e})")
         refined = 0
         if marks and any(boxes):  # ▭ a boxed face: the face finder, looking only there, places its eyes, nose and mouth
             marks = [list(m) for m in marks]
@@ -8646,7 +8668,7 @@ class Engine:
                 image, got = self.face_swapper.swap(face_pic, image, which=which,
                                                     source_index=args.get("face_index") or 0, boost=args.get("boost") or 1,
                                                     extra_faces=extra, marks=marks if len(jobs) == 1 else None,
-                                                    occlusion=bool(args.get("occlusion")), region=bool(args.get("region")),
+                                                    occlusion=fsw.occlusion_mode(args.get("occlusion")), region=bool(args.get("region")),
                                                     strength=max(0.0, min(1.0, float(args.get("strength", 0.5)))),
                                                     expression=max(0.0, min(1.0, float(args.get("expression") or 0))))
             except ValueError as e:
@@ -8668,7 +8690,7 @@ class Engine:
                                                        "face_fidelity": args.get("face_fidelity", 0.7)})
             info["restore"] = finfo
         score = self._swap_safeguard(image, "Face swap")
-        settings = {"prompt": "face swap", "model": {"hyperswap": "hyperswap_1c_256"}.get(model, "inswapper_128"),
+        settings = {"prompt": "face swap", "model": fsw.MODEL_FILES.get(model, "inswapper_128"),
                     "width": image.width, "height": image.height,
                     "seed": 0, "faceswap": info, "seconds": round(time.time() - started, 1),
                     "licence": self.face_swapper.licence}

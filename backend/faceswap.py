@@ -4,12 +4,15 @@ How it works (the same method as FaceFusion / roop, written for this app):
   1. RetinaFace (facexlib, already used by Restore faces) finds the faces and their 5 landmarks.
   2. ArcFace w600k_r50 turns the source face into an identity vector.
   3. The swapper redraws each chosen target face with that identity: ★ HyperSwap 1c (FaceFusion, 2025; the
-     default) at 256 px, or InsightFace's inswapper_128 at 128 px. "Pixel boost" doubles that, as 2 × 2 tiles.
+     default), AlphaFace (2026) or GhostFace v1 / v2 / v3 (ai-forever, 2022) at 256 px, or InsightFace's inswapper_128
+     at 128 px. "Pixel boost" doubles that, as 2 × 2 tiles.
   4. The new face is warped back and blended in with a soft mask; Restore faces (CodeFormer) can tidy it.
 
 Models (downloaded once from Hugging Face): arcface_w600k_r50.onnx (~170 MB) and the swapper: hyperswap_1c_256.onnx
 (~400 MB, FaceFusion's ResearchRAIL licence: research use) or inswapper_128_fp16.onnx (~280 MB, InsightFace:
-non-commercial research use only). Results are labelled with the swapper's licence.
+non-commercial research use only), alphaface_256.onnx (non-commercial, as FaceFusion lists it) or ghost_N_256.onnx
+(515 / 739 / 856 MB, Apache-2.0; with FaceFusion's 22 MB crossface_ghost.onnx converter). Results are labelled with
+the swapper's licence. The models are the ones VisoMaster-Fusion also uses; none of its (GPL) code is.
 HyperSwap is fed as FaceFusion feeds it (processors/modules/face_swapper/core.py): the normalised ArcFace identity as
 "source", the face aligned to the arcface_128 template at 256 px, RGB scaled to -1..1 as "target"; it answers in -1..1.
 Only swap faces you have permission to use.
@@ -18,12 +21,29 @@ import numpy as np
 
 REPO = "facefusion/models-3.0.0"  # ArcFace and inswapper
 ARCFACE = "arcface_w600k_r50.onnx"
+# kind: how the model is fed (FaceFusion's processors/modules/face_swapper/core.py); tpl: the face template it was trained on
+GHOST_LICENCE = "GhostFace (ai-forever, 2022): Apache-2.0"
 MODELS = {
     "hyperswap": {"label": "HyperSwap 1c", "repo": "facefusion/models-3.3.0", "file": "hyperswap_1c_256.onnx",
-                  "size": 256, "mb": 403, "licence": "HyperSwap 1c (FaceFusion): ResearchRAIL, research use"},
+                  "size": 256, "mb": 403, "kind": "hyperswap", "tpl": "arcface_128",
+                  "licence": "HyperSwap 1c (FaceFusion): ResearchRAIL, research use"},
+    "alphaface": {"label": "AlphaFace", "repo": "facefusion/models-3.9.0", "file": "alphaface_256.onnx",
+                  "size": 256, "mb": 0, "kind": "alphaface", "tpl": "arcface_128",
+                  "licence": "AlphaFace (Yu et al., 2026): non-commercial, as FaceFusion lists it"},
+    "ghost1": {"label": "GhostFace v1", "repo": REPO, "file": "ghost_1_256.onnx", "size": 256, "mb": 515,
+               "kind": "ghost", "tpl": "arcface_112_v1", "licence": GHOST_LICENCE},
+    "ghost2": {"label": "GhostFace v2", "repo": REPO, "file": "ghost_2_256.onnx", "size": 256, "mb": 739,
+               "kind": "ghost", "tpl": "arcface_112_v1", "licence": GHOST_LICENCE},
+    "ghost3": {"label": "GhostFace v3", "repo": REPO, "file": "ghost_3_256.onnx", "size": 256, "mb": 856,
+               "kind": "ghost", "tpl": "arcface_112_v1", "licence": GHOST_LICENCE},
     "inswapper": {"label": "inswapper 128", "repo": REPO, "file": "inswapper_128_fp16.onnx",
-                  "size": 128, "mb": 280, "licence": "inswapper_128 (InsightFace): non-commercial research use only"},
+                  "size": 128, "mb": 280, "kind": "inswapper", "tpl": "arcface_128",
+                  "licence": "inswapper_128 (InsightFace): non-commercial research use only"},
 }
+# GhostFace takes ArcFace's identity through FaceFusion's converter (CrossFace) first
+GHOST_CONVERTER = {"repo": "facefusion/models-3.4.0", "file": "crossface_ghost.onnx", "mb": 22}
+# saved with each picture (settings "model")
+MODEL_FILES = {k: v["file"].rsplit(".", 1)[0].replace("_fp16", "") for k, v in MODELS.items()}
 DEFAULT = "hyperswap"
 ARCFACE_MB = 170
 SWAPPER = MODELS["inswapper"]["file"]  # (older code and tests)
@@ -36,6 +56,11 @@ LICENCE = MODELS[DEFAULT]["licence"]
 EXTRAS = {
     "occluder": {"repo": "facefusion/models-3.1.0", "file": "xseg_1.onnx", "mb": 70,
                  "label": "the occlusion finder (XSeg)"},
+    # 🔍 Thorough: two more XSeg finders, trained differently; a pixel is kept only if all three see the face there
+    "occluder2": {"repo": "facefusion/models-3.1.0", "file": "xseg_2.onnx", "mb": 70,
+                  "label": "the second occlusion finder (XSeg 2)"},
+    "occluder3": {"repo": "facefusion/models-3.2.0", "file": "xseg_3.onnx", "mb": 70,
+                  "label": "the third occlusion finder (XSeg 3)"},
     "parser": {"repo": "facefusion/models-3.0.0", "file": "bisenet_resnet_34.onnx", "mb": 90,
                "label": "the face parser (BiSeNet)"},
     "lp_feature": {"repo": "facefusion/models-3.0.0", "file": "live_portrait_feature_extractor.onnx", "mb": 3,
@@ -49,6 +74,14 @@ EXTRAS = {
 # (not hair, ears, neck or the background)
 FACE_PARTS = (1, 2, 3, 4, 5, 6, 10, 11, 12, 13)
 EXPRESSION_MODELS = ("lp_feature", "lp_motion", "lp_generator")
+OCCLUDERS = {"one": ("occluder",), "many": ("occluder", "occluder2", "occluder3")}
+
+
+def occlusion_mode(value):
+    """The swap's 'Keep what's in front' setting -> None (off), "one" (XSeg) or "many" (🔍 thorough: XSeg 1, 2 and 3)."""
+    if value in (None, False, 0, "", "off"):
+        return None
+    return "many" if str(value) == "many" else "one"
 
 
 def _soft(mask, sigma=5):
@@ -75,8 +108,16 @@ ARCFACE_DST = np.array([[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.736
                         [41.5493, 92.3655], [70.7299, 92.2041]], dtype=np.float32)
 
 
-def template(size):
-    """InsightFace's estimate_norm: the template scaled to `size` (128 / 256 get a small sideways shift)."""
+# FaceFusion's arcface_112_v1 template (GhostFace was trained on it), as fractions of the face's size
+ARCFACE_112_V1 = np.array([[0.35473214, 0.45658929], [0.64526786, 0.45658929], [0.50000000, 0.61154464],
+                           [0.37913393, 0.77687500], [0.62086607, 0.77687500]], dtype=np.float32)
+
+
+def template(size, tpl=None):
+    """InsightFace's estimate_norm: the template scaled to `size` (128 / 256 get a small sideways shift).
+    tpl "arcface_112_v1": GhostFace's template instead."""
+    if tpl == "arcface_112_v1":
+        return ARCFACE_112_V1 * float(size)
     if size % 112 == 0:
         ratio, dx = size / 112.0, 0.0
     else:
@@ -87,19 +128,35 @@ def template(size):
     return dst
 
 
-def align(bgr, landmarks, size):
+def align(bgr, landmarks, size, tpl=None):
     """Warp the face to the template. -> (aligned BGR image, 2×3 matrix)"""
     import cv2
-    M, _ = cv2.estimateAffinePartial2D(np.asarray(landmarks, np.float32), template(size), method=cv2.LMEDS)
+    M, _ = cv2.estimateAffinePartial2D(np.asarray(landmarks, np.float32), template(size, tpl), method=cv2.LMEDS)
     if M is None:
         raise ValueError("couldn't line up that face")
     return cv2.warpAffine(bgr, M, (size, size), borderValue=0.0), M
 
 
+def needs(model=DEFAULT):
+    """The (repo, file) pairs a swapper needs: ArcFace, the swapper, and GhostFace's converter."""
+    m = MODELS[model_of(model)]
+    out = [(REPO, ARCFACE), (m["repo"], m["file"])]
+    if m["kind"] == "ghost":
+        out.append((GHOST_CONVERTER["repo"], GHOST_CONVERTER["file"]))
+    return out
+
+
+def download_mb(model=DEFAULT):
+    """About how much the first swap with this model downloads (0 = not known)."""
+    m = MODELS[model_of(model)]
+    if not m["mb"]:
+        return 0
+    return ARCFACE_MB + m["mb"] + (GHOST_CONVERTER["mb"] if m["kind"] == "ghost" else 0)
+
+
 def is_cached(model=DEFAULT):
     from huggingface_hub import try_to_load_from_cache
-    m = MODELS[model_of(model)]
-    return isinstance(try_to_load_from_cache(REPO, ARCFACE), str) and isinstance(try_to_load_from_cache(m["repo"], m["file"]), str)
+    return all(isinstance(try_to_load_from_cache(r, f), str) for r, f in needs(model))
 
 
 def find_faces(face_net, image, min_score=0.6):
@@ -147,7 +204,8 @@ def refine_in_box(face_net, image, box, min_score=0.3):
 
 class FaceSwapper:
     def __init__(self, face_net, emit=None, model=DEFAULT):
-        """face_net: facexlib's RetinaFace (detailer.FaceFinder(...).net). model: "hyperswap" (default) or "inswapper"."""
+        """face_net: facexlib's RetinaFace (detailer.FaceFinder(...).net). model: a key of MODELS ("hyperswap", the
+        default, "alphaface", "ghost1"/"ghost2"/"ghost3" or "inswapper")."""
         import onnxruntime as ort
         from huggingface_hub import hf_hub_download
         self.emit = emit or (lambda m: None)
@@ -156,7 +214,9 @@ class FaceSwapper:
         spec = MODELS[self.model]
         self.size, self.licence, self.label = spec["size"], spec["licence"], spec["label"]
         if not is_cached(self.model):
-            self.emit({"type": "status", "msg": f"Downloading the face swap model {spec['label']} (first time only, ~{spec['mb'] + ARCFACE_MB} MB)…"})
+            mb = download_mb(self.model)
+            self.emit({"type": "status", "msg": f"Downloading the face swap model {spec['label']} (first time only"
+                                                + (f", ~{mb} MB" if mb else "") + ")…"})
         swapper_path = hf_hub_download(spec["repo"], spec["file"])
         arcface_path = hf_hub_download(REPO, ARCFACE)
         prov = ["CPUExecutionProvider"]  # CoreML gives no gain for these small models and can fail to compile
@@ -164,10 +224,22 @@ class FaceSwapper:
         opts.log_severity_level = 3
         self.swapper = ort.InferenceSession(swapper_path, sess_options=opts, providers=prov)
         self.arcface = ort.InferenceSession(arcface_path, sess_options=opts, providers=prov)
-        self.emap = self._emap(swapper_path) if self.model == "inswapper" else None  # HyperSwap takes ArcFace as it is
+        self.emap = self._emap(swapper_path) if self.kind == "inswapper" else None  # the others take ArcFace as it is
+        self.converter = None
+        if self.kind == "ghost":
+            self.converter = ort.InferenceSession(hf_hub_download(GHOST_CONVERTER["repo"], GHOST_CONVERTER["file"]),
+                                                  sess_options=opts, providers=prov)
         self.in_names = [i.name for i in self.swapper.get_inputs()]
         self.in_types = {i.name: i.type for i in self.swapper.get_inputs()}
         self._extra = {}  # extra models, loaded on first use
+
+    @property
+    def kind(self):  # how the model is fed: "hyperswap", "alphaface", "ghost" or "inswapper"
+        return MODELS[model_of(self.model)]["kind"]
+
+    @property
+    def tpl(self):  # the face template it was trained on
+        return MODELS[model_of(self.model)]["tpl"]
 
     @staticmethod
     def _emap(path):
@@ -193,34 +265,37 @@ class FaceSwapper:
                     raise ValueError("no face found in the face picture (use a clear, front-facing photo)")
                 continue  # an extra photo without a clear face is skipped
             f = fs[min(int(index or 0), len(fs) - 1)] if k == 0 else fs[0]
-            embs.append(self._arc(pic, f))
-        emb = np.mean(embs, axis=0)
-        emb = emb / (np.linalg.norm(emb) + 1e-8)
-        if self.emap is None:  # HyperSwap: the normalised ArcFace identity
-            return emb.reshape(1, -1).astype(np.float32), len(embs)
-        latent = emb.reshape(1, -1) @ self.emap
-        return (latent / (np.linalg.norm(latent) + 1e-8)).astype(np.float32), len(embs)
+            embs.append(self._arc(pic, f, raw=self.kind in ("alphaface", "ghost")))
+        return self._latent(np.mean(embs, axis=0)), len(embs)
 
-    def _arc(self, image, face):
+    def _latent(self, emb):
+        """An ArcFace identity (averaged over the photos) -> what this swapper takes as "source"
+        (as FaceFusion's prepare_source_embedding feeds each kind)."""
+        emb = np.asarray(emb, np.float32).reshape(1, -1)
+        if self.kind == "alphaface":  # ArcFace as it comes out (not normalised)
+            return emb.astype(np.float32)
+        if self.kind == "ghost":  # through the CrossFace converter, not normalised afterwards
+            net = self.converter
+            out = net.run(None, {net.get_inputs()[0].name: emb.reshape(-1, 512).astype(np.float32)})[0]
+            return np.asarray(out, np.float32).reshape(1, -1)
+        emb = emb / (np.linalg.norm(emb) + 1e-8)
+        if getattr(self, "emap", None) is None:  # HyperSwap: the normalised ArcFace identity
+            return emb.astype(np.float32)
+        latent = emb @ self.emap  # inswapper: mapped by the model's own matrix
+        return (latent / (np.linalg.norm(latent) + 1e-8)).astype(np.float32)
+
+    def _arc(self, image, face, raw=False):
+        """ArcFace identity of one face: normalised, or (raw=True) as the network gives it."""
         import cv2
         bgr = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
         crop, _ = align(bgr, face["landmarks"], 112)
         blob = cv2.dnn.blobFromImage(crop, 1.0 / 127.5, (112, 112), (127.5, 127.5, 127.5), swapRB=True)
-        emb = self.arcface.run(None, {self.arcface.get_inputs()[0].name: blob})[0].reshape(-1)
-        return emb / (np.linalg.norm(emb) + 1e-8)
+        emb = self.arcface.run(None, {self.arcface.get_inputs()[0].name: blob})[0].reshape(-1).astype(np.float32)
+        return emb if raw else emb / (np.linalg.norm(emb) + 1e-8)
 
     def identity(self, image, face):
-        """ArcFace identity of one face, mapped for the swapper (normalised)."""
-        import cv2
-        bgr = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
-        crop, _ = align(bgr, face["landmarks"], 112)
-        blob = cv2.dnn.blobFromImage(crop, 1.0 / 127.5, (112, 112), (127.5, 127.5, 127.5), swapRB=True)
-        emb = self.arcface.run(None, {self.arcface.get_inputs()[0].name: blob})[0].reshape(-1)
-        emb = emb / (np.linalg.norm(emb) + 1e-8)
-        if self.emap is None:
-            return emb.reshape(1, -1).astype(np.float32)
-        latent = emb.reshape(1, -1) @ self.emap
-        return (latent / (np.linalg.norm(latent) + 1e-8)).astype(np.float32)
+        """ArcFace identity of one face, made ready for the swapper."""
+        return self._latent(self._arc(image, face, raw=self.kind in ("alphaface", "ghost")))
 
     # ---------------------------------------------------------------- extras
     def _net(self, key):
@@ -248,15 +323,19 @@ class FaceSwapper:
             self.emit({"type": "status", "msg": f"Face swap: {what} was skipped ({str(e)[:80]})"})
             return None
 
-    def occlusion_mask(self, crop_bgr):
+    def occlusion_mask(self, crop_bgr, mode="one"):
         """1 where the face shows, 0 where something is in front of it (hair, a hand, glasses, a microphone), on the
-        aligned face before it's swapped: XSeg, BGR 0..1 at 256 px (NHWC)."""
+        aligned face before it's swapped: XSeg, BGR 0..1 at 256 px (NHWC). mode "many" (🔍 thorough): XSeg 1, 2 and 3,
+        keeping a pixel only where all of them see the face (FaceFusion's "many" occluder)."""
         import cv2
         n = crop_bgr.shape[0]
-        net = self._net("occluder")
         x = cv2.resize(crop_bgr, (256, 256)).astype(np.float32)[None] / 255.0
-        m = np.asarray(net.run(None, {net.get_inputs()[0].name: x})[0][0], np.float32).squeeze()
-        return _soft(cv2.resize(np.clip(m, 0, 1), (n, n)))
+        masks = []
+        for key in OCCLUDERS.get(mode, OCCLUDERS["one"]):
+            net = self._net(key)
+            m = np.asarray(net.run(None, {net.get_inputs()[0].name: x})[0][0], np.float32).squeeze()
+            masks.append(cv2.resize(np.clip(m, 0, 1), (n, n)))
+        return _soft(np.minimum.reduce(masks))
 
     def region_mask(self, crop_bgr):
         """1 on the face itself (skin, eyebrows, eyes, glasses, nose, mouth, lips), 0 on hair, ears, neck and the
@@ -316,9 +395,10 @@ class FaceSwapper:
         """One aligned face (BGR, the model's size) -> the swapped face (BGR uint8)."""
         import cv2
         n = self.size
-        if self.model == "hyperswap":  # RGB in -1..1 in, -1..1 out
+        signed = self.kind in ("hyperswap", "ghost")
+        if signed:  # HyperSwap, GhostFace: RGB in -1..1 in, -1..1 out
             blob = cv2.dnn.blobFromImage(crop_bgr, 1.0 / 127.5, (n, n), (127.5, 127.5, 127.5), swapRB=True)
-        else:  # inswapper: RGB 0..1 in and out
+        else:  # inswapper, AlphaFace: RGB 0..1 in and out
             blob = cv2.dnn.blobFromImage(crop_bgr, 1.0 / 255.0, (n, n), (0, 0, 0), swapRB=True)
         feeds = {}
         for name in self.in_names:
@@ -327,18 +407,20 @@ class FaceSwapper:
                 arr = arr.astype(np.float16)
             feeds[name] = arr
         out = self.swapper.run(None, feeds)[0][0].astype(np.float32).transpose(1, 2, 0)  # RGB
-        if self.model == "hyperswap":
+        if signed:
             out = out * 0.5 + 0.5
         out = np.clip(out * 255.0, 0, 255).astype(np.uint8)
         return out[:, :, ::-1]  # → BGR
 
     def swap_face(self, bgr, face, latent, boost=1, occlusion=False, region=False):
         """Swap one face in a BGR image (in place copy). boost 1 = the model's size (256 / 128 px), 2 = twice that (4 tiles).
-        occlusion: keep what's in front of the face; region: only the face itself (not hair, ears or neck)."""
+        occlusion: keep what's in front of the face (True / "one": XSeg; "many": 🔍 thorough, XSeg 1 + 2 + 3);
+        region: only the face itself (not hair, ears or neck)."""
         import cv2
         size = self.size * boost
-        crop, M = align(bgr, face["landmarks"], size)
-        keep = self._try("occlusion", self.occlusion_mask, crop) if occlusion else None
+        crop, M = align(bgr, face["landmarks"], size, self.tpl)
+        occ = occlusion_mode(occlusion)
+        keep = self._try("occlusion", self.occlusion_mask, crop, occ) if occ else None
         if boost == 1:
             fake = self._run(crop, latent)
         else:
@@ -378,7 +460,7 @@ class FaceSwapper:
         if abs(strength - 0.5) < 1e-3:
             return latent
         x = float(np.interp(strength, [0, 1], [0.35, -0.35]))
-        tgt = self._arc(target_image, face).reshape(1, -1)  # (normalised)
+        tgt = self._arc(target_image, face, raw=self.kind == "ghost").reshape(1, -1)  # (normalised, but GhostFace's raw)
         return (latent * (1 - x) + tgt * x).astype(np.float32)
 
     def swap(self, source_image, target_image, which="all", source_index=0, boost=1, extra_faces=(), marks=None,
