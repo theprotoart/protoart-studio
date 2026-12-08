@@ -5204,17 +5204,6 @@ const protoartApp = createApp({
         : ` · ${left.perStep.toFixed(1)} s/step · ${this.formatDuration(left.seconds)} left`;
       return text;
     },
-    jobDrawMp(j, fam) {
-      // ⏱ the megapixels a job really draws: MiniMax-H3 above about 6.5 MP draws at about 2 MP (4 MP with 🧠 Best
-      // quality) and Real-ESRGAN enlarges it (`extra` seconds); 🧠 Best quality alone draws at about 4 MP. Timing the
-      // whole 16 MP said almost 4 hours for a picture made in minutes.
-      const px = (j.width || 1024) * (j.height || 1024);
-      if (fam === "h3") {
-        if (j.h3_upscale !== false && px > 2560 * 2560) return { mp: (j.h3_best ? 2048 * 2048 : 2_100_000) / 1e6, extra: Math.round(px / 1e6 * 6) };
-        if (j.h3_best && px < 2048 * 2048 * 0.9) return { mp: 2048 * 2048 / 1e6, extra: 0 };
-      }
-      return { mp: px / 1e6, extra: 0 };
-    },
     jobEtas() {
       // Estimated seconds for each queued job, plus when it should finish (cumulative).
       let clock = 0;
@@ -5521,6 +5510,17 @@ const protoartApp = createApp({
   },
 
   methods: {
+    jobDrawMp(j, fam) {
+      // ⏱ the megapixels a job really draws: MiniMax-H3 above about 6.5 MP draws at about 2 MP (4 MP with 🧠 Best
+      // quality) and Real-ESRGAN enlarges it (`extra` seconds); 🧠 Best quality alone draws at about 4 MP. Timing the
+      // whole 16 MP said almost 4 hours for a picture made in minutes.
+      const px = (j.width || 1024) * (j.height || 1024);
+      if (fam === "h3") {
+        if (j.h3_upscale !== false && px > 2560 * 2560) return { mp: (j.h3_best ? 2048 * 2048 : 2_100_000) / 1e6, extra: Math.round(px / 1e6 * 6) };
+        if (j.h3_best && px < 2048 * 2048 * 0.9) return { mp: 2048 * 2048 / 1e6, extra: 0 };
+      }
+      return { mp: px / 1e6, extra: 0 };
+    },
     // (and their own LoRAs: a LoRA added in Create isn't added to Image to image, and the other way round)
     swapPrompts(to) {
       const f = this.form;

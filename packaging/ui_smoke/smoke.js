@@ -240,6 +240,9 @@ const CHECK = `
       ["video-fast3", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video"; vm.vid.quality = "fast3"; vm.vid.prompt = 'She says "hello" and waves';
                                 vm.vid.st = { accepted: true, ready: true, reader_ready: true, download_gb: 0, four: true, sizes: [], lengths: [], steps: 8,
                                               fast: { ready: false, download_gb: 18.1 }, fast3: { ready: false, download_mb: 182, steps: 3 } }; }],
+      ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
+                                   vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
+                                               { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],
       ["drop-add", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropAdd.files = [
                                { path: "/d/klein-9b-detail-slider.safetensors", name: "klein-9b-detail-slider.safetensors", kind: "lora", store: "loras", label: "LoRA · FLUX.2", size_gb: 0.08, note: "For FLUX.2 Klein: it's checked against 4B / 9B when you use it.", busy: "", done: "", error: "" },
                                { path: "/d/qwen3-4b-abl-q4_0.gguf", name: "qwen3-4b-abl-q4_0.gguf", kind: "text_encoder", store: "text_encoders", klein: "4b", label: "text reader · FLUX.2 Klein 4B", size_gb: 2.37, note: "A Qwen3-4B text reader (llama.cpp file): it shows in the model list as “FLUX.2 Klein 4B · with this reader”; its fast-engine copy is made the first time you use it.", busy: "", done: "added", error: "" },
