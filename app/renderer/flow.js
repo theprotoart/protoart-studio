@@ -226,7 +226,7 @@
       return {
         make: !m.inpaint,
         redraw: !m.inpaint && (sd || (m.engine === "mlx" && REDRAW_FAST.includes(m.family))),
-        edit: EDIT_IDS.includes(m.id),
+        edit: EDIT_IDS.includes(m.id) || (m.engine === "mlx" && m.family === "flux2" && !!m.klein),  // (your own Klein files too)
       };
     },
     // why a model can't do a step (null when it can)
@@ -1014,7 +1014,7 @@
             const want = short.toLowerCase().replace(/\.(safetensors|ckpt|gguf|sft)$/, "");
             const m = list.find((x) => (x.label || "").toLowerCase().includes(want) || String(x.path || x.id).toLowerCase().includes(want));
             if (m) return m.id;
-            const near = Logic.closest(want, list, (x) => (x.label || "") + " " + String(x.path || ""));
+            const near = Logic.closest(want, list, (x) => (x.label || "") + " " + String(x.path || x.own_file || ""));
             const size = /klein/.test(want) && (/9b/.test(want) ? "9b" : /4b/.test(want) ? "4b" : "");
             const fam = Logic.familyOf(want);
             const same = near || (size && list.find((x) => x.family === "flux2" && new RegExp(size, "i").test(x.label + " " + x.id)))

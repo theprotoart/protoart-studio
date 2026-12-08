@@ -1142,6 +1142,9 @@ class Engine:
              "nsfw_auto": nsfw_words.name_flag(v["label"], k, os.path.basename(
                  str(v.get("file") or v.get("tdict") or v.get("local_dir") or ""))),
              "kept_from": v.get("kept_from"),
+             # 🧩 🔤 your own Klein file or text reader: it edits pictures like the ready-made Klein (Chain's ✏️ step too)
+             "klein": v.get("klein_size") or ({"flux2-klein-4b": "4b", "flux2-klein-9b": "9b"}.get(v.get("mlx_base") or "")),
+             "own_file": str(v.get("klein_file") or v.get("klein_te") or "") or None,
              "can_keep": bool(":" in k and k.startswith("local:") and str(v.get("file") or "").lower().endswith(".safetensors")
                               and str(os.path.realpath(str(v.get("file")))).startswith("/Volumes/"))}
             for k, v in all_models().items() if not v.get("kept_as")
