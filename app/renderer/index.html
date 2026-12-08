@@ -67,7 +67,7 @@
       <button :class="{active: tab==='video'}" @click="openVideo()" title="Video: short clips with sound from a description (MiniMax-H3)"><i class="led"></i>Video</button>
       <button :class="{active: tab==='tools'}" @click="tab='tools'"><i class="led"></i>Tools</button>
       <button :class="{active: tab==='library'}" @click="openLibrary()"><i class="led"></i>Library</button>
-      <div class="nav-more-wrap" @mouseleave="navMore = false">
+      <div class="nav-more-wrap">
         <button class="nav-more" :class="{active: ['train', 'models', 'settings', 'help'].includes(tab), open: navMore}" @click="navMore = !navMore"
                 :aria-expanded="navMore" title="Train, Models, Settings and How to"><i class="led"></i>{{ ({train: 'Train', models: 'Models', settings: 'Settings', help: 'How to'})[tab] || 'More' }} ▾</button>
         <div v-if="navMore" class="nav-more-menu" role="menu" @click="navMore = false">

@@ -2082,6 +2082,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>▾ More stays open</b>: the menu with Train, Models, Settings and How to no longer closes when the pointer strays outside it; it closes when you pick one, click elsewhere or press Esc.",
               "<b>🔗 ComfyUI workflows find your models and LoRAs by a close name</b>: a workflow made on Windows names its files with their folder (“Flux Klein 9B\\klein_snofs_v1_2”) and often a slightly different file than yours. Chain now leaves the folder out and, when the exact name isn't on your Mac, uses your closest one (for example your SNOFS LoRA, or your own Klein 9B merge for another Klein 9B merge), and the note under the toolbar says which it picked.",
               "<b>🎨 100 styles instead of 184</b>: styles that looked almost the same as another one (several warm film looks, several dark moody ones, Comic 2 and 3, two of the anime styles, copies across tabs such as Marble Statue, Low-Poly and Hologram…) are out of the grid, and 🐶 Make previews no longer makes their corgis. A style whose preview was already made stays, a preset or saved setting that uses one still works, and one in your ♥ Favourites stays there.",
               "<b>🎬 ➕ Continue a clip for longer videos</b>: under each clip, <b>➕ Continue</b> makes the next part. It starts where the clip ends (its last ~0.9 s of motion and sound is held at the start of the new part, so they carry on), at the same size, and you get the whole video with the new part joined on. Press ➕ Continue on that one for the part after. Each part takes as long as a clip of its length (about 20 min for 2 s with 🚀 3 steps on an 8 GB Mac), plus a little for the held start.",
@@ -5442,7 +5443,11 @@ const protoartApp = createApp({
       saveJSON(OPTS_KEY, this.opts);
     }
     window.bee.onMenu && window.bee.onMenu((what) => this.menuAction(what));  // Help menu in the Mac menu bar
-    this.dropAddListen();  // 📥 LoRAs, models, text readers, workflows dropped anywhere on the window
+    this.dropAddListen();
+    // ▾ More (Train, Models, Settings, How to): stays open until you pick one, click elsewhere or press Esc (it closed
+    // as soon as the pointer strayed outside it)
+    document.addEventListener("pointerdown", (e) => { if (this.navMore && !(e.target.closest && e.target.closest(".nav-more-wrap"))) this.navMore = false; }, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && this.navMore) this.navMore = false; });  // 📥 LoRAs, models, text readers, workflows dropped anywhere on the window
     if (this.splatOn) this.splStatus();  // 🧊 Make 3D: is this Mac big enough, is it set up
     this.addonRefresh();  // 🧩 installed add-ons (Tools shows their cards)
     setupPanelFolds();  // every panel with a title folds (click the title)
