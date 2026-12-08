@@ -144,7 +144,7 @@ def check(path):
         r = {"kind": "unknown", "store": None, "family": None, "label": "not a model file",
              "note": "Drop .safetensors (LoRAs, models, VAEs, ControlNets), .gguf text readers, or workflows (.json / .zip)."}
     r.update(base)
-    here = where_it_is(p)
+    here = where_it_is(p, r.get("store"))
     if here:
         r["already"] = here
     return r
@@ -166,14 +166,17 @@ def _model_dirs():
         return []
 
 
-def where_it_is(p):
-    """The app folder this file is already in (or under), else None."""
+def where_it_is(p, store=None):
+    """The app folder for `store` (any, when None) this file is already in (or under), else None. (A text reader that
+    was downloaded into a LoRA folder isn't "already in the app": the LoRA list doesn't use it.)"""
     rp = os.path.realpath(str(p))
-    for store, dirs in _folders().items():
+    for st, dirs in _folders().items():
+        if store and st != store:
+            continue
         for d in dirs:
             rd = os.path.realpath(d)
             if rp.startswith(rd.rstrip(os.sep) + os.sep):
-                return store
+                return st
     return None
 
 

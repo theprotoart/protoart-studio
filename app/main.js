@@ -201,9 +201,11 @@ function createWindow() {
   // instead of leaving it blank; the engine keeps running, so jobs aren't lost.
   win.webContents.on("render-process-gone", (_e, d) => {
     console.error("window process gone:", d && d.reason);
+    windowLog("window process gone", d);
     if (d && d.reason !== "clean-exit") setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 800);
   });
-  win.on("unresponsive", () => console.error("window not responding"));
+  win.on("unresponsive", () => { console.error("window not responding"); windowLog("window not responding"); });
+  win.on("responsive", () => windowLog("window responding again"));
   // Right-click in a text box (prompts, names, search boxes): the usual Cut / Copy / Paste / Select All, with
   // spelling suggestions. Elsewhere the page shows its own menus (pictures, models, LoRAs, folders, the queue).
   win.webContents.on("context-menu", (_e, params) => {
@@ -769,6 +771,7 @@ function setAppMenu() {
 }
 
 app.whenReady().then(() => {
+  windowLog("app started", { smallMac: SMALL_MAC, gpu: (() => { try { return app.getGPUFeatureStatus().gpu_compositing; } catch (e) { return "?"; } })() });
   setAppMenu();
   // No camera, microphone, location, notifications…: the app never needs them (security audit L2).
   // Writing to the clipboard (Backend log -> Copy all) is the one thing the page may do.
@@ -786,7 +789,18 @@ app.whenReady().then(() => {
   }
   if (!PACKAGED) watchForUpdates();
 });
+// 🖥 What happened to the window's processes, with the Mac's free memory at the time: ~/.protoartstudio/logs/window.log
+// (a blank window can be looked into afterwards; nothing personal is written)
+function windowLog(what, d) {
+  try {
+    const free = Math.round(require("os").freemem() / 2 ** 20);
+    const line = `${new Date().toISOString()} ${what}` + (d ? ` ${JSON.stringify(d)}` : "") + ` free=${free}MB\n`;
+    fs.mkdirSync(path.join(DATA_HOME, "logs"), { recursive: true });
+    fs.appendFileSync(path.join(DATA_HOME, "logs", "window.log"), line);
+  } catch (err) { /* (a log must never stop the app) */ }
+}
 app.on("child-process-gone", (_e, d) => {  // the drawing (GPU) process stopped: repaint, then reload if needed
+  windowLog("process gone", d);
   if (!d || d.type !== "GPU" || !win || win.isDestroyed()) return;
   console.error("drawing process gone:", d.reason);
   win.webContents.invalidate();

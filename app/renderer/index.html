@@ -1493,7 +1493,7 @@
         <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), bypass: n.bypass, done: !!n.result && !n.status}]"
              :style="{left: n.x + 'px', top: n.y + 'px'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
-            <span>{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template><template v-if="n.type === 'pic'"><b v-for="t in flowPicTags(n)" :key="t" class="fn-tag" :title="'This picture goes into ' + t">→ {{ t }}</b></template></span>
+            <span :title="flowTitle(n)">{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template><template v-if="n.type === 'pic'"><b v-for="t in flowPicTags(n)" :key="t" class="fn-tag" :title="'This picture goes into ' + t">→ {{ t }}</b></template></span>
             <span class="fn-tools">
               <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
               <button v-if="flowType(n.type).in === true" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>

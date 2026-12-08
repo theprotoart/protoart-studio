@@ -100,6 +100,17 @@ def test_check_and_add_copy_without_touching_the_original():
         assert file_add.add(src)["had"]  # the same file again: nothing more
         again = file_add.check(out["path"])
         assert again["already"] == "loras"
+        # a text reader saved into a LoRA folder can still be added (the LoRA list doesn't use it)
+        import klein_te
+        real = klein_te.detect_file
+        klein_te.detect_file = lambda p: {"size": "4b", "hidden": 2560, "layers": 36, "fmt": "gguf", "arch": "qwen3"}
+        try:
+            g = paths.LORAS_DIR / "qwen3-4b-abl-q4_0.gguf"
+            g.write_bytes(b"GGUF")
+            r = file_add.check(g)
+            assert r["store"] == "text_encoders" and not r.get("already")
+        finally:
+            klein_te.detect_file = real
         wf = d / "downloads" / "workflow.json"
         wf.write_text("{}")
         assert file_add.check(wf)["kind"] == "workflow"

@@ -3004,7 +3004,7 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-node.bypass { opacity: .55; border-color: #9a6bd6; }
 .flow-node.bypass .fn-head { background: rgba(154, 107, 214, .25); }
 .flow-node.done:not(.running) .fn-head::after { content: "✓"; color: #8fd18a; margin-left: auto; padding-left: 6px; }
-.fn-head > span:first-child { flex: 1; }
+.fn-head > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* (one line: a long tool name wrapped over the In / Out labels) */
 .fn-port i { position: absolute; top: -15px; font-size: 9px; font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: #a9a49a; white-space: nowrap; pointer-events: none; }
 .fn-port.in i { left: 12px; }
 .fn-port.out i { right: 12px; }
