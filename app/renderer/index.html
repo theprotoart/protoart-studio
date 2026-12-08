@@ -1698,7 +1698,13 @@
       </ol>
     </section>
     <section class="card vid-form">
-      <label class="vid-label" for="vid-prompt">Describe the clip</label>
+      <div v-if="vid.cont" class="vid-cont">
+        <img v-if="vid.cont.path" :src="fileUrl(vid.cont.path)" alt="">
+        <div><b>➕ Continuing</b> “{{ (vid.cont.prompt || '').slice(0, 70) }}{{ (vid.cont.prompt || '').length > 70 ? '…' : '' }}”
+          <span class="hint">· {{ vid.cont.settings?.clip_seconds }} s so far{{ (vid.cont.settings?.parts || 1) > 1 ? ', ' + vid.cont.settings.parts + ' parts' : '' }}. The next part starts where it ends: the last moment of its motion and sound carries on, at its size. You get the whole clip with the new part joined on.</span></div>
+        <button class="link small" @click="vidContinueOff">stop continuing</button>
+      </div>
+      <label class="vid-label" for="vid-prompt">{{ vid.cont ? 'What happens next' : 'Describe the clip' }}</label>
       <textarea id="vid-prompt" v-model="vid.prompt" rows="4" @change="vidSave()"
         placeholder="What happens and how the camera moves, the light and the style, and what it sounds like: “she says …” in quotes, music, sounds."></textarea>
       <div class="vid-row"><span class="vid-label">Quality</span>
@@ -1713,7 +1719,7 @@
       <div class="vid-row"><span class="vid-label">Picture <span class="hint">(optional)</span></span>
         <div class="vid-pics">
           <div v-for="slot in [['star', '⭐ Reference', 'Who or what the clip is about (your cat, a person, a product) in a new scene: the picture itself isn’t in the clip. Call it “Picture 1” in the description if you like.'], ['first', '🖼 Start from this picture', 'The clip starts from this picture and it comes to life: describe what happens next. The Size is set to the picture’s shape by itself.'], ['last', '🏁 End on this picture', 'The clip ends on this picture. With a start picture too, the clip makes the motion from one to the other.']]" :key="slot[0]"
-               class="vid-pic" :class="{on: vid[slot[0]]}" :title="slot[2]"
+               v-show="!(vid.cont && slot[0] === 'first')" class="vid-pic" :class="{on: vid[slot[0]]}" :title="slot[2]"
                @dragover.prevent @drop.prevent="vidDrop(slot[0], $event)">
             <img v-if="vid[slot[0]]" :src="fileUrl(vid[slot[0]])" alt="">
             <div class="vid-pic-text">
@@ -1750,7 +1756,7 @@
       <p class="hint">⏱ About {{ VideoLogic.say(vidMinutes()) }} on this Mac · 24 frames a second, sound included ·
         {{ vid.quality === 'fast' ? VideoLogic.FAST_STEPS + ' steps (⚡ Fast draft)' : vid.quality === 'fast3' ? VideoLogic.FAST3_STEPS + ' steps (🚀)' : VideoLogic.STEPS + ' steps (turbo)' }}{{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
       <div class="vid-go">
-        <button class="primary" @click="makeVideo" :disabled="!vid.prompt.trim() || !vidSetupReady() || vid.busy">🎬 Make video</button>
+        <button class="primary" @click="makeVideo" :disabled="!vid.prompt.trim() || !vidSetupReady() || vid.busy">{{ vid.cont ? '🎬 Make the next part' : '🎬 Make video' }}</button>
         <span v-if="vid.msg" class="hint">{{ vid.msg }}</span>
       </div>
     </section>
@@ -1763,8 +1769,9 @@
           <audio v-if="r.settings && r.settings.audio" :src="fileUrl(r.settings.audio)" preload="auto"></audio>
           <p class="vid-prompt" :title="r.prompt">{{ r.prompt }}</p>
           <div class="vid-actions">
-            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : r.settings?.quality === 'fast3' ? '🚀 ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
+            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : r.settings?.quality === 'fast3' ? '🚀 ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ (r.settings?.parts || 1) > 1 ? ' (' + r.settings.parts + ' parts)' : '' }}{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
             <button class="ghost" @click="vidUse(r)" title="Put this clip's description, size, length and seed back in the form">↺ Use again</button>
+            <button v-if="vidCanContinue(r)" class="ghost" @click="vidContinue(r)" title="Make the next part: it starts where this clip ends (the motion and the sound carry on) and is joined on, for a longer video">➕ Continue</button>
             <button class="ghost" @click="showInFolder(r.settings?.video || r.path)" title="Show the clip (.mp4) and its sound (.wav) in Finder">📂</button>
           </div>
         </div>

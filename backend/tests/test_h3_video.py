@@ -305,3 +305,37 @@ def test_references_and_start_picture_together():
     # one kind alone is as before
     only_keys = hv.positions(ntext, lat, rows, cols, audio, [(rows, cols)], ["first"])
     assert np.all(only_keys[ntext:ntext + rows * cols, 0] == ntext)
+
+
+def test_continue_holds_the_end_of_the_clip_so_far():
+    """➕ the hold's rhythm, the wav round trip, and the joined .mp4 (old frames first, then the new part)."""
+    import os
+    import tempfile
+    import numpy as np
+    import h3_video as hv
+    rf = hv.ROPE_FRAMES
+    n, lat = hv.frames_for(5)
+    # the previous clip's last 7 latent frames and the new clip's first 7 have the same 1/4-frame rhythm: 22 frames
+    tail = [rf[i % 5] for i in range(lat - hv.HOLD_LATENTS, lat)]
+    head = [rf[i % 5] for i in range(hv.HOLD_LATENTS)]
+    assert tail == head and sum(head) == hv.HOLD_FRAMES == 22
+    assert hv.HOLD_AUDIO == round(22 / 24 * hv.AUDIO_PER_S)
+    with tempfile.TemporaryDirectory() as d:
+        st = np.stack([np.sin(np.linspace(0, 50, 3200)), np.cos(np.linspace(0, 50, 3200))]) * 0.5
+        hv.write_wav(os.path.join(d, "a.wav"), st)
+        back = hv.read_wav(os.path.join(d, "a.wav"))
+        assert back.shape == st.shape and np.abs(back - st).max() < 1e-3
+        try:
+            import cv2  # noqa: F401
+        except ImportError:
+            return  # (the joined .mp4 needs OpenCV: the fast engine's Python has it)
+        first = np.zeros((10, 32, 48, 3), np.float32)
+        hv.write_video(os.path.join(d, "a.mp4"), first)
+        n = hv.write_joined(os.path.join(d, "b.mp4"), os.path.join(d, "a.mp4"), np.ones((5, 32, 48, 3), np.float32))
+        assert n == 15
+
+
+def test_continue_request_and_checks():
+    import h3_video_engine as hve
+    assert abs(hve.HOLD_SECONDS - 22 / 24) < 1e-9
+    assert "Start from this picture" in hve.CONT_FIRST

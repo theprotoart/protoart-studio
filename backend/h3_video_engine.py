@@ -233,6 +233,11 @@ def rows(width, height, seconds, ntext=40):
     return ntext + 2 * h3_video.audio_latents(nframes) + lat * (width // 32) * (height // 32)
 
 
+HOLD_SECONDS = 22 / 24  # ➕ continue a clip: the previous clip's last 22 frames are held at the start (h3_video.HOLD_FRAMES)
+CONT_FIRST = ("➕ A part that continues a clip starts where the clip ends, so it can't also start from a picture: remove "
+              "🖼 Start from this picture (a ⭐ Reference or 🏁 End on this picture still work).")
+CONT_GONE = ("The clip to continue isn't complete on this Mac any more (its .mp4, .wav or saved motion file is missing): "
+             "continue a clip made with this version of the app.")
 UPSCALER = "realesrgan_x2plus"  # 🔍 Enlarge 2×: the most natural fur of the three tried on the bear test
 
 
@@ -244,12 +249,14 @@ def star_prompt(prompt, refs):
 
 
 def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
-         refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False):
+         refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False, cont=None):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
     refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
     first frame); last: 🏁 End on this picture (its last frame; with first: the motion from one to the other).
-    References and start / end pictures can go together (e.g. the start picture, and a close-up of the person in it). fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after.
+    References and start / end pictures can go together (e.g. the start picture, and a close-up of the person in it).
+    cont: ➕ continue a clip ({"latents", "video", "audio"} of the clip so far, at this size, not enlarged): its last
+    ~0.9 s is held at the start of this part, and the result is the whole clip with this part joined on. fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after.
     The prompt gets its guards first (h3_guards: no sung lines, no invented rings, no "…" in spoken words)."""
     import h3_guards
     prompt, guards = h3_guards.apply(prompt)
@@ -268,6 +275,13 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     for p in refs + [x for x in (first, last) if x]:
         if not Path(p).is_file():
             raise VideoError(f"The picture {Path(p).name} isn't there any more: choose it again.")
+    if cont:
+        if first:
+            raise VideoError(CONT_FIRST)
+        cont = {k: str(cont.get(k) or "") for k in ("latents", "video", "audio")}
+        if not all(Path(v).is_file() for v in cont.values()):
+            raise VideoError(CONT_GONE)
+        seconds = float(seconds) + HOLD_SECONDS  # (the held start is drawn too, then left out)
     f, hf = files(), h3_engine.files()
     if fast:
         f = {**f, "dit": h3_tiny.best(), "lora": ""}
@@ -285,6 +299,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     (work / "request.json").write_text(json.dumps({
         "prompt": star_prompt(prompt, refs), "width": int(width), "height": int(height), "seconds": float(seconds),
         "seed": int(seed) % 2**31, "steps": int(steps), "schedule": sched, "refs": refs, "first": first or None, "last": last or None,
+        "hold": cont or None,
         "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
                   "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}
@@ -297,6 +312,8 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
             if s == "vae":
                 timings["frames"] = (done or {}).get("frames")
                 timings["sound"] = (done or {}).get("levelled")
+        if enlarge and (work / "video.mp4").exists():  # (➕ a later part joins onto the clip at its made size)
+            shutil.copyfile(work / "video.mp4", work / "video_base.mp4")
         if enlarge:
             on_event({"type": "stage", "stage": "enlarge"})
             t = time.time()
@@ -306,7 +323,8 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
         shutil.rmtree(work, ignore_errors=True)
         raise
     return {"dir": str(work), "video": str(work / "video.mp4"), "audio": str(work / "audio.wav"),
-            "poster": str(work / "poster.png"), "timings": timings, "guards": guards, "prompt_used": prompt}
+            "poster": str(work / "poster.png"), "latents": str(work / "latents.npz"), "base": str(work / "video_base.mp4"),
+            "timings": timings, "guards": guards, "prompt_used": prompt}
 
 
 def _enlarge(python, work, on_event, cancel_event=None):

@@ -703,3 +703,8 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 .drop-add-over > div { background: var(--panel, #222); padding: 14px 20px; border-radius: 10px; max-width: 520px; text-align: center; }
 .confirm.drop-add { max-width: 720px; width: 100%; }
 .confirm.drop-add .link-files td:nth-child(2) { word-break: break-word; }
+
+/* ➕ continuing a clip */
+.vid-cont { display: flex; gap: 10px; align-items: center; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--accent, #e8a33d); border-radius: 8px; }
+.vid-cont img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; }
+.vid-cont > div { flex: 1; min-width: 0; }

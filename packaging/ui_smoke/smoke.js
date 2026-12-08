@@ -245,6 +245,11 @@ const CHECK = `
                                { path: "/d/qwen3-4b-abl-q4_0.gguf", name: "qwen3-4b-abl-q4_0.gguf", kind: "text_encoder", store: "text_encoders", klein: "4b", label: "text reader · FLUX.2 Klein 4B", size_gb: 2.37, note: "A Qwen3-4B text reader (llama.cpp file): it shows in the model list as “FLUX.2 Klein 4B · with this reader”; its fast-engine copy is made the first time you use it.", busy: "", done: "added", error: "" },
                                { path: "/d/flux2-vae.safetensors", name: "flux2-vae.safetensors", kind: "vae", store: null, label: "VAE (picture decoder) · FLUX.2", size_gb: 0.34, note: "FLUX.2's own picture decoder: the app's FLUX.2 Klein models already have it.", busy: "", done: "", error: "" },
                                { path: "/d/workflow.json", name: "workflow.json", kind: "workflow", store: null, label: "workflow", note: "Opens in Chain (ComfyUI workflows from Civitai and others).", busy: "", done: "", error: "" }]; }],
+      ["video-continue", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video"; vm.vid.quality = "fast3";
+                                   vm.vid.st = { accepted: true, ready: true, reader_ready: true, download_gb: 0, four: true, sizes: [], lengths: [], steps: 8,
+                                                 fast: { ready: true }, fast3: { ready: true, steps: 3 } };
+                                   vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
+                                                   settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";

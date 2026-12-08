@@ -88,7 +88,8 @@
         vid: { st: null, prompt: s.prompt || "", size: s.size || "480x480", seconds: s.seconds || 5, seed: "",
                recent: [], busy: false, msg: "", k: s.k || 0,
                quality: s.quality || "best", enlarge: s.enlarge === undefined ? true : !!s.enlarge,  // (the best setup on a small Mac: small, then enlarged)
-               star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "" },
+               star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "",
+               cont: null },  // ➕ the clip this one continues (its Library record)
       };
     },
     methods: {
@@ -155,10 +156,23 @@
       vidLength(s) { this.vid.seconds = s; this.vidSave(); },
       vidMinutes() {
         const { w, h } = this.vidWH();
-        return Logic.minutes(w, h, this.vid.seconds, this.vid.k, this.sys.ram_gb || 8,
+        return Logic.minutes(w, h, this.vid.seconds + (this.vid.cont ? 22 / 24 : 0), this.vid.k, this.sys.ram_gb || 8,
           { fast: this.vid.quality === "fast", fast3: this.vid.quality === "fast3", enlarge: this.vid.enlarge, picture: !!(this.vid.star || this.vid.first || this.vid.last) });
       },
       vidSetupReady() { const st = this.vid.st; return !!(st && st.accepted && st.reader_ready); },
+      // ➕ Continue a clip: the next part starts where it ends (its last ~0.9 s of motion and sound carry on), at its size
+      vidCanContinue(r) { return !!(r.settings && r.settings.latents); },
+      vidContinue(r) {
+        const s = r.settings || {};
+        this.vid.cont = r;
+        this.vid.size = `${s.made_width || r.width}x${s.made_height || r.height}`;
+        this.vid.first = "";
+        this.vid.prompt = "";
+        this.vidSave();
+        this.status = "➕ Describe what happens next, then 🎬 Make the next part";
+        this.$nextTick(() => { const t = document.getElementById("vid-prompt"); if (t) { t.scrollIntoView({ block: "center" }); t.focus(); } });
+      },
+      vidContinueOff() { this.vid.cont = null; },
       async makeVideo() {
         const { w, h } = this.vidWH();
         if (!this.vid.prompt.trim()) return;
@@ -173,7 +187,10 @@
           const v = this.vid;
           const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
             seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, enlarge: v.enlarge,
-            refs: v.star ? [v.star] : [], first: v.first || null, last: v.last || null });
+            refs: v.star ? [v.star] : [], first: v.cont ? null : (v.first || null), last: v.last || null,
+            continue: v.cont ? { ...v.cont.settings, width: v.cont.settings.made_width || v.cont.width,
+                                 height: v.cont.settings.made_height || v.cont.height } : null });
+          if (rec && rec.id != null && v.cont) v.cont = rec;  // (the next ➕ continues the whole clip so far)
           if (rec && rec.id != null) {
             this.vidLearn(rec);
             this.status = "🎬 Clip done: it's below and in the Library";

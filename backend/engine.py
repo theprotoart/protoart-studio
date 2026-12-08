@@ -2319,6 +2319,13 @@ class Engine:
         refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Reference
         first = args.get("first") or None  # 🖼 Start from this picture
         last = args.get("last") or None  # 🏁 End on this picture
+        cont = args.get("continue") or None  # ➕ continue this clip (its settings: latents, base video, audio, size)
+        if cont:
+            if not isinstance(cont, dict) or not cont.get("latents"):
+                raise UserError("🎬 Video: that clip can't be continued (it was made before ➕ Continue existed).")
+            width, height = int(cont.get("width") or width), int(cont.get("height") or height)
+            cont = {"latents": cont["latents"], "video": cont.get("base_video") or cont.get("video"),
+                    "audio": cont.get("audio"), "parts": int(cont.get("parts") or 1)}
         if not hve.licence_accepted():
             raise UserError(f"🎬 Video: accept the {hve.LICENCE_NAME} first (the card at the top of the Video tab).")
         if not h3_engine.ready():
@@ -2400,7 +2407,7 @@ class Engine:
                 finally:
                     net.set_online(False)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
-                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last, quick3=quick3)
+                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last, quick3=quick3, cont=cont)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -2415,6 +2422,13 @@ class Engine:
         dst = {k: day / f"{stem}{ext}" for k, ext in (("video", ".mp4"), ("audio", ".wav"), ("poster", ".png"))}
         for k, p in dst.items():
             shutil.move(res[k], p)
+        keep = {}  # ➕ what a later part needs: the motion at the end (latents) and, when enlarged, the clip at its made size
+        if os.path.exists(res.get("latents") or ""):
+            keep["latents"] = day / f"{stem}.motion.npz"
+            shutil.move(res["latents"], keep["latents"])
+        if enlarge and os.path.exists(res.get("base") or ""):
+            keep["base_video"] = day / f"{stem}.made.mp4"
+            shutil.move(res["base"], keep["base_video"])
         shutil.rmtree(res["dir"], ignore_errors=True)
         secs = time.time() - t0
         print(f"[timing] 🎬 Video: {secs:.0f}s for {seconds:g} s at {width}x{height}, stages {res['timings']}", flush=True)
@@ -2424,7 +2438,10 @@ class Engine:
                     "quality": "fast" if fast else "fast3" if quick3 else "best", "enlarge": enlarge, "refs": refs,
                     "first": first, "last": last, "guards": res.get("guards") or [],
                     "steps": 6 if fast else hve.FAST3["steps"] if quick3 else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
-                    "video": str(dst["video"]), "audio": str(dst["audio"]), "clip_seconds": seconds, "fps": 24,
+                    "video": str(dst["video"]), "audio": str(dst["audio"]),
+                    "clip_seconds": round(res["timings"]["frames"] / 24, 1) if cont and res["timings"].get("frames") else seconds,
+                    "part_seconds": seconds, "parts": (cont["parts"] + 1) if cont else 1, "fps": 24,
+                    **{k: str(v) for k, v in keep.items()},
                     "frames": res["timings"].get("frames"), "stages": res["timings"],
                     "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}
         return self.library.add_image(str(dst["poster"]), settings, kind="video")

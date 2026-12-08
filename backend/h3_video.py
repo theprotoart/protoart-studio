@@ -22,6 +22,11 @@ FPS, AUDIO_PER_S, SAMPLE_RATE = 24, 40, 32000
 ROPE_FRAMES = (1, 4, 4, 4, 4)
 TEXT_LAYER = 50
 SHIFT_VIDEO, SHIFT_AUDIO = 12.0, 3.0
+# ➕ Continue a clip: the previous clip's last 7 latent frames (22 frames, ~0.9 s: one 1-frame and four 4-frame steps of
+# ROPE_FRAMES, then a 1 and a 4, so the new clip's first 7 sit on the same rhythm) and the sound over the same time are
+# put at the start of the new clip and held there while the rest is drawn: the motion and the sound carry on.
+HOLD_LATENTS, HOLD_FRAMES = 7, 22
+HOLD_AUDIO = int(round(HOLD_FRAMES / 24 * 40))  # audio rows per channel (40 a second)
 REF_T = 0.999  # reference pictures are noised to this time and held there (diffusers: keyframe_noise_aug)
 
 
@@ -326,13 +331,16 @@ def _block(w, core, b, x, angles, tab, segments):
 
 
 def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=None, progress=lambda s, n, secs: None,
-            cancel=lambda: False, tags=None, refs=(), anchors=None, sched=None):
+            cancel=lambda: False, tags=None, refs=(), anchors=None, sched=None, hold=None):
     """-> (video latents (24, F, H/16, W/16), audio rows (2*A, 32)), both normalized, float32 numpy.
 
     `refs`: reference pictures (Ref2VA), each its normalized VAE latent (24, H, W) from encode_references, with the
     prompt's `tags` (encode_prompt_refs). They sit before the generated rows, noised to t = 0.999 and never updated,
     at the video modulation of t = 0.999 (r = t). `anchors` ("first" / "last" per picture, None for a reference)
-    makes them keyframes (FL2VA: your picture as the first and/or last frame) instead of reference pictures."""
+    makes them keyframes (FL2VA: your picture as the first and/or last frame) instead of reference pictures.
+    `hold` (➕ continue a clip): (video latents (24, K, H/16, W/16), audio rows left (Ka, 32), right (Ka, 32)), the
+    previous clip's end: the new clip's first K latent frames and Ka audio rows are set to them at every step (noised to
+    that step's time with the same noise, as an image is held while the rest is filled in) and exactly at the end."""
     import mlx.core as mx
     import h3_worker
     from h3_image_mlx.dit import curve_coordinates, precompute, prepare_text
@@ -400,6 +408,22 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
     latent = rng.standard_normal((24, lat, rows * 2, cols * 2), dtype=np.float32)
     patches = mx.array(patchify(latent))
     sound = mx.array(rng.standard_normal((2 * audio, 32), dtype=np.float32))
+    pin = None
+    if hold is not None:
+        hv_lat, al, ar = (np.asarray(x, np.float32) for x in hold)
+        k, ka = hv_lat.shape[1], al.shape[0]
+        if hv_lat.shape[0] != 24 or tuple(hv_lat.shape[2:]) != (rows * 2, cols * 2):
+            raise ValueError("the clip to continue is another size: continue it at its own size")
+        if k >= lat or ka >= audio or ar.shape != al.shape:
+            raise ValueError("the new part is too short to continue a clip")
+        nh = k * rows * cols
+        kv, ev = mx.array(patchify(hv_lat)), patches[:nh]
+        kl, kr, el, er = mx.array(al), mx.array(ar), sound[:ka], sound[audio:audio + ka]
+
+        def pin(p, snd, s_v, s_a):
+            p = mx.concatenate([kv * (1 - s_v) + ev * s_v, p[nh:]])
+            snd = mx.concatenate([kl * (1 - s_a) + el * s_a, snd[ka:audio], kr * (1 - s_a) + er * s_a, snd[audio + ka:]])
+            return p, snd
     vw = w["final_layer.video_out.weight"].astype(mx.float32).reshape(-1, 96, 5376)[0]
     vb = w["final_layer.video_out.bias"].astype(mx.float32).reshape(-1, 96)[0]
     aw = w["final_layer.audio_out.weight"].astype(mx.float32)
@@ -407,6 +431,8 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
     mx.eval(prefix, angles, patches, sound, vw, vb, aw, ab)
     for step in range(steps):
         t0 = time.monotonic()
+        if pin is not None:
+            patches, sound = pin(patches, sound, float(sv[step]), float(sa[step]))
         x = mx.concatenate([prefix, w.linear("audio_patch_proj", sound).astype(text.dtype),
                             w.linear("video_patch_proj", patches).astype(text.dtype)])
         for i, b in enumerate(blocks):
@@ -423,6 +449,8 @@ def denoise(dit_file, embedding, width, height, seconds, seed, steps=8, lora=Non
         sound = sound + float(sa[step] - sa[step + 1]) * (ha @ aw.T + ab)
         mx.eval(patches, sound)
         progress(step + 1, steps, time.monotonic() - t0)
+    if pin is not None:
+        patches, sound = pin(patches, sound, 0.0, 0.0)
     if w.pool is not None:
         w.pool.shutdown()
     return unpatchify(np.array(patches), lat, rows * 2, cols * 2), np.array(sound)
@@ -469,6 +497,46 @@ def write_wav(path, stereo):
         f.setsampwidth(2)
         f.setframerate(SAMPLE_RATE)
         f.writeframes(pcm.tobytes())
+
+
+def read_wav(path):
+    """A .wav written by write_wav -> stereo (2, n) in [-1, 1]."""
+    with wave.open(str(path), "rb") as f:
+        ch, n = f.getnchannels(), f.getnframes()
+        pcm = np.frombuffer(f.readframes(n), "<i2").astype(np.float32) / 32767
+    pcm = pcm.reshape(-1, ch).T
+    return pcm if ch == 2 else np.repeat(pcm[:1], 2, 0)
+
+
+def write_joined(path, before, frames):
+    """➕ The clip so far (an .mp4) and the new part's frames ((F, H, W, 3) in [0, 1]) as one .mp4, the old frames
+    copied one at a time (a long chain never has to fit in memory). -> frames written."""
+    import cv2
+    h, w = frames.shape[1:3]
+    cap = cv2.VideoCapture(str(before))
+    for codec in ("avc1", "mp4v"):
+        vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*codec), FPS, (w, h))
+        if vw.isOpened():
+            break
+    else:
+        raise RuntimeError("couldn't write the video file")
+    n = 0
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        if f.shape[:2] != (h, w):
+            f = cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA)
+        vw.write(f)
+        n += 1
+    cap.release()
+    if not n:
+        vw.release()
+        raise RuntimeError(f"couldn't read the clip to continue ({Path(before).name})")
+    for f in frames:
+        vw.write(cv2.cvtColor((f * 255 + 0.5).astype(np.uint8), cv2.COLOR_RGB2BGR))
+    vw.release()
+    return n + len(frames)
 
 
 def write_video(path, frames):
