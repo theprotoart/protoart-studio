@@ -45,6 +45,7 @@
   const GROUPS = [{ id: "start", label: "Start" }, { id: "change", label: "Change" }, { id: "finish", label: "Finish" }];
   // 📚 the templates by what you want to do (like Image to image's four big choices)
   const TPL_CATS = [
+    { id: "mine", icon: "⭐", label: "My chains", text: "Saved by you, and workflows you opened" },
     { id: "faces", icon: "👤", label: "Faces & people", text: "Swap faces or heads, poses, portraits" },
     { id: "fix", icon: "🩹", label: "Fix & restore", text: "Hands, faces, old photos, one thing" },
     { id: "style", icon: "🎨", label: "Style & look", text: "Copy a style, a new look" },
@@ -368,12 +369,12 @@
     data() {
       const saved = load();
       return {
-        flowUi: { add: false, more: false, ctx: null, hand: false, panning: false },
+        flowUi: { add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "" },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "" },
+                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "" },
       };
     },
     computed: {
@@ -976,6 +977,46 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       },
+      // ⭐ My chains: saved on this Mac (~/.protoartstudio/chains), listed in 📚 Templates → ⭐ My chains
+      flowChainData() {
+        return { kind: "protoart_chain", version: 1, nodes: this.flow.nodes.map(({ rec, status, result, lastSig, path, ...n }) => n), links: this.flow.links };
+      },
+      async flowMineLoad() {
+        try { this.flow.mine = (await call("chain_list", {})).chains; } catch { this.flow.mine = []; }
+      },
+      flowSaveMineAsk() {
+        this.flowUi.saveName = this.flow.name || "";
+        this.flowUi.saving = true;
+        this.$nextTick(() => { const i = document.querySelector(".flow-save-name"); if (i) i.focus(); });
+      },
+      async flowSaveMine(name, source = "", quiet = false) {
+        name = String(name || "").trim();
+        if (!name || !this.flow.nodes.length) return;
+        try {
+          const r = await call("chain_save", { name, chain: this.flowChainData(), source });
+          this.flow.name = r.name;
+          this.flowUi.saving = false;
+          await this.flowMineLoad();
+          if (!quiet) this.flow.msg = `⭐ Saved as “${r.name}”: it's in 📚 Templates → ⭐ My chains.`;
+          return r.name;
+        } catch (e) { this.flow.msg = "⚠ " + e.message; }
+      },
+      async flowOpenMine(c) {
+        if (this.flow.running) return;
+        try {
+          const j = await call("chain_get", { name: c.name });
+          if (this.flowImportText(JSON.stringify(j))) {
+            this.flow.name = c.name;
+            this.flow.tpl = false;
+            this.flow.msg = `⭐ ${c.name} opened.` + (this.flow.nodes.some((n) => n.type === "pic") ? " Choose your picture in the 🖼 step, then ▶ Run chain." : " ▶ Run chain when ready.");
+          }
+        } catch (e) { this.flow.msg = "⚠ " + e.message; }
+      },
+      async flowDeleteMine(c) {
+        if (!(await this.confirmAsk(`Remove “${c.name}” from My chains?`, "Only the saved chain goes; your pictures and models stay.", "Remove"))) return;
+        try { await call("chain_delete", { name: c.name }); } catch (e) { this.flow.msg = "⚠ " + e.message; }
+        await this.flowMineLoad();
+      },
       flowImportText(text) {
         let j;
         try { j = JSON.parse(text); } catch { j = null; }
@@ -1071,7 +1112,13 @@
         }
         if (r.skipped.length) notes.push(`not in the app, left out: ${r.skipped.join(", ")}`);
         this.flowSave();
-        this.flow.msg = `ComfyUI workflow opened: ${r.steps.length} step${r.steps.length === 1 ? "" : "s"}.` + (notes.length ? " " + [...new Set(notes)].join(" · ") + "." : "") +
+        const ui = this.flowUi || {};
+        const wfName = (ui.importName || String(src.path || "").split("/").pop() || "Workflow")
+          .replace(/\.(json|zip|png|webp)$/i, "").replace(/[_]+/g, " ").trim();
+        ui.importName = "";
+        const saved = r.steps.length && this.flowSaveMine ? await this.flowSaveMine(wfName, "ComfyUI workflow", true) : null;
+        this.flow.msg = `ComfyUI workflow opened: ${r.steps.length} step${r.steps.length === 1 ? "" : "s"}` +
+          (saved ? ` (kept in 📚 Templates → ⭐ My chains as “${saved}”).` : ".") + (notes.length ? " " + [...new Set(notes)].join(" · ") + "." : "") +
           (r.notes.length ? " " + r.notes.join(" · ") + "." : "");
         return true;
       },
@@ -1079,6 +1126,7 @@
         const file = e.target.files && e.target.files[0];
         e.target.value = "";
         if (!file) return;
+        this.flowUi.importName = file.name;
         if (!/\.json$/i.test(file.name)) return this.flowImportComfy({ path: window.bee.pathForFile(file) });  // a picture with its workflow
         const r = new FileReader();
         r.onload = () => this.flowImportText(String(r.result || ""));
@@ -1132,6 +1180,7 @@
         }
         const file = [...(e.dataTransfer?.files || [])][0];
         if (!file) return;
+        if (/\.(json|zip)$/i.test(file.name)) this.flowUi.importName = file.name;
         if (/\.json$/i.test(file.name)) { const r = new FileReader(); r.onload = () => this.flowImportText(String(r.result || "")); r.readAsText(file); return; }
         if (/\.zip$/i.test(file.name)) return this.flowImportComfy({ path: window.bee.pathForFile(file) });  // a Civitai workflow .zip
         if (/^image\//.test(file.type)) {  // a picture: its ComfyUI workflow if it has one, else a Picture step there

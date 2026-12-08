@@ -1405,12 +1405,13 @@
   <!-- 🔗 Chain: a picture flows along cables from one step to the next (flow.js) -->
   <main v-if="tab==='flow'" class="flow-tab">
     <div class="flow-bar">
-      <button class="ghost" :class="{on: flow.tpl}" :disabled="flow.running" @click="flow.tpl = !flow.tpl; flowUi.add = false" title="Ready-made chains by goal, like the ComfyUI layouts people start from: face swap, fix hands and faces, pose, style, upscale…">📚 {{ flow.tpl ? 'Hide templates ▴' : 'Templates ▾' }}</button>
+      <button class="ghost" :class="{on: flow.tpl}" :disabled="flow.running" @click="flow.tpl = !flow.tpl; flowUi.add = false; flow.tpl && flowMineLoad()" title="Ready-made chains by goal, like the ComfyUI layouts people start from: face swap, fix hands and faces, pose, style, upscale…">📚 {{ flow.tpl ? 'Hide templates ▴' : 'Templates ▾' }}</button>
       <button class="ghost" :class="{on: flowUi.add}" :disabled="flow.running" @click="flowUi.add = !flowUi.add; flow.tpl = false" title="Every kind of step (or double-click the canvas)">＋ Add a step ▾</button>
       <span class="flow-more-wrap">
         <button class="ghost" :class="{on: flowUi.more}" @click="flowUi.more = !flowUi.more" title="Save, open, clear, zoom, re-use">⋯</button>
         <div v-if="flowUi.more" class="flow-more-menu" @click.self="flowUi.more = false">
-          <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport(); flowUi.more = false" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save chain…</button>
+          <button class="ghost small" :disabled="!flow.nodes.length" @click="flowSaveMineAsk(); flowUi.more = false" title="Keep this chain on this Mac: it's listed in 📚 Templates → ⭐ My chains, to open again any time">⭐ Save to My chains…</button>
+          <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport(); flowUi.more = false" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save chain as a file…</button>
           <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click(); flowUi.more = false" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, a .zip of them as Civitai gives them, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open a chain or ComfyUI workflow…</button>
           <button class="ghost small" :disabled="flow.running || !flow.nodes.length" @click="flowClear(); flowUi.more = false">🗑 Clear the canvas</button>
           <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ Re-use unchanged steps</label>
@@ -1419,6 +1420,10 @@
             <button class="ghost small" @click="flowZoomTo(Math.min(1.6, +(flow.zoom * 1.2).toFixed(2)))" title="Zoom in">＋</button></span>
         </div>
       </span>
+      <span v-if="flowUi.saving" class="flow-save-row"><input class="flow-save-name" v-model="flowUi.saveName" placeholder="Name this chain" maxlength="80"
+          @keydown.enter="flowSaveMine(flowUi.saveName)" @keydown.esc="flowUi.saving = false">
+        <button class="primary small" :disabled="!flowUi.saveName.trim()" @click="flowSaveMine(flowUi.saveName)">⭐ Save</button>
+        <button class="link small" @click="flowUi.saving = false">cancel</button></span>
       <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp,.zip,application/zip" hidden @change="flowImportFile">
       <span class="grow"></span>
       <span class="flow-howto" tabindex="0" title="Double-click (or right-click) the canvas to add a step · hold Space and drag (or drag the background) to move around · drag from Out ● to In ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · ▶ Run chain starts it once no step shows ⚠.">? How it works</span>
@@ -1446,6 +1451,12 @@
           <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
       </div>
       <button v-for="t in FLOW_TEMPLATES.filter((x) => (x.cat || 'make') === flow.tplCat)" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+      <template v-if="flow.tplCat === 'mine'">
+        <div v-for="c in flow.mine" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" :title="'Open ' + c.name">
+          <b>⭐ {{ c.name }}</b><small>{{ c.steps }} step{{ c.steps === 1 ? '' : 's' }}{{ c.source ? ' · ' + c.source : '' }} · {{ new Date(c.saved * 1000).toLocaleDateString() }}</small>
+          <button class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div>
+        <p v-if="!flow.mine.length" class="hint">Nothing here yet: ⋯ → ⭐ Save to My chains keeps the chain on the canvas, and a ComfyUI workflow you open (dropped, from ⋯ → Open, or from 📥 Add from link) is kept here by itself.</p>
+      </template>
     </div>
     <p v-if="flow.msg || flow.offer" class="flow-msg">{{ flow.msg }}
       <button v-if="flow.offer === 'skip' && !flow.running" class="ghost small" @click="flowRun({ skip: true })" title="Run the chain now, passing over the steps with a ⚠ (the picture goes straight through them, like ⏸ Bypass). Fix them later and run again">▶ Run without that step</button>
@@ -1462,10 +1473,10 @@
         <div v-if="!flow.nodes.length" class="flow-empty">
           <p>Start from a template, or double-click here to add a step: <b>＋ ✨ Make</b> (a new picture from words) or <b>＋ 🖼 Picture</b> (one of yours; or drop a picture here), then the steps that follow it.</p>
           <div class="flow-tpl-cats in-empty">
-            <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" @click.stop="flow.tplCat = c.id; flow.tpl = true" @dblclick.stop>
+            <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" @click.stop="flow.tplCat = c.id; flow.tpl = true; flowMineLoad()" @dblclick.stop>
               <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
           </div>
-          <button class="ghost" @click.stop="flow.tpl = true" @dblclick.stop>All templates…</button>
+          <button class="ghost" @click.stop="flow.tpl = true; flowMineLoad()" @dblclick.stop>All templates…</button>
         </div>
         <div v-if="flow.menu" class="flow-menu" :style="{left: flow.menu.x + 'px', top: flow.menu.y + 'px'}" @pointerdown.stop @dblclick.stop>
           <input ref="flowMenuQ" v-model="flow.menuQ" placeholder="Add a step… (type to search)" @keydown.enter.prevent="flowMenuPick(flowMenuItems()[0])" @keydown.esc="flow.menu = null">

@@ -3264,3 +3264,9 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* ✍️ FIBO 2.0 caption card under Create's prompt */
 .fibo-card { margin: 6px 0 2px; padding: 6px 8px; border: 1px solid var(--edge, #33363c); border-radius: 6px; display: grid; gap: 4px; }
 .fibo-card .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* ⭐ My chains */
+.flow-save-row { display: inline-flex; gap: 6px; align-items: center; }
+.flow-save-row input { width: 220px; }
+.flow-tpl-mine { position: relative; cursor: pointer; }
+.flow-tpl-mine .flow-tpl-del { position: absolute; top: 4px; right: 4px; padding: 0 6px; }

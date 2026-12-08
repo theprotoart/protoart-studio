@@ -1239,6 +1239,15 @@ def handle_quick(cmd, a):
                 net.set_online(was)
             return {"set": True, "ok": True}
         return {"set": bool(tok)}
+    if cmd in ("chain_list", "chain_save", "chain_get", "chain_delete"):  # ⭐ Chain → My chains (saved on this Mac)
+        import my_chains
+        if cmd == "chain_list":
+            return {"chains": my_chains.listing()}
+        if cmd == "chain_save":
+            return my_chains.save(a.get("name"), a.get("chain"), a.get("source"))
+        if cmd == "chain_get":
+            return my_chains.get(a.get("name"))
+        return my_chains.delete(a.get("name"))
     if cmd == "file_check":  # 📥 files dropped on the window: what each is, and where it would go (nothing copied)
         import file_add
         out = []

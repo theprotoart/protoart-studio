@@ -2,6 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
+- ⭐ Chain → My chains: `my_chains.py` (`chain_list` / `chain_save` / `chain_get` / `chain_delete`; ~/.protoartstudio/chains/<name>.json, names cleaned, written through a .part file); 📚 Templates has a ⭐ My chains category with open and ✕; ⋯ → ⭐ Save to My chains… (a name box); a ComfyUI workflow opened in Chain is kept there under its file name.
 - 🔗 Chain ✏️ Edit with words: your own FLUX.2 Klein files and Klein-with-your-reader models can be picked (`list_models` gives `klein` and `own_file`; `Logic.caps` edit); a workflow's Klein edit model is matched against them by name.
 - Saving a Hugging Face token said "cannot access local variable 're'": `handle_quick` imported `re` and `shutil` again in one branch, which made them local to the whole function (a bug since 1.6.2x); removed, and `test_local_imports` checks every backend file for it. Hugging Face links with spaces (%20) in the file name, and without https://, are read.
 - 🔗 Chain, ComfyUI workflows: model and LoRA names lose their Windows folder ("Flux Klein 9B\\klein_snofs_v1_2"), then the closest of yours by name is used (`Logic.closest`: shared words, leaving out the ones every Klein / FLUX file has) and said so ("using your SNOFS_Flux2klein9B (the closest name)"); a Klein model not found falls back to your Klein of the same size (9B / 4B).
