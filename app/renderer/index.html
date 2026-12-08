@@ -5179,6 +5179,20 @@
                  title="The person's own expression (smile, open mouth, raised eyebrows) brought back onto the new face with LivePortrait. Off: the swapped face as it comes. ~330 MB the first time">
           <label class="check" title="Restore faces (CodeFormer, fidelity 0.7, blended 60% so skin texture survives) after the swap"><input type="checkbox" v-model="form.swap.restore"> Tidy the new face (CodeFormer · 0.7 · 60%)</label>
           <p class="hint">{{ swapModel.licence }}, and every result is checked: explicit results aren't saved. {{ swapModel.mb ? 'First use downloads ~' + swapModel.mb + ' MB.' : 'The first use downloads it.' }}</p>
+          <details class="swap-files" :open="!!(form.swap.files || []).length">
+            <summary>🎞 Videos and more pictures <span class="hint">the same face in each, all at once</span></summary>
+            <div class="swap-more swap-files-drop" @dragover.prevent @drop.prevent="onSwapFiles"
+                 title="Drop videos (MP4, MOV, up to 5 minutes each) and pictures here: the face photo above goes onto the people in every one, with these settings">
+              <div v-for="(p, i) in (form.swap.files || [])" :key="p" class="swap-more-pic" :title="p">
+                <span v-if="swapFileIsVideo(p)" class="swap-file-video">🎞<small>{{ p.split('/').pop() }}</small></span>
+                <img v-else :src="fileUrl(p)" alt="">
+                <button class="swap-x" @click="form.swap.files.splice(i, 1)" title="Take this one out">✕</button></div>
+              <button v-if="(form.swap.files || []).length < 50" class="swap-more-add" @click="$refs.swapFilesPick.click()" title="Add videos or pictures">＋</button>
+            </div>
+            <input ref="swapFilesPick" type="file" multiple accept="video/mp4,video/quicktime,.mp4,.mov,.m4v,image/*,.heic,.heif,.tif,.tiff" hidden @change="onSwapFiles">
+            <div class="hint">Each video is changed frame by frame (its sound is kept) and saved to the Library; a picture is saved like a single swap. Uses <i>All faces</i> or <i>The main face</i> from above. On this Mac a video takes roughly a second or two a frame, so a 10-second clip is a few minutes; Tidy the new face makes it slower.</div>
+            <button class="primary" :disabled="!form.swap.face || !(form.swap.files || []).length" @click="swapFilesRun">🔁 Swap in {{ (form.swap.files || []).length }} file{{ (form.swap.files || []).length === 1 ? '' : 's' }}</button>
+          </details>
         </template>
         <template v-else-if="form.i2i_mode === 'relight'">
           <div class="hint">New light on the picture with IC-Light (on one of your Stable Diffusion 1.5 models). The same settings as Tools → 💡 Relight, where there are a few more.</div>

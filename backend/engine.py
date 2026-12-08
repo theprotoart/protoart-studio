@@ -8637,19 +8637,7 @@ class Engine:
                 marks = [[[x * s, y * s] for x, y in m] for m in marks]
             boxes = [[v * s for v in b] if b else None for b in boxes]
         model = fsw.model_of(args.get("swapper"))  # ★ HyperSwap 1c (default), AlphaFace, GhostFace v1-v3 or inswapper
-        if self.face_swapper is None or getattr(self.face_swapper, "model", "inswapper") != model:
-            if self.face_finder is None:
-                self.emit({"type": "status", "msg": "Preparing the face finder…"})
-                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
-            self.face_swapper = None
-            try:
-                self.face_swapper = fsw.FaceSwapper(self.face_finder.net, emit=self.emit, model=model)
-            except Exception as e:  # noqa: BLE001
-                if fsw.is_cached(model):
-                    raise
-                mb = fsw.download_mb(model)
-                raise UserError(f"Couldn't download the face swap model {fsw.MODELS[model]['label']}"
-                                + (f" (~{mb} MB)" if mb else "") + f": check the internet connection, or pick another model. ({e})")
+        self._swapper_ready(model)
         refined = 0
         if marks and any(boxes):  # ▭ a boxed face: the face finder, looking only there, places its eyes, nose and mouth
             marks = [list(m) for m in marks]
@@ -8701,6 +8689,157 @@ class Engine:
         record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
         self.emit({"type": "image", "record": record})
         return record
+
+    def _swapper_ready(self, model):
+        """🔁 The face swap model `model` loaded (downloaded the first time), with the face finder."""
+        import detailer
+        import faceswap as fsw
+        if self.face_swapper is None or getattr(self.face_swapper, "model", "inswapper") != model:
+            if self.face_finder is None:
+                self.emit({"type": "status", "msg": "Preparing the face finder…"})
+                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+            self.face_swapper = None
+            try:
+                self.face_swapper = fsw.FaceSwapper(self.face_finder.net, emit=self.emit, model=model)
+            except Exception as e:  # noqa: BLE001
+                if fsw.is_cached(model):
+                    raise
+                mb = fsw.download_mb(model)
+                raise UserError(f"Couldn't download the face swap model {fsw.MODELS[model]['label']}"
+                                + (f" (~{mb} MB)" if mb else "") + f": check the internet connection, or pick another model. ({e})")
+
+    def faceswap_files(self, args):
+        """🔁 Face swap on many files at once: args["files"] (pictures and videos, up to 50), the face photo
+        (args["face"], args["more_faces"]) and Face swap's settings. Pictures go through faceswap() one by one; each
+        video is swapped frame by frame with its sound kept (faceswap_video.py). A file that fails is skipped and said
+        so. -> the last thing saved."""
+        import faceswap as fsw
+        import faceswap_video as fv
+        if not args.get("consent"):
+            raise UserError("Tick “I have permission to use this face” first.")
+        if not args.get("face"):
+            raise UserError("Add the photo of the face to use.")
+        pics, vids, skipped = fv.sort_files(args.get("files") or [])
+        if not pics and not vids:
+            raise UserError("Add the pictures or videos to change (MP4 or MOV videos; JPG, PNG, HEIC or WebP pictures).")
+        which = args.get("which") if args.get("which") in ("all", "biggest") else "all"
+        base = {k: v for k, v in args.items() if k not in ("files", "image_id", "path", "marks", "mark_boxes", "mark_moved", "people")}
+        total, last, done, failed = len(pics) + len(vids), None, 0, []
+        for i, path in enumerate(pics):
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            self.emit({"type": "status", "msg": f"Face swap: picture {i + 1} of {len(pics)} ({Path(path).name})…"})
+            try:
+                last = self.faceswap({**base, "init_image": path, "which": which})
+                done += 1
+            except UserError as e:
+                failed.append(f"{Path(path).name}: {e}")
+        for k, path in enumerate(vids):
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            try:
+                last = self._faceswap_video(path, base, which, k + 1, len(vids))
+                self.emit({"type": "image", "record": last})
+                done += 1
+            except (UserError, fv.VideoSwapError) as e:
+                failed.append(f"{Path(path).name}: {e}")
+        if not done:
+            raise UserError("Nothing was swapped. " + " · ".join(failed[:4]))
+        note = f"Face swap: {done} of {total} done"
+        if failed:
+            note += f"; skipped {len(failed)}: " + " · ".join(failed[:3])
+        if skipped:
+            note += f"; {len(skipped)} file(s) left out (not a picture or video, or over {fv.MAX_FILES})"
+        self.emit({"type": "status", "msg": note})
+        return last
+
+    def _faceswap_video(self, path, args, which, n, of):
+        """🎞 One video: every frame swapped (the face worked out once), tidied if asked, checked every few seconds,
+        its sound kept beside it. -> the Library record (kind "video")."""
+        import faceswap as fsw
+        import faceswap_video as fv
+        from PIL import Image
+        info = fv.probe(path)
+        model = fsw.model_of(args.get("swapper"))
+        self._swapper_ready(model)
+        sw = self.face_swapper
+
+        def photo(p):
+            return self._source_picture({"path": p}, "face picture")[1].convert("RGB")
+        face = photo(args["face"])
+        extra = []
+        for p in (args.get("more_faces") or [])[:4]:
+            try:
+                extra.append(photo(p))
+            except UserError:
+                pass
+        try:
+            prepared = sw.identity_of([face, *extra], args.get("face_index") or 0)
+        except ValueError as e:
+            raise UserError(str(e)[:1].upper() + str(e)[1:] + ".")
+        restore = args.get("restore", True)
+        restorer = self.get_face_restorer() if restore else None
+        from postprocess.face_restore import model_key
+        rkey = model_key(args.get("face_model") or "codeformer")
+        opts = dict(which=which, boost=max(1, min(2, int(args.get("boost") or 1))),
+                    occlusion=fsw.occlusion_mode(args.get("occlusion")), region=bool(args.get("region")),
+                    strength=max(0.0, min(1.0, float(args.get("strength", 0.5)))),
+                    expression=max(0.0, min(1.0, float(args.get("expression") or 0))))
+
+        def swap_frame(pic):
+            try:
+                out, faces = sw.swap(face, pic, prepared=prepared, quiet=True, **opts)
+            except ValueError:  # no face in this frame: it stays as it is
+                return pic, 0
+            if restorer is not None and faces:
+                out, _ = restorer.restore(out, float(args.get("face_strength", 0.6)), model=rkey,
+                                          fidelity=float(args.get("face_fidelity", 0.7)))
+            return out, faces
+
+        started = time.time()
+        label = Path(path).name
+
+        def on_frame(done, total, _faces):
+            if done == 1 or done % 5 == 0 or done == total:
+                el = time.time() - started
+                left = el / done * max(0, total - done)
+                self.emit({"type": "progress", "image": n, "images": of, "step": done, "steps": total})
+                self.emit({"type": "status", "msg": f"Face swap in {label}: frame {done} of {total}"
+                                                    + (f" · about {int(left // 60)} min {int(left % 60)} s left" if done > 4 else "")})
+
+        day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
+        day.mkdir(parents=True, exist_ok=True)
+        stem = f"{datetime.now().strftime('%H%M%S')}_{_slug(Path(path).stem)}_faceswap_video"
+        dst = {"video": day / f"{stem}.mp4", "audio": day / f"{stem}.wav", "poster": day / f"{stem}.png"}
+        self.emit({"type": "status", "msg": f"Face swap in {label}: {info['seconds']:.0f} s of video, "
+                                            f"{info['frames']} frames (one at a time)…"})
+        try:
+            res = fv.swap_video(path, dst["video"], swap_frame, check=lambda im: self._swap_safeguard(im, "Face swap"),
+                                on_frame=on_frame, cancelled=self.cancel_event.is_set)
+        except KeyboardInterrupt:
+            raise Cancelled()
+        if not res["swapped"]:
+            dst["video"].unlink(missing_ok=True)
+            raise UserError("no face was found in any frame")
+        has_sound = fv.extract_audio(path, dst["audio"])
+        import cv2
+        cap = cv2.VideoCapture(str(dst["video"]))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, min(res["frames"] - 1, int(res["fps"])))  # a frame a second in
+        ok, bgr = cap.read()
+        cap.release()
+        poster = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)) if ok else Image.new("RGB", (res["width"], res["height"]))
+        poster.save(dst["poster"])
+        secs = time.time() - started
+        print(f"[timing] 🔁 video face swap: {res['frames']} frames in {secs:.0f}s", flush=True)
+        settings = {"prompt": "face swap", "model": fsw.MODEL_FILES.get(model, "inswapper_128"), "negative_prompt": "",
+                    "width": res["width"], "height": res["height"], "seed": 0, "seconds": round(secs, 1),
+                    "video": str(dst["video"]), **({"audio": str(dst["audio"])} if has_sound else {}),
+                    "fps": round(res["fps"], 3), "frames": res["frames"], "clip_seconds": round(res["frames"] / res["fps"], 1),
+                    "faceswap": {"video": label, "frames_swapped": res["swapped"], "swapper": sw.label,
+                                 "licence": sw.licence, **({"restore": rkey} if restore else {}),
+                                 **{k: v for k, v in opts.items() if v not in (None, False, 0)}},
+                    "licence": sw.licence}
+        return self.library.add_image(str(dst["poster"]), settings, kind="video")
 
     def faceswap_faces(self, args):
         """🔁 The faces found in the picture, for picking which to swap: boxes as 0..1 of the picture's size,

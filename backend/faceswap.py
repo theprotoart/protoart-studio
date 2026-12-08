@@ -464,7 +464,7 @@ class FaceSwapper:
         return (latent * (1 - x) + tgt * x).astype(np.float32)
 
     def swap(self, source_image, target_image, which="all", source_index=0, boost=1, extra_faces=(), marks=None,
-             occlusion=False, region=False, strength=0.5, expression=0.0):
+             occlusion=False, region=False, strength=0.5, expression=0.0, prepared=None, quiet=False):
         """Swap the source picture's face onto the target picture.
         which: "all" faces, "biggest", an index (0 = biggest), "left:N" (the Nth face from the left, 0 = leftmost)
         or a list of indexes (the faces you picked).
@@ -474,7 +474,8 @@ class FaceSwapper:
         -> (PIL image, number of faces swapped)"""
         import cv2
         from PIL import Image
-        latent, self.photos_used = self.identity_of([source_image, *extra_faces], source_index)
+        # prepared: (latent, photos used) from identity_of, worked out once for a whole video; quiet: no status per face
+        latent, self.photos_used = prepared or self.identity_of([source_image, *extra_faces], source_index)
         self.skipped = []
         if marks:
             chosen = []
@@ -507,11 +508,13 @@ class FaceSwapper:
         bgr = cv2.cvtColor(np.asarray(target_image.convert("RGB")), cv2.COLOR_RGB2BGR)
         original = bgr.copy()
         for n, f in enumerate(chosen):
-            self.emit({"type": "status", "msg": f"Swapping face {n + 1} of {len(chosen)}…"})
-            self.emit({"type": "progress", "image": 1, "images": 1, "step": n, "steps": len(chosen)})
+            if not quiet:
+                self.emit({"type": "status", "msg": f"Swapping face {n + 1} of {len(chosen)}…"})
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": n, "steps": len(chosen)})
             lat = self.balanced(latent, target_image, f, float(strength)) if not marks else latent
             bgr = self.swap_face(bgr, f, lat, boost=max(1, min(2, int(boost or 1))), occlusion=occlusion, region=region)
             if expression > 0:
-                self.emit({"type": "status", "msg": f"Bringing back the expression on face {n + 1}…"})
+                if not quiet:
+                    self.emit({"type": "status", "msg": f"Bringing back the expression on face {n + 1}…"})
                 bgr = self._try("expression", self.restore_expression, original, bgr, f, float(expression)) or bgr
         return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), len(chosen)
