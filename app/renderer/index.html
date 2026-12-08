@@ -832,9 +832,9 @@
           <template v-if="trigEdit.name !== l.name">
             <span class="hint">Trigger words:</span>
             <button v-for="w in activeTriggers(l.name)" :key="'a'+w" class="chip trig" :class="{on: inPrompt(w)}"
-                    @click="togglePromptWord(w)" :title="inPrompt(w) ? 'In the prompt · click to remove' : 'Click to add to the prompt'">{{ w }}</button>
+                    @click="togglePromptWord(w)" :title="(w.length > 40 ? w + '\n\n' : '') + (inPrompt(w) ? 'In the prompt · click to remove' : 'Click to add to the prompt')">{{ w }}</button>
             <button v-for="w in suggestedTriggers(l.name)" :key="'s'+w" class="chip trig suggested" :class="{on: inPrompt(w)}"
-                    @click="togglePromptWord(w)" title="Suggested from the LoRA's training tags">{{ w }}</button>
+                    @click="togglePromptWord(w)" :title="(w.length > 40 ? w + '\n\n' : '') + 'Suggested from the LoRA\'s training tags'">{{ w }}</button>
             <span v-if="trigInfo[l.name] && !activeTriggers(l.name).length && !suggestedTriggers(l.name).length" class="hint" title="This LoRA's file doesn't list any trigger words. Many work without; if it has some, they're on its Civitai page: add them with add / edit.">none found in the file</span>
             <span v-if="!trigInfo[l.name]" class="hint">looking…</span>
             <button class="link small-link" @click="startTrigEdit(l.name)"

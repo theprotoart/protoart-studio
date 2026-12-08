@@ -243,6 +243,9 @@ button.primary { background: linear-gradient(180deg, var(--accent), var(--accent
 .trig-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 4px 2px; font-size: 11.5px; }
 .trig-row .hint { font-size: 11px; }
 .chip.trig { font-size: 11px; padding: 1px 8px; border: 1px solid var(--line); }
+/* a long trigger word (some LoRAs' are whole sentences): one line, cut with …, the whole text in its tooltip */
+.chip.trig { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.trig-row { min-width: 0; max-width: 100%; }
 .chip.trig.suggested { border-style: dashed; opacity: .8; }
 .trig-input { flex: 1; min-width: 160px; font-size: 12px; padding: 4px 8px; }
 .trig-row button.small { font-size: 11px; padding: 3px 8px; }

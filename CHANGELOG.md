@@ -2,6 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
+- Create's LoRA trigger words: a long one (some LoRAs' are whole sentences) ran out of its row; trigger chips now stay one line inside the row, cut with …, the whole text in the tooltip.
 - 🔗 Chain: ⇆ Before / after (a step's `before` input kept at run; per step, right-click, and the top bar's whole-chain compare via `FlowLogic.chainStart`; a slider overlay), 🎨 step colours (`FLOW_COLORS`, the title dot or right-click, shift-click or → for every step after it via `FlowLogic.downstream`; cables take the colour), and a ⚠ / ⓘ bar over the canvas (`flowIssues`: `flowProblem` plus `flowNotes`: LoRA made for another model type, too little memory, a guide / reference a newer model ignores, a recipe LoRA to download, an unconnected step; click to go to it).
 - 📸 Create → prompt tools → Real photo (`REAL_FIXES`: light with 4 kinds, skin, flaws, camera, film colour; comma-free phrases toggled with `realToggle`; `realTemplate` for SUBJECT / POSE / … lines).
 - 🌊 Depth Anything 3 (Small, Base, Mono-Large: the Apache-2.0 sizes, SpatialHub/depth-anything-3-onnx on ONNX Runtime; `depth_models.DA3`, its answer turned to near = white by agreeing with V2 Small, `orient`) and Marigold v1.1 (diffusers MarigoldDepthPipeline, 1 or 4 runs averaged) as depth models everywhere (`controlnet.DEPTH_MODELS` / `DEPTH_LABELS` / `depth_is_big`). Tests: `test_depth_models`.
