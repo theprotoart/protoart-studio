@@ -1461,6 +1461,7 @@
       <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp,.zip,application/zip" hidden @change="flowImportFile">
       <span class="grow"></span>
       <span class="flow-howto" tabindex="0" title="Double-click (or right-click) the canvas to add a step · hold Space and drag (or drag the background) to move around · drag from Out ● to In ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · ▶ Run chain starts it once no step shows ⚠.">? How it works</span>
+      <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
               :title="flowBlocked() ? '⚠ ' + flowBlocked() : 'Run every step, left to right'">▶ Run chain</button>
       <button v-else class="danger" @click="flowStop">■ Stop</button>
@@ -1492,6 +1493,16 @@
         <p v-if="!flow.mine.length" class="hint">Nothing here yet: ⋯ → ⭐ Save to My chains keeps the chain on the canvas, and a ComfyUI workflow you open (dropped, from ⋯ → Open, or from 📥 Add from link) is kept here by itself.</p>
       </template>
     </div>
+    <div v-if="flow.nodes.length && flowIssues().length" class="flow-issues" :class="{bad: flowIssues().some((x) => x.level === 'bad')}">
+      <button class="flow-issues-head" @click="flowUi.issues = !flowUi.issues" :title="flowUi.issues ? 'Hide the list' : 'Show what needs a look'">
+        <template v-if="flowIssues().some((x) => x.level === 'bad')">⚠ {{ new Set(flowIssues().filter((x) => x.level === 'bad').map((x) => x.id)).size }} step{{ new Set(flowIssues().filter((x) => x.level === 'bad').map((x) => x.id)).size === 1 ? '' : 's' }} can't run yet</template>
+        <template v-if="flowIssues().some((x) => x.level === 'note')">{{ flowIssues().some((x) => x.level === 'bad') ? ' · ' : '' }}ⓘ {{ flowIssues().filter((x) => x.level === 'note').length }} thing{{ flowIssues().filter((x) => x.level === 'note').length === 1 ? '' : 's' }} to check</template>
+        <span class="hint">{{ flowUi.issues ? '▴ hide' : '▾ show' }}</span></button>
+      <ul v-if="flowUi.issues" class="flow-issues-list">
+        <li v-for="(it, ii) in flowIssues()" :key="'is' + ii" :class="it.level" @click="flowFocus(it.id)" title="Click to go to that step">
+          {{ it.level === 'bad' ? '⚠' : 'ⓘ' }} <b>{{ it.title }}</b>: {{ it.text }}</li>
+      </ul>
+    </div>
     <p v-if="flow.msg || flow.offer" class="flow-msg">{{ flow.msg }}
       <button v-if="flow.offer === 'skip' && !flow.running" class="ghost small" @click="flowRun({ skip: true })" title="Run the chain now, passing over the steps with a ⚠ (the picture goes straight through them, like ⏸ Bypass). Fix them later and run again">▶ Run without that step</button>
       <button v-if="flow.offer === 'resume' && !flow.running" class="ghost small" @click="flowRun({ resume: true })" title="Carry on from the step that stopped: the steps that already finished are re-used, not made again">▶ Continue the run</button></p>
@@ -1501,7 +1512,7 @@
       <div class="flow-sizer" :style="{width: flowSize.w * flow.zoom + 'px', height: flowSize.h * flow.zoom + 'px'}">
       <div class="flow-area" :style="{width: flowSize.w + 'px', height: flowSize.h + 'px', transform: 'scale(' + flow.zoom + ')'}">
         <svg class="flow-wires" :width="flowSize.w" :height="flowSize.h">
-          <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="['k-' + l.kind, {live: l.live}]" @click="flowUnlink(l)" @contextmenu.prevent.stop="flowUnlink(l)"><title>Click to take this cable out</title></path>
+          <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="['k-' + l.kind, {live: l.live, tinted: !!l.color}]" :style="l.color ? {stroke: l.color} : null" @click="flowUnlink(l)" @contextmenu.prevent.stop="flowUnlink(l)"><title>Click to take this cable out</title></path>
           <path v-if="flow.wire" :d="flow.wire.d" class="flow-wire drawing"></path>
         </svg>
         <div v-if="!flow.nodes.length" class="flow-empty">
@@ -1531,15 +1542,27 @@
             <button class="flow-menu-item" @click="flowCtxDo('i2i')"><b>🖼 Send its picture to Image to image</b></button>
           </template>
           <button v-if="(flowCtxNode().type === 'pic' && flowCtxNode().path) || flowCtxNode().rec || (flowCtxNode().result && flowCtxNode().type !== 'pic')" class="flow-menu-item" @click="flowCtxDo('text')"><b>🔤 Change the text in its picture</b><small>titles, signs, captions, in a real font (Text &amp; balloons)</small></button>
+          <template v-if="flowCtxNode().result && flowCtxNode().type !== 'pic'">
+            <button v-if="flowCtxNode().before && flowCtxNode().before !== flowCtxNode().result" class="flow-menu-item" @click="flowCtxDo('compare')"><b>⇆ Before / after</b><small>what came in and what this step made</small></button>
+            <button class="flow-menu-item" @click="flowCtxDo('compareAll')"><b>⇆ The whole chain so far</b><small>the starting picture and this step's result</small></button>
+          </template>
+          <div class="flow-ctx-colors"><span class="hint">🎨 Colour</span>
+            <button v-for="c in FLOW_COLORS" :key="'fc' + c.id" class="fc-swatch" :class="{on: (flowCtxNode().color || '') === c.id, none: !c.id}" :style="{background: c.hex || 'transparent'}"
+                    :title="c.label + (c.id ? ' (shift-click: this step and every step after it)' : ' (shift-click: this step and the ones after it too)')"
+                    @click="flowColor(flowCtxNode(), c.id, $event.shiftKey); flowUi.ctx = null"></button>
+            <button class="link small" @click="flowColor(flowCtxNode(), flowCtxNode().color || 'blue', true); flowUi.ctx = null" title="Give every step after this one (all it leads to) this step's colour">→ and the steps after it</button>
+          </div>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('duplicate')"><b>⧉ Duplicate</b><small>same settings, no cables</small></button>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('unlink')"><b>✂ Take its cables out</b></button>
           <button class="flow-menu-item fn-del" :disabled="flow.running" @click="flowCtxDo('remove')"><b>🗑 Remove this step</b><small>or press Delete</small></button>
         </div>
-        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), bypass: n.bypass, done: !!n.result && !n.status}]"
-             :style="{left: n.x + 'px', top: n.y + 'px'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
+        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color}]"
+             :style="{left: n.x + 'px', top: n.y + 'px', '--fn-color': flowColorHex(n) || 'transparent'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
+            <button class="fn-dot" :style="{background: flowColorHex(n) || 'transparent'}" @pointerdown.stop @click.stop="flowSelect(n.id); flowCtx($event, n)" title="🎨 Colour this step (steps that belong together, at a glance)"></button>
             <span :title="flowTitle(n)">{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template><template v-if="n.type === 'pic'"><b v-for="t in flowPicTags(n)" :key="t" class="fn-tag" :title="'This picture goes into ' + t">→ {{ t }}</b></template></span>
             <span class="fn-tools">
+              <button v-if="n.result && n.before && n.type !== 'pic' && n.before !== n.result" class="fn-x" @pointerdown.stop @click.stop="flowCompare(n)" title="⇆ Before / after: what came into this step and what it made, with a slider">⇆</button>
               <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
               <button v-if="flowType(n.type).in === true" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
               <button class="fn-x" @pointerdown.stop @click.stop="n.min = !n.min; flowSave()" :title="n.min ? 'Show this step\'s settings' : 'Fold this step up (its title and cables stay)'">{{ n.min ? '▸' : '▾' }}</button>
@@ -1755,6 +1778,7 @@
               <div v-if="flowRedrawTip(n)" class="hint fn-tip">💡 {{ flowRedrawTip(n) }}</div>
             </template>
             <div v-if="flowProblem(n)" class="fn-problem">⚠ {{ flowProblem(n) }}</div>
+            <div v-for="(t, ti) in flowNotes(n)" :key="'nt' + ti" class="fn-note">ⓘ {{ t }}</div>
             <div v-if="flowLive(n)" class="fn-live"><img :src="flowLive(n)" class="fn-thumb" alt="live preview">
               <span class="hint"><span class="live-dot"></span> live preview<template v-if="progress && progress.steps"> · step {{ progress.step }}/{{ progress.steps }}</template></span></div>
             <img v-else-if="n.result && n.type !== 'pic'" :src="fileUrl(n.result)" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
@@ -1763,6 +1787,20 @@
           </div>
         </div>
       </div>
+      </div>
+    </div>
+    <div v-if="flowUi.cmp" class="flow-cmp-back" @click.self="flowUi.cmp = null" @keydown.esc="flowUi.cmp = null" tabindex="-1">
+      <div class="flow-cmp">
+        <div class="flow-cmp-top"><b>⇆ {{ flowUi.cmp.title }}</b><span class="hint">drag across the picture, or the slider</span><button class="ghost small" @click="flowUi.cmp = null">✕ Close</button></div>
+        <div class="flow-cmp-stage">
+          <div class="flow-cmp-box" @pointerdown.prevent="flowCmpDrag">
+            <img :src="fileUrl(flowUi.cmp.b)" alt="after" draggable="false">
+            <img :src="fileUrl(flowUi.cmp.a)" alt="before" class="before" draggable="false" :style="{clipPath: 'inset(0 ' + (100 - flowUi.cmp.x) + '% 0 0)'}">
+            <div class="flow-cmp-line" :style="{left: flowUi.cmp.x + '%'}"><i></i></div>
+            <span class="flow-cmp-tag l">Before</span><span class="flow-cmp-tag r">After</span>
+          </div>
+        </div>
+        <input type="range" min="0" max="100" step="0.5" v-model.number="flowUi.cmp.x" class="flow-cmp-range" aria-label="Before / after divider">
       </div>
     </div>
     <input ref="flowPic" type="file" accept="image/*" hidden @change="flowPicPicked">

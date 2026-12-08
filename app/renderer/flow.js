@@ -49,6 +49,12 @@
     { tool: "detail", icon: "🔍", label: "Add detail", tip: "More detail and sharper edges, the picture kept: Z-Image Tile (the newest), same size or 2× bigger" },
     { tool: "tiled", icon: "🧩", label: "Tiled upscale", tip: "Bigger with new detail, tile by tile, like ComfyUI's Ultimate SD Upscale (Tools → Tiled upscale's settings)" },
   ];
+  // 🎨 step colours (right-click a step → Colour, or its ● dot): steps that belong together, at a glance
+  const COLORS = [
+    { id: "", label: "None", hex: "" }, { id: "red", label: "Red", hex: "#e5484d" }, { id: "orange", label: "Orange", hex: "#f08c2b" },
+    { id: "yellow", label: "Yellow", hex: "#e2c21b" }, { id: "green", label: "Green", hex: "#3fae5a" }, { id: "teal", label: "Teal", hex: "#1fa6a0" },
+    { id: "blue", label: "Blue", hex: "#3d7be0" }, { id: "purple", label: "Purple", hex: "#8e5ce0" }, { id: "pink", label: "Pink", hex: "#d9529a" },
+  ];
   // 🌊 depth effects' starting settings (Tools → 🌊 Depth effects can change them; a step's ⚙ settings win)
   const DEPTH_FX_BASE = {
     lens_blur: { strength: 0.5, focus: "near", dof: 0.08 },
@@ -378,6 +384,29 @@
         return "Above about 70% the pose and layout can change too. To keep them, try 65–70%, or use ✏️ Edit with words (it keeps the pose).";
       return "";
     },
+    colorHex(id) { return (COLORS.find((c) => c.id === id) || COLORS[0]).hex; },
+    // the steps after `id` (everything its Out reaches, through any cables), for 🎨 "this step and the ones after it"
+    downstream(id, links) {
+      const seen = new Set([id]), todo = [id];
+      while (todo.length) {
+        const at = todo.pop();
+        for (const l of links) if (l.from === at && !seen.has(l.to)) { seen.add(l.to); todo.push(l.to); }
+      }
+      return seen;
+    },
+    // ⇆ Before / after for the whole chain: the picture it started from (the first 🖼 Picture up the In cables, or the
+    // first step's own result when it made one from words) and this step's result
+    chainStart(id, nodes, links) {
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      let n = byId.get(id), last = n, guard = 0;
+      while (n && guard++ < 200) {
+        if (n.type === "pic") return n.path || "";
+        last = n;
+        const l = links.find((x) => x.to === n.id && (x.port || "in") === "in");
+        n = l ? byId.get(l.from) : null;
+      }
+      return (last && last.id !== id && last.result) || "";
+    },
     // 🦴 a picture the app made as a map (Tool → Depth map / Edge map: "…_depth.png", "…_canny.png") cabled into a guide of
     // the same kind is used as it is, not turned into a map again (a depth map of a depth map loses its detail)
     isMapFor(path, type) {
@@ -412,9 +441,9 @@
     data() {
       const saved = load();
       return {
-        flowUi: { add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "" },
+        flowUi: { add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
-        FLOW_TYPES: TYPES, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
+        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
                 zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "" },
@@ -428,7 +457,7 @@
           if (!a || !b) return null;
           const y2 = b.y + PORT_Y + Logic.portIndex(b, l.port) * PORT_GAP;
           return { ...l, key: l.from + ">" + l.to + ":" + (l.port || "in"), d: Logic.wire(a.x + NODE_W, a.y + PORT_Y, b.x, y2),
-                   live: this.flow.at === b.id, kind: Logic.type(a.type).out };
+                   live: this.flow.at === b.id, kind: Logic.type(a.type).out, color: Logic.colorHex(a.color) };
         }).filter(Boolean);
       },
       flowSize() {
@@ -639,6 +668,73 @@
         this.flow.msg = `📚 ${t.label}: ${t.tip}. ` + (needPic ? "Choose your picture in the 🖼 step, " : "Write what to make in Make (or leave it empty to use Create's prompt), ") + "then ▶ Run chain.";
       },
       flowSelect(id) { this.flow.sel = id; },
+      flowColor(n, id, after = false) {  // 🎨 a step's colour (and, with `after`, every step its Out leads to)
+        const ids = after ? Logic.downstream(n.id, this.flow.links) : new Set([n.id]);
+        for (const x of this.flow.nodes) if (ids.has(x.id)) x.color = id;
+        this.flowSave();
+      },
+      flowColorHex(n) { return Logic.colorHex(n.color); },
+      flowCompare(n, whole = false) {  // ⇆ Before / after: what came into the step (or the chain's start) and its result
+        const before = whole ? Logic.chainStart(n.id, this.flow.nodes, this.flow.links) : n.before;
+        if (!before || !n.result || before === n.result)
+          return (this.flow.msg = "⇆ Nothing to compare yet: run the chain first (this step's picture and what came into it are compared)");
+        this.flowUi.cmp = { a: before, b: n.result, x: 50, title: (whole ? "The whole chain up to " : "") + this.flowTitle(n) };
+      },
+      flowCompareChain() {  // ⇆ the toolbar's: the selected step, else the last one with a picture
+        const sel = this.flow.nodes.find((x) => x.id === this.flow.sel && x.result && x.type !== "pic");
+        const last = [...this.flow.nodes].reverse().find((x) => x.result && x.type !== "pic");
+        const n = sel || last;
+        if (!n) return (this.flow.msg = "⇆ Run the chain first: then Before / after shows where it started and where it ended");
+        this.flowCompare(n, true);
+      },
+      flowCmpDrag(e) {  // the divider follows the pointer while it's held
+        const box = e.currentTarget.getBoundingClientRect();
+        const set = (ev) => { this.flowUi.cmp.x = Math.max(0, Math.min(100, ((ev.clientX - box.left) / box.width) * 100)); };
+        set(e);
+        const move = (ev) => set(ev), up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+      },
+      // ⓘ things worth knowing that don't stop the run: a LoRA made for another kind of model, a model this Mac's memory
+      // can't hold, a guide or reference a newer model ignores, a recipe's LoRA still to download, a step left unconnected
+      flowNotes(n) {
+        if (n.bypass) return [];
+        const out = [], m = this.models.find((x) => x.id === n.model);
+        if (m && this.ramBlocked && this.ramBlocked(m))
+          out.push(`${m.label} needs ${m.min_ram_gb || "more"} GB of memory and this Mac has ${this.sys?.ram_gb || "less"}: it may not load (Settings → Load anyway to try)`);
+        if (m && (n.loras || []).length) {
+          for (const l of n.loras) {
+            const row = (this.loras || []).find((x) => x.name === l.name);
+            if (!row) out.push(`LoRA “${l.name}” isn't on this Mac any more`);
+            else if (row.family && row.family !== "unknown" && m.family && row.family !== m.family)
+              out.push(`LoRA “${l.name}” was made for ${this.familyName ? this.familyName(row.family) : row.family}, not ${m.label}: it may not work, or be refused`);
+          }
+        }
+        if (m && (n.guideOn || n.refOn) && !Logic.isSD(m)) out.push(`The ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works only with SD 1.5 / SDXL: ${m.label} leaves it out`);
+        if (n.type === "edit" && n.recipe) {
+          const r = this.flowRecipe(n);
+          if (r && r.files && !this.flowRecipeLora(n)) out.push(`${r.label}'s LoRA isn't downloaded yet: press ⤓ Download in the step (or it's fetched when the chain runs)`);
+        }
+        const hasIn = this.flow.links.some((l) => l.to === n.id), hasOut = this.flow.links.some((l) => l.from === n.id);
+        if (!hasIn && !hasOut && this.flow.nodes.length > 1 && n.type !== "prompts") out.push("Not cabled to any other step: it runs on its own");
+        return out;
+      },
+      flowIssues() {  // every ⚠ (stops the run) and ⓘ (worth knowing), for the bar over the canvas
+        const list = [];
+        for (const n of this.flow.nodes) {
+          const p = this.flowProblem(n);
+          if (p) list.push({ id: n.id, level: "bad", text: p, title: this.flowTitle(n) });
+          for (const t of this.flowNotes(n)) list.push({ id: n.id, level: "note", text: t, title: this.flowTitle(n) });
+        }
+        return list;
+      },
+      flowFocus(id) {  // select a step and bring it into view
+        this.flow.sel = id;
+        this.$nextTick(() => {
+          const el = document.querySelector(`[data-flow-node="${id}"]`);
+          if (el) el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+        });
+      },
       flowBlocked() {  // what stops ▶ Run chain right now ("" when it can run)
         if (!this.flow.nodes.length) return "Add a step first";
         const bad = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).find(([, p]) => p);
@@ -952,6 +1048,8 @@
         else if (what === "remove") this.flowRemove(n);
         else if (what === "unlink") { this.flow.links = this.flow.links.filter((l) => l.from !== n.id && l.to !== n.id); this.flowSave(); }
         else if (what === "duplicate") this.flowDuplicate(n);
+        else if (what === "compare") this.flowCompare(n);
+        else if (what === "compareAll") this.flowCompare(n, true);
         else if (what === "pick") this.flowPickPicture(n);
         else if (what === "library") this.flowLibPick(n);
         else if (what === "faces") this.flowFindFaces(n);
@@ -1345,6 +1443,7 @@
               results.set(n.id, out);
               if (n.type !== "pic") {
                 n.result = n.type === "prompts" ? "" : out.path || "";
+                n.before = (src && src.path) || "";  // ⇆ what came in, for Before / after
                 n.resultMask = out.mask || null;
                 n.resultText = out.text || "";
                 n.lastSig = sig;
@@ -1513,7 +1612,7 @@
     },
   };
   // a new step's settings (and what an older saved chain's steps get when they lack one)
-  Mixin.nodeDefaults = () => ({ model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
+  Mixin.nodeDefaults = () => ({ color: "", before: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
