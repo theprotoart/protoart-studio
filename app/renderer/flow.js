@@ -136,6 +136,11 @@
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
+    { id: "mossedit", cat: "style", icon: "📐", label: "MOSS-Image edit + 4× upscale", tip: "RunComfy's MOSS-Image SFT edit workflow, the Mac way: MOSS-Image with its edit LoRA changes your picture as you say (colour, outfit, light, season, style; 30 steps), then ⬆ Upscale makes it 4× bigger (the app's own enlarger, standing in for the PiD 4× decoder, which needs a big graphics card). Say what to change in the edit step, and name pictures as image 1, image 2…",
+      steps: [{ type: "pic", at: [0, 0], name: "the picture" },
+              { type: "edit", at: [1, 0], prefer: ["moss_mlx"], prompt: "Make it a snowy winter evening, keep everything else the same." },
+              { type: "tool", tool: "enhance", at: [2, 0], opts: { upscale_factor: 4 } }],
+      links: [[0, 1], [1, 2]] },
     { id: "faceblend", cat: "faces", icon: "🧩", label: "Replace a face, Photoshop style (Photo blend, no AI) + upscale", tip: "Picture 1 is the picture to change, Picture 2 is the photo whose face goes in: the real face is lined up, its colours matched and blended in seamlessly (like Photoshop's Free Transform, Match Color and Auto-Blend Layers), then it's sharpened and enlarged. No AI look and nothing to download; best when both faces look the same way. Only faces you have permission to use",
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", swapModel: "blend", at: [1, 0] }, { type: "tool", tool: "enhance", at: [2, 0] }],
@@ -209,7 +214,7 @@
     balanced: "Redraw it fully in the style: its medium, brushwork or line, shapes, colour palette, light and finish, while the content stays exactly the same.",
     strong: "Transform it completely into the style, as if the style's artist had made this picture from scratch: their medium, exaggeration, simplification, palette and finish everywhere, while the subject, the pose and the layout stay recognizable.",
   };
-  const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"];
+  const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image", "moss_mlx"];  // (✏️ MOSS-Image with its edit LoRA)
   const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
@@ -1311,6 +1316,7 @@
           if (st.type === "tool") n.tool = st.tool;
           if (st.type === "tool" && st.tool === "canny" && st.low != null) n.opts = { low: st.low, high: st.high };
           if (st.type === "tool" && st.tool === "seedvr2" && st.short_side) n.opts = { short_side: st.short_side, max_side: st.max_side };
+          if (st.type === "tool" && st.tool === "enhance" && st.scale) n.opts = { upscale_factor: st.scale };  // (⬆ for a 4× decoder: 4×)
           if (st.type === "edit") {  // FLUX.2 Klein with reference pictures (a depth / edge map, a person…)
             n.model = pick("edit", st.model_name);
             n.prompt = st.prompt || "";

@@ -338,6 +338,16 @@ class Worker:
                     self.pipe.free_text_encoder()
                     if cancel.is_set():
                         raise Cancelled()
+        refs = a.get("refs") or []
+        if refs:  # ✏️ the pictures to edit from, encoded once (moss_edit.py); the picture model sees them every step
+            import moss_edit
+            send({"type": "status", "msg": f"Reading your picture{'s' if len(refs) > 1 else ''} (FLUX.2's encoder)…"})
+            moss_edit.install()
+            moss_edit.clear()
+            moss_edit.REFS.extend(moss_edit.encode_refs(a["vae_encoder"], refs, int(a.get("ref_edge") or 512)))
+            if cancel.is_set():
+                moss_edit.clear()
+                raise Cancelled()
         decode = getattr(self.pipe, "decode", None)
         st = a.get("steppe") if decode is not None else None
         if st:  # 📐 drawn at half the size: 🌾 Steppe doubles the latents before the decoder (MOSS-Image's are FLUX.2's)
@@ -352,6 +362,9 @@ class Worker:
                 self.pipe.decode = decode
             if live:
                 live.close()
+            if refs:
+                import moss_edit
+                moss_edit.clear()
         if cancel.is_set():
             raise Cancelled()
         Image.fromarray(image).save(a["out"])

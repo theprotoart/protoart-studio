@@ -2172,6 +2172,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>✏️ MOSS-Image edits</b> (Image to image → Model → MOSS-Image · ✨ Edit with words): MOSS-Image changes your picture as you say, with chinoll's edit LoRA (~300 MB the first time; good at colour, outfit, light, season, style and expression). Up to 3 more pictures in More pictures: name them in the prompt (“Dress the person in image 1 in the outfit from image 2”). It uses the LoRA's settings (30 steps, CFG 4) on the best-quality MOSS-Image, so it's slow on an 8 GB Mac. The pictures are read by MOSS-Image's own FLUX.2 encoder (downloaded once if your copy doesn't have it). In 🔗 Chain it's in Edit with words' model list, and 📚 Templates → 🎨 Style has <b>📐 MOSS-Image edit + 4× upscale</b>: RunComfy's MOSS SFT edit workflow with the app's ⬆ Upscale standing in for its PiD 4× decoder (which needs a big graphics card); a ComfyUI workflow with a PiD decoder opens the same way.",
               "<b>🕺 Pose transfer (MiniMax-H3)</b> (Image to image → ✏️ Edit with words → recipe): your picture keeps its person, clothes and background, and takes the pose of the person in the picture you put in More pictures. It uses the H3-Image Pose Transfer LoRA (supermansundies, ~300 MB, downloaded from its page the first time; its page states no licence of its own, so MiniMax-H3's Community License applies) with its maker's settings (6 steps, LCM). Best when both pictures have a similar camera angle; the face is only roughly kept, so a 🔁 Face swap after it can help.",
               "<b>Threshold sliders</b>: Image to image's ⬛ shape Threshold now redraws instantly as you drag (the finished shape follows when you let go: it waited for the backend at every step before). In 🔗 Chain, ✂ Cut out (Threshold, Grow / shrink), ✏️ Edge map (Threshold low / high) and the new <b>⬛ Black shape (silhouette)</b> tool (Threshold, Solid, Light parts) have them in ⚙ settings, and every Chain slider follows your hand, saved when you let go.",
               "<b>🧩 Face swap → Model → Photo blend (no AI)</b>: the classic Photoshop face replacement (Lasso, Free Transform, Match Color, Auto-Blend Layers with Seamless Tones and Colors) done in one go: the face from your photo is lined up on the other face (turned, scaled, mirrored if that fits better), its colours matched to the skin it goes on, and blended in with a seamless (Poisson) blend. It's the real photo's face, so no AI look and nothing to download, and it's free to use commercially. Best when both faces look the same way with similar light; for different angles use an AI model. Works with Keep what's in front, videos and many pictures. In 🔗 Chain: <b>＋ 🔁 Face swap</b> on the bar (or a 🧰 Tool step's list → Faces → 🧩 Face swap · Photo blend), and a 🔁 Face swap step has its own <b>Model</b> list (Photo blend included; “As in Image to image” by default), and 📚 Templates → 👤 Faces has <b>🧩 Replace a face, Photoshop style</b>.",
@@ -13575,6 +13576,12 @@ const protoartApp = createApp({
         this.status = m.label + " will fill in what you paint";
         return;
       }
+      if (id === "moss_mlx") {  // ✏️ MOSS-Image edits: Edit with words only
+        this.form.edit_model = id;
+        if (this.form.i2i_mode !== "edit") this.setI2iMode("edit");
+        this.status = "MOSS-Image edits with its edit LoRA (~300 MB the first time): say what to change, and name pictures as image 1, image 2… (up to 3 in More pictures). 30 steps: slow on 8 GB.";
+        return;
+      }
       if (id === "h3_image") {  // MiniMax-H3-Image edits: ✨ Edit with words (also 📷 camera angles and turnarounds)
         this.form.edit_model = id;
         if (!["edit", "camera"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
@@ -13618,11 +13625,15 @@ const protoartApp = createApp({
     editModelFibo() {  // FIBO 2.0 Edit Turbo: edits that keep everything not named (the light, colours, season…)
       return this.models.find((m) => m.id === "fibo2_turbo_mlx_q4") || null;
     },
+    editModelMoss() {  // ✏️ MOSS-Image with its edit LoRA (the picture and up to 3 more as references)
+      return this.models.find((m) => m.id === "moss_mlx") || null;
+    },
     editModelH3() {  // MiniMax-H3-Image, which edits too (the picture and the extras are its references)
       return this.models.find((m) => m.id === "h3_image") || null;
     },
     editModelId() {  // Edit with words: H3 or 9B when picked (and this Mac has room for it), else 4B
       if (this.form.edit_model === "h3_image" && this.editModelH3() && !["outpaint", "combine"].includes(this.form.i2i_mode)) return "h3_image";
+      if (this.form.edit_model === "moss_mlx" && this.editModelMoss() && this.form.i2i_mode === "edit") return "moss_mlx";
       if (this.form.edit_model === "flux3_klein_mlx_q4" && this.editModelF3() && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "flux3_klein_mlx_q4";
       if (this.form.edit_model === "fibo2_turbo_mlx_q4" && this.editModelFibo() && !this.ramBlocked(this.editModelFibo())
           && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "fibo2_turbo_mlx_q4";

@@ -115,6 +115,9 @@
           <optgroup v-if="editModelF3()" label="FLUX 3 Image Klein · ✨ Edit with words (up to 9 More pictures)">
             <option value="flux3_klein_mlx_q4" :disabled="['inpaint', 'outpaint'].includes(form.i2i_mode) || ramBlocked(editModelF3())">FLUX 3 Image Klein · ✨ Edit with words{{ ['inpaint', 'outpaint'].includes(form.i2i_mode) ? ' — not for this mode' : editModelF3().cached ? '' : ' · ' + Math.round(editModelF3().download_gb) + ' GB download' }}</option>
           </optgroup>
+          <optgroup v-if="editModelMoss()" label="MOSS-Image · ✨ Edit with words (edit LoRA · colour, outfit, light, season, style)">
+            <option value="moss_mlx" :disabled="form.i2i_mode !== 'edit'">MOSS-Image · ✨ Edit with words{{ form.i2i_mode !== 'edit' ? ' — Edit with words only' : editModelMoss().cached ? '' : ' · ' + Math.round(editModelMoss().download_gb) + ' GB download' }}</option>
+          </optgroup>
           <optgroup v-if="editModelH3()" label="MiniMax-H3-Image · ✨ Edit with words, 📷 Camera angle (~6 min on 8 GB)">
             <option value="h3_image" :disabled="!['edit', 'camera', 'change'].includes(form.i2i_mode)">MiniMax-H3-Image · ✨ Edit with words{{ editModelH3().cached ? '' : ' · ' + Math.round(editModelH3().download_gb) + ' GB download' }}</option>
           </optgroup>
@@ -128,6 +131,7 @@
         </select>
         </div>
         <span v-if="i2iUsesKlein && editModelId() === 'h3_image'" class="hint">MiniMax-H3-Image · 4-bit · 🧠 Work size sets the time · the other modes use {{ currentModel && currentModel.family !== 'h3' ? currentModel.label : 'an SD model' }}</span>
+        <span v-else-if="i2iUsesKlein && editModelId() === 'moss_mlx'" class="hint">MOSS-Image · edit LoRA (chinoll) · 30 steps · up to 3 More pictures, named “image 2”, “image 3”… in the prompt</span>
         <span v-else-if="i2iUsesKlein" class="hint">FLUX.2 · ⚡ fast engine · the other modes use {{ currentModel ? currentModel.label : 'the Create model' }}</span>
         <span v-else class="hint">{{ familyLabel }}<template v-if="form.loras.length"> · {{ form.loras.length }} LoRA{{ form.loras.length === 1 ? "" : "s" }}</template></span>
       </div>

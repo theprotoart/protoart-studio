@@ -140,6 +140,46 @@ def small_ready(d=None):
     return (d / ".protoart-done").exists() and (d / "transformer" / "config.json").exists()
 
 
+# ✏️ Edits (moss_edit.py): chinoll's edit LoRA (rank 64, PEFT; its page states no licence: MOSS-Image's Apache-2.0
+# covers the base model) and FLUX.2's VAE encoder from OpenMOSS's own release (Apache-2.0), fetched when first asked
+EDIT_LORA = {"repo": "chinoll/Moss-Image-Edit", "file": "adapter_model.safetensors", "mb": 297}
+VAE_REPO = "OpenMOSS-Team/MOSS-Image-SFT"
+VAE_FILES = ("vae/config.json", "vae/diffusion_pytorch_model.safetensors")
+EDIT_STEPS, EDIT_CFG, EDIT_REF_EDGE = 30, 4.0, 512  # the edit LoRA's own settings (reference long edge 512)
+
+
+def has_vae_encoder(vae_dir):
+    """True when a vae/ folder holds the encoder too (its safetensors headers name encoder.* weights)."""
+    import json as _json
+    import struct
+    for f in sorted(Path(vae_dir).glob("*.safetensors")) if vae_dir and Path(vae_dir).is_dir() else []:
+        try:
+            with open(f, "rb") as fh:
+                n = struct.unpack("<Q", fh.read(8))[0]
+                if any(k.startswith("encoder.") for k in _json.loads(fh.read(n))):
+                    return True
+        except Exception:
+            continue
+    return False
+
+
+def edit_files(weights=None, download=False):
+    """(edit LoRA file, a vae/ folder with the encoder), or None when they aren't here and download is False. The
+    MOSS-Image copy's own vae/ is used when it has the encoder."""
+    from huggingface_hub import hf_hub_download
+    try:
+        lora = hf_hub_download(EDIT_LORA["repo"], EDIT_LORA["file"], local_files_only=not download)
+        own = Path(weights) / "vae" if weights else None
+        if own is not None and has_vae_encoder(own):
+            return lora, str(own)
+        got = [hf_hub_download(VAE_REPO, f, local_files_only=not download) for f in VAE_FILES]
+        return lora, str(Path(got[0]).parent)
+    except Exception:
+        if download:
+            raise
+        return None
+
+
 # sizes near one megapixel (the model's training size), multiples of 16
 SIZES = [(1024, 1024), (896, 1152), (1152, 896), (832, 1216), (1216, 832), (768, 1344), (1344, 768), (768, 768)]
 

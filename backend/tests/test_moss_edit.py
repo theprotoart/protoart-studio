@@ -1,0 +1,80 @@
+"""✏️ MOSS-Image edits (moss_edit.py, run in the MOSS worker): the references packed exactly as the inverse of
+moss-image-mlx's unpacking, their RoPE positions (reference i at r = i + 1, t = 0, centred rows and columns) with the
+same bands as its rope_table, their sizes (long edge 512, multiples of 16), and the wiring: Edit with words on
+MOSS-Image goes to _moss_edit with the edit LoRA and FLUX.2's encoder, the worker encodes the references, Chain
+offers MOSS-Image in Edit with words, and a ComfyUI PiD 4× decoder becomes ⬆ Upscale 4×."""
+from pathlib import Path
+
+import numpy as np
+
+import comfy_chain
+import moss_edit
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_pack_is_the_inverse_of_mlx_unpacking():
+    z = np.random.default_rng(0).standard_normal((1, 128, 5, 7)).astype(np.float32)
+    nhwc = moss_edit.unpack(z)
+    assert nhwc.shape == (1, 10, 14, 32)
+    assert np.array_equal(moss_edit.pack(nhwc), z)
+
+
+def test_reference_positions_and_bands():
+    c = moss_edit.ref_coords([(2, 3), (1, 2)])
+    assert c.shape == (8, 4)
+    assert list(c[:6, 0]) == [1] * 6 and list(c[6:, 0]) == [2, 2] and not c[:, 1].any()
+    assert list(c[:3, 3]) == [-1, 0, 1] and list(c[:6:3, 2]) == [-0.5, 0.5] and list(c[6:, 3]) == [-0.5, 0.5]
+    s, co = moss_edit.phases(c, 128, 10000.0)
+    assert s.shape == (8, 128) and np.allclose(s[:, :64], s[:, 64:])
+    # the r axis is the first band group: reference 1's first phase is sin(1 * 1) at band 0
+    assert np.isclose(s[0, 0], np.sin(1.0)) and np.isclose(co[6, 0], np.cos(2.0))
+
+
+def test_reference_sizes():
+    assert moss_edit.ref_size(1024, 768) == (512, 384)
+    assert moss_edit.ref_size(300, 200) == (304, 192)  # (round to the nearest 16)
+    assert all(v % 16 == 0 for v in moss_edit.ref_size(1000, 333))
+
+
+def test_engine_worker_and_ui_wiring():
+    eng = (ROOT / "backend" / "engine.py").read_text()
+    assert 'if spec and spec.get("moss"):  # ✏️ MOSS-Image with its edit LoRA' in eng and "def _moss_edit" in eng
+    assert 'req.update({"refs": args["moss_refs"], "vae_encoder": args["moss_vae"]' in eng
+    worker = (ROOT / "backend" / "moss_worker.py").read_text()
+    assert "moss_edit.encode_refs(a[\"vae_encoder\"]" in worker and "moss_edit.clear()" in worker
+    import moss_engine
+    assert moss_engine.EDIT_LORA["repo"] == "chinoll/Moss-Image-Edit" and moss_engine.VAE_REPO == "OpenMOSS-Team/MOSS-Image-SFT"
+    assert (moss_engine.EDIT_STEPS, moss_engine.EDIT_CFG, moss_engine.EDIT_REF_EDGE) == (30, 4.0, 512)
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert 'this.form.edit_model === "moss_mlx" && this.editModelMoss()' in app
+    flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    assert '"h3_image", "moss_mlx"]' in flow and 'id: "mossedit"' in flow
+
+
+def test_has_vae_encoder_reads_headers(tmp_path=None):
+    import json
+    import struct
+    import tempfile
+    import moss_engine
+    d = Path(tempfile.mkdtemp())
+    head = json.dumps({"encoder.conv_in.weight": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}).encode()
+    (d / "a.safetensors").write_bytes(struct.pack("<Q", len(head)) + head + b"\0\0\0\0")
+    assert moss_engine.has_vae_encoder(d)
+    head = json.dumps({"decoder.conv_in.weight": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}).encode()
+    (d / "a.safetensors").write_bytes(struct.pack("<Q", len(head)) + head + b"\0\0\0\0")
+    assert not moss_engine.has_vae_encoder(d) and not moss_engine.has_vae_encoder(None)
+
+
+def test_pid_decoder_becomes_upscale():
+    wf = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "moss_image_sft_bf16.safetensors"}},
+          "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "a red bus"}},
+          "3": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024}},
+          "4": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["2", 0], "negative": ["2", 0],
+                                                     "latent_image": ["3", 0], "steps": 4, "cfg": 1.0, "denoise": 1.0}},
+          "5": {"class_type": "PiDDecode", "inputs": {"samples": ["4", 0]}},
+          "6": {"class_type": "SaveImage", "inputs": {"images": ["5", 0]}}}
+    r = comfy_chain.to_chain(wf)
+    kinds = [(s["type"], s.get("tool"), s.get("scale")) for s in r["steps"]]
+    assert kinds == [("make", None, None), ("tool", "enhance", 4)], kinds
+    assert any("Upscale" in n for n in r["notes"])

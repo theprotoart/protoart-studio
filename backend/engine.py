@@ -2976,16 +2976,80 @@ class Engine:
         self.emit({"type": "status", "msg": f"{Path(file).name} is ready"})
         return str(out)
 
+    def _moss_edit(self, args, model_id, spec):
+        """✏️ Edit with words on MOSS-Image: the picture (and up to three more from More pictures) are references for
+        chinoll's edit LoRA (moss_edit.py); its settings: 30 steps, CFG 4, references at 512 px on the long side. The
+        best-quality MOSS-Image is used (the turbo's few-step student isn't what the LoRA was trained with)."""
+        import moss_engine
+        import net
+        import pictures
+        from PIL import Image, ImageOps
+        prompt = (args.get("prompt") or "").strip()
+        if not prompt:
+            raise UserError("Describe the change in the prompt, e.g. “make the jacket red” or “dress the person in "
+                            "image 1 in the outfit from image 2”.")
+        if args.get("mask"):
+            self.emit({"type": "status", "msg": "MOSS-Image edits the whole picture: the painted area is left out"})
+        src, image = self._source_picture(args)
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        ref_paths = []
+        for i, r in enumerate([None] + [r for r in (args.get("refs") or []) if isinstance(r, str) and r][:3]):
+            try:
+                im = image if r is None else ImageOps.exif_transpose(Image.open(pictures.prepare(r))).convert("RGB")
+            except Exception:
+                raise UserError(f"Couldn't read the extra picture: {os.path.basename(r)}")
+            p = tmp / f"moss_ref_{os.getpid()}_{i}.png"
+            im.save(p)
+            ref_paths.append(str(p))
+        weights = moss_engine.weights_dir() or moss_engine.small_ready_made() or (
+            str(moss_engine.small_dir()) if moss_engine.small_ready() else None)
+        files = moss_engine.edit_files(weights)
+        if files is None:
+            if not net.is_online():
+                raise UserError("offline: MOSS-Image's edit LoRA isn't on this Mac yet")
+            self.emit({"type": "status", "msg": f"Downloading MOSS-Image's edit LoRA (first time only, "
+                                                f"~{moss_engine.EDIT_LORA['mb']} MB)…"})
+            files = moss_engine.edit_files(weights, download=True)
+        lora, vae_dir = files
+        ram = total_ram_gb()
+        side = 768 if 0 < ram < 12 else 1024  # (MOSS-Image's training size is about 1 MP)
+        scale = side / max(1.0, (image.width * image.height) ** 0.5)
+        width = max(256, int(image.width * scale) // 16 * 16)
+        height = max(256, int(image.height * scale) // 16 * 16)
+        seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)) % 2**31
+        base = {k: v for k, v in all_models().items() if v.get("moss") and not v.get("moss_turbo") and not v.get("moss_file")}
+        full_id = next(iter(base), model_id)
+        available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
+        mine = [r for r in args.get("loras") or [] if isinstance(r, dict) and (available.get(r.get("name")) or {}).get("family") == "moss"]
+        a = {**args, "loras": mine, "moss_refs": ref_paths, "moss_edit_lora": lora, "moss_vae": vae_dir, "init_image": None,
+             "edit_parent": src.get("id") if isinstance(src, dict) else None}
+        try:
+            out = self._generate_moss(a, full_id, all_models()[full_id], prompt, "", width, height,
+                                      moss_engine.EDIT_STEPS, moss_engine.EDIT_CFG, 1, seed, prompt)
+        finally:
+            for p in ref_paths:
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+        if not out:
+            raise Cancelled()
+        return out[0]  # (Edit with words gives back one picture's record)
+
     def _generate_moss(self, args, model_id, spec, prompt, negative, width, height, steps, cfg, n, seed,
                        original_prompt, force=False):
-        """MOSS-Image (its own worker process; see moss_engine.py). Text to image only."""
+        """MOSS-Image (its own worker process; see moss_engine.py). Text to image, and ✏️ edits (args["moss_refs"])."""
         import moss_engine
         import net
         from PIL import Image
-        if args.get("init_image"):
+        if args.get("init_image") and not args.get("moss_refs"):
             raise UserError("MOSS-Image makes new pictures from a prompt only: for Image to image, pick an SD 1.5 / SDXL "
                             "model or FLUX.2 Klein (Edit with words).")
         user_loras = self._family_loras(args, "moss", "MOSS")  # LoRA or LoKr files (moss_lora.py), attached at load
+        if args.get("moss_edit_lora"):  # ✏️ the edit LoRA goes on first
+            user_loras = [[args["moss_edit_lora"], 1.0]] + list(user_loras)
         need = spec.get("min_ram_gb") or 16
         ram = total_ram_gb()
         if ram and ram < 8 and not force:
@@ -3075,7 +3139,7 @@ class Engine:
             out_dir = paths.HOME / "tmp"
             out_dir.mkdir(parents=True, exist_ok=True)
             draw_w, draw_h, steppe_file = width, height, None
-            draw = self.fit_size(model_id, "moss", width, height, args)
+            draw = None if args.get("moss_refs") else self.fit_size(model_id, "moss", width, height, args)  # (✏️ edits at their own size)
             if draw:
                 from huggingface_hub import hf_hub_download
                 steppe_file = hf_hub_download(self.STEPPE_REPO, self.STEPPE_FILE)
@@ -3112,6 +3176,9 @@ class Engine:
                            "preview": self.previews}
                     if steppe_file:  # 📐 half the size, then 🌾 Steppe doubles it before the decoder
                         req["steppe"] = {"file": steppe_file, "seed": img_seed}
+                    if args.get("moss_refs"):  # ✏️ the pictures to edit from (moss_edit.py)
+                        req.update({"refs": args["moss_refs"], "vae_encoder": args["moss_vae"],
+                                    "ref_edge": moss_engine.EDIT_REF_EDGE, "negative_prompt": n_i or ""})
                     self.moss.request(req, on_event=on_event, skip_event=self.skip_event)
                 except moss_engine.CancelledError:
                     if self.skip_event.is_set() and not self.cancel_event.is_set():
@@ -3145,9 +3212,12 @@ class Engine:
                     image, face_info = self._restore_faces(image, args)
                     if face_info:
                         settings["face_restore"] = face_info
+                if args.get("moss_refs"):
+                    settings.update({"edit": "moss", "pictures": len(args["moss_refs"]), "steps": steps})
                 path = self._save(image, settings)
                 settings.update(look_info(args))  # 🎨 style preset / 🎞 film look / ✨ extras, for the picture info
-                record = self.library.add_image(path, settings, kind="generated")
+                record = self.library.add_image(path, settings, parent_id=args.get("edit_parent"),
+                                                kind="word_edit" if args.get("moss_refs") else "generated")
                 record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
                 record = self._people_check(self._content_check(record, image), image)
                 results.append(record)
@@ -7703,6 +7773,8 @@ class Engine:
         edit_id = args.get("edit_model") or self.EDIT_MODEL
         spec = all_models().get(edit_id)
         h3 = bool(spec and spec.get("h3"))  # MiniMax-H3-Image edits too (the picture and the extras as its references)
+        if spec and spec.get("moss"):  # ✏️ MOSS-Image with its edit LoRA (moss_edit.py)
+            return self._moss_edit(args, edit_id, spec)
         if not h3 and (spec is None or spec.get("engine") != "mlx" or not (spec.get("family") in ("flux2", "flux3")
                                                                          or spec.get("mlx_edit_class"))):
             edit_id, spec = self.EDIT_MODEL, all_models().get(self.EDIT_MODEL)  # Klein (FLUX.2, FLUX 3) and FIBO 2.0 edit

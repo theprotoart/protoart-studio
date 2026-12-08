@@ -20,7 +20,7 @@ def test_wired_in():
     assert "self.pipe.decode = decode_bigger" in w and "            if st:\n                self.pipe.decode = decode" in w  # put back after each picture
     assert "def steppe_double(latents, st):" in w
     e = (ROOT / "engine.py").read_text()
-    assert 'draw = self.fit_size(model_id, "moss", width, height, args)' in e and 'req["steppe"] = {"file": steppe_file' in e
+    assert 'self.fit_size(model_id, "moss", width, height, args)' in e and 'req["steppe"] = {"file": steppe_file' in e
     assert "def fit_size(self, model_id, kind, width, height, args):" in e
     b = (ROOT / "bee_backend.py").read_text()
     assert 'out["fit"] = {"width"' in b

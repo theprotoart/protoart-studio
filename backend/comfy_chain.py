@@ -278,6 +278,13 @@ def to_chain(d):
             sid = for_sampler(n["in"].get("samples"))
         elif t in ("LoadImage", "LoadImageOutput", "Load Image"):
             sid = add({"type": "pic", "picture": str(g.value(n["in"].get("image")) or ""), "from": None})
+        elif "pixeldiffusion" in t.lower().replace(" ", "") or ("pid" in t.lower() and "decod" in t.lower()):
+            # ⬆ PiD (Pixel Diffusion Decoder, FLUX.2 2K→4K): decodes a latent 4× bigger with its own diffusion pass
+            # (and Gemma 2 2B), too heavy for an 8 GB Mac. Here: the picture as it is, then the app's ⬆ Upscale
+            lat = next((n["in"][k] for k in ("samples", "latent", "latents", "latent_image") if isinstance(n["in"].get(k), tuple)), None)
+            first = for_sampler(lat) if lat else None
+            notes.append(f"{t} (a 4× diffusion decoder) became ⬆ Upscale, the app's own enlarger")
+            sid = add({"type": "tool", "tool": "enhance", "comfy": t, "from": first, "scale": 4})
         elif any(k in t.lower().replace(" ", "") for k in SWAP_NODES) and not _tool_of(t):
             target = next((n["in"][k] for k in SWAP_TARGET if isinstance(n["in"].get(k), tuple)), None)
             source = next((n["in"][k] for k in SWAP_SOURCE if isinstance(n["in"].get(k), tuple)), None)
