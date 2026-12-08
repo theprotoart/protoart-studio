@@ -36,6 +36,10 @@ MODELS = {
                "kind": "ghost", "tpl": "arcface_112_v1", "licence": GHOST_LICENCE},
     "ghost3": {"label": "GhostFace v3", "repo": REPO, "file": "ghost_3_256.onnx", "size": 256, "mb": 856,
                "kind": "ghost", "tpl": "arcface_112_v1", "licence": GHOST_LICENCE},
+    # 🧩 no AI model: the source photo's own face lined up, colour-matched and blended in (face_blend.py, like
+    # Photoshop's Free Transform + Match Color + Auto-Blend Layers); nothing to download
+    "blend": {"label": "Photo blend (no AI)", "repo": None, "file": "photo_blend", "size": 512, "mb": 0,
+              "kind": "blend", "tpl": "arcface_128", "licence": "Photo blend (Protoart Studio's own, no AI model)"},
     "inswapper": {"label": "inswapper 128", "repo": REPO, "file": "inswapper_128_fp16.onnx",
                   "size": 128, "mb": 280, "kind": "inswapper", "tpl": "arcface_128",
                   "licence": "inswapper_128 (InsightFace): non-commercial research use only"},
@@ -140,6 +144,8 @@ def align(bgr, landmarks, size, tpl=None):
 def needs(model=DEFAULT):
     """The (repo, file) pairs a swapper needs: ArcFace, the swapper, and GhostFace's converter."""
     m = MODELS[model_of(model)]
+    if m["kind"] == "blend":  # (no model files)
+        return []
     out = [(REPO, ARCFACE), (m["repo"], m["file"])]
     if m["kind"] == "ghost":
         out.append((GHOST_CONVERTER["repo"], GHOST_CONVERTER["file"]))
@@ -155,6 +161,8 @@ def download_mb(model=DEFAULT):
 
 
 def is_cached(model=DEFAULT):
+    if not needs(model):  # (🧩 Photo blend: nothing to download)
+        return True
     from huggingface_hub import try_to_load_from_cache
     return all(isinstance(try_to_load_from_cache(r, f), str) for r, f in needs(model))
 
@@ -206,13 +214,18 @@ class FaceSwapper:
     def __init__(self, face_net, emit=None, model=DEFAULT):
         """face_net: facexlib's RetinaFace (detailer.FaceFinder(...).net). model: a key of MODELS ("hyperswap", the
         default, "alphaface", "ghost1"/"ghost2"/"ghost3" or "inswapper")."""
-        import onnxruntime as ort
-        from huggingface_hub import hf_hub_download
         self.emit = emit or (lambda m: None)
         self.face_net = face_net
         self.model = model_of(model)
         spec = MODELS[self.model]
         self.size, self.licence, self.label = spec["size"], spec["licence"], spec["label"]
+        self._extra = {}  # extra models, loaded on first use
+        if spec["kind"] == "blend":  # 🧩 Photo blend: OpenCV only, no model to load
+            self.swapper = self.arcface = self.emap = self.converter = None
+            self.in_names, self.in_types = [], {}
+            return
+        import onnxruntime as ort
+        from huggingface_hub import hf_hub_download
         if not is_cached(self.model):
             mb = download_mb(self.model)
             self.emit({"type": "status", "msg": f"Downloading the face swap model {spec['label']} (first time only"
@@ -257,6 +270,13 @@ class FaceSwapper:
     def identity_of(self, pictures, index=0):
         """🔁 Likeness from one or more photos of the same person: each photo's ArcFace identity, averaged
         (several photos from different angles give a steadier likeness than one). -> (latent, photos used)"""
+        if self.kind == "blend":  # 🧩 the face photo itself (its biggest / picked face and its 5 landmarks)
+            import cv2
+            fs = self.faces(pictures[0])
+            if not fs:
+                raise ValueError("no face found in the face picture (use a clear, front-facing photo)")
+            f = fs[min(int(index or 0), len(fs) - 1)]
+            return {"bgr": cv2.cvtColor(np.asarray(pictures[0].convert("RGB")), cv2.COLOR_RGB2BGR), "lm": f["landmarks"]}, 1
         embs = []
         for k, pic in enumerate(pictures):
             fs = self.faces(pic)
@@ -417,6 +437,17 @@ class FaceSwapper:
         occlusion: keep what's in front of the face (True / "one": XSeg; "many": 🔍 thorough, XSeg 1 + 2 + 3);
         region: only the face itself (not hair, ears or neck)."""
         import cv2
+        if self.kind == "blend":  # 🧩 the photo's own face, lined up, colour-matched and blended in
+            import face_blend
+            out = face_blend.blend_face(latent["bgr"], latent["lm"], bgr, face["landmarks"])
+            if occlusion_mode(occlusion):  # (what's in front of the face: kept from the target, as with the AI swappers)
+                crop, M = align(bgr, face["landmarks"], 256, self.tpl)
+                keep = self._try("occlusion", self.occlusion_mask, crop, occlusion_mode(occlusion))
+                if keep is not None:
+                    h, w = bgr.shape[:2]
+                    k = cv2.warpAffine(keep.astype(np.float32), cv2.invertAffineTransform(M), (w, h), borderValue=1.0)[..., None]
+                    out = (k * out + (1 - k) * bgr).clip(0, 255).astype(np.uint8)
+            return out
         size = self.size * boost
         crop, M = align(bgr, face["landmarks"], size, self.tpl)
         occ = occlusion_mode(occlusion)
@@ -511,9 +542,9 @@ class FaceSwapper:
             if not quiet:
                 self.emit({"type": "status", "msg": f"Swapping face {n + 1} of {len(chosen)}…"})
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": n, "steps": len(chosen)})
-            lat = self.balanced(latent, target_image, f, float(strength)) if not marks else latent
+            lat = self.balanced(latent, target_image, f, float(strength)) if not marks and self.kind != "blend" else latent
             bgr = self.swap_face(bgr, f, lat, boost=max(1, min(2, int(boost or 1))), occlusion=occlusion, region=region)
-            if expression > 0:
+            if expression > 0 and self.kind != "blend":  # (Photo blend keeps the source photo's own expression)
                 if not quiet:
                     self.emit({"type": "status", "msg": f"Bringing back the expression on face {n + 1}…"})
                 bgr = self._try("expression", self.restore_expression, original, bgr, f, float(expression)) or bgr

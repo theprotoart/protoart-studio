@@ -5361,9 +5361,10 @@
           </div>
           <label>Model</label>
           <select :value="swapModel.id" @change="form.swap.model = $event.target.value" :title="swapModel.tip + '. ' + swapModel.licence">
-            <option v-for="m in swapModels" :key="'swm' + m.id" :value="m.id" :title="m.tip">{{ m.label }} · {{ m.px }} px</option>
+            <option v-for="m in swapModels" :key="'swm' + m.id" :value="m.id" :title="m.tip">{{ m.label }}{{ m.px ? ' · ' + m.px + ' px' : '' }}</option>
           </select>
           <div class="hint">{{ swapModel.tip }}.</div>
+          <template v-if="swapModel.id !== 'blend'">
           <label>Detail</label>
           <div class="seg">
             <button :class="{on: form.swap.boost === 1}" @click="form.swap.boost = 1" :title="swapModel.px + ' px swap: quick; fine for most faces'">Normal</button>
@@ -5372,11 +5373,13 @@
           <label>Likeness: {{ swapStrengthText }}</label>
           <input type="range" min="0" max="1" step="0.05" :value="form.swap.strength ?? 0.5" @input="form.swap.strength = +$event.target.value"
                  title="How strongly the new face replaces the old one. The middle is the model as it is; left keeps a little of the person in the picture, right pushes the new likeness harder">
+          </template>
+          <div v-else class="hint">🧩 Photo blend puts the photo's real face in, so Detail and Likeness don't apply: use a face photo that looks the same way as the face it replaces, in similar light.</div>
           <label class="check" title="Hair, hands, glasses or a microphone in front of the face stay in front (FaceFusion's occlusion finder, XSeg; ~70 MB the first time)"><input type="checkbox" :checked="form.swap.occlusion !== false" @change="form.swap.occlusion = $event.target.checked"> Keep what's in front of the face (hair, hands, glasses)</label>
           <label v-if="form.swap.occlusion !== false" class="check sub-check" title="Three occlusion finders (XSeg 1, 2 and 3) instead of one: a hand, a strand of hair or a cup is kept in front if any of them sees it. A little slower; ~140 MB more the first time"><input type="checkbox" :checked="form.swap.occlusion === 'many'" @change="form.swap.occlusion = $event.target.checked ? 'many' : true"> 🔍 Thorough (three finders)</label>
           <label class="check" title="Swap only the face itself: skin, eyes, eyebrows, nose and mouth. The hairline, ears and neck stay as they are, for cleaner edges (BiSeNet face parser; ~90 MB the first time)"><input type="checkbox" v-model="form.swap.region"> Only the face itself (not the hairline, ears or neck)</label>
-          <label>Keep their expression: {{ form.swap.expression ? Math.round(form.swap.expression * 100) + '%' : 'off' }}</label>
-          <input type="range" min="0" max="1" step="0.05" v-model.number="form.swap.expression"
+          <label v-if="swapModel.id !== 'blend'">Keep their expression: {{ form.swap.expression ? Math.round(form.swap.expression * 100) + '%' : 'off' }}</label>
+          <input v-if="swapModel.id !== 'blend'" type="range" min="0" max="1" step="0.05" v-model.number="form.swap.expression"
                  title="The person's own expression (smile, open mouth, raised eyebrows) brought back onto the new face with LivePortrait. Off: the swapped face as it comes. ~330 MB the first time">
           <label class="check" title="Restore faces (CodeFormer, fidelity 0.7, blended 60% so skin texture survives) after the swap"><input type="checkbox" v-model="form.swap.restore"> Tidy the new face (CodeFormer · 0.7 · 60%)</label>
           <p class="hint">{{ swapModel.licence }}, and every result is checked: explicit results aren't saved. {{ swapModel.mb ? 'First use downloads ~' + swapModel.mb + ' MB.' : 'The first use downloads it.' }}</p>
