@@ -194,6 +194,24 @@
     },
     type(id) { return TYPES.find((t) => t.id === id) || TYPES[0]; },
     // the kind of model a file name suggests (for a ComfyUI model that isn't on this Mac)
+    // 📥 a ComfyUI workflow's file name -> the closest of yours by its words (folders, separators and case left out;
+    // words every Klein / FLUX file has don't count). -> the item, or null when too few words are shared.
+    closest(want, items, textOf) {
+      const GENERIC = new Set(["flux", "flux2", "klein", "9b", "4b", "lora", "loras", "model", "safetensors", "v1", "v2", "v3", "fp8",
+                               "bf16", "fp16", "the", "and", "for", "your", "file", "base", "dev", "fast", "engine", "bit", "mlx"]);
+      const words = (x) => String(x || "").toLowerCase().replace(/\.(safetensors|ckpt|gguf|sft)$/, "").split(/[\\/]/).pop()
+        .split(/[^a-z0-9]+/).filter((w) => w && !GENERIC.has(w) && !/^\d+$/.test(w));
+      const w = words(want);
+      if (!w.length) return null;
+      let best = null, bestScore = 0;
+      for (const it of items) {
+        const have = words(textOf(it)).join(" ");
+        const shared = w.filter((x) => have.split(" ").includes(x) || (x.length >= 4 && have.includes(x))).length;
+        const score = shared / w.length;
+        if (shared && (score >= 0.5 || shared >= 2) && score > bestScore) { best = it; bestScore = score; }
+      }
+      return best;
+    },
     familyOf(name) {
       const n = String(name || "").toLowerCase();
       const hints = [["zimage", /z[-_ ]?image|zit\b/], ["flux2", /flux[-_.]?2|klein/], ["ernie", /ernie/], ["qwen21", /qwen/],
@@ -992,15 +1010,25 @@
         const pick = (type, name) => {
           const list = this.flowModels(type);
           if (name) {
-            const want = String(name).toLowerCase().replace(/\.(safetensors|ckpt|gguf|sft)$/, "").split(/[\\/]/).pop();
+            const short = String(name).split(/[\\/]/).pop();  // (Windows workflows keep their folder: "Flux 2 Klein\\x.safetensors")
+            const want = short.toLowerCase().replace(/\.(safetensors|ckpt|gguf|sft)$/, "");
             const m = list.find((x) => (x.label || "").toLowerCase().includes(want) || String(x.path || x.id).toLowerCase().includes(want));
             if (m) return m.id;
+            const near = Logic.closest(want, list, (x) => (x.label || "") + " " + String(x.path || ""));
+            const size = /klein/.test(want) && (/9b/.test(want) ? "9b" : /4b/.test(want) ? "4b" : "");
             const fam = Logic.familyOf(want);
-            const same = fam && list.find((x) => x.family === fam);
-            notes.push(`model “${name}” isn't here${same ? `: ${same.label} (same kind) is used` : ""}`);
+            const same = near || (size && list.find((x) => x.family === "flux2" && new RegExp(size, "i").test(x.label + " " + x.id)))
+              || (fam && list.find((x) => x.family === fam));
+            notes.push(`model “${short}” isn't on this Mac${same ? `: using your ${same.label}${near ? " (the closest name)" : " (the same kind)"}` : ""}`);
             if (same) return same.id;
           }
           return (list[0] || {}).id || "";
+        };
+        const pickLora = (l) => {  // a workflow's LoRA -> yours: the same name (without its folder), else the closest name
+          const mine = this.loras || [], short = String(l.name).split(/[\\/]/).pop().replace(/\.safetensors$/i, "");
+          const x = mine.find((y) => y.name.toLowerCase() === short.toLowerCase()) || Logic.closest(short, mine, (y) => y.name);
+          if (x && x.name.toLowerCase() !== short.toLowerCase()) notes.push(`LoRA “${short}”: using your ${x.name} (the closest name)`);
+          return x ? { name: x.name, weight: l.weight ?? 1 } : null;
         };
         for (const st of r.steps) {
           const d = st.from ? (depth[st.from] || 0) + 1 : 0;
@@ -1023,10 +1051,10 @@
             if (st.type !== "make" && st.strength != null) n.strength = Math.min(0.9, Math.max(0.1, st.strength));
             if (st.type === "hires" && st.scale) n.scale = st.scale;
             if (st.loras && st.loras.length) {  // the step's own LoRAs: yours with the same name
-              const mine = (this.loras || []);
-              n.loras = st.loras.map((l) => { const x = mine.find((y) => y.name.toLowerCase() === String(l.name).toLowerCase()); return x ? { name: x.name, weight: l.weight ?? 1 } : null; }).filter(Boolean);
-              const missing = st.loras.filter((l) => !n.loras.some((x) => x.name.toLowerCase() === String(l.name).toLowerCase()));
-              if (missing.length) notes.push(`LoRA${missing.length > 1 ? "s" : ""} ${missing.map((l) => l.name).join(", ")} not on this Mac (add ${missing.length > 1 ? "them" : "it"} in Models, then to the step)`);
+              const got = st.loras.map((l) => ({ l, x: pickLora(l) }));
+              n.loras = got.map((g) => g.x).filter(Boolean);
+              const missing = got.filter((g) => !g.x).map((g) => String(g.l.name).split(/[\\/]/).pop());
+              if (missing.length) notes.push(`LoRA${missing.length > 1 ? "s" : ""} ${missing.join(", ")} not on this Mac (drop ${missing.length > 1 ? "them" : "it"} on the window to add, then to the step)`);
             }
           }
           if (st.from && byStep[st.from]) this.flow.links.push({ from: byStep[st.from].id, to: n.id });
