@@ -514,6 +514,19 @@
             <button v-if="stylePrev.busy || zstyleList().some((S) => !stylePic(S))" class="ghost small zstyle-prev-btn" @click="makeStylePreviews(true)"
                     :title="stylePrev.busy ? 'Stop after the picture being made' : 'Draw the missing preview pictures for the styles in this tab: the same corgi on a grassy hill in each, with the model picked in Create (Z-Image Turbo suits most styles). They run one after another in the queue'">{{ stylePrev.busy ? '■ Stop previews (' + stylePrev.done + ' of ' + stylePrev.total + ')' : '🐶 Make previews (' + zstyleList().filter((S) => !stylePic(S)).length + ' missing)' }}</button>
           </div>
+          <div class="row small zstyle-run">
+            <template v-if="!styleRun.busy">
+              <span class="hint">🎨 Run your prompt in</span>
+              <div class="seg"><button v-for="w in [['fav', '★ Favourites'], ['shown', 'This tab'], ['all', 'All styles']]" :key="'srw' + w[0]" :class="{on: styleRun.which === w[0]}"
+                      @click="styleRun.which = w[0]; saveJSONPublic('protoart.styleRunWhich', w[0])">{{ w[1] }} ({{ styleRunList(w[0]).length }})</button></div>
+              <button class="ghost small" :disabled="!styleRunList(styleRun.which).length || !form.prompt.trim()" @click="runStyles(styleRun.which)"
+                      title="One picture in each of these styles, with your prompt, the model and settings picked in Create and the same seed (so only the style changes). They run one after another in the queue">▶ Run {{ styleRunList(styleRun.which).length }}</button>
+            </template>
+            <template v-else>
+              <span class="hint">🎨 {{ styleRun.done }} of {{ styleRun.total }} done<span v-if="styleRun.now"> · now {{ styleRun.now }}</span></span>
+              <button class="link small" :disabled="styleRun.stop" @click="runStyles()">{{ styleRun.stop ? 'stopping after this one…' : 'stop after this one' }}</button>
+            </template>
+          </div>
           <div class="zstyle-grid">
             <button class="zcard none" :class="{on: !zstyle.applied}" @click="applyZStyle('')" title="No style: your prompt as written"><span class="zcard-pic"><b>No Style</b></span><span class="zcard-name">none</span></button>
             <div v-for="S in zstyleList()" :key="S.cat + '/' + S.name" class="zcard" :class="{on: zstyle.applied && zstyle.applied.name === S.name && (!zstyle.applied.cat || zstyle.applied.cat === S.cat)}"

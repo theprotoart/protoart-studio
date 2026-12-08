@@ -189,7 +189,10 @@ function call(cmd, args = {}) {
   // image's (or Tools', when sent from there) even when a run of looks queues it after you've moved to Create
   const edit = ["edit_words", "heal", "peel"].includes(cmd) && plainArgs.init_image;
   // 🔗 a Chain step's job is Chain's, wherever you are when it starts (its pictures show on its steps and in the Library)
-  jobTab.set(id, plainArgs.from_chain ? "flow" : edit ? (plainArgs.from_tools ? "tools" : "i2i") : currentTab);
+  // job_tab: a run that keeps queuing jobs (🐶 style previews, 🎨 Run styles) says whose they are, wherever you are by then
+  const forced = plainArgs.job_tab;
+  delete plainArgs.job_tab;
+  jobTab.set(id, forced || (plainArgs.from_chain ? "flow" : edit ? (plainArgs.from_tools ? "tools" : "i2i") : currentTab));
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
     window.bee.send({ id, cmd, args: plainArgs }).then(
@@ -2149,6 +2152,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🎨 Run your prompt in many styles</b> (Create → 🎨 Styles, at the top of the panel): pick <b>★ Favourites</b>, <b>This tab</b> or <b>All styles</b> and press <b>▶ Run</b>: one picture in each style, with your prompt, the model and settings picked and the same seed, so only the style changes (like Image to image's 🎭 Run looks). They wait in the queue and you can stop after any picture. Fixed: 🐶 Make previews' pictures showed in Image to image's preview when you'd moved there while they ran; they're Create's wherever you are.",
               "<b>🔗 Chain: ⇆ Before / after, 🎨 colours and a heads-up</b>: <b>⇆</b> on a finished step (or right-click it) shows what came in and what it made, with a slider to drag across; <b>⇆ Before / after</b> in the top bar compares the picture the chain started from with the selected step's result (or the last one). <b>🎨 Colours</b>: the dot on each step's title (or right-click → 🎨 Colour) gives it a colour, its cables take it too; shift-click a colour, or <i>→ and the steps after it</i>, to colour a whole branch so what belongs together is easy to see. A bar over the canvas now says how many steps <b>⚠ can't run yet</b> (no picture, no model, a missing cable…) and <b>ⓘ things to check</b> that don't stop it (a LoRA made for another kind of model, a model bigger than this Mac's memory, a guide a newer model ignores, a recipe's LoRA still to download, a step cabled to nothing); click a line to go to that step.",
               "<b>📸 Real photo</b> (Create → prompt tools → ⋯ More → 📸 Real photo): five habits that make people look photographed rather than drawn, each one click to add or take out: <b>💡 One real light</b> (low sun, window, overcast or flash), <b>🧑 Real skin</b>, <b>🧵 Small flaws</b>, <b>📷 A real camera</b> and <b>🎞 Film colour</b>; <b>📝 Write it in parts</b> lays the prompt out as SUBJECT, POSE, FACE, OUTFIT, FRAMING, LIGHT, CAMERA, STYLE. Add one or two at a time: all at once can look more AI.",
               "<b>🌊 Depth Anything 3 and Marigold</b>: every depth model choice (Tools → Depth map, Depth effects, Chain, Image to image's ControlNet) now also has <b>Depth Anything 3</b> Small, Base and Large (2025: steadier and truer than V2, and all free to use, Apache-2.0) and <b>Marigold</b> (finest edges for hair and leaves, about a minute; ×4 averages four answers for a cleaner map).",
@@ -3941,7 +3945,8 @@ const protoartApp = createApp({
       zstyle: { applied: null, cat: "Popular", q: "" },  // 🎨 Styles (ZImagePowerNodes templates + ours): the grid's tab and search
       styleFavs: loadJSON("protoart.styleFavs", []),     // ♥ favourite styles ("cat-name" ids, kept on this Mac)
       stylePics: {},                                     // 🐶 the corgi preview made on this Mac for each style {id: path}
-      stylePrev: { busy: false, stop: false, done: 0, total: 0, v: 0 },  // 🐶 Make previews: progress
+      stylePrev: { busy: false, stop: false, done: 0, total: 0, v: 0 },
+      styleRun: { busy: false, stop: false, done: 0, total: 0, now: "", which: loadJSON("protoart.styleRunWhich", "fav") },  // 🎨 Run styles  // 🐶 Make previews: progress
       relightJob: false,
       // 🧊 Make 3D (Idol, 16 GB+ Macs): quality, kind of picture, the last result and the viewer's points
       // 🔤 Fill a shape: where the shape comes from (a word in a built-in font, a ready shape, or your own picture)
@@ -14709,7 +14714,7 @@ const protoartApp = createApp({
           const st = this.stylePromptFor(S, subject, fam);
           const res = await this.runJob("generate", { model: m.id, ...st, seed: 7, num_images: 1, width: side, height: side,
                                                      steps: this.form.steps, cfg: this.form.cfg, sampler: this.form.sampler,
-                                                     enhance_prompt: false, loras: [], style_preview: true });
+                                                     enhance_prompt: false, loras: [], style_preview: true, job_tab: "create" });
           const rec = Array.isArray(res) ? res[0] : null;
           if (!rec) break;  // stopped, or failed (the error is shown)
           const r = await call("style_preview_save", { src: rec.path, id: this.styleId(S) });
@@ -14727,6 +14732,55 @@ const protoartApp = createApp({
       } finally {
         P.busy = false;
         this.status = `🐶 ${P.done} style preview${P.done === 1 ? "" : "s"} made` + (P.done < P.total ? ` (${P.total - P.done} to go: press 🐶 again to carry on)` : "");
+      }
+    },
+    styleBase() {  // 🎨 your prompt without the style picked now (Run styles puts each style on it instead)
+      const f = this.form, a = this.zstyle.applied;
+      let p = f.prompt || "";
+      if (a && !a.caption) {
+        if (a.pre && p.startsWith(a.pre)) p = p.slice(a.pre.length);
+        if (a.post && p.endsWith(a.post)) p = p.slice(0, -a.post.length);
+      }
+      return p.trim();
+    },
+    styleRunList(which) {  // the styles a run makes: ★ your favourites, the ones shown in this tab, or every style
+      const all = (window.Z_STYLES || []).filter((S) => !this.styleRetired(S));
+      if (which === "fav") return all.filter((S) => this.styleFavs.includes(this.styleId(S)));
+      if (which === "shown") return this.zstyleList();
+      return all;
+    },
+    async runStyles(which = "fav") {  // 🎨 your prompt in each style, one picture each, one after another (like 🎭 Run looks)
+      const R = this.styleRun;
+      if (R.busy) { R.stop = true; this.status = "🎨 Stopping after this picture…"; return; }
+      const base = this.styleBase(), list = this.styleRunList(which), m = this.currentModel, fam = this.family;
+      if (!base) return (this.error = "Type what the picture shows first: each style is put on your prompt.");
+      if (!m) return (this.error = "Pick a model first.");
+      if (!list.length) return (this.status = which === "fav" ? "🎨 No ★ favourite styles yet: click ♥ on the styles you like" : "🎨 No styles to run.");
+      const each = { zimage: 50, flux2: 35, flux: 70, sd15: 15, sdxl: 40 }[fam] || 60;
+      if (list.length > 5) {
+        const mins = Math.max(1, Math.round((list.length * each) / 60));
+        const ok = await this.confirmAsk(`Make ${list.length} pictures, one in each style?`,
+          `“${base.slice(0, 80)}${base.length > 80 ? "…" : ""}” in ${which === "fav" ? "each of your ★ favourite styles" : which === "shown" ? "each style shown" : "every style"}, with ${m.label} and Create's settings: roughly ${mins} minutes on an 8 GB Mac. They wait in the queue (you can keep working) and you can stop after any picture.`, "Make them");
+        if (!ok) return;
+      }
+      Object.assign(R, { busy: true, stop: false, done: 0, total: list.length, now: "" });
+      const seed = this.form.seed == null || +this.form.seed < 0 ? Math.floor(Math.random() * 2 ** 31) : +this.form.seed;  // the same seed: only the style changes
+      try {
+        for (const S of list) {
+          if (R.stop) break;
+          R.now = this.zstyleLabel(S);
+          const st = this.stylePromptFor(S, base, fam);
+          const neg = [this.form.negative_prompt, st.negative_prompt].filter((x) => x && String(x).trim()).join(", ");
+          const args = this.createArgs({ ...st, negative_prompt: neg, seed, num_images: 1, enhance_prompt: false, job_tab: "create",
+                                         style_run: { name: S.name, cat: S.cat } });
+          const res = await this.runJob("generate", args);
+          if (!res) break;  // stopped, or failed (the error is shown)
+          R.done += 1;
+        }
+        this.status = `🎨 ${R.done} picture${R.done === 1 ? "" : "s"} in ${R.done === 1 ? "a style" : "different styles"}` + (R.stop ? " (stopped)" : "") + ": they're below and in the Library";
+      } finally {
+        R.busy = false;
+        R.now = "";
       }
     },
     zstyleLabel(S) { return (window.STYLE_LABELS || {})[S.cat + "/" + S.name] || S.name; },
