@@ -758,6 +758,8 @@
         <div v-else class="ipa-on">
           <img :src="fileUrl(form.cc.image)" alt="The pose to follow">
           <div class="ipa-opts">
+            <div class="seg"><button :class="{on: form.cc.follow !== 'depth'}" @click="form.cc.follow = 'pose'" title="Copies the person's pose; the setting is free">🦴 Pose</button>
+              <button :class="{on: form.cc.follow === 'depth'}" @click="form.cc.follow = 'depth'" title="Follows the whole picture's depth: the pose and the layout of the scene (what's near and far). A photo is made into a depth map first; a depth map is used as it is">🌊 Depth &amp; layout</button></div>
             <div class="hint">Describe who or what to draw in the prompt (“a knight in armour in a castle hall”); the pose, framing and camera angle come from this picture.{{ family === 'flux2' ? ' The new picture takes its shape.' : ' Pick a size of the same shape (tall or wide) for the best fit.' }}</div>
             <template v-if="family === 'ernie'">
               <label>How much ERNIE redraws <span class="hint">{{ Number(form.cc.ernie_change ?? 0.55).toFixed(2) }}</span></label>
@@ -1605,7 +1607,7 @@
               <select v-model="n.tool" @change="flowSave">
                 <option v-for="t in FLOW_TOOLS" :key="t.id" :value="t.id">{{ t.icon }} {{ t.label }}</option>
               </select>
-              <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
+              <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail', 'depth', 'lens_blur', 'fog', 'depthmask', 'normal', 'stereo', 'camera'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
               <div v-if="n.showOpts && n.tool === 'faces'" class="fn-opts">
                 <div class="seg"><button v-for="fm in faceModels" :key="'ffm' + fm.id" :class="{on: (flowOpt(n, 'face_model') || 'codeformer') === fm.id}" :title="fm.tip" @click="flowSetOpt(n, 'face_model', fm.id)">{{ fm.label }}</button></div>
                 <label>Strength <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
@@ -1635,6 +1637,53 @@
                 <div class="seg"><button v-for="a in [['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']]" :key="a[0]" :class="{on: flowOpt(n, 'amount') === a[0]}" @click="flowSetOpt(n, 'amount', a[0])">{{ a[1] }}</button></div>
                 <label>Size</label>
                 <div class="seg"><button v-for="x in [1, 2]" :key="'ds' + x" :class="{on: +flowOpt(n, 'size') === x}" @click="flowSetOpt(n, 'size', x)">{{ x === 1 ? 'Keep the size' : '2× bigger' }}</button></div>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'depth'" class="fn-opts">
+                <div class="seg"><button v-for="d in depthModels" :key="'fdm' + d.id" :class="{on: flowOpt(n, 'depth_model') === d.id}" :title="d.tip" @click="flowSetOpt(n, 'depth_model', d.id)">{{ d.label }}</button></div>
+                <div class="seg"><button :class="{on: flowOpt(n, 'style') !== 'color'}" @click="flowSetOpt(n, 'style', 'gray')">Grey</button><button :class="{on: flowOpt(n, 'style') === 'color'}" @click="flowSetOpt(n, 'style', 'color')" title="Heat colours: easier to read by eye (not for a guide)">Colour</button></div>
+                <label>Threshold <span class="mod-val">{{ (+flowOpt(n, 'threshold') || 0).toFixed(2) }}</span></label>
+                <input type="range" min="0" max="0.95" step="0.01" :value="flowOpt(n, 'threshold') || 0" @change="flowSetOpt(n, 'threshold', +$event.target.value)" title="Everything farther than this turns black (0 = keep everything)">
+                <label>Near white <span class="mod-val">{{ (+(flowOpt(n, 'near') ?? 1)).toFixed(2) }}</span></label>
+                <input type="range" min="0.3" max="1" step="0.01" :value="flowOpt(n, 'near') ?? 1" @change="flowSetOpt(n, 'near', +$event.target.value)" title="Lower: the nearest things reach white sooner">
+              </div>
+              <div v-if="n.showOpts && n.tool === 'lens_blur'" class="fn-opts">
+                <label>Sharp at</label>
+                <div class="seg"><button v-for="f in [['near', 'Front'], ['middle', 'Middle'], ['far', 'Back']]" :key="'flf' + f[0]" :class="{on: flowOpt(n, 'focus') === f[0]}" @click="flowSetOpt(n, 'focus', f[0])">{{ f[1] }}</button></div>
+                <label>Blur <span class="mod-val">{{ Math.round(flowOpt(n, 'strength') * 100) }}%</span></label>
+                <input type="range" min="0.05" max="1" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)">
+                <label title="How deep the sharp part is">Depth of field <span class="mod-val">{{ Math.round(flowOpt(n, 'dof') * 100) }}%</span></label>
+                <input type="range" min="0" max="0.5" step="0.01" :value="flowOpt(n, 'dof')" @change="flowSetOpt(n, 'dof', +$event.target.value)">
+              </div>
+              <div v-if="n.showOpts && n.tool === 'fog'" class="fn-opts">
+                <label>Fog <span class="mod-val">{{ Math.round(flowOpt(n, 'amount') * 100) }}%</span></label>
+                <input type="range" min="0.05" max="1" step="0.05" :value="flowOpt(n, 'amount')" @change="flowSetOpt(n, 'amount', +$event.target.value)">
+                <label title="How far away it begins">Starts at <span class="mod-val">{{ Math.round(flowOpt(n, 'start') * 100) }}%</span></label>
+                <input type="range" min="0" max="0.9" step="0.05" :value="flowOpt(n, 'start')" @change="flowSetOpt(n, 'start', +$event.target.value)">
+                <label class="check"><input type="checkbox" :checked="flowOpt(n, 'cool') !== false" @change="flowSetOpt(n, 'cool', $event.target.checked)"> Far colours paler and cooler</label>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'depthmask'" class="fn-opts">
+                <div class="seg"><button :class="{on: flowOpt(n, 'keep') !== 'far'}" @click="flowSetOpt(n, 'keep', 'near')" title="The subject in front">Near (subject)</button><button :class="{on: flowOpt(n, 'keep') === 'far'}" @click="flowSetOpt(n, 'keep', 'far')" title="Everything behind">Far (background)</button></div>
+                <label class="check"><input type="checkbox" :checked="flowOpt(n, 'threshold') === 'auto'" @change="flowSetOpt(n, 'threshold', $event.target.checked ? 'auto' : 0.5)"> Find the split by itself</label>
+                <template v-if="flowOpt(n, 'threshold') !== 'auto'">
+                  <label title="How much of the depth counts as near">Near is the front <span class="mod-val">{{ Math.round(flowOpt(n, 'threshold') * 100) }}%</span></label>
+                  <input type="range" min="0.05" max="0.95" step="0.05" :value="flowOpt(n, 'threshold')" @change="flowSetOpt(n, 'threshold', +$event.target.value)"></template>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'normal'" class="fn-opts">
+                <label>Strength <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(1) }}</span></label>
+                <input type="range" min="1" max="12" step="0.5" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)">
+                <div class="seg"><button :class="{on: !flowOpt(n, 'directx')}" @click="flowSetOpt(n, 'directx', false)" title="Blender, Unity, Godot">OpenGL</button><button :class="{on: !!flowOpt(n, 'directx')}" @click="flowSetOpt(n, 'directx', true)" title="Unreal, Substance (green flipped)">DirectX</button></div>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'stereo'" class="fn-opts">
+                <div class="seg"><button :class="{on: !['sbs', 'magic'].includes(flowOpt(n, 'mode'))}" @click="flowSetOpt(n, 'mode', 'anaglyph')">Red-cyan</button><button :class="{on: flowOpt(n, 'mode') === 'sbs'}" @click="flowSetOpt(n, 'mode', 'sbs')">Side by side</button><button :class="{on: flowOpt(n, 'mode') === 'magic'}" @click="flowSetOpt(n, 'mode', 'magic')">Magic Eye</button></div>
+                <label>3-D strength <span class="mod-val">{{ Math.round(flowOpt(n, 'strength') * 100) }}%</span></label>
+                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @change="flowSetOpt(n, 'strength', +$event.target.value)">
+              </div>
+              <div v-if="n.showOpts && n.tool === 'camera'" class="fn-opts">
+                <div class="seg"><button v-for="mv in [['push', 'Push in'], ['pull', 'Pull back'], ['orbit', 'Orbit'], ['rise', 'Rise']]" :key="'fcm' + mv[0]" :class="{on: flowOpt(n, 'motion') === mv[0]}" @click="flowSetOpt(n, 'motion', mv[0])">{{ mv[1] }}</button></div>
+                <label>Length <span class="mod-val">{{ flowOpt(n, 'seconds') }} s</span></label>
+                <input type="range" min="2" max="10" step="1" :value="flowOpt(n, 'seconds')" @change="flowSetOpt(n, 'seconds', +$event.target.value)">
+                <label>Movement <span class="mod-val">{{ Math.round(flowOpt(n, 'amount') * 100) }}%</span></label>
+                <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'amount')" @change="flowSetOpt(n, 'amount', +$event.target.value)">
               </div>
               <div v-if="n.showOpts" class="hint">This step's own settings (the rest from Tools). <button class="link small" @click="flowResetOpts(n)">use Tools' settings</button></div>
             </template>
@@ -3329,6 +3378,53 @@
           <div class="mod-foot">
             <button class="primary mod-go" :disabled="!tool.source" @click="toolColorize">Colourise</button>
             <span class="mod-plate">Colour unit · CL-1</span>
+          </div>
+        </div>
+
+        <div id="rack-dfx" class="card rack-module">
+          <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🌊</span>
+            <h3>Depth effects</h3><button class="mod-reset" @click.stop="resetToolPart('dfx')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">from the picture's depth</span></div>
+          <p class="mod-desc" title="Each one reads how far away everything is (Depth Anything V2, the Depth map module's model) and uses it. Chain has each as a 🧰 Tool step too.">What the distance in a picture can do.</p>
+          <div class="seg mod-seg mod-seg-wrap">
+            <button v-for="e in [['lens_blur', '🔭 Lens blur'], ['fog', '🌫 Fog'], ['stereo', '👓 3D'], ['normal', '🧊 Normals'], ['camera', '🎬 Camera']]" :key="'dfx' + e[0]"
+                    :class="{on: post.dfxPick === e[0]}" @click="post.dfxPick = e[0]">{{ e[1] }}</button>
+          </div>
+          <template v-if="post.dfxPick === 'lens_blur'">
+            <label>Sharp at</label>
+            <div class="seg mod-seg"><button v-for="f in [['near', 'Front'], ['middle', 'Middle'], ['far', 'Back']]" :key="'tlf' + f[0]" :class="{on: post.dfx.lens_blur.focus === f[0]}" @click="post.dfx.lens_blur.focus = f[0]">{{ f[1] }}</button></div>
+            <label>Blur <span class="mod-val">{{ Math.round(post.dfx.lens_blur.strength * 100) }}%</span></label>
+            <input type="range" min="0.05" max="1" step="0.05" v-model.number="post.dfx.lens_blur.strength">
+            <label title="How deep the sharp part is">Depth of field <span class="mod-val">{{ Math.round(post.dfx.lens_blur.dof * 100) }}%</span></label>
+            <input type="range" min="0" max="0.5" step="0.01" v-model.number="post.dfx.lens_blur.dof">
+          </template>
+          <template v-else-if="post.dfxPick === 'fog'">
+            <label>Fog <span class="mod-val">{{ Math.round(post.dfx.fog.amount * 100) }}%</span></label>
+            <input type="range" min="0.05" max="1" step="0.05" v-model.number="post.dfx.fog.amount">
+            <label title="How far away it begins">Starts at <span class="mod-val">{{ Math.round(post.dfx.fog.start * 100) }}%</span></label>
+            <input type="range" min="0" max="0.9" step="0.05" v-model.number="post.dfx.fog.start">
+            <label class="check"><input type="checkbox" v-model="post.dfx.fog.cool"> Far colours paler and cooler</label>
+          </template>
+          <template v-else-if="post.dfxPick === 'stereo'">
+            <div class="seg mod-seg"><button :class="{on: !['sbs', 'magic'].includes(post.dfx.stereo.mode)}" @click="post.dfx.stereo.mode = 'anaglyph'" title="For red-cyan 3-D glasses">Red-cyan</button><button :class="{on: post.dfx.stereo.mode === 'sbs'}" @click="post.dfx.stereo.mode = 'sbs'" title="Left eye on the left: for a 3-D viewer or VR headset">Side by side</button><button :class="{on: post.dfx.stereo.mode === 'magic'}" @click="post.dfx.stereo.mode = 'magic'" title="An autostereogram: a repeating pattern (from the picture's colours) that shows the shape in 3-D when you look through it">Magic Eye</button></div>
+            <label>3-D strength <span class="mod-val">{{ Math.round(post.dfx.stereo.strength * 100) }}%</span></label>
+            <input type="range" min="0.1" max="1" step="0.05" v-model.number="post.dfx.stereo.strength">
+          </template>
+          <template v-else-if="post.dfxPick === 'normal'">
+            <label>Strength <span class="mod-val">{{ (+post.dfx.normal.strength).toFixed(1) }}</span></label>
+            <input type="range" min="1" max="12" step="0.5" v-model.number="post.dfx.normal.strength">
+            <div class="seg mod-seg"><button :class="{on: !post.dfx.normal.directx}" @click="post.dfx.normal.directx = false" title="Blender, Unity, Godot">OpenGL</button><button :class="{on: post.dfx.normal.directx}" @click="post.dfx.normal.directx = true" title="Unreal, Substance (green flipped)">DirectX</button></div>
+          </template>
+          <template v-else>
+            <div class="seg mod-seg mod-seg-wrap"><button v-for="mv in [['push', 'Push in'], ['pull', 'Pull back'], ['orbit', 'Orbit'], ['rise', 'Rise']]" :key="'tcm' + mv[0]" :class="{on: post.dfx.camera.motion === mv[0]}" @click="post.dfx.camera.motion = mv[0]">{{ mv[1] }}</button></div>
+            <label>Length <span class="mod-val">{{ post.dfx.camera.seconds }} s</span></label>
+            <input type="range" min="2" max="10" step="1" v-model.number="post.dfx.camera.seconds">
+            <label>Movement <span class="mod-val">{{ Math.round(post.dfx.camera.amount * 100) }}%</span></label>
+            <input type="range" min="0.1" max="1" step="0.05" v-model.number="post.dfx.camera.amount">
+            <p class="mod-note">A silent clip, 24 frames a second, saved to the Library. Quick: no video model.</p>
+          </template>
+          <div class="mod-foot">
+            <button class="primary mod-go" :disabled="!tool.source" @click="toolDepthFx">{{ post.dfxPick === 'camera' ? 'Make the clip' : 'Apply' }}</button>
+            <span class="mod-plate">Depth unit · DX-3</span>
           </div>
         </div>
 

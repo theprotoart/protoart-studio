@@ -406,6 +406,13 @@ class _SameSize(Exception):
     """(🔍 Add detail at the same size: no enlarging step)"""
 
 
+def _looks_grey(image, tol=6):
+    """A picture with no colour in it (a depth map, an edge map, a black-and-white photo)."""
+    import numpy as np
+    a = np.asarray(image.convert("RGB").resize((64, 64)), np.int16)
+    return int(np.abs(a[..., 0] - a[..., 1]).max()) <= tol and int(np.abs(a[..., 1] - a[..., 2]).max()) <= tol
+
+
 class UserError(Exception):
     """An error with a message meant for the person using the app."""
 
@@ -2208,6 +2215,10 @@ class Engine:
         h = int(round((area / r) ** 0.5 / 16)) * 16
         return max(256, min(2048, w)), max(256, min(2048, h))
 
+    DEPTH_PROMPT = ("Make a new picture of: {p}. Image 1 is a depth map (near is white, far is black): the new picture has "
+                    "exactly its layout, the same shapes, pose, framing and camera angle, each thing at the same distance. "
+                    "Draw a complete, fully detailed, colourful picture of the description with its own materials, faces, "
+                    "setting and lighting; do not show a grey depth map, a silhouette or a plain background.")
     POSE_PROMPT = ("Make a new picture of: {p}. The subject is in exactly the same pose as the figure in image 1: the "
                    "same body position, arms, legs, hands, head turn, framing and camera angle. Draw a complete, fully "
                    "detailed picture of the description, with its own clothes, face, setting and lighting; do not show "
@@ -2226,10 +2237,16 @@ class Engine:
         except Exception:
             raise UserError("Couldn't open the pose picture.")
         src.thumbnail((1024, 1024))
+        depth = args.get("pose_kind") == "depth"  # 🌊 follow the picture's depth (pose and layout)
+        if depth and not _looks_grey(src):  # a photo: its depth map first
+            import numpy as np
+            d = (self._depth_of(src, args.get("depth_model")) * 255).round().astype(np.uint8)
+            src = _Im.fromarray(d).convert("RGB")
         ref = tmp / f"pose_ref_{os.getpid()}.png"
         src.save(ref)
         if for_ernie:
-            self.emit({"type": "status", "msg": "🦴 Pose: FLUX.2 Klein draws the pose first, then ERNIE redraws it…"})
+            self.emit({"type": "status", "msg": ("🌊 Depth: FLUX.2 Klein lays the picture out on the depth map" if depth else
+                                                 "🦴 Pose: FLUX.2 Klein draws the pose") + " first, then ERNIE redraws it…"})
         self._mlx_load(kspec, [l for l in (loras or []) if isinstance(l, dict) and l.get("name")], variant="edit")
         ksteps = int(kspec["defaults"]["steps"])
         files = []
@@ -2249,7 +2266,7 @@ class Engine:
 
                 self.skip_event.clear()
                 try:
-                    self.mlx.request({"cmd": "generate", "prompt": self.POSE_PROMPT.format(p=(p_i or "a person").strip()),
+                    self.mlx.request({"cmd": "generate", "prompt": (self.DEPTH_PROMPT if depth else self.POSE_PROMPT).format(p=(p_i or "a person").strip()),
                                       "negative_prompt": None, "width": width, "height": height, "steps": ksteps,
                                       "cfg": 1.0, "seed": (seed + i) % 2**32, "out": str(out), "preview": self.previews,
                                       "image_paths": [str(ref)]}, on_event=on_event, skip_event=self.skip_event)
@@ -2461,6 +2478,82 @@ class Engine:
                     **({"loras": lora_info} if lora_info else {}),
                     "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}
         return self.library.add_image(str(dst["poster"]), settings, kind="video")
+
+    def _depth_of(self, image, model=None):
+        """🌊 The picture's depth (Depth Anything V2; near = 1) as float32 H × W, 0..1."""
+        import numpy as np
+        import controlnet as cnet
+        est = self._get_depth_estimator(cnet.depth_size(model or "small"))
+        self.emit({"type": "status", "msg": "🌊 Reading the picture's depth…"})
+        d = est(image.convert("RGB"))["depth"].convert("L").resize(image.size)
+        return np.asarray(d, np.float32) / 255.0
+
+    def depth_mask(self, args):
+        """🎯 Near / far (Chain): the near part (the subject) or the far part (the background) of the picture, picked by
+        its depth, as a mask for the next step. -> {path, mask (PNG data URL, white = picked), found, threshold}."""
+        import base64
+        import io
+        from PIL import Image
+        from postprocess import depth_fx as dfx
+        src, image = self._source_picture({"image_id": args.get("image_id"), "path": args.get("path")})
+        image = image.convert("RGB")
+        d = self._depth_of(image, args.get("depth_model"))
+        thr = args.get("threshold")
+        thr = dfx.auto_threshold(d) if thr in (None, "", "auto") else float(thr)
+        keep = "far" if args.get("keep") == "far" else "near"
+        m = dfx.mask(d, keep, thr, float(args.get("softness", 0.05)))
+        buf = io.BytesIO()
+        Image.fromarray(m).save(buf, "PNG")
+        return {"path": src["path"], "mask": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(),
+                "found": bool((m > 127).any()), "threshold": round(thr, 3), "keep": keep}
+
+    def depth_video(self, args):
+        """🎬 3D camera move: a few seconds of slow push-in / pull-back / orbit / rise from one picture and its depth
+        (nearer things move more), saved to the Library as a video (no sound)."""
+        import cv2
+        import numpy as np
+        from postprocess import depth_fx as dfx
+        src, image = self._source_picture({"image_id": args.get("image_id"), "path": args.get("path")})
+        image = image.convert("RGB")
+        if max(image.size) > 1920:
+            k = 1920 / max(image.size)
+            image = image.resize((int(image.width * k) // 2 * 2, int(image.height * k) // 2 * 2))
+        elif image.width % 2 or image.height % 2:
+            image = image.crop((0, 0, image.width // 2 * 2, image.height // 2 * 2))
+        motion = args.get("motion") if args.get("motion") in dfx.MOTIONS else "push"
+        seconds = max(1.0, min(15.0, float(args.get("seconds") or 4)))
+        amount = max(0.0, min(1.0, float(args.get("amount", 0.5))))
+        d = self._depth_of(image, args.get("depth_model"))
+        started = time.time()
+        day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
+        day.mkdir(parents=True, exist_ok=True)
+        stem = f"{datetime.now().strftime('%H%M%S')}_camera_{motion}_video"
+        dst, poster = day / f"{stem}.mp4", day / f"{stem}.png"
+        import faceswap_video as fv
+        vw = fv.open_writer(dst, 24, image.size)
+        n = int(round(seconds * 24))
+        try:
+            for i, fr in enumerate(dfx.camera_frames(np.asarray(image), d, motion, seconds, amount)):
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                vw.write(cv2.cvtColor(fr, cv2.COLOR_RGB2BGR))
+                if i % 12 == 0:
+                    self.emit({"type": "progress", "image": 1, "images": 1, "step": i, "steps": n})
+                    self.emit({"type": "status", "msg": f"🎬 3D camera move: frame {i + 1} of {n}…"})
+        except BaseException:
+            vw.release()
+            dst.unlink(missing_ok=True)
+            raise
+        vw.release()
+        image.save(poster)
+        settings = {"prompt": f"3D camera move ({motion})", "model": "depth_anything_v2", "negative_prompt": "", "seed": 0,
+                    "width": image.width, "height": image.height, "video": str(dst), "fps": 24, "frames": n,
+                    "clip_seconds": round(seconds, 1), "seconds": round(time.time() - started, 1),
+                    "camera_move": {"motion": motion, "amount": amount, "from": os.path.basename(str(src.get("path") or args.get("path") or ""))}}
+        rec = self.library.add_image(str(poster), settings, kind="video",
+                                     parent_id=int(args["image_id"]) if args.get("image_id") is not None else None)
+        self.emit({"type": "image", "record": rec})
+        return rec
 
     def _check_clip(self, video, every_s=1.0):
         """🎬 A clip made with an adult LoRA from a picture of someone: a frame every second is checked as a swapped
@@ -5918,7 +6011,8 @@ class Engine:
 
         # "both" = enhance & upscale first, then restore faces on the sharper result (one saved image).
         steps = {"faces": ["faces"], "enhance": ["enhance"], "both": ["enhance", "faces"], "depth": ["depth"],
-                 "canny": ["canny"], "colorize": ["colorize"]}.get(action)
+                 "canny": ["canny"], "colorize": ["colorize"], "lens_blur": ["depthfx"], "fog": ["depthfx"],
+                 "normal": ["depthfx"], "stereo": ["depthfx"]}.get(action)
         if not steps:
             raise UserError(f"Unknown action: {action}")
         out = image
@@ -5936,6 +6030,33 @@ class Engine:
                 out = cnet.depth_image(est, out, style, threshold=thr, near=near)
                 settings["depth"] = {"model": cnet.DEPTH_MODELS[size][0], "size": size, "style": style,
                                      **({"threshold": thr} if thr > 0 else {}), **({"near": near} if near < 1 else {})}
+                continue
+            if step == "depthfx":  # 🌊 Depth effects: 🔭 lens blur, 🌫 fog, 🧊 normal map, 👓 stereo (postprocess/depth_fx.py)
+                import numpy as np
+                from postprocess import depth_fx as dfx
+                rgb = np.asarray(out.convert("RGB"))
+                dmap = self._depth_of(out, args.get("depth_model"))
+                label = {"lens_blur": "🔭 Lens blur", "fog": "🌫 Fog", "normal": "🧊 Normal map", "stereo": "👓 Stereo 3D"}[action]
+                self.emit({"type": "status", "msg": f"{label}…"})
+                if action == "lens_blur":
+                    pt = args.get("point")
+                    res = dfx.lens_blur(rgb, dmap, float(args.get("strength", 0.5)), args.get("focus") or "near",
+                                        point=pt if isinstance(pt, (list, tuple)) and len(pt) == 2 else None,
+                                        depth_of_field=float(args.get("dof", 0.08)))
+                elif action == "fog":
+                    col = args.get("colour")
+                    col = tuple(int(col[i:i + 2], 16) for i in (1, 3, 5)) if isinstance(col, str) and len(col) == 7 else (214, 219, 226)
+                    res = dfx.fog(rgb, dmap, float(args.get("amount", 0.6)), float(args.get("start", 0.2)), col,
+                                  cool=args.get("cool", True) is not False)
+                elif action == "normal":
+                    res = dfx.normal_map(dmap, float(args.get("strength", 4.0)), directx=bool(args.get("directx")))
+                else:
+                    res = dfx.stereo(rgb, dmap, float(args.get("strength", 0.5)),
+                                     args.get("mode") if args.get("mode") in ("sbs", "magic") else "anaglyph")
+                out = Image.fromarray(res)
+                settings["depth_fx"] = {"effect": action, **{k: args[k] for k in ("strength", "focus", "point", "dof", "amount",
+                                                                                   "start", "colour", "cool", "mode", "directx")
+                                                             if args.get(k) is not None}}
                 continue
             if step == "colorize":  # 🎨 Colourise (DDColor): colour for a black-and-white or faded photo
                 import colorize as col
@@ -6078,8 +6199,10 @@ class Engine:
                     out = restored
                 settings["face_restore"] = info
         kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth", "canny": "canny",
-                "colorize": "colorized"}[action]
-        if kind not in ("depth", "canny"):  # (a depth map or an edge map: no transparency)
+                "colorize": "colorized", "lens_blur": "depthfx", "fog": "depthfx", "stereo": "depthfx", "normal": "normal"}[action]
+        if action == "stereo" and args.get("mode") in ("sbs", "magic"):
+            alpha = None  # (side by side is twice as wide: the cut-out's transparency doesn't fit it)
+        if kind not in ("depth", "canny", "normal"):  # (a depth map or an edge map: no transparency)
             out = put_alpha(out, alpha)
 
         settings.update(width=out.width, height=out.height, seconds=round(time.time() - started, 1))
@@ -7544,6 +7667,10 @@ class Engine:
             raise UserError("Describe the change in the prompt, e.g. “make the jacket red” or “turn it into a watercolour”.")
         src, image = self._source_picture(args)
         image = image.convert("RGB")
+        if args.get("recipe") == "depth_ref" and not _looks_grey(image):  # 🌊 a photo, not a depth map yet: its depth first
+            import numpy as np
+            d = (self._depth_of(image, args.get("depth_model")) * 255).round().astype(np.uint8)
+            image = Image.fromarray(d).convert("RGB")
         mask = None
         if args.get("mask"):
             try:

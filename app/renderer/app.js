@@ -224,6 +224,11 @@ function defaultPost() {  // Tools settings on a fresh install
   return {
     depth: { model: "small", style: "gray", threshold: 0, near: 1 },
     colorize: { model: "ddcolor", size: 256, amount: 1 },  // 🎨 Colourise (DDColor)
+    // 🌊 Depth effects (postprocess/depth_fx.py): the one picked, and each one's settings (Chain's steps start from these)
+    dfxPick: "lens_blur",
+    dfx: { lens_blur: { strength: 0.5, focus: "near", dof: 0.08 }, fog: { amount: 0.6, start: 0.2, cool: true },
+           stereo: { strength: 0.5, mode: "anaglyph" }, normal: { strength: 4, directx: false },
+           camera: { motion: "push", seconds: 4, amount: 0.5 } },
     face_strength: 0.8,
     face_model: "codeformer",   // or "restoreformer", "gpen512", "gpen1024"
     face_fidelity: 0.5,            // CodeFormer only
@@ -251,7 +256,7 @@ function defaultPost() {  // Tools settings on a fresh install
 // each Tools module's own starting settings (its ↺ reset button); the big ↺ Reset Tools settings does them all
 const TOOL_PARTS = {
   enhance: { post: ["enh", "do_enhance"] }, faces: { post: ["face_strength", "face_model", "face_fidelity", "do_faces"] },
-  depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
+  depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, dfx: { post: ["dfx", "dfxPick"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
   heal: {}, tiled: {}, quant: {}, merge: {}, convert: {},
 };
 // 😀 Expression sheets (📷 Camera angle → Picture layout): the expressions to show, picked in the window
@@ -281,7 +286,7 @@ function defaultForm() {
     init_image: "", strength: 0.6, use_init_size: false, size_link: false, size_ratio: 1,
     fast: false, fast_prev: null, i2i_use_init: true, control_image: "",
     control: { type: "", scale: 1.0, start: 0.0, end: 1.0, already_map: false },
-    cc: { image: "", type: "", scale: 0.8, start: 0.0, end: 0.8, already_map: false, ernie_change: 0.55 },  // 🦴 Create's own ControlNet (a pose…)
+    cc: { image: "", type: "", scale: 0.8, start: 0.0, end: 0.8, already_map: false, ernie_change: 0.55, follow: "pose" },  // 🦴 Create's own ControlNet (a pose…)
     dn: { image: "", value: 0.6, use_size: true, word: "", stack: false, dark: true, invert: false },  // + 🔤 a word as the shape  // 🎚 Denoise: start Create from a picture; 1.00 = from scratch
     hires: { on: false, scale: 1.5, strength: 0.45, steps: 15 },
     face_detailer: { on: false, strength: 0.4, prompt: "", max_faces: 4, min_face_pct: 0, confidence: 0.6, mask_grow: 0.18, mask_blur: 1, hair: false },
@@ -533,6 +538,11 @@ const EDIT_RECIPES = [
     licence: "non-commercial use only",
     files: { "4b": { url: "https://civitai.com/models/2380153?modelVersionId=2680617", name: "KleinBase4B_PoseTransfer", mb: 44 },
              "9b": { url: "https://civitai.com/models/2380153?modelVersionId=2701726", name: "KleinBase9B_PoseTransfer", mb: 79 } } },
+  { id: "depth_ref", label: "🌊 Character into a depth map", by: "RefControl depth LoRA by thedeoxen (Hugging Face, Apache-2.0)",
+    tip: "Puts the character, creature or object in Image 2 into the pose and layout of Image 1: a depth map (Tools → Depth map, or Chain's) or any photo, whose depth is made first. The look comes from Image 2, the shape from Image 1. Made for FLUX.2 Klein 4B (trained on its Base; the quick 4B works, try 0.8–1.0)",
+    prompt: "refcontrol", weight: 0.9, lead: true,
+    licence: "Apache-2.0",
+    files: { "4b": { hf: { repo: "thedeoxen/refcontrol-FLUX.2-klein-4B-reference-depth-lora", file: "flux2_klein_4b_refcontrol_depth.safetensors" }, name: "flux2_klein_4b_refcontrol_depth", mb: 0 } } },
   { id: "head_swap", label: "🧑 Head swap", by: "BFS Best Face Swap (Hugging Face, MIT)",
     tip: "Puts the head (face, hair, eye colour) of the person in Image 2 onto the person in Image 1, keeping Image 1's body, pose, light and background, and its head turn and expression. Only with people who agreed to it; explicit results are never saved (like 🔁 Face swap).",
     prompt: "head_swap: start with Picture 1 as the base image, keeping its lighting, environment, and background. remove the head from Picture 1 completely and replace it with the head from Picture 2, strictly preserving the hair, eye color, nose structure of Picture 2. copy the direction of the eye, head rotation, micro expressions from Picture 1, high quality, sharp details, 4k.",
@@ -1644,6 +1654,7 @@ const QUICK_TOOLS = [
   { id: "film", icon: "🎞", label: "Film look", text: "Grain, colour and light of film", tip: "🎞 Film look with its usual stock" },
   { id: "relight", icon: "💡", label: "Relight", text: "New light on the subject", tip: "💡 Relight with its usual light" },
   { id: "depth", icon: "🌊", label: "Depth map", text: "For ControlNet and 3-D", tip: "🌊 Depth map" },
+  { id: "lensblur", icon: "🔭", label: "Lens blur", text: "Portrait mode: soft background", tip: "🔭 Lens blur with its usual settings (the front stays sharp)" },
   { id: "colorize", icon: "🎨", label: "Colourise", text: "Colour for black-and-white photos", tip: "🎨 Colourise with DDColor" },
   { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
 ];
@@ -2112,6 +2123,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🌊 Depth maps, many new ways</b>: <b>🌊 Character into a depth map</b> (Image to image → ✨ Edit with words → recipes, and Chain's Edit steps): Picture 1 a depth map or any photo (its depth is made for you), Picture 2 your character, creature or object: it comes out in Picture 1's pose and layout with Picture 2's look (RefControl depth LoRA for FLUX.2 Klein 4B, Apache-2.0). <b>Tools → 🌊 Depth effects</b> and new Chain 🧰 Tool steps: <b>🔭 Lens blur</b> (portrait mode: sharp at the front, middle or back), <b>🌫 Fog</b> (thicker with distance), <b>👓 Stereo 3D</b> (red-cyan or side by side), <b>🧊 Normal map</b> (OpenGL or DirectX) and <b>🎬 3D camera move</b> (push in, pull back, orbit or rise: a few seconds of parallax clip from one picture, no video model). Chain's <b>🎯 Near / far</b> step selects the subject or the background by distance, for the next step to redraw only that. Chain's Depth map step has the Tools settings (Small / Base / Large, Threshold, Near white), and a depth or edge map cabled into a 🦴 guide is now used as it is (it was made into a map again, losing detail). <b>Create → 🦴 Follow a pose → 🌊 Depth &amp; layout</b> (FLUX.2 Klein, and ERNIE through Klein): the new picture follows a depth map's whole layout, not only a pose (drop a depth map, or a photo and its depth is made). 👓 Stereo 3D also makes <b>Magic Eye</b> pictures (autostereograms: look through the picture until the shape appears), an idea from the ComfyUI anaglyph post.",
               "<b>🧑 Head swap → Version</b> (Image to image → ✨ Edit with words → 🧑 Head swap, and Chain's Edit steps): <b>Standard</b> is the BFS file used so far; <b>Alternative</b> uses the other version on BFS's page (Klein 4B: v1.1 optional; 9B: the rank-128 file from step 3500). BFS doesn't say which is better: try both on the same pictures. Each downloads the first time.",
               "<b>🎚 LoRAs for Video</b> (🎬 Video → LoRAs): your MiniMax-H3 LoRAs from Civitai or Hugging Face. A ⚡ turbo / few-step one (MiniMax H3 Turbo LoRAs and the like) replaces the built-in speed-up; others (a style, a kind of motion) go on top, up to four, each with a slider. Civitai's MiniMax H3 LoRAs are now recognised as MiniMax-H3 when you add them. An adult LoRA works with pictures too: the clip is then checked, and only an explicit clip made from a picture of someone isn't saved.",
               "<b>🔁 Face swap in videos, and in many pictures at once</b> (Image to image → 🔁 Face swap → <b>🎞 Videos and more pictures</b>): drop MP4 or MOV videos (up to 5 minutes each) and pictures, press <b>🔁 Swap in N files</b>, and the face photo goes onto the people in every one with the same model and settings. A video is changed frame by frame, keeps its sound and is saved to the Library as a video; a frame without a face stays as it is. It's one frame at a time on the processor: roughly a second or two a frame on an 8 GB Mac (a 10-second clip takes a few minutes). Every few seconds of the result is checked like a swapped picture, and an explicit result is deleted, not saved. Only faces you have permission to use.",
@@ -3359,6 +3371,14 @@ const protoartApp = createApp({
               "<b>Small</b> (~100 MB) is fast and free for any use; <b>Base</b> (~400 MB) and <b>Large</b> (~1.3 GB) show finer detail but are licensed for non-commercial use only.",
               "<b>Grey</b> is what ControlNet and other apps expect; <b>Colour</b> is easier to read by eye.",
               "<b>Use as a ControlNet depth map</b> sends it to Image to image, ready to make new pictures with the same 3-D layout." ] },
+            { h: "🌊 Depth effects", items: [
+              "Tools → <b>🌊 Depth effects</b> reads how far away everything in the picture is (Depth Anything V2, the Depth map module's model, set there) and uses it. Each is also a 🧰 Tool step in Chain, with its own ⚙ settings.",
+              "<b>🔭 Lens blur</b>: portrait mode. <b>Sharp at</b> Front, Middle or Back; <b>Blur</b> how strong; <b>Depth of field</b> how deep the sharp part is. Hair and thin edges can show a soft halo, as phone portrait modes do.",
+              "<b>🌫 Fog</b>: mist that thickens with distance. <b>Starts at</b> how far away it begins; <i>Far colours paler and cooler</i> adds the blue of real air.",
+              "<b>👓 3D</b>: <b>Red-cyan</b> for 3-D glasses, <b>Side by side</b> (left eye on the left) for a viewer or VR headset, or <b>Magic Eye</b>: a repeating pattern that shows the shape when you look through the picture. <b>🧊 Normals</b>: which way each surface faces, for relighting in other apps and game or 3-D textures (OpenGL for Blender, Unity, Godot; DirectX for Unreal and Substance).",
+              "<b>🎬 Camera</b>: a 2–10 second silent clip from the one picture: Push in, Pull back, Orbit or Rise, nearer things moving more. Quick (no video model) and saved to the Library as a video.",
+              "In Chain: <b>🎯 Near / far</b> selects the subject (or the background) by distance for the next ✏️ Edit with words or Redraw, and 📚 Templates → <b>🌊 Depth</b> has ready chains (your character in a depth map's pose, the same layout as a new picture, portrait mode, a new background, haze and film, photo to a camera move).",
+              "<b>Your character in a depth map's pose</b>: Image to image → ✨ Edit with words → <b>🌊 Character into a depth map</b>. Picture 1 the depth map or a photo with the pose and layout, Picture 2 your character, creature or object. It downloads the RefControl depth LoRA once (FLUX.2 Klein 4B; trained on Klein's Base, so if it holds the shape loosely, add words about the pose). With ERNIE or Klein in Create, <b>🦴 Follow a pose → 🌊 Depth &amp; layout</b> follows a whole depth map." ] },
             { h: "🎨 Colourise (DDColor)", items: [
               "Tools → <b>🎨 Colourise</b> (or ⚡ Quick tools → Colourise) gives a black-and-white or faded photo its colour. Only the colour is new: the picture's own light and shade stay at full sharpness, however big it is. A colour picture is made grey first and coloured again.",
               "<b>Colours</b>: <b>Natural</b> for true-to-life colours (family photos, street scenes); <b>Bold</b> for richer, livelier colours. <b>Detail</b>: <b>Quick</b> colours the big areas; <b>More</b> and <b>Most</b> find colour for smaller things too (faces in a crowd), and take longer.",
@@ -5672,7 +5692,7 @@ const protoartApp = createApp({
         // (a Remove from Tools is tagged from_tools: Image to image's 🩹 Remove makes the same kind of picture)
         const fromJob = this.queue.find((j) => j.id === m.job);
         const sent = jobArgs.get(m.job);
-        const toolKinds = ["enhanced", "faces", "depth", "colorized", "edited", "vector", "cutout", "papercut", "layer"];
+        const toolKinds = ["enhanced", "faces", "depth", "colorized", "depthfx", "normal", "edited", "vector", "cutout", "papercut", "layer"];
         const toolCmds = ["postprocess", "vectorize", "cutout", "papercut", "procreate_layers", "peel_save", "harmonize"];
         const cmd = sent ? sent.cmd : fromJob ? fromJob.cmd : null;
         const startedIn = jobTab.get(m.job);
@@ -7584,7 +7604,8 @@ const protoartApp = createApp({
       this.quickLast = "";
       const run = { enhance: () => this.toolEnhance(), faces: () => this.toolRestore(), cutout: () => this.toolCutout(),
                     film: () => this.toolFilm(), relight: () => this.toolRelight(), depth: () => this.toolDepth(),
-                    vectorize: () => this.toolVectorize(), colorize: () => this.toolColorize() }[id];
+                    vectorize: () => this.toolVectorize(), colorize: () => this.toolColorize(),
+                    lensblur: () => { this.post.dfxPick = "lens_blur"; return this.toolDepthFx(); } }[id];
       if (!run) return;
       await run();
       if (!this.error) this.quickLast = q.label;
@@ -8260,6 +8281,7 @@ const protoartApp = createApp({
       if (cc.image && this.poseFast) {  // 🦴 Follow a pose with FLUX.2 Klein (and ERNIE, redrawing Klein's picture)
         args.pose_image = cc.image;
         if (this.family === "ernie") args.pose_ernie_change = cc.ernie_change ?? 0.55;
+        if (cc.follow === "depth") args.pose_kind = "depth";  // 🌊 follow its depth (the layout), not only the pose
       } else if (cc.image && this.ccTypeNow && this.ccAvailable) {  // 🦴 Pose & ControlNet: make the picture following a reference
         args.control = { type: this.ccTypeNow, scale: cc.scale, start: cc.start, end: cc.end, already_map: !!cc.already_map };
         args.control_image = cc.image;
@@ -11561,6 +11583,7 @@ const protoartApp = createApp({
         const r = await call("poselib_get", { id: p.id, view: pl.view, kind });
         const goal = this.poseFast ? null : this.ccGoals.find((g) => g.map === (kind === "depth" ? "depth" : "openpose"));
         this.form.cc.image = r.path;
+        if (this.poseFast) this.form.cc.follow = kind === "depth" ? "depth" : "pose";  // 🌊 Klein / ERNIE read it as a depth map
         this.form.cc.already_map = !!r.already_map;
         this.ccMap = null;
         if (goal) this.ccPick(goal.id);
@@ -13761,6 +13784,9 @@ const protoartApp = createApp({
                                         engrave: ` · ${s.fx.style === "dots" ? "halftone dots" : "lines"} · ${s.fx.ink} ink · spacing ${s.fx.spacing}×`,
                                         glass: ` · ${s.fx.shape} · ribs ${s.fx.rib}× · strength ${s.fx.strength}×` }[s.fx.effect] || ""));
       if (s.papercut) out.push(`📄 ${s.papercut.edge_colour} paper · ${s.papercut.print_as} · border ${s.papercut.edge}%`);
+      if (s.depth_fx) out.push(`🌊 ${({ lens_blur: "Lens blur", fog: "Fog", stereo: "Stereo 3D", normal: "Normal map" })[s.depth_fx.effect] || s.depth_fx.effect}`
+        + (s.depth_fx.strength != null ? ` · ${s.depth_fx.strength}` : "") + (s.depth_fx.focus ? ` · sharp at the ${s.depth_fx.focus}` : "") + (s.depth_fx.mode ? ` · ${s.depth_fx.mode}` : ""));
+      if (s.camera_move) out.push(`🎬 3D camera move · ${s.camera_move.motion} · ${Math.round((s.camera_move.amount ?? 0.5) * 100)}%`);
       if (s.colorize) out.push(`🎨 ${s.colorize.model} · ${s.colorize.size} px · ${Math.round((s.colorize.amount ?? 1) * 100)}%`);
       return out;
     },
@@ -14768,10 +14794,21 @@ const protoartApp = createApp({
                depth: "Depth map", inpaint: "Inpainted", outpaint: "Expanded", grid: "Comparison grid",
                edited: "Edited", healed: "Objects removed", word_edit: "Edited with words", combined: "Combined", camera_angle: "Camera angle", faceswap: "Face swap",
                chain: "Model chain", tiled: "Tiled upscale", animation: "Animation", layer: "Layer", cutout: "Cut out", relit: "Relit", mesh3d: "3D model", splat3d: "3D splat",
-               papercut: "Paper cut-out", film: "🎞 Film look (Tools)", fx: "✨ Effects lab (Tools)", colorized: "Colourised" }[kind] || kind;
+               papercut: "Paper cut-out", film: "🎞 Film look (Tools)", fx: "✨ Effects lab (Tools)", colorized: "Colourised", depthfx: "🌊 Depth effect", normal: "🧊 Normal map" }[kind] || kind;
     },
     depthModelInfo(id) {
       return this.depthModels.find((d) => d.id === id) || this.depthModels[0];
+    },
+    async toolDepthFx() {  // 🌊 Depth effects: the one picked, with its settings
+      const id = this.post.dfxPick || "lens_blur", o = { ...((this.post.dfx || {})[id] || {}) };
+      if (id === "camera") {  // 🎬 a clip, saved to the Library (not a Tools picture)
+        if (!this.tool.source) return null;
+        const rec = await this.runJob("depth_video", { ...this.toolArgs(), ...o });
+        if (rec && rec.id != null) this.status = "🎬 3D camera move done: it's in the Library (and 🎬 Video's list)";
+        return rec;
+      }
+      const label = { lens_blur: "🔭 Lens blur", fog: "🌫 Fog", stereo: "👓 Stereo 3D", normal: "🧊 Normal map" }[id];
+      return this.toolRun(label, { action: id, depth_model: this.post.depth.model, ...o });
     },
     async toolColorize() {  // 🎨 Colourise (DDColor)
       const c = this.post.colorize || { model: "ddcolor", size: 256, amount: 1 };

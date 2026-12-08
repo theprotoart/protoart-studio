@@ -34,6 +34,13 @@
     { id: "seedvr2", icon: "🌱", label: "SeedVR2 upscale", hint: "Bigger with real detail made up (SeedVR2 3B, 4-bit): 2× by default, a few minutes on 8 GB Macs" },
     { id: "depth", icon: "🌊", label: "Depth map (Depth Anything V2)", hint: "A grey picture of how far away everything is (near is light). Into ✏️ Edit with words (FLUX.2 Klein) it keeps the layout while the words change the rest" },
     { id: "canny", icon: "✏️", label: "Edge map (Canny)", hint: "White outlines on black. Into ✏️ Edit with words (FLUX.2 Klein) it keeps the shapes while the words change the rest" },
+    // 🌊 what the depth can do (postprocess/depth_fx.py): each reads the picture's depth itself
+    { id: "lens_blur", icon: "🔭", label: "Lens blur (portrait mode)", hint: "What's at the focus stays sharp; nearer and farther things blur like a real lens" },
+    { id: "fog", icon: "🌫", label: "Fog & distance haze", hint: "Mist that thickens with distance (farther colours paler and cooler)" },
+    { id: "depthmask", icon: "🎯", label: "Near / far (select by depth)", hint: "Picks the subject in front (or the background) by distance: the next ✏️ Edit with words or Redraw changes only that part" },
+    { id: "normal", icon: "🧊", label: "Normal map", hint: "Which way each surface faces (RGB): for relighting in other apps, and 3-D and game textures" },
+    { id: "stereo", icon: "👓", label: "Stereo 3D", hint: "A 3-D picture: red-cyan (glasses) or side by side" },
+    { id: "camera", icon: "🎬", label: "3D camera move (clip)", hint: "A few seconds of slow camera move from the picture and its depth (nearer things move more), saved as a video: the end of a chain" },
   ];
   // the ones people look for by name, one click each on the bar (a Tool step with its tool chosen)
   const QUICK = [
@@ -42,6 +49,15 @@
     { tool: "detail", icon: "🔍", label: "Add detail", tip: "More detail and sharper edges, the picture kept: Z-Image Tile (the newest), same size or 2× bigger" },
     { tool: "tiled", icon: "🧩", label: "Tiled upscale", tip: "Bigger with new detail, tile by tile, like ComfyUI's Ultimate SD Upscale (Tools → Tiled upscale's settings)" },
   ];
+  // 🌊 depth effects' starting settings (Tools → 🌊 Depth effects can change them; a step's ⚙ settings win)
+  const DEPTH_FX_BASE = {
+    lens_blur: { strength: 0.5, focus: "near", dof: 0.08 },
+    fog: { amount: 0.6, start: 0.2, cool: true },
+    depthmask: { keep: "near", threshold: "auto" },
+    normal: { strength: 4, directx: false },
+    stereo: { strength: 0.5, mode: "anaglyph" },
+    camera: { motion: "push", seconds: 4, amount: 0.5 },
+  };
   const GROUPS = [{ id: "start", label: "Start" }, { id: "change", label: "Change" }, { id: "finish", label: "Finish" }];
   // 📚 the templates by what you want to do (like Image to image's four big choices)
   const TPL_CATS = [
@@ -51,11 +67,31 @@
     { id: "style", icon: "🎨", label: "Style & look", text: "Copy a style, a new look" },
     { id: "make", icon: "✨", label: "Make & refine", text: "New pictures, old model → new" },
     { id: "bigger", icon: "⬆", label: "Bigger", text: "Upscale with detail" },
+    { id: "depth", icon: "🌊", label: "Depth", text: "Layout, lens blur, fog, 3-D" },
   ];
   const PORT_GAP = 30;  // the extra inputs sit under the main one
   // 📚 Ready-made chains, after the layouts people start from most in ComfyUI. Each step: its type, settings, where it
   // sits (col, row) and the kinds of model it likes best (the first one of those on this Mac is picked).
   const TEMPLATES = [
+    // 🌊 what a picture's depth can do
+    { id: "depthchar", cat: "depth", icon: "🌊", label: "Your character in a depth map's pose", tip: "Picture 1 gives the pose and layout (a depth map, or any photo: its depth is made), Picture 2 is your character, creature or object: it comes out in Picture 1's shape with Picture 2's look (RefControl depth LoRA, FLUX.2 Klein 4B), then sharpened and enlarged",
+      steps: [{ type: "pic", at: [0, 0], name: "the pose / layout" }, { type: "pic", at: [0, 1], name: "your character" },
+              { type: "edit", pics: 1, at: [1, 0], recipe: "depth_ref", faceRefs: false, prefer: ["flux2_klein_mlx_q4"] },
+              { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
+    { id: "depthlayout", cat: "depth", icon: "🧊", label: "Same layout, a new picture (depth)", tip: "The picture's depth map keeps where everything is, near and far; FLUX.2 Klein draws your words on it: a new scene, style or season with the same layout",
+      steps: [{ type: "pic" }, { type: "tool", tool: "depth" },
+              { type: "edit", prompt: "Image 1 is a depth map: a new, fully detailed picture with exactly its layout and distances: a misty fantasy forest at dawn, warm light through the trees", prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4"] }],
+      links: [[0, 1], [1, 2]] },
+    { id: "portraitmode", cat: "depth", icon: "🔭", label: "Portrait mode (lens blur)", tip: "The subject in front stays sharp, the background blurs like a real lens, then a light film look",
+      steps: [{ type: "pic" }, { type: "tool", tool: "lens_blur" }, { type: "tool", tool: "film" }], links: [[0, 1], [1, 2]] },
+    { id: "newbackground", cat: "depth", icon: "🎯", label: "New background, same subject (near / far)", tip: "The background is picked by distance (no words needed) and only it is redrawn: the person or thing in front stays exactly as it is",
+      steps: [{ type: "pic" }, { type: "tool", tool: "depthmask", opts: { keep: "far" } },
+              { type: "edit", prompt: "Replace the background with a sunlit seaside town on a hill, matching the light", prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] }],
+      links: [[0, 1], [1, 2]] },
+    { id: "moodfog", cat: "depth", icon: "🌫", label: "Atmosphere: distance haze and film", tip: "Mist that thickens with distance, then a film look: depth and mood for landscapes and streets",
+      steps: [{ type: "pic" }, { type: "tool", tool: "fog" }, { type: "tool", tool: "film" }], links: [[0, 1], [1, 2]] },
+    { id: "parallax", cat: "depth", icon: "🎬", label: "Photo to a 3D camera move", tip: "Enlarged with detail, then a few seconds of slow push-in from its depth (nearer things move more): a parallax clip without a video model",
+      steps: [{ type: "pic" }, { type: "tool", tool: "enhance" }, { type: "tool", tool: "camera" }], links: [[0, 1], [1, 2]] },
     { id: "hires", cat: "make", icon: "🔍", label: "Text to image + Hi-res fix", tip: "The classic: make it, then enlarge it ×1.5 and redraw it lightly for real detail",
       steps: [{ type: "make", prefer: ["sdxl", "zimage", "ernie", "sd15"] }, { type: "hires", strength: 0.35, scale: 1.5, prefer: ["sdxl", "zimage", "sd15", "flux"] }], links: [[0, 1]] },
     { id: "portrait", cat: "faces", icon: "🎭", label: "Portrait: face detail + upscale", tip: "Make a portrait, redraw each face bigger (FaceDetailer), then sharpen and enlarge",
@@ -341,6 +377,13 @@
       if (Number(n.strength) >= 0.75)
         return "Above about 70% the pose and layout can change too. To keep them, try 65–70%, or use ✏️ Edit with words (it keeps the pose).";
       return "";
+    },
+    // 🦴 a picture the app made as a map (Tool → Depth map / Edge map: "…_depth.png", "…_canny.png") cabled into a guide of
+    // the same kind is used as it is, not turned into a map again (a depth map of a depth map loses its detail)
+    isMapFor(path, type) {
+      const kind = String(type || "").replace(/^union:/, "").toLowerCase();
+      const m = /_(depth|canny)\.(png|jpe?g|webp)$/i.exec(String(path || ""));
+      return !!m && (kind.includes(m[1].toLowerCase()) || (m[1].toLowerCase() === "canny" && /lineart|edge/.test(kind)));
     },
     wire(x1, y1, x2, y2) {
       const dx = Math.max(40, Math.abs(x2 - x1) / 2);
@@ -668,7 +711,9 @@
         if (tool === "enhance") return this.post.enh;
         if (tool === "tiled") return this.tup;
         if (tool === "detail") return { how: "ztile", size: 1, amount: "medium" };
-        return {};
+        const D = (this.post && this.post.depth) || {};
+        if (tool === "depth") return { depth_model: D.model || "small", style: D.style || "gray", threshold: D.threshold || 0, near: D.near ?? 1 };
+        return { ...(DEPTH_FX_BASE[tool] || {}), ...((this.post && this.post.dfx && this.post.dfx[tool]) || {}) };
       },
       flowOpt(n, k) { return (n.opts && n.opts[k] !== undefined) ? n.opts[k] : this.flowToolBase(n.tool)[k]; },
       flowSetOpt(n, k, v) {
@@ -1305,7 +1350,7 @@
                 n.lastSig = sig;
               }
               this.flowSave();
-              n.status = n.type === "describe" ? "" : n.type === "select" ? (out.mask ? "🎯 selected" : "") : "";
+              n.status = n.type === "describe" ? "" : n.type === "select" || n.tool === "depthmask" ? (out.mask ? "🎯 selected" : "") : "";
             }
           }
           if (this.flow.stopped && made + reused > 0) this.flow.offer = "resume";
@@ -1330,7 +1375,8 @@
         const extras = (args) => {  // 🎚 the step's LoRAs, 🦴 its guide, 🖼 its reference
           if ((n.loras || []).length) args.loras = n.loras.map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }));
           if (n.guideOn && ins.guide && ins.guide.path) {
-            args.control = { type: this.flowGuideType(n), scale: Number(n.guideScale) || 0.8, start: 0, end: 1, already_map: false };
+            const gtype = this.flowGuideType(n);
+            args.control = { type: gtype, scale: Number(n.guideScale) || 0.8, start: 0, end: 1, already_map: Logic.isMapFor(ins.guide.path, gtype) };
             args.control_image = ins.guide.path;
           }
           if (n.refOn && ins.ref && ins.ref.path) args.ip_adapter = { image: ins.ref.path, scale: Number(n.refScale) || 0.6, kind: "style" };
@@ -1371,9 +1417,10 @@
           const refs = ["p2", "p3", "p4"].map((k) => ins[k] && ins[k].path).filter(Boolean);
           const r = this.flowRecipe(n), lora = r && r.files ? this.flowRecipeLora(n) : null;
           if (r && r.files && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step`);
-          const loras = [...(lora ? [{ name: lora.name, weight: 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
+          const loras = [...(lora ? [{ name: lora.name, weight: r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
+          const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
-                                     prompt: words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
+                                     prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
                                      face_refs: n.faceRefs !== false && refs.length > 0 });
         }
@@ -1437,7 +1484,15 @@
           return run("postprocess", { ...cur, action: "enhance", options: { instant: true, upscaler: "seedvr2", upscale_factor: factor || 2,
                                                                              ...(short_side ? { short_side, max_side } : {}) } });
         }
-        if (n.tool === "depth") return run("postprocess", { ...cur, action: "depth", depth_model: "small", style: "gray", ...own });
+        if (n.tool === "depth") return run("postprocess", { ...cur, action: "depth", ...this.flowToolBase("depth"), ...own });
+        if (["lens_blur", "fog", "normal", "stereo"].includes(n.tool))  // 🌊 depth effects
+          return run("postprocess", { ...cur, action: n.tool, ...this.flowToolBase(n.tool), ...own });
+        if (n.tool === "depthmask") {  // 🎯 near / far: a selection for the next step
+          const r = await run("depth_mask", { path, ...this.flowToolBase("depthmask"), ...own });
+          if (!r || !r.found) throw new Error("🎯 Nothing that near (or far) was found: change Threshold in the step's ⚙ settings");
+          return { path, mask: r.mask };
+        }
+        if (n.tool === "camera") return run("depth_video", { path, ...this.flowToolBase("camera"), ...own });
         if (n.tool === "canny") return run("postprocess", { ...cur, action: "canny", low: 100, high: 200, ...own });
         if (n.tool === "cutout") {
           const o = this.post.cut;

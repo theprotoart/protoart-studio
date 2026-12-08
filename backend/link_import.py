@@ -287,7 +287,8 @@ def family_hint(names):
     return None
 
 
-RECIPES = [(r"bfs_head", "head_swap", "🧑 Head swap (Image to image → ✨ Edit with words → 🧩 Two pictures → one)")]
+RECIPES = [(r"bfs_head", "head_swap", "🧑 Head swap (Image to image → ✨ Edit with words → 🧩 Two pictures → one)"),
+           (r"refcontrol.*depth", "depth_ref", "🌊 Character into a depth map (Image to image → ✨ Edit with words → recipes)")]
 
 
 def recipe_for(files):
