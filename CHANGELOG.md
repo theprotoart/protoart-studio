@@ -2,6 +2,7 @@
 
 ## 1.6.43 (not released yet)
 
+- 🎨 The style previews come with the app: 110 corgis (256 × 256 WebP, 1.4 MB, made with Z-Image Turbo on an 8 GB Mac) in `app/renderer/assets/styles`, listed in `style_thumbs.js`; one made on your own Mac still wins.
 - 🎨 Create → Styles → Run your prompt in ★ Favourites / This tab / All styles (`runStyles`, `styleRunList`, `styleBase`; Create's settings, one seed, your negative prompt kept). A job can say whose it is (`job_tab`): 🐶 style previews and style runs stay Create's when you move to another tab (they showed in Image to image's preview).
 - Create's LoRA trigger words: a long one (some LoRAs' are whole sentences) ran out of its row; trigger chips now stay one line inside the row, cut with …, the whole text in the tooltip.
 - 🔗 Chain: ⇆ Before / after (a step's `before` input kept at run; per step, right-click, and the top bar's whole-chain compare via `FlowLogic.chainStart`; a slider overlay), 🎨 step colours (`FLOW_COLORS`, the title dot or right-click, shift-click or → for every step after it via `FlowLogic.downstream`; cables take the colour), and a ⚠ / ⓘ bar over the canvas (`flowIssues`: `flowProblem` plus `flowNotes`: LoRA made for another model type, too little memory, a guide / reference a newer model ignores, a recipe LoRA to download, an unconnected step; click to go to it).
