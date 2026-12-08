@@ -616,7 +616,6 @@ def handle_quick(cmd, a):
         if path and not (os.path.isabs(path) and os.path.isfile(path)):
             raise ValueError("That file wasn't found.")
         if path and path.lower().endswith(".zip"):  # a Civitai workflow download: its biggest workflow
-            import shutil
             import tempfile
             import link_import
             tmp = Path(tempfile.mkdtemp(prefix="wf-", dir=str(paths.HOME / "tmp" if (paths.HOME / "tmp").is_dir() else None)))
@@ -1066,8 +1065,6 @@ def handle_quick(cmd, a):
         import mesh3d
         return mesh3d.status()
     if cmd == "train_set_make":  # 🧩 Train → Build a training set: copies of the made pictures + a caption file each
-        import re
-        import shutil
         name = re.sub(r"[^\w\- ]+", "_", str(a.get("name") or "")).strip()[:60] or "training set"
         root = paths.HOME / "training sets"
         dest, k = root / name, 2
