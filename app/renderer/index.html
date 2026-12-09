@@ -717,7 +717,7 @@
               <button :class="{on: form.ip_adapter.take === 'layout'}" @click="form.ip_adapter.take = 'layout'" title="Only its layout (where things are, the composition); your prompt decides the style">📐 Layout only</button>
             </div>
             <label>How much to borrow <span class="hint">{{ form.ip_adapter.scale.toFixed(2) }}</span></label>
-            <input type="range" min="0" max="1.2" step="0.05" v-model.number="form.ip_adapter.scale">
+            <input type="range" min="0" max="2" step="0.05" v-model.number="form.ip_adapter.scale">
             <div class="hint slider-help">0.4–0.6 mixes it with your prompt · 0.8+ follows the picture closely</div>
             <button class="link" @click="form.ip_adapter.image = ''">remove</button>
           </div>
@@ -766,7 +766,7 @@
             </select>
             <label class="check" title="Tick when the picture already is a pose skeleton, an outline or a depth map (it's used as it is)"><input type="checkbox" v-model="form.cc.already_map" @change="ccMap = null"> It's already a map (a pose skeleton, outlines…)</label>
             <label>How closely <span class="hint">{{ Number(form.cc.scale).toFixed(2) }}</span></label>
-            <input type="range" min="0.2" max="1.5" step="0.05" v-model.number="form.cc.scale">
+            <input type="range" min="0" max="2.5" step="0.05" v-model.number="form.cc.scale">
             <label>Until <span class="hint">{{ Math.round(form.cc.end * 100) }}% of the steps</span></label>
             <input type="range" min="0.3" max="1" step="0.05" v-model.number="form.cc.end" title="Stop following it before the end, so details (hands, clothes) can come from your prompt">
             <div class="hint slider-help">Picking a button above sets the recommended strength and timing. Lower “How closely” or “Until” to give your prompt more say.</div>
@@ -1195,7 +1195,7 @@
                       :title="v === 2 ? 'Redraw at twice the size: the most detail, about four times the work (on 8 GB Macs it can be slow)' : 'Redraw at 1.5× the size: more detail, about twice the work'">×{{ v }}</button>
             </div>
             <span class="hint">redraw</span>
-            <input type="range" min="0.2" max="0.7" step="0.05" v-model.number="form.hires.strength" title="How much the bigger version may change: 0.35–0.5 adds detail and keeps the picture">
+            <input type="range" min="0.05" max="0.9" step="0.05" v-model.number="form.hires.strength" title="How much the bigger version may change: 0.35–0.5 adds detail and keeps the picture">
             <span class="hint">{{ form.hires.strength.toFixed(2) }}</span>
             <span class="hint">steps</span>
             <input type="number" min="4" max="60" v-model.number="form.hires.steps" class="num">
@@ -1204,7 +1204,7 @@
             <input type="checkbox" v-model="form.face_detailer.on"> 🙂 Face detailer <span class="hint">redraws faces in the image's own style</span></label>
           <div v-if="form.face_detailer.on" class="extra-opts">
             <span class="hint">change</span>
-            <input type="range" min="0.15" max="0.7" step="0.05" v-model.number="form.face_detailer.strength" title="0.3–0.45 fixes faces and keeps the likeness">
+            <input type="range" min="0.05" max="0.9" step="0.05" v-model.number="form.face_detailer.strength" title="0.3–0.45 fixes faces and keeps the likeness">
             <span class="hint">{{ form.face_detailer.strength.toFixed(2) }}</span>
             <input v-model="form.face_detailer.prompt" class="det-prompt tape" placeholder="face prompt (optional, e.g. detailed eyes, smile) · one per face: smiling || serious"
                    title="Different faces, different prompts: separate them with || — faces are counted left to right; extra faces use the last one">
@@ -1719,7 +1719,7 @@
                 <label>Bigger</label>
                 <div class="seg"><button v-for="x in [1, 2, 4]" :key="'eu' + x" :class="{on: +flowOpt(n, 'upscale_factor') === x}" @click="flowSetOpt(n, 'upscale_factor', x)">{{ x }}×</button></div>
                 <label>New detail <span class="mod-val">{{ (+flowOpt(n, 'denoise_strength')).toFixed(2) }}</span></label>
-                <input type="range" min="0" max="0.7" step="0.05" :value="flowOpt(n, 'denoise_strength')" @input="flowSetOptLive(n, 'denoise_strength', +$event.target.value)" @change="flowSave()">
+                <input type="range" min="0" max="0.95" step="0.05" :value="flowOpt(n, 'denoise_strength')" @input="flowSetOptLive(n, 'denoise_strength', +$event.target.value)" @change="flowSave()">
                 <label class="check"><input type="checkbox" :checked="!!flowOpt(n, 'keep_style')" @change="flowSetOpt(n, 'keep_style', $event.target.checked)"> 🎨 Keep the picture's own look</label>
               </div>
               <div v-if="n.showOpts && n.tool === 'tiled'" class="fn-opts">
@@ -1728,7 +1728,7 @@
                 <div class="seg"><button v-for="x in (flowOpt(n, 'engine') === 'steppe' ? [2, 4] : [1.5, 2, 3])" :key="'tu' + x" :class="{on: +flowOpt(n, 'scale') === x}" @click="flowSetOpt(n, 'scale', x)">{{ x }}×</button></div>
                 <template v-if="flowOpt(n, 'engine') !== 'steppe'">
                   <label>New detail <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
-                  <input type="range" min="0.1" max="0.6" step="0.05" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()"></template>
+                  <input type="range" min="0.05" max="0.85" step="0.05" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()"></template>
               </div>
               <div v-if="n.showOpts && n.tool === 'detail'" class="fn-opts">
                 <div class="seg"><button v-for="e in [['ztile', '🧱 Z-Image Tile'], ['fast', '⚡ Z-Image redraw']]" :key="e[0]" :class="{on: flowOpt(n, 'how') === e[0]}" @click="flowSetOpt(n, 'how', e[0])">{{ e[1] }}</button></div>
@@ -1866,14 +1866,14 @@
               <label v-if="n.guideOn" class="fn-sub">Follow
                 <select v-model="n.guideType" @change="flowSave"><option v-for="t in flowGuideTypes(n)" :key="t.id" :value="t.id">{{ t.label || t.id }}</option>
                   <option v-if="!flowGuideTypes(n).length" value="openpose">Pose (downloads its ControlNet)</option></select>
-                <input type="range" min="0.2" max="1.5" step="0.05" v-model.number="n.guideScale" @change="flowSave" :title="'How closely: ' + n.guideScale"></label>
+                <input type="range" min="0" max="2.5" step="0.05" v-model.number="n.guideScale" @change="flowSave" :title="'How closely: ' + n.guideScale"></label>
               <label v-if="n.refOn" class="fn-sub">Style {{ Math.round(n.refScale * 100) }}%
-                <input type="range" min="0.2" max="1" step="0.05" v-model.number="n.refScale" @change="flowSave"></label>
+                <input type="range" min="0" max="2" step="0.05" v-model.number="n.refScale" @change="flowSave"></label>
               <div v-if="n.type === 'hires'" class="fn-scale"><span>Bigger</span>
                 <div class="seg mod-seg"><button v-for="k in [1.5, 2]" :key="k" :class="{on: (n.scale || 1.5) === k}" @click="n.scale = k; flowSave()"
                   :title="k === 2 ? 'Twice the size (slower; the long side stops at 2048)' : 'One and a half times the size'">×{{ k }}</button></div></div>
               <label v-if="['redraw', 'hires', 'facedetail', 'handfix'].includes(n.type) && !(n.type === 'handfix' && String(n.model).includes('klein'))" class="fn-strength" :title="n.type === 'facedetail' ? 'How much each face is redrawn: 30–50% fixes it and keeps the person' : n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
-                Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.1" max="0.9" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
+                Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.05" max="1" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
               <div v-if="flowRedrawTip(n)" class="hint fn-tip">💡 {{ flowRedrawTip(n) }}</div>
               <button v-if="!flow.full && ['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type) && (!flowAdv(n) || n.adv)" class="link small fn-more"
                       @click="n.adv = !n.adv; flowSave()" :title="n.adv ? 'Fold the extras away again' : 'LoRAs' + (['make', 'redraw', 'hires'].includes(n.type) ? ', a 🦴 guide picture (pose, depth, edges) and a 🖼 style reference' : '') + ' for this step'">{{ n.adv ? '▴ fewer options' : '▾ more options' }}</button>
@@ -1993,7 +1993,7 @@
           <div v-for="(l, i) in vid.loras" :key="'vl' + l.name" class="vid-lora">
             <span class="vid-lora-name" :title="l.name">{{ vidLoraIsSpeed(l.name) ? '⚡ ' : '' }}{{ l.name }}</span>
             <template v-if="!vidLoraIsSpeed(l.name)">
-              <input type="range" min="-2" max="2" step="0.05" v-model.number="l.weight" @change="vidSave()" title="How strongly this LoRA works (1 = as made)">
+              <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()" title="How strongly this LoRA works (1 = as made)">
               <input type="number" class="vid-lora-num" min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()">
             </template>
             <span v-else class="hint" title="A speed-up (turbo) LoRA: used in place of the app's own one, at full strength, 8 steps">in place of the built-in speed-up</span>
@@ -3433,9 +3433,9 @@
           <details class="mod-more">
             <summary>fine-tune</summary>
             <label title="How much new detail it may invent. Low = cleaner, faithful; high = more texture and changes.">Creativity <span class="mod-val">{{ post.enh.denoise_strength }}</span></label>
-            <input type="range" min="0.1" max="0.8" step="0.05" v-model.number="post.enh.denoise_strength" title="Low = cleaner, faithful · high = more texture and changes">
+            <input type="range" min="0.05" max="0.95" step="0.05" v-model.number="post.enh.denoise_strength" title="Low = cleaner, faithful · high = more texture and changes">
             <label title="How tightly it sticks to the original's shapes and faces. High = stays true; low = freer.">Resemblance <span class="mod-val">{{ post.enh.controlnet_scale }}</span></label>
-            <input type="range" min="0.2" max="1.5" step="0.05" v-model.number="post.enh.controlnet_scale" title="High = stays true to the original · low = freer">
+            <input type="range" min="0" max="2.5" step="0.05" v-model.number="post.enh.controlnet_scale" title="High = stays true to the original · low = freer">
             <label>Steps</label><input title="Enhancer steps: more adds detail but takes longer" type="number" min="4" max="50" v-model.number="post.enh.num_inference_steps">
             <label>Work at <span class="mod-val">{{ enhWorkSide() }}</span></label>
             <div class="seg mod-seg">
@@ -4037,9 +4037,9 @@
           <button v-if="post.det.lora" class="link small-link" @click="toggleDetailLora(post.det.lora)"
                   :title="isDetailLora(post.det.lora) ? 'Take it off the ★ Detail LoRAs list' : 'Put it on the ★ Detail LoRAs list (shown first, and on their own)'">{{ isDetailLora(post.det.lora) ? '☆ not a detail LoRA' : '★ mark as a detail LoRA' }}</button>
           <label>LoRA weight <span class="mod-val">{{ Number(post.det.weight).toFixed(2) }}</span></label>
-          <input type="range" min="0" max="1.5" step="0.05" v-model.number="post.det.weight" title="How strongly the LoRA is used">
+          <input type="range" min="-2" max="3" step="0.05" v-model.number="post.det.weight" title="How strongly the LoRA is used">
           <label title="How much may change: 0.2–0.4 adds detail and keeps the picture; higher redraws more">How much to change <span class="mod-val">{{ Number(post.det.strength).toFixed(2) }}</span></label>
-          <input type="range" min="0.1" max="0.7" step="0.05" v-model.number="post.det.strength" title="How much may change: 0.2–0.4 adds detail and keeps the picture">
+          <input type="range" min="0.05" max="0.9" step="0.05" v-model.number="post.det.strength" title="How much may change: 0.2–0.4 adds detail and keeps the picture">
           <label>Steps <span class="mod-val">{{ post.det.steps }}</span></label>
           <input type="range" min="8" max="40" step="1" v-model.number="post.det.steps" title="More steps: finer detail, slower">
           <p v-if="!['sd15', 'sdxl'].includes(family)" class="mod-note warn-text">Pick an SD 1.5 or SDXL model in Create to use DETAIL.</p>
@@ -4314,7 +4314,7 @@
                     :title="'Make the picture ' + x + ' times as wide and tall' + (x === 3 ? ' (the slowest; best for print)' : '')">{{ x }}×</button>
           </div>
           <label v-if="tup.engine !== 'steppe'" title="How much the model may redraw: 0.25–0.4 adds detail and keeps the picture">New detail <span class="mod-val">{{ Number(tup.strength).toFixed(2) }}</span></label>
-          <input v-if="tup.engine !== 'steppe'" type="range" min="0.15" max="0.6" step="0.05" v-model.number="tup.strength" title="0.2–0.3 adds detail and keeps the picture; higher redraws more (and can add new things)">
+          <input v-if="tup.engine !== 'steppe'" type="range" min="0.05" max="0.85" step="0.05" v-model.number="tup.strength" title="0.2–0.3 adds detail and keeps the picture; higher redraws more (and can add new things)">
           <label v-if="!['z', 'steppe'].includes(tup.engine)">Steps <span class="mod-val">{{ tup.steps }}</span></label>
           <input v-if="!['z', 'steppe'].includes(tup.engine)" type="range" min="10" max="40" step="1" v-model.number="tup.steps" title="Only the last part of the steps is used (as in image to image)">
           <label v-if="tup.engine !== 'steppe'" title="Optional: words for the texture or style to add (oil paint, film grain, skin pores…). Don't describe the whole scene: each tile would try to draw it again">Detail prompt <span class="hint">optional</span></label>
@@ -4711,7 +4711,7 @@
                 <label title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold <span class="mod-val">{{ shp.thr || 128 }}</span></label>
                 <div class="slider-ends">
                   <small>only the darkest parts</small>
-                  <input type="range" min="10" max="245" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold">
+                  <input type="range" min="1" max="254" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold">
                   <small>lighter parts too</small>
                 </div>
                 <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!shp.solid" @change="shp.solid = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> ⬛ Solid silhouette (fill the inside)</label>
@@ -4732,11 +4732,11 @@
                      title="A whole scene: the shape is hidden in it (in the trees, roofs, clouds, waves…)">
               <div class="row small shape-size illusion-strength">
                 <label title="How strongly the shape shows through: lower hides it more (you have to squint), higher shows it boldly (it can look painted on, like pale bands in the sky)">🌀 How visible</label>
-                <span class="hint">{{ illusionStrength().toFixed(2) }} · {{ illusionStrength() < 1.1 ? 'well hidden' : illusionStrength() <= 1.4 ? 'balanced' : 'bold' }}</span>
+                <span class="hint">{{ illusionStrength().toFixed(2) }} · {{ illusionStrength() < 0.7 ? 'barely there' : illusionStrength() < 1.1 ? 'well hidden' : illusionStrength() <= 1.4 ? 'balanced' : illusionStrength() <= 1.8 ? 'bold' : 'very bold: may look stamped on' }}</span>
               </div>
               <div class="slider-ends">
                 <small title="Lower: it looks like an ordinary picture of your scene, and the shape only appears when you squint or step back">🙈 more hidden · looks like a normal scene</small>
-                <input type="range" min="0.8" max="1.6" step="0.05" :value="illusionStrength()" @input="shp.ill = +$event.target.value; shpSave()" aria-label="How visible the hidden shape is">
+                <input type="range" min="0.3" max="2.5" step="0.05" :value="illusionStrength()" @input="shp.ill = +$event.target.value; shpSave()" aria-label="How visible the hidden shape is">
                 <small title="Higher: the shape is plain to see, but the scene bends around it and it can look painted on">shape stands out · can look painted on 👁</small>
               </div>
               <div class="row small illusion-picks">
@@ -5780,7 +5780,7 @@
             <span class="hint">{{ mask.size }}</span>
           </div>
           <label>How much to change <span class="hint">{{ form.inpaint.strength.toFixed(2) }} · 0.7–0.9 replaces what's painted; 1.0 = start from scratch there</span></label>
-          <input type="range" min="0.3" max="1" step="0.05" v-model.number="form.inpaint.strength">
+          <input type="range" min="0.05" max="1" step="0.05" v-model.number="form.inpaint.strength">
           <label>Edge softness <span class="hint">{{ form.inpaint.blur }} px</span></label>
           <input type="range" min="0" max="32" step="1" v-model.number="form.inpaint.blur">
           <label class="check" title="Redraws just a box around the painted area at full resolution, then pastes it back: best for small things like hands, eyes or a logo">
@@ -5993,7 +5993,7 @@
             </div>
           </div>
           <label>How closely to follow the map <span class="hint">{{ form.control.scale.toFixed(2) }}</span></label>
-          <input type="range" min="0" max="2" step="0.05" v-model.number="form.control.scale">
+          <input type="range" min="0" max="2.5" step="0.05" v-model.number="form.control.scale">
           <div class="hint slider-help">0.5 = loose suggestion · 1.0 = follow it (normal) · 1.5+ = follow it very strictly</div>
           <label>What to copy from the map</label>
           <div class="chips">

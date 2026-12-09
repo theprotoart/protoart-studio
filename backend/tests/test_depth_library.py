@@ -7,10 +7,20 @@ import paths
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_save_list_delete(tmp_path, monkeypatch):
+def test_save_list_delete():
+    import tempfile
     from PIL import Image
     import depth_library
-    monkeypatch.setattr(paths, "HOME", tmp_path)
+    old = paths.HOME
+    tmp_path = Path(tempfile.mkdtemp())
+    paths.HOME = tmp_path
+    try:
+        _check(tmp_path, depth_library, Image)
+    finally:
+        paths.HOME = old
+
+
+def _check(tmp_path, depth_library, Image):
     src = tmp_path / "x.png"
     Image.new("RGB", (2000, 1000), (90, 90, 90)).save(src)
     r = depth_library.save(str(src), "Living room / two people!")
@@ -32,3 +42,12 @@ def test_ui_wired():
     assert "flowDepthPickOpen(n)" in html and "flowDepthSave(n)" in html and "async flowDepthSave(n)" in flow
     assert "more hidden · looks like a normal scene" in html and "only the darkest parts" in html and "illusion-picks" in html
     assert 'id: "replacesubject"' in flow and 'id: "copypose"' in flow
+
+
+def test_wider_ranges():
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert 'min="0.3" max="2.5" step="0.05" :value="illusionStrength()"' in html and "v >= 0.3 && v <= 2.5" in app
+    assert 'min="1" max="254" step="1" :value="shp.thr || 128"' in html
+    assert 'min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()"' in html
+    assert 'min="0" max="2.5" step="0.05" v-model.number="n.guideScale"' in html

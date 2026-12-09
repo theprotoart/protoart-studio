@@ -2172,6 +2172,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🎚 Wider slider ranges</b>: 🌀 Hidden picture's How visible goes from 0.3 (barely there) to 2.5 (stamped on), with the recommended picks in the middle; the Threshold of Fill a shape from 1 to 254; LoRA strength in Video −4…4 and the Detail LoRA in Tools −2…3 (as in Create and Chain: −4…4); image prompt (IP-Adapter) to 2, ControlNet and guide strength to 2.5, Chain's reference to 2; how much may change (Hi-res fix, Face detailer, Detail, Tiled upscale, Enhance, Inpaint, Chain's Redraw) from about 0.05 to 0.9 or more. The usual settings stay where they were.",
               "<b>📌 Saved depth maps</b> (Chain): under a 🌊 Depth map step's result, <b>📌 Save this depth map</b> keeps it with a name, like a preset (small: greyscale, at most 768 px, a depth map needs no more); a 🖼 Picture step's <b>📌 Saved depth map…</b> brings one back to cable into a guide or an edit (✕ deletes one).",
               "<b>🌀 Hidden picture (QR Code Monster) says what its slider does</b>: “🙈 more hidden · looks like a normal scene” on the left, “shape stands out · can look painted on 👁” on the right, with <b>Subtle / ★ Balanced / Bold</b> picks and tips for the best results (a bold, simple shape on white; a busy scene to hide it in; Balanced first). Fill a shape's Threshold says “only the darkest parts” ↔ “lighter parts too”.",
               "<b>New Chain templates</b> (📚 Templates → Faces & people): <b>🔁 Replace subject</b> (Picture 1's pose and background, Picture 2's person) and <b>🦴 Copy a pose</b> (Picture 1's person, Picture 2's pose), each with its Klein LoRA from Civitai (non-commercial) and an upscale.",
@@ -9219,9 +9220,9 @@ const protoartApp = createApp({
                "Put on": String(w.around || "").trim() || "a green meadow (example)", "Inverted": p.invert ? "yes" : "", "Text style": this.textFx() ? this.textFx().label : "",
                "Outline": p.how === "own" ? "" : p.exact ? "✂ More accurate (2 steps)" : "⚡ Quicker (1 step)", ...(extra || {}) };
     },
-    illusionStrength() {  // 🌀 how strongly the shape shows through: 0.8 (hidden, subtle) to 1.6 (bold); 1.25 as its maker suggests
+    illusionStrength() {  // 🌀 how strongly the shape shows through: 0.3 (barely there) to 2.5 (stamped on); 1.25 as its maker suggests
       const v = +this.shp.ill;
-      return v >= 0.8 && v <= 1.6 ? v : 1.25;
+      return v >= 0.3 && v <= 2.5 ? v : 1.25;
     },
     shapeState() {  // 🔤 the Fill a shape card as it is, so ↺ Use these settings can put it back
       const w = this.form.tf.words || {}, pics = this.form.tf.pics || {};
