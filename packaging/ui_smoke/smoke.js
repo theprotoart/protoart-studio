@@ -214,6 +214,8 @@ const CHECK = `
       ["i2i-h3sheet", (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "camera"; vm.form.cam.turnaround = false; vm.form.cam.layout = "h3sheet";
                                 vm.h3Sheet = { prompt: "x", width: 2208, height: 896, full_width: 3168, full_height: 1280, label: "Standard · 5 views", views: 5 }; }],
       ["models-add-civitai", (vm) => { vm.tab = "models"; vm.openModelsPanel("civitai"); }],
+      ["flow-queue", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); vm.flow.running = true; vm.flow.at = vm.flow.nodes[2].id;
+                               vm.flow.pending = [{ id: 1, label: "5 steps · “a knight in the rain”" }, { id: 2, label: "5 steps · “a knight at sunset”" }]; }],
       ["i2i-cant", (vm) => { vm.tab = "i2i"; vm.setUiMode("advanced"); const m = vm.models.find((x) => ["fibo2", "anima", "ideogram4", "h3"].includes(x.family));
                              if (m) vm.form.model = m.id; vm.form.i2i_mode = "inpaint"; vm.form.init_image = "/tmp/p1.png"; }],
       ["create-speed", (vm) => { vm.tab = "create"; vm.setUiMode("advanced"); const m = vm.models.find((x) => x.family === "sdxl") || vm.models[0];

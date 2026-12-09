@@ -3347,3 +3347,5 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .slider-ends small { grid-area: l; font-size: 10.5px; opacity: .8; line-height: 1.25; }
 .slider-ends small:last-child { grid-area: r; text-align: right; }
 .illusion-picks { gap: 6px; align-items: center; flex-wrap: wrap; }
+.flow-queue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; border: 1px dashed #6a6a70; border-radius: 6px; flex-shrink: 0; }
+.flow-queue-item { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.06); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

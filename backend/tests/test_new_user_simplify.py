@@ -72,3 +72,20 @@ def test_template_search():
           "\nconsole.log(JSON.stringify([a.includes('depthref'), b]));")
     out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
     assert out == [True, True]
+
+
+def test_chain_queue():
+    assert "＋ Add to queue" in HTML and 'class="flow-queue"' in HTML and "flowQueueNext(true)" in HTML
+    if not shutil.which("node"):
+        return
+    js = ("globalThis.window = undefined; globalThis.localStorage = {getItem: () => null, setItem() {}};\n" + FLOW +
+          "\nconst M = globalThis.FlowMixin.methods; let ran = 0;"
+          "\nconst me = { flow: { nodes: [{ id: 'n1', type: 'make', prompt: 'a red fox in snow', x: 0, y: 0 }], links: [], next: 2, pending: [], running: true, stopped: false, msg: '' },"
+          " flowTitle: () => 'Make', flowSave() {}, flowRun() { ran++; }, $nextTick: (f) => f() };"
+          "\nglobalThis.setTimeout = (f) => f(); for (const k of ['flowQueueAdd', 'flowQueueNext']) me[k] = M[k].bind(me);"
+          "\nme.flowQueueAdd(); me.flow.nodes[0].prompt = 'changed'; const label = me.flow.pending[0].label;"
+          "\nme.flow.running = false; me.flow.stopped = true; me.flowQueueNext(); const held = [me.flow.pending.length, ran];"
+          "\nme.flowQueueNext(true);"
+          "\nconsole.log(JSON.stringify([label, held, me.flow.pending.length, ran, me.flow.nodes[0].prompt]));")
+    out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert out == ["1 step · “a red fox in snow”", [1, 0], 0, 1, "a red fox in snow"]

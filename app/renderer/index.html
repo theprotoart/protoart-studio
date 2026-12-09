@@ -1489,7 +1489,8 @@
       <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
               :title="flowBlocked() ? 'Not ready yet: ' + flowBlocked() + ' (👉 Next, under the toolbar, says what to do)' : 'Run every step, left to right'">▶ Run chain</button>
-      <button v-else class="danger" @click="flowStop">■ Stop</button>
+      <template v-else><button class="danger" @click="flowStop">■ Stop</button>
+        <button class="primary" @click="flowQueueAdd" title="Queue the canvas as it is now (steps, words, settings, pictures): it runs when this chain finishes. Change something and press it again for another version">＋ Add to queue</button></template>
       <span class="flow-push"></span>
       <button class="ghost small flow-clear" :disabled="flow.running || !flow.nodes.length" @click="flowClearAsk" title="Take every step off the canvas (it asks first; chains you saved stay in ⭐ My chains)">🗑 Clear the canvas</button>
     </div>
@@ -1528,6 +1529,12 @@
         <span v-if="flow.at" class="fx-step" @click="flowFocus(flow.at)" title="Go to that step">{{ flowTitle(flow.nodes.find((x) => x.id === flow.at) || {type: 'make'}) }}</span>
         <span class="fx-text">{{ runningJob ? etaText(runningJob) : 'starting…' }}</span>
         <span class="grow"></span><button class="ghost small" @click="flowStop">■ Stop</button></div>
+    </div>
+    <div v-if="flow.pending.length" class="flow-queue">
+      <span class="fx-go">⏳ Queued:</span>
+      <span v-for="(q, qi) in flow.pending" :key="q.id" class="flow-queue-item" :title="q.label">{{ qi + 1 }}. {{ q.label }}
+        <button class="fn-x" @click="flowQueueRemove(qi)" title="Take it out of the queue">✕</button></span>
+      <button v-if="!flow.running" class="primary small" @click="flowQueueNext(true)" title="Put the next queued chain on the canvas and run it">▶ Run next</button>
     </div>
     <div v-else-if="flowTodo()" class="flow-next" :class="{bad: !flowTodo().ready}">
       <div class="flow-next-row">

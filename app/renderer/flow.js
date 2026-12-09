@@ -494,7 +494,8 @@
                 zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
                 // 🧭 Simple view (the default): the steps people use most in ＋ Add a step, and each step's extras (LoRAs, guide,
                 // reference) behind ▾ more options until one is used. Off: everything, as before
-                full: !!(saved && saved.full) },
+                full: !!(saved && saved.full),
+                pending: [] },  // ＋ chains queued while one runs: {nodes, links, next, label}, run in turn when it finishes
       };
     },
     computed: {
@@ -1675,9 +1676,36 @@
           const n = this.flow.nodes.find((x) => x.id === this.flow.at);
           if (n) n.status = "⚠ " + e.message;
           this.flow.offer = "resume";
+          this.flow.stopped = true;  // (the queue waits: ▶ Run next)
         } finally {
           Object.assign(this.flow, { running: false, at: null, run: "" });
+          this.flowQueueNext();
         }
+      },
+      // ＋ Add to queue (while a chain runs, like Create's Generate → Add to queue): the canvas as it is now (steps, words,
+      // settings, pictures) waits its turn and runs when the chain running now finishes. ■ Stop (or a step that fails)
+      // holds the queue: ▶ Run next starts it again
+      flowQueueAdd() {
+        if (!this.flow.nodes.length) return;
+        const snap = JSON.parse(JSON.stringify({ nodes: this.flow.nodes.map(({ rec, status, enhancing, ...n }) => n), links: this.flow.links }));
+        const first = Logic.order(snap.nodes, snap.links).find((n) => n.type !== "pic") || snap.nodes[0];
+        const words = ((snap.nodes.find((n) => (n.prompt || "").trim()) || {}).prompt || "").trim().slice(0, 50);
+        const label = `${snap.nodes.length} step${snap.nodes.length === 1 ? "" : "s"} · ${words ? "“" + words + (words.length >= 50 ? "…" : "") + "”" : this.flowTitle(first)}`;
+        this.flow.pending.push({ ...snap, next: this.flow.next, label, id: Date.now() + Math.random() });
+        this.flow.msg = `＋ Queued (${this.flow.pending.length} waiting): it runs when this chain finishes. Change the canvas and press ＋ again to queue another version.`;
+      },
+      flowQueueRemove(i) { this.flow.pending.splice(i, 1); },
+      flowQueueNext(force = false) {  // the next queued chain onto the canvas, and run it (not after ■ Stop, unless asked)
+        if (!this.flow.pending.length || this.flow.running || (this.flow.stopped && !force)) {
+          if (this.flow.pending.length && this.flow.stopped && !force)
+            this.flow.msg = `${this.flow.pending.length} queued chain${this.flow.pending.length === 1 ? "" : "s"} waiting: ▶ Run next starts ${this.flow.pending.length === 1 ? "it" : "them"}.`;
+          return;
+        }
+        const q = this.flow.pending.shift();
+        Object.assign(this.flow, { nodes: q.nodes.map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: q.links,
+                                   next: Math.max(this.flow.next, q.next || 1), sel: null, stopped: false });
+        this.flowSave();
+        this.$nextTick(() => setTimeout(() => this.flowRun(), 300));
       },
       // one step: src = what comes into its In ({path, mask, text}), ins = its guide / reference pictures
       async flowStep(n, src, ins = {}) {
