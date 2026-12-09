@@ -169,6 +169,10 @@
       steps: [{ type: "pic", at: [0, 0], name: "the scene (pose, background)" }, { type: "pic", at: [0, 1], name: "the new subject" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "replace_subject", faceRefs: false, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] },
               { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
+    { id: "charswap", cat: "faces", icon: "🔄", label: "Character swap with MiniMax-H3 + upscale", tip: "Picture 1 keeps its background, light, camera, pose and everyone else; the whole character in Picture 2 (face, hair, outfit; a photo, a drawing or a 3D character) takes the person's place: MiniMax-H3-Image with the Character Swap LoRA (~155 MB the first time), then sharpened and enlarged. Only people who agreed to it",
+      steps: [{ type: "pic", at: [0, 0], name: "the scene" }, { type: "pic", at: [0, 1], name: "the character" },
+              { type: "edit", pics: 1, at: [1, 0], recipe: "character_swap", faceRefs: false, prefer: ["h3_image"] },
+              { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
     { id: "copypose", cat: "faces", icon: "🦴", label: "Copy a pose (keep the person) + upscale", tip: "Picture 1 is the person (face, clothes, look), Picture 2 the pose and framing (a photo, a drawing or a 🧍 Pose library mannequin): FLUX.2 Klein with the Copy Pose LoRA (Civitai, non-commercial; downloaded the first time), then sharpened and enlarged",
       steps: [{ type: "pic", at: [0, 0], name: "the person" }, { type: "pic", at: [0, 1], name: "the pose" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "copy_pose", faceRefs: false, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] },
@@ -547,6 +551,7 @@
         const r = this.flowRecipe(n);
         if (!r || !r.files) return null;
         const files = this.recipeFiles ? this.recipeFiles(r) : r.files;  // 🔀 the version picked in Image to image
+        if (files.h3) return files.h3;  // 🕺 🔄 a MiniMax-H3 recipe (Pose transfer, Character swap)
         return (n.model === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"];
       },
       flowRecipeLora(n) {
@@ -581,7 +586,10 @@
         if (!r && old && n.prompt === old.prompt) n.prompt = "";
         if (r && !(Number(n.pics) > 0)) this.flowPics(n, 1);  // a two-picture recipe: Picture 2 to cable in
         this.flowSyncExtraLine(n);
-        if (r && r.files && !String(n.model).startsWith("flux2_klein")) {  // its LoRA is for FLUX.2 Klein
+        if (r && r.h3 && n.model !== "h3_image") {  // a MiniMax-H3 recipe: its LoRA is for MiniMax-H3-Image
+          const h = this.flowModels("edit", "h3_image").find((m) => m.id === "h3_image");
+          if (h) n.model = h.id;
+        } else if (r && r.files && !r.h3 && !String(n.model).startsWith("flux2_klein")) {  // its LoRA is for FLUX.2 Klein
           const k = this.flowModels("edit").find((m) => m.id === "flux2_klein_mlx_q4") || this.flowModels("edit").find((m) => m.id === "flux2_klein9b_mlx_q4");
           if (k) n.model = k.id;
         }
@@ -1063,7 +1071,8 @@
         const words = this.flow.links.some((l) => l.to === n.id && (l.port || "in") === "in" && Logic.type((this.flow.nodes.find((x) => x.id === l.from) || {}).type).out === "text");
         if (n.type === "make" && !words && !(n.prompt || "").trim() && !(this.form.prompt || "").trim()) return "Write what to make (or write a prompt in Create)";
         if (n.type === "edit" && n.recipe && this.flowRecipe(n) && this.flowRecipe(n).files) {
-          if (!String(n.model).startsWith("flux2_klein")) return `${this.flowRecipe(n).label} uses a LoRA made for FLUX.2 Klein: pick it`;
+          if (this.flowRecipe(n).h3) { if (n.model !== "h3_image") return `${this.flowRecipe(n).label} uses a LoRA made for MiniMax-H3-Image: pick it`; }
+          else if (!String(n.model).startsWith("flux2_klein")) return `${this.flowRecipe(n).label} uses a LoRA made for FLUX.2 Klein: pick it`;
         }
         if (n.type === "edit" && !(n.prompt || "").trim() && !n.recipe) return "Say what to change";
         if (n.guideOn && !this.flowGuideType(n, m)) return "No ControlNet of this kind for this model yet: download one in Models → ControlNet";
@@ -1885,6 +1894,7 @@
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
+                                     ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
                                      face_refs: n.faceRefs !== false && refs.length > 0 });
         }
         if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)

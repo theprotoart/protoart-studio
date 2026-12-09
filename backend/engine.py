@@ -2720,7 +2720,17 @@ class Engine:
             for r in args["loras"]:
                 info = available.get((r or {}).get("name"))
                 if info and info["family"] == "h3" and info["file"].endswith(".safetensors"):
-                    out.append([info["file"], float(r.get("weight", 1.0))])
+                    f = info["file"]
+                    try:  # layers named another way (ComfyUI's lora_down / lora_up, "transformer.") read through a renamed copy
+                        import video_loras
+                        f, layers = video_loras.ready(f, paths.HOME / "cache" / "loras-h3")
+                        if not layers:
+                            raise UserError(f"LoRA '{r.get('name')}' has no layers MiniMax-H3 can use.")
+                    except UserError:
+                        raise
+                    except Exception as e:  # noqa: BLE001  (unreadable header: use the file as it is)
+                        print(f"[h3] LoRA {info['file']}: kept as it is ({e})", flush=True)
+                    out.append([f, float(r.get("weight", 1.0))])
         return out
 
     @staticmethod
@@ -8056,7 +8066,7 @@ class Engine:
                                    "match_light": combine.get("match_light") is not False}
         if args.get("loras"):
             settings["loras"] = [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in args["loras"] if isinstance(l, dict) and l.get("name")]
-        recipe = args.get("recipe") if (args.get("recipe") in ("mid_transform", "replace_subject", "copy_pose", "head_swap")
+        recipe = args.get("recipe") if (args.get("recipe") in ("mid_transform", "replace_subject", "copy_pose", "head_swap", "character_swap", "pose_transfer")
                                           or str(args.get("recipe") or "").startswith("tf_")) else None  # 🎭 Transform a person
         if recipe:
             settings["recipe"] = recipe
@@ -8077,10 +8087,10 @@ class Engine:
             settings["recipe_state"] = rs
         if h3 and args.get("h3_side"):
             settings["h3_side"] = str(args["h3_side"])
-        if recipe in ("replace_subject", "head_swap"):
-            # 🔁 Replace subject / 🧑 Head swap put a person from another photo into the picture: the same safeguard as
-            # face swap (never saved when the checker is clearly sure the result is explicit)
-            self._swap_safeguard(result, "Replace subject" if recipe == "replace_subject" else "Head swap")
+        if recipe in ("replace_subject", "head_swap", "character_swap"):
+            # 🔁 Replace subject / 🧑 Head swap / 🔄 Character swap put a person from another photo into the picture: the
+            # same safeguard as face swap (never saved when the checker is clearly sure the result is explicit)
+            self._swap_safeguard(result, {"replace_subject": "Replace subject", "head_swap": "Head swap"}.get(recipe, "Character swap"))
         if args.get("_return_image"):  # (📁 Restore a folder: the picture itself, saved in your output folder only)
             return {"image": result, "settings": settings}
         kind = "combined" if combine is not None else "camera_angle" if isinstance(args.get("camera"), dict) else "word_edit"

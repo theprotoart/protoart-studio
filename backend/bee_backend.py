@@ -2564,6 +2564,9 @@ RECIPE_HF_LORAS = {
     # 🕺 Pose transfer for MiniMax-H3-Image (supermansundies; its page states no licence of its own, so the base
     # model's MiniMax H3 Community License applies): fetched on this Mac when asked, never shipped with the app
     ("supermansundies/Minimax-H3-Image-Pose-Transfer-Lora", "minimax-h3-image_pose-transfer_v2.safetensors"): "h3",
+    # 🔄 Character swap for MiniMax-H3-Image (akatz-ai's video LoRA, ported to pictures and shared by akhaliq; the
+    # MiniMax-H3-Image Community License, as its page says): the adapter alone, not the 40 GB merged model
+    ("akhaliq/MiniMax-H3-Image-Character-Swap", "lora/h3_character_swap_v1.5.safetensors"): "h3",
 }
 
 
@@ -2580,27 +2583,28 @@ def lora_hf_job(a, eng):
     dests = [d["path"] for d in civitai_destinations({"kind": "lora", "family": family})]
     if not dests:
         raise UserError("No LoRA folder to save it in.")
-    dest = os.path.join(dests[0], fname)
+    base = os.path.basename(fname)  # (a file in a folder of the repo, e.g. lora/…, goes straight into the LoRA folder)
+    dest = os.path.join(dests[0], base)
     if os.path.exists(dest):
-        return {"path": dest, "name": os.path.splitext(fname)[0], "already": True}
-    eng.emit({"type": "status", "msg": f"Downloading {fname} from Hugging Face…"})
+        return {"path": dest, "name": os.path.splitext(base)[0], "already": True}
+    eng.emit({"type": "status", "msg": f"Downloading {base} from Hugging Face…"})
     was = net.is_online()
     net.set_online(True)
     try:
         from huggingface_hub import hf_hub_download
         src = hf_hub_download(repo, fname)
     except Exception as e:
-        raise UserError(f"Couldn't download {fname}: {e}")
+        raise UserError(f"Couldn't download {base}: {e}")
     finally:
         net.set_online(was)
     import shutil
     tmp = dest + ".part"
     shutil.copyfile(src, tmp)
     os.replace(tmp, dest)
-    loras.NAME_FAMILY[os.path.splitext(fname)[0]] = family
+    loras.NAME_FAMILY[os.path.splitext(base)[0]] = family
     library.set_setting("lora_families", dict(loras.NAME_FAMILY))
-    eng.emit({"type": "status", "msg": f"{fname} downloaded to {dests[0]}"})
-    return {"path": dest, "name": os.path.splitext(fname)[0]}
+    eng.emit({"type": "status", "msg": f"{base} downloaded to {dests[0]}"})
+    return {"path": dest, "name": os.path.splitext(base)[0]}
 
 
 def kept_list():
