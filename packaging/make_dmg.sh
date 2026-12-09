@@ -141,14 +141,28 @@ echo "Laying out the install window…"
 APPARENT_MB=$(du -sAm "$STAGE" 2>/dev/null | cut -f1)
 RW_MB=$(( ${APPARENT_MB:-0} * 3 / 2 + 600 ))
 [ "$RW_MB" -ge $(( $(du -sm "$STAGE" | cut -f1) * 2 + 600 )) ] || RW_MB=$(( $(du -sm "$STAGE" | cut -f1) * 2 + 600 ))
-# A sparse image only takes the room its files use (no full-size blank image, no hidden second copy)
-hdiutil create -volname "$APP_NAME" -size "${RW_MB}m" -fs HFS+ -type SPARSE -ov "$WORK/rw" >/dev/null ||
-  fail "hdiutil couldn't create the DMG ($(df -h "$ROOT" | awk 'NR==2 {print $4}') free)."
-RW="$WORK/rw.sparseimage"
-MOUNT="$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | awk -F'\t' '/\/Volumes\// {print $NF}' | tail -1)"
-[ -n "$MOUNT" ] && [ -d "$MOUNT" ] || fail "couldn't open the new disk image."
-ditto "$STAGE/" "$MOUNT/" || fail "couldn't copy the app into the disk image ($(df -h "$ROOT" | awk 'NR==2 {print $4}') free)."
+# hdiutil builds the image straight from the folder (-srcfolder): nothing is copied into a mounted disk image for
+# minutes (1.6.43's build failed half-way: the mounted image went away during the copy, and every file after that
+# said "Permission denied" / "No such file"). The image is mounted only afterwards, for a few seconds, to lay out
+# the install window. If -srcfolder fails, the older way (a sparse image, then ditto) is tried once.
+RW="$WORK/rw.dmg"
+if ! hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null 2>"$WORK/create.err"; then
+  echo "hdiutil -srcfolder didn't work ($(tail -1 "$WORK/create.err")); trying the other way…"
+  hdiutil create -volname "$APP_NAME" -size "${RW_MB}m" -fs HFS+ -type SPARSE -ov "$WORK/rw" >/dev/null ||
+    fail "hdiutil couldn't create the DMG ($(df -h "$ROOT" | awk 'NR==2 {print $4}') free)."
+  RW="$WORK/rw.sparseimage"
+  MOUNT="$(hdiutil attach -readwrite -noverify -noautoopen -nobrowse "$RW" | awk -F'\t' '/\/Volumes\// {print $NF}' | tail -1)"
+  [ -n "$MOUNT" ] && [ -d "$MOUNT" ] || fail "couldn't open the new disk image."
+  if ! ditto "$STAGE/" "$MOUNT/"; then
+    mount | grep -qF " on $MOUNT " || fail "the disk image was ejected while the app was copied into it (something on the Mac ejected it). Close Finder windows on it and run the build again."
+    fail "couldn't copy the app into the disk image ($(df -h "$ROOT" | awk 'NR==2 {print $4}') free)."
+  fi
+  hdiutil detach "$MOUNT" >/dev/null 2>&1 || hdiutil detach "$MOUNT" -force >/dev/null 2>&1 || true
+  MOUNT=""
+fi
 rm -rf "$STAGE"  # its copy is in the image now
+MOUNT="$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | awk -F'\t' '/\/Volumes\// {print $NF}' | tail -1)"
+[ -n "$MOUNT" ] && [ -d "$MOUNT" ] || fail "couldn't open the new disk image to lay out its window."
 STYLED=0
 if [ -n "$MOUNT" ] && [ -d "$MOUNT" ]; then
   DISK="$(basename "$MOUNT")"

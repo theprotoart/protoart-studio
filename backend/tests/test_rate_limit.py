@@ -69,3 +69,8 @@ def test_faceswap_download_progress_and_online_retry():
 def test_expression_result_is_not_tested_for_truth():
     src = (ROOT / "backend" / "faceswap.py").read_text()
     assert "float(expression)) or bgr" not in src and "if kept is not None:" in src
+
+
+def test_dmg_built_from_the_folder():
+    sh = (ROOT / "packaging" / "make_dmg.sh").read_text()
+    assert '-srcfolder "$STAGE"' in sh and "the disk image was ejected while the app was copied" in sh
