@@ -19,6 +19,26 @@ Only swap faces you have permission to use.
 """
 import numpy as np
 
+
+def _fetch(repo, file, label, mb, emit):
+    """A model file from Hugging Face, with "Downloading GhostFace v3: 312 of 856 MB…" and the progress bar while it
+    comes the first time (a ~1 GB download that only said "Downloading…" for minutes looked stopped)."""
+    from huggingface_hub import hf_hub_download
+    try:
+        import net
+        with net.hf_progress(repo, label, mb, emit):
+            return hf_hub_download(repo, file)
+    except ImportError:
+        return hf_hub_download(repo, file)
+
+
+def _offline_miss(e):
+    try:
+        import net
+        return not net.is_online() and net.looks_like_missing_download(e)
+    except Exception:  # noqa: BLE001
+        return False
+
 REPO = "facefusion/models-3.0.0"  # ArcFace and inswapper
 ARCFACE = "arcface_w600k_r50.onnx"
 # kind: how the model is fed (FaceFusion's processors/modules/face_swapper/core.py); tpl: the face template it was trained on
@@ -230,8 +250,8 @@ class FaceSwapper:
             mb = download_mb(self.model)
             self.emit({"type": "status", "msg": f"Downloading the face swap model {spec['label']} (first time only"
                                                 + (f", ~{mb} MB" if mb else "") + ")…"})
-        swapper_path = hf_hub_download(spec["repo"], spec["file"])
-        arcface_path = hf_hub_download(REPO, ARCFACE)
+        swapper_path = _fetch(spec["repo"], spec["file"], spec["label"], spec.get("mb", 0), self.emit)
+        arcface_path = _fetch(REPO, ARCFACE, "the face reader (ArcFace)", ARCFACE_MB, self.emit)
         prov = ["CPUExecutionProvider"]  # CoreML gives no gain for these small models and can fail to compile
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
@@ -240,7 +260,8 @@ class FaceSwapper:
         self.emap = self._emap(swapper_path) if self.kind == "inswapper" else None  # the others take ArcFace as it is
         self.converter = None
         if self.kind == "ghost":
-            self.converter = ort.InferenceSession(hf_hub_download(GHOST_CONVERTER["repo"], GHOST_CONVERTER["file"]),
+            self.converter = ort.InferenceSession(_fetch(GHOST_CONVERTER["repo"], GHOST_CONVERTER["file"], "GhostFace's converter",
+                                                         GHOST_CONVERTER["mb"], self.emit),
                                                   sess_options=opts, providers=prov)
         self.in_names = [i.name for i in self.swapper.get_inputs()]
         self.in_types = {i.name: i.type for i in self.swapper.get_inputs()}
@@ -328,7 +349,7 @@ class FaceSwapper:
                 self.emit({"type": "status", "msg": f"Downloading {spec['label']} (first time only, ~{spec['mb']} MB)…"})
             opts = ort.SessionOptions()
             opts.log_severity_level = 3
-            self._extra[key] = ort.InferenceSession(hf_hub_download(spec["repo"], spec["file"]), sess_options=opts,
+            self._extra[key] = ort.InferenceSession(_fetch(spec["repo"], spec["file"], spec["label"], spec["mb"], self.emit), sess_options=opts,
                                                     providers=["CPUExecutionProvider"])
         return self._extra[key]
 
@@ -338,6 +359,8 @@ class FaceSwapper:
         try:
             return fn(*a)
         except Exception as e:  # noqa: BLE001
+            if _offline_miss(e):  # not on this Mac yet and the app was offline: the job is retried online (not skipped)
+                raise
             print(f"[faceswap] {what} skipped: {e}", flush=True)
             self.skipped = sorted(set(getattr(self, "skipped", [])) | {what})
             self.emit({"type": "status", "msg": f"Face swap: {what} was skipped ({str(e)[:80]})"})
@@ -547,5 +570,7 @@ class FaceSwapper:
             if expression > 0 and self.kind != "blend":  # (Photo blend keeps the source photo's own expression)
                 if not quiet:
                     self.emit({"type": "status", "msg": f"Bringing back the expression on face {n + 1}…"})
-                bgr = self._try("expression", self.restore_expression, original, bgr, f, float(expression)) or bgr
+                kept = self._try("expression", self.restore_expression, original, bgr, f, float(expression))
+                if kept is not None:  # (a picture: `kept or bgr` asked numpy whether a whole array was true, and failed)
+                    bgr = kept
         return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), len(chosen)
