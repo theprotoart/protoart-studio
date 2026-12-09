@@ -2172,7 +2172,10 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
-              "<b>👉 Chain says what to do next</b>: under the toolbar one line names the first thing stopping ▶ Run chain (“step 1 · Picture: Choose a picture”) with a button that does it (🖼 Choose a picture…, 📦 Open Models, ✏️ Write it, Show me); with nothing left it says ✓ Ready. ▾ all lists everything, each ⚠ with its own button. A template's description stays on one line (click it for all of it), the template list never pushes the canvas off the screen, and the words are plainer: ♻ Skip steps that haven't changed, 🦴 follow a pose / shape, 🖼 copy a picture's look.",
+              "<b>⏳ A slow step no longer says “1 s left” for minutes</b>: when a job runs past its estimate (FLUX.2 Klein 9B with LoRAs, several pictures and face close-ups on an 8 GB Mac can take minutes on one step), TIME LEFT counts the steps still to go at this job's own pace, and the queue line says which step it's on and how long it has been on it. After 5 minutes with no step finished it says the Mac may be short of memory and what to try (■ Stop, a smaller size, fewer pictures, no face close-ups, Klein 4B). While a chain runs, the line under Chain's toolbar shows the step running and this same figure, with ■ Stop.",
+              "<b>✨ Enhance in Chain</b>: Make, Redraw, Hi-res, Edit with words, Style and Face detail steps have ✨ Enhance under their words: the prompt enhancer writes for that step's model (a clear instruction for Edit with words, tags for SD 1.5 / SDXL, sentences for the others); press again for another take, ↩ undo puts yours back.",
+              "<b>🧭 Depth map + reference picture</b> (Chain → 📚 Templates → Depth): Picture 1 sets the layout (its depth map is made), Picture 2 lends its look, your words say what it is, on an SD 1.5 / SDXL model; faces fixed and enlarged after. For FLUX.2 Klein, <i>Your character in a depth map's pose</i> does the same with the RefControl depth LoRA. 📚 Templates now has a 🔍 search box across every kind. Steps on the canvas sit further apart so a step's picture 2 / 3 labels don't cover the step beside it, and a long step name stays on one line.",
+              "<b>👉 Chain says what to do next</b>: under the toolbar one line names the first thing stopping ▶ Run chain (“step 1 · Picture: Choose a picture”) with a button that does it (🖼 Choose a picture…, 📦 Open Models, ✏️ Write it, Show me); with nothing left it says ✓ Ready. ▾ all lists everything, each ⚠ with its own button. A template's description stays on one line (click it for all of it), and the words are plainer: ♻ Skip steps that haven't changed, 🦴 follow a pose / shape, 🖼 copy a picture's look.",
               "<b>⛔ Image to image shows what your model can't do</b>: a mode that can't run with the model picked (🔄 Change it with a model that can't start from a picture, 🖌 Inpaint or ↔ Expand without an SD 1.5 / SDXL model, ✨ Edit with words and the modes built on it with no edit model on this Mac) is greyed out with zigzag lines; its tooltip and a line under the modes say why and what to pick.",
               "<b>⚡ Fast / ⚖ Balanced / ✨ Best</b> (Create and Image to image, by Steps): one switch instead of several knobs. Balanced is the model's own settings; Fast takes fewer steps (and in Create a smaller picture, ~60% of the pixels) for a quick look; Best takes more steps (and on 16 GB+ Macs a bigger picture). Few-step models move by a step or two. Changing the knobs yourself shows “(your own)”.",
               "<b>🎨 VAE everywhere</b>: Image to image (🔄 Change it and the others, SD 1.5 / SDXL models) has the same VAE list as Create, each model remembering its own; a Chain step that draws (✨ Make, 🔄 Redraw, Hi-res, 🙂 Face detail) has its own VAE under ▾ more options (Automatic = the one its model remembers). Style helpers that use another model use that model's VAE, not Create's.",
@@ -3086,6 +3089,7 @@ const protoartApp = createApp({
         { id: "flow", go: "flow", icon: "🔗", title: "Chain", summary: "Send a picture from one model or tool to the next",
           sections: [
             { h: "How it works", items: [
+              "<b>✨ Enhance</b> under a step's words rewrites them for that step's model. <b>📚 Templates → 🔍</b> finds a template by words (depth, reference, face…).",
               "<b>👉 Next</b> (the line under the toolbar) always says what to do before ▶ Run chain, with a button that does it. When it says ✓ Ready, press ▶ Run chain.",
               "Start from <b>📚 Templates</b>, or press <b>＋ Add a step ▾</b> (or double-click the canvas) for <b>✨ Make</b> (a new picture from words) or <b>🖼 Picture</b> (one of yours), then add the steps that follow: <b>🔄 Redraw</b> (another model redraws it, e.g. Z-Image adding detail at 30%), <b>✏️ Edit with words</b> (say what to change), <b>🧰 Tool</b> (enhance, restore faces, tiled upscale, cut out, film look; they use the settings in Tools, and <b>⚙ settings</b> on a Restore faces, Enhance or Tiled upscale step gives that step its own).",
               "A new step is cabled after the last one. To wire it yourself, drag from a step's <b>Out</b> ● (right) to another step's <b>In</b> ● (left); click a cable to take it out. One Out can feed several steps, to try two finishes of the same picture.",
@@ -5429,12 +5433,26 @@ const protoartApp = createApp({
             est = left ? elapsed + left.seconds : Math.max(elapsed + (pr.steps - pr.step) * pace + 2, elapsed + 5);
           }
         }
-        const over = j.state === "running" && est - elapsed < 3;  // still running past the estimate
+        // ⏱ past the estimate with steps still to go (FLUX.2 Klein 9B with LoRAs and face close-ups on 8 GB: minutes on
+        // step 1): count the steps left at this job's own pace so far, not "1 s left" for minutes
+        let slow = null;
+        const prS = this.progress;
+        if (j.state === "running" && est - elapsed < 3 && prS && prS.job === j.id && prS.steps > 0
+            && !["model_download", "train_lora", "train_embedding"].includes(j.cmd)) {
+          const done = Math.max(0, Math.min(prS.steps, prS.step || 0));
+          if (done < prS.steps) {
+            est = elapsed + Math.max(3, (elapsed / (done + 1)) * (prS.steps - done - 0.5));
+            const t = this.timing || {};
+            const quiet = Math.max(0, (Date.now() - (t.job === j.id && t.lastAt ? t.lastAt : Date.now() - elapsed * 1000)) / 1000);
+            slow = { step: done + 1, steps: prS.steps, quiet, stalled: quiet > 300 };
+          }
+        }
+        const over = !slow && j.state === "running" && est - elapsed < 3;  // still running past the estimate
         const pr0 = this.progress;  // no step done yet: it's still loading (a model, a ControlNet, a first download)
         const loading = over && !(pr0 && pr0.job === j.id && pr0.step > 0);
         const remaining = Math.max(1, est - elapsed);
         clock += remaining;
-        return { id: j.id, remaining, finishIn: clock, measured, over, loading };
+        return { id: j.id, remaining, finishIn: clock, measured, over, loading, slow };
       });
     },
     elapsedText() {
@@ -12276,6 +12294,10 @@ const protoartApp = createApp({
       if (!e) return "";
       const guess = e.measured ? "" : " (rough guess until the first run)";
       if (job.state === "running" && this.paused) return `❚❚ Paused · ~${this.formatDuration(e.remaining)} left when resumed`;
+      if (job.state === "running" && e.slow && e.slow.stalled)
+        return `⚠ no step finished for ${this.formatDuration(e.slow.quiet)} (step ${e.slow.step} of ${e.slow.steps}): the Mac may be short of memory. ■ Stop it, then try a smaller size, fewer pictures, no face close-ups, or a lighter model (Klein 4B)`;
+      if (job.state === "running" && e.slow)
+        return `slower than usual: step ${e.slow.step} of ${e.slow.steps} (${this.formatDuration(e.slow.quiet)} on it so far) · ~${this.formatDuration(e.remaining)} left at this pace`;
       if (job.state === "running" && e.loading) return "getting ready: loading, or working on the first step…";
       if (job.state === "running" && e.over) return "taking longer than usual: almost done…";
       return job.state === "running"

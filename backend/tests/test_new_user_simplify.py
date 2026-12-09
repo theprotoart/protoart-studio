@@ -53,3 +53,22 @@ def test_speed_tiers():
     out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
     assert out == [{"steps": 15, "width": 768, "height": 768}, {"steps": 38, "width": 1024, "height": 1024}, {"steps": 15},
                    {"steps": 6}, {"steps": 10}, "balanced"]
+
+
+def test_chain_running_line_enhance_and_depthref():
+    assert 'class="flow-next running"' in HTML and "etaText(runningJob)" in HTML
+    assert "flowEnhance(n)" in HTML and "async flowEnhance(n)" in FLOW and "enhancing, _enhTo" in FLOW
+    assert 'id: "depthref"' in FLOW and "flowTplShown()" in HTML and "NODE_W + 70" not in FLOW
+    assert ".fn-head > span:not(.fn-tools)" in CSS
+    assert "no step finished for" in APP and "slow = { step: done + 1" in APP
+
+
+def test_template_search():
+    if not shutil.which("node"):
+        return
+    js = ("globalThis.window = undefined; globalThis.localStorage = {getItem: () => null, setItem() {}};\n" + FLOW +
+          "\nconst M = globalThis.FlowMixin.methods; const me = { flowUi: { tplQ: 'depth reference' }, flow: { tplCat: 'faces' } };"
+          "\nconst a = M.flowTplShown.call(me).map((t) => t.id); me.flowUi.tplQ = ''; const b = M.flowTplShown.call(me).every((t) => t.cat === 'faces');"
+          "\nconsole.log(JSON.stringify([a.includes('depthref'), b]));")
+    out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert out == [True, True]

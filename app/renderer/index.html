@@ -1513,15 +1513,23 @@
         <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" :class="{on: flow.tplCat === c.id}" @click="flow.tplCat = c.id">
           <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
       </div>
-      <button v-for="t in FLOW_TEMPLATES.filter((x) => (x.cat || 'make') === flow.tplCat)" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
-      <template v-if="flow.tplCat === 'mine'">
+      <input class="flow-tpl-q" v-model="flowUi.tplQ" placeholder="🔍 Find a template (depth, reference, face, pose, upscale…)" aria-label="Find a template">
+      <button v-for="t in flowTplShown()" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+      <p v-if="flowUi.tplQ && !flowTplShown().length" class="hint">No template has those words: try fewer, or pick a kind above.</p>
+      <template v-if="flow.tplCat === 'mine' && !(flowUi.tplQ || '').trim()">
         <div v-for="c in flow.mine" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" :title="'Open ' + c.name">
           <b>⭐ {{ c.name }}</b><small>{{ c.steps }} step{{ c.steps === 1 ? '' : 's' }}{{ c.source ? ' · ' + c.source : '' }} · {{ new Date(c.saved * 1000).toLocaleDateString() }}</small>
           <button class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div>
         <p v-if="!flow.mine.length" class="hint">Nothing here yet: ⋯ → ⭐ Save to My chains keeps the chain on the canvas, and a ComfyUI workflow you open (dropped, from ⋯ → Open, or from 📥 Add from link) is kept here by itself.</p>
       </template>
     </div>
-    <div v-if="flowTodo()" class="flow-next" :class="{bad: !flowTodo().ready}">
+    <div v-if="flow.running" class="flow-next running" :class="{bad: runningJob && (jobEtas.find((x) => x.id === runningJob.id) || {}).slow}">
+      <div class="flow-next-row"><span class="fx-go">⏳ Running:</span>
+        <span v-if="flow.at" class="fx-step" @click="flowFocus(flow.at)" title="Go to that step">{{ flowTitle(flow.nodes.find((x) => x.id === flow.at) || {type: 'make'}) }}</span>
+        <span class="fx-text">{{ runningJob ? etaText(runningJob) : 'starting…' }}</span>
+        <span class="grow"></span><button class="ghost small" @click="flowStop">■ Stop</button></div>
+    </div>
+    <div v-else-if="flowTodo()" class="flow-next" :class="{bad: !flowTodo().ready}">
       <div class="flow-next-row">
         <template v-if="flowTodo().ready"><span class="fx-ok">✓ Ready:</span> press <b>▶ Run chain</b>. Each step runs in order and every picture lands in the Library.</template>
         <template v-else><span class="fx-go">👉 Next:</span> <span class="fx-step" @click="flowFocus(flowTodo().id)" title="Go to that step">step {{ flowTodo().num }} · {{ flowTodo().title }}</span> <span class="fx-text">{{ flowTodo().text }}</span>
@@ -1795,6 +1803,11 @@
               </select>
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
                         :placeholder="n.type === 'handfix' ? 'What the hands are doing (optional), e.g. holding a cup' : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
+              <div v-if="['make', 'redraw', 'hires', 'edit', 'style', 'facedetail'].includes(n.type)" class="fn-enh">
+                <button class="link small" :disabled="flow.running || !!n.enhancing || !(n.prompt || '').trim() && !(form.prompt || '').trim()" @click="flowEnhance(n)"
+                        :title="n.type === 'edit' ? 'Turn a quick note into a clear instruction for the edit model (on this Mac)' : 'Write a fuller prompt for this step\'s model from your words (on this Mac): tags for SD 1.5 / SDXL, sentences for the others. Press again for another take'">{{ n.enhancing ? '✨ writing…' : '✨ Enhance' }}</button>
+                <button v-if="n.promptUndo != null && !n.enhancing" class="link small" @click="n.prompt = n.promptUndo; n.promptUndo = null; flowSave()" title="Put your own words back">↩ undo</button>
+              </div>
               <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type) && flowAdv(n)" class="fn-loras">
                 <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
                   <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength: 1 = full, 0 = off, below 0 = the opposite (slider LoRAs)">

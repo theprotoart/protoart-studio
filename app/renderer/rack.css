@@ -2955,7 +2955,7 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-next .fx-text { opacity: 0.9; }
 .flow-next .grow { flex: 1; }
 .flow-issues-list li button { margin-left: 8px; }
-.flow-templates { max-height: 46vh; overflow: auto; flex-shrink: 0; }
+.flow-templates { flex-shrink: 0; }
 .flow-tab > .flow-next, .flow-tab > .flow-msg, .flow-tab > .flow-palette, .flow-tab > .flow-bar { flex-shrink: 0; }
 .flow-next-row button.primary.small { padding: 3px 10px; font-size: 11px; letter-spacing: 0.04em; }  /* the picker never pushes the canvas off the screen */
 .flow-templates .flow-tpl small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3022,7 +3022,8 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-node.bypass { opacity: .55; border-color: #9a6bd6; }
 .flow-node.bypass .fn-head { background: rgba(154, 107, 214, .25); }
 .flow-node.done:not(.running) .fn-head::after { content: "✓"; color: #8fd18a; margin-left: auto; padding-left: 6px; }
-.fn-head > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* (one line: a long tool name wrapped over the In / Out labels) */
+.fn-head > .fn-tools { flex-shrink: 0; }
+.fn-head > span:not(.fn-tools) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* (one line: a long tool name wrapped over the In / Out labels) */
 .fn-port i { position: absolute; top: -15px; font-size: 9px; font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: #a9a49a; white-space: nowrap; pointer-events: none; }
 .fn-port.in i { left: 12px; }
 .fn-port.out i { right: 12px; }
@@ -3330,3 +3331,5 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .i2i-modes button.cant:hover { opacity: 0.8; }
 .i2i-cant-line { margin: 4px 0 0; color: #f0c24a; }
 .speed-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 4px; }
+.fn-enh { display: flex; gap: 10px; margin: 2px 0 4px; }
+.flow-tpl-q { grid-column: 1 / -1; width: 100%; max-width: 520px; box-sizing: border-box; margin: 2px 0 4px; }

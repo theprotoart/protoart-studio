@@ -106,6 +106,13 @@
               { type: "make", guideOn: true, guideType: "depth", guideScale: 0.9, at: [1, 0], prefer: ["sdxl", "sd15"],
                 prompt: "a modern house with large windows, evening light, architectural photo, highly detailed" },
               { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 1, "guide"], [1, 2]] },
+    { id: "depthref", cat: "depth", icon: "🧭", label: "Depth map + reference picture (SD)", tip: "Picture 1 sets the layout, near and far (any photo: its depth map is made first); Picture 2 lends its look, colours and style; your words say what it is. An SD 1.5 / SDXL model with a depth ControlNet (follow a shape) and an image prompt (copy a picture's look), then faces fixed and enlarged",
+      steps: [{ type: "pic", at: [0, 0], name: "the layout" }, { type: "tool", tool: "depth", at: [1, 0] },
+              { type: "pic", at: [0, 1], name: "the look" },
+              { type: "make", guideOn: true, guideType: "depth", guideScale: 0.8, refOn: true, refScale: 0.6, at: [2, 0], prefer: ["sdxl", "sd15"],
+                prompt: "a cosy reading nook by a large window, soft afternoon light, highly detailed" },
+              { type: "tool", tool: "faces", at: [3, 0] }, { type: "tool", tool: "enhance", at: [4, 0] }],
+      links: [[0, 1], [1, 3, "guide"], [2, 3, "ref"], [3, 4], [4, 5]] },
     { id: "portraitmode", cat: "depth", icon: "🔭", label: "Portrait mode (lens blur)", tip: "The subject in front stays sharp, the background blurs like a real lens, then a light film look",
       steps: [{ type: "pic" }, { type: "tool", tool: "lens_blur" }, { type: "tool", tool: "film" }], links: [[0, 1], [1, 2]] },
     { id: "newbackground", cat: "depth", icon: "🎯", label: "New background, same subject (near / far)", tip: "The background is picked by distance (no words needed) and only it is redrawn: the person or thing in front stays exactly as it is",
@@ -471,7 +478,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "" },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -658,8 +665,8 @@
       },
       flowAddNext(n, it) {
         if (this.flow.running) return;
-        const below = this.flow.nodes.filter((x) => Math.abs(x.x - (n.x + NODE_W + 70)) < 40 && Math.abs(x.y - n.y) < 200).length;
-        const m = this.flowAdd(it.type, { x: n.x + NODE_W + 70, y: n.y + below * 330 }, false);
+        const below = this.flow.nodes.filter((x) => Math.abs(x.x - (n.x + NODE_W + 110)) < 40 && Math.abs(x.y - n.y) < 200).length;
+        const m = this.flowAdd(it.type, { x: n.x + NODE_W + 110, y: n.y + below * 330 }, false);
         if (it.tool) m.tool = it.tool;
         this.flow.links.push({ from: n.id, to: m.id });
         this.flowSave();
@@ -688,13 +695,13 @@
         return n;
       },
       flowSave() {
-        const nodes = this.flow.nodes.map(({ rec, status, ...n }) => n);
+        const nodes = this.flow.nodes.map(({ rec, status, enhancing, _enhTo, ...n }) => n);
         try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse, full: this.flow.full })); } catch { /* full */ }
       },
       flowAdd(type, at, autoLink = true) {
         const id = "n" + this.flow.next++;
         const last = this.flow.nodes[this.flow.nodes.length - 1];
-        const pos = at || (last ? { x: last.x + NODE_W + 70, y: last.y } : { x: 30, y: 30 });
+        const pos = at || (last ? { x: last.x + NODE_W + 110, y: last.y } : { x: 30, y: 30 });
         if (pos.x > 1500) { pos.x = 30; pos.y += 320; }
         const n = { id, type, x: pos.x, y: pos.y, ...Mixin.nodeDefaults() };
         if (type === "facedetail") n.strength = 0.4;
@@ -734,7 +741,7 @@
         else Object.assign(this.flow, { nodes: [], links: [], msg: "", tpl: false });
         const made = t.steps.map((st, i) => {
           const [col, row] = st.at || [i, 0];
-          const n = this.flowAdd(st.type, { x: 30 + col * (NODE_W + 70), y: top + 40 + row * 330 }, false);
+          const n = this.flowAdd(st.type, { x: 30 + col * (NODE_W + 110), y: top + 40 + row * 330 }, false);
           const { prefer, at, ...set } = st;
           Object.assign(n, set);
           if (n.recipe && !(n.prompt || "").trim()) n.prompt = (this.flowRecipe(n) || {}).prompt || "";  // its tested wording
@@ -840,6 +847,32 @@
           const el = document.querySelector(`[data-flow-node="${n.id}"] textarea`);
           if (el) setTimeout(() => el.focus({ preventScroll: true }), 350);
         });
+      },
+      // ✨ Enhance a step's words with the prompt enhancer (as in Create), written for the step's own model: an instruction
+      // for Edit with words, tags for SD 1.5 / SDXL, sentences for the others. Empty words: Create's prompt is the start.
+      // Pressed again on its own answer: another take on your words
+      async flowEnhance(n) {
+        const m = this.models.find((x) => x.id === n.model);
+        const mine = (n.prompt || "").trim() || (this.form.prompt || "").trim();
+        if (!mine || n.enhancing) return;
+        const again = n.promptUndo != null && n._enhTo === n.prompt;
+        n.enhancing = true;
+        try {
+          const res = await this.runJob("enhance_prompt", { prompt: again ? n.promptUndo : mine, width: this.form.width, height: this.form.height,
+            model: n.model || this.form.model, family: n.type === "edit" ? "edit" : (m && m.family) || this.family, writer: this.enhanceWriter });
+          if (res && res.prompt) {
+            if (!again) n.promptUndo = n.prompt || "";
+            n.prompt = res.prompt;
+            n._enhTo = res.prompt;
+            this.flowSave();
+            this.flow.msg = `✨ ${this.flowTitle(n)}: ${n.type === "edit" ? "instruction made clearer" : again ? "another take on your words" : "words enhanced"} (↩ undo puts yours back)`;
+          }
+        } finally { n.enhancing = false; }
+      },
+      flowTplShown() {  // 📚 the templates of the kind picked, or with 🔍 words: every template whose name or tip has them all
+        const q = (this.flowUi.tplQ || "").toLowerCase().split(/\s+/).filter(Boolean);
+        if (!q.length) return TEMPLATES.filter((x) => (x.cat || "make") === this.flow.tplCat);
+        return TEMPLATES.filter((x) => { const hay = (x.label + " " + x.tip).toLowerCase(); return q.every((w) => hay.includes(w)); });
       },
       flowFocus(id) {  // select a step and bring it into view
         this.flow.sel = id;
@@ -1339,7 +1372,7 @@
           const d = st.from ? (depth[st.from] || 0) + 1 : 0;
           depth[st.id] = d;
           const rowOf = Object.values(byStep).filter((x) => depth[x.sid] === d).length;
-          const n = this.flowAdd(st.type, { x: 30 + d * (NODE_W + 70), y: 40 + rowOf * 330 }, false);
+          const n = this.flowAdd(st.type, { x: 30 + d * (NODE_W + 110), y: 40 + rowOf * 330 }, false);
           n.sid = st.id;
           byStep[st.id] = Object.assign(n, { sid: st.id });
           if (st.type === "tool") n.tool = st.tool;
