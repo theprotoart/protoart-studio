@@ -1679,7 +1679,7 @@
           this.flow.stopped = true;  // (the queue waits: ▶ Run next)
         } finally {
           Object.assign(this.flow, { running: false, at: null, run: "" });
-          this.flowQueueNext();
+          if (this.flowQueueNext && (this.flow.pending || []).length) this.flowQueueNext();
         }
       },
       // ＋ Add to queue (while a chain runs, like Create's Generate → Add to queue): the canvas as it is now (steps, words,
