@@ -1645,6 +1645,8 @@
           <template v-if="flowCtxNode().rec">
             <button class="flow-menu-item" @click="flowCtxDo('open')"><b>🔎 Open its picture</b></button>
             <button class="flow-menu-item" @click="flowCtxDo('i2i')"><b>🖼 Send its picture to Image to image</b></button>
+            <button class="flow-menu-item" @click="flowEditOut(flowCtxNode(), true); flowUi.ctx = null"><b>✏️ Edit in {{ editorName() }} with the original</b><small>this step's picture and the chain's starting picture open together; save the picture there and it comes back to this step</small></button>
+            <button class="flow-menu-item" @click="flowEditOut(flowCtxNode()); flowUi.ctx = null"><b>✏️ Edit in {{ editorName() }}</b><small>save it there and it comes back to this step</small></button>
           </template>
           <button v-if="(flowCtxNode().type === 'pic' && flowCtxNode().path) || flowCtxNode().rec || (flowCtxNode().result && flowCtxNode().type !== 'pic')" class="flow-menu-item" @click="flowCtxDo('text')"><b>🔤 Change the text in its picture</b><small>titles, signs, captions, in a real font (Text &amp; balloons)</small></button>
           <template v-if="flowCtxNode().result && flowCtxNode().type !== 'pic'">
@@ -1946,7 +1948,10 @@
             <div v-if="flowLive(n)" class="fn-live"><img :src="flowLive(n)" class="fn-thumb" alt="live preview">
               <span class="hint"><span class="live-dot"></span> live preview<template v-if="progress && progress.steps"> · step {{ progress.step }}/{{ progress.steps }}</template></span></div>
             <img v-else-if="n.result && n.type !== 'pic'" :src="fileUrl(n.result)" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
+            <div v-if="n.override && !(n.type === 'tool' && n.tool === 'depth')" class="hint fn-override" @pointerdown.stop>✏️ using your edited picture · <button class="link small" @click="n.override = ''; n.result = ''; n.lastSig = ''; flowSave()" title="Go back to what this step makes (on the next run)">↺ use the made one</button></div>
             <button v-if="n.result && n.type !== 'pic' && !n.min" class="link small fn-textedit" @click="flowTextEdit(n)" title="Change the words written in this picture (a title, a sign, a caption): Image to image → 🔤 Text &amp; balloons finds them, clears them and you type the new ones in a real font. Picture models can't spell, so this is the way to get the words right">🔤 Change its text</button>
+            <button v-if="n.result && n.type !== 'pic' && !n.min" class="link small fn-textedit" @pointerdown.stop @click="flowEditOut(n, true)" :disabled="flow.running"
+                    :title="'Open this step\'s picture and the chain\'s starting picture together in ' + editorName() + ': copy what you need from the original (a face…) onto the picture, save it (⌘S) and it comes back as this step\'s picture'">✏️ Edit in {{ editorName() }} with the original</button>
             <div v-if="n.status" class="hint fn-status">{{ n.status }}</div>
             <div v-if="flowNext(n).length && !n.min" class="fn-next" @pointerdown.stop><span class="hint">Next:</span>
               <button v-for="it in flowNext(n)" :key="it.type + (it.tool || '')" class="ghost small" @click="flowAddNext(n, it)" :title="it.tip + ' (added after this step and cabled)'">＋ {{ it.label }}</button></div>
@@ -7950,6 +7955,7 @@
           <button @click="openInTools(detail)">🧰 Send to Tools</button>
           <button @click="openAdjust(detail)" title="Opens it in Tools with Lightroom-style light and colour sliders and Color Efex-style filters; saves an adjusted copy">🎚 Adjust</button>
           <button @click="editIn(detail)" :title="'Open in ' + editorName() + '; saved edits come back to the Library'">✏️ Edit in {{ editorName() }}</button>
+          <button v-if="originalOf(detail)" @click="editWithOriginal(detail)" :title="'Open this picture and the picture it was made from together in ' + editorName() + ': copy what you need from the original (a face, a hand…) onto this one, save it (⌘S) and the edited version comes back to the Library'">✏️ Edit with its original</button>
           <button @click="compressOne(detail)" title="Export a smaller copy that looks the same, or resize / convert it (Library → Batch edit &amp; export)">🗜 Compress / export…</button>
           <button @click="savePictureAs(detail)" title="Save a copy of the picture where you choose (it also stays in the Library)">💾 Save as…</button>
           <template v-if="splPly(detail)">

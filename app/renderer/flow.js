@@ -1006,6 +1006,28 @@
         this.flowUi.editSave = null;
         this.flow.msg = `💾 Saved edit preset “${name}” (in Image to image too)`;
       },
+      // ✏️ a step's picture edited in PhotoCraft (alone, or with the chain's original): when the edit is saved there it
+      // comes back as this step's picture, and the steps after it use it (↺ use the made one goes back)
+      flowEditOut(n, withOriginal = false) {
+        if (!n || !n.result) return;
+        const rec = n.rec && n.rec.id != null ? n.rec : { path: n.result };
+        this._flowEditing = { ...(this._flowEditing || {}), [n.id]: { id: rec.id, path: n.result } };
+        if (!withOriginal) return this.editIn(rec);
+        const start = Logic.chainStart(n.id, this.flow.nodes, this.flow.links) || n.before || "";
+        return this.editWithOriginal(rec, start);
+      },
+      flowAdoptEdits(recs) {
+        const watching = this._flowEditing || {};
+        for (const n of this.flow.nodes) {
+          const w = watching[n.id];
+          if (!w) continue;
+          const r = (recs || []).filter((x) => x && x.path && ((w.id != null && x.parent_id === w.id) || (x.settings && x.settings.edited_from === w.path))).pop();
+          if (!r) continue;
+          Object.assign(n, { override: r.path, result: r.path, rec: r, status: "✏️ your edited picture" });
+          this.flow.msg = `✏️ Your edit is now ${this.flowTitle(n)}'s picture: ▶ Run chain carries it on (↺ use the made one goes back)`;
+        }
+        this.flowSave();
+      },
       flowFocus(id) {  // select a step and bring it into view
         this.flow.sel = id;
         this.$nextTick(() => {
@@ -1391,7 +1413,7 @@
         this.flowSave();
       },
       flowRedo(n) {  // ↻ make this step (and the ones after it) again on the next run
-        n.result = ""; n.lastSig = "";
+        n.result = ""; n.lastSig = ""; n.override = "";
         this.flowSave();
       },
       // ---- save / open a chain as a .json file (to keep, or to share)
@@ -1737,7 +1759,7 @@
               }
               let out;
               if (n.type === "pic") out = { path: n.path };
-              else if (n.type === "tool" && n.override) { out = { path: n.override }; n.status = "📌 your adjusted map"; }
+              else if (n.override) { out = { path: n.override }; n.status = n.type === "tool" && n.tool === "depth" ? "📌 your adjusted map" : "✏️ your edited picture"; }
               else if (n.type === "prompts") out = { text: lines[li] };
               else {
                 let rec = await this.flowStep(n, src, ins);

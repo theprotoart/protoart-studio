@@ -2173,6 +2173,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
+              "<b>✏️ Edit with its original</b> (a picture's details, and a Chain step's picture: under it, or right-click): the picture and the one it was made from open together in PhotoCraft (or your editor), each as a working copy. Copy what you need from the original, a face, a hand, a logo, onto the picture, save it (⌘S) and it comes back to the Library; from Chain it becomes that step's picture and the steps after it use it (✏️ using your edited picture · ↺ use the made one goes back).",
               "<b>💾 Edit presets &amp; LoRAs</b> (Image to image → ✨ Edit with words, and Chain's ✏️ Edit with words steps): add your own LoRAs for the edit model (FLUX.2 Klein, MiniMax-H3, MOSS-Image, FLUX 3) with a strength slider each, and save the setup, the edit model, recipe, words, LoRAs and face options, as an edit preset, like Create's presets. The same list is in both places: 💾 Edit preset… on a Chain step loads one, 💾 save as preset keeps one; 🗑 deletes." ] },
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
               "<b>＋ Add to queue in Chain</b>: while a chain runs, ＋ Add to queue (beside ■ Stop) keeps the canvas as it is now, steps, words, settings and pictures, and runs it when the current chain finishes. Change something and press it again to queue another version. The queue shows under the toolbar (✕ takes one out); ■ Stop, or a step that fails, holds it until ▶ Run next.",
@@ -3156,6 +3157,7 @@ const protoartApp = createApp({
               "<b>Which one should I use?</b> The same person in different pictures → Image prompt · <b>Face</b> (a close-up photo). A picture's style, outfit or colours → Image prompt · <b>Stronger</b>. A pose, drawing, silhouette or layout → <b>ControlNet</b> (OpenPose for poses, Line art or Scribble for drawings, Canny or Depth for shapes). They combine: Face + an OpenPose ControlNet keeps the person and copies the pose.",
               "<b>Any model can start from a picture</b> now except FLUX.2 Klein (which uses ✨ Edit with words): SD 1.5, SDXL, Anima, FLUX.1 Schnell and ERNIE (fast engine)." ] },
             { h: "Starting from a picture", items: [
+              "<b>Put the original face back by hand</b>: on the result, ✏️ Edit with its original (picture details) or ✏️ Edit in PhotoCraft with the original (a Chain step) opens both pictures in PhotoCraft. Select the face in the original, copy, paste it on the result, line it up and soften the edge, then save (⌘S): the fixed picture comes back to the Library, or to the Chain step.",
               "<b>💾 Edit presets</b>: in ✨ Edit with words, ＋ LoRA for this edit model adds your own LoRAs (with a strength each), and 💾 Save… keeps the model, recipe, words and LoRAs as a preset; pick it again from the list (also in Chain's Edit steps).",
               "<b>VAE</b>: with an SD 1.5 / SDXL model, Image to image shows the VAE list (Automatic picks the right one). In Chain, a drawing step's VAE is under ▾ more options. <b>FLUX.2 Klein</b> can 🔄 Change it like the others; for the fastest Klein, use 4B, fewer More pictures and no face close-ups.",
               "<b>✨ Edit with words</b> uses FLUX.2 Klein (it's at the top of the model list while that mode is on). Its <i>✨ enhance now</i> turns a quick note into a clear instruction. The other modes have <b>✨ Enhance prompt</b> and the negative prompt's ✨ suggest / 🎲 random too.",
@@ -13175,7 +13177,26 @@ const protoartApp = createApp({
         this.edits.timer = null;
       }
     },
+    // ✏️ the picture a result was made from (an edit's, a redraw's, a face swap's start picture), for "with its original"
+    originalOf(r) {
+      const st = (r && r.settings) || {};
+      const o = st.init_image || st.edited_from || "";
+      return o && o !== (r && r.path) ? o : "";
+    },
+    // ✏️ Edit in PhotoCraft (or your editor) together with its original: both open (each as a working copy, your files
+    // stay as they are); copy what you need from the original (a face…) onto the result there, save the result (⌘S) and
+    // it comes back to the Library (and, from Chain, to its step)
+    async editWithOriginal(r, original = "") {
+      const o = original || this.originalOf(r);
+      if (!r || !r.path) return;
+      if (!o) return (this.error = `This picture doesn't say what it was made from. Open the original too: find it in the Library and press ✏️ Edit in ${this.editorName()}.`);
+      await this.editIn({ path: o });
+      if (this.error) return;
+      await this.editIn(r);
+      if (!this.error) this.status = `✏️ Opened the picture and its original in ${this.editorName()}: copy what you need from the original (a face, a hand…) onto the picture, then save the picture (⌘S): it comes back here`;
+    },
     adoptEdits(recs) {  // ✏️ an edit saved in PhotoCraft of the picture open in Tools becomes that picture (Enhance & co. used the original)
+      if (this.flowAdoptEdits) this.flowAdoptEdits(recs);  // (and a Chain step's picture, when it was edited from there)
       const s = this.tool.source;
       if (!s) return;
       const mine = (recs || []).filter((r) => r && r.path && ((s.image_id != null && r.parent_id === s.image_id)

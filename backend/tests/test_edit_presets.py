@@ -51,3 +51,28 @@ def test_edit_loras_go_with_the_job():
     assert out[0]["loras"] == [{"name": "head", "weight": 1}, {"name": "skin", "weight": 0.6}] and out[1:] == ["h3", ""]
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert "edit-presets-card" in html and "flowEditPresetApply(n" in html and "...this.editLoraArgs()," in app
+
+
+def test_edit_with_original_and_back_into_chain():
+    if not shutil.which("node"):
+        return
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    def m(src, name, ind="    "):
+        i = src.index(ind + name + "(")
+        return src[i:src.index("\n" + ind + "},", i) + len(ind) + 3]
+    js = ("globalThis.window = undefined; globalThis.localStorage = {getItem: () => null, setItem() {}};\n" + flow +
+          "\nconst A = {" + m(app, "originalOf") + m(app, "async editWithOriginal") + "};\n"
+          "const F = globalThis.FlowMixin.methods; const opened = [];\n"
+          "const me = { ...A, error: '', status: '', editorName: () => 'PhotoCraft', async editIn(r) { opened.push(r.path); },\n"
+          " flow: { nodes: [{ id: 'n1', type: 'pic', path: '/p/start.png' }, { id: 'n2', type: 'edit', result: '/p/edit.png', rec: { id: 7, path: '/p/edit.png' } }],"
+          " links: [{ from: 'n1', to: 'n2' }], msg: '' }, flowTitle: () => 'Edit', flowSave() {} };\n"
+          "me.flowEditOut = F.flowEditOut.bind(me); me.flowAdoptEdits = F.flowAdoptEdits.bind(me);\n"
+          "(async () => { await me.flowEditOut(me.flow.nodes[1], true);\n"
+          " me.flowAdoptEdits([{ id: 9, parent_id: 7, path: '/p/edit-ed.png' }]);\n"
+          " const r1 = A.originalOf({ path: '/a.png', settings: { init_image: '/b.png' } }), r2 = A.originalOf({ path: '/a.png', settings: {} });\n"
+          " console.log(JSON.stringify([opened, me.flow.nodes[1].override, me.flow.nodes[1].result, r1, r2])); })();")
+    out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert out == [["/p/start.png", "/p/edit.png"], "/p/edit-ed.png", "/p/edit-ed.png", "/b.png", ""]
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert "editWithOriginal(detail)" in html and "flowEditOut(n, true)" in html and "fn-override" in html
