@@ -9041,6 +9041,11 @@ class Engine:
                 if fsw.is_cached(model):
                     raise
                 mb = fsw.download_mb(model)
+                if "429" in str(e) or "Too Many Requests" in str(e):
+                    raise UserError(f"Hugging Face is limiting downloads right now (too many requests: “429”), so "
+                                    f"{fsw.MODELS[model]['label']} couldn't be downloaded yet. Wait a few minutes and try again"
+                                    + ("" if os.environ.get("HF_TOKEN") else ", or save a free Hugging Face access token in Settings → Models")
+                                    + ". Your internet is fine.") from e
                 raise UserError(f"Couldn't download the face swap model {fsw.MODELS[model]['label']}"
                                 + (f" (~{mb} MB)" if mb else "") + f": check the internet connection, or pick another model. ({e})")
 

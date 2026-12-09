@@ -2980,6 +2980,18 @@ def ckpt_problem(e):
     return None
 
 
+def RATE_LIMITED(text):
+    """Hugging Face said "429 Too Many Requests": it limits how many files one address may fetch in a short time."""
+    return "429" in text and ("Too Many Requests" in text or "huggingface" in text.lower()) or "Too Many Requests" in text
+
+
+def rate_limit_message():
+    return ("Hugging Face is limiting downloads from this Mac right now (too many requests in a short time: “429”). "
+            "Nothing is wrong with the app or your internet. Wait a few minutes and try again"
+            + ("." if os.environ.get("HF_TOKEN") else ", or save a free Hugging Face access token in Settings → Models: "
+               "signed-in downloads are allowed far more requests."))
+
+
 def download_problem(e):
     """A one-time download that couldn't happen (no internet, huggingface.co unreachable): a plain message instead of
     "OSError: … does not appear to have a file named config.json" / "Can't load image processor…"."""
@@ -2993,6 +3005,8 @@ def download_problem(e):
                                    "LocalEntryNotFoundError", "OfflineModeIsEnabled", "Network is unreachable"))
     missing = any(w in t for w in ("does not appear to have a file named", "Can't load image processor",
                                    "Can't load the configuration", "Can't load tokenizer"))
+    if RATE_LIMITED(t):
+        return rate_limit_message()
     gone = any(w in t for w in ("404", "Entry Not Found", "EntryNotFoundError", "RepositoryNotFoundError"))
     if gone and not any(w in t for w in ("Could not resolve host", "nodename nor servname", "Network is unreachable")):
         # the Mac reached Hugging Face, but the file isn't there (renamed or removed by its publisher)
