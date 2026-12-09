@@ -1447,6 +1447,13 @@ def handle_quick(cmd, a):
         return {"id": entry["id"], "old": old_id, "label": entry.get("label")}
     if cmd == "kept_list":  # ⚡ Settings → Models kept on this Mac: downloaded models, most used first
         return kept_list()
+    if cmd in ("depth_saved_list", "depth_save", "depth_saved_delete"):  # 📌 Saved depth maps (Chain)
+        import depth_library
+        if cmd == "depth_save":
+            return depth_library.save(a.get("path"), a.get("name"))
+        if cmd == "depth_saved_delete":
+            return {"deleted": depth_library.delete(a.get("name"))}
+        return {"maps": depth_library.listing()}
     if cmd == "make_shape":  # ⬛ any picture -> a solid shape to start from (its see-through outline, or its dark parts)
         import numpy as np
         import pictures
@@ -2875,8 +2882,8 @@ def run_quick(mid, cmd, a):
     except KeyError:
         emit({"type": "error", "id": mid, "msg": f"Unknown command {cmd}"})
     except Exception as e:
-        log(traceback.format_exc())
         plain = isinstance(e, ValueError) or type(e).__name__ == "UserError"  # the commands' own messages: plain words
+        log(f"[{cmd}] {e}" if plain else traceback.format_exc())  # (a message for you, e.g. "No shape found", isn't a crash)
         emit({"type": "error", "id": mid, "msg": str(e) if plain else friendly_error(e)})
 
 

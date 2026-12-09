@@ -3333,3 +3333,17 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .speed-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 4px; }
 .fn-enh { display: flex; gap: 10px; margin: 2px 0 4px; }
 .flow-tpl-q { grid-column: 1 / -1; width: 100%; max-width: 520px; box-sizing: border-box; margin: 2px 0 4px; }
+.fn-depthlib { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; padding: 6px; border: 1px solid #3a3a3e; border-radius: 6px; max-height: 220px; overflow: auto; }
+.fn-depthlib > .hint, .fn-depthlib > .link { grid-column: 1 / -1; }
+.fn-depthlib-item { position: relative; cursor: pointer; font-size: 10px; text-align: center; }
+.fn-depthlib-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; display: block; background: #111; }
+.fn-depthlib-item span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-depthlib-item .fn-x { position: absolute; top: 2px; right: 2px; padding: 0 4px; }
+.fn-depthsave { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.fn-depthsave input { flex: 1; min-width: 120px; }
+/* a slider with what each end does written under its ends */
+.slider-ends { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "s s" "l r"; gap: 0 10px; align-items: start; }
+.slider-ends input[type=range] { grid-area: s; width: 100%; }
+.slider-ends small { grid-area: l; font-size: 10.5px; opacity: .8; line-height: 1.25; }
+.slider-ends small:last-child { grid-area: r; text-align: right; }
+.illusion-picks { gap: 6px; align-items: center; flex-wrap: wrap; }

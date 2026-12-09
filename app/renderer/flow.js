@@ -165,6 +165,14 @@
               { type: "faceswap", at: [2, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [3, 0] },
               { type: "tool", tool: "enhance", at: [4, 0] }],
       links: [[0, 2], [1, 2, "p2"], [2, 3], [1, 3, "face"], [3, 4], [4, 5]] },
+    { id: "replacesubject", cat: "faces", icon: "🔁", label: "Replace subject (keep the pose and background) + upscale", tip: "Picture 1 keeps its framing, pose and background; the person (or character) in Picture 2 takes their place: FLUX.2 Klein with the Replace Subject LoRA (Civitai, non-commercial; downloaded the first time), then sharpened and enlarged. Best when both are framed alike (same angle, same number of people)",
+      steps: [{ type: "pic", at: [0, 0], name: "the scene (pose, background)" }, { type: "pic", at: [0, 1], name: "the new subject" },
+              { type: "edit", pics: 1, at: [1, 0], recipe: "replace_subject", faceRefs: false, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] },
+              { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
+    { id: "copypose", cat: "faces", icon: "🦴", label: "Copy a pose (keep the person) + upscale", tip: "Picture 1 is the person (face, clothes, look), Picture 2 the pose and framing (a photo, a drawing or a 🧍 Pose library mannequin): FLUX.2 Klein with the Copy Pose LoRA (Civitai, non-commercial; downloaded the first time), then sharpened and enlarged",
+      steps: [{ type: "pic", at: [0, 0], name: "the person" }, { type: "pic", at: [0, 1], name: "the pose" },
+              { type: "edit", pics: 1, at: [1, 0], recipe: "copy_pose", faceRefs: false, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] },
+              { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
     { id: "headswap", cat: "faces", icon: "🧑", label: "Head swap with an edit model + upscale", tip: "Picture 1 is the scene, Picture 2 is who: FLUX.2 Klein (or H3) puts the whole head in, hair and all, matching the light and skin tone (better than a face swap when the angle or hair differs), then faces are cleaned up and it's enlarged. For Picture 2 use a big, sharp, front-facing photo of the face: a small face loses its detail",
       steps: [{ type: "pic", at: [0, 0], name: "the scene" }, { type: "pic", at: [0, 1], name: "who" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "head_swap", faceRefs: true, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] },
@@ -478,7 +486,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "" },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -873,6 +881,33 @@
         const q = (this.flowUi.tplQ || "").toLowerCase().split(/\s+/).filter(Boolean);
         if (!q.length) return TEMPLATES.filter((x) => (x.cat || "make") === this.flow.tplCat);
         return TEMPLATES.filter((x) => { const hay = (x.label + " " + x.tip).toLowerCase(); return q.every((w) => hay.includes(w)); });
+      },
+      // 📌 Saved depth maps: kept like presets (backend depth_library: ≤ 768 px greyscale PNGs named "…_depth.png", so a
+      // guide takes them as maps already made)
+      async flowDepthPickOpen(n) {
+        if (this.flowUi.depthPick === n.id) { this.flowUi.depthPick = null; return; }
+        const r = await call("depth_saved_list").catch((e) => { this.flow.msg = "📌 " + e.message; return null; });
+        this.flowUi.depthMaps = (r && r.maps) || [];
+        this.flowUi.depthPick = n.id;
+      },
+      flowDepthUse(n, d) {
+        n.path = d.path;
+        if (!n.name) n.name = d.name;
+        this.flowUi.depthPick = null;
+        this.flowSave();
+        this.flow.msg = `📌 ${d.name}: cable it into a step's 🦴 guide (Make with a depth ControlNet), or into ✏️ Edit with words (“Image 1 is a depth map…”)`;
+      },
+      async flowDepthSave(n) {
+        const s = this.flowUi.depthSave;
+        if (!s || !s.name.trim() || !n.result) return;
+        const r = await call("depth_save", { path: n.result, name: s.name.trim() }).catch((e) => { this.flow.msg = "📌 " + e.message; return null; });
+        if (!r) return;
+        this.flowUi.depthSave = null;
+        this.flow.msg = `📌 Saved “${r.name}” (${r.width} × ${r.height}): a 🖼 Picture step → 📌 Saved depth map… brings it back`;
+      },
+      async flowDepthDelete(d) {
+        await call("depth_saved_delete", { name: d.name }).catch(() => null);
+        this.flowUi.depthMaps = this.flowUi.depthMaps.filter((x) => x.path !== d.path);
       },
       flowFocus(id) {  // select a step and bring it into view
         this.flow.sel = id;

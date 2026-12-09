@@ -1625,6 +1625,14 @@
               <img v-if="n.path" :src="fileUrl(n.path)" class="fn-thumb" alt="">
               <button class="ghost small" @click="flowPickPicture(n)" title="Or drag a picture from Finder onto this step">Choose a picture…</button>
               <button class="ghost small" @click="flowLibPick(n)" title="Pick one of your pictures from the Library (or drag one from the Library onto the Chain tab)">📚 From the Library…</button>
+              <button class="ghost small" @click="flowDepthPickOpen(n)" title="📌 A depth map you saved (from a 🌊 Depth map step's 📌 Save): its layout, ready to cable into a guide">📌 Saved depth map…</button>
+              <div v-if="flowUi.depthPick === n.id" class="fn-depthlib" @pointerdown.stop>
+                <p v-if="!flowUi.depthMaps.length" class="hint">None saved yet: run a 🌊 Depth map step, then 📌 Save this depth map under its picture.</p>
+                <div v-for="d in flowUi.depthMaps" :key="d.path" class="fn-depthlib-item" role="button" tabindex="0" @click="flowDepthUse(n, d)" @keydown.enter="flowDepthUse(n, d)" :title="'Use ' + d.name">
+                  <img :src="fileUrl(d.path)" alt=""><span>{{ d.name }}</span>
+                  <button class="fn-x" @click.stop="flowDepthDelete(d)" :title="'Delete ' + d.name + ' from your saved depth maps'">✕</button></div>
+                <button class="link small" @click="flowUi.depthPick = null">close</button>
+              </div>
               <div v-if="!n.path" class="hint">or drop a picture here</div>
               <button v-if="tool.source" class="link small" @click="n.path = tool.source.path; flowSave()">use the Tools picture</button>
             </template>
@@ -1736,6 +1744,13 @@
                 <input type="range" min="0" max="0.95" step="0.01" :value="flowOpt(n, 'threshold') || 0" @input="flowSetOptLive(n, 'threshold', +$event.target.value)" @change="flowSave()" title="Everything farther than this turns black (0 = keep everything)">
                 <label>Near white <span class="mod-val">{{ (+(flowOpt(n, 'near') ?? 1)).toFixed(2) }}</span></label>
                 <input type="range" min="0.3" max="1" step="0.01" :value="flowOpt(n, 'near') ?? 1" @input="flowSetOptLive(n, 'near', +$event.target.value)" @change="flowSave()" title="Lower: the nearest things reach white sooner">
+              </div>
+              <div v-if="n.tool === 'depth' && n.result" class="fn-depthsave" @pointerdown.stop>
+                <template v-if="flowUi.depthSave && flowUi.depthSave.id === n.id">
+                  <input v-model="flowUi.depthSave.name" maxlength="60" placeholder="Name it (e.g. living room, two people)" @keydown.enter="flowDepthSave(n)" @keydown.esc="flowUi.depthSave = null">
+                  <button class="primary small" :disabled="!flowUi.depthSave.name.trim()" @click="flowDepthSave(n)">📌 Save</button>
+                  <button class="link small" @click="flowUi.depthSave = null">cancel</button></template>
+                <button v-else class="link small" @click="flowUi.depthSave = { id: n.id, name: '' }" title="Keep this depth map (small, greyscale) to start another chain from: a 🖼 Picture step → 📌 Saved depth map…">📌 Save this depth map</button>
               </div>
               <div v-if="n.showOpts && n.tool === 'cutout'" class="fn-opts">
                 <label title="Where the subject starts: lower keeps more (hair, fur, a tail); higher drops faint bits of background">Threshold <span class="mod-val">{{ (+flowOpt(n, 'threshold')).toFixed(2) }}</span></label>
@@ -4694,7 +4709,11 @@
             <template v-if="shp.how === 'own' && form.init_image">
               <template v-if="shp.src">
                 <label title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold <span class="mod-val">{{ shp.thr || 128 }}</span></label>
-                <input type="range" min="10" max="245" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)">
+                <div class="slider-ends">
+                  <small>only the darkest parts</small>
+                  <input type="range" min="10" max="245" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold">
+                  <small>lighter parts too</small>
+                </div>
                 <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!shp.solid" @change="shp.solid = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> ⬛ Solid silhouette (fill the inside)</label>
                 <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!shp.lightIsShape" @change="shp.lightIsShape = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> Light parts are the shape</label>
               </template>
@@ -4713,10 +4732,19 @@
                      title="A whole scene: the shape is hidden in it (in the trees, roofs, clouds, waves…)">
               <div class="row small shape-size illusion-strength">
                 <label title="How strongly the shape shows through: lower hides it more (you have to squint), higher shows it boldly (it can look painted on, like pale bands in the sky)">🌀 How visible</label>
-                <input type="range" min="0.8" max="1.6" step="0.05" :value="illusionStrength()" @input="shp.ill = +$event.target.value; shpSave()" aria-label="How visible the hidden shape is">
-                <span class="hint">{{ illusionStrength().toFixed(2) }}</span>
-                <button v-if="illusionStrength() !== 1.25" class="link" @click="shp.ill = 1.25; shpSave()">reset</button>
+                <span class="hint">{{ illusionStrength().toFixed(2) }} · {{ illusionStrength() < 1.1 ? 'well hidden' : illusionStrength() <= 1.4 ? 'balanced' : 'bold' }}</span>
               </div>
+              <div class="slider-ends">
+                <small title="Lower: it looks like an ordinary picture of your scene, and the shape only appears when you squint or step back">🙈 more hidden · looks like a normal scene</small>
+                <input type="range" min="0.8" max="1.6" step="0.05" :value="illusionStrength()" @input="shp.ill = +$event.target.value; shpSave()" aria-label="How visible the hidden shape is">
+                <small title="Higher: the shape is plain to see, but the scene bends around it and it can look painted on">shape stands out · can look painted on 👁</small>
+              </div>
+              <div class="row small illusion-picks">
+                <span class="hint">Recommended:</span>
+                <button v-for="p in [[1.0, 'Subtle', 'Hidden: a normal-looking scene, the shape shows when you squint'], [1.25, '★ Balanced', 'The LoRA maker\'s setting: you see the scene first, then the shape'], [1.45, 'Bold', 'The shape at a glance: good for a word or a logo']]" :key="p[0]"
+                        class="chip" :class="{on: Math.abs(illusionStrength() - p[0]) < 0.001}" @click="shp.ill = p[0]; shpSave()" :title="p[2]">{{ p[1] }}</button>
+              </div>
+              <div class="hint shape-hint">💡 Best results: a bold, simple shape with thick parts (a spiral, a heart, a logo, a short word in a heavy font) on plain white; a busy scene with lots of small things to hide it in (a forest, a city, a crowd, clouds, a market); Balanced to start, then Subtle or Bold. Klein 9B at its 4 steps (more steps don't help).</div>
               <div class="row small">
                 <span v-if="editRecipeLora()" class="hint ok">✓ Optical Illusion LoRA ready</span>
                 <button v-else class="ghost small" :disabled="recipeBusy" @click="downloadEditRecipe">{{ recipeBusy ? 'Downloading…' : '⤓ Download its LoRA (~158 MB, from Civitai)' }}</button>
