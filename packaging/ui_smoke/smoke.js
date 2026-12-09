@@ -221,6 +221,10 @@ const CHECK = `
                                   vm.flowUi.depthLib = true; vm.flowUi.depthPick = vm.flow.nodes[0].id; }],
       ["flow-depthedit", (vm) => { vm.tab = "flow"; vm.flowTemplate("depthref", false); vm.flowUi.depthLib = true;
                                    vm.flowUi.dEdit = { src: "/tmp/d1_depth.png", name: "living room", far: 0.2, near: 0.9, gamma: 1.4, blur: 2, invert: false, saveAs: "living room adjusted", node: null }; }],
+      ["i2i-edit-presets", (vm) => { vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit";
+                                     vm.editPresets = [{ name: "Keep my face", settings: { edit_model: "flux2_klein_mlx_q4", loras: [] } }];
+                                     vm.editPresetOpen = true; vm.form.edit_loras = [{ name: "skin detail", weight: 0.7 }];
+                                     vm.$nextTick(() => { const e = document.querySelector(".edit-presets-card"); if (e) e.scrollIntoView({ block: "center" }); }); }],
       ["i2i-cant", (vm) => { vm.tab = "i2i"; vm.setUiMode("advanced"); const m = vm.models.find((x) => ["fibo2", "anima", "ideogram4", "h3"].includes(x.family));
                              if (m) vm.form.model = m.id; vm.form.i2i_mode = "inpaint"; vm.form.init_image = "/tmp/p1.png"; }],
       ["create-speed", (vm) => { vm.tab = "create"; vm.setUiMode("advanced"); const m = vm.models.find((x) => x.family === "sdxl") || vm.models[0];

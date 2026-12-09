@@ -3362,3 +3362,11 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-dedit-controls input[type=text], .flow-dedit-controls input:not([type]) { width: 100%; box-sizing: border-box; }
 .fn-depthlib-item .fn-adj { right: auto; left: 2px; }
 .flow-dedit-controls .row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.edit-presets-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.edit-presets-row select, .edit-presets-row input:not([type=checkbox]) { flex: 1; min-width: 140px; }
+.edit-lora-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 62px auto; gap: 6px; align-items: center; margin: 3px 0; }
+.edit-lora-row .l-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-loras select { width: 100%; margin-top: 4px; }
+.fn-editpreset { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fn-editpreset select { flex: 1; min-width: 0; }
+.fn-editpreset input { flex: 1; min-width: 80px; }

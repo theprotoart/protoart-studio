@@ -299,6 +299,7 @@ function defaultForm() {
     cfg_rescale: 0,  // 🎚 CFG rescale (SD 1.5 / SDXL)
     heal_method: "lama",
     edit_recipe: "",    // ✨ Edit with words: a two-picture recipe (EDIT_RECIPES), or "" for none
+    edit_loras: [],     // 🎚 ✨ Edit with words: your own LoRAs for the edit model ({name, weight}; Klein, MiniMax-H3, MOSS…)
     tf: { pics: {}, words: {} },  // 🎭 Transform a person: each box's picture and words (by the recipe's slot id)
     edit_refs: [],      // ✨ Edit with words: extra pictures to take a style, object or outfit from (🧩 Combine: what to add)
     keep_faces: true,  // ✨ Edit with words: each face redone close-up so it stays like the original
@@ -1181,7 +1182,7 @@ const H3_SUBJECTS = {
 };
 const EDIT_QUICK = [];  // (they're 🛠 tiles now: Change outfit, Into a scene, Put them together, Remove people…)
 const I2I_FORM_KEYS = [...I2I_PICTURE_KEYS, "strength", "use_init_size", "size_scale", "size_link", "size_ratio", "i2i_use_init", "control",
-  "heal_method", "keep_faces", "cam", "combine", "i2i_mode", "inpaint", "outpaint", "outpaint_engine", "swap", "i2i_loras"];
+  "heal_method", "keep_faces", "cam", "combine", "i2i_mode", "inpaint", "outpaint", "outpaint_engine", "swap", "i2i_loras", "edit_loras"];
 const I2I_KINDS = ["img2img", "healed", "word_edit", "combined", "camera_angle", "inpaint", "outpaint", "controlnet", "faceswap", "relit"];  // pictures made in Image to image
 // Tools → Tiled upscale presets (size, how much new detail, steps)
 // 📒 Saved → Example prompts: ready-made prompts to start from (also used as ✨ Enhance's examples, in prompt_enhance.py)
@@ -1587,7 +1588,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.43";
+const APP_VERSION = "1.6.44";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // (FLUX.2 Klein: 🔄 Change it with its picture as the start, mflux 0.24)
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -2171,6 +2172,8 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
+              "<b>💾 Edit presets &amp; LoRAs</b> (Image to image → ✨ Edit with words, and Chain's ✏️ Edit with words steps): add your own LoRAs for the edit model (FLUX.2 Klein, MiniMax-H3, MOSS-Image, FLUX 3) with a strength slider each, and save the setup, the edit model, recipe, words, LoRAs and face options, as an edit preset, like Create's presets. The same list is in both places: 💾 Edit preset… on a Chain step loads one, 💾 save as preset keeps one; 🗑 deletes." ] },
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
               "<b>＋ Add to queue in Chain</b>: while a chain runs, ＋ Add to queue (beside ■ Stop) keeps the canvas as it is now, steps, words, settings and pictures, and runs it when the current chain finishes. Change something and press it again to queue another version. The queue shows under the toolbar (✕ takes one out); ■ Stop, or a step that fails, holds it until ▶ Run next.",
               "<b>📌 Depth map library</b> (Chain → ⋯ → 📌 Depth map library…, or a 🖼 Picture step's 📌 Saved depth map…): your depth maps kept on this Mac, like Create's presets. <b>＋ Import depth maps…</b> adds your own (several at once; each kept as a small greyscale copy, your file untouched), ✕ then Delete? removes one, 📂 Show in Finder opens their folder. <b>🎚 Adjust</b> (on a map in the library, under a Chain depth step's picture, or Tools → Depth map's result) changes it live with sliders, Far cut-off, Near white, Depth contrast, Smooth and Invert, and <b>💾 Save as the working map</b> keeps the result: the sliders start again from it, and the step it came from uses it (a depth step says 📌 your adjusted map; ↺ use the made one goes back).",
@@ -3153,6 +3156,7 @@ const protoartApp = createApp({
               "<b>Which one should I use?</b> The same person in different pictures → Image prompt · <b>Face</b> (a close-up photo). A picture's style, outfit or colours → Image prompt · <b>Stronger</b>. A pose, drawing, silhouette or layout → <b>ControlNet</b> (OpenPose for poses, Line art or Scribble for drawings, Canny or Depth for shapes). They combine: Face + an OpenPose ControlNet keeps the person and copies the pose.",
               "<b>Any model can start from a picture</b> now except FLUX.2 Klein (which uses ✨ Edit with words): SD 1.5, SDXL, Anima, FLUX.1 Schnell and ERNIE (fast engine)." ] },
             { h: "Starting from a picture", items: [
+              "<b>💾 Edit presets</b>: in ✨ Edit with words, ＋ LoRA for this edit model adds your own LoRAs (with a strength each), and 💾 Save… keeps the model, recipe, words and LoRAs as a preset; pick it again from the list (also in Chain's Edit steps).",
               "<b>VAE</b>: with an SD 1.5 / SDXL model, Image to image shows the VAE list (Automatic picks the right one). In Chain, a drawing step's VAE is under ▾ more options. <b>FLUX.2 Klein</b> can 🔄 Change it like the others; for the fastest Klein, use 4B, fewer More pictures and no face close-ups.",
               "<b>✨ Edit with words</b> uses FLUX.2 Klein (it's at the top of the model list while that mode is on). Its <i>✨ enhance now</i> turns a quick note into a clear instruction. The other modes have <b>✨ Enhance prompt</b> and the negative prompt's ✨ suggest / 🎲 random too.",
               "Pictures made in Image to image stay in Image to image and the Library; they don't fill Create's screen. <b>✕ Clear results</b> takes them off the screen. Drop another picture on 1 · Picture to replace it.",
@@ -4080,7 +4084,8 @@ const protoartApp = createApp({
       presetSaveOpen: false,  // Create's header: the Save-as-preset line
       ptoolsMore: loadJSON("protoart.ptoolsMore", false),
       navMore: false,
-      faceRefs: loadJSON("protoart.faceRefs", true),  // 🔍 Edit with words: a close-up of each extra picture's face too
+      faceRefs: loadJSON("protoart.faceRefs", true),
+      editPresets: [], editPresetSel: "", editPresetName: "", editPresetWords: true, editPresetOpen: false, editLoraPick: "",  // 💾 Edit presets  // 🔍 Edit with words: a close-up of each extra picture's face too
       settingsQuery: "",  // 🔍 Settings: find a setting (sections without it are hidden while you search)
       settingsHits: 0,  // the top bar's More ▾ menu (Train, Models, Settings, How to)
       dropChoice: null,  // 🖼 a picture dropped on the prompt box, waiting for “what is it for?”
@@ -5856,6 +5861,7 @@ const protoartApp = createApp({
         this.refreshExtras(false);
         call("embedding_dirs_get").then((d) => { this.embDirs = d; }).catch(() => {});
         call("adjust_presets_get").then((d) => { this.adjPresets = Array.isArray(d) ? d : []; }).catch(() => {});
+        this.editPresetsLoad();  // 💾 Edit with words presets
         call("lora_dirs_get").then((d) => { this.loraDirs = d; }).catch(() => {});
         call("model_dirs_get").then((d) => { this.modelDirs = d; }).catch(() => {});
         call("main_folder_get").then((d) => { this.mainFolder = d; }).catch(() => {});
@@ -11890,6 +11896,65 @@ const protoartApp = createApp({
         this.recipeBusy = false;
       }
     },
+    // 🎚 Edit with words' own LoRAs: the ones of the edit model's type (FLUX.2 Klein, MiniMax-H3, MOSS-Image, FLUX 3);
+    // a recipe's LoRA goes first, yours after it
+    editLoraFamily(id = this.editModelId()) {
+      return /^flux2_klein/.test(id) ? "flux2" : id === "h3_image" ? "h3" : id === "moss_mlx" ? "moss" : id === "flux3_klein_mlx_q4" ? "flux3" : "";
+    },
+    editLoraOptions() {
+      const fam = this.editLoraFamily(), have = new Set((this.form.edit_loras || []).map((l) => l.name));
+      return (this.loras || []).filter((l) => fam && l.family === fam && !have.has(l.name) && !(this.hideNsfw && l.nsfw) && !(this.opts.hide_people && l.people));
+    },
+    editLoraAdd(name) {
+      if (!name) return;
+      const l = (this.loras || []).find((x) => x.name === name);
+      this.form.edit_loras = [...(this.form.edit_loras || []), { name, weight: (l && (l.strength || l.weight)) || 1.0 }];
+      this.editLoraPick = "";
+    },
+    editLoraArgs() {
+      const base = this.recipeEditArgs(), fam = this.editLoraFamily(base.edit_model || this.editModelId());
+      const mine = (this.form.edit_loras || []).filter((l) => (this.loras || []).some((x) => x.name === l.name && x.family === fam))
+        .map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }));
+      return mine.length ? { ...base, loras: [...(base.loras || []), ...mine.filter((l) => !(base.loras || []).some((r) => r.name === l.name))] } : base;
+    },
+    // 💾 Edit presets (like Create's presets): the edit model, recipe, words, your LoRAs and the face options, kept on
+    // this Mac (edit_presets.json); the same list in Image to image and in Chain's ✏️ Edit with words steps
+    async editPresetsLoad() {
+      this.editPresets = await call("edit_presets_list").catch(() => this.editPresets);
+    },
+    async editPresetSave() {
+      const name = this.editPresetName.trim(), f = this.form;
+      if (!name) return;
+      const settings = { edit_model: this.editModelId(), recipe: f.edit_recipe || "", loras: f.edit_loras || [], keep_faces: f.keep_faces !== false,
+                         match_colors: !!f.match_colors, face_refs: !!this.faceRefs, h3_side: f.h3_side || "", h3_speed: f.h3_speed || "", h3_sampler: f.h3_sampler || "" };
+      if (this.editPresetWords) settings.prompt = f.prompt || "";
+      this.editPresets = await call("edit_presets_save", { name, settings }).catch((e) => { this.error = e.message; return this.editPresets; });
+      Object.assign(this, { editPresetSel: name, editPresetName: "", editPresetOpen: false });
+      this.status = `💾 Saved edit preset “${name}”`;
+    },
+    editPresetGet(name) { return (this.editPresets || []).find((x) => x.name === name) || null; },
+    editPresetMissing(s) { return (s.loras || []).filter((l) => !(this.loras || []).some((x) => x.name === l.name)).map((l) => l.name); },
+    editPresetApply(name) {
+      const p = this.editPresetGet(name);
+      if (!p) return;
+      const s = p.settings || {}, f = this.form;
+      if (s.edit_model && this.models.some((m) => m.id === s.edit_model)) this.pickI2iModel(s.edit_model);
+      if (f.i2i_mode !== "edit" && !["camera", "combine"].includes(f.i2i_mode)) this.setI2iMode("edit");
+      f.edit_recipe = s.recipe || "";
+      f.edit_loras = JSON.parse(JSON.stringify(s.loras || []));
+      if (typeof s.prompt === "string") f.prompt = s.prompt;
+      if (s.keep_faces != null) f.keep_faces = !!s.keep_faces;
+      if (s.match_colors != null) f.match_colors = !!s.match_colors;
+      if (s.face_refs != null) { this.faceRefs = !!s.face_refs; this.saveFaceRefs(); }
+      for (const k of ["h3_side", "h3_speed", "h3_sampler"]) if (s[k] != null) f[k] = s[k];
+      const miss = this.editPresetMissing(s);
+      this.status = miss.length ? `Edit preset “${name}” applied, but these LoRAs aren't on this Mac: ${miss.join(", ")}` : `💾 Edit preset “${name}” applied`;
+    },
+    async editPresetDelete(name) {
+      if (!name) return;
+      this.editPresets = await call("edit_presets_delete", { name }).catch(() => this.editPresets);
+      if (this.editPresetSel === name) this.editPresetSel = "";
+    },
     recipeEditArgs() {  // what a recipe adds to the Edit with words job
       const r = this.editRecipe();
       if (!r) return {};
@@ -13506,7 +13571,7 @@ const protoartApp = createApp({
         await this.runJob("edit_words", { edit_model: this.editModelId(), ...this.h3EditArgs(), init_image: shapeInit || f.init_image, prompt: tfb ? tfb.prompt : f.prompt, mask: shapeInit ? null : painted,
                                           keep_faces: !painted && f.keep_faces !== false && (!rec || !!(rec.set && rec.set.keep_faces)), match_colors: !painted && !!f.match_colors && !(rec && rec.group === "shape"),  // 🔤 never: the guide is black and white
                                           move_boxes: this.editModelId() === "flux3_klein_mlx_q4" && this.mvReady().length ? this.mvReady() : null,
-                                          refs: tfb ? tfb.refs : (f.edit_refs || []).slice(0, this.editRefMax()), seed: f.seed, ...this.recipeEditArgs(),
+                                          refs: tfb ? tfb.refs : (f.edit_refs || []).slice(0, this.editRefMax()), seed: f.seed, ...this.editLoraArgs(),
                                           face_refs: !tfb && this.faceRefs && (f.edit_refs || []).length > 0,
                                           recipe_opts: rec && rec.group === "shape" ? this.shapeOpts() : rec && rec.slots ? this.tfOpts(rec) : null,
                                           recipe_state: rec && rec.group === "shape" ? this.shapeState() : rec && rec.slots

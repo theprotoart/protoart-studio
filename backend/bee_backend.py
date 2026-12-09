@@ -1774,6 +1774,13 @@ def handle_quick(cmd, a):
         return {"path": str(p) if new else str(paths.DEFAULT_HUB_CACHE), "restart": True}
     if cmd == "images_dir_set":
         return set_images_dir(a.get("path"), bool(a.get("move_existing")))
+    if cmd in ("edit_presets_list", "edit_presets_save", "edit_presets_delete"):  # 💾 Edit with words presets
+        import edit_presets
+        if cmd == "edit_presets_save":
+            return edit_presets.save(a.get("name"), a.get("settings"))
+        if cmd == "edit_presets_delete":
+            return edit_presets.delete(a.get("name"))
+        return edit_presets.listing()
     if cmd == "presets_list":
         return library.list_presets()
     if cmd == "presets_save":

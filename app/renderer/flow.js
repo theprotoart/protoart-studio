@@ -486,7 +486,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "" },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -981,6 +981,30 @@
         this.flowUi.depthDel = "";
         await call("depth_saved_delete", { name: d.name }).catch(() => null);
         this.flowUi.depthMaps = this.flowUi.depthMaps.filter((x) => x.path !== d.path);
+      },
+      // 💾 Edit presets in a ✏️ Edit with words step (the same list as Image to image's)
+      flowEditPresetApply(n, name) {
+        const p = this.editPresetGet && this.editPresetGet(name);
+        if (!p) return;
+        const s = p.settings || {};
+        if (s.edit_model && this.flowModels("edit", s.edit_model).some((m) => m.id === s.edit_model)) n.model = s.edit_model;
+        n.recipe = s.recipe || "";
+        if (typeof s.prompt === "string") n.prompt = s.prompt;
+        n.loras = JSON.parse(JSON.stringify(s.loras || []));
+        if (s.face_refs != null) n.faceRefs = !!s.face_refs;
+        this.flowSave();
+        const miss = this.editPresetMissing ? this.editPresetMissing(s) : [];
+        this.flow.msg = miss.length ? `💾 “${name}” put in ${this.flowTitle(n)}, but these LoRAs aren't on this Mac: ${miss.join(", ")}` : `💾 “${name}” put in ${this.flowTitle(n)}`;
+      },
+      async flowEditPresetSave(n) {
+        const name = (this.flowUi.editSaveName || "").trim();
+        if (!name) return;
+        const settings = { edit_model: n.model || "", recipe: n.recipe || "", prompt: n.prompt || "", loras: n.loras || [], face_refs: n.faceRefs !== false };
+        const r = await call("edit_presets_save", { name, settings }).catch((e) => { this.flow.msg = "💾 " + e.message; return null; });
+        if (!r) return;
+        this.editPresets = r;
+        this.flowUi.editSave = null;
+        this.flow.msg = `💾 Saved edit preset “${name}” (in Image to image too)`;
       },
       flowFocus(id) {  // select a step and bring it into view
         this.flow.sel = id;

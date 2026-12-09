@@ -1894,6 +1894,15 @@
               <div v-if="n.type === 'style'" class="fn-scale"><span>Style</span>
                 <div class="seg mod-seg"><button v-for="o in [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['strong', 'Strong']]" :key="o[0]" :class="{on: (n.styleAmount || 'balanced') === o[0]}" @click="n.styleAmount = o[0]; flowSave()"
                   :title="FLOW_STYLE_AMOUNTS[o[0]]">{{ o[1] }}</button></div></div>
+              <div v-if="n.type === 'edit'" class="fn-sub fn-editpreset" @pointerdown.stop>
+                <select :value="''" @change="flowEditPresetApply(n, $event.target.value); $event.target.value = ''" :disabled="flow.running" title="💾 Load one of your edit presets into this step (model, recipe, words, LoRAs): the same list as Image to image's">
+                  <option value="">💾 Edit preset…</option>
+                  <option v-for="p in editPresets" :key="p.name" :value="p.name">{{ p.name }}</option></select>
+                <template v-if="flowUi.editSave === n.id">
+                  <input v-model="flowUi.editSaveName" maxlength="80" placeholder="Preset name" @keydown.enter="flowEditPresetSave(n)" @keydown.esc="flowUi.editSave = null">
+                  <button class="primary small" :disabled="!flowUi.editSaveName.trim()" @click="flowEditPresetSave(n)">Save</button></template>
+                <button v-else class="link small" @click="flowUi.editSave = n.id; flowUi.editSaveName = ''" title="Save this step's model, recipe, words and LoRAs as an edit preset (Image to image has the same list)">💾 save as preset</button>
+              </div>
               <label v-if="n.type === 'edit'" class="fn-sub" title="Image to image's two-picture recipes: their tested wording, and their LoRA when they have one (🧑 Head swap: the BFS Best Face Swap LoRA, MIT)">Recipe
                 <select :value="n.recipe || ''" @change="flowPickRecipe(n, $event.target.value)">
                   <option value="">Your own words</option>
@@ -5965,6 +5974,37 @@
         <div class="hint">{{ familyLabel }} · the sampler, steps and guidance are shared with Create.</div>
       </div>
 
+      <div v-if="form.i2i_mode === 'edit' && i2iUsesKlein" class="card edit-presets-card" data-nofold>
+        <h3>💾 Edit presets &amp; LoRAs <span class="hint">· save this edit's model, recipe, words and LoRAs, like Create's presets</span></h3>
+        <div class="row small edit-presets-row">
+          <select v-model="editPresetSel" @change="editPresetApply(editPresetSel)" title="Load a saved Edit with words setup">
+            <option value="">— choose an edit preset —</option>
+            <option v-for="p in editPresets" :key="p.name" :value="p.name">{{ p.name }}{{ editPresetMissing(p.settings || {}).length ? ' (a LoRA is missing)' : '' }}</option>
+          </select>
+          <button class="ghost small" :disabled="!editPresetSel" @click="editPresetDelete(editPresetSel)" title="Delete this edit preset">🗑</button>
+          <button class="ghost small" :class="{on: editPresetOpen}" @click="editPresetOpen = !editPresetOpen" title="Save the edit setup you have now">💾 Save…</button>
+        </div>
+        <div v-if="editPresetOpen" class="row small edit-presets-row">
+          <input v-model="editPresetName" maxlength="80" placeholder="Name this edit preset (e.g. my face, keep it real)" @keydown.enter="editPresetSave">
+          <button class="primary small" :disabled="!editPresetName.trim()" @click="editPresetSave">Save</button>
+          <label class="check" title="Also keep the words in the prompt box"><input type="checkbox" v-model="editPresetWords"> incl. words</label>
+        </div>
+        <div v-if="editLoraFamily()" class="edit-loras">
+          <div v-for="(l, li) in form.edit_loras" :key="l.name" class="lora-row edit-lora-row">
+            <span class="l-name" :title="l.name">{{ l.name }}</span>
+            <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight" :aria-label="'Strength of ' + l.name">
+            <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="edit-lora-num" title="Strength: 1 = full, 0 = off">
+            <button class="link small" @click="form.edit_loras.splice(li, 1)" title="Take this LoRA off">✕</button>
+          </div>
+          <select v-model="editLoraPick" @change="editLoraAdd(editLoraPick)" :disabled="!editLoraOptions().length"
+                  :title="editLoraOptions().length ? 'Your LoRAs made for this edit model' : 'No more LoRAs of this edit model\'s type on this Mac'">
+            <option value="">{{ editLoraOptions().length ? '＋ LoRA for this edit model…' : 'No ' + (editLoraFamily() === 'flux2' ? 'FLUX.2 Klein' : editLoraFamily() === 'h3' ? 'MiniMax-H3' : editLoraFamily() === 'moss' ? 'MOSS-Image' : 'FLUX 3') + ' LoRAs to add' }}</option>
+            <option v-for="l in editLoraOptions()" :key="l.name" :value="l.name">{{ l.name }}</option>
+          </select>
+          <p class="hint">A LoRA made for Klein 9B needs Klein 9B as the edit model (4B can't hold it). A recipe's own LoRA is added first.</p>
+        </div>
+        <p v-else class="hint">This edit model takes no LoRAs here.</p>
+      </div>
       <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight', 'mockup', 'detail', 'hands'].includes(form.i2i_mode)" class="card i2i-loras i2ifold adv-only" :class="{shut: i2iShut('loras')}">
         <h3 @click="i2iFoldToggle('loras', $event)">LoRAs <span class="hint">· {{ form.loras.length ? form.loras.length + ' active · ' : '' }}{{ compatibleLoras.length }} available for {{ familyLabel }} · its own list (separate from Create's)</span>
           <button v-if="form.loras.length" class="link small-link" @click="form.loras = []">clear all</button><span class="cfold-chev" aria-hidden="true"></span></h3>
