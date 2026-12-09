@@ -2945,6 +2945,20 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-bar .hint { max-width: 520px; }
 .flow-msg { margin: 0; color: var(--amber, #e8b84a); font-size: 13px; }
 .flow-msg button { margin-left: 8px; }
+.flow-msg.clamp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }  /* a template's description: one line, click for all */
+.flow-next { border: 1px solid #3b8f4e; border-radius: 6px; background: rgba(59,143,78,0.08); font-size: 12.5px; }
+.flow-next.bad { border-color: #d9a514; background: rgba(217,165,20,0.08); }
+.flow-next-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; min-height: 28px; flex-wrap: wrap; }
+.flow-next .fx-ok { color: #6fd08a; font-weight: 700; }
+.flow-next .fx-go { color: #f0c24a; font-weight: 700; }
+.flow-next .fx-step { font-weight: 700; cursor: pointer; text-decoration: underline dotted; }
+.flow-next .fx-text { opacity: 0.9; }
+.flow-next .grow { flex: 1; }
+.flow-issues-list li button { margin-left: 8px; }
+.flow-templates { max-height: 46vh; overflow: auto; flex-shrink: 0; }
+.flow-tab > .flow-next, .flow-tab > .flow-msg, .flow-tab > .flow-palette, .flow-tab > .flow-bar { flex-shrink: 0; }
+.flow-next-row button.primary.small { padding: 3px 10px; font-size: 11px; letter-spacing: 0.04em; }  /* the picker never pushes the canvas off the screen */
+.flow-templates .flow-tpl small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .flow-node .fn-textedit { display: block; margin: 4px auto 0; }
 .flow-canvas { flex: 1; min-height: 360px; overflow: auto; border-radius: 10px; position: relative;
   background: rgba(0,0,0,.28) radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 22px 22px;
@@ -3073,7 +3087,7 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-lora .nm { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fn-lora input[type=number] { width: 52px; padding: 1px 3px; font-size: 11.5px; }
 .fn-loras select { font-size: 12px; max-width: 120px; }
-.fn-extras { display: flex; gap: 8px; }
+.fn-extras { display: flex; gap: 2px 8px; flex-wrap: wrap; }
 .fn-extras .link.on { color: var(--accent, #e8b84a); }
 .fn-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b9b4aa; }
 .fn-sub select { flex: 1; min-width: 0; font-size: 12px; }
@@ -3304,3 +3318,15 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .d3-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .d3-controls label { display: flex; align-items: center; gap: 6px; }
 .d3-controls .grow { flex: 1; }
+
+/* ⛔ a greyed-out choice (it can't run with the model picked, or needs a download): zigzag lines across it */
+.cant, button.cant, .i2i-modes button.cant {
+  opacity: 0.55; filter: saturate(0.35);
+  background-image:
+    linear-gradient(135deg, rgba(255,255,255,0.16) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(255,255,255,0.16) 25%, transparent 25%) !important;
+  background-size: 12px 10px !important; background-position: 0 0, 0 0 !important; background-repeat: repeat !important;
+}
+.i2i-modes button.cant:hover { opacity: 0.8; }
+.i2i-cant-line { margin: 4px 0 0; color: #f0c24a; }
+.speed-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 4px; }

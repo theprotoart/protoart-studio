@@ -214,6 +214,10 @@ const CHECK = `
       ["i2i-h3sheet", (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "camera"; vm.form.cam.turnaround = false; vm.form.cam.layout = "h3sheet";
                                 vm.h3Sheet = { prompt: "x", width: 2208, height: 896, full_width: 3168, full_height: 1280, label: "Standard · 5 views", views: 5 }; }],
       ["models-add-civitai", (vm) => { vm.tab = "models"; vm.openModelsPanel("civitai"); }],
+      ["i2i-cant", (vm) => { vm.tab = "i2i"; vm.setUiMode("advanced"); const m = vm.models.find((x) => ["fibo2", "anima", "ideogram4", "h3"].includes(x.family));
+                             if (m) vm.form.model = m.id; vm.form.i2i_mode = "inpaint"; vm.form.init_image = "/tmp/p1.png"; }],
+      ["create-speed", (vm) => { vm.tab = "create"; vm.setUiMode("advanced"); const m = vm.models.find((x) => x.family === "sdxl") || vm.models[0];
+                                 vm.form.model = m.id; vm.form.fast = false; vm.setQualityTier("fast"); vm.$nextTick(() => { const e = document.querySelector(".speed-row"); if (e) e.scrollIntoView({ block: "center" }); }); }],
       ["flow-headswap", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); }],
       ["i2i-detail-fluxup", (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "detail"; vm.sys.ram_gb = 8; vm.det.how = "ztile"; }],
       ["flow-faceeach-menu", (vm) => { vm.tab = "flow"; vm.flowTemplate("faceeach", false); const n = vm.flow.nodes.find((x) => x.type === "faceswap");

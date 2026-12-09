@@ -2172,6 +2172,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>👉 Chain says what to do next</b>: under the toolbar one line names the first thing stopping ▶ Run chain (“step 1 · Picture: Choose a picture”) with a button that does it (🖼 Choose a picture…, 📦 Open Models, ✏️ Write it, Show me); with nothing left it says ✓ Ready. ▾ all lists everything, each ⚠ with its own button. A template's description stays on one line (click it for all of it), the template list never pushes the canvas off the screen, and the words are plainer: ♻ Skip steps that haven't changed, 🦴 follow a pose / shape, 🖼 copy a picture's look.",
+              "<b>⛔ Image to image shows what your model can't do</b>: a mode that can't run with the model picked (🔄 Change it with a model that can't start from a picture, 🖌 Inpaint or ↔ Expand without an SD 1.5 / SDXL model, ✨ Edit with words and the modes built on it with no edit model on this Mac) is greyed out with zigzag lines; its tooltip and a line under the modes say why and what to pick.",
+              "<b>⚡ Fast / ⚖ Balanced / ✨ Best</b> (Create and Image to image, by Steps): one switch instead of several knobs. Balanced is the model's own settings; Fast takes fewer steps (and in Create a smaller picture, ~60% of the pixels) for a quick look; Best takes more steps (and on 16 GB+ Macs a bigger picture). Few-step models move by a step or two. Changing the knobs yourself shows “(your own)”.",
               "<b>🎨 VAE everywhere</b>: Image to image (🔄 Change it and the others, SD 1.5 / SDXL models) has the same VAE list as Create, each model remembering its own; a Chain step that draws (✨ Make, 🔄 Redraw, Hi-res, 🙂 Face detail) has its own VAE under ▾ more options (Automatic = the one its model remembers). Style helpers that use another model use that model's VAE, not Create's.",
               "<b>⚡ FLUX.2 Klein changes a picture directly</b>: Image to image → 🔄 Change it and Chain's 🔄 Redraw work with Klein 4B / 9B on the fast engine (strength like the others); before, Klein could only ✨ Edit with words. ComfyUI Klein img2img workflows now open as a Redraw step.",
               "<b>⏱ Klein 9B on 8 GB Macs</b>: 9B reads every picture you give it as extra work at each step (picture 1, More pictures, face close-ups), and is ~70 s a step at 768 on an 8 GB M1. Extra pictures and face close-ups are now read at 512 on Macs under 12 GB (about a third less work each), and a ⏱ hint says Klein 4B is about twice as fast.",
@@ -3083,6 +3086,7 @@ const protoartApp = createApp({
         { id: "flow", go: "flow", icon: "🔗", title: "Chain", summary: "Send a picture from one model or tool to the next",
           sections: [
             { h: "How it works", items: [
+              "<b>👉 Next</b> (the line under the toolbar) always says what to do before ▶ Run chain, with a button that does it. When it says ✓ Ready, press ▶ Run chain.",
               "Start from <b>📚 Templates</b>, or press <b>＋ Add a step ▾</b> (or double-click the canvas) for <b>✨ Make</b> (a new picture from words) or <b>🖼 Picture</b> (one of yours), then add the steps that follow: <b>🔄 Redraw</b> (another model redraws it, e.g. Z-Image adding detail at 30%), <b>✏️ Edit with words</b> (say what to change), <b>🧰 Tool</b> (enhance, restore faces, tiled upscale, cut out, film look; they use the settings in Tools, and <b>⚙ settings</b> on a Restore faces, Enhance or Tiled upscale step gives that step its own).",
               "A new step is cabled after the last one. To wire it yourself, drag from a step's <b>Out</b> ● (right) to another step's <b>In</b> ● (left); click a cable to take it out. One Out can feed several steps, to try two finishes of the same picture.",
               "<b>Each step only lists the models that can do it</b>: some only make new pictures (MOSS-Image), some change a picture when you tell them what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3), and SD 1.5, SDXL, Z-Image, ERNIE and FLUX can redraw a picture. <i>Which model can do which step?</i> under the canvas shows every model on this Mac.",
@@ -6882,6 +6886,33 @@ const protoartApp = createApp({
       await this.loadSamplers(true);
       if (this.form.fast && m.fast_mode && this.samplers.some((x) => x.id === "lcm")) this.form.sampler = "lcm";
       this.applyModelDefaults(m, true);  // your own starting settings for this model, if you saved some
+    },
+    // ⚡ Fast / ⚖ Balanced / ✨ Best: one switch for steps (and, in Create, size) from the model's own defaults. Balanced
+    // = the model's defaults; Fast = fewer steps and ~60% of the pixels; Best = more steps (and, on 16 GB+ Macs, ~30% more
+    // pixels). Few-step models (8 steps or fewer) move by a step or two; the picture's shape is kept
+    qualityValues(tier, where = "create") {
+      const m = this.currentModel;
+      const d = (m && m.defaults) || {};
+      const base = Number(d.steps) || 25, few = base <= 8;
+      const steps = tier === "fast" ? (few ? Math.max(Math.min(base, 4), Math.round(base * 0.75)) : Math.max(8, Math.round(base * 0.6)))
+        : tier === "best" ? (few ? base + Math.max(1, Math.round(base * 0.25)) : Math.min(80, Math.round(base * 1.5))) : base;
+      if (where !== "create" || !d.width || !d.height) return { steps };
+      const area = d.width * d.height * (tier === "fast" ? 0.6 : tier === "best" && Number(this.sys?.ram_gb) >= 16 ? 1.3 : 1);
+      const ratio = (Number(this.form.width) || d.width) / (Number(this.form.height) || d.height);
+      const r64 = (v) => Math.max(256, Math.round(v / 64) * 64);
+      return { steps, width: r64(Math.sqrt(area * ratio)), height: r64(Math.sqrt(area / ratio)) };
+    },
+    qualityTier(where = "create") {  // the tier the settings match now ("" = your own)
+      return ["fast", "balanced", "best"].find((t) => {
+        const v = this.qualityValues(t, where);
+        return Object.keys(v).every((k) => Number(this.form[k]) === v[k]);
+      }) || "";
+    },
+    setQualityTier(tier, where = "create") {
+      const v = this.qualityValues(tier, where);
+      Object.assign(this.form, v);
+      const name = { fast: "⚡ Fast", balanced: "⚖ Balanced", best: "✨ Best" }[tier];
+      this.status = `${name}: ${v.steps} steps` + (v.width ? `, ${v.width} × ${v.height}` : "") + (tier === "balanced" ? " (the model's own settings)" : "");
     },
     applyModelDefaults(m = this.currentModel, quiet = false) {
       const d = m && (this.modelDefaults || {})[m.id];
@@ -13621,6 +13652,28 @@ const protoartApp = createApp({
         this.controlMap = null;
       }
       this.selectModel(id);
+    },
+    // ⛔ why an Image to image mode can't run right now ("" when it can): it's greyed out with zigzag lines and this
+    // line as its tooltip (still clickable: the mode opens, its model list shows what to pick). Edit with words and the
+    // modes built on it need an edit model on this Mac; 🔄 Change it, 🖌 Inpaint and ↔ Expand (with the model) use the
+    // model picked at the top: SD 1.5 / SDXL for all three, a fast-engine model (Z-Image, ERNIE, FLUX, Klein…) for Change it
+    i2iModeWhy(mode) {
+      const editIds = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "fibo2_turbo_mlx_q4", "h3_image", "moss_mlx"];
+      if (["edit", "camera", "combine", "tryon", "mix", "headswap"].includes(mode)) {
+        const have = this.models.some((m) => editIds.includes(m.id) && this.isInstalled(m) && !(m.id === "moss_mlx" && mode !== "edit"));
+        return have ? "" : "Needs an edit model on this Mac: download FLUX.2 Klein 4B (Models tab; about 4 GB, fine on 8 GB Macs)";
+      }
+      const m = this.currentModel;
+      if (!m || !["change", "inpaint", "outpaint"].includes(mode)) return "";
+      const sd = ["sd15", "sdxl"].includes(m.family) && m.engine !== "mlx";
+      const fast = m.engine === "mlx" && FAST_I2I.includes(m.family);
+      const name = (m.label || "").split(" · ")[0];
+      if (mode === "change" && !sd && !fast) return `${name} can't start from a picture: pick an SD 1.5, SDXL, Z-Image, ERNIE, FLUX or Klein model at the top`;
+      if (mode === "inpaint" && !sd && !this.installedModels.some((x) => x.inpaint))
+        return `${name} can't redraw a painted part: Inpaint uses an SD 1.5 / SDXL model (pick one at the top) or ✨ Edit with words`;
+      if (mode === "outpaint" && !sd && this.form.outpaint_engine === "model")
+        return `${name} can't expand a picture: Expand with FLUX.2 Klein or the quick fill (in Expand's settings), or pick an SD 1.5 / SDXL model`;
+      return "";
     },
     editModel() {  // the model Edit with words uses
       return this.models.find((m) => m.id === "flux2_klein_mlx_q4") || null;

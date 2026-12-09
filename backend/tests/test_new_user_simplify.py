@@ -1,0 +1,55 @@
+"""New-user simplifications: Chain's 👉 Next strip (the first ⚠ in run order with a button that fixes it, else ✓ Ready),
+a template's description on one line, plainer words; Image to image's ⛔ modes the picked model can't do (zigzag lines,
+a line saying why); ⚡ Fast / ⚖ Balanced / ✨ Best from the model's own defaults."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = (ROOT / "app" / "renderer" / "app.js").read_text()
+HTML = (ROOT / "app" / "renderer" / "index.html").read_text()
+FLOW = (ROOT / "app" / "renderer" / "flow.js").read_text()
+CSS = (ROOT / "app" / "renderer" / "rack.css").read_text()
+
+
+def method(src, name):
+    i = src.index("    " + name + "(")
+    return src[i:src.index("\n    },", i) + 6]
+
+
+def test_chain_next_strip():
+    assert 'class="flow-next"' in HTML and "flowFix(flowTodo())" in HTML and 'class="flow-issues"' not in HTML
+    assert "Skip steps that haven't changed" in HTML and "follow a pose / shape" in HTML
+    assert ".flow-msg.clamp" in CSS and "flowTodo()" in FLOW and "flowFixKind(" in FLOW
+
+
+def test_fix_kind():
+    if not shutil.which("node"):
+        return
+    body = FLOW[FLOW.index("      flowFixKind(n, text) {"):]
+    body = body[:body.index("\n      },") + 9]
+    js = "const M = {" + body + "};\nconsole.log(JSON.stringify([" + ",".join(
+        f"M.flowFixKind({n}, {json.dumps(t)}).act" for n, t in [
+            ("{type: 'pic'}", "Choose a picture"), ("{type: 'make'}", "No model for this step yet (Models tab)"),
+            ("{type: 'make'}", "Write what to make (or write a prompt in Create)"), ("{type: 'redraw'}", "Cable a picture into its In")]) + "]));"
+    out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert out == ["pick", "models", "type", "go"]
+
+
+def test_i2i_modes_greyed():
+    assert HTML.count("cant: !!i2iModeWhy(") == 9 and "i2i-cant-line" in HTML and "button.cant" in CSS
+    assert "    i2iModeWhy(mode) {" in APP
+
+
+def test_speed_tiers():
+    if not shutil.which("node"):
+        return
+    body = method(APP, "qualityValues") + ",\n" + method(APP, "qualityTier")
+    js = ("const M = {" + body + "};\nconst me = { currentModel: { defaults: { steps: 25, width: 1024, height: 1024 } }, sys: { ram_gb: 8 }, form: { width: 1024, height: 1024, steps: 25 } };"
+          "me.qualityValues = M.qualityValues;\nconst few = { ...me, currentModel: { defaults: { steps: 8, width: 1024, height: 1024 } } };\n"
+          "console.log(JSON.stringify([M.qualityValues.call(me, 'fast'), M.qualityValues.call(me, 'best'), M.qualityValues.call(me, 'fast', 'i2i'),"
+          " M.qualityValues.call(few, 'fast', 'i2i'), M.qualityValues.call(few, 'best', 'i2i'), M.qualityTier.call(me)]));")
+    out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert out == [{"steps": 15, "width": 768, "height": 768}, {"steps": 38, "width": 1024, "height": 1024}, {"steps": 15},
+                   {"steps": 6}, {"steps": 10}, "balanced"]

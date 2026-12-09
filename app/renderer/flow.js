@@ -471,7 +471,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -810,6 +810,36 @@
           for (const t of this.flowNotes(n)) list.push({ id: n.id, level: "note", text: t, title: this.flowTitle(n) });
         }
         return list;
+      },
+      // 👉 the one thing to do next: the first ⚠ in run order, with a button that does it (choose the picture, open the
+      // Models tab, or go to the step and its box), else ✓ ready
+      flowTodo() {
+        if (!this.flow.nodes.length) return null;
+        const bad = this.flowIssues().filter((x) => x.level === "bad");
+        if (!bad.length) return { ready: true };
+        const order = Logic.order(this.flow.nodes, this.flow.links).map((n) => n.id);
+        bad.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+        const it = bad[0], n = this.flow.nodes.find((x) => x.id === it.id);
+        return { ...it, num: order.indexOf(it.id) + 1, more: new Set(bad.map((x) => x.id)).size - 1, fix: this.flowFixKind(n, it.text) };
+      },
+      flowFixKind(n, text) {  // what the 👉 button does for this ⚠, and its label
+        if (!n) return null;
+        if (n.type === "pic" && /^Choose a picture/.test(text)) return { act: "pick", label: "🖼 Choose a picture…" };
+        if (/Models tab|download|Models →/i.test(text)) return { act: "models", label: "📦 Open Models" };
+        if (/^(Write|Say|Describe)/.test(text)) return { act: "type", label: "✏️ Write it" };
+        return { act: "go", label: "Show me" };
+      },
+      flowFix(it) {
+        const n = it && this.flow.nodes.find((x) => x.id === it.id);
+        if (!n) return;
+        const f = this.flowFixKind(n, it.text) || { act: "go" };
+        if (f.act === "pick") return this.flowPickPicture(n);
+        if (f.act === "models") { this.tab = "models"; return; }
+        this.flowFocus(n.id);
+        if (f.act === "type") this.$nextTick(() => {
+          const el = document.querySelector(`[data-flow-node="${n.id}"] textarea`);
+          if (el) setTimeout(() => el.focus({ preventScroll: true }), 350);
+        });
       },
       flowFocus(id) {  // select a step and bring it into view
         this.flow.sel = id;
