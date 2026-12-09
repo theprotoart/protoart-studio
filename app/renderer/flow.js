@@ -189,6 +189,12 @@
               { type: "redraw", strength: 0.45, prefer: ["flux", "zimage", "ernie", "qwen21"], at: [2, 0] },
               { type: "facedetail", strength: 0.35, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [3, 0] }, { type: "tool", tool: "enhance", at: [4, 0] }],
       links: [[0, 1, "guide"], [1, 2], [2, 3], [3, 4]] },
+    { id: "facerepair", cat: "fix", icon: "🩹", label: "Repair a damaged face with photos of the person", tip: "Picture 1 is the damaged photo (stains, paint, scratches, tears, blur over the face); Pictures 2 and 3 are clear photos of the same person. An edit model cleans the damage and rebuilds the face from those photos, 🔁 Face swap (HyperSwap) puts their exact likeness back from the same photos, then the face is restored and it's enlarged. Only people who agreed to it, or your own family's photos",
+      steps: [{ type: "pic", at: [0, 0], name: "the damaged photo" }, { type: "pic", at: [0, 1], name: "a clear photo of them" }, { type: "pic", at: [0, 2], name: "another clear photo" },
+              { type: "edit", pics: 2, at: [1, 0], recipe: "face_repair", faceRefs: true, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
+              { type: "faceswap", facePics: 1, swapModel: "hyperswap", at: [2, 0] },
+              { type: "tool", tool: "faces", at: [3, 0] }, { type: "tool", tool: "enhance", at: [4, 0] }],
+      links: [[0, 3], [1, 3, "p2"], [2, 3, "p3"], [3, 4], [1, 4, "face"], [2, 4, "f2"], [4, 5], [5, 6]] },
     { id: "restorefull", cat: "fix", icon: "🧓", label: "Old photo: repair, faces, upscale, colour", tip: "In the order restorers use: an edit model repairs scratches, creases and fading first, faces are restored, it's enlarged, and colour is added last (take the colour step out to keep it black and white)",
       steps: [{ type: "pic" }, { type: "edit", prompt: "Restore this old photo: remove the scratches, dust, creases, stains and tears, and repair the faded and damaged areas. Keep every face, expression, detail and the composition exactly as they are. Don't add colour.", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "flux2_klein9b_mlx_q4", "h3_image"] },
               { type: "tool", tool: "faces" }, { type: "tool", tool: "enhance" },
@@ -762,6 +768,7 @@
           const { prefer, at, ...set } = st;
           Object.assign(n, set);
           if (n.recipe && !(n.prompt || "").trim()) n.prompt = (this.flowRecipe(n) || {}).prompt || "";  // its tested wording
+          if (n.recipe && Number(n.pics) >= 2) this.flowSyncExtraLine(n);  // (and the line naming the extra photos)
           if (prefer && ["make", "redraw", "edit", "style", "hires", "facedetail", "handfix"].includes(st.type)) {
             const m = this.flowPreferred(st.type, prefer);
             n.model = m ? m.id : "";
@@ -1035,6 +1042,16 @@
           this.flow.msg = `✏️ Your edit is now ${this.flowTitle(n)}'s picture: ▶ Run chain carries it on (↺ use the made one goes back)`;
         }
         this.flowSave();
+      },
+      // 🩹 Tools → Restore faces → Repair with photos of the person: the Tools picture into Chain's face-repair template
+      flowFaceRepairFrom(path) {
+        if (this.flow.running) return (this.flow.msg = "A chain is running: wait for it (or ■ Stop it) first.");
+        this.tab = "flow";
+        this.flowTemplate("facerepair", false);
+        const first = this.flow.nodes.find((n) => n.type === "pic");
+        if (first && path) first.path = path;
+        this.flowSave();
+        this.flow.msg = "🩹 Your damaged photo is in step 1: choose one or two clear photos of the same person in the next 🖼 steps, then ▶ Run chain.";
       },
       flowFocus(id) {  // select a step and bring it into view
         this.flow.sel = id;

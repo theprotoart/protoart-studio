@@ -3548,6 +3548,10 @@
             <input type="range" min="0" max="1" step="0.05" v-model.number="post.face_fidelity">
             <p class="mod-note">CodeFormer: non-commercial licence</p>
           </template>
+          <div class="row small face-repair-row">
+            <button class="ghost small" :disabled="!tool.source" @click.stop="flowFaceRepairFrom(tool.source && tool.source.path)"
+                    title="Heavy damage (stains, paint, tears, a face mostly gone)? Repair it with clear photos of the same person: opens Chain's 🩹 face-repair chain with this picture in it; add one or two photos of them, then Run">🩹 Repair with photos of them…</button>
+          </div>
           <div class="mod-foot">
             <button class="primary mod-go" :disabled="!tool.source" @click.stop="toolRestore">Restore faces</button>
             <span class="mod-plate">Face restorer · FR-1</span>
