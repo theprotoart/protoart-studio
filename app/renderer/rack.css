@@ -3349,3 +3349,16 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .illusion-picks { gap: 6px; align-items: center; flex-wrap: wrap; }
 .flow-queue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; border: 1px dashed #6a6a70; border-radius: 6px; flex-shrink: 0; }
 .flow-queue-item { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.06); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-depthlib { border: 1px solid #4a4a50; border-radius: 8px; padding: 8px 10px; flex-shrink: 0; background: rgba(0,0,0,0.18); }
+.flow-depthlib-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.flow-depthlib-top .grow { flex: 1; }
+.flow-depthlib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 260px; overflow: auto; }
+.fn-depthlib-item.pick { cursor: pointer; }
+.fn-depthlib-item.pick:hover img { outline: 2px solid var(--accent, #e8b84a); }
+.fn-depthlib-item .fn-x.danger { background: #b3261e; color: #fff; }
+.flow-dedit { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.flow-dedit-canvas { width: 100%; max-height: 380px; object-fit: contain; background: #111; border-radius: 6px; }
+.flow-dedit-controls { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.flow-dedit-controls input[type=text], .flow-dedit-controls input:not([type]) { width: 100%; box-sizing: border-box; }
+.fn-depthlib-item .fn-adj { right: auto; left: 2px; }
+.flow-dedit-controls .row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }

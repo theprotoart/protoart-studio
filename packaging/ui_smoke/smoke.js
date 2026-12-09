@@ -216,6 +216,11 @@ const CHECK = `
       ["models-add-civitai", (vm) => { vm.tab = "models"; vm.openModelsPanel("civitai"); }],
       ["flow-queue", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); vm.flow.running = true; vm.flow.at = vm.flow.nodes[2].id;
                                vm.flow.pending = [{ id: 1, label: "5 steps · “a knight in the rain”" }, { id: 2, label: "5 steps · “a knight at sunset”" }]; }],
+      ["flow-depthlib", (vm) => { vm.tab = "flow"; vm.flowTemplate("depthref", false);
+                                  vm.flowUi.depthMaps = [{ name: "living room", path: "/tmp/d1_depth.png" }, { name: "two people", path: "/tmp/d2_depth.png" }];
+                                  vm.flowUi.depthLib = true; vm.flowUi.depthPick = vm.flow.nodes[0].id; }],
+      ["flow-depthedit", (vm) => { vm.tab = "flow"; vm.flowTemplate("depthref", false); vm.flowUi.depthLib = true;
+                                   vm.flowUi.dEdit = { src: "/tmp/d1_depth.png", name: "living room", far: 0.2, near: 0.9, gamma: 1.4, blur: 2, invert: false, saveAs: "living room adjusted", node: null }; }],
       ["i2i-cant", (vm) => { vm.tab = "i2i"; vm.setUiMode("advanced"); const m = vm.models.find((x) => ["fibo2", "anima", "ideogram4", "h3"].includes(x.family));
                              if (m) vm.form.model = m.id; vm.form.i2i_mode = "inpaint"; vm.form.init_image = "/tmp/p1.png"; }],
       ["create-speed", (vm) => { vm.tab = "create"; vm.setUiMode("advanced"); const m = vm.models.find((x) => x.family === "sdxl") || vm.models[0];
@@ -281,7 +286,7 @@ const CHECK = `
                               vm.train.see.items = [{ path: "/l/cat-step100.safetensors", step: 100, image: "/x/a.png", score: 41 },
                                                     { path: "/l/cat-step200.safetensors", step: 200, image: "/x/b.png", score: 72 },
                                                     { path: "/l/cat.safetensors", step: 300, final: true, image: "/x/c.png", score: 78 }]; vm.train.see.idx = 1; }]]) {
-      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; (0, eval)("(" + src + ")")(vm); }, setup.toString());
+      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) vm.flowUi.depthLib = false; (0, eval)("(" + src + ")")(vm); }, setup.toString());
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(OUT, `${width}-${name}.png`), fullPage: true });
       const bad = await page.evaluate(CHECK);

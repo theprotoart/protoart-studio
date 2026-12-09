@@ -1471,6 +1471,7 @@
         <div v-if="flowUi.more" class="flow-more-menu" @click.self="flowUi.more = false">
           <button class="ghost small" :disabled="!flow.nodes.length" @click="flowSaveMineAsk(); flowUi.more = false" title="Keep this chain on this Mac: it's listed in 📚 Templates → ⭐ My chains, to open again any time">⭐ Save to My chains…</button>
           <button class="ghost small" :disabled="!flow.nodes.length" @click="flowExport(); flowUi.more = false" title="Save this chain as a .json file (to keep or share; the pictures aren't in it)">⤓ Save chain as a file…</button>
+          <button class="ghost small" @click="flowDepthLibOpen(null); flowUi.more = false" title="Your depth maps, kept on this Mac like presets: import your own, use one in a step, delete any">📌 Depth map library…</button>
           <button class="ghost small" :disabled="flow.running" @click="$refs.flowOpen.click(); flowUi.more = false" title="Open a chain saved with ⤓ Save, or a ComfyUI workflow (.json, a .zip of them as Civitai gives them, or a picture ComfyUI saved with its workflow): its samplers and tools become steps. Or drop the file on the canvas.">📂 Open a chain or ComfyUI workflow…</button>
           <label class="check small" title="Like ComfyUI: a step whose settings and picture coming in haven't changed since the last run keeps its picture instead of being made again (↻ on a step makes it again)"><input type="checkbox" v-model="flow.reuse" @change="flowSave"> ♻ Skip steps that haven't changed</label>
           <span class="flow-zoom">Zoom <button class="ghost small" @click="flowZoomTo(Math.max(0.35, +(flow.zoom / 1.2).toFixed(2)))" title="Zoom out">−</button>
@@ -1552,6 +1553,55 @@
           <button v-if="it.level === 'bad'" class="ghost small" @click.stop="flowFix(it)">{{ flowFixKind(flow.nodes.find((x) => x.id === it.id), it.text).label }}</button></li>
       </ul>
     </div>
+    <div v-if="flowUi.depthLib" class="flow-depthlib">
+      <div class="flow-depthlib-top">
+        <b>📌 Depth map library</b>
+        <span class="hint">{{ flowUi.depthPick ? 'Click one to put it in “' + flowTitle(flow.nodes.find((x) => x.id === flowUi.depthPick) || {type: 'pic'}) + '”' : 'Kept on this Mac (small, greyscale). Use one from a 🖼 Picture step → 📌 Saved depth map…' }}</span>
+        <span class="grow"></span>
+        <button class="primary small" @click="$refs.depthImport.click()" title="Add depth maps from your Mac (PNG, JPEG, WebP…): each is kept as a small greyscale copy, named after its file. Your file isn't changed">＋ Import depth maps…</button>
+        <button class="ghost small" :disabled="!flowUi.depthFolder" @click="openFolder(flowUi.depthFolder)" title="The folder they're kept in">📂 Show in Finder</button>
+        <button class="ghost small" @click="flowUi.depthLib = false; flowUi.depthPick = null">✕ Close</button>
+      </div>
+      <div v-if="flowUi.dEdit" class="flow-dedit">
+        <canvas ref="depthEdit" class="flow-dedit-canvas" title="The depth map as the sliders set it (near is white)"></canvas>
+        <div class="flow-dedit-controls">
+          <b>🎚 Adjust: {{ flowUi.dEdit.name }}</b>
+          <label>Far cut-off <span class="mod-val">{{ flowUi.dEdit.far.toFixed(2) }}</span></label>
+          <div class="slider-ends"><small>keep everything</small>
+            <input type="range" min="0" max="0.95" step="0.01" v-model.number="flowUi.dEdit.far" @input="flowDepthDraw" aria-label="Far cut-off">
+            <small>only the nearest things</small></div>
+          <label>Near white <span class="mod-val">{{ flowUi.dEdit.near.toFixed(2) }}</span></label>
+          <div class="slider-ends"><small>near things reach white sooner</small>
+            <input type="range" min="0.3" max="1" step="0.01" v-model.number="flowUi.dEdit.near" @input="flowDepthDraw" aria-label="Near white">
+            <small>as made</small></div>
+          <label>Depth contrast <span class="mod-val">{{ flowUi.dEdit.gamma.toFixed(2) }}</span></label>
+          <div class="slider-ends"><small>flatter (more mid grey)</small>
+            <input type="range" min="0.3" max="3" step="0.05" v-model.number="flowUi.dEdit.gamma" @input="flowDepthDraw" aria-label="Depth contrast">
+            <small>stronger near / far</small></div>
+          <label>Smooth <span class="mod-val">{{ flowUi.dEdit.blur }} px</span></label>
+          <div class="slider-ends"><small>sharp edges</small>
+            <input type="range" min="0" max="12" step="1" v-model.number="flowUi.dEdit.blur" @input="flowDepthDraw" aria-label="Smooth">
+            <small>soft (fewer jagged edges)</small></div>
+          <label class="check"><input type="checkbox" v-model="flowUi.dEdit.invert" @change="flowDepthDraw"> Invert (near is black)</label>
+          <input v-model="flowUi.dEdit.saveAs" maxlength="60" placeholder="Name for the adjusted map">
+          <div class="row small">
+            <button class="primary small" :disabled="!flowUi.dEdit.saveAs.trim()" @click="flowDepthEditSave" title="Saves the adjusted map in the library and makes it the working one: the sliders start again from it, and the step it came from uses it">💾 Save as the working map</button>
+            <button class="link small" @click="flowDepthEditReset">↺ reset</button>
+            <button class="link small" @click="flowUi.dEdit = null">back to the library</button>
+          </div>
+        </div>
+      </div>
+      <p v-else-if="!flowUi.depthMaps.length" class="hint">Nothing here yet: ＋ Import depth maps…, or run a 🌊 Depth map step and press 📌 Save this depth map under its picture.</p>
+      <div v-if="!flowUi.dEdit" class="flow-depthlib-grid">
+        <div v-for="d in flowUi.depthMaps" :key="d.path" class="fn-depthlib-item" :class="{pick: !!flowUi.depthPick}" role="button" tabindex="0"
+             @click="flowUi.depthPick && flowDepthUse(flow.nodes.find((x) => x.id === flowUi.depthPick), d)" :title="flowUi.depthPick ? 'Use ' + d.name : d.name">
+          <img :src="fileUrl(d.path)" alt=""><span>{{ d.name }}</span>
+          <button class="fn-x fn-adj" @click.stop="flowDepthEdit(d.path, d.name)" title="🎚 Adjust it (cut-off, near white, contrast, smooth) and save the result as a new map">🎚</button>
+          <button class="fn-x" :class="{danger: flowUi.depthDel === d.path}" @click.stop="flowDepthDelete(d)"
+                  :title="flowUi.depthDel === d.path ? 'Click again to delete it for good' : 'Delete ' + d.name + ' from the library'">{{ flowUi.depthDel === d.path ? 'Delete?' : '✕' }}</button></div>
+      </div>
+    </div>
+    <input ref="depthImport" type="file" accept="image/*" multiple hidden @change="flowDepthImport">
     <p v-if="flow.msg || flow.offer" class="flow-msg" :class="{clamp: !flowUi.msgFull && !flow.offer}" @click="flowUi.msgFull = !flowUi.msgFull" :title="flowUi.msgFull ? '' : flow.msg">{{ flow.msg }}
       <button v-if="flow.offer === 'skip' && !flow.running" class="ghost small" @click.stop="flowRun({ skip: true })" title="Run the chain now, passing over the steps with a ⚠ (the picture goes straight through them, like ⏸ Bypass). Fix them later and run again">▶ Run without that step</button>
       <button v-if="flow.offer === 'resume' && !flow.running" class="ghost small" @click.stop="flowRun({ resume: true })" title="Carry on from the step that stopped: the steps that already finished are re-used, not made again">▶ Continue the run</button></p>
@@ -1633,13 +1683,6 @@
               <button class="ghost small" @click="flowPickPicture(n)" title="Or drag a picture from Finder onto this step">Choose a picture…</button>
               <button class="ghost small" @click="flowLibPick(n)" title="Pick one of your pictures from the Library (or drag one from the Library onto the Chain tab)">📚 From the Library…</button>
               <button class="ghost small" @click="flowDepthPickOpen(n)" title="📌 A depth map you saved (from a 🌊 Depth map step's 📌 Save): its layout, ready to cable into a guide">📌 Saved depth map…</button>
-              <div v-if="flowUi.depthPick === n.id" class="fn-depthlib" @pointerdown.stop>
-                <p v-if="!flowUi.depthMaps.length" class="hint">None saved yet: run a 🌊 Depth map step, then 📌 Save this depth map under its picture.</p>
-                <div v-for="d in flowUi.depthMaps" :key="d.path" class="fn-depthlib-item" role="button" tabindex="0" @click="flowDepthUse(n, d)" @keydown.enter="flowDepthUse(n, d)" :title="'Use ' + d.name">
-                  <img :src="fileUrl(d.path)" alt=""><span>{{ d.name }}</span>
-                  <button class="fn-x" @click.stop="flowDepthDelete(d)" :title="'Delete ' + d.name + ' from your saved depth maps'">✕</button></div>
-                <button class="link small" @click="flowUi.depthPick = null">close</button>
-              </div>
               <div v-if="!n.path" class="hint">or drop a picture here</div>
               <button v-if="tool.source" class="link small" @click="n.path = tool.source.path; flowSave()">use the Tools picture</button>
             </template>
@@ -1757,7 +1800,11 @@
                   <input v-model="flowUi.depthSave.name" maxlength="60" placeholder="Name it (e.g. living room, two people)" @keydown.enter="flowDepthSave(n)" @keydown.esc="flowUi.depthSave = null">
                   <button class="primary small" :disabled="!flowUi.depthSave.name.trim()" @click="flowDepthSave(n)">📌 Save</button>
                   <button class="link small" @click="flowUi.depthSave = null">cancel</button></template>
-                <button v-else class="link small" @click="flowUi.depthSave = { id: n.id, name: '' }" title="Keep this depth map (small, greyscale) to start another chain from: a 🖼 Picture step → 📌 Saved depth map…">📌 Save this depth map</button>
+                <template v-else>
+                <button class="link small" @click="flowDepthEdit(n.override || n.result, 'depth map', n)" title="🎚 Adjust the depth map with sliders (live), then save it as the working one: the steps after this one use it">🎚 Adjust…</button>
+                <span v-if="n.override" class="hint">📌 using your adjusted map · <button class="link small" @click="n.override = ''; flowSave()" title="Go back to the map this step makes">↺ use the made one</button></span>
+                </template>
+                <button v-if="!(flowUi.depthSave && flowUi.depthSave.id === n.id)" class="link small" @click="flowUi.depthSave = { id: n.id, name: '' }" title="Keep this depth map (small, greyscale) to start another chain from: a 🖼 Picture step → 📌 Saved depth map…">📌 Save this depth map</button>
               </div>
               <div v-if="n.showOpts && n.tool === 'cutout'" class="fn-opts">
                 <label title="Where the subject starts: lower keeps more (hair, fur, a tail); higher drops faint bits of background">Threshold <span class="mod-val">{{ (+flowOpt(n, 'threshold')).toFixed(2) }}</span></label>
@@ -2848,6 +2895,9 @@
             <template v-if="tool.latest.settings && tool.latest.settings.seconds"> · took {{ formatDuration(tool.latest.settings.seconds) }}</template>
             · <button class="link" @click="showInFolder(tool.latest.path)">Show in Finder</button>
             · <button class="link" @click="editIn(tool.latest)">✏️ edit in {{ editorName() }}</button></p>
+          <div v-if="tool.latest.kind === 'depth'" class="row tool-next">
+            <button @click="tab = 'flow'; flowDepthEdit(tool.latest.path, 'depth map')" title="Adjust it with live sliders (cut-off, near white, contrast, smooth), then save it into your depth map library (Chain → ⋯ → 📌 Depth map library)">🎚 Adjust &amp; save to the depth map library</button>
+          </div>
           <div v-if="tool.latest.kind !== 'depth'" class="row tool-next">
             <button v-if="!adj.open" @click="openAdjust(tool.latest)">🎚 Adjust the result</button>
             <button v-if="!pw.open" @click="openPuppet(tool.latest)" title="Put pins on the result and drag them to bend it">🪡 Puppet warp the result</button>
@@ -5475,8 +5525,9 @@
           <label class="check" title="Hair, hands, glasses or a microphone in front of the face stay in front (FaceFusion's occlusion finder, XSeg; ~70 MB the first time)"><input type="checkbox" :checked="form.swap.occlusion !== false" @change="form.swap.occlusion = $event.target.checked"> Keep what's in front of the face (hair, hands, glasses)</label>
           <label v-if="form.swap.occlusion !== false" class="check sub-check" title="Three occlusion finders (XSeg 1, 2 and 3) instead of one: a hand, a strand of hair or a cup is kept in front if any of them sees it. A little slower; ~140 MB more the first time"><input type="checkbox" :checked="form.swap.occlusion === 'many'" @change="form.swap.occlusion = $event.target.checked ? 'many' : true"> 🔍 Thorough (three finders)</label>
           <label class="check" title="Swap only the face itself: skin, eyes, eyebrows, nose and mouth. The hairline, ears and neck stay as they are, for cleaner edges (BiSeNet face parser; ~90 MB the first time)"><input type="checkbox" v-model="form.swap.region"> Only the face itself (not the hairline, ears or neck)</label>
-          <label v-if="swapModel.id !== 'blend'">Keep their expression: {{ form.swap.expression ? Math.round(form.swap.expression * 100) + '%' : 'off' }}</label>
-          <input v-if="swapModel.id !== 'blend'" type="range" min="0" max="1" step="0.05" v-model.number="form.swap.expression"
+          <label v-if="swapModel.id !== 'blend'" class="check" title="The person's own expression (smile, open mouth, raised eyebrows) brought back onto the new face with LivePortrait (~330 MB the first time). Off: the swapped face as it comes">
+            <input type="checkbox" :checked="+form.swap.expression > 0" @change="form.swap.expression = $event.target.checked ? 0.8 : 0"> 😊 Keep their expression{{ +form.swap.expression > 0 ? ': ' + Math.round(form.swap.expression * 100) + '%' : '' }}</label>
+          <input v-if="swapModel.id !== 'blend' && +form.swap.expression > 0" type="range" min="0.05" max="1" step="0.05" v-model.number="form.swap.expression"
                  title="The person's own expression (smile, open mouth, raised eyebrows) brought back onto the new face with LivePortrait. Off: the swapped face as it comes. ~330 MB the first time">
           <label class="check" title="Restore faces (CodeFormer, fidelity 0.7, blended 60% so skin texture survives) after the swap"><input type="checkbox" v-model="form.swap.restore"> Tidy the new face (CodeFormer · 0.7 · 60%)</label>
           <p class="hint">{{ swapModel.licence }}, and every result is checked: explicit results aren't saved. {{ swapModel.mb ? 'First use downloads ~' + swapModel.mb + ' MB.' : 'The first use downloads it.' }}</p>

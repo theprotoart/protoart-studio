@@ -486,7 +486,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -885,18 +885,88 @@
       },
       // 📌 Saved depth maps: kept like presets (backend depth_library: ≤ 768 px greyscale PNGs named "…_depth.png", so a
       // guide takes them as maps already made)
-      async flowDepthPickOpen(n) {
-        if (this.flowUi.depthPick === n.id) { this.flowUi.depthPick = null; return; }
+      async flowDepthLoad() {
         const r = await call("depth_saved_list").catch((e) => { this.flow.msg = "📌 " + e.message; return null; });
         this.flowUi.depthMaps = (r && r.maps) || [];
-        this.flowUi.depthPick = n.id;
+        this.flowUi.depthFolder = (r && r.folder) || "";
       },
+      async flowDepthLibOpen(n) {  // 📌 the library panel: for a Picture step (click one to use it), or to manage it
+        this.flowUi.depthPick = n ? n.id : null;
+        this.flowUi.depthDel = "";
+        await this.flowDepthLoad();
+        this.flowUi.depthLib = true;
+      },
+      flowDepthPickOpen(n) { return this.flowDepthLibOpen(n); },
       flowDepthUse(n, d) {
+        if (!n) return;
         n.path = d.path;
         if (!n.name) n.name = d.name;
-        this.flowUi.depthPick = null;
+        Object.assign(this.flowUi, { depthPick: null, depthLib: false });
         this.flowSave();
         this.flow.msg = `📌 ${d.name}: cable it into a step's 🦴 guide (Make with a depth ControlNet), or into ✏️ Edit with words (“Image 1 is a depth map…”)`;
+      },
+      // 🎚 Adjust a depth map, live as the sliders move (on the app's side, at ≤ 768 px): Far cut-off (farther turns
+      // black), Near white (levels), Depth contrast (a curve), Smooth (blur), Invert; 💾 saves it into the library as the
+      // working map (the sliders start again from it; a Picture step or the depth step it came from uses it)
+      flowDepthEdit(path, name, n = null) {
+        if (!path) return;
+        this.flowUi.dEdit = { src: path, name: name || "depth map", far: 0, near: 1, gamma: 1, blur: 0, invert: false,
+                              saveAs: (name || "depth map") + " adjusted", node: n ? n.id : (this.flowUi.depthPick || null) };
+        this.flowUi.depthLib = true;
+        this._dImg = null;
+        const img = new Image();
+        img.onload = () => { this._dImg = img; this.$nextTick(() => this.flowDepthDraw()); };
+        img.src = this.fileUrl(path);
+      },
+      flowDepthEditReset() { Object.assign(this.flowUi.dEdit, { far: 0, near: 1, gamma: 1, blur: 0, invert: false }); this.flowDepthDraw(); },
+      flowDepthDraw() {
+        const e = this.flowUi.dEdit, img = this._dImg, cv = this.$refs.depthEdit;
+        if (!e || !img || !cv) return;
+        const k = Math.min(1, 768 / Math.max(img.naturalWidth, img.naturalHeight));
+        cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const ctx = cv.getContext("2d", { willReadFrequently: true });
+        ctx.filter = e.blur ? `blur(${e.blur}px)` : "none";
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        ctx.filter = "none";
+        const id = ctx.getImageData(0, 0, cv.width, cv.height), d = id.data;
+        const lut = new Uint8ClampedArray(256), far = +e.far, near = Math.max(far + 0.01, +e.near), g = 1 / Math.max(0.05, +e.gamma);
+        for (let i = 0; i < 256; i++) {
+          const v = i / 255;
+          let o = v <= far ? 0 : Math.min(1, (v - far) / (near - far));
+          o = Math.pow(o, g);
+          lut[i] = Math.round((e.invert ? 1 - o : o) * 255);
+        }
+        for (let i = 0; i < d.length; i += 4) {
+          const v = lut[Math.round(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114)];
+          d[i] = d[i + 1] = d[i + 2] = v;
+        }
+        ctx.putImageData(id, 0, 0);
+      },
+      async flowDepthEditSave() {
+        const e = this.flowUi.dEdit, cv = this.$refs.depthEdit;
+        if (!e || !cv || !e.saveAs.trim()) return;
+        const r = await call("depth_save", { data: cv.toDataURL("image/png"), name: e.saveAs.trim() }).catch((err) => { this.flow.msg = "📌 " + err.message; return null; });
+        if (!r) return;
+        const n = e.node && this.flow.nodes.find((x) => x.id === e.node);
+        if (n && n.type === "pic") n.path = r.path;
+        else if (n && n.type === "tool") n.override = r.path;  // the depth step hands this one on (↺ use the made one)
+        this.flowSave();
+        await this.flowDepthLoad();
+        this.flow.msg = `📌 Saved “${r.name}” as the working map` + (n ? ` (used by ${this.flowTitle(n)})` : "") + ": adjust it further, or close";
+        this.flowDepthEdit(r.path, r.name, n);  // the sliders start again from the saved one
+      },
+      async flowDepthImport(e) {  // ＋ Import depth maps… (several at once): kept as small greyscale copies, named after their files
+        const files = [...((e.target && e.target.files) || [])];
+        e.target.value = "";
+        let ok = 0;
+        for (const file of files) {
+          const p = window.bee.pathForFile(file);
+          const name = String(file.name || "depth map").replace(/\.[^.]+$/, "").replace(/[_-]depth$/i, "");
+          const r = await call("depth_save", { path: p, name }).catch((err) => { this.flow.msg = `📌 ${file.name}: ${err.message}`; return null; });
+          if (r) ok++;
+        }
+        await this.flowDepthLoad();
+        if (ok) this.flow.msg = `📌 ${ok} depth map${ok === 1 ? "" : "s"} added to the library`;
       },
       async flowDepthSave(n) {
         const s = this.flowUi.depthSave;
@@ -906,7 +976,9 @@
         this.flowUi.depthSave = null;
         this.flow.msg = `📌 Saved “${r.name}” (${r.width} × ${r.height}): a 🖼 Picture step → 📌 Saved depth map… brings it back`;
       },
-      async flowDepthDelete(d) {
+      async flowDepthDelete(d) {  // ✕ then “Delete?”: the library's copy is deleted (your own file, if imported, stays)
+        if (this.flowUi.depthDel !== d.path) { this.flowUi.depthDel = d.path; return; }
+        this.flowUi.depthDel = "";
         await call("depth_saved_delete", { name: d.name }).catch(() => null);
         this.flowUi.depthMaps = this.flowUi.depthMaps.filter((x) => x.path !== d.path);
       },
@@ -1641,6 +1713,7 @@
               }
               let out;
               if (n.type === "pic") out = { path: n.path };
+              else if (n.type === "tool" && n.override) { out = { path: n.override }; n.status = "📌 your adjusted map"; }
               else if (n.type === "prompts") out = { text: lines[li] };
               else {
                 let rec = await this.flowStep(n, src, ins);

@@ -51,3 +51,27 @@ def test_wider_ranges():
     assert 'min="1" max="254" step="1" :value="shp.thr || 128"' in html
     assert 'min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()"' in html
     assert 'min="0" max="2.5" step="0.05" v-model.number="n.guideScale"' in html
+
+
+def test_save_from_drawn_picture_and_editor():
+    import base64
+    import io
+    import tempfile
+    from PIL import Image
+    import depth_library
+    old = paths.HOME
+    paths.HOME = Path(tempfile.mkdtemp())
+    try:
+        buf = io.BytesIO()
+        Image.new("L", (1000, 500), 128).save(buf, "PNG")
+        r = depth_library.save(None, "adjusted", "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode())
+        assert r["width"] == 768 and r["height"] == 384 and Path(r["path"]).name == "adjusted_depth.png"
+        assert depth_library.folder_path().endswith("depthmaps")
+    finally:
+        paths.HOME = old
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    assert "flowDepthImport" in html and "flowDepthEditSave" in html and 'ref="depthEdit"' in html
+    assert "n.override" in flow and "📌 your adjusted map" in flow
+    assert "Adjust &amp; save to the depth map library" in html
+    assert ':checked="+form.swap.expression > 0"' in html

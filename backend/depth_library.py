@@ -20,11 +20,21 @@ def safe_name(name):
     return re.sub(r"\s+", " ", s) or "depth map"
 
 
-def save(src, name):
+def save(src, name, data=None):
+    """A depth map into the library: from a file (src), or from a picture drawn in the app (data: a PNG data URL,
+    🎚 Adjust's result)."""
+    import base64
+    import io
     from PIL import Image
-    p = Path(str(src or ""))
-    if not p.is_file():
-        raise ValueError("That depth map isn't there any more: run the chain again first.")
+    if data:
+        raw = base64.b64decode(str(data).split(",", 1)[-1])
+        if len(raw) > 40_000_000:
+            raise ValueError("That picture is too big.")
+        p = io.BytesIO(raw)
+    else:
+        p = Path(str(src or ""))
+        if not p.is_file():
+            raise ValueError("That depth map isn't there any more: run the chain again first.")
     nm = safe_name(name)
     out = folder() / f"{nm}_depth.png"
     k = 2
@@ -43,6 +53,10 @@ def listing():
     for f in sorted(folder().glob("*_depth.png"), key=lambda f: f.stat().st_mtime, reverse=True):
         out.append({"name": f.name[:-len("_depth.png")], "path": str(f), "saved": int(f.stat().st_mtime)})
     return out
+
+
+def folder_path():
+    return str(folder())
 
 
 def delete(name):

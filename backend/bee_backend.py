@@ -1450,10 +1450,10 @@ def handle_quick(cmd, a):
     if cmd in ("depth_saved_list", "depth_save", "depth_saved_delete"):  # 📌 Saved depth maps (Chain)
         import depth_library
         if cmd == "depth_save":
-            return depth_library.save(a.get("path"), a.get("name"))
+            return depth_library.save(a.get("path"), a.get("name"), a.get("data"))
         if cmd == "depth_saved_delete":
             return {"deleted": depth_library.delete(a.get("name"))}
-        return {"maps": depth_library.listing()}
+        return {"maps": depth_library.listing(), "folder": depth_library.folder_path()}
     if cmd == "make_shape":  # ⬛ any picture -> a solid shape to start from (its see-through outline, or its dark parts)
         import numpy as np
         import pictures
