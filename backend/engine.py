@@ -2022,8 +2022,8 @@ class Engine:
         import mlx_engine
         mlx_init, mlx_strength = None, None
         if args.get("init_image"):
-            if spec["family"] == "flux2":
-                raise UserError("FLUX.2 Klein changes a picture with ✨ Edit with words (Image to image): pick it there.")
+            # (FLUX.2 Klein too: the fast engine's Klein starts from a picture since mflux 0.24, as in ComfyUI's
+            # Klein image-to-image workflows: a KSampler on the encoded picture with a low denoise)
             import pictures
             from PIL import Image as _Im
             src = _Im.open(pictures.prepare(args["init_image"])).convert("RGB").resize((width, height), _Im.LANCZOS)
@@ -7912,6 +7912,11 @@ class Engine:
                 self._edit_fit(image, ew * eh).save(first)
                 ref_files = [str(first)]
                 ref_area = min(ew * eh, (640 * 640) if 0 < ram < 12 else (1024 * 1024))
+                if edit_id == "flux2_klein9b_mlx_q4" and 0 < ram < 12:
+                    # ⏱ Klein 9B on an 8 GB Mac does every step over all the pictures' pieces together (~70 s a step at
+                    # 768 with your picture alone): each extra picture or face close-up at 640 added about a third.
+                    # At 512 they add a fifth, and still show a face, an outfit or a style clearly
+                    ref_area = min(ref_area, 512 * 512)
                 for i, im in enumerate(ref_imgs):
                     p = tmp / f"edit_ref_{os.getpid()}_{i}.png"
                     self._edit_fit(im.convert("RGB"), ref_area).save(p)

@@ -33,7 +33,7 @@ def test_each_model_only_where_it_fits():
         return
     caps = _js("Object.fromEntries(Object.entries(%s).map(([k, m]) => [k, L.caps(m)]))" % json.dumps(MODELS))
     assert caps["moss"] == {"make": True, "redraw": False, "edit": False}
-    assert caps["klein"] == {"make": True, "redraw": False, "edit": True}
+    assert caps["klein"] == {"make": True, "redraw": True, "edit": True}  # (Klein starts from a picture on the fast engine)
     assert caps["h3"] == {"make": True, "redraw": False, "edit": True}
     assert caps["zit"] == {"make": True, "redraw": True, "edit": False}
     assert caps["sdxl"] == {"make": True, "redraw": True, "edit": False}
@@ -41,7 +41,7 @@ def test_each_model_only_where_it_fits():
     why = _js("[L.cantWhy(%s, 'redraw'), L.cantWhy(%s, 'redraw'), L.cantWhy(%s, 'edit'), L.cantWhy(%s, 'edit')]"
               % (json.dumps(MODELS["moss"]), json.dumps(MODELS["klein"]), json.dumps(MODELS["zit"]), json.dumps(MODELS["h3"])))
     assert "only makes new pictures" in why[0] and "Make step" in why[0]
-    assert "Edit with words step" in why[1]
+    assert why[1] is None  # (Klein redraws too now)
     assert "Redraw step" in why[2]
     assert why[3] is None
 

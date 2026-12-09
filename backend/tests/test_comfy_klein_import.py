@@ -77,7 +77,7 @@ def test_da3_camera_inputs():
     assert k.shape == (1, 1, 3, 3) and k[0, 0, 0, 2] == 252 and k[0, 0, 1, 2] == 189 and k[0, 0, 2, 2] == 1
 
 
-def test_klein_img2img_opens_as_edit_with_a_klein_model():
+def test_klein_img2img_opens_as_redraw_with_a_klein_model():
     if not shutil.which("node"):
         return
     r = comfy_chain.to_chain(KLEIN)
@@ -100,8 +100,8 @@ def test_klein_img2img_opens_as_edit_with_a_klein_model():
     assert p.returncode == 0, p.stderr[-800:]
     got = json.loads(p.stdout)
     assert got["ok"]
-    assert got["nodes"][1] == ["edit", "flux2_klein9b_mlx_q4", "realistic face", 0], got
-    assert "Evan" not in got["msg"] and "Vikkie" not in got["msg"] and "Edit with words" in got["msg"]
+    assert got["nodes"][1] == ["redraw", "flux2_klein9b_mlx_q4", "realistic face", 0], got  # (Klein redraws a picture now)
+    assert "Evan" not in got["msg"] and "Vikkie" not in got["msg"]
 
 
 def test_chain_kept_in_its_picture(tmp_path=None):

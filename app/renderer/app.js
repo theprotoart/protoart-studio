@@ -1589,7 +1589,7 @@ const REGION_TEMPLATES = [
 ];
 const APP_VERSION = "1.6.43";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
-const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2"];
+const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // (FLUX.2 Klein: 🔄 Change it with its picture as the start, mflux 0.24)
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
 // (set: what "Use these settings" applies; small: the size on Macs under 14 GB)
 const MODEL_GUIDES = {
@@ -2172,6 +2172,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.43: FIBO 2.0 on 8 GB Macs, transparent pictures, SeedVR2, restore a folder, pictures redrawn as SVG, 3-step video", items: [
+              "<b>🎨 VAE everywhere</b>: Image to image (🔄 Change it and the others, SD 1.5 / SDXL models) has the same VAE list as Create, each model remembering its own; a Chain step that draws (✨ Make, 🔄 Redraw, Hi-res, 🙂 Face detail) has its own VAE under ▾ more options (Automatic = the one its model remembers). Style helpers that use another model use that model's VAE, not Create's.",
+              "<b>⚡ FLUX.2 Klein changes a picture directly</b>: Image to image → 🔄 Change it and Chain's 🔄 Redraw work with Klein 4B / 9B on the fast engine (strength like the others); before, Klein could only ✨ Edit with words. ComfyUI Klein img2img workflows now open as a Redraw step.",
+              "<b>⏱ Klein 9B on 8 GB Macs</b>: 9B reads every picture you give it as extra work at each step (picture 1, More pictures, face close-ups), and is ~70 s a step at 768 on an 8 GB M1. Extra pictures and face close-ups are now read at 512 on Macs under 12 GB (about a third less work each), and a ⏱ hint says Klein 4B is about twice as fast.",
               "<b>✏️ MOSS-Image edits</b> (Image to image → Model → MOSS-Image · ✨ Edit with words): MOSS-Image changes your picture as you say, with chinoll's edit LoRA (~300 MB the first time; good at colour, outfit, light, season, style and expression). Up to 3 more pictures in More pictures: name them in the prompt (“Dress the person in image 1 in the outfit from image 2”). It uses the LoRA's settings (30 steps, CFG 4) on the best-quality MOSS-Image, so it's slow on an 8 GB Mac. The pictures are read by MOSS-Image's own FLUX.2 encoder (downloaded once if your copy doesn't have it). In 🔗 Chain it's in Edit with words' model list, and 📚 Templates → 🎨 Style has <b>📐 MOSS-Image edit + 4× upscale</b>: RunComfy's MOSS SFT edit workflow with the app's ⬆ Upscale standing in for its PiD 4× decoder (which needs a big graphics card); a ComfyUI workflow with a PiD decoder opens the same way.",
               "<b>🕺 Pose transfer (MiniMax-H3)</b> (Image to image → ✏️ Edit with words → recipe): your picture keeps its person, clothes and background, and takes the pose of the person in the picture you put in More pictures. It uses the H3-Image Pose Transfer LoRA (supermansundies, ~300 MB, downloaded from its page the first time; its page states no licence of its own, so MiniMax-H3's Community License applies) with its maker's settings (6 steps, LCM). Best when both pictures have a similar camera angle; the face is only roughly kept, so a 🔁 Face swap after it can help.",
               "<b>Threshold sliders</b>: Image to image's ⬛ shape Threshold now redraws instantly as you drag (the finished shape follows when you let go: it waited for the backend at every step before). In 🔗 Chain, ✂ Cut out (Threshold, Grow / shrink), ✏️ Edge map (Threshold low / high) and the new <b>⬛ Black shape (silhouette)</b> tool (Threshold, Solid, Light parts) have them in ⚙ settings, and every Chain slider follows your hand, saved when you let go.",
@@ -2182,7 +2185,7 @@ const protoartApp = createApp({
               "<b>🌊 Depth map looks</b>: besides Grey and Heat, <b>Turbo</b> (the most distance steps you can tell apart), <b>Viridis</b> (colour-blind friendly), <b>Magma</b> and <b>Plasma</b>, for reading depth by eye. A Chain depth step always makes the grey map the models need.",
               "<b>🧭 Chain is easier to start with</b>: an empty canvas offers three ways in (📚 a template, 🖼 a picture of yours, ✨ words) and says in one line what a chain is: a recipe, each step taking the picture from the one before. <b>🧭 Simple view</b> (on by default, on the toolbar) shows the steps most chains are made of in ＋ Add a step (<b>▾ all steps</b> for the rest), and keeps each step's LoRAs, guide and reference under <b>▾ more options</b> until you use them. Under the last step, <b>Next:</b> offers what usually comes next (🙂 Face fix, ⬆ Upscale, ✏️ Edit with words…) in one click, added and cabled. 🗑 Clear the canvas moved out of ⋯ to the right end of the toolbar, and asks first.",
               "<b>🔗 Pictures remember their chain</b> (as ComfyUI's do): every picture a chain makes keeps the chain inside (its steps and settings, no file paths; PNG pictures). Drop one on an empty Chain canvas and the chain that made it opens. Settings → no details in pictures leaves it out too.",
-              "<b>📂 ComfyUI workflows open better</b>: LoRAs and save nodes switched off in ComfyUI (Ctrl+B, bypassed or muted) are left out as ComfyUI does; FLUX.2 Klein image to image (a KSampler on the loaded picture) opens as ✏️ Edit with words with your Klein model, not another model that only shares a word with the file name (“real”); a LoRA is matched only by words that say what it is (not “r128”) and of the step's model type; Klein's empty negative stays empty; resize nodes (ImageScaleToMaxDimension…) aren't listed as missing; a ControlNet (Apply ControlNet) becomes the step's 🦴 guide with its kind (depth, canny, pose…) and strength. 📚 Templates → 🌊 Depth has <b>🏛 A new picture that follows a depth map</b> (ComfyUI's depth ControlNet tutorial as a chain).",
+              "<b>📂 ComfyUI workflows open better</b>: LoRAs and save nodes switched off in ComfyUI (Ctrl+B, bypassed or muted) are left out as ComfyUI does; FLUX.2 Klein image to image (a KSampler on the loaded picture) opens as a 🔄 Redraw step with your Klein model, not another model that only shares a word with the file name (“real”); a LoRA is matched only by words that say what it is (not “r128”) and of the step's model type; Klein's empty negative stays empty; resize nodes (ImageScaleToMaxDimension…) aren't listed as missing; a ControlNet (Apply ControlNet) becomes the step's 🦴 guide with its kind (depth, canny, pose…) and strength. 📚 Templates → 🌊 Depth has <b>🏛 A new picture that follows a depth map</b> (ComfyUI's depth ControlNet tutorial as a chain).",
               "<b>Chain steps show their picture on top</b>: the live preview while a step works, then its result, sit above its words and LoRAs. An ✏️ Edit with words step with more pictures names its first one too: the 🖼 step cabled into its In is tagged <b>→ picture 1</b>, like picture 2, 3 and 4.",
               "Fixed: Depth Anything 3 Small and Base stopped with “Required inputs (extrinsics_in, intrinsics_in) are missing”: they're given a plain camera now.",
               "<b>🎨 Run your prompt in many styles</b> (Create → 🎨 Styles, at the top of the panel): pick <b>★ Favourites</b>, <b>This tab</b> or <b>All styles</b> and press <b>▶ Run</b>: one picture in each style, with your prompt, the model and settings picked and the same seed, so only the style changes (like Image to image's 🎭 Run looks). They wait in the queue and you can stop after any picture. Fixed: 🐶 Make previews' pictures showed in Image to image's preview when you'd moved there while they ran; they're Create's wherever you are.",
@@ -3131,6 +3134,7 @@ const protoartApp = createApp({
               "<b>Which one should I use?</b> The same person in different pictures → Image prompt · <b>Face</b> (a close-up photo). A picture's style, outfit or colours → Image prompt · <b>Stronger</b>. A pose, drawing, silhouette or layout → <b>ControlNet</b> (OpenPose for poses, Line art or Scribble for drawings, Canny or Depth for shapes). They combine: Face + an OpenPose ControlNet keeps the person and copies the pose.",
               "<b>Any model can start from a picture</b> now except FLUX.2 Klein (which uses ✨ Edit with words): SD 1.5, SDXL, Anima, FLUX.1 Schnell and ERNIE (fast engine)." ] },
             { h: "Starting from a picture", items: [
+              "<b>VAE</b>: with an SD 1.5 / SDXL model, Image to image shows the VAE list (Automatic picks the right one). In Chain, a drawing step's VAE is under ▾ more options. <b>FLUX.2 Klein</b> can 🔄 Change it like the others; for the fastest Klein, use 4B, fewer More pictures and no face close-ups.",
               "<b>✨ Edit with words</b> uses FLUX.2 Klein (it's at the top of the model list while that mode is on). Its <i>✨ enhance now</i> turns a quick note into a clear instruction. The other modes have <b>✨ Enhance prompt</b> and the negative prompt's ✨ suggest / 🎲 random too.",
               "Pictures made in Image to image stay in Image to image and the Library; they don't fill Create's screen. <b>✕ Clear results</b> takes them off the screen. Drop another picture on 1 · Picture to replace it.",
               "<b>Inpainting models</b> (files like <i>dreamshaper_8Inpainting</i>) are made for filling in painted areas: the app recognises them, keeps them out of Create, and Inpaint and Expand use one automatically when your model at the top is the same type (switch: <b>🖌 Paint with an inpainting model</b>).",
@@ -9598,7 +9602,7 @@ const protoartApp = createApp({
       for (const k of ["cc", "dn", "hires", "inpaint", "outpaint", "regions", "face_detailer", "pose_image", "loras", "edit_refs", "tf", "mask"]) delete args[k];
       Object.assign(args, {
         model: m.id, i2i_mode: "change", init_image: f.init_image, i2i_use_init: true, use_init_size: true, fast: false,
-        strength: amt[0], num_images: 1, sampler: "", vae: "", steps: d.steps || 30, cfg: d.cfg || 6,
+        strength: amt[0], num_images: 1, sampler: "", vae: this.vaeFor(m), steps: d.steps || 30, cfg: d.cfg || 6,
         prompt: [String(w.words || "").trim(), "a portrait, masterpiece, best quality, highly detailed"].filter(Boolean).join(", "),
         negative_prompt: "blurry, low quality, deformed face, extra fingers, watermark, text, signature",
         face_id: { image: f.init_image, scale: 0.8 },
@@ -9675,7 +9679,7 @@ const protoartApp = createApp({
       for (const k of ["cc", "dn", "hires", "inpaint", "outpaint", "regions", "face_detailer", "pose_image", "loras", "edit_refs", "tf", "mask", "ip_adapter", "control"]) delete args[k];
       Object.assign(args, {
         model: m.id, i2i_mode: "change", init_image: start, i2i_use_init: true, use_init_size: true, fast: false,
-        strength, num_images: 1, sampler: "", vae: "",
+        strength, num_images: 1, sampler: "", vae: this.vaeFor(m),
         steps: fast ? Math.max(6, d.steps || 8) : d.steps || 30, cfg: fast ? d.cfg || 2 : Math.min(d.cfg || 5, 5),
         prompt: [String(w.words || "").trim(), "a portrait, masterpiece, best quality, highly detailed"].filter(Boolean).join(", "),
         negative_prompt: "blurry, low quality, deformed face, watermark, text, signature",
@@ -9695,7 +9699,7 @@ const protoartApp = createApp({
       for (const k of ["cc", "dn", "hires", "inpaint", "outpaint", "regions", "face_detailer", "pose_image", "loras", "edit_refs", "tf", "mask"]) delete args[k];
       Object.assign(args, {
         model: m.id, i2i_mode: "change", init_image: f.init_image, i2i_use_init: true, use_init_size: true, fast: false,
-        strength: amt[0], num_images: 1, sampler: "", vae: "",
+        strength: amt[0], num_images: 1, sampler: "", vae: this.vaeFor(m),
         steps: fast ? Math.max(6, d.steps || 8) : d.steps || 30, cfg: fast ? d.cfg || 2 : d.cfg || 6,
         prompt: [String(w.words || "").trim(), "masterpiece, best quality, highly detailed"].filter(Boolean).join(", "),
         negative_prompt: "blurry, low quality, deformed, watermark, text, signature",
@@ -13534,6 +13538,11 @@ const protoartApp = createApp({
       const id = m.id;
       const r = await call("vae_auto", { model: id }).catch(() => null);
       if (r && this.form.model === id) this.vaeAuto = r;
+    },
+    vaeFor(m) {  // the VAE a model remembers (Create → VAE), for jobs that use another model than Create's: "" = Automatic
+      const v = m && (this.vaeByModel || {})[m.id];
+      if (!v || v === "__own__") return v || "";
+      return (this.vaes || []).some((x) => x.name === v && x.family === m.family) ? v : "";
     },
     rememberVae() {
       if (!this.form.model) return;

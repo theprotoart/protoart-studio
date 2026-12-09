@@ -131,6 +131,7 @@
         </select>
         </div>
         <span v-if="i2iUsesKlein && editModelId() === 'h3_image'" class="hint">MiniMax-H3-Image · 4-bit · 🧠 Work size sets the time · the other modes use {{ currentModel && currentModel.family !== 'h3' ? currentModel.label : 'an SD model' }}</span>
+        <span v-else-if="i2iUsesKlein && editModelId() === 'flux2_klein9b_mlx_q4' && (sys.ram_gb || 0) > 0 && sys.ram_gb < 12" class="hint" title="Klein 9B works on all the pictures' pieces together at every step: your picture, the result, each picture in More pictures and each 🔍 face close-up. On an 8 GB Mac that's about 70 s a step at 768 px with your picture alone (4 steps ≈ 5 min, plus ~40 s loading it and its LoRAs the first time); each extra picture adds about a fifth. Klein 4B does the same in about half the time.">FLUX.2 Klein 9B · ⏱ ~5 min on this Mac (each extra picture or face close-up adds ~1 min; 4B is about twice as quick)</span>
         <span v-else-if="i2iUsesKlein && editModelId() === 'moss_mlx'" class="hint">MOSS-Image · edit LoRA (chinoll) · 30 steps · up to 3 More pictures, named “image 2”, “image 3”… in the prompt</span>
         <span v-else-if="i2iUsesKlein" class="hint">FLUX.2 · ⚡ fast engine · the other modes use {{ currentModel ? currentModel.label : 'the Create model' }}</span>
         <span v-else class="hint">{{ familyLabel }}<template v-if="form.loras.length"> · {{ form.loras.length }} LoRA{{ form.loras.length === 1 ? "" : "s" }}</template></span>
@@ -1813,6 +1814,11 @@
                 <button v-if="n.pics" class="link small" @click="flowPics(n, -1)" title="Take the last extra picture off (its cable goes too)">－ picture {{ (n.pics || 0) + 1 }}</button>
                 <span v-if="n.pics" class="hint">In: Picture 1 · then {{ ['Picture 2', 'Pictures 2–3', 'Pictures 2–4'][n.pics - 1] }}</span>
               </div>
+              <label v-if="['make', 'redraw', 'hires', 'facedetail'].includes(n.type) && flowAdv(n) && flowVaes(n)" class="fn-sub" title="The VAE this step's SD model uses (turns its internal picture into pixels). As in Create: the one this model remembers there, or Automatic">VAE
+                <select :value="n.vae || ''" @change="n.vae = $event.target.value; flowSave()">
+                  <option value="">As in Create ({{ vaeFor(models.find((x) => x.id === n.model)) || 'Automatic' }})</option>
+                  <option value="__own__">the model's own</option>
+                  <option v-for="v in flowVaes(n)" :key="'fv' + v.name" :value="v.name">{{ v.name }}</option></select></label>
               <div v-if="['make', 'redraw', 'hires'].includes(n.type) && flowAdv(n)" class="fn-extras">
                 <button v-if="n.guideOn || flowSDStep(n)" class="link small" :class="{on: n.guideOn}" @click="flowTogglePort(n, 'guide')" title="A guide picture: the new picture follows its pose, depth or edges (ControlNet, SD 1.5 / SDXL)">🦴 guide {{ n.guideOn ? 'on' : 'off' }}</button>
                 <button v-if="n.refOn || flowSDStep(n)" class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter, SD 1.5 / SDXL)">🖼 reference {{ n.refOn ? 'on' : 'off' }}</button>
@@ -5816,6 +5822,15 @@
         <div v-if="clipSkipOk && clipSkipHint" class="hint clip-hint">
           LoRA “{{ clipSkipHint.name }}” was trained with CLIP skip {{ clipSkipHint.value }}
           <button class="link" @click="form.clip_skip = clipSkipHint.value">use {{ clipSkipHint.value }}</button>
+        </div>
+        <div v-if="['sd15','sdxl'].includes(family) && currentModel?.engine !== 'mlx' && !i2iUsesKlein" class="vae-row i2i-vae">
+          <span class="clip-label" title="The VAE turns the model's internal picture into pixels (and your picture into the model's, here). Another VAE can fix washed-out colours or blotches (e.g. vae-ft-mse for SD 1.5). Shared with Create: each model remembers its own choice.">VAE</span>
+          <select v-model="form.vae" @change="rememberVae" title="Automatic picks the right VAE for each model. Only VAEs made for this model type are listed.">
+            <option value="">Automatic{{ vaeAuto ? ' · ' + (vaeAuto.name || "model's own") : '' }}</option>
+            <option value="__own__">the model's own</option>
+            <option v-for="v in compatibleVaes" :key="'iv' + v.name" :value="v.name">{{ v.name }}</option>
+          </select>
+          <button v-if="recommendedVae" class="link" @click="getRecommendedVae">⤓ get {{ recommendedVae.label }}</button>
         </div>
         <div class="row small">
           <button v-if="recSettings" class="ghost rec-btn" :class="{on: form.steps === recSettings.steps && form.cfg === recSettings.cfg}"

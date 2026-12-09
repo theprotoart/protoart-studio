@@ -215,7 +215,7 @@
     strong: "Transform it completely into the style, as if the style's artist had made this picture from scratch: their medium, exaggeration, simplification, palette and finish everywhere, while the subject, the pose and the layout stay recognizable.",
   };
   const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image", "moss_mlx"];  // (✏️ MOSS-Image with its edit LoRA)
-  const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2"];  // fast-engine kinds that start from a picture
+  const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
     TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, TPL_CATS, EDIT_IDS, PORT_GAP, STYLE_AMOUNTS,
@@ -227,7 +227,7 @@
     },
     isSD(m) { return !!m && ["sd15", "sdxl", "anima"].includes(m.family) && m.engine !== "mlx" && !m.inpaint; },
     // 🎭 Face detail on a newer model: the fast-engine kinds that start from a picture (each face cut out, redrawn, put back)
-    faceFast(m) { return !!m && m.engine === "mlx" && REDRAW_FAST.includes(m.family); },
+    faceFast(m) { return !!m && m.engine === "mlx" && REDRAW_FAST.includes(m.family) && m.family !== "flux2"; },  // (Face detail's fast kinds: not Klein)
     canFaces(m) { return Logic.isSD(m) || Logic.faceFast(m); },
     // a step's inputs, top to bottom: its main In, then a 🦴 guide (ControlNet) and a 🖼 reference (IP-Adapter) when on
     ports(n) {
@@ -638,7 +638,11 @@
       },
       // 🧭 a step's extras (LoRAs, 🦴 guide, 🖼 reference) show in Full view, when opened with ▾ more options, or once used
       flowAdv(n) {
-        return !!(this.flow.full || n.adv || (n.loras || []).length || n.guideOn || n.refOn);
+        return !!(this.flow.full || n.adv || (n.loras || []).length || n.guideOn || n.refOn || n.vae);
+      },
+      flowVaes(n) {  // 🎨 VAEs for a step's SD 1.5 / SDXL model (none for other kinds)
+        const m = this.models.find((x) => x.id === n.model);
+        return m && ["sd15", "sdxl"].includes(m.family) && m.engine !== "mlx" ? (this.vaes || []).filter((v) => v.family === m.family) : null;
       },
       flowSetFull(on) { this.flow.full = !!on; this.flowUi.allSteps = false; this.flowSave(); },
       // ＋ what usually comes next, for a step nothing is cabled out of yet (not words or a selection's own kind)
@@ -1301,12 +1305,7 @@
           return x ? { name: x.name, weight: l.weight ?? 1 } : null;
         };
         for (const st of r.steps) {
-          if ((st.type === "redraw" || st.type === "hires") && Logic.familyOf(st.model_name) === "flux2") {
-            // FLUX.2 / Klein image to image (a KSampler on the encoded picture): the app's Klein changes a picture by
-            // editing it, so it's an ✏️ Edit with words step: the picture stays, the prompt says what to make of it
-            st.type = "edit";
-            notes.push("Klein's image to image became ✏️ Edit with words: the picture is kept and the prompt says what to change (its denoise has no counterpart there)");
-          }
+          // (FLUX.2 Klein image to image: a 🔄 Redraw step since the fast engine's Klein starts from a picture)
           const d = st.from ? (depth[st.from] || 0) + 1 : 0;
           depth[st.id] = d;
           const rowOf = Object.values(byStep).filter((x) => depth[x.sid] === d).length;
@@ -1462,7 +1461,7 @@
         const f = this.form;
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
-          n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "",
+          n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : ""]);
@@ -1589,7 +1588,9 @@
         const m = this.models.find((x) => x.id === n.model);
         const words = (n.prompt || "").trim() || said;
         const d = (m && m.defaults) || {};
-        const extras = (args) => {  // 🎚 the step's LoRAs, 🦴 its guide, 🖼 its reference
+        const extras = (args) => {  // 🎚 the step's LoRAs, 🦴 its guide, 🖼 its reference, its VAE
+          // (SD 1.5 / SDXL: the step's own VAE, else the one its model remembers from Create; never Create's model's)
+          args.vae = m && ["sd15", "sdxl"].includes(m.family) && m.engine !== "mlx" ? (n.vae || (this.vaeFor ? this.vaeFor(m) : "")) : "";
           if ((n.loras || []).length) args.loras = n.loras.map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }));
           if (n.guideOn && ins.guide && ins.guide.path) {
             const gtype = this.flowGuideType(n);
@@ -1736,7 +1737,7 @@
     },
   };
   // a new step's settings (and what an older saved chain's steps get when they lack one)
-  Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, swapModel: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
+  Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, swapModel: "", vae: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
