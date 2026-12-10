@@ -112,6 +112,9 @@
           <optgroup v-if="editModelFibo()" label="FIBO 2.0 · ✨ Edit with words (keeps everything you don't name; non-commercial)">
             <option value="fibo2_turbo_mlx_q4" :disabled="['inpaint', 'outpaint'].includes(form.i2i_mode) || ramBlocked(editModelFibo())">FIBO 2.0 Edit Turbo · ✨ Edit with words (best for light, colours, season){{ ['inpaint', 'outpaint'].includes(form.i2i_mode) ? ' — not for this mode' : editModelFibo().cached ? '' : ' · ' + Math.round(editModelFibo().download_gb) + ' GB download' }}</option>
           </optgroup>
+          <optgroup v-if="editModelQwen()" label="Qwen-Image 2.1 · ✨ Edit with words (24 GB+ Macs; non-commercial)">
+            <option value="qwen21_turbo_mlx_q4" :disabled="['inpaint', 'outpaint', 'combine'].includes(form.i2i_mode) || ramBlocked(editModelQwen())">Qwen-Image 2.1 Turbo · ✨ Edit with words{{ ['inpaint', 'outpaint', 'combine'].includes(form.i2i_mode) ? ' — not for this mode' : ramBlocked(editModelQwen()) ? ' — needs a 24 GB+ Mac' : editModelQwen().cached ? '' : ' · ' + Math.round(editModelQwen().download_gb) + ' GB download' }}</option>
+          </optgroup>
           <optgroup v-if="editModelF3()" label="FLUX 3 Image Klein · ✨ Edit with words (up to 9 More pictures)">
             <option value="flux3_klein_mlx_q4" :disabled="['inpaint', 'outpaint'].includes(form.i2i_mode) || ramBlocked(editModelF3())">FLUX 3 Image Klein · ✨ Edit with words{{ ['inpaint', 'outpaint'].includes(form.i2i_mode) ? ' — not for this mode' : editModelF3().cached ? '' : ' · ' + Math.round(editModelF3().download_gb) + ' GB download' }}</option>
           </optgroup>
@@ -723,6 +726,26 @@
           </div>
         </div>
         <input ref="ipPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="onIpPicked">
+      </section>
+
+      <section v-if="family === 'flux'" class="ipa redux cfold" :class="{shut: cfShut('redux')}">
+        <label @click="cfToggle('redux', $event)">🧲 Picture look (FLUX Redux) <button class="onoff" :class="{on: !!(form.redux && form.redux.images && form.redux.images.length)}" @click.stop="form.redux && form.redux.images && form.redux.images.length ? (form.redux.images = []) : cfToggle('redux', $event)">{{ form.redux && form.redux.images && form.redux.images.length ? 'ON' : 'OFF' }}</button>
+          <span class="hint">FLUX.1's own Instant look: the new picture takes a reference picture's look, subject and colours (up to 4, mixed)</span><span class="cfold-chev" aria-hidden="true"></span></label>
+        <template v-if="form.redux">
+          <div class="redux-pics">
+            <div v-for="(img, i) in form.redux.images" :key="img" class="redux-pic"><img :src="fileUrl(img)" alt=""><button class="fn-x" @click="form.redux.images.splice(i, 1)" title="Take this picture off">✕</button></div>
+            <div v-if="form.redux.images.length < 4" class="ipa-drop" :class="{over: ipDragOver}" @dragover.prevent="ipDragOver=true" @dragleave="ipDragOver=false"
+                 @drop.prevent="ipDragOver=false; reduxAdd($event.dataTransfer && $event.dataTransfer.files)" @click="$refs.reduxPick.click()">
+              {{ form.redux.images.length ? '＋ another picture' : 'Drop a reference picture' }} <span class="hint">(or click to choose)</span></div>
+          </div>
+          <template v-if="form.redux.images.length">
+            <label>How much to borrow <span class="hint">{{ Number(form.redux.strength).toFixed(2) }}</span></label>
+            <input type="range" min="0.1" max="1.5" step="0.05" v-model.number="form.redux.strength">
+            <div class="hint slider-help">0.3–0.5 lets your words lead · 0.7 a close look · 1.0+ almost a variation of the picture</div>
+          </template>
+          <div class="hint">For new pictures (Create, Chain's Make), not from a start picture. About 1 GB the first time from Black Forest Labs: it's gated, so accept its licence on Hugging Face and save a token in Settings → Models. FLUX.1 [dev] Non-Commercial licence: pictures for personal use.</div>
+        </template>
+        <input ref="reduxPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.webp" multiple hidden @change="reduxAdd($event.target.files); $event.target.value = ''">
       </section>
       <section v-else class="ipa-stub">
         <span>🖼 <b>Instant look</b> <span class="hint">works with SD 1.5 and SDXL models: pick one at the top. With {{ currentModel ? currentModel.label.split(' · ')[0] : 'this model' }}, use</span></span>
@@ -1972,7 +1995,7 @@
                   <option v-for="v in flowVaes(n)" :key="'fv' + v.name" :value="v.name">{{ v.name }}</option></select></label>
               <div v-if="['make', 'redraw', 'hires'].includes(n.type) && flowAdv(n)" class="fn-extras">
                 <button v-if="n.guideOn || flowSDStep(n)" class="link small" :class="{on: n.guideOn}" @click="flowTogglePort(n, 'guide')" title="A guide picture: the new picture follows its pose, depth or edges (ControlNet, SD 1.5 / SDXL)">🦴 follow a pose / shape: {{ n.guideOn ? 'on' : 'off' }}</button>
-                <button v-if="n.refOn || flowSDStep(n)" class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter, SD 1.5 / SDXL)">🖼 copy a picture's look: {{ n.refOn ? 'on' : 'off' }}</button>
+                <button v-if="n.refOn || flowRefStep(n)" class="link small" :class="{on: n.refOn}" @click="flowTogglePort(n, 'ref')" title="A reference picture: the new picture takes its style (IP-Adapter on SD 1.5 / SDXL; 🧲 FLUX Redux on FLUX.1)">🖼 copy a picture's look: {{ n.refOn ? 'on' : 'off' }}</button>
               </div>
               <label v-if="n.guideOn" class="fn-sub">Follow
                 <select v-model="n.guideType" @change="flowSave"><option v-for="t in flowGuideTypes(n)" :key="t.id" :value="t.id">{{ t.label || t.id }}</option>
@@ -4851,6 +4874,13 @@
               <div class="shape-step"><b>2</b> Hide it in</div>
               <input type="text" v-model="form.tf.words.scene" placeholder="e.g. a misty pine forest at dawn with sunbeams" class="shape-text"
                      title="A whole scene: the shape is hidden in it (in the trees, roofs, clouds, waves…)">
+              <div v-if="editModelQwen()" class="row small illusion-model">
+                <span class="hint">Draw with:</span>
+                <div class="seg mod-seg">
+                  <button :class="{on: !illusionQwen()}" @click="form.edit_model = 'flux2_klein9b_mlx_q4'; shp.ill = ''" title="FLUX.2 Klein 9B with the LoRA's Klein version (strength 1.0–1.5, 1.25 suggested)">FLUX.2 Klein 9B</button>
+                  <button :class="{on: illusionQwen()}" :disabled="ramBlocked(editModelQwen())" @click="form.edit_model = 'qwen21_turbo_mlx_q4'; shp.ill = ''" :title="'Qwen-Image 2.1 Edit with the LoRA\'s Qwen 2.1 version (strength 1.0, about 152 MB; non-commercial)' + (ramBlocked(editModelQwen()) ? ': needs a 24 GB+ Mac' : '')">Qwen-Image 2.1</button>
+                </div>
+              </div>
               <div class="row small shape-size illusion-strength">
                 <label title="How strongly the shape shows through: lower hides it more (you have to squint), higher shows it boldly (it can look painted on, like pale bands in the sky)">🌀 How visible</label>
                 <span class="hint">{{ illusionStrength().toFixed(2) }} · {{ illusionStrength() < 0.7 ? 'barely there' : illusionStrength() < 1.1 ? 'well hidden' : illusionStrength() <= 1.4 ? 'balanced' : illusionStrength() <= 1.8 ? 'bold' : 'very bold: may look stamped on' }}</span>

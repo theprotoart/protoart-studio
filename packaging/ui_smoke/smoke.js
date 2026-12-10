@@ -26,6 +26,7 @@ const MOCK = `
       { id: "sdxl", label: "SDXL Base 1.0 · 8-bit", family: "sdxl", downloaded: true, installed: true },
       { id: "klein", label: "FLUX.2 Klein 4B · 4-bit", family: "flux2", engine: "mlx", downloaded: true, installed: true },
       { id: "zimage_turbo_mlx_q4", label: "Z-Image Turbo · 4-bit · ⚡ fast engine", family: "zimage", engine: "mlx", download_gb: 5.9, enough_ram: true },
+      { id: "flux_schnell_mlx_q4", label: "FLUX.1 Schnell · 4-bit · ⚡ fast engine", family: "flux", engine: "mlx", downloaded: true, installed: true },
       { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true },
     ],
     read_settings: {}, privacy_get: { strict: false }, main_folder_get: { path: "/Users/test/Protoart", subs: [], access: true },
@@ -225,6 +226,9 @@ const CHECK = `
       ["flow-mine-ctx", (vm) => { vm.tab = "flow"; document.documentElement.dataset.theme = "dark"; vm.flow.tpl = true; vm.flow.tplCat = "mine";
                                   vm.flow.mine = [{ name: "Night city", steps: 4, saved: 1700000000, source: "" }, { name: "Long name of a ComfyUI workflow that was opened", steps: 9, saved: 1700000000, source: "ComfyUI workflow" }];
                                   vm.flowUi.mineCtx = { c: vm.flow.mine[0], x: 120, y: 160 }; vm.flowUi.mineRename = { name: vm.flow.mine[1].name, value: "Better name" }; }],
+      ["create-redux", (vm) => { vm.tab = "create"; const m = vm.models.find((x) => x.family === "flux"); if (m) vm.form.model = m.id;
+                                 vm.form.redux = { images: ["/tmp/p1.png", "/tmp/p1.png"], strength: 0.7 };
+                                 vm.$nextTick(() => { const e = document.querySelector(".redux"); if (e) e.scrollIntoView({ block: "center" }); }); }],
       ["flow-depthlib", (vm) => { vm.tab = "flow"; vm.flowTemplate("depthref", false);
                                   vm.flowUi.depthMaps = [{ name: "living room", path: "/tmp/d1_depth.png" }, { name: "two people", path: "/tmp/d2_depth.png" }];
                                   vm.flowUi.depthLib = true; vm.flowUi.depthPick = vm.flow.nodes[0].id; }],

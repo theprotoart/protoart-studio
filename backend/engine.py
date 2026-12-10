@@ -192,6 +192,8 @@ MODELS = {
         "label": "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (24 GB+, non-commercial)", "family": "qwen21",
         "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/qwen-image-2-1-turbo-mflux-q4",
         "mlx_revision": "84970354375db04f65d3cd23ee7890ca11956e37", "mlx_base": "qwen-image-2.1-turbo",
+        # ✏️ the same weights edit pictures too (mflux's QwenImage21Edit: up to 10 pictures, 8 steps, no guidance)
+        "mlx_edit_class": "mflux.models.qwen21.variants.edit.qwen_image_21_edit:QwenImage21Edit",
         "mflux_min": [0, 24], "download_gb": 10.0, "engine_gb": 1.5, "min_ram_gb": 24,
         "license": "Qwen Research (non-commercial)",
         "defaults": {"width": 1024, "height": 1024, "steps": 8, "cfg": 1.0},
@@ -2050,6 +2052,7 @@ class Engine:
             prompt = [fix(x) for x in prompt] if isinstance(prompt, list) else fix(prompt)
         fam = spec["family"]
         fam_name = FAMILY_NAMES.get(fam, fam)
+        redux = self._redux_args(args, fam, mlx_init)
         pose = args.get("pose_image") if fam in ("flux2", "ernie") and not args.get("init_image") else None
         if pose and fam == "flux2":  # the new picture takes the pose picture's shape (Klein would crop it otherwise)
             width, height = self._pose_size(pose, width, height)
@@ -2066,7 +2069,8 @@ class Engine:
                 pose_files = self._klein_pose_pass(spec if fam == "flux2" else all_models()["flux2_klein_mlx_q4"],
                                                    args, prompt, width, height, n, seed,
                                                    args.get("loras") if fam == "flux2" else [], fam == "ernie")
-            ram = (self._mlx_load(spec, args.get("loras") or [], extra_loras=[transparent["lora"]] if transparent else None)
+            ram = (self._mlx_load(spec, args.get("loras") or [], extra_loras=[transparent["lora"]] if transparent else None,
+                                  variant="redux" if redux else None)
                    if fam != "flux2" or not pose else total_ram_gb())
             self.loaded_key = None
             self.family = fam
@@ -2120,6 +2124,8 @@ class Engine:
                         req.update(init_image=mlx_init, image_strength=mlx_strength)
                     if transparent:  # 🫥 the alpha branch makes it an RGBA picture
                         req["rgba"] = transparent["rgba"]
+                    if redux:  # 🧲 FLUX.1 Redux: the reference pictures' look goes in beside the words
+                        req.update(redux_images=redux["images"], redux_strengths=redux["strengths"])
                     if pose:  # ERNIE redraws Klein's posed picture: the pose stays, ERNIE's look takes over
                         change = max(0.2, min(0.9, float(args.get("pose_ernie_change") or 0.55)))
                         req.update(init_image=pose_files[i], image_strength=1.0 - change)
@@ -2180,6 +2186,9 @@ class Engine:
                     settings["face_restore"] = face_info
                 if mlx_init and not pose:  # Image to image → Change it on the fast engine
                     settings.update(init_image=str(args["init_image"]), strength=float(args.get("strength", 0.6)))
+                if redux:
+                    settings["redux"] = {"pictures": redux["names"], "strength": round(redux["strengths"][0], 2),
+                                         "by": "FLUX.1 Redux", "licence": "FLUX.1 [dev] Non-Commercial"}
                 if args.get("_raw"):  # a step of a bigger job (regions on the fast engine): not saved on its own
                     results.append({"image": image, "seed": img_seed, "seconds": round(secs, 1), "settings": settings})
                     continue
@@ -3240,6 +3249,42 @@ class Engine:
         finally:
             if 0 < ram < 24 and self.moss is not None:
                 self.moss.stop()  # give the memory back to macOS between jobs on smaller Macs
+
+    # 🧲 FLUX.1 Redux (Black Forest Labs, FLUX.1 [dev] Non-Commercial License; gated: accept it on Hugging Face and save
+    # a token in Settings → Models): a SigLIP picture reader and a small adapter turn up to 4 reference pictures into
+    # extra prompt tokens, so a FLUX.1 picture takes their look, subject and colours (FLUX's answer to IP-Adapter). The
+    # fast engine (mflux's Flux1Redux) downloads its ~1 GB the first time. Text to image only (no start picture).
+    REDUX_REPO = "black-forest-labs/FLUX.1-Redux-dev"
+
+    def _redux_args(self, args, fam, init):
+        r = args.get("redux") if isinstance(args.get("redux"), dict) else None
+        pics = [str(x) for x in ((r or {}).get("images") or ([r["image"]] if r and r.get("image") else [])) if x][:4]
+        if not pics:
+            return None
+        if fam != "flux":
+            raise UserError("🧲 FLUX Redux works with FLUX.1 models (Schnell, Dev, Krea Dev): pick one, or take the "
+                            "reference picture off.")
+        if init:
+            raise UserError("🧲 FLUX Redux makes new pictures from words and reference pictures: it can't start from a "
+                            "picture as well. Take the start picture off (or the Redux picture).")
+        import pictures
+        from PIL import Image as _Im
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        out = []
+        for i, p in enumerate(pics):
+            try:
+                im = _Im.open(pictures.prepare(p)).convert("RGB")
+            except Exception:
+                raise UserError("Couldn't open the 🧲 Redux reference picture.")
+            f = tmp / f"redux_{int(time.time() * 1000)}_{i}.png"
+            im.save(f)
+            out.append(str(f))
+        s = r.get("strength", r.get("scale", 0.7))
+        strengths = r.get("strengths") or [s] * len(out)
+        strengths = [max(0.05, min(2.0, float(x))) for x in strengths][:len(out)]
+        strengths += [strengths[-1]] * (len(out) - len(strengths))
+        return {"images": out, "strengths": strengths, "names": [os.path.basename(x) for x in pics]}
 
     def _mlx_load(self, spec, lora_reqs, allow_download=True, variant=None, extra_loras=None):
         """Get a fast-engine (MLX) model ready in its worker process. Returns this Mac's RAM in GB.

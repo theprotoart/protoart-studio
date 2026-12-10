@@ -294,6 +294,7 @@ function defaultForm() {
     hires: { on: false, scale: 1.5, strength: 0.45, steps: 15 },
     face_detailer: { on: false, strength: 0.4, prompt: "", max_faces: 4, min_face_pct: 0, confidence: 0.6, mask_grow: 0.18, mask_blur: 1, hair: false },
     ip_adapter: { image: "", kind: "style", scale: 0.6, take: "all" },  // take: all / style / layout (SDXL)
+    redux: { images: [], strength: 0.7 },  // 🧲 FLUX.1 Redux: up to 4 reference pictures (FLUX.1 Schnell / Dev / Krea Dev)
     photomaker: { images: [], style: 20 },  // 👤 PhotoMaker V2 (SDXL): your person from 1–4 photos; style = prompt-only steps %
     freeu: false,  // ✨ FreeU (SD 1.5 / SDXL)
     cfg_rescale: 0,  // 🎚 CFG rescale (SD 1.5 / SDXL)
@@ -1084,8 +1085,10 @@ const EDIT_RECIPES = [
   // 🌀 Hidden picture (optical illusion, the "QR Code Monster" idea): the shape is hidden in a whole scene, seen when you
   // squint or step back. FLUX.2 Klein 9B + the Optical Illusion LoRA (cranpeach, Civitai; its own trigger wording, kept
   // exactly). 9B only: there's no 4B version. Tested on an 8 GB Mac: ~5 min at 768 from a copy on the Mac's own drive
-  { id: "tf_illusion", label: "🌀 Hidden picture", group: "shape", chain: true, by: "cranpeach", files: { "9b": { url: "https://civitai.com/models/2432921?modelVersionId=2735539", name: "QRCodeMonster_000002750", mb: 158 } },
+  { id: "tf_illusion", label: "🌀 Hidden picture", group: "shape", chain: true, by: "cranpeach", files: { "9b": { url: "https://civitai.com/models/2432921?modelVersionId=2735539", name: "QRCodeMonster_000002750", mb: 158 }, qwen21: { url: "https://civitai.com/models/2432921?modelVersionId=3381026", name: "QRQwen21", mb: 152, weight: 1.0 } },
     p1: "the shape (black on white)", weight: 1.25, nostyle: true,
+    // the Qwen-Image 2.1 version of the same LoRA (strength 1.0, its own wording): used when ✏️ Edit model is Qwen-Image 2.1
+    prompt_qwen: "Transform the entire image into [SCENE] while preserving the outlines and shapes of the original image",
     tip: "Hides the shape (a spiral, a word, a heart, your own logo) inside a whole scene: up close it's a forest or a village, step back or squint and the shape appears. FLUX.2 Klein 9B with the Optical Illusion LoRA (about 158 MB, from Civitai).",
     slots: [{ id: "scene", kind: "item", label: "The scene", ph: "[SCENE]", dflt: "a misty pine forest at dawn with sunbeams" }],
     prompt: "turn the image into [SCENE] while preserving the outlines and shapes of the original image",
@@ -2187,6 +2190,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
+              "<b>🧲 FLUX Redux</b> (Create, with a FLUX.1 model: Schnell, Dev or Krea Dev): FLUX.1's own Instant look. Drop up to 4 reference pictures and the new picture takes their look, subject and colours, mixed with your words; <i>How much to borrow</i> from 0.1 (your words lead) to 1.5 (almost a variation). In 🔗 Chain, a FLUX.1 ✨ Make step's <i>🖼 copy a picture's look</i> uses it too. Black Forest Labs' FLUX.1 Redux (about 1 GB the first time) is gated: accept its licence on Hugging Face and save a token in Settings → Models. FLUX.1 [dev] Non-Commercial licence. New pictures only (not from a start picture).",
+              "<b>✏️ Qwen-Image 2.1 edits</b> (Image to image → Edit with words → Edit model, on 24 GB+ Macs): the Qwen-Image 2.1 Turbo you already have edits pictures too, with up to 3 More pictures. <b>🌀 Hidden picture</b> can draw with it: <i>Draw with: Qwen-Image 2.1</i> uses the Optical Illusion LoRA's Qwen 2.1 version (about 152 MB from Civitai, strength 1.0) and its own wording (“Transform the entire image into … while preserving the outlines and shapes of the original image”). 📚 Chain template <b>🌀 Optical illusion → a moving clip</b>: the illusion, then a slow 🎬 3D camera move through it.",
               "<b>▭ Mark a face or area</b> (a Chain 🖼 Picture step, under its picture): drag a box roughly around the face or the part to change. 🔁 Face swap then changes only the face in that box (a group photo: repair or swap one person), and ✏️ Edit with words, 🔄 Redraw and 🎨 Style change only that area (a 🎯 Select before them still wins). The 🩹 Repair a damaged face template uses it to fix one face out of several.",
               "<b>🔗 Chain controls</b>: <b>▶ Run this step only</b> (▶ on a step's title, or right-click it) makes just that step again after you change it, a new edge map, other words, re-using the steps before it when nothing in them changed. <b>⏻ Turn this whole workflow off</b> (right-click): every step cabled to it stops running, so a chain on the left and one on the right can run on their own. <b>■ Stop all</b> stops the running chain and empties the queue; the queue folds up (▸ Queued) and has <b>✕ Clear the queue</b>. <b>🎲 Seed</b> on the Chain bar: type a number to get the same picture again, <i>random</i> for a new one each run, <i>♻ last</i> to keep the last picture's seed while you change the words.",
               "<b>📚 Templates</b>: <b>🧠 By model</b> lists what each model can do (FLUX.2 Klein, MiniMax-H3, Z-Image, FLUX.1, SD 1.5 / SDXL, others, tools only), with ✓ when it's on this Mac and ⤓ when it still needs downloading in 📦 Models. New ones: <b>🧍 Person + pose + outfit → one picture</b> (a new 🦴 Pose map tool makes the stick figure), <b>🎭 Swap anything</b> (a face, hair, a top… from another picture, in the part a 🎯 Select names or the ▭ area), <b>🌀 Optical illusion</b> (a stencil first, then the Optical Illusion LoRA at 1.25) and <b>🧸 Rebuild a photo in a new look</b> (toy, clay, comic…). With ＋ Keep the steps already on the canvas, <b>🔗 Start it from the last picture on the canvas</b> joins a template to the end of your chain. Image to image → ✏️ Edit with words has <b>🎭 Swap anything (painted area)</b>: paint the part, Picture 2 has what goes there.",
@@ -3163,6 +3168,11 @@ const protoartApp = createApp({
               "<b>Set up once</b>: MiniMax-H3-Image must be set up first (video reads your description with its prompt reader), accept the MiniMax H3 Community License (like MiniMax-H3-Image's, it limits where and how the model may be used), and the video model (~29 GB) downloads with your first clip. Before that first clip the app also makes a quicker 4-bit copy of it (12.5 GB, about half an hour, once) on your Mac's drive when there's room, so each step has less to read." ] } ] },
         { id: "i2i", go: "i2i", icon: "🖼", title: "Image to image", summary: "Change a picture, or follow its structure with ControlNet",
           sections: [
+            { h: "🧲 FLUX Redux: a FLUX.1 picture that looks like yours", items: [
+              "Once: open huggingface.co/black-forest-labs/FLUX.1-Redux-dev, accept the licence, and save a Hugging Face token in Settings → Models.",
+              "In Create, pick a FLUX.1 model (Schnell, Dev or Krea Dev), open <b>🧲 Picture look (FLUX Redux)</b> and drop a picture (up to 4: their looks are mixed). Write what you want, set <i>How much to borrow</i> (0.3–0.5 lets the words lead, 0.7 a close look, 1.0+ almost a variation) and Generate. The first time downloads about 1 GB.",
+              "In Chain: a ✨ Make step with a FLUX.1 model → ▾ more options → 🖼 copy a picture's look, and cable the picture into its reference.",
+            ] },
             { h: "🔗 Chain: one face of several, one step again, two workflows, ComfyUI workflows", items: [
               "<b>Repair or swap one face in a group photo</b>: on the 🖼 Picture step press <b>▭ Mark a face or area…</b>, drag a box around that face (roughly is fine), <b>Use this area</b>. The 🔁 Face swap and ✏️ Edit with words steps after it change only that face. <i>No area (whole picture)</i> takes it off.",
               "<b>Change one step and make only it again</b>: change its settings (the edge map's thresholds, the words), then press <b>▶</b> on its title (or right-click → ▶ Run this step only). The steps before it are re-used when nothing in them changed; the ones after it wait for ▶ Run chain.",
@@ -8517,6 +8527,8 @@ const protoartApp = createApp({
       if (!sd || !args.hires?.on) delete args.hires;
       if (!sd || !args.face_detailer?.on) delete args.face_detailer;
       if (!sd || !args.ip_adapter?.image) delete args.ip_adapter;
+      // 🧲 FLUX.1 Redux: FLUX.1 models, making a new picture (not from a start picture)
+      if (this.family !== "flux" || !(args.redux?.images || []).length || args.init_image) delete args.redux;
       // regions: SD 1.5 / SDXL inside the model; FLUX.1 and ERNIE (fast engine) by parts (see regions_by_parts)
       const zs = this.zstyle.applied, fl = this.film.applied;  // 🎨 / 🎞 on top of the prompt: named in the picture's info
       if (zs && (args.prompt || "").startsWith(zs.pre)) args.style = zs.name;
@@ -9267,7 +9279,11 @@ const protoartApp = createApp({
     },
     illusionStrength() {  // 🌀 how strongly the shape shows through: 0.3 (barely there) to 2.5 (stamped on); 1.25 as its maker suggests
       const v = +this.shp.ill;
-      return v >= 0.3 && v <= 2.5 ? v : 1.25;
+      return v >= 0.3 && v <= 2.5 ? v : this.illusionQwen() ? 1.0 : 1.25;  // (its Qwen 2.1 version: 1.0)
+    },
+    illusionQwen(rec) {  // 🌀 Hidden picture made with Qwen-Image 2.1 Edit (its own LoRA version and wording)
+      const r = rec || EDIT_RECIPES.find((x) => x.id === "tf_illusion");
+      return !!(r && r.id === "tf_illusion" && this.editRecipeFile(r) === this.recipeFiles(r).qwen21);
     },
     shapeState() {  // 🔤 the Fill a shape card as it is, so ↺ Use these settings can put it back
       const w = this.form.tf.words || {}, pics = this.form.tf.pics || {};
@@ -9452,6 +9468,12 @@ const protoartApp = createApp({
       const got = [];
       for (const file of files) { const p = await this.preparePicture(window.bee.pathForFile(file)); if (p) got.push(p); }
       this.pmAdd(got);
+    },
+    reduxAdd(files) {  // 🧲 up to 4 reference pictures for FLUX.1 Redux
+      const r = this.form.redux || (this.form.redux = { images: [], strength: 0.7 });
+      if (!Array.isArray(r.images)) r.images = [];
+      for (const file of [...(files || [])].filter(isPicture))
+        this.preparePicture(window.bee.pathForFile(file)).then((p) => { if (p && r.images.length < 4 && !r.images.includes(p)) r.images.push(p); });
     },
     onIpDrop(e) {
       this.ipDragOver = false;
@@ -11855,6 +11877,7 @@ const protoartApp = createApp({
       if (!r || !r.files) return null;
       const files = this.recipeFiles(r);
       if (files.h3) return files.h3;  // 🕺 a MiniMax-H3 recipe
+      if (files.qwen21 && /^qwen21_/.test(this.form.edit_model || "") && this.editModelQwen()) return files.qwen21;  // 🌀 its Qwen 2.1 version
       return (this.editModelId() === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"] || files["9b"];  // 🌀 9B only
     },
     recipeFiles(r) {  // 🔀 a recipe's LoRA files: its own, or its alternative version's when you picked that
@@ -11891,7 +11914,8 @@ const protoartApp = createApp({
         this.status = `${r.label} runs on FLUX.2 Klein (${f.edit_model.includes("9b") ? "9B" : "4B"}): it keeps the photo's own detail and the face closer than MiniMax-H3.`;
       }
       if (!r && old && f.prompt === old.prompt) f.prompt = "";
-      if (r && r.id === "tf_illusion") this.status = "🌀 Hidden picture runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (about 5 minutes on an 8 GB Mac).";
+      if (r && r.id === "tf_illusion") this.status = this.illusionQwen(r) ? "🌀 Hidden picture runs on Qwen-Image 2.1 Edit with the Qwen version of the Optical Illusion LoRA (strength 1.0)."
+        : "🌀 Hidden picture runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (about 5 minutes on an 8 GB Mac).";
       if (r && r.files && !r.files["9b"] && !r.h3 && this.form.edit_model === "flux2_klein9b_mlx_q4") this.status = `${r.label} is made for Klein 4B: it uses 4B.`;
       if (r && r.h3) {  // 🕺 MiniMax-H3's recipe: its edit model, back to yours when you leave it
         this._recipeSaved = Object.assign(this._recipeSaved || {}, { edit_model: f.edit_model });
@@ -11931,7 +11955,8 @@ const protoartApp = createApp({
     // 🎚 Edit with words' own LoRAs: the ones of the edit model's type (FLUX.2 Klein, MiniMax-H3, MOSS-Image, FLUX 3);
     // a recipe's LoRA goes first, yours after it
     editLoraFamily(id = this.editModelId()) {
-      return /^flux2_klein/.test(id) ? "flux2" : id === "h3_image" ? "h3" : id === "moss_mlx" ? "moss" : id === "flux3_klein_mlx_q4" ? "flux3" : "";
+      return /^flux2_klein/.test(id) ? "flux2" : id === "h3_image" ? "h3" : id === "moss_mlx" ? "moss" : id === "flux3_klein_mlx_q4" ? "flux3"
+        : /^qwen21_/.test(id) ? "qwen21" : "";
     },
     editLoraOptions() {
       const fam = this.editLoraFamily(), have = new Set((this.form.edit_loras || []).map((l) => l.name));
@@ -11993,6 +12018,8 @@ const protoartApp = createApp({
       if (!r.files) return { recipe: r.id };  // no LoRA: the edit model you picked
       const l = this.editRecipeLora(r), file = this.editRecipeFile(r);
       const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
+      if (file && file === this.recipeFiles(r).qwen21)  // 🌀 Qwen-Image 2.1 Edit with the recipe's Qwen version of the LoRA
+        return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "qwen21_turbo_mlx_q4" };
       if (r.h3) return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "h3_image",  // 🕺 MiniMax-H3's own
                          pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" };
       return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
@@ -13610,9 +13637,9 @@ const protoartApp = createApp({
           }
         }
         if (rec && rec.id === "tf_illusion" && !this.editRecipeLora(rec))
-          return (this.error = "🌀 Hidden picture needs its LoRA first: press ⤓ Download on its card (about 158 MB, from Civitai).");
+          return (this.error = `🌀 Hidden picture needs its LoRA first: press ⤓ Download on its card (about ${this.illusionQwen(rec) ? 152 : 158} MB, from Civitai).`);
         // 🔤 Fill a shape always builds from its own wording (its card has no prompt box; an older prompt left in it was used)
-        const tfb = rec && rec.slots ? this.tfBuild(rec, rec.group === "shape" ? (rec.id === "tf_shape" && this.textFx() ? TEXT_FX_PROMPT : rec.prompt) : f.prompt) : null;  // 🎭 Transform a person: its boxes
+        const tfb = rec && rec.slots ? this.tfBuild(rec, rec.group === "shape" ? (rec.id === "tf_shape" && this.textFx() ? TEXT_FX_PROMPT : (this.illusionQwen(rec) && rec.prompt_qwen) || rec.prompt) : f.prompt) : null;  // 🎭 Transform a person: its boxes
         if (tfb && tfb.refs.length > this.editRefMax())
           return (this.error = `${rec.label}: this edit model takes ${this.editRefMax()} extra pictures and there are ${tfb.refs.length}. Type some of the items instead of dropping a picture, or pick FLUX 3 (9) or MiniMax-H3 (15) as the edit model.`);
         if (rec && !rec.slots) {  // 🧬 / 🔁 two-picture recipes
@@ -13836,6 +13863,9 @@ const protoartApp = createApp({
     editModelFibo() {  // FIBO 2.0 Edit Turbo: edits that keep everything not named (the light, colours, season…)
       return this.models.find((m) => m.id === "fibo2_turbo_mlx_q4") || null;
     },
+    editModelQwen() {  // ✏️ Qwen-Image 2.1 Turbo edits too (the same download; 24 GB+ Macs; non-commercial)
+      return this.models.find((m) => m.id === "qwen21_turbo_mlx_q4") || null;
+    },
     editModelMoss() {  // ✏️ MOSS-Image with its edit LoRA (the picture and up to 3 more as references)
       return this.models.find((m) => m.id === "moss_mlx") || null;
     },
@@ -13846,6 +13876,8 @@ const protoartApp = createApp({
       if (this.form.edit_model === "h3_image" && this.editModelH3() && !["outpaint", "combine"].includes(this.form.i2i_mode)) return "h3_image";
       if (this.form.edit_model === "moss_mlx" && this.editModelMoss() && this.form.i2i_mode === "edit") return "moss_mlx";
       if (this.form.edit_model === "flux3_klein_mlx_q4" && this.editModelF3() && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "flux3_klein_mlx_q4";
+      if (this.form.edit_model === "qwen21_turbo_mlx_q4" && this.editModelQwen() && !this.ramBlocked(this.editModelQwen())
+          && !["outpaint", "inpaint", "combine"].includes(this.form.i2i_mode)) return "qwen21_turbo_mlx_q4";
       if (this.form.edit_model === "fibo2_turbo_mlx_q4" && this.editModelFibo() && !this.ramBlocked(this.editModelFibo())
           && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "fibo2_turbo_mlx_q4";
       const nine = this.editModel9();

@@ -49,7 +49,7 @@ def test_engine_worker_and_ui_wiring():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert 'this.form.edit_model === "moss_mlx" && this.editModelMoss()' in app
     flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
-    assert '"h3_image", "moss_mlx"]' in flow and 'id: "mossedit"' in flow
+    assert '"h3_image", "moss_mlx"' in flow and 'id: "mossedit"' in flow
 
 
 def test_has_vae_encoder_reads_headers(tmp_path=None):

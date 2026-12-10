@@ -110,6 +110,12 @@
               { type: "edit", at: [2, 0], recipe: "tf_illusion", faceRefs: false, prefer: ["flux2_klein9b_mlx_q4"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
               { type: "tool", tool: "enhance", at: [3, 0] }],
       links: [[0, 1], [1, 2], [2, 3]] },
+    { id: "illusionclip", cat: "style", icon: "🌀", label: "Optical illusion → a moving clip", tip: "The optical illusion chain, then 🎬 a slow 3D camera move through the finished scene (from its depth), saved as a video: the picture itself isn't redrawn, so the hidden shape stays. Change the scene in the second edit step's words",
+      steps: [{ type: "pic", at: [0, 0], name: "the shape or picture" },
+              { type: "edit", at: [1, 0], faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4"], prompt: "turn the image into a black and white stencil against a white background" },
+              { type: "edit", at: [2, 0], recipe: "tf_illusion", faceRefs: false, prefer: ["flux2_klein9b_mlx_q4"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
+              { type: "tool", tool: "camera", at: [3, 0] }],
+      links: [[0, 1], [1, 2], [2, 3]] },
     { id: "restyle", cat: "style", icon: "🧸", label: "Rebuild a photo in a new look (toy, clay, comic…)", tip: "Picture 1 is rebuilt as a glossy plastic toy (or clay, a comic, a watercolour…: change the words in brackets), keeping the scene, pose, framing and faces",
       steps: [{ type: "pic", at: [0, 0], name: "your photo" },
               { type: "edit", at: [1, 0], faceRefs: true, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "h3_image"], prompt: "Rebuild picture 1 as a (glossy plastic toy), keeping the scene, pose, framing and faces of the original." },
@@ -276,7 +282,7 @@
     balanced: "Redraw it fully in the style: its medium, brushwork or line, shapes, colour palette, light and finish, while the content stays exactly the same.",
     strong: "Transform it completely into the style, as if the style's artist had made this picture from scratch: their medium, exaggeration, simplification, palette and finish everywhere, while the subject, the pose and the layout stay recognizable.",
   };
-  const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image", "moss_mlx"];  // (✏️ MOSS-Image with its edit LoRA)
+  const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image", "moss_mlx", "qwen21_turbo_mlx_q4"];  // (✏️ MOSS-Image with its edit LoRA)
   const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
@@ -474,8 +480,10 @@
     // what each step needs before ▶ Run (null when ready); models: what this Mac has, m: the step's model
     need(n, links, m, opts = {}) {
       // first: a guide / reference on a model that can't use one (else it would ask for a cable that can't help)
-      if ((n.guideOn || n.refOn) && m && !Logic.isSD(m) && ["make", "redraw", "hires"].includes(n.type))
-        return `A ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works with SD 1.5 and SDXL models: pick one, or switch the ${n.guideOn ? "guide" : "reference"} off`;
+      if (n.guideOn && m && !Logic.isSD(m) && ["make", "redraw", "hires"].includes(n.type))
+        return "A guide (ControlNet) works with SD 1.5 and SDXL models: pick one, or switch the guide off";
+      if (n.refOn && m && !Logic.isSD(m) && ["make", "redraw", "hires"].includes(n.type) && !(m.family === "flux" && n.type === "make"))
+        return "A reference picture works with SD 1.5 / SDXL (IP-Adapter) and with FLUX.1 in a Make step (🧲 FLUX Redux): pick one, or switch the reference off";
       for (const p of Logic.ports(n))
         if (!p.optional && !links.some((l) => l.to === n.id && (l.port || "in") === p.key))
           return p.key === "in" ? "Cable a picture into its In (drag from a step's Out)" : `Cable a picture into its ${p.label} (or ${/^(same face|picture) |^[A-F]\d$/.test(p.label) ? "take it off with －" : "switch the " + p.label + " off"})`;
@@ -915,7 +923,7 @@
               out.push(`LoRA “${l.name}” was made for ${this.familyName ? this.familyName(row.family) : row.family}, not ${m.label}: it may not work, or be refused`);
           }
         }
-        if (m && (n.guideOn || n.refOn) && !Logic.isSD(m)) out.push(`The ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works only with SD 1.5 / SDXL: ${m.label} leaves it out`);
+        if (m && (n.guideOn || (n.refOn && !(m.family === "flux" && n.type === "make"))) && !Logic.isSD(m)) out.push(`The ${n.guideOn ? "guide (ControlNet)" : "reference (IP-Adapter)"} works only with SD 1.5 / SDXL: ${m.label} leaves it out`);
         if (n.type === "edit" && n.recipe) {
           const r = this.flowRecipe(n);
           if (r && r.files && !this.flowRecipeLora(n)) out.push(`${r.label}'s LoRA isn't downloaded yet: press ⤓ Download in the step (or it's fetched when the chain runs)`);
@@ -1167,6 +1175,10 @@
         const lp = this.livePreview, j = this.runningJob;
         if (!lp || !this.flow.running || this.flow.at !== n.id || !j || j.id !== lp.job || !(this.opts && this.opts.previews)) return "";
         return this.jobIsChain && this.jobIsChain(j) ? lp.src : "";  // (not a Create job running before the chain's)
+      },
+      flowRefStep(n) {  // 🖼 a reference picture: IP-Adapter (SD 1.5 / SDXL) or 🧲 FLUX Redux (FLUX.1, Make)
+        const m = this.models.find((x) => x.id === n.model);
+        return !m || Logic.isSD(m) || (m.family === "flux" && n.type === "make");
       },
       flowSDStep(n) {  // 🦴 guide / 🖼 reference (ControlNet, IP-Adapter) work with SD 1.5 / SDXL models only
         const m = this.models.find((x) => x.id === n.model);
@@ -2124,7 +2136,10 @@
             args.control = { type: gtype, scale: Number(n.guideScale) || 0.8, start: 0, end: 1, already_map: Logic.isMapFor(ins.guide.path, gtype) };
             args.control_image = ins.guide.path;
           }
-          if (n.refOn && ins.ref && ins.ref.path) args.ip_adapter = { image: ins.ref.path, scale: Number(n.refScale) || 0.6, kind: "style" };
+          if (n.refOn && ins.ref && ins.ref.path) {
+            if (m && m.family === "flux") args.redux = { images: [ins.ref.path], strength: Number(n.refScale) || 0.7 };  // 🧲 FLUX.1 Redux
+            else args.ip_adapter = { image: ins.ref.path, scale: Number(n.refScale) || 0.6, kind: "style" };
+          }
           return args;
         };
         const fromPicture = (over) => {

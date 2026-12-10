@@ -178,6 +178,38 @@ def bake_loras():
     return total_ram_gb() >= 24
 
 
+REDUX_REPO = "black-forest-labs/FLUX.1-Redux-dev"
+REDUX_PATTERNS = ["image_encoder/*.safetensors", "image_encoder/config.json", "image_embedder/*.safetensors",
+                  "image_embedder/config.json"]
+
+
+def _redux_files(allow_download):
+    """FLUX.1 Redux's picture reader and adapter in the Hugging Face cache (mflux reads them from there). It's gated:
+    a clear message when the licence isn't accepted or no token is saved."""
+    from huggingface_hub import snapshot_download
+    try:
+        return snapshot_download(REDUX_REPO, local_files_only=True, allow_patterns=REDUX_PATTERNS)
+    except Exception:
+        if not allow_download:
+            raise RuntimeError("offline: FLUX.1 Redux isn't downloaded yet")
+    import huggingface_hub.constants as hc
+    hc.HF_HUB_OFFLINE = False
+    os.environ["HF_HUB_OFFLINE"] = "0"
+    send({"type": "status", "msg": "Downloading FLUX.1 Redux (first time only, ~1 GB)…"})
+    try:
+        return snapshot_download(REDUX_REPO, allow_patterns=REDUX_PATTERNS)
+    except Exception as e:
+        t = f"{type(e).__name__} {e}"
+        if any(k in t for k in ("401", "403", "Gated", "gated", "Unauthorized")):
+            raise RuntimeError("FLUX.1 Redux is gated: open huggingface.co/black-forest-labs/FLUX.1-Redux-dev, accept "
+                               "its licence (FLUX.1 [dev] Non-Commercial), and save a Hugging Face token in Settings → "
+                               "Models; then try again") from None
+        raise
+    finally:
+        hc.HF_HUB_OFFLINE = True
+        os.environ["HF_HUB_OFFLINE"] = "1"
+
+
 def _make(cls, **kw):
     """Build an mflux model; an mflux without the bake_lora option gets the call without it."""
     try:
@@ -431,7 +463,12 @@ class Worker:
             from mflux.models.flux.variants.txt2img.flux import Flux1
             config = {"schnell": ModelConfig.schnell, "dev": ModelConfig.dev, "krea-dev": ModelConfig.krea_dev}[base]()
             q = getattr(self, "quantize", None)  # official full-size files: shrink while loading (FLUX.1 Dev)
-            self.model = _make(Flux1, model_path=path, model_config=config, **({"quantize": int(q)} if q else {}), **lora_kw)
+            klass = Flux1
+            if variant == "redux":  # 🧲 FLUX.1 Redux: reference pictures as extra prompt tokens (its ~1 GB first)
+                from mflux.models.flux.variants.redux.flux_redux import Flux1Redux
+                _redux_files(allow_download)
+                klass = Flux1Redux
+            self.model = _make(klass, model_path=path, model_config=config, **({"quantize": int(q)} if q else {}), **lora_kw)
         elif self.family == "flux2":
             # "edit": the same weights, but it also looks at reference pictures (Image to image → Edit with words)
             from mflux.models.flux2.variants import Flux2Klein, Flux2KleinEdit
@@ -1025,6 +1062,11 @@ class Worker:
             kw["image_paths"] = list(a["image_paths"])
             if generic_edit and a.get("mask_path"):  # FIBO 2.0: only the painted area changes
                 kw["mask_path"] = a["mask_path"]
+        if a.get("redux_images"):  # 🧲 FLUX.1 Redux: the reference pictures' look beside the words
+            if self.family != "flux" or not (self.key and self.key[3] == "redux"):
+                raise RuntimeError("Redux reference pictures need FLUX.1 loaded with Redux")
+            kw["redux_image_paths"] = list(a["redux_images"])
+            kw["redux_image_strengths"] = [float(x) for x in (a.get("redux_strengths") or [])] or None
         rgba = a.get("rgba") if self.family == "flux2" else None
         self.keep_final, self.final = bool(rgba), None
         res = m.generate_image(**kw)
