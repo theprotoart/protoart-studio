@@ -35,6 +35,7 @@
     { id: "seedvr2", icon: "🌱", label: "SeedVR2 upscale", hint: "Bigger with real detail made up (SeedVR2 3B, 4-bit): 2× by default, a few minutes on 8 GB Macs" },
     { id: "depth", icon: "🌊", label: "Depth map (Depth Anything V2)", hint: "A grey picture of how far away everything is (near is light). Into ✏️ Edit with words (FLUX.2 Klein) it keeps the layout while the words change the rest" },
     { id: "canny", icon: "✏️", label: "Edge map (Canny)", hint: "White outlines on black. Into ✏️ Edit with words (FLUX.2 Klein) it keeps the shapes while the words change the rest" },
+    { id: "pose", icon: "🦴", label: "Pose map (OpenPose)", hint: "The person's pose as a coloured stick figure on black. Into ✏️ Edit with words with a photo of someone: they take that pose" },
     // 🌊 what the depth can do (postprocess/depth_fx.py): each reads the picture's depth itself
     { id: "lens_blur", icon: "🔭", label: "Lens blur (portrait mode)", hint: "What's at the focus stays sharp; nearer and farther things blur like a real lens" },
     { id: "fog", icon: "🌫", label: "Fog & distance haze", hint: "Mist that thickens with distance (farther colours paler and cooler)" },
@@ -87,11 +88,33 @@
     { id: "make", icon: "✨", label: "Make & refine", text: "New pictures, old model → new" },
     { id: "bigger", icon: "⬆", label: "Bigger", text: "Upscale with detail" },
     { id: "depth", icon: "🌊", label: "Depth", text: "Layout, lens blur, fog, 3-D" },
+    { id: "bymodel", icon: "🧠", label: "By model", text: "What each model can do" },
+  ];
+  // 🧠 Templates by model: the model a template likes best (its steps' prefer lists) -> one of these
+  const TPL_MODELS = [
+    { id: "klein", label: "FLUX.2 Klein", test: /klein|^flux2$/, about: "Fast editing with words and pictures: swaps, poses, repairs, styles" },
+    { id: "h3", label: "MiniMax-H3", test: /h3/, about: "Many pictures at once: characters, outfits, swaps (needs a 16 GB+ Mac to be quick)" },
+    { id: "zimage", label: "Z-Image", test: /zimage|z_image/, about: "Photoreal pictures from words, detail passes" },
+    { id: "flux", label: "FLUX.1", test: /^flux$|flux1/, about: "Pictures from words, older FLUX LoRAs" },
+    { id: "sd", label: "SD 1.5 / SDXL", test: /^sd15$|^sdxl$/, about: "ControlNet poses and depth, IP-Adapter, your older checkpoints" },
+    { id: "other", label: "Other (Ernie, Qwen, Moss)", test: /ernie|qwen|moss/, about: "Other picture models" },
+    { id: "tools", label: "No model (tools)", test: null, about: "Upscale, depth, faces: no picture model needed" },
   ];
   const PORT_GAP = 30;  // the extra inputs sit under the main one
   // 📚 Ready-made chains, after the layouts people start from most in ComfyUI. Each step: its type, settings, where it
   // sits (col, row) and the kinds of model it likes best (the first one of those on this Mac is picked).
   const TEMPLATES = [
+    { id: "illusion", cat: "style", icon: "🌀", label: "Optical illusion: a shape hidden in a scene", tip: "Picture 1 is any picture: first it becomes a black and white stencil, then FLUX.2 Klein 9B with the Optical Illusion LoRA (about 158 MB from Civitai, strength 1.25; try 1.0–1.5) turns that into a scene that keeps its outlines: up close a forest, step back and the shape appears. Change the scene in the second step's words",
+      steps: [{ type: "pic", at: [0, 0], name: "the shape or picture" },
+              { type: "edit", at: [1, 0], faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4"], prompt: "turn the image into a black and white stencil against a white background" },
+              { type: "edit", at: [2, 0], recipe: "tf_illusion", faceRefs: false, prefer: ["flux2_klein9b_mlx_q4"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
+              { type: "tool", tool: "enhance", at: [3, 0] }],
+      links: [[0, 1], [1, 2], [2, 3]] },
+    { id: "restyle", cat: "style", icon: "🧸", label: "Rebuild a photo in a new look (toy, clay, comic…)", tip: "Picture 1 is rebuilt as a glossy plastic toy (or clay, a comic, a watercolour…: change the words in brackets), keeping the scene, pose, framing and faces",
+      steps: [{ type: "pic", at: [0, 0], name: "your photo" },
+              { type: "edit", at: [1, 0], faceRefs: true, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "h3_image"], prompt: "Rebuild picture 1 as a (glossy plastic toy), keeping the scene, pose, framing and faces of the original." },
+              { type: "tool", tool: "enhance", at: [2, 0] }],
+      links: [[0, 1], [1, 2]] },
     // 🌊 what a picture's depth can do
     { id: "depthchar", cat: "depth", icon: "🌊", label: "Your character in a depth map's pose", tip: "Picture 1 gives the pose and layout (a depth map, or any photo: its depth is made), Picture 2 is your character, creature or object: it comes out in Picture 1's shape with Picture 2's look (RefControl depth LoRA, FLUX.2 Klein 4B), then sharpened and enlarged",
       steps: [{ type: "pic", at: [0, 0], name: "the pose / layout" }, { type: "pic", at: [0, 1], name: "your character" },
@@ -173,6 +196,20 @@
       steps: [{ type: "pic", at: [0, 0], name: "the scene" }, { type: "pic", at: [0, 1], name: "the character" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "character_swap", faceRefs: false, prefer: ["h3_image"] },
               { type: "tool", tool: "enhance", at: [2, 0] }], links: [[0, 2], [1, 2, "p2"], [2, 3]] },
+    { id: "poseoutfit", cat: "faces", icon: "🧍", label: "Person + pose + outfit → one picture", tip: "Picture 1 is the person, Picture 2 a photo of the pose (its 🦴 pose map is made), Picture 3 the outfit: the person comes out in that pose wearing that outfit (FLUX.2 Klein; like the Qwen Edit Plus OpenPose workflow). Name the clothes in the words for a closer match",
+      steps: [{ type: "pic", at: [0, 0], name: "the person" }, { type: "pic", at: [0, 1], name: "the pose" }, { type: "pic", at: [0, 2], name: "the outfit" },
+              { type: "tool", tool: "pose", at: [1, 1] },
+              { type: "edit", pics: 2, at: [2, 0], faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "h3_image"],
+                prompt: "The person in picture 1 is in the pose of the stick figure in picture 2, wearing the jacket, shirt and trousers of picture 3. Keep the face, hair, skin and body of picture 1, and a plain studio background." },
+              { type: "tool", tool: "enhance", at: [3, 0] }],
+      links: [[0, 4], [1, 3], [3, 4, "p2"], [2, 4, "p3"], [4, 5]] },
+    { id: "swapanything", cat: "faces", icon: "🎭", label: "Swap anything (a face, hair, a top…) from another picture", tip: "Picture 1 is the picture to change, Picture 2 has what goes in: 🎯 Select names the part (the face and hair, the jacket…), or ▭ Mark an area on Picture 1 and take the Select out. Only that part changes (FLUX.2 Klein, like the Flux Swap-Anything workflow). Faces only of people who agreed to it",
+      steps: [{ type: "pic", at: [0, 0], name: "the picture to change" }, { type: "pic", at: [0, 1], name: "what goes in" },
+              { type: "select", at: [1, 0], words: "the face and hair" },
+              { type: "edit", pics: 1, at: [2, 0], faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4"],
+                prompt: "Replace the selected part of picture 1 with the same part from picture 2, matching picture 1's skin tone, lighting, angle and expression. Keep everything else in picture 1 exactly as it is." },
+              { type: "tool", tool: "faces", at: [3, 0] }],
+      links: [[0, 2], [2, 3], [1, 3, "p2"], [3, 4]] },
     { id: "copypose", cat: "faces", icon: "🦴", label: "Copy a pose (keep the person) + upscale", tip: "Picture 1 is the person (face, clothes, look), Picture 2 the pose and framing (a photo, a drawing or a 🧍 Pose library mannequin): FLUX.2 Klein with the Copy Pose LoRA (Civitai, non-commercial; downloaded the first time), then sharpened and enlarged",
       steps: [{ type: "pic", at: [0, 0], name: "the person" }, { type: "pic", at: [0, 1], name: "the pose" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "copy_pose", faceRefs: false, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] },
@@ -189,7 +226,7 @@
               { type: "redraw", strength: 0.45, prefer: ["flux", "zimage", "ernie", "qwen21"], at: [2, 0] },
               { type: "facedetail", strength: 0.35, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [3, 0] }, { type: "tool", tool: "enhance", at: [4, 0] }],
       links: [[0, 1, "guide"], [1, 2], [2, 3], [3, 4]] },
-    { id: "facerepair", cat: "fix", icon: "🩹", label: "Repair a damaged face with photos of the person", tip: "Picture 1 is the damaged photo (stains, paint, scratches, tears, blur over the face); Pictures 2 and 3 are clear photos of the same person. An edit model cleans the damage and rebuilds the face from those photos, 🔁 Face swap (HyperSwap) puts their exact likeness back from the same photos, then the face is restored and it's enlarged. Only people who agreed to it, or your own family's photos",
+    { id: "facerepair", cat: "fix", icon: "🩹", label: "Repair a damaged face with photos of the person", tip: "Picture 1 is the damaged photo (stains, paint, scratches, tears, blur over the face); Pictures 2 and 3 are clear photos of the same person. An edit model cleans the damage and rebuilds the face from those photos, 🔁 Face swap (HyperSwap) puts their exact likeness back from the same photos, then the face is restored and it's enlarged. Several people in the photo? ▭ Mark a face… on Picture 1 and only that face is repaired. Only people who agreed to it, or your own family's photos",
       steps: [{ type: "pic", at: [0, 0], name: "the damaged photo" }, { type: "pic", at: [0, 1], name: "a clear photo of them" }, { type: "pic", at: [0, 2], name: "another clear photo" },
               { type: "edit", pics: 2, at: [1, 0], recipe: "face_repair", faceRefs: true, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] },
               { type: "faceswap", facePics: 1, swapModel: "hyperswap", at: [2, 0] },
@@ -243,7 +280,7 @@
   const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
-    TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, TPL_CATS, EDIT_IDS, PORT_GAP, STYLE_AMOUNTS,
+    TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, TPL_CATS, TPL_MODELS, EDIT_IDS, PORT_GAP, STYLE_AMOUNTS,
     stylePrompt(amount, extra) {  // 🎨 what a Style transfer step asks the edit model
       return "Picture 1 is the content, Picture 2 is the style: redraw Picture 1 in the style of Picture 2. " +
         (STYLE_AMOUNTS[amount] || STYLE_AMOUNTS.balanced) +
@@ -290,6 +327,31 @@
       return { w: r(w), h: r(h) };
     },
     type(id) { return TYPES.find((t) => t.id === id) || TYPES[0]; },
+    tplModels(t) {  // 🧠 the model kinds a template is made for (no model step: "tools")
+      const prefs = (t.steps || []).flatMap((s) => s.prefer || []);
+      const got = TPL_MODELS.filter((m) => m.test && prefs.some((p) => m.test.test(p))).map((m) => m.id);
+      return got.length ? got : (t.steps || []).some((s) => ["make", "redraw", "edit", "hires", "style"].includes(s.type)) ? [] : ["tools"];
+    },
+    // ▭ an area marked on a picture {x0, y0, x1, y1} (0–1): a mask picture (white = change it, a soft edge), and the
+    // Face swap's which ("box:…": the face in that area)
+    boxMask(b, size = 512) {
+      if (!b || typeof document === "undefined") return null;
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      if (!g) return null;
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, size, size);
+      g.filter = "blur(" + Math.round(size / 100) + "px)";
+      g.fillStyle = "#fff";
+      const x0 = Math.min(b.x0, b.x1), y0 = Math.min(b.y0, b.y1);
+      g.fillRect(x0 * size, y0 * size, Math.abs(b.x1 - b.x0) * size, Math.abs(b.y1 - b.y0) * size);
+      return c.toDataURL("image/png");
+    },
+    boxWhich(b) {
+      const r = (v) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
+      return `box:${r(Math.min(b.x0, b.x1))},${r(Math.min(b.y0, b.y1))},${r(Math.max(b.x0, b.x1))},${r(Math.max(b.y0, b.y1))}`;
+    },
     // the kind of model a file name suggests (for a ComfyUI model that isn't on this Mac)
     // 📥 a ComfyUI workflow's file name -> the closest of yours by its words (folders, separators and case left out;
     // words every Klein / FLUX file has don't count). -> the item, or null when too few words are shared.
@@ -441,6 +503,25 @@
     },
     colorHex(id) { return (COLORS.find((c) => c.id === id) || COLORS[0]).hex; },
     // the steps after `id` (everything its Out reaches, through any cables), for 🎨 "this step and the ones after it"
+    upstream(id, links) {  // the step and every step it needs (all that comes into it, through any cables)
+      const seen = new Set([id]), todo = [id];
+      while (todo.length) {
+        const at = todo.pop();
+        for (const l of links) if (l.to === at && !seen.has(l.from)) { seen.add(l.from); todo.push(l.from); }
+      }
+      return seen;
+    },
+    group(id, links) {  // ⏻ the whole workflow a step is part of (every step joined to it by cables, either way)
+      const seen = new Set([id]), todo = [id];
+      while (todo.length) {
+        const at = todo.pop();
+        for (const l of links) {
+          const o = l.from === at ? l.to : l.to === at ? l.from : null;
+          if (o != null && !seen.has(o)) { seen.add(o); todo.push(o); }
+        }
+      }
+      return seen;
+    },
     downstream(id, links) {
       const seen = new Set([id]), todo = [id];
       while (todo.length) {
@@ -496,9 +577,9 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "" },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
-        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
+        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
                 zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
@@ -550,7 +631,7 @@
       // ✏️ Edit with words can use Image to image's two-picture recipes (🧑 Head swap with the BFS LoRA, 🕺 Character into
       // pose, 🔁 Replace subject…): their tested wording, and their LoRA when they have one (Klein only)
       flowRecipes() {
-        return (typeof EDIT_RECIPES !== "undefined" ? EDIT_RECIPES : []).filter((r) => !r.slots && !r.group && r.prompt);
+        return (typeof EDIT_RECIPES !== "undefined" ? EDIT_RECIPES : []).filter((r) => ((!r.slots && !r.group) || r.chain) && r.prompt);
       },
       flowRecipe(n) { return n.recipe ? this.flowRecipes().find((r) => r.id === n.recipe) || null : null; },
       flowRecipeFile(n) {
@@ -759,6 +840,10 @@
         const t = TEMPLATES.find((x) => x.id === id);
         if (!t || this.flow.running) return;
         const keep = add && this.flow.nodes.length > 0;
+        // 🔗 ＋ added to the canvas: its first 🖼 Picture can be the last picture of the chain already there (the step
+        // whose Out goes nowhere, furthest right)
+        const ends = keep ? this.flow.nodes.filter((x) => !x.off && Logic.type(x.type).out === "picture" && !this.flow.links.some((l) => l.from === x.id)) : [];
+        const tail = this.flow.tplJoin !== false ? ends.sort((a, b) => b.x - a.x || b.y - a.y)[0] : null;
         const top = keep ? Math.max(...this.flow.nodes.map((n) => n.y)) + 380 : 0;
         if (keep) Object.assign(this.flow, { msg: "", tpl: false });
         else Object.assign(this.flow, { nodes: [], links: [], msg: "", tpl: false });
@@ -775,9 +860,15 @@
           }
           return n;
         });
-        for (const [a, b, port] of t.links) this.flow.links.push({ from: made[a].id, to: made[b].id, ...(port ? { port } : {}) });
+        const firstPic = tail ? t.steps.findIndex((st) => st.type === "pic") : -1;
+        for (const [a, b, port] of t.links) {
+          const from = a === firstPic ? tail.id : made[a].id;
+          this.flow.links.push({ from, to: made[b].id, ...(port ? { port } : {}) });
+        }
+        if (firstPic >= 0) this.flow.nodes = this.flow.nodes.filter((x) => x.id !== made[firstPic].id);
         this.flowSave();
-        const needPic = made.some((n) => n.type === "pic");
+        const needPic = made.some((n, i) => n.type === "pic" && i !== firstPic);
+        if (keep && firstPic >= 0) { this.flow.msg = `📚 ${t.label} added: it starts from the last picture of your chain (${this.flowTitle(tail)}).` + (needPic ? " Choose the other pictures in its 🖼 steps." : ""); return; }
         if (keep) { this.flow.msg = `📚 ${t.label} added under your chain: cable a step's Out into one of its steps to join them (or take out the steps you don't need).`; return; }
         this.flow.msg = `📚 ${t.label}: ${t.tip}. ` + (needPic ? "Choose your picture in the 🖼 step, " : "Write what to make in Make (or leave it empty to use Create's prompt), ") + "then ▶ Run chain.";
       },
@@ -895,8 +986,14 @@
       },
       flowTplShown() {  // 📚 the templates of the kind picked, or with 🔍 words: every template whose name or tip has them all
         const q = (this.flowUi.tplQ || "").toLowerCase().split(/\s+/).filter(Boolean);
+        if (!q.length && this.flow.tplCat === "bymodel") return TEMPLATES.filter((x) => Logic.tplModels(x).includes(this.flowUi.tplModel || "klein"));
         if (!q.length) return TEMPLATES.filter((x) => (x.cat || "make") === this.flow.tplCat);
         return TEMPLATES.filter((x) => { const hay = (x.label + " " + x.tip).toLowerCase(); return q.every((w) => hay.includes(w)); });
+      },
+      flowTplModelHave(mid) {  // 🧠 is a model of that kind on this Mac (for the By model buttons)
+        const t = TPL_MODELS.find((x) => x.id === mid);
+        if (!t || !t.test) return true;
+        return (this.models || []).some((m) => (t.test.test(m.id) || t.test.test(m.family || "")) && (!this.isInstalled || this.isInstalled(m)));
       },
       // 📌 Saved depth maps: kept like presets (backend depth_library: ≤ 768 px greyscale PNGs named "…_depth.png", so a
       // guide takes them as maps already made)
@@ -1076,6 +1173,7 @@
         return !m || Logic.isSD(m);
       },
       flowProblem(n) {
+        if (n.off) return null;  // ⏻ a workflow turned off doesn't run, so nothing in it holds the others up
         const m = this.models.find((x) => x.id === n.model);
         const early = Logic.need(n, this.flow.links, m, { relightPrompt: (this.post?.relight?.prompt || "").trim() });
         if (early || n.bypass || !["make", "redraw", "edit", "style", "hires", "facedetail", "handfix"].includes(n.type)) return early;
@@ -1376,6 +1474,8 @@
         if (!n) return;
         if (what === "bypass") this.flowBypass(n);
         else if (what === "redo") this.flowRedo(n);
+        else if (what === "runOne") this.flowRunStep(n);
+        else if (what === "groupOff") this.flowGroupOff(n);
         else if (what === "remove") this.flowRemove(n);
         else if (what === "unlink") { this.flow.links = this.flow.links.filter((l) => l.from !== n.id && l.to !== n.id); this.flowSave(); }
         else if (what === "duplicate") this.flowDuplicate(n);
@@ -1438,6 +1538,31 @@
         n.bypass = !n.bypass;
         this.flowSave();
       },
+      // ▶ Run this step only: its picture made again (after a settings change: a new edge map, other words), the steps
+      // before it re-used when nothing in them changed, the steps after it left as they are
+      flowRunStep(n, redo = true) {
+        if (this.flow.running) return;
+        if (redo) { n.result = ""; n.lastSig = ""; n.override = ""; }
+        if (n.off) return (this.flow.msg = "⏻ This workflow is turned off: turn it on first (right-click → ⏻).");
+        return this.flowRun({ resume: true, until: n.id });
+      },
+      // ⏻ a whole workflow off / on: every step cabled to this one (a chain on the left runs without the one on the right)
+      flowGroupOff(n, off = !n.off) {
+        const ids = Logic.group(n.id, this.flow.links);
+        for (const x of this.flow.nodes) if (ids.has(x.id)) x.off = off;
+        this.flow.msg = off ? `⏻ ${ids.size} step${ids.size === 1 ? "" : "s"} turned off: ▶ Run chain runs the other workflows only.` : "⏻ Turned on again.";
+        this.flowSave();
+      },
+      flowStopAll() {  // ■ Stop everything: the step running now and every chain waiting in the queue
+        const k = (this.flow.pending || []).length;
+        this.flow.pending.splice(0);
+        this.flowStop();
+        this.flow.msg = k ? `■ Stopped, and ${k} queued chain${k === 1 ? "" : "s"} taken out of the queue.` : "■ Stopped.";
+      },
+      flowLastSeed() {  // 🎲 the seed of the last picture the chain made (to keep a result's look while changing words)
+        const n = [...this.flow.nodes].reverse().find((x) => x.rec && x.rec.seed != null);
+        return n ? n.rec.seed : null;
+      },
       flowRedo(n) {  // ↻ make this step (and the ones after it) again on the next run
         n.result = ""; n.lastSig = ""; n.override = "";
         this.flowSave();
@@ -1487,6 +1612,57 @@
           }
         } catch (e) { this.flow.msg = "⚠ " + e.message; }
       },
+      // ⭐ My chains, right-click: open, add under the canvas, rename, duplicate, save as a file, remove
+      flowMineCtx(e, c) {
+        const box = e.currentTarget.closest(".flow-templates").getBoundingClientRect();
+        this.flowUi.mineCtx = { c, x: e.clientX - box.left, y: e.clientY - box.top };
+      },
+      flowMineRenameStart(c) { this.flowUi.mineCtx = null; this.flowUi.mineRename = { name: c.name, value: c.name }; },
+      async flowMineRename() {
+        const r = this.flowUi.mineRename;
+        if (!r || !r.value.trim()) return;
+        try {
+          const got = await call("chain_rename", { name: r.name, new: r.value.trim() });
+          if (this.flow.name === r.name) this.flow.name = got.name;
+          this.flowUi.mineRename = null;
+          await this.flowMineLoad();
+        } catch (e) { this.flow.msg = "⚠ " + e.message; }
+      },
+      async flowMineDuplicate(c) {
+        this.flowUi.mineCtx = null;
+        try { const got = await call("chain_duplicate", { name: c.name }); this.flow.msg = `⧉ Copied as “${got.name}”.`; } catch (e) { this.flow.msg = "⚠ " + e.message; }
+        await this.flowMineLoad();
+      },
+      async flowMineExport(c) {
+        this.flowUi.mineCtx = null;
+        try {
+          const j = await call("chain_get", { name: c.name });
+          const blob = new Blob([JSON.stringify(j, null, 1)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = c.name.replace(/[^\w\- ]+/g, "_") + ".chain.json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        } catch (e) { this.flow.msg = "⚠ " + e.message; }
+      },
+      async flowMineAdd(c) {  // ＋ under what's on the canvas (two workflows side by side), new step ids
+        this.flowUi.mineCtx = null;
+        if (this.flow.running) return;
+        try {
+          const j = await call("chain_get", { name: c.name });
+          const top = this.flow.nodes.length ? Math.max(...this.flow.nodes.map((n) => n.y)) + 380 : 0;
+          const ids = {};
+          const nodes = (j.nodes || []).filter((n) => n && TYPES.some((t) => t.id === n.type)).map((n) => {
+            ids[n.id] = "n" + this.flow.next++;
+            return { ...Mixin.nodeDefaults(), ...n, id: ids[n.id], x: +n.x || 0, y: (+n.y || 0) + top, result: "", lastSig: "", status: "" };
+          });
+          this.flow.nodes.push(...nodes);
+          for (const l of j.links || []) if (ids[l.from] && ids[l.to]) this.flow.links.push({ ...l, from: ids[l.from], to: ids[l.to] });
+          this.flow.tpl = false;
+          this.flow.msg = `⭐ ${c.name} added under the canvas: its own workflow (⏻ right-click a step to turn either one off).`;
+          this.flowSave();
+        } catch (e) { this.flow.msg = "⚠ " + e.message; }
+      },
       async flowDeleteMine(c) {
         if (!(await this.confirmAsk(`Remove “${c.name}” from My chains?`, "Only the saved chain goes; your pictures and models stay.", "Remove"))) return;
         try { await call("chain_delete", { name: c.name }); } catch (e) { this.flow.msg = "⚠ " + e.message; }
@@ -1521,6 +1697,7 @@
           this.flow.msg = "⚠ " + e.message;
           return false;
         }
+        if (r && r.video) return this.flowImportVideo(r.video);
         Object.assign(this.flow, { nodes: [], links: [] });
         const notes = [], byStep = {}, depth = {};
         const pick = (type, name) => {
@@ -1564,7 +1741,9 @@
             n.prompt = st.prompt || "";
           }
           const famOf = (id) => ((this.flowModels(n.type).find((m) => m.id === id)) || {}).family;
-          if (st.type === "pic" && st.picture) notes.push(`choose the picture “${st.picture}” in its 🖼 step`);
+          if (st.type === "pic" && st.picture && !/^clipspace\//.test(st.picture)) notes.push(`choose the picture “${st.picture}” in its 🖼 step`);
+          if (st.type === "select") n.words = st.words || "";
+          if (st.type === "edit" && st.area) notes.push("drag ▭ Mark an area on the 🖼 step to say where the change goes");
           if (st.type === "make" || st.type === "redraw" || st.type === "hires") {
             n.model = pick(st.type, st.model_name);
             n.prompt = st.prompt || "";
@@ -1609,6 +1788,26 @@
           (r.notes.length ? " " + r.notes.join(" · ") + "." : "");
         return true;
       },
+      // 🎬 a MiniMax-H3 video workflow: its prompt, length and LoRAs go into 🎬 Video (the start picture is chosen there)
+      flowImportVideo(v) {
+        const vid = this.vid;
+        if (!vid) { this.flow.msg = "⚠ That's a video workflow: open it from 🎬 Video."; return false; }
+        if (v.prompt) vid.prompt = v.prompt;
+        if (v.seconds) vid.seconds = Math.max(2, Math.min(10, Math.round(v.seconds)));
+        const notes = [], have = (this.loras || []).filter((l) => l.family === "h3");
+        for (const l of v.loras || []) {
+          if (/turbo|8step|lightning|pdmd/i.test(l.name)) continue;  // (the app has its own speed-up)
+          const x = have.find((y) => y.name.toLowerCase() === String(l.name).toLowerCase());
+          if (x && !vid.loras.some((y) => y.name === x.name)) vid.loras.push({ name: x.name, weight: l.weight ?? 1 });
+          else if (!x) notes.push(`LoRA “${l.name}” isn't on this Mac`);
+        }
+        if (this.vidSave) this.vidSave();
+        if (this.openVideo) this.openVideo(); else this.tab = "video";
+        this.status = "🎬 Video workflow opened in Video: " + (v.first ? `choose your start picture (it used “${v.first}”), ` : "") +
+          "check the words, then 🎬 Make" + (notes.length ? " · " + notes.join(" · ") : "");
+        this.flow.msg = "🎬 That was a video workflow (MiniMax-H3): its words and LoRAs are in the 🎬 Video tab.";
+        return true;
+      },
       flowImportFile(e) {
         const file = e.target.files && e.target.files[0];
         e.target.value = "";
@@ -1635,6 +1834,39 @@
             : "🖼 Your picture is in: now add the steps that follow it (📚 Templates or ＋ Add a step).";
         }
         this.flowSave();
+        if (this.flowOfferChainOf) this.flowOfferChainOf(path, this.flow.nodes.find((x) => x.type === "pic" && x.path === path));
+      },
+      // ▭ Mark an area on a 🖼 Picture step: drag a box roughly around a face or a subject. Face swap then changes only the
+      // face in it; Edit with words / Redraw / Style only that area (when no 🎯 Select comes before them)
+      flowBoxOpen(n) { this.flowUi.box = { id: n.id, path: n.path, b: n.box ? { ...n.box } : null, drag: null }; },
+      flowBoxDown(e) {
+        const ui = this.flowUi.box, r = e.currentTarget.getBoundingClientRect();
+        if (!ui) return;
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        ui.drag = { x, y };
+        ui.b = { x0: x, y0: y, x1: x, y1: y };
+      },
+      flowBoxMove(e) {
+        const ui = this.flowUi.box;
+        if (!ui || !ui.drag) return;
+        const r = e.currentTarget.getBoundingClientRect(), c = (v) => Math.max(0, Math.min(1, v));
+        ui.b = { ...ui.b, x1: c((e.clientX - r.left) / r.width), y1: c((e.clientY - r.top) / r.height) };
+      },
+      flowBoxUp() { const ui = this.flowUi.box; if (ui) ui.drag = null; },
+      flowBoxStyle(b) {
+        if (!b) return {};
+        const p = (v) => (v * 100).toFixed(2) + "%";
+        return { left: p(Math.min(b.x0, b.x1)), top: p(Math.min(b.y0, b.y1)), width: p(Math.abs(b.x1 - b.x0)), height: p(Math.abs(b.y1 - b.y0)) };
+      },
+      flowBoxSave(clear = false) {
+        const ui = this.flowUi.box, n = ui && this.flow.nodes.find((x) => x.id === ui.id);
+        if (n) {
+          const b = ui.b, ok = b && Math.abs(b.x1 - b.x0) > 0.02 && Math.abs(b.y1 - b.y0) > 0.02;
+          n.box = !clear && ok ? { x0: Math.min(b.x0, b.x1), y0: Math.min(b.y0, b.y1), x1: Math.max(b.x0, b.x1), y1: Math.max(b.y0, b.y1) } : null;
+          this.flow.msg = n.box ? "▭ Area marked: Face swap changes only the face in it, Edit with words / Redraw only that area." : "▭ No area: the whole picture again.";
+          this.flowSave();
+        }
+        this.flowUi.box = null;
       },
       flowLibPick(n) {  // 📚 a Picture step's picture from the Library
         this.openLibPicker("A picture for this Chain step", (r) => { n.path = r.path; this.flowSave(); });
@@ -1652,6 +1884,7 @@
           const n = this.flowAdd("pic", this.flowPoint(e), false);
           n.path = lib.path;
           this.flowSave();
+          if (this.flowOfferChainOf) this.flowOfferChainOf(lib.path, n);
           return;
         }
         const files = [...(e.dataTransfer?.files || [])].filter((f) => /^image\//.test(f.type));
@@ -1697,6 +1930,19 @@
             }).catch(asPicture);
         }
       },
+      // 🔗 a picture a chain made keeps that chain inside it: dragged in from the Library, it can open it again
+      async flowOfferChainOf(path, added) {
+        let r = null;
+        try { r = await call("comfy_chain", { path, probe: true }); } catch { return; }
+        if (!r || !r.chain) return;
+        const others = this.flow.nodes.filter((x) => x !== added).length;
+        const yes = await this.confirmAsk("This picture was made by a chain",
+          "Open the chain that made it, with its steps and settings? " + (others ? "It replaces the steps on the canvas (save them first with ⭐ if you want to keep them). " : "") +
+          "Or keep it as a picture to start from.", "🔗 Open its chain");
+        if (!yes) return;
+        if (this.flowImportText(JSON.stringify(r.chain)))
+          this.flow.msg = "🔗 The chain that made this picture is open: choose the picture in its 🖼 step (or drop one on it), change what you like, then ▶ Run chain.";
+      },
       flowSig(n, inSig, line) {  // what a step's picture depends on: unchanged → its last picture is re-used
         const t = n.tool;
         const tools = n.type !== "tool" ? null : t === "enhance" ? this.post.enh : t === "faces" ? this.faceArgs() : t === "tiled" ? this.tup
@@ -1707,7 +1953,7 @@
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
-          n.type === "facedetail" ? f.face_detailer : ""]);
+          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : ""]);
       },
       flowLink(from, to, port = "in") {
         const why = Logic.canLink(this.flow.nodes, this.flow.links, from, to, port);
@@ -1740,7 +1986,11 @@
       async flowRun(opts = {}) {
         if (this.flow.running) return;
         this.flow.offer = "";
-        const problems = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).filter(([, p]) => p);
+        // ▶ one step only (its own picture made again, what comes before it re-used when unchanged): just it and the
+        // steps it needs; ⏻ a workflow turned off doesn't run at all
+        const need = opts.until ? Logic.upstream(opts.until, this.flow.links) : null;
+        const counts = (n) => !n.off && (!need || need.has(n.id));
+        const problems = this.flow.nodes.filter(counts).map((n) => [n, this.flowProblem(n)]).filter(([, p]) => p);
         if (!this.flow.nodes.length) return (this.flow.msg = "Add a step first (＋ Make, or ＋ Picture to start from one of yours), or start from a 📚 template.");
         const fixed = problems.find(([n]) => Logic.type(n.type).in !== true);  // a starting step can't be passed over
         const bad = opts.skip ? fixed : problems[0];
@@ -1752,12 +2002,13 @@
         const skip = new Set(opts.skip ? problems.map(([n]) => n.id) : []);
         const reuse = this.flow.reuse || !!opts.resume;
         if (!(await this.flowDownloadsFirst())) return;
-        const steps = Logic.order(this.flow.nodes, this.flow.links);
-        const list = this.flow.nodes.find((n) => n.type === "prompts" && !n.bypass);
+        const steps = Logic.order(this.flow.nodes, this.flow.links).filter(counts);
+        if (!steps.length) return (this.flow.msg = "⏻ Every workflow on the canvas is turned off: right-click a step → ⏻ Turn this workflow on.");
+        const list = steps.find((n) => n.type === "prompts" && !n.bypass);
         // 📋 a prompt list runs the whole chain once per line (a batch)
         const lines = list ? (list.prompt || "").split("\n").map((x) => x.trim()).filter(Boolean) : [null];
         Object.assign(this.flow, { running: true, stopped: false, msg: "", run: "" });
-        this.flow.nodes.forEach((n) => { n.status = ""; if (!reuse) { n.result = ""; n.lastSig = ""; } });
+        steps.forEach((n) => { n.status = ""; if (!reuse) { n.result = ""; n.lastSig = ""; } });
         let reused = 0, made = 0;
         try {
           for (let li = 0; li < lines.length && !this.flow.stopped; li++) {
@@ -1784,14 +2035,16 @@
                 n.status = "♻ unchanged, re-used"; reused++; continue;
               }
               let out;
-              if (n.type === "pic") out = { path: n.path };
+              if (n.type === "pic") out = { path: n.path, box: n.box || null };
               else if (n.override) { out = { path: n.override }; n.status = n.type === "tool" && n.tool === "depth" ? "📌 your adjusted map" : "✏️ your edited picture"; }
               else if (n.type === "prompts") out = { text: lines[li] };
               else {
                 let rec = await this.flowStep(n, src, ins);
                 if (Array.isArray(rec)) rec = rec[rec.length - 1] || null;
                 if (!rec || !(rec.path || rec.text)) { n.status = this.flow.stopped ? "stopped" : "didn't finish"; this.flow.stopped = true; break; }
-                out = { path: rec.path || (src && src.path) || "", mask: rec.mask || null, text: rec.text || "" };
+                out = { path: rec.path || (src && src.path) || "", mask: rec.mask || null, text: rec.text || "",
+                        // ▭ an area marked on the picture (0–1 of its size) goes on through steps that keep the framing
+                        box: !["make", "expand"].includes(n.type) && src && src.box ? src.box : null };
                 n.rec = rec.id != null ? rec : null;
                 made++;
               }
@@ -1805,6 +2058,7 @@
               }
               this.flowSave();
               n.status = n.type === "describe" ? "" : n.type === "select" || n.tool === "depthmask" ? (out.mask ? "🎯 selected" : "") : "";
+              if (opts.until && n.id === opts.until) break;  // (▶ this step only: done)
             }
           }
           if (this.flow.stopped && made + reused > 0) this.flow.offer = "resume";
@@ -1855,7 +2109,9 @@
       // one step: src = what comes into its In ({path, mask, text}), ins = its guide / reference pictures
       async flowStep(n, src, ins = {}) {
         const run = (cmd, args, ...rest) => this.runJob(cmd, { ...args, from_chain: true }, ...rest);  // 🔗 Chain's own job
-        const path = src && src.path, mask = src && src.mask, said = (src && src.text) || "";
+        const path = src && src.path, said = (src && src.text) || "";
+        // 🎯 a Select's mask; else ▭ the area marked on the 🖼 Picture step: only that part changes
+        const mask = (src && src.mask) || (src && src.box && ["edit", "redraw", "style"].includes(n.type) ? Logic.boxMask(src.box) : null);
         const m = this.models.find((x) => x.id === n.model);
         const words = (n.prompt || "").trim() || said;
         const d = (m && m.defaults) || {};
@@ -1930,7 +2186,7 @@
           const people = n.which === "each" ? Logic.people(n, ins) : null;  // 👥 A1 A2 → face A, B1 → face B…
           if (people && !people.length) throw new Error("👥 Cable a photo into A1 (the 1st face from the left), B1…");
           return run("faceswap", { init_image: path, face: people ? people[0].face : ins.face && ins.face.path, more_faces: more,
-                                   ...(people ? { people } : {}), which: people ? "all" : n.which || "all", boost: sw.boost || 1, swapper: n.swapModel || sw.model || "hyperswap",
+                                   ...(people ? { people } : {}), which: people ? "all" : src && src.box ? Logic.boxWhich(src.box) : n.which || "all", boost: sw.boost || 1, swapper: n.swapModel || sw.model || "hyperswap",
                                    restore: sw.restore !== false, consent: true, occlusion: sw.occlusion === false ? false : sw.occlusion === "many" ? "many" : true, region: !!sw.region,
                                    strength: sw.strength ?? 0.5, expression: sw.expression || 0 });
         }
@@ -1984,6 +2240,7 @@
         }
         if (n.tool === "camera") return run("depth_video", { path, ...this.flowToolBase("camera"), ...own });
         if (n.tool === "canny") return run("postprocess", { ...cur, action: "canny", low: 100, high: 200, ...own });
+        if (n.tool === "pose") return run("postprocess", { ...cur, action: "pose", ...own });
         if (n.tool === "shape") {  // ⬛ a black shape on white (no model: quick)
           const o = { ...this.flowToolBase("shape"), ...own };
           const r = await call("make_shape", { path, dark: false, invert: !!o.light, threshold: o.threshold, solid: !!o.solid });

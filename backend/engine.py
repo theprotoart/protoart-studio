@@ -6142,7 +6142,7 @@ class Engine:
 
         # "both" = enhance & upscale first, then restore faces on the sharper result (one saved image).
         steps = {"faces": ["faces"], "enhance": ["enhance"], "both": ["enhance", "faces"], "depth": ["depth"],
-                 "canny": ["canny"], "colorize": ["colorize"], "lens_blur": ["depthfx"], "fog": ["depthfx"],
+                 "canny": ["canny"], "pose": ["pose"], "colorize": ["colorize"], "lens_blur": ["depthfx"], "fog": ["depthfx"],
                  "normal": ["depthfx"], "stereo": ["depthfx"]}.get(action)
         if not steps:
             raise UserError(f"Unknown action: {action}")
@@ -6206,6 +6206,15 @@ class Engine:
                 out = col.colorize(self.colorizer[1], out, size=size, amount=amount)
                 settings["colorize"] = {"model": col.MODELS[key]["label"], "size": size, "amount": round(amount, 2),
                                         "licence": col.LICENCE}
+                continue
+            if step == "pose":  # 🦴 OpenPose skeleton (ComfyUI's OpenPose / DWPose preprocessors): coloured bones on black
+                self.emit({"type": "status", "msg": "Finding the pose (OpenPose)…"})
+                pw, ph = max(64, out.width // 8 * 8), max(64, out.height // 8 * 8)
+                out = self.control_map("openpose", out.convert("RGB"), pw, ph)
+                if 0 < total_ram_gb() < 16:
+                    self.pose_detector = None  # (8 GB Macs: the pose finder doesn't stay next to the image model)
+                    self.release_memory()
+                settings["pose"] = {"map": "openpose"}
                 continue
             if step == "canny":  # ✏️ Canny edges (ComfyUI's Canny node): white lines on black, at the picture's size
                 import controlnet as cnet
@@ -6329,11 +6338,11 @@ class Engine:
                 else:
                     out = restored
                 settings["face_restore"] = info
-        kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth", "canny": "canny",
+        kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth", "canny": "canny", "pose": "pose",
                 "colorize": "colorized", "lens_blur": "depthfx", "fog": "depthfx", "stereo": "depthfx", "normal": "normal"}[action]
         if action == "stereo" and args.get("mode") in ("sbs", "magic"):
             alpha = None  # (side by side is twice as wide: the cut-out's transparency doesn't fit it)
-        if kind not in ("depth", "canny", "normal"):  # (a depth map or an edge map: no transparency)
+        if kind not in ("depth", "canny", "normal", "pose"):  # (a depth map or an edge map: no transparency)
             out = put_alpha(out, alpha)
 
         settings.update(width=out.width, height=out.height, seconds=round(time.time() - started, 1))

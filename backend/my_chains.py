@@ -77,3 +77,32 @@ def delete(name):
     if f.is_file() and f.parent == folder():
         f.unlink()
     return {"deleted": clean_name(name)}
+
+
+def rename(name, new):
+    """-> {"name"}: the chain kept under a new name (a chain already called that isn't overwritten)."""
+    src, new_name = _file(name), clean_name(new)
+    if not src.is_file() or src.parent != folder():
+        raise ValueError(f"“{clean_name(name)}” isn't in My chains any more.")
+    if new_name == clean_name(name):
+        return {"name": new_name}
+    dst = _file(new_name)
+    if dst.exists():
+        raise ValueError(f"There's already a chain called “{new_name}”: pick another name.")
+    j = json.loads(src.read_text())
+    j["name"] = new_name
+    part = dst.with_suffix(".part")
+    part.write_text(json.dumps(j))
+    os.replace(part, dst)
+    src.unlink()
+    return {"name": new_name}
+
+
+def duplicate(name):
+    """-> {"name"}: a copy (“… copy”, “… copy 2”…)."""
+    j = get(name)
+    base = clean_name(name) + " copy"
+    new, k = base, 2
+    while _file(new).exists():
+        new, k = f"{base} {k}", k + 1
+    return save(new, j, j.get("source", ""))

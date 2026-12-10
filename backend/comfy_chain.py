@@ -18,6 +18,7 @@ PASS_THROUGH = ("Reroute", "ImageScale", "ImageScaleBy", "ImageScaleToTotalPixel
                 # where a picture is shown or saved: Chain shows every step's picture anyway
                 "PreviewImage", "Preview Image", "SaveImage", "Image Save", "SaveImageWebsocket", "Image Comparer (rgthree)",
                 "ImageCompare", "PreviewAny")
+LOADERS = ("LoadImage", "LoadImageOutput", "Load Image", "LoadImageWithFilename", "Image Load", "LoadImage //Inspire")
 OUTPUTS = ("SaveImage", "PreviewImage", "Image Save", "SaveImageWebsocket", "Preview Image")
 # node type (or part of it) → Chain tool
 TOOLS = [("ultimatesdupscale", "tiled"), ("tiledupscal", "tiled"), ("imageupscalewithmodel", "enhance"),
@@ -28,6 +29,7 @@ TOOLS = [("ultimatesdupscale", "tiled"), ("tiledupscal", "tiled"), ("imageupscal
          # the model as a reference picture
          ("depthanything", "depth"), ("depth_anything", "depth"), ("midas", "depth"), ("zoe", "depth"),
          ("depthmap", "depth"), ("canny", "canny"),
+         ("openpose", "pose"), ("dwpose", "pose"), ("dwpreprocessor", "pose"), ("posepreprocessor", "pose"),
          ("seedvr2", "seedvr2"),
          # ReActor's own face fixers (its swap itself becomes a 🔁 Face swap step, below)
          ("reactorrestoreface", "faces"), ("reactorfaceboost", "faces"), ("restoreface", "faces")]
@@ -44,7 +46,11 @@ WIDGETS = {
     "CheckpointLoaderSimple": ["ckpt_name"], "CheckpointLoader": ["config_name", "ckpt_name"],
     "UNETLoader": ["unet_name", "weight_dtype"], "UnetLoaderGGUF": ["unet_name"],
     "LoraLoader": ["lora_name", "strength_model", "strength_clip"], "LoraLoaderModelOnly": ["lora_name", "strength_model"],
-    "CLIPTextEncode": ["text"], "LoadImage": ["image", "upload"],
+    "CLIPTextEncode": ["text"], "LoadImage": ["image", "upload"], "LoadImageWithFilename": ["image", "upload"],
+    "MiniMaxH3ImageConditioning": ["prompt", "width", "height"], "MiniMaxH3ImageToVideo": ["prompt"],
+    "TextEncodeQwenImageEditPlus": ["prompt"], "TextEncodeQwenImageEdit": ["prompt"],
+    "easy sam3ImageSegmentation": ["prompt", "threshold"], "GroundingDinoSAMSegment (segment anything)": ["prompt", "threshold"],
+    "CLIPSeg": ["text"], "SAM3Segment": ["prompt"],
     "EmptyLatentImage": ["width", "height", "batch_size"], "EmptySD3LatentImage": ["width", "height", "batch_size"],
     "EmptyFlux2LatentImage": ["width", "height", "batch_size"],
     "LatentUpscaleBy": ["upscale_method", "scale_by"], "LatentUpscale": ["upscale_method", "width", "height", "crop"],
@@ -124,18 +130,89 @@ class Graph:
             return ref[1], n
         return None
 
-    def value(self, v):
+    def value(self, v, depth=0):
         """A widget value, or the value of the primitive / string node it's linked to."""
         if isinstance(v, tuple):
             got = self.get(v)
             if not got:
                 return None
             _, n = got
-            for k in ("value", "text", "string", "w0"):
-                if k in n["in"] and not isinstance(n["in"][k], tuple):
-                    return n["in"][k]
-            return None
+            if n["type"] in ("StringReplace", "RegexReplace") and isinstance(n["in"].get("string"), tuple) and depth < 12:
+                # (prompts put together in the workflow: its words with the parts filled in)
+                base = self.value(n["in"]["string"], depth + 1) or ""
+                find = n["in"].get("find", n["in"].get("w1"))
+                rep = n["in"].get("replace", n["in"].get("w2"))
+                rep = self.value(rep, depth + 1) if isinstance(rep, tuple) else rep
+                if isinstance(base, str) and isinstance(find, str) and find:
+                    if n["type"] == "StringReplace":
+                        return base.replace(find, rep if isinstance(rep, str) else "")
+                    import re
+                    try:
+                        return re.sub(find, rep if isinstance(rep, str) else "", base)
+                    except re.error:
+                        return base
+                return base
+            if "on_true" in n["in"] or "on_false" in n["in"]:  # an if / else switch: the side it's set to
+                side = n["in"].get("on_true" if n["in"].get("switch", n["in"].get("w0")) else "on_false")
+                return self.value(side, depth + 1) if depth < 12 else None
+            keys = ("value", "text", "string", "w0")
+            plain = [n["in"][k] for k in keys if k in n["in"] and not isinstance(n["in"][k], tuple)]
+            if any(x not in ("", None) for x in plain):
+                return next(x for x in plain if x not in ("", None))
+            for k in keys:  # (text passed through a node: String Replace, a switch…)
+                if isinstance(n["in"].get(k), tuple) and depth < 8:
+                    got = self.value(n["in"][k], depth + 1)
+                    if got not in ("", None):
+                        return got
+            return plain[0] if plain else None
         return v
+
+
+def _power_loras(n):
+    """rgthree's Power Lora Loader: its LoRAs are widgets {"on", "lora", "strength"} (switched-off ones left out)."""
+    if "power lora" not in n["type"].lower():
+        return []
+    out = []
+    for v in n["in"].values():
+        if isinstance(v, dict) and v.get("lora") and v.get("on", True):
+            out.append({"name": Path(str(v["lora"])).stem, "weight": _num(v.get("strength")) or 1.0})
+    return out
+
+
+VIDEO_NODES = ("imagetovideo", "texttovideo", "videocombine", "createvideo", "img2vid", "i2v", "savevideo", "savewebm",
+               "saveanimated")
+
+
+def video_of(d):
+    """A video workflow -> {"kind": "h3" | "other", "prompt", "first", "last", "seconds", "steps", "loras", "nodes"}, else
+    None. MiniMax-H3 ones (MiniMaxH3ImageToVideo…) open in 🎬 Video with their prompt, start / end picture and LoRAs;
+    others (Wan, LTX, Hunyuan…) aren't models this app runs."""
+    g = Graph(flatten(d))
+    vid = [(nid, n) for nid, n in g.nodes.items() if not off(n)
+           and any(k in n["type"].lower().replace(" ", "").replace("_", "") for k in VIDEO_NODES)]
+    if not vid:
+        return None
+    h3 = next(((nid, n) for nid, n in vid if "minimaxh3" in n["type"].lower() and "video" in n["type"].lower()), None)
+    if not h3:
+        return {"kind": "other", "nodes": sorted({n["type"] for _, n in vid})}
+    _, n = h3
+    ins = n["in"]
+    pic = lambda k: (lambda got: str(g.value(got[1]["in"].get("image")) or "") if got and got[1]["type"] in LOADERS else None)(
+        g.get(ins.get(k)) if isinstance(ins.get(k), tuple) else None)
+    prompt = g.value(ins.get("prompt")) if isinstance(ins.get("prompt"), tuple) else ins.get("prompt")
+    secs = None
+    for _, m in g.nodes.items():
+        if m["type"].startswith("Primitive") and "duration" in (m.get("title") or "").lower():
+            secs = _num(m["in"].get("value", m["in"].get("w0")))
+    loras = []
+    for _, m in g.nodes.items():
+        if off(m):
+            continue
+        if "LoraLoader" in m["type"] and m["in"].get("lora_name") and not isinstance(m["in"]["lora_name"], tuple):
+            loras.append({"name": Path(str(m["in"]["lora_name"])).stem, "weight": _num(m["in"].get("strength_model")) or 1.0})
+        loras += _power_loras(m)
+    return {"kind": "h3", "prompt": prompt if isinstance(prompt, str) else "", "first": pic("first_frame") or pic("start_image"),
+            "last": pic("last_frame") or pic("end_image"), "seconds": secs, "loras": loras, "nodes": [n["type"]]}
 
 
 def _seedvr2_target(ins):
@@ -167,9 +244,86 @@ def _tool_of(t):
     return next((tool for key, tool in TOOLS if key in low), None)
 
 
+def flatten(d):
+    """ComfyUI's subgraphs (newer workflows: a node whose type is the id of a graph kept in definitions.subgraphs,
+    e.g. the "Image Edit (Flux.2 Klein 9B)" templates) opened up into their own nodes, nested ones too, so a chain
+    can be read from them. A link into the subgraph's input comes from what feeds that input outside; a link out of
+    its output from the node inside that feeds it. A bypassed subgraph's nodes are bypassed."""
+    if not isinstance(d, dict) or not isinstance(d.get("nodes"), list):
+        return d
+    subs = {s.get("id"): s for s in ((d.get("definitions") or {}).get("subgraphs") or []) if isinstance(s, dict)}
+    if not subs:
+        return d
+
+    def norm(l):
+        if isinstance(l, list) and len(l) >= 5:
+            return [l[0], l[1], l[2], l[3], l[4], l[5] if len(l) > 5 else ""]
+        if isinstance(l, dict) and "id" in l:
+            return [l["id"], l.get("origin_id"), l.get("origin_slot", 0), l.get("target_id"), l.get("target_slot", 0), l.get("type", "")]
+        return None
+
+    nodes = [dict(n) for n in d["nodes"] if isinstance(n, dict)]
+    links = [x for x in (norm(l) for l in d.get("links") or []) if x]
+    fresh = iter(range(10 ** 7, 10 ** 8))
+    for _ in range(12):  # (nested subgraphs: one level a pass)
+        inst = next((n for n in nodes if n.get("type") in subs), None)
+        if not inst:
+            break
+        sg = subs[inst["type"]]
+        iid = inst.get("id")
+        idmap = {n.get("id"): next(fresh) for n in sg.get("nodes") or [] if isinstance(n, dict)}
+        by_id = {l[0]: l for l in links}
+        feeds = {}  # the instance's input name -> (origin node, slot) outside
+        for i in inst.get("inputs") or []:
+            l = by_id.get(i.get("link")) if isinstance(i, dict) else None
+            if l:
+                feeds[i.get("name")] = (l[1], l[2])
+        in_names = [i.get("name") for i in sg.get("inputs") or []]
+        out_src, linkmap, new_links = {}, {}, []
+        for l in (norm(x) for x in sg.get("links") or []):
+            if not l:
+                continue
+            o, os_, t, ts = l[1], l[2], l[3], l[4]
+            if o == -10:
+                src = feeds.get(in_names[os_] if 0 <= os_ < len(in_names) else None)
+                if not src:
+                    continue
+                o, os_ = src
+            else:
+                o = idmap.get(o, o)
+            if t == -20:
+                out_src[ts] = (o, os_)
+                continue
+            nid = next(fresh)
+            linkmap[l[0]] = nid
+            new_links.append([nid, o, os_, idmap.get(t, t), ts, l[5]])
+        inner = []
+        for n in sg.get("nodes") or []:
+            if not isinstance(n, dict):
+                continue
+            m = dict(n, id=idmap[n.get("id")])
+            m["inputs"] = [dict(i, link=linkmap.get(i.get("link"))) if isinstance(i, dict) else i for i in n.get("inputs") or []]
+            if inst.get("mode") in (2, 4):
+                m["mode"] = inst["mode"]
+            inner.append(m)
+        kept = []
+        for l in links:
+            if l[3] == iid:
+                continue  # (into the subgraph: replaced by the links inside)
+            if l[1] == iid:
+                src = out_src.get(l[2])
+                if not src:
+                    continue
+                l = [l[0], src[0], src[1], l[3], l[4], l[5]]
+            kept.append(l)
+        links = kept + new_links
+        nodes = [n for n in nodes if n is not inst] + inner
+    return {**d, "nodes": nodes, "links": links}
+
+
 def to_chain(d):
     """-> {"steps": [...], "skipped": [node types], "notes": [...]} or None when it isn't a ComfyUI workflow."""
-    g = Graph(d)
+    g = Graph(flatten(d))
     if not g.nodes:
         return None
     steps, memo, skipped, notes = [], {}, [], []
@@ -180,7 +334,7 @@ def to_chain(d):
         while got:
             nid, n = got
             if n["type"] in ("CLIPTextEncode", "CLIPTextEncodeSDXL", "CLIPTextEncodeFlux", "TextEncodeQwenImageEdit",
-                             "CLIPTextEncodeHiDream", "TextEncodeQwenImageEditPlus"):
+                             "CLIPTextEncodeHiDream", "TextEncodeQwenImageEditPlus", "MiniMaxH3ImageConditioning"):
                 for k in ("text", "text_g", "t5xxl", "clip_l", "prompt"):
                     if k in n["in"]:
                         v = g.value(n["in"][k])
@@ -189,6 +343,10 @@ def to_chain(d):
                 return ""
             if n["type"] == "ConditioningZeroOut":  # (FLUX.2 / Klein's empty negative: the positive, zeroed)
                 return ""
+            if "text" in n["in"] and "clip" in n["in"]:  # (a prompt box of another make: a group node, a custom encoder)
+                v = g.value(n["in"]["text"])
+                if isinstance(v, str):
+                    return v
             nxt = (n["in"].get(side) if isinstance(n["in"].get(side), tuple) else None) \
                 or n["in"].get("conditioning") or n["in"].get("conditioning_1") or n["in"].get("positive")
             got = g.get(nxt) if isinstance(nxt, tuple) else None
@@ -206,6 +364,7 @@ def to_chain(d):
             if "LoraLoader" in n["type"] and n["in"].get("lora_name"):
                 loras.append({"name": Path(str(g.value(n["in"]["lora_name"]))).stem,
                               "weight": _num(g.value(n["in"].get("strength_model"))) or 1.0})
+            loras += [x for x in reversed(_power_loras(n))]
             nxt = n["in"].get("model")
             got = g.get(nxt) if isinstance(nxt, tuple) else None
         return (Path(str(name)).name if name else None), list(reversed(loras))
@@ -218,6 +377,16 @@ def to_chain(d):
             if not got:
                 break
             _, rn = got
+            if rn["type"].startswith("MiniMaxH3Image") and "Conditioning" in rn["type"]:
+                # MiniMax-H3 image editing: <Picture 1>, <Picture 2>… go in as images.image_1, images.image_2…
+                keys = sorted((k for k in rn["in"] if k.startswith("images.image_") and isinstance(rn["in"][k], tuple)),
+                              key=lambda k: int(k.rsplit("_", 1)[-1]) if k.rsplit("_", 1)[-1].isdigit() else 99)
+                return [x for x in (for_image(rn["in"][k]) for k in keys) if x]
+            if rn["type"].startswith("TextEncodeQwenImageEdit"):  # Qwen Image Edit (Plus): image1, image2, image3
+                keys = [k for k in ("image1", "image2", "image3", "image") if isinstance(rn["in"].get(k), tuple)]
+                got_ = [x for x in (for_image(rn["in"][k]) for k in keys) if x]
+                if got_:
+                    return got_
             if rn["type"] == "ReferenceLatent":
                 lat = g.get(rn["in"].get("latent")) if isinstance(rn["in"].get("latent"), tuple) else None
                 if lat and lat[1]["type"].startswith("VAEEncode"):
@@ -276,7 +445,7 @@ def to_chain(d):
         t = n["type"]
         if t.startswith("VAEDecode"):
             sid = for_sampler(n["in"].get("samples"))
-        elif t in ("LoadImage", "LoadImageOutput", "Load Image"):
+        elif t in LOADERS:
             sid = add({"type": "pic", "picture": str(g.value(n["in"].get("image")) or ""), "from": None})
         elif "pixeldiffusion" in t.lower().replace(" ", "") or ("pid" in t.lower() and "decod" in t.lower()):
             # ⬆ PiD (Pixel Diffusion Decoder, FLUX.2 2K→4K): decodes a latent 4× bigger with its own diffusion pass
@@ -302,6 +471,10 @@ def to_chain(d):
                 if lo is not None and hi is not None:
                     step.update(low=lo, high=hi)
             sid = add(step)
+        elif isinstance(n["in"].get("image"), str) and not any(isinstance(v, tuple) for k, v in n["in"].items()
+                                                               if k in ("image", "images", "pixels")):
+            # a picture loader of its own (e.g. a crop / rotate / pad node you upload a picture into)
+            sid = add({"type": "pic", "picture": n["in"]["image"], "from": None})
         else:
             src = next((v for k, v in n["in"].items() if k in ("image", "images", "pixels") and isinstance(v, tuple)), None)
             if t not in PASS_THROUGH:
@@ -325,6 +498,14 @@ def to_chain(d):
                 memo[nid] = None
             return memo[nid]
         ins = n["in"]
+        noise = g.get(ins.get("noise")) if isinstance(ins.get("noise"), tuple) else None
+        no_noise = (noise and noise[1]["type"] == "DisableNoise") or ins.get("add_noise") in (False, "disable") \
+            or (n["type"] == "SamplerCustom" and ins.get("w0") is False)
+        prev = g.get(ins.get("latent_image")) if isinstance(ins.get("latent_image"), tuple) else None
+        if no_noise and prev and prev[1]["type"] in SAMPLERS:
+            # (split steps: a later part of the same picture, e.g. SplitSigmas' cleanup steps)
+            memo[nid] = for_sampler(ins.get("latent_image"))
+            return memo[nid]
         step = {"type": "make", "from": None}
         guider = g.get(ins.get("guider")) if isinstance(ins.get("guider"), tuple) else None
         gin = guider[1]["in"] if guider else ins
@@ -378,11 +559,20 @@ def to_chain(d):
                 step["scale"] = 2 if by >= 1.75 else 1.5
             elif ln["type"] in SAMPLERS:
                 step["type"], step["from"] = "redraw", for_sampler(ins.get("latent_image"))
+            elif ln["type"] in ("InpaintModelConditioning", "VAEEncodeForInpaint", "INPAINT_VAEEncodeInpaintConditioning"):
+                # 🖌 inpainting (FLUX Fill…): the picture changed only in an area; here an ✏️ Edit with words of the
+                # area marked on its 🖼 step (▭ Mark an area), or after a 🎯 Select
+                step["type"], step["from"], step["area"] = "edit", for_image(ln["in"].get("pixels")), True
+                notes.append("its inpainting became ✏️ Edit with words: drag ▭ Mark an area on the 🖼 Picture step "
+                             "(or add a 🎯 Select) to say where")
+            elif ln["type"].startswith("MiniMaxH3Image"):
+                pass  # (MiniMax-H3's own latent: its pictures are the step's, below)
             else:
                 skipped.append(ln["type"])
         if guide:  # 🦴 a ControlNet on the prompt: the step's guide picture (SD 1.5 / SDXL)
             step.update(guide)
-        if refs and step["type"] == "make":
+        if refs and (step["type"] == "make" or (step["type"] == "redraw" and step["from"] == refs[0]
+                                                 and (denoise is None or denoise >= 0.99))):
             # FLUX.2 Klein with reference pictures (ReferenceLatent): an edit that starts from the first one (a depth
             # or edge map keeps the layout, a person keeps the likeness); more pictures become its extra pictures
             step["type"], step["from"] = "edit", refs[0]
@@ -409,7 +599,7 @@ def to_chain(d):
         if n["type"] not in ("ApplyZenID", "ApplyInstantID", "ApplyInstantIDAdvanced", "ZenIDCombineFace"):
             continue
         pics = [(k, v) for k, v in n["in"].items() if isinstance(v, tuple) and g.get(v)
-                and g.get(v)[1]["type"] in ("LoadImage", "LoadImageOutput", "Load Image")]
+                and g.get(v)[1]["type"] in LOADERS]
         face = next((v for k, v in pics if "kps" not in k.lower() and "target" not in k.lower()), None)
         made = [s for s in steps if s["type"] in ("make", "redraw", "edit")]
         if face is None or not made:
@@ -423,6 +613,26 @@ def to_chain(d):
             s_["from"] = sid
         notes.append(f"{n['type']} (an identity face swap) became a 🔁 Face swap step")
         break
+    seg = []
+    for nid, n in g.nodes.items():
+        low = n["type"].lower()
+        if off(n) or not any(k in low for k in ("sam3", "segment", "clipseg")) or "loader" in low:
+            continue
+        w = g.value(n["in"].get("prompt") if "prompt" in n["in"] else n["in"].get("text"))
+        if isinstance(w, str) and w.strip():
+            seg.append(w.strip())
+    edits = [s_ for s_ in steps if s_["type"] == "edit"]
+    if seg and edits:
+        e = edits[0]
+        sel = {"type": "select", "words": " and ".join(dict.fromkeys(seg)), "from": e["from"]}
+        e["from"] = add(sel)
+        steps.remove(sel)
+        steps.insert(steps.index(e), sel)  # (before the edit, so it's laid out first)
+        e.pop("area", None)
+        notes.append(f"its segmenting by words became a 🎯 Select of “{sel['words']}”")
+        if not e.get("prompt") and e.get("refs"):
+            e["prompt"] = ("Replace the selected part of picture 1 with the same part from picture 2, matching the skin "
+                           "tone, lighting and angle of picture 1")
     if not any(s["type"] != "pic" for s in steps):  # (a workflow of tools only, e.g. a ReActor face swap, counts too)
         return None
     # prompts sent without wires (cg-use-everywhere): the settings reader knows those
@@ -436,6 +646,24 @@ def to_chain(d):
             if s["type"] in ("make", "redraw", "edit") and not s.get("prompt") and found.get("prompt"):
                 s["prompt"] = found["prompt"]
                 s["negative_prompt"] = s.get("negative_prompt") or found.get("negative_prompt", "")
+    same, kept = {}, []
+    for s_ in steps:
+        s_["from"] = same.get(s_.get("from"), s_.get("from"))
+        s_["refs"] = [same.get(r, r) for r in s_.get("refs", [])] or s_.pop("refs", None) or []
+        if not s_["refs"]:
+            s_.pop("refs")
+        key = json.dumps({k: v for k, v in s_.items() if k not in ("id", "seed")}, sort_keys=True, default=str)
+        twin = next((k for k in kept if k[0] == key), None)
+        if twin and s_["type"] != "pic":
+            same[s_["id"]] = twin[1]
+            continue
+        kept.append((key, s_["id"]))
+    if same:  # (one of each: e.g. a switch between a fast and a slow way of making the same picture)
+        steps[:] = [s_ for s_ in steps if s_["id"] not in same]
+        for s_ in steps:
+            s_["from"] = same.get(s_.get("from"), s_.get("from"))
+            if s_.get("face"):
+                s_["face"] = same.get(s_["face"], s_["face"])
     seen, uniq = set(), []
     for t in skipped:
         if t and t not in seen and t not in PASS_THROUGH:
@@ -465,6 +693,12 @@ def read(path=None, text=None):
             d = json.loads(c)
         except (ValueError, TypeError):
             continue
+        v = video_of(d)
+        if v and v["kind"] == "h3":
+            return {"video": v, "steps": [], "skipped": [], "notes": []}
+        if v:
+            raise ValueError("That's a video workflow (" + ", ".join(v["nodes"][:3]) + ") for a video model this app doesn't "
+                             "run. 🎬 Video makes clips with MiniMax-H3: its workflows open there.")
         res = to_chain(d)
         if res:
             return res

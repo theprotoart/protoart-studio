@@ -307,7 +307,7 @@ def job_label(cmd, a):
         return (f"{n}× " if n > 1 else "") + (p[:80] + ("…" if len(p) > 80 else "") or "(no prompt)")
     if cmd == "postprocess":
         return {"faces": "Restore faces", "enhance": "Enhance & upscale", "both": "Enhance + restore faces",
-                "depth": "Depth map"}.get(a.get("action"), "Post-process") + \
+                "depth": "Depth map", "canny": "Edge map", "pose": "Pose map"}.get(a.get("action"), "Post-process") + \
             (f" · image #{a.get('image_id')}" if a.get("image_id") is not None
              else f" · {Path(str(a['path'])).name}" if a.get("path") else "")
     if cmd == "restore_folder":
@@ -1264,8 +1264,12 @@ def handle_quick(cmd, a):
                 net.set_online(was)
             return {"set": True, "ok": True}
         return {"set": bool(tok)}
-    if cmd in ("chain_list", "chain_save", "chain_get", "chain_delete"):  # ⭐ Chain → My chains (saved on this Mac)
+    if cmd in ("chain_list", "chain_save", "chain_get", "chain_delete", "chain_rename", "chain_duplicate"):  # ⭐ Chain → My chains
         import my_chains
+        if cmd == "chain_rename":
+            return my_chains.rename(a.get("name"), a.get("new"))
+        if cmd == "chain_duplicate":
+            return my_chains.duplicate(a.get("name"))
         if cmd == "chain_list":
             return {"chains": my_chains.listing()}
         if cmd == "chain_save":

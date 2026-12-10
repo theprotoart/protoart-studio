@@ -216,6 +216,15 @@ const CHECK = `
       ["models-add-civitai", (vm) => { vm.tab = "models"; vm.openModelsPanel("civitai"); }],
       ["flow-queue", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); vm.flow.running = true; vm.flow.at = vm.flow.nodes[2].id;
                                vm.flow.pending = [{ id: 1, label: "5 steps · “a knight in the rain”" }, { id: 2, label: "5 steps · “a knight at sunset”" }]; }],
+      ["flow-facebox", (vm) => { vm.tab = "flow"; vm.flowTemplate("facerepair", false); const n = vm.flow.nodes[0]; n.path = "/tmp/p1.png";
+                                 n.box = { x0: 0.3, y0: 0.1, x1: 0.6, y1: 0.5 }; vm.flowBoxOpen(n); }],
+      ["flow-bymodel", (vm) => { vm.tab = "flow"; vm.flow.tpl = true; vm.flow.tplCat = "bymodel"; vm.flowUi.tplModel = "h3"; }],
+      ["flow-queue-light", (vm) => { vm.tab = "flow"; document.documentElement.dataset.theme = "light"; vm.flowTemplate("swapanything", false);
+                                     vm.flow.nodes[2].off = true; vm.flow.running = true; vm.flow.at = vm.flow.nodes[0].id; vm.flowUi.queueFold = true;
+                                     vm.flow.pending = [{ id: 1, label: "4 steps · “one”" }]; vm.form.seed = 1234; }],
+      ["flow-mine-ctx", (vm) => { vm.tab = "flow"; document.documentElement.dataset.theme = "dark"; vm.flow.tpl = true; vm.flow.tplCat = "mine";
+                                  vm.flow.mine = [{ name: "Night city", steps: 4, saved: 1700000000, source: "" }, { name: "Long name of a ComfyUI workflow that was opened", steps: 9, saved: 1700000000, source: "ComfyUI workflow" }];
+                                  vm.flowUi.mineCtx = { c: vm.flow.mine[0], x: 120, y: 160 }; vm.flowUi.mineRename = { name: vm.flow.mine[1].name, value: "Better name" }; }],
       ["flow-depthlib", (vm) => { vm.tab = "flow"; vm.flowTemplate("depthref", false);
                                   vm.flowUi.depthMaps = [{ name: "living room", path: "/tmp/d1_depth.png" }, { name: "two people", path: "/tmp/d2_depth.png" }];
                                   vm.flowUi.depthLib = true; vm.flowUi.depthPick = vm.flow.nodes[0].id; }],
@@ -290,7 +299,7 @@ const CHECK = `
                               vm.train.see.items = [{ path: "/l/cat-step100.safetensors", step: 100, image: "/x/a.png", score: 41 },
                                                     { path: "/l/cat-step200.safetensors", step: 200, image: "/x/b.png", score: 72 },
                                                     { path: "/l/cat.safetensors", step: 300, final: true, image: "/x/c.png", score: 78 }]; vm.train.see.idx = 1; }]]) {
-      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) vm.flowUi.depthLib = false; (0, eval)("(" + src + ")")(vm); }, setup.toString());
+      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) Object.assign(vm.flowUi, { depthLib: false, box: null, mineCtx: null, mineRename: null }); document.documentElement.dataset.theme = document.documentElement.dataset.theme === "light" ? "dark" : document.documentElement.dataset.theme; (0, eval)("(" + src + ")")(vm); }, setup.toString());
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(OUT, `${width}-${name}.png`), fullPage: true });
       const bad = await page.evaluate(CHECK);

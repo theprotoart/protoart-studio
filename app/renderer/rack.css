@@ -3370,3 +3370,58 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-editpreset { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .fn-editpreset select { flex: 1; min-width: 0; }
 .fn-editpreset input { flex: 1; min-width: 80px; }
+
+/* ▭ an area marked on a Chain 🖼 Picture step (a face to swap or repair, a part to edit) */
+.fn-boxwrap { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; }
+.fn-boxwrap > .fn-thumb { display: block; width: auto; max-width: 100%; }
+.fn-boxmark { position: absolute; border: 2px dashed #ffd24a; background: rgba(255, 210, 74, 0.14); box-shadow: 0 0 0 1px rgba(0,0,0,0.6); pointer-events: none; border-radius: 3px; }
+.flow-boxpick { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; }
+.flow-boxpick-card { background: #24262b; color: #ebe7de; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; max-width: min(90vw, 900px); }
+.flow-boxpick-pic { position: relative; width: fit-content; margin: 0 auto; cursor: crosshair; touch-action: none; user-select: none; }
+.flow-boxpick-pic img { display: block; max-width: min(86vw, 860px); max-height: 66vh; border-radius: 6px; pointer-events: none; }
+.flow-boxpick-card .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.flow-tpl-models { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.flow-tpl-models .on { outline: 2px solid var(--accent, #e8b84a); }
+.flow-tpl-models .have { color: #3aa655; font-weight: 700; }
+.flow-tpl-models .need { color: #d08a00; font-weight: 700; }
+.flow-tpl-models .hint { flex-basis: 100%; margin: 2px 0 0; }
+.flow-node.off { opacity: 0.45; filter: grayscale(0.8); }
+.flow-node.off .fn-head { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(128,128,128,0.25) 6px 9px); }
+.flow-queue.folded { padding-top: 2px; padding-bottom: 2px; }
+.flow-queue .grow { flex: 1; }
+.flow-seed { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.flow-seed input { width: 92px; padding: 2px 6px; }
+.flow-seed .on { font-weight: 700; text-decoration: underline; }
+.flow-templates { position: relative; }
+.flow-mine-ctx { position: absolute; z-index: 20; }
+.flow-mine-rename { display: flex; gap: 6px; align-items: center; }
+.flow-mine-rename input { flex: 1; min-width: 0; }
+
+/* readability (1.6.44): select arrows never sit on their text; long model names and file paths wrap inside their cell
+   instead of running under the buttons; the ★ recommended size reads when it's on */
+.slot-line select, .models-line select { padding-right: 26px; text-overflow: ellipsis; }
+.mpanel table { width: 100%; }
+.mpanel td { overflow-wrap: anywhere; word-break: break-word; vertical-align: top; }
+.mpanel td.rm-cell { width: 1%; white-space: nowrap; }
+.shop-card .shop-top { flex-wrap: wrap; min-width: 0; }
+.shop-card .shop-name { overflow-wrap: anywhere; }
+.shape-grid .chip.fav.on { color: var(--lit-ink); }
+
+/* light mode: Chain's status lines, labels and faded controls in strong, dark ink */
+[data-theme="light"] .flow-next { background: rgba(59,143,78,0.12); border-color: #2f7a40; color: #1d1f24; }
+[data-theme="light"] .flow-next.bad { background: rgba(217,165,20,0.14); border-color: #a87800; }
+[data-theme="light"] .flow-next .fx-ok { color: #1c6b31; }
+[data-theme="light"] .flow-next .fx-go, [data-theme="light"] .flow-queue .fx-go { color: #7a4f00; }
+[data-theme="light"] .flow-next .fx-text { opacity: 1; }
+[data-theme="light"] .flow-queue { border-color: #8a8a90; color: #1d1f24; }
+[data-theme="light"] .flow-queue-item { background: rgba(0,0,0,0.07); }
+[data-theme="light"] .flow-bar button.primary.waiting { opacity: 0.85; filter: none; }
+[data-theme="light"] .flow-bar, [data-theme="light"] .flow-bar .check, [data-theme="light"] .flow-howto { color: #1d1f24; }
+[data-theme="light"] .flow-seed { color: #1d1f24; }
+[data-theme="light"] .flow-tab > .flow-msg { color: #6b3500; }
+[data-theme="light"] .flow-next .hint, [data-theme="light"] .flow-bar .hint, [data-theme="light"] .flow-tpl-models .hint { color: #3d4048; }
+[data-theme="light"] .flow-tpl small { color: #d4cfc4; }
+[data-theme="light"] .flow-tpl-models .have { color: #1c6b31; }
+[data-theme="light"] .flow-tpl-models .need { color: #8a5200; }
+[data-theme="light"] .flow-bar button.link, [data-theme="light"] .flow-queue button.link, [data-theme="light"] .flow-seed button.link { color: #8a4f00; }
+.flow-boxpick-card .hint { color: #b9b4aa; }

@@ -230,6 +230,27 @@ def refine_in_box(face_net, image, box, min_score=0.3):
     return None
 
 
+
+def faces_in_box(faces, which, size):
+    """which = "box:x0,y0,x1,y1" (0–1 of the picture's width / height) -> the faces whose centre is in that area; when
+    none is, the one that overlaps it most (none: [])."""
+    try:
+        x0, y0, x1, y1 = (float(v) for v in which.split(":", 1)[1].split(","))
+    except ValueError:
+        return []
+    w, h = size
+    bx = (min(x0, x1) * w, min(y0, y1) * h, max(x0, x1) * w, max(y0, y1) * h)
+    inside = [f for f in faces if bx[0] <= (f["box"][0] + f["box"][2]) / 2 <= bx[2] and bx[1] <= (f["box"][1] + f["box"][3]) / 2 <= bx[3]]
+    if inside:
+        return inside
+
+    def overlap(f):
+        ix = max(0.0, min(bx[2], f["box"][2]) - max(bx[0], f["box"][0]))
+        iy = max(0.0, min(bx[3], f["box"][3]) - max(bx[1], f["box"][1]))
+        return ix * iy
+    best = max(faces, key=overlap, default=None)
+    return [best] if best is not None and overlap(best) > 0 else []
+
 class FaceSwapper:
     def __init__(self, face_net, emit=None, model=DEFAULT):
         """face_net: facexlib's RetinaFace (detailer.FaceFinder(...).net). model: a key of MODELS ("hyperswap", the
@@ -550,6 +571,10 @@ class FaceSwapper:
                 if i >= len(order):
                     raise ValueError(f"there are only {len(order)} face(s) in the picture, not a face number {i + 1} from the left")
                 chosen = [order[i]]
+            elif isinstance(which, str) and which.startswith("box:"):  # ▭ the face(s) in an area marked by hand (Chain)
+                chosen = faces_in_box(tgt_faces, which, target_image.size)
+                if not chosen:
+                    raise ValueError("no face was found in the area you marked: drag ▭ a bit wider around the face")
             elif isinstance(which, (list, tuple)):
                 chosen = [tgt_faces[int(i)] for i in which if 0 <= int(i) < len(tgt_faces)]
                 if not chosen:

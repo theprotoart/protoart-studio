@@ -513,6 +513,10 @@ const EDIT_RECIPES = [
     tip: "Redraws the anime or cartoon character in Picture 1 as a real person, in a real photograph of the same scene and pose, taking the photographic look (skin, light, camera) from the photo in Picture 2.",
     prompt: "Redraw Picture 1 as a real photograph: keep the character's pose, hair colour and hairstyle, eye colour, outfit and the whole scene and composition of Picture 1, and use the photographic realism, natural skin texture, lighting and camera look of Picture 2. The character becomes a real person cosplaying them, photographed, not a drawing.",
     licence: "no LoRA: the edit model alone" },
+  { id: "swap_anything", label: "🎭 Swap anything (painted area)", by: "", files: null, p1: "the picture to change (🖌 paint the part)", p2: "where the new part comes from",
+    tip: "Paint the part of Picture 1 to change with 🖌 (a face and hair, a jacket, a cake…); the same part from Picture 2 goes there, matched to Picture 1's light, angle and skin tone. Nothing outside the paint changes. Faces only of people who agreed to it.",
+    prompt: "Replace the painted part of Picture 1 with the same part from Picture 2, matching Picture 1's skin tone, lighting, angle and expression. Keep everything outside the painted area exactly as it is.",
+    licence: "no LoRA: the edit model alone" },
   { id: "real_to_anime", label: "🎨 Real → Anime", by: "", files: null, p1: "your photo (the pose)", p2: "the anime character (the style)",
     tip: "Redraws the person in Picture 1 in the drawing style of Picture 2, taking Picture 2's eye colour, hairstyle, hair colour and outfit, while keeping Picture 1's facial expression, pose, face lighting and scene.",
     prompt: "Use the drawing style of Picture 2 and lock the eye colour, hair style, hair colour and outfit style of Picture 2 to redraw Picture 1, while keeping the facial expression, pose and face lighting of Picture 1 unchanged, and change the outfit of the character in Picture 1 to the outfit of Picture 2.",
@@ -561,7 +565,7 @@ const EDIT_RECIPES = [
     set: { keep_faces: false } },
   { id: "character_swap", label: "🔄 Character swap (MiniMax-H3)", by: "H3 Character Swap LoRA by akatz-ai, ported to pictures by akhaliq (Hugging Face)", h3: true,
     tip: "Puts the whole character in Image 2 (face, hair and outfit, even a drawn or 3D one) in place of the person in Image 1, keeping Image 1's background, light, camera, pose and everyone else. Name who to replace if there are several (\u201cthe man in the purple shirt\u201d). Runs on MiniMax-H3-Image (its edit model is picked for you). Only people who agreed to it; explicit results are never saved.",
-    prompt: "Swap the person in <Picture 1> with the character in <Picture 2>. Keep the reference character's face, hair and outfit. Preserve the background, lighting, camera and all other people.",
+    prompt: "Swap the person in <Picture 1> with the character in <Picture 2>. Keep the replacement character's face, hair, identity and outfit exactly as in <Picture 2>, including its art style. The new person must hold the same pose, position, scale and gaze as the person being replaced. Preserve the background, the other people, the lighting, the camera framing and every object in <Picture 1> unchanged.",
     weight: 1.0, sampler: "euler",
     licence: "the MiniMax-H3-Image Community License, as its page says",
     files: { h3: { hf: { repo: "akhaliq/MiniMax-H3-Image-Character-Swap", file: "lora/h3_character_swap_v1.5.safetensors" }, name: "h3_character_swap_v1.5", mb: 155 } } },
@@ -1080,7 +1084,7 @@ const EDIT_RECIPES = [
   // 🌀 Hidden picture (optical illusion, the "QR Code Monster" idea): the shape is hidden in a whole scene, seen when you
   // squint or step back. FLUX.2 Klein 9B + the Optical Illusion LoRA (cranpeach, Civitai; its own trigger wording, kept
   // exactly). 9B only: there's no 4B version. Tested on an 8 GB Mac: ~5 min at 768 from a copy on the Mac's own drive
-  { id: "tf_illusion", label: "🌀 Hidden picture", group: "shape", by: "cranpeach", files: { "9b": { url: "https://civitai.com/models/2432921?modelVersionId=2735539", name: "QRCodeMonster_000002750", mb: 158 } },
+  { id: "tf_illusion", label: "🌀 Hidden picture", group: "shape", chain: true, by: "cranpeach", files: { "9b": { url: "https://civitai.com/models/2432921?modelVersionId=2735539", name: "QRCodeMonster_000002750", mb: 158 } },
     p1: "the shape (black on white)", weight: 1.25, nostyle: true,
     tip: "Hides the shape (a spiral, a word, a heart, your own logo) inside a whole scene: up close it's a forest or a village, step back or squint and the shape appears. FLUX.2 Klein 9B with the Optical Illusion LoRA (about 158 MB, from Civitai).",
     slots: [{ id: "scene", kind: "item", label: "The scene", ph: "[SCENE]", dflt: "a misty pine forest at dawn with sunbeams" }],
@@ -2183,6 +2187,12 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
+              "<b>▭ Mark a face or area</b> (a Chain 🖼 Picture step, under its picture): drag a box roughly around the face or the part to change. 🔁 Face swap then changes only the face in that box (a group photo: repair or swap one person), and ✏️ Edit with words, 🔄 Redraw and 🎨 Style change only that area (a 🎯 Select before them still wins). The 🩹 Repair a damaged face template uses it to fix one face out of several.",
+              "<b>🔗 Chain controls</b>: <b>▶ Run this step only</b> (▶ on a step's title, or right-click it) makes just that step again after you change it, a new edge map, other words, re-using the steps before it when nothing in them changed. <b>⏻ Turn this whole workflow off</b> (right-click): every step cabled to it stops running, so a chain on the left and one on the right can run on their own. <b>■ Stop all</b> stops the running chain and empties the queue; the queue folds up (▸ Queued) and has <b>✕ Clear the queue</b>. <b>🎲 Seed</b> on the Chain bar: type a number to get the same picture again, <i>random</i> for a new one each run, <i>♻ last</i> to keep the last picture's seed while you change the words.",
+              "<b>📚 Templates</b>: <b>🧠 By model</b> lists what each model can do (FLUX.2 Klein, MiniMax-H3, Z-Image, FLUX.1, SD 1.5 / SDXL, others, tools only), with ✓ when it's on this Mac and ⤓ when it still needs downloading in 📦 Models. New ones: <b>🧍 Person + pose + outfit → one picture</b> (a new 🦴 Pose map tool makes the stick figure), <b>🎭 Swap anything</b> (a face, hair, a top… from another picture, in the part a 🎯 Select names or the ▭ area), <b>🌀 Optical illusion</b> (a stencil first, then the Optical Illusion LoRA at 1.25) and <b>🧸 Rebuild a photo in a new look</b> (toy, clay, comic…). With ＋ Keep the steps already on the canvas, <b>🔗 Start it from the last picture on the canvas</b> joins a template to the end of your chain. Image to image → ✏️ Edit with words has <b>🎭 Swap anything (painted area)</b>: paint the part, Picture 2 has what goes there.",
+              "<b>⭐ My chains, right-click</b>: Open, ＋ Add to the canvas (a second workflow under the first), ✏️ Rename…, ⧉ Duplicate, ⤓ Save as a file…, 🗑 Remove. A picture a chain made, dragged in from the Library (or sent with 🔗), asks whether to open the chain that made it.",
+              "<b>📥 More ComfyUI workflows open in Chain</b> (drop a .json or .zip): the newer ones with subgraphs (ComfyUI's own FLUX.2 Klein templates), MiniMax-H3 image editing (its prompt put together the way the workflow does), Qwen Image Edit Plus with an OpenPose map, FLUX Fill inpainting (an ✏️ Edit of an area: ▭ mark it), segmenting by words (SAM 3: a 🎯 Select), rgthree's Power LoRA Loader and split-step samplers. A MiniMax-H3 <b>video</b> workflow opens in 🎬 Video with its words, length and LoRAs. A workflow dropped on Create's 📥 settings opens in Chain when it has no plain settings.",
+              "<b>Easier to read</b>: the ★ recommended size in Create reads when it's on; Models' + Add a model list no longer puts its arrow over the words, and long model names and file paths wrap instead of running under the buttons; in Light, Chain's ✓ Ready / ⏳ Running / 👉 Next lines, the queue and the messages are in strong, dark ink.",
               "<b>🩹 Repair a damaged face with photos of the person</b>: for a face that's stained, painted over, torn or blurred away. In Chain (📚 Templates → Fix & restore, or Tools → Restore faces → 🩹 Repair with photos of them…): the damaged photo and one or two clear photos of the same person; an edit model cleans the damage and rebuilds the face from the photos, 🔁 Face swap puts their exact likeness back from the same photos, then the face is restored and the picture enlarged. In Image to image it's the ✏️ Edit with words recipe 🩹 Repair a damaged face (the photos under More pictures). Only people who agreed to it, or your own family's photos.",
               "<b>🔄 Character swap (MiniMax-H3)</b> (Image to image → ✏️ Edit with words → recipe, and Chain → 📚 Templates → Faces & people): the whole character in Picture 2, face, hair and outfit, even a drawn or 3D one, takes the place of the person in Picture 1, whose background, light, camera, pose and other people stay. MiniMax-H3-Image with the H3 Character Swap LoRA (akatz-ai, ported to pictures; ~155 MB the first time; the MiniMax-H3-Image Community License). Only people who agreed to it; explicit results aren't saved. MiniMax-H3 recipes (this and 🕺 Pose transfer) now work in Chain's Edit steps too.",
               "<b>✏️ Edit with its original</b> (a picture's details, and a Chain step's picture: under it, or right-click): the picture and the one it was made from open together in PhotoCraft (or your editor), each as a working copy. Copy what you need from the original, a face, a hand, a logo, onto the picture, save it (⌘S) and it comes back to the Library; from Chain it becomes that step's picture and the steps after it use it (✏️ using your edited picture · ↺ use the made one goes back).",
@@ -3153,6 +3163,13 @@ const protoartApp = createApp({
               "<b>Set up once</b>: MiniMax-H3-Image must be set up first (video reads your description with its prompt reader), accept the MiniMax H3 Community License (like MiniMax-H3-Image's, it limits where and how the model may be used), and the video model (~29 GB) downloads with your first clip. Before that first clip the app also makes a quicker 4-bit copy of it (12.5 GB, about half an hour, once) on your Mac's drive when there's room, so each step has less to read." ] } ] },
         { id: "i2i", go: "i2i", icon: "🖼", title: "Image to image", summary: "Change a picture, or follow its structure with ControlNet",
           sections: [
+            { h: "🔗 Chain: one face of several, one step again, two workflows, ComfyUI workflows", items: [
+              "<b>Repair or swap one face in a group photo</b>: on the 🖼 Picture step press <b>▭ Mark a face or area…</b>, drag a box around that face (roughly is fine), <b>Use this area</b>. The 🔁 Face swap and ✏️ Edit with words steps after it change only that face. <i>No area (whole picture)</i> takes it off.",
+              "<b>Change one step and make only it again</b>: change its settings (the edge map's thresholds, the words), then press <b>▶</b> on its title (or right-click → ▶ Run this step only). The steps before it are re-used when nothing in them changed; the ones after it wait for ▶ Run chain.",
+              "<b>Two workflows on one canvas</b>: right-click a step → <b>⏻ Turn this whole workflow off</b>; everything cabled to it is greyed and skipped, the rest runs. Add a saved one with ⭐ My chains → right-click → ＋ Add to the canvas, or a template with ＋ Keep the steps already on the canvas (tick 🔗 Start it from the last picture to join it to your chain).",
+              "<b>The same picture again</b>: 🎲 Seed on the Chain bar. Type a number (or ♻ last for the last picture's), change the words, run: the look stays. <i>random</i> gives a new one each run.",
+              "<b>A ComfyUI workflow</b>: drop its .json (or the .zip from Civitai) on the Chain canvas. Each sampler becomes a step, loaded pictures become 🖼 steps, and what the app has no counterpart for is listed. Inpainting workflows become an ✏️ Edit of an area (▭ mark it on the 🖼 step); a MiniMax-H3 video workflow opens in 🎬 Video.",
+            ] },
             { h: "🔗 Chain recipes: face swap, style transfer, old model → new model", items: [
               "<b>🔁 Face swap</b> step (Chain → Change): the face from the picture cabled into its <b>Face</b> In goes onto the people in the picture coming in (Image to image → Face swap's settings). <b>🎨 Style transfer</b> step: the picture coming in is redrawn in the style of the one cabled into <b>Style</b> (Subtle · Balanced · Strong), by FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3.",
               "<b>Put templates together</b>: in 📚 Templates, tick <b>＋ Add it to the chain on the canvas</b> and the template goes under what's already there instead of replacing it; cable one's Out into the other's In (for example a pose chain into a face swap). <b>A character in a new pose, with a new face</b> does that in one: Picture 1 the pose, Picture 2 the character, Picture 3 the face → FLUX.2 Klein poses the character → Face swap → Face detail → Upscale.",
@@ -14582,7 +14599,13 @@ const protoartApp = createApp({
       try {
         const r = await call("read_settings", { path });
         this.applyImported(r);
-      } catch (e) { this.error = e.message; }
+      } catch (e) {
+        if (/\.(json|zip)$/i.test(path) && this.flowImportComfy) {  // a ComfyUI workflow with no plain settings: as Chain steps
+          this.tab = "flow";
+          if (await this.flowImportComfy({ path })) { this.status = "That workflow opened in 🔗 Chain as steps"; return; }
+        }
+        this.error = e.message;
+      }
     },
     applyImported(r) {
       const f = this.form, notes = [];

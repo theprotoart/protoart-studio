@@ -1487,6 +1487,10 @@
       <span class="grow"></span>
       <label class="check small flow-simple" title="🧭 Simple view: ＋ Add a step shows the steps most chains are made of, and each step keeps its extras (LoRAs, guide, reference) under ▾ more options. Untick it to see everything at once"><input type="checkbox" :checked="!flow.full" @change="flowSetFull(!$event.target.checked)"> 🧭 Simple view</label>
       <span class="flow-howto" tabindex="0" title="Double-click (or right-click) the canvas to add a step · hold Space and drag (or drag the background) to move around · drag from Out ● to In ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · ▶ Run chain starts it once no step shows ⚠.">? How it works</span>
+      <span class="flow-seed" title="🎲 Seed: the same number with the same steps and words gives the same picture again; empty or Random gives a new one each run. Used by every step that makes or edits a picture">
+        🎲 <input type="number" :value="form.seed >= 0 ? form.seed : ''" placeholder="random" min="0" @change="form.seed = $event.target.value === '' ? -1 : Math.max(0, Math.round(+$event.target.value))" aria-label="Seed">
+        <button class="link small" :class="{on: form.seed < 0}" @click="form.seed = -1" title="A new seed each run">random</button>
+        <button class="link small" :disabled="flowLastSeed() == null" @click="form.seed = flowLastSeed()" title="Keep the last picture's seed (change the words, keep the look)">♻ last</button></span>
       <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
               :title="flowBlocked() ? 'Not ready yet: ' + flowBlocked() + ' (👉 Next, under the toolbar, says what to do)' : 'Run every step, left to right'">▶ Run chain</button>
@@ -1508,20 +1512,38 @@
       </span>
       <button v-if="!flow.full" class="link small flow-allsteps" @click="flowUi.allSteps = !flowUi.allSteps" :title="flowUi.allSteps ? 'Just the steps most chains are made of' : 'Every kind of step: Hi-res fix, Select, Style transfer, Expand, Face detail, Fix hands, Relight, Describe, Prompt list and more tools'">{{ flowUi.allSteps ? '▴ fewer steps' : '▾ all steps' }}</button>
     </div>
-    <div v-if="flow.tpl" class="flow-templates">
+    <div v-if="flow.tpl" class="flow-templates" @click="flowUi.mineCtx = null">
       <button class="ghost small flow-tpl-close" @click="flow.tpl = false" title="Close the templates (📚 Templates opens them again)">✕ Close</button>
       <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template goes under the steps already on the canvas, so two templates can be cabled together (a pose chain into a face-swap chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd"> ＋ Keep the steps already on the canvas (add this below them)</label>
+      <label v-if="flow.nodes.length && flow.tplAdd" class="check flow-tpl-add" title="On: the template's first 🖼 Picture is replaced by a cable from the last picture of the chain already on the canvas (the step whose Out goes nowhere)"><input type="checkbox" :checked="flow.tplJoin !== false" @change="flow.tplJoin = $event.target.checked"> 🔗 Start it from the last picture on the canvas</label>
       <div class="flow-tpl-cats">
         <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" :class="{on: flow.tplCat === c.id}" @click="flow.tplCat = c.id">
           <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
+      </div>
+      <div v-if="flow.tplCat === 'bymodel'" class="flow-tpl-models">
+        <button v-for="m in FLOW_TPL_MODELS" :key="m.id" class="ghost small" :class="{on: (flowUi.tplModel || 'klein') === m.id}" @click="flowUi.tplModel = m.id" :title="m.about">
+          {{ m.label }} <span :class="flowTplModelHave(m.id) ? 'have' : 'need'">{{ flowTplModelHave(m.id) ? '✓' : '⤓' }}</span></button>
+        <p class="hint">{{ (FLOW_TPL_MODELS.find((m) => m.id === (flowUi.tplModel || 'klein')) || {}).about }}<template v-if="!flowTplModelHave(flowUi.tplModel || 'klein')"> · Not on this Mac yet: get it in 📦 Models (a chain opened without it uses the closest model you have and shows ⚠ on its step).</template></p>
       </div>
       <input class="flow-tpl-q" v-model="flowUi.tplQ" placeholder="🔍 Find a template (depth, reference, face, pose, upscale…)" aria-label="Find a template">
       <button v-for="t in flowTplShown()" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
       <p v-if="flowUi.tplQ && !flowTplShown().length" class="hint">No template has those words: try fewer, or pick a kind above.</p>
       <template v-if="flow.tplCat === 'mine' && !(flowUi.tplQ || '').trim()">
-        <div v-for="c in flow.mine" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" :title="'Open ' + c.name">
-          <b>⭐ {{ c.name }}</b><small>{{ c.steps }} step{{ c.steps === 1 ? '' : 's' }}{{ c.source ? ' · ' + c.source : '' }} · {{ new Date(c.saved * 1000).toLocaleDateString() }}</small>
+        <div v-for="c in flow.mine" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowUi.mineRename && flowUi.mineRename.name === c.name ? null : flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" @contextmenu.prevent.stop="flowMineCtx($event, c)" :title="'Open ' + c.name + ' (right-click for more: rename, duplicate…)'">
+          <span v-if="flowUi.mineRename && flowUi.mineRename.name === c.name" class="flow-mine-rename" @click.stop>
+            <input v-model="flowUi.mineRename.value" maxlength="80" @keydown.enter.stop="flowMineRename" @keydown.esc.stop="flowUi.mineRename = null" aria-label="New name">
+            <button class="primary small" @click.stop="flowMineRename">Rename</button><button class="link small" @click.stop="flowUi.mineRename = null">cancel</button></span>
+          <b v-else>⭐ {{ c.name }}</b><small>{{ c.steps }} step{{ c.steps === 1 ? '' : 's' }}{{ c.source ? ' · ' + c.source : '' }} · {{ new Date(c.saved * 1000).toLocaleDateString() }}</small>
           <button class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div>
+        <div v-if="flowUi.mineCtx" class="flow-menu flow-ctx flow-mine-ctx" :style="{left: flowUi.mineCtx.x + 'px', top: flowUi.mineCtx.y + 'px'}" @click.stop @contextmenu.prevent.stop>
+          <b class="flow-ctx-title">⭐ {{ flowUi.mineCtx.c.name }}</b>
+          <button class="flow-menu-item" @click="(c => { flowUi.mineCtx = null; flowOpenMine(c); })(flowUi.mineCtx.c)"><b>📂 Open</b><small>in place of the steps on the canvas</small></button>
+          <button class="flow-menu-item" :disabled="flow.running" @click="flowMineAdd(flowUi.mineCtx.c)"><b>＋ Add to the canvas</b><small>under the steps already there, as a workflow of its own</small></button>
+          <button class="flow-menu-item" @click="flowMineRenameStart(flowUi.mineCtx.c)"><b>✏️ Rename…</b></button>
+          <button class="flow-menu-item" @click="flowMineDuplicate(flowUi.mineCtx.c)"><b>⧉ Duplicate</b><small>a copy to change</small></button>
+          <button class="flow-menu-item" @click="flowMineExport(flowUi.mineCtx.c)"><b>⤓ Save as a file…</b><small>a .json to keep or share (open it again with ⋯ → Open)</small></button>
+          <button class="flow-menu-item fn-del" @click="(c => { flowUi.mineCtx = null; flowDeleteMine(c); })(flowUi.mineCtx.c)"><b>🗑 Remove from My chains</b></button>
+        </div>
         <p v-if="!flow.mine.length" class="hint">Nothing here yet: ⋯ → ⭐ Save to My chains keeps the chain on the canvas, and a ComfyUI workflow you open (dropped, from ⋯ → Open, or from 📥 Add from link) is kept here by itself.</p>
       </template>
     </div>
@@ -1529,13 +1551,18 @@
       <div class="flow-next-row"><span class="fx-go">⏳ Running:</span>
         <span v-if="flow.at" class="fx-step" @click="flowFocus(flow.at)" title="Go to that step">{{ flowTitle(flow.nodes.find((x) => x.id === flow.at) || {type: 'make'}) }}</span>
         <span class="fx-text">{{ runningJob ? etaText(runningJob) : 'starting…' }}</span>
-        <span class="grow"></span><button class="ghost small" @click="flowStop">■ Stop</button></div>
+        <span class="grow"></span><button class="ghost small" @click="flowStop" title="Stop this chain (queued ones wait: ▶ Run next starts them)">■ Stop</button>
+        <button v-if="flow.pending.length" class="danger small" @click="flowStopAll" title="Stop this chain and take every queued chain out of the queue">■ Stop all</button></div>
     </div>
-    <div v-if="flow.pending.length" class="flow-queue">
-      <span class="fx-go">⏳ Queued:</span>
-      <span v-for="(q, qi) in flow.pending" :key="q.id" class="flow-queue-item" :title="q.label">{{ qi + 1 }}. {{ q.label }}
-        <button class="fn-x" @click="flowQueueRemove(qi)" title="Take it out of the queue">✕</button></span>
+    <div v-if="flow.pending.length" class="flow-queue" :class="{folded: flowUi.queueFold}">
+      <button class="link small fx-go" @click="flowUi.queueFold = !flowUi.queueFold" :title="flowUi.queueFold ? 'Show the queued chains' : 'Fold the queue up'">{{ flowUi.queueFold ? '▸' : '▾' }} ⏳ Queued ({{ flow.pending.length }})</button>
+      <template v-if="!flowUi.queueFold">
+        <span v-for="(q, qi) in flow.pending" :key="q.id" class="flow-queue-item" :title="q.label">{{ qi + 1 }}. {{ q.label }}
+          <button class="fn-x" @click="flowQueueRemove(qi)" title="Take it out of the queue">✕</button></span>
+      </template>
+      <span class="grow"></span>
       <button v-if="!flow.running" class="primary small" @click="flowQueueNext(true)" title="Put the next queued chain on the canvas and run it">▶ Run next</button>
+      <button class="ghost small" @click="flow.pending.splice(0)" title="Take every chain out of the queue (the one running now goes on)">✕ Clear the queue</button>
     </div>
     <div v-else-if="flowTodo()" class="flow-next" :class="{bad: !flowTodo().ready}">
       <div class="flow-next-row">
@@ -1552,6 +1579,21 @@
           {{ it.level === 'bad' ? '⚠' : 'ⓘ' }} <b>{{ it.title }}</b>: {{ it.text }}
           <button v-if="it.level === 'bad'" class="ghost small" @click.stop="flowFix(it)">{{ flowFixKind(flow.nodes.find((x) => x.id === it.id), it.text).label }}</button></li>
       </ul>
+    </div>
+    <div v-if="flowUi.box" class="flow-boxpick" @click.self="flowUi.box = null">
+      <div class="flow-boxpick-card">
+        <b>▭ Drag a box around the face or the area to change</b>
+        <div class="hint">Roughly is fine. 🔁 Face swap changes only the face inside it; ✏️ Edit with words, 🔄 Redraw and 🎨 Style change only this area (a 🎯 Select before them wins).</div>
+        <div class="flow-boxpick-pic" @pointerdown.prevent="flowBoxDown" @pointermove="flowBoxMove" @pointerup="flowBoxUp" @pointerleave="flowBoxUp">
+          <img :src="fileUrl(flowUi.box.path)" alt="" draggable="false">
+          <i v-if="flowUi.box.b" class="fn-boxmark" :style="flowBoxStyle(flowUi.box.b)"></i>
+        </div>
+        <div class="row">
+          <button class="primary small" @click="flowBoxSave()">Use this area</button>
+          <button class="ghost small" @click="flowBoxSave(true)">No area (whole picture)</button>
+          <button class="ghost small" @click="flowUi.box = null">Cancel</button>
+        </div>
+      </div>
     </div>
     <div v-if="flowUi.depthLib" class="flow-depthlib">
       <div class="flow-depthlib-top">
@@ -1641,7 +1683,9 @@
           </template>
           <button v-if="flowCtxNode().type === 'faceswap'" class="flow-menu-item" @click="flowCtxDo('faces')"><b>🔍 Which face is which?</b><small>number the faces in the picture coming in</small></button>
           <button v-if="flowType(flowCtxNode().type).in === true" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('bypass')"><b>⏸ {{ flowCtxNode().bypass ? 'Turn back on' : 'Bypass' }}</b><small>{{ flowCtxNode().bypass ? 'this step works again' : 'the picture goes straight through' }}</small></button>
+          <button v-if="flowCtxNode().type !== 'pic' && flowCtxNode().type !== 'prompts'" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('runOne')"><b>▶ Run this step only</b><small>after changing its settings (a new edge map, other words): the steps before it are re-used if unchanged, the ones after it wait</small></button>
           <button v-if="flowCtxNode().result && flowCtxNode().type !== 'pic'" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('redo')"><b>↻ Make again</b><small>on the next run (and the steps after it)</small></button>
+          <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('groupOff')"><b>⏻ {{ flowCtxNode().off ? 'Turn this whole workflow on' : 'Turn this whole workflow off' }}</b><small>{{ flowCtxNode().off ? 'it runs again with ▶ Run chain' : 'every step cabled to this one stops running; the other workflows on the canvas still run' }}</small></button>
           <template v-if="flowCtxNode().rec">
             <button class="flow-menu-item" @click="flowCtxDo('open')"><b>🔎 Open its picture</b></button>
             <button class="flow-menu-item" @click="flowCtxDo('i2i')"><b>🖼 Send its picture to Image to image</b></button>
@@ -1664,14 +1708,15 @@
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('unlink')"><b>✂ Take its cables out</b></button>
           <button class="flow-menu-item fn-del" :disabled="flow.running" @click="flowCtxDo('remove')"><b>🗑 Remove this step</b><small>or press Delete</small></button>
         </div>
-        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color}]"
+        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {off: n.off, min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color}]"
              :style="{left: n.x + 'px', top: n.y + 'px', '--fn-color': flowColorHex(n) || 'transparent'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
             <button class="fn-dot" :style="{background: flowColorHex(n) || 'transparent'}" @pointerdown.stop @click.stop="flowSelect(n.id); flowCtx($event, n)" title="🎨 Colour this step (steps that belong together, at a glance)"></button>
-            <span :title="flowTitle(n)">{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template><template v-if="n.type === 'pic'"><b v-for="t in flowPicTags(n)" :key="t" class="fn-tag" :title="'This picture goes into ' + t">→ {{ t }}</b></template></span>
+            <span :title="flowTitle(n)">{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template><template v-if="n.off"> · ⏻ off</template><template v-if="n.type === 'pic'"><b v-for="t in flowPicTags(n)" :key="t" class="fn-tag" :title="'This picture goes into ' + t">→ {{ t }}</b></template></span>
             <span class="fn-tools">
               <button v-if="n.result && n.before && n.type !== 'pic' && n.before !== n.result" class="fn-x" @pointerdown.stop @click.stop="flowCompare(n)" title="⇆ Before / after: what came into this step and what it made, with a slider">⇆</button>
               <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
+              <button v-if="!['pic', 'prompts'].includes(n.type)" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRunStep(n)" title="▶ Run this step only (after changing its settings): the steps before it are re-used if nothing in them changed">▶</button>
               <button v-if="flowType(n.type).in === true" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
               <button class="fn-x" @pointerdown.stop @click.stop="n.min = !n.min; flowSave()" :title="n.min ? 'Show this step\'s settings' : 'Fold this step up (its title and cables stay)'">{{ n.min ? '▸' : '▾' }}</button>
               <button class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRemove(n)" title="Remove this step (or press Delete)">✕</button></span></div>
@@ -1681,7 +1726,8 @@
           <span class="fn-port out" :class="'k-' + flowType(n.type).out" @pointerdown.stop.prevent="flowWireStart($event, n)" title="Out: drag a cable to another step's In, or onto the canvas to add the next step"><i>{{ flowType(n.type).out === 'text' ? 'words' : flowType(n.type).out === 'mask' ? 'selection' : 'picture' }}</i></span>
           <div class="fn-body">
             <template v-if="n.type === 'pic'">
-              <img v-if="n.path" :src="fileUrl(n.path)" class="fn-thumb" alt="">
+              <div v-if="n.path" class="fn-boxwrap"><img :src="fileUrl(n.path)" class="fn-thumb" alt=""><i v-if="n.box" class="fn-boxmark" :style="flowBoxStyle(n.box)"></i></div>
+              <button v-if="n.path" class="ghost small" @click="flowBoxOpen(n)" title="Drag a box roughly around the face or the subject to change: 🔁 Face swap changes only the face in it; ✏️ Edit with words / 🔄 Redraw only that area">▭ {{ n.box ? 'Change the marked area' : 'Mark a face or area…' }}</button>
               <button class="ghost small" @click="flowPickPicture(n)" title="Or drag a picture from Finder onto this step">Choose a picture…</button>
               <button class="ghost small" @click="flowLibPick(n)" title="Pick one of your pictures from the Library (or drag one from the Library onto the Chain tab)">📚 From the Library…</button>
               <button class="ghost small" @click="flowDepthPickOpen(n)" title="📌 A depth map you saved (from a 🌊 Depth map step's 📌 Save): its layout, ready to cable into a guide">📌 Saved depth map…</button>

@@ -68,6 +68,11 @@ def parse_a1111(text):
 def parse_comfy(graph):
     """ComfyUI API graph {"3": {"class_type": "KSampler", "inputs": {...}}, …} (or a saved workflow)."""
     if isinstance(graph, dict) and "nodes" in graph and isinstance(graph["nodes"], list):
+        try:  # (newer workflows keep their nodes inside subgraphs: opened up first)
+            import comfy_chain
+            graph = comfy_chain.flatten(graph)
+        except Exception:  # noqa: BLE001
+            pass
         return _parse_comfy_workflow(graph)
     if not isinstance(graph, dict):
         return None
