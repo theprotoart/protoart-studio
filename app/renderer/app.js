@@ -2190,6 +2190,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
+              "<b>✍️ FIBO captions on 8 GB Macs</b>: ✍️ Detailed caption and 🔁 Remix a picture use Bria's FIBO-vlm, which takes about 8.5 GB of memory on its own; on an 8 GB Mac that slowed the whole Mac to a crawl. They now need a 16 GB+ Mac (greyed out with the reason on smaller ones); ✍️ Quick caption works everywhere.",
               "<b>🧲 FLUX Redux</b> (Create, with a FLUX.1 model: Schnell, Dev or Krea Dev): FLUX.1's own Instant look. Drop up to 4 reference pictures and the new picture takes their look, subject and colours, mixed with your words; <i>How much to borrow</i> from 0.1 (your words lead) to 1.5 (almost a variation). In 🔗 Chain, a FLUX.1 ✨ Make step's <i>🖼 copy a picture's look</i> uses it too. Black Forest Labs' FLUX.1 Redux (about 1 GB the first time) is gated: accept its licence on Hugging Face and save a token in Settings → Models. FLUX.1 [dev] Non-Commercial licence. New pictures only (not from a start picture).",
               "<b>✏️ Qwen-Image 2.1 edits</b> (Image to image → Edit with words → Edit model, on 24 GB+ Macs): the Qwen-Image 2.1 Turbo you already have edits pictures too, with up to 3 More pictures. <b>🌀 Hidden picture</b> can draw with it: <i>Draw with: Qwen-Image 2.1</i> uses the Optical Illusion LoRA's Qwen 2.1 version (about 152 MB from Civitai, strength 1.0) and its own wording (“Transform the entire image into … while preserving the outlines and shapes of the original image”). 📚 Chain template <b>🌀 Optical illusion → a moving clip</b>: the illusion, then a slow 🎬 3D camera move through it.",
               "<b>▭ Mark a face or area</b> (a Chain 🖼 Picture step, under its picture): drag a box roughly around the face or the part to change. 🔁 Face swap then changes only the face in that box (a group photo: repair or swap one person), and ✏️ Edit with words, 🔄 Redraw and 🎨 Style change only that area (a 🎯 Select before them still wins). The 🩹 Repair a damaged face template uses it to fix one face out of several.",
@@ -2268,7 +2269,7 @@ const protoartApp = createApp({
               "<b>🛡 Prompt guards for video</b>: a few words are added at the end of a video prompt against mistakes MiniMax-H3 is known for: spoken lines coming out sung, rings appearing on bare hands, and “…” in spoken words (made a comma or a full stop, which it says more clearly). Only when the prompt doesn't ask for the opposite. Ideas from Phosphene (MIT).",
               "<b>🧠 AI redraw</b> (Tools → ✒️ Vectorize): Baidu's Unlimited-SVG (MIT) looks at a picture and writes it out as an editable SVG: separate shapes, gradients and real text, instead of traced colour areas. Best on logos, icons, diagrams, charts and illustrations. One-time set-up (~7 GB download for a while, 3.9 GB kept); then about 1–5 minutes a picture. ✒️ Trace is still there for instant flat-colour shapes.",
               "<b>FIBO 2.0 Edit Turbo on 8 GB Macs</b>: Bria's model now uses a ready-made 4-bit copy (7.2 GB instead of 25.5) and runs on 8 GB Macs: a 1024 × 1024 picture in about 4 minutes (4 steps) or 8 (8 steps), ★ 1216 for the best faces and hands. Its pictures are for non-commercial use (CC BY-NC 4.0). FIBO 2.0 Dev stays for 16 GB Macs (it takes 30–50 steps).",
-              "<b>✍️ FIBO captions</b> (under Create's prompt when FIBO 2.0 is picked): FIBO draws best from a caption that says who and what is where, what they do and look at, the light and the camera. <b>✍️ Quick caption</b> writes one from your words in seconds; <b>✍️ Detailed caption</b> uses Bria's own FIBO-vlm (about 8 GB once, about 9 minutes on an 8 GB Mac). The caption goes in the prompt box to change as you like; ↩ my words puts yours back. In a test, plain words gave three men instead of a couple; the caption got the couple, watching the stage.",
+              "<b>✍️ FIBO captions</b> (under Create's prompt when FIBO 2.0 is picked): FIBO draws best from a caption that says who and what is where, what they do and look at, the light and the camera. <b>✍️ Quick caption</b> writes one from your words in seconds; <b>✍️ Detailed caption</b> uses Bria's own FIBO-vlm (about 8 GB once; 16 GB+ Macs only). The caption goes in the prompt box to change as you like; ↩ my words puts yours back. In a test, plain words gave three men instead of a couple; the caption got the couple, watching the stage.",
               "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default for FIBO 2.0): each face is redrawn close up with Z-Image Turbo and each hand with FLUX.2 Klein, then put back.",
               "<b>🌱 SeedVR2</b> in Tools → Enhance & upscale → ⏩ Instant: ByteDance's one-step AI upscaler (3B, 4-bit, about 2 GB once, Apache-2.0) makes up real skin, hair and fabric detail instead of smoothing it. 768 → 1536 took about 4 minutes on an 8 GB Mac.",
               "<b>✏️ FIBO 2.0 in Edit with words</b> (pick it in Image to image's model list): FIBO's edits keep everything you don't name, the best choice for changing just the light, the colours, the time of day or the season (in a test the faces, hands and guitar stayed exactly the same). Painting an area works as with Klein; up to 3 More pictures.",
@@ -3308,10 +3309,10 @@ const protoartApp = createApp({
               "<b>MiniMax-H3-Image</b> gives the best result (about 20 minutes a step on an 8 GB Mac); <b>FLUX.2 Klein</b> is much quicker for tries. Thick, bold fonts and simple shapes work best: thin lines and small gaps get lost in the filling. While Fill a shape is picked, the tools that don't apply (painting, More pictures, Quick edits, the prompt box) are hidden.",
             ] },
             { h: "FIBO 2.0: captions, sizes, faces and hands", items: [
-              "Pick <b>FIBO 2.0 Edit Turbo</b> at the top of Create (Models → download it the first time, 7.2 GB). Type what the picture shows, then press <b>✍️ Quick caption</b> (seconds) or <b>✍️ Detailed caption</b> (Bria's FIBO-vlm: about 8 GB once, about 9 minutes on an 8 GB Mac). The caption replaces your words in the prompt box: read it, change anything (\"faces visible\", \"close-up\"…), then Generate. <b>↩ my words</b> puts your own words back.",
+              "Pick <b>FIBO 2.0 Edit Turbo</b> at the top of Create (Models → download it the first time, 7.2 GB). Type what the picture shows, then press <b>✍️ Quick caption</b> (seconds) or <b>✍️ Detailed caption</b> (Bria's FIBO-vlm: about 8 GB once; 16 GB+ Macs only). The caption replaces your words in the prompt box: read it, change anything (\"faces visible\", \"close-up\"…), then Generate. <b>↩ my words</b> puts your own words back.",
               "<b>Size</b>: Draft 768, Medium 1024, ★ Best 1216 (the best faces and hands). Bigger than about 2 MP stretches people. <b>Steps</b>: 4 (about 4 minutes at 1024 on an 8 GB Mac) or 8 for a cleaner final picture.",
               "<b>🙂 🖐 Fix faces and hands afterwards</b> (on by default): every face is redrawn close up with Z-Image Turbo and every hand with FLUX.2 Klein (9B when it's on this Mac, else 4B). Turn it off for quicker tries.",
-              "<b>✏️ Edit with FIBO</b>: in Image to image, pick FIBO 2.0 Edit Turbo in the model list, then Edit with words as usual. It keeps everything you don't name, so it's best for “make it dusk”, “change the lighting to cool blue”, “make it winter”. <b>🔁 Remix a picture…</b> (Create, FIBO 2.0): FIBO-vlm reads a picture into a caption (about 9 minutes on 8 GB); change any part and Generate. <b>🎨 Styles</b> on a caption set its style fields. Words in \"quotes\" are kept exactly.",
+              "<b>✏️ Edit with FIBO</b>: in Image to image, pick FIBO 2.0 Edit Turbo in the model list, then Edit with words as usual. It keeps everything you don't name, so it's best for “make it dusk”, “change the lighting to cool blue”, “make it winter”. <b>🔁 Remix a picture…</b> (Create, FIBO 2.0): FIBO-vlm reads a picture into a caption (16 GB+ Macs); change any part and Generate. <b>🎨 Styles</b> on a caption set its style fields. Words in \"quotes\" are kept exactly.",
               "The first picture copies FIBO onto this Mac's own drive (about 7 GB, if there's room): read from an external drive, the graphics chip timed out on every first try. FIBO 2.0's pictures are for <b>non-commercial use</b> (CC BY-NC 4.0, Bria).",
             ] },
             { h: "🫥 See-through pictures, ✂️ Smart cut-outs and layers (AlphaAnything)", items: [
@@ -8758,11 +8759,16 @@ const protoartApp = createApp({
       if (res) this.models = await call("list_models"); // refresh "downloaded" flags
       if (res && this.family === "fibo2" && this.form.fibo_fix !== false) await this.fiboFix(res);
     },
+    fiboVlmTooBig() {  // ✍️ FIBO-vlm peaks at ~8.5 GB: on an 8 GB Mac the whole Mac swaps to a crawl, so 16 GB+ only
+      const ram = this.sys.ram_gb || 0;
+      return ram > 0 && ram < 16;
+    },
     async fiboCaption(detailed) {  // ✍️ FIBO 2.0: your words -> the JSON caption it was trained on (shown in the prompt box)
       const words = (this.form.prompt || "").trim();
       if (!words) return;
+      if (detailed && this.fiboVlmTooBig()) return (this.error = "✍️ Detailed caption needs a Mac with 16 GB or more (FIBO-vlm takes about 8.5 GB on its own). Use ✍️ Quick caption.");
       if (detailed && !(await this.confirmAsk("Write a detailed caption with FIBO-vlm?",
-        "Bria's own caption writer: much more detailed than ✍️ Quick caption, but it downloads about 8 GB the first time and takes about 9 minutes a caption on an 8 GB Mac (the picture model is let go while it writes).", "✍️ Write it"))) return;
+        "Bria's own caption writer: much more detailed than ✍️ Quick caption. It downloads about 8 GB the first time and uses about 8.5 GB of memory while it writes (the picture model is let go meanwhile).", "✍️ Write it"))) return;
       const res = await this.runJob("fibo_caption", { prompt: words, detailed: !!detailed, seed: this.form.seed });
       if (!res || !res.caption) return;
       if (res.by !== "yours") { this.fiboWords = words; this.form.prompt = res.caption; }
@@ -8788,12 +8794,13 @@ const protoartApp = createApp({
     async fiboRemixPicked(e) {  // 🔁 Remix: a picture -> FIBO-vlm's caption of it, in the prompt box to change
       const file = e.target.files?.[0];
       e.target.value = "";
+      if (this.fiboVlmTooBig()) return (this.error = "🔁 Remix needs a Mac with 16 GB or more (FIBO-vlm takes about 8.5 GB on its own).");
       if (!file) return;
       const path = await this.preparePicture(window.bee.pathForFile(file));
       if (!path) return;
       const words = (this.form.prompt || "").trim(), change = words && !words.startsWith("{") ? words : "";
       if (!(await this.confirmAsk("Remix this picture with FIBO?", "FIBO-vlm reads the picture into a caption" + (change ? ` with your change (“${change.slice(0, 80)}”)` : "") +
-        ". It downloads about 8 GB the first time and takes about 9 minutes on an 8 GB Mac. Then change any part of the caption and press Generate.", "🔁 Read it"))) return;
+        ". It downloads about 8 GB the first time. Then change any part of the caption and press Generate.", "🔁 Read it"))) return;
       const res = await this.runJob("fibo_caption", { prompt: change, image: path, seed: this.form.seed });
       if (!res || !res.caption) return;
       if (words && !words.startsWith("{")) this.fiboWords = words;

@@ -4227,6 +4227,10 @@ class Engine:
         if image is None and fc.is_caption(prompt):
             return {"caption": prompt, "by": "yours", "ok": True}
         started = time.time()
+        if (args.get("detailed") or image) and 0 < total_ram_gb() < 16:
+            # (FIBO-vlm alone peaks at ~8.5 GB: on an 8 GB Mac everything swaps and the whole Mac crawls)
+            raise UserError("✍️ Detailed captions and 🔁 Remix use FIBO-vlm, which needs a Mac with 16 GB or more "
+                            "(it takes about 8.5 GB of memory on its own). Use ✍️ Quick caption.")
         if args.get("detailed") or image:
             self.unload()  # FIBO-vlm alone peaks at ~8.5 GB: nothing else in memory
             self.loaded_key = None
