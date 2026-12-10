@@ -187,8 +187,20 @@ def _redux_files(allow_download):
     """FLUX.1 Redux's picture reader and adapter in the Hugging Face cache (mflux reads them from there). It's gated:
     a clear message when the licence isn't accepted or no token is saved."""
     from huggingface_hub import snapshot_download
+    # the exact version and files mflux loads (it pins each repo to one commit): anything else isn't found offline
+    rev, pats = None, REDUX_PATTERNS
     try:
-        return snapshot_download(REDUX_REPO, local_files_only=True, allow_patterns=REDUX_PATTERNS)
+        from mflux.models.common.resolution.model_revisions import ModelRevisions
+        rev = ModelRevisions.get(REDUX_REPO)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from mflux.models.flux.weights.flux_weight_definition import FluxReduxWeightDefinition
+        pats = list(FluxReduxWeightDefinition.get_download_patterns()) or pats
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        return snapshot_download(REDUX_REPO, local_files_only=True, allow_patterns=pats, revision=rev)
     except Exception:
         if not allow_download:
             raise RuntimeError("offline: FLUX.1 Redux isn't downloaded yet")
@@ -197,7 +209,7 @@ def _redux_files(allow_download):
     os.environ["HF_HUB_OFFLINE"] = "0"
     send({"type": "status", "msg": "Downloading FLUX.1 Redux (first time only, ~1 GB)…"})
     try:
-        return snapshot_download(REDUX_REPO, allow_patterns=REDUX_PATTERNS)
+        return snapshot_download(REDUX_REPO, allow_patterns=pats, revision=rev)
     except Exception as e:
         t = f"{type(e).__name__} {e}"
         if any(k in t for k in ("401", "403", "Gated", "gated", "Unauthorized")):
