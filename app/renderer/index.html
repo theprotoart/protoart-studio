@@ -1557,7 +1557,7 @@
             <input v-model="flowUi.mineRename.value" maxlength="80" @keydown.enter.stop="flowMineRename" @keydown.esc.stop="flowUi.mineRename = null" aria-label="New name">
             <button class="primary small" @click.stop="flowMineRename">Rename</button><button class="link small" @click.stop="flowUi.mineRename = null">cancel</button></span>
           <b v-else>⭐ {{ c.name }}</b><small>{{ c.steps }} step{{ c.steps === 1 ? '' : 's' }}{{ c.source ? ' · ' + c.source : '' }} · {{ new Date(c.saved * 1000).toLocaleDateString() }}</small>
-          <button class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div>
+          <button v-if="!(flowUi.mineRename && flowUi.mineRename.name === c.name)" class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div>
         <div v-if="flowUi.mineCtx" class="flow-menu flow-ctx flow-mine-ctx" :style="{left: flowUi.mineCtx.x + 'px', top: flowUi.mineCtx.y + 'px'}" @click.stop @contextmenu.prevent.stop>
           <b class="flow-ctx-title">⭐ {{ flowUi.mineCtx.c.name }}</b>
           <button class="flow-menu-item" @click="(c => { flowUi.mineCtx = null; flowOpenMine(c); })(flowUi.mineCtx.c)"><b>📂 Open</b><small>in place of the steps on the canvas</small></button>

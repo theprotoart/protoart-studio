@@ -3394,8 +3394,9 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-seed .on { font-weight: 700; text-decoration: underline; }
 .flow-templates { position: relative; }
 .flow-mine-ctx { position: absolute; z-index: 20; }
-.flow-mine-rename { display: flex; gap: 6px; align-items: center; }
-.flow-mine-rename input { flex: 1; min-width: 0; }
+/* renaming: the name box takes the card's whole width, its buttons on a line below (the ✕ is hidden meanwhile) */
+.flow-mine-rename { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+.flow-mine-rename input { flex: 1 1 100%; min-width: 0; }
 
 /* readability (1.6.44): select arrows never sit on their text; long model names and file paths wrap inside their cell
    instead of running under the buttons; the ★ recommended size reads when it's on */
