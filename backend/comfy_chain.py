@@ -61,6 +61,10 @@ WIDGETS = {
     "ControlNetApplyAdvanced": ["strength", "start_percent", "end_percent"],
     "Canny": ["low_threshold", "high_threshold"], "CannyEdgePreprocessor": ["low_threshold", "high_threshold", "resolution"],
     "DepthAnythingV2Preprocessor": ["ckpt_name", "resolution"], "DepthAnything_V2": ["ckpt_name", "resolution"],
+    "ImagePadForOutpaint": ["left", "top", "right", "bottom", "feathering"],
+    "IPAdapterApply": ["weight", "noise", "weight_type", "start_at", "end_at", "unfold_batch"],
+    "IPAdapterAdvanced": ["weight", "weight_type", "combine_embeds", "start_at", "end_at", "embeds_scaling"],
+    "IPAdapter": ["weight", "start_at", "end_at", "weight_type"],
     "PrimitiveNode": ["value"], "PrimitiveString": ["value"], "PrimitiveStringMultiline": ["value"],
 }
 
@@ -352,12 +356,18 @@ def to_chain(d):
             got = g.get(nxt) if isinstance(nxt, tuple) else None
         return ""
 
-    def model_of(ref):
+    def model_of(ref, ipa=None):
+        """ipa: a dict that gets the IP-Adapter on the model path (its picture's step id and weight), if any"""
         loras, name, got = [], None, g.get(ref)
         for _ in range(40):
             if not got:
                 break
             _, n = got
+            if ipa is not None and "ipadapter" in n["type"].lower().replace(" ", "") and "ref" not in ipa \
+                    and isinstance(n["in"].get("image"), tuple):
+                # 🖼 IP-Adapter (IPAdapter Apply / Advanced / plus…): the step's reference picture (SD 1.5 / SDXL)
+                w = _num(g.value(n["in"].get("weight")))
+                ipa.update(ref=n["in"]["image"], ref_scale=round(min(1.5, max(0.1, w)), 2) if w is not None else 0.6)
             if n["type"] in MODEL_LOADERS:
                 name = g.value(n["in"].get("ckpt_name") or n["in"].get("unet_name"))
                 break
@@ -410,6 +420,10 @@ def to_chain(d):
                 loader = g.get(ins.get("control_net")) if isinstance(ins.get("control_net"), tuple) else None
                 name = str(g.value(loader[1]["in"].get("control_net_name") or loader[1]["in"].get("w0")) or "") if loader else ""
                 low = name.lower()
+                if "inpaint" in low:  # (an inpainting ControlNet only helps fill a masked area: the step does that itself)
+                    nxt = cn["in"].get("conditioning") or cn["in"].get("positive")
+                    got = g.get(nxt) if isinstance(nxt, tuple) else None
+                    continue
                 kind = next((k for k, keys in (("depth", ("depth", "zoe", "midas")), ("canny", ("canny",)),
                                               ("openpose", ("openpose", "pose", "dwpose")), ("lineart", ("lineart",)),
                                               ("scribble", ("scribble",)), ("softedge", ("softedge", "hed", "pidi")),
@@ -447,6 +461,12 @@ def to_chain(d):
             sid = for_sampler(n["in"].get("samples"))
         elif t in LOADERS:
             sid = add({"type": "pic", "picture": str(g.value(n["in"].get("image")) or ""), "from": None})
+        elif t in ("ImagePadForOutpaint", "Pad Image for Outpainting", "ImagePadForOutpaintMasked", "ImagePadForOutpaintTargetSize") \
+                or ("outpaint" in t.lower() and "pad" in t.lower()):
+            # ↔ outpainting: the picture made bigger on some sides, and the new part filled in. The app's ↔ Expand
+            # step does both (FLUX.2 Klein's outpaint LoRA); the sampler that filled it in joins it (below)
+            pads = {k: _num(g.value(n["in"].get(k)), int) or 0 for k in ("left", "top", "right", "bottom")}
+            sid = add({"type": "expand", "comfy": t, "from": for_image(n["in"].get("image")), "pads": pads})
         elif "pixeldiffusion" in t.lower().replace(" ", "") or ("pid" in t.lower() and "decod" in t.lower()):
             # ⬆ PiD (Pixel Diffusion Decoder, FLUX.2 2K→4K): decodes a latent 4× bigger with its own diffusion pass
             # (and Gemma 2 2B), too heavy for an 8 GB Mac. Here: the picture as it is, then the app's ⬆ Upscale
@@ -511,7 +531,8 @@ def to_chain(d):
         gin = guider[1]["in"] if guider else ins
         refs = reference_pictures(gin.get("positive") or gin.get("conditioning"))
         guide = controlnet_of(gin.get("positive") or gin.get("conditioning"))
-        step["model_name"], step["loras"] = model_of(gin.get("model"))
+        ipa = {}
+        step["model_name"], step["loras"] = model_of(gin.get("model"), ipa)
         step["prompt"] = text(gin.get("positive") or gin.get("conditioning"))
         step["negative_prompt"] = text(gin.get("negative"), "negative") if gin.get("negative") else ""
         step["cfg"] = _num(g.value(gin.get("cfg") if "cfg" in gin else ins.get("cfg")))
@@ -569,8 +590,22 @@ def to_chain(d):
                 pass  # (MiniMax-H3's own latent: its pictures are the step's, below)
             else:
                 skipped.append(ln["type"])
+        grow = next((s_ for s_ in steps if s_["id"] == step["from"] and s_["type"] == "expand"), None) \
+            if step["type"] in ("redraw", "edit") and step["from"] else None
+        if grow:
+            # the sampler that fills in the padded picture: ↔ Expand does that itself, so its words go there
+            grow["prompt"] = grow.get("prompt") or step["prompt"]
+            if step.pop("area", None) and notes and notes[-1].startswith("its inpainting became"):
+                notes.pop()
+            notes.append("its outpainting became a ↔ Expand step (FLUX.2 Klein fills in the new part)")
+            memo[nid] = grow["id"]
+            return memo[nid]
         if guide:  # 🦴 a ControlNet on the prompt: the step's guide picture (SD 1.5 / SDXL)
             step.update(guide)
+        if ipa.get("ref") and step["type"] in ("make", "redraw", "hires"):
+            sid = for_image(ipa["ref"])
+            if sid:
+                step.update(ref=sid, ref_scale=ipa["ref_scale"])
         if refs and (step["type"] == "make" or (step["type"] == "redraw" and step["from"] == refs[0]
                                                  and (denoise is None or denoise >= 0.99))):
             # FLUX.2 Klein with reference pictures (ReferenceLatent): an edit that starts from the first one (a depth

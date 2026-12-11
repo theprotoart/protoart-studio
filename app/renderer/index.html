@@ -1772,9 +1772,10 @@
             </template>
             <template v-else-if="n.type === 'expand'">
               <div class="fn-scale"><span>Sides</span>
-                <div class="seg mod-seg"><button v-for="o in [['wide', 'Wider'], ['tall', 'Taller'], ['all', 'All']]" :key="o[0]" :class="{on: n.sides === o[0]}" @click="n.sides = o[0]; flowSave()">{{ o[1] }}</button></div></div>
+                <div class="seg mod-seg"><button v-for="o in [['wide', 'Wider'], ['tall', 'Taller'], ['all', 'All']]" :key="o[0]" :class="{on: n.sides === o[0]}" @click="n.sides = o[0]; n.pads = null; flowSave()">{{ o[1] }}</button></div></div>
               <div class="fn-scale"><span>By</span>
-                <div class="seg mod-seg"><button v-for="a in [128, 256, 384]" :key="a" :class="{on: +n.amount === a}" @click="n.amount = a; flowSave()">{{ a }} px</button></div></div>
+                <div class="seg mod-seg"><button v-for="a in [128, 256, 384]" :key="a" :class="{on: +n.amount === a}" @click="n.amount = a; n.pads = null; flowSave()">{{ a }} px</button></div></div>
+              <div v-if="n.pads" class="hint">From the workflow: ← {{ n.pads.left }} · ↑ {{ n.pads.top }} · → {{ n.pads.right }} · ↓ {{ n.pads.bottom }} px (pick Sides or By to change it)</div>
               <textarea v-model="n.prompt" rows="2" @change="flowSave" placeholder="What's in the new part (optional)"></textarea>
             </template>
             <template v-else-if="n.type === 'relight'">

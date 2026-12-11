@@ -323,6 +323,14 @@
         for (let i = 2; i < 2 + Math.min(3, Number(n.pics) || 0); i++) out.push({ key: "p" + i, kind: "picture", label: "picture " + i });
       return out;
     },
+    // ↔ an Expand step's exact padding from a ComfyUI workflow ({left, top, right, bottom} px), or null
+    exactPads(n) {
+      const p = n && n.pads;
+      if (!p || typeof p !== "object") return null;
+      const out = {};
+      for (const k of ["left", "top", "right", "bottom"]) out[k] = Math.max(0, Math.min(2048, Math.round(Number(p[k]) || 0)));
+      return Object.values(out).some((v) => v > 0) ? out : null;
+    },
     portIndex(n, key) { return Math.max(0, Logic.ports(n).findIndex((p) => p.key === (key || "in"))); },
     // a Hi-res fix's size: the picture's, times the scale, in steps of 64, the long side at most `max` (2048; SD 1.5:
     // 1536, past that it repeats things)
@@ -1755,12 +1763,28 @@
           const famOf = (id) => ((this.flowModels(n.type).find((m) => m.id === id)) || {}).family;
           if (st.type === "pic" && st.picture && !/^clipspace\//.test(st.picture)) notes.push(`choose the picture “${st.picture}” in its 🖼 step`);
           if (st.type === "select") n.words = st.words || "";
+          if (st.type === "expand") {  // ↔ a workflow's outpainting: its padding, side by side, and its words
+            n.prompt = st.prompt || "";
+            const p = Logic.exactPads({ pads: st.pads });
+            if (p) {
+              n.pads = p;
+              const lr = p.left || p.right, tb = p.top || p.bottom;
+              n.sides = lr && tb ? "all" : tb ? "tall" : "wide";
+              const most = Math.max(...Object.values(p));
+              n.amount = [128, 256, 384].reduce((x, y) => Math.abs(y - most) < Math.abs(x - most) ? y : x);
+            }
+          }
           if (st.type === "edit" && st.area) notes.push("drag ▭ Mark an area on the 🖼 step to say where the change goes");
           if (st.type === "make" || st.type === "redraw" || st.type === "hires") {
             n.model = pick(st.type, st.model_name);
             n.prompt = st.prompt || "";
             if (st.type !== "make" && st.strength != null) n.strength = Math.min(0.9, Math.max(0.1, st.strength));
             if (st.type === "hires" && st.scale) n.scale = st.scale;
+            if (st.ref && byStep[st.ref]) {  // 🖼 its IP-Adapter picture: the step's reference
+              Object.assign(n, { refOn: true, refScale: st.ref_scale || 0.6 });
+              this.flow.links.push({ from: byStep[st.ref].id, to: n.id, port: "ref" });
+              notes.push("its IP-Adapter picture became the step's 🖼 reference");
+            }
             if (st.guide && byStep[st.guide]) {  // 🦴 its ControlNet: the step's guide, cabled from the picture it follows
               Object.assign(n, { guideOn: true, guideType: st.guide_type || "depth", guideScale: st.guide_scale || 0.8 });
               this.flow.links.push({ from: byStep[st.guide].id, to: n.id, port: "guide" });
@@ -1964,7 +1988,7 @@
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
-          n.words || "", n.type === "expand" ? [n.sides, n.amount] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
+          n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : ""]);
       },
       flowLink(from, to, port = "in") {
@@ -2207,7 +2231,8 @@
         }
         if (n.type === "expand") {  // ↔ outpainting with FLUX.2 Klein's outpaint LoRA (Image to image → Expand)
           const a = Number(n.amount) || 256;
-          const pads = n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a };
+          const exact = Logic.exactPads(n);  // (a ComfyUI workflow's own padding, side by side)
+          const pads = exact || (n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a });
           return run("edit_words", { init_image: path, prompt: words || "", seed: this.form.seed, outpaint: { left: 0, right: 0, top: 0, bottom: 0, ...pads } });
         }
         if (n.type === "select") {  // 🎯 a selection on the picture, carried to the next step

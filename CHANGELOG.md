@@ -2,6 +2,7 @@
 
 ## 1.6.44 (not released yet)
 
+- ↔ `comfy_chain`: `ImagePadForOutpaint` (and other outpaint pad nodes) → an `expand` step with `pads` {left, top, right, bottom}; the sampler filling in the padded picture (VAEEncode / VAEEncodeForInpaint of it) joins that step and gives it its prompt. IP-Adapter nodes on the model path (`model_of(ref, ipa)`) → the step's `ref` / `ref_scale` (SD 1.5 / SDXL Make, Redraw, Hi-res); an inpaint ControlNet is skipped instead of becoming a depth guide. Chain: `Logic.exactPads`, the Expand step uses a workflow's exact padding (shown under it; Sides / By switch back). Tests: `test_comfy_outpaint`.
 - 🕺 Pose transfer's LoRA moved: the original Hugging Face repo was removed by its author, so `pose_transfer` and `RECIPE_HF_LORAS` now use Z4z3's re-upload (`Z4z3/Minimax-H3-Image-Pose-Transfer-Lora`, same file name), credited to both. `net.hf_auth_problem` now says a repo is gone, renamed or private for `RepositoryNotFoundError` / "Repository Not Found" (Hugging Face answers 401 for those when a token is saved, which was shown as "turned the download down"), and recipe LoRA downloads use it.
 - ✍️ FIBO-vlm (Detailed caption, 🔁 Remix) needs 16 GB+: `fiboVlmTooBig()` greys the buttons with the reason, and `Engine.fibo_caption` refuses it under 16 GB (it peaks at ~8.5 GB alone; on 8 GB the Mac swapped to a crawl). Tests: `test_fibo_vlm_ram`.
 - FLUX Redux downloads mflux's pinned commit and file list (`_redux_files`), so the engine finds it offline.
