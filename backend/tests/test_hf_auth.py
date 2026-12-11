@@ -33,6 +33,16 @@ class HfAuthTests(unittest.TestCase):
         self.assertIn("turned the download", net.hf_auth_problem(Exception("401 Client Error: Unauthorized"), "a/b"))
         self.assertIsNone(net.hf_auth_problem(Exception("404 Client Error: not found")))
 
+    def test_repo_gone(self):
+        class RepositoryNotFoundError(Exception):
+            pass
+        net.apply_hf_token("hf_" + "c" * 30)   # (with a token, HF answers 401 for a deleted repo: still "gone")
+        for e in (RepositoryNotFoundError("401 Client Error. Repository Not Found for url: https://huggingface.co/x/y"),
+                  Exception("404 Client Error. Repository Not Found for url: https://huggingface.co/x/y")):
+            m = net.hf_auth_problem(e, "x/y")
+            self.assertIn("isn't on Hugging Face any more", m)
+            self.assertNotIn("turned the download", m)
+
     def test_token_format(self):
         self.assertTrue(re.fullmatch(net.HF_TOKEN_RE, "hf_" + "Ab3" * 10))
         self.assertFalse(re.fullmatch(net.HF_TOKEN_RE, "not-a-token"))

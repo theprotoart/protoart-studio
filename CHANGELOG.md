@@ -2,6 +2,7 @@
 
 ## 1.6.44 (not released yet)
 
+- 🕺 Pose transfer's LoRA moved: the original Hugging Face repo was removed by its author, so `pose_transfer` and `RECIPE_HF_LORAS` now use Z4z3's re-upload (`Z4z3/Minimax-H3-Image-Pose-Transfer-Lora`, same file name), credited to both. `net.hf_auth_problem` now says a repo is gone, renamed or private for `RepositoryNotFoundError` / "Repository Not Found" (Hugging Face answers 401 for those when a token is saved, which was shown as "turned the download down"), and recipe LoRA downloads use it.
 - ✍️ FIBO-vlm (Detailed caption, 🔁 Remix) needs 16 GB+: `fiboVlmTooBig()` greys the buttons with the reason, and `Engine.fibo_caption` refuses it under 16 GB (it peaks at ~8.5 GB alone; on 8 GB the Mac swapped to a crawl). Tests: `test_fibo_vlm_ram`.
 - FLUX Redux downloads mflux's pinned commit and file list (`_redux_files`), so the engine finds it offline.
 - 🧲 FLUX.1 Redux: `form.redux` {images (≤4), strength}; engine `_redux_args` (FLUX.1 only, no start picture; pictures prepared to PNG, strengths 0.05–2) → `_mlx_load(variant="redux")` → worker builds mflux `Flux1Redux` (after `_redux_files`: `black-forest-labs/FLUX.1-Redux-dev` image_encoder + image_embedder, gated, a clear message on 401/403) and passes `redux_image_paths` / `redux_image_strengths`; settings record `redux`. Create card (FLUX.1 family), Chain Make steps on FLUX.1 use their reference as Redux (`flowRefStep`, `Logic.need`). Tests: `test_redux`.

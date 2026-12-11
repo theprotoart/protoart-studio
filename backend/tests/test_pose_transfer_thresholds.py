@@ -14,7 +14,7 @@ ENGINE = (ROOT / "backend" / "engine.py").read_text()
 
 def test_pose_recipe_and_its_lora():
     import bee_backend
-    assert bee_backend.RECIPE_HF_LORAS[("supermansundies/Minimax-H3-Image-Pose-Transfer-Lora",
+    assert bee_backend.RECIPE_HF_LORAS[("Z4z3/Minimax-H3-Image-Pose-Transfer-Lora",
                                         "minimax-h3-image_pose-transfer_v2.safetensors")] == "h3"
     i = APP.index('id: "pose_transfer"')
     rec = APP[i:APP.index("\n  { id:", i)]

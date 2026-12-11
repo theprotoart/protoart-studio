@@ -2565,9 +2565,10 @@ RECIPE_HF_LORAS = {
     # 🌊 Character into a depth map: thedeoxen's RefControl depth LoRA (Apache-2.0)
     ("thedeoxen/refcontrol-FLUX.2-klein-4B-reference-depth-lora", "flux2_klein_4b_refcontrol_depth.safetensors"): "flux2",
     ("F16/z-image-turbo-flow-dpo", "zit_fdpo_v1.safetensors"): "zimage",  # Flow-DPO lighting LoRA, Apache-2.0
-    # 🕺 Pose transfer for MiniMax-H3-Image (supermansundies; its page states no licence of its own, so the base
-    # model's MiniMax H3 Community License applies): fetched on this Mac when asked, never shipped with the app
-    ("supermansundies/Minimax-H3-Image-Pose-Transfer-Lora", "minimax-h3-image_pose-transfer_v2.safetensors"): "h3",
+    # 🕺 Pose transfer for MiniMax-H3-Image (made by supermansundies, whose page was removed; Z4z3's re-upload of the
+    # same file, labelled Apache-2.0; the base model's MiniMax H3 Community License applies): fetched on this Mac
+    # when asked, never shipped with the app
+    ("Z4z3/Minimax-H3-Image-Pose-Transfer-Lora", "minimax-h3-image_pose-transfer_v2.safetensors"): "h3",
     # 🔄 Character swap for MiniMax-H3-Image (akatz-ai's video LoRA, ported to pictures and shared by akhaliq; the
     # MiniMax-H3-Image Community License, as its page says): the adapter alone, not the 40 GB merged model
     ("akhaliq/MiniMax-H3-Image-Character-Swap", "lora/h3_character_swap_v1.5.safetensors"): "h3",
@@ -2598,7 +2599,7 @@ def lora_hf_job(a, eng):
         from huggingface_hub import hf_hub_download
         src = hf_hub_download(repo, fname)
     except Exception as e:
-        raise UserError(f"Couldn't download {base}: {e}")
+        raise UserError(net.hf_auth_problem(e, repo) or f"Couldn't download {base}: {e}")
     finally:
         net.set_online(was)
     import shutil

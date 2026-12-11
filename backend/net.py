@@ -421,6 +421,11 @@ def hf_auth_problem(err, repo=None):
     import os
     name = type(err).__name__
     msg = str(err)
+    if name == "RepositoryNotFoundError" or "repository not found" in msg.lower():
+        what = repo or "This model"
+        return (f"{what} isn't on Hugging Face any more, or the link is mistyped: its owner may have deleted it, "
+                "renamed it or made it private (Hugging Face answers \"not found\" for all three). Open the link in "
+                "a browser to check; if the model moved, paste its new link instead.")
     gated = name == "GatedRepoError" or "gated" in msg.lower() or "awaiting a review" in msg.lower()
     auth = gated or name in ("HfHubHTTPError", "RepositoryNotFoundError", "HTTPError") and (
         "401" in msg or "403" in msg) or " 401 " in f" {msg} " or "Unauthorized" in msg
