@@ -114,3 +114,11 @@ def test_minimax_edit_time_is_its_own():
     k = _etas({"id": 1, "cmd": "edit_words", "edit_model": "flux2_klein9b_mlx_q4", "state": "running"},
               {"job": 1, "step": 2, "steps": 4}, klein, 110)
     assert not k.get("unknown") and k["remaining"] < 200, k
+
+
+def test_chain_edit_step_speed():
+    """⚡ A Chain Edit / Style step can be made quicker or finer (it always took the model's own steps)."""
+    flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert "flowEditSteps(n, m)" in flow and flow.count("...(this.flowEditSteps ? this.flowEditSteps(n, m) : {})") == 2
+    assert "fn-speed" in html and "flowEditStepsShown(n," in html

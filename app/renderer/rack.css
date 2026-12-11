@@ -3444,3 +3444,7 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-presetdel .fn-del { background: #8a2a22; color: #fff; border-color: #a5362c; }
 .fn-presetdel > .link { align-self: flex-end; }
 :root[data-theme="light"] .fn-presetdel { background: rgba(0,0,0,.06); }
+/* ⚡ an Edit / Style step's speed: Fast / Balanced / Best and a number of steps */
+.fn-speed { flex-wrap: wrap; margin: 4px 0; }
+.fn-speed .seg button { font-size: 11px; padding: 3px 6px; }
+.fn-speed .fn-steps { width: 46px; padding: 2px 4px; font-size: 12px; }

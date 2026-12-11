@@ -638,6 +638,25 @@
     },
     methods: {
       flowType(id) { return Logic.type(id); },
+      // ⚡ an Edit / Style step's speed: Fast / Balanced (the model's own steps) / Best, or a number of steps.
+      // MiniMax-H3 goes by its own ⚡ speeds (2 / 4 / 6 steps), which need a 16 GB+ Mac for an edit
+      flowEditSteps(n, m) {
+        if (!m) return {};
+        if (m.id === "h3_image") {
+          const sp = this.h3SpeedEdit && this.h3SpeedEdit() ? { fast: "fast", balanced: "balanced" }[n.speed] || "" : "";
+          return n.speed ? { h3_speed: sp } : {};
+        }
+        if (Number(n.steps) > 0) return { steps: Math.max(1, Math.min(12, Math.round(Number(n.steps)))) };
+        const base = Number(m.defaults && m.defaults.steps) || 4;
+        if (n.speed === "fast") return { steps: Math.max(2, Math.round(base * 0.75)) };
+        if (n.speed === "best") return { steps: Math.min(12, Math.round(base * 1.5)) };
+        return {};
+      },
+      flowEditStepsShown(n, m) {  // what the step's number box shows: its own number, else the tier's, else the model's own
+        if (Number(n.steps) > 0) return Number(n.steps);
+        const s = this.flowEditSteps({ speed: n.speed }, m).steps;
+        return s || Number(m && m.defaults && m.defaults.steps) || 4;
+      },
       flowModels(type, keep) {  // only the models that can do this kind of step (and `keep`, the step's own, even before it's downloaded)
         const ok = (m) => (this.isInstalled(m) || (keep && m.id === keep && this.flowCanDownload(m))) && !Logic.cantWhy(m, type)
           && !(["edit", "style"].includes(type) && m.id === "flux2_klein9b_mlx_q4" && this.ramBlocked(m));
@@ -2016,7 +2035,7 @@
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
-          n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
+          n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : ""]);
       },
       flowLink(from, to, port = "in") {
@@ -2231,14 +2250,14 @@
           if (r && r.files && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step`);
           const loras = [...(lora ? [{ name: lora.name, weight: r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
-          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
+          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
                                      ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
                                      face_refs: n.faceRefs !== false && refs.length > 0 });
         }
         if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)
-          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), init_image: path,
+          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });
         if (n.type === "faceswap") {  // 🔁 Image to image → Face swap's settings (no model, no prompt)

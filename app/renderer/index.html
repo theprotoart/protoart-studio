@@ -1970,6 +1970,14 @@
               <div v-if="n.type === 'style'" class="fn-scale"><span>Style</span>
                 <div class="seg mod-seg"><button v-for="o in [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['strong', 'Strong']]" :key="o[0]" :class="{on: (n.styleAmount || 'balanced') === o[0]}" @click="n.styleAmount = o[0]; flowSave()"
                   :title="FLOW_STYLE_AMOUNTS[o[0]]">{{ o[1] }}</button></div></div>
+              <div v-if="['edit', 'style'].includes(n.type)" class="fn-scale fn-speed" @pointerdown.stop><span>Steps</span>
+                <div class="seg mod-seg"><button v-for="o in [['fast', '⚡ Fast'], ['', '⚖ Balanced'], ['best', '✨ Best']]" :key="'sp' + o[0]"
+                    :class="{on: !(Number(n.steps) > 0) && (n.speed || '') === o[0]}" :disabled="flow.running || (n.model === 'h3_image' && o[0] !== '' && !h3SpeedEdit())"
+                    :title="n.model === 'h3_image' ? (h3SpeedEdit() ? {fast: 'MiniMax-H3 in 2 steps (quickest, rougher)', '': 'MiniMax-H3 in 4 steps', best: 'MiniMax-H3 in 6 steps (its best)'}[o[0]] : 'MiniMax-H3 edits always take 6 steps on a Mac under 16 GB (its quicker ways need a bigger work size than fits)') : {fast: 'Fewer steps: quicker, a little rougher', '': 'The model\'s own number of steps', best: 'More steps: slower, finer detail'}[o[0]]"
+                    @click="n.speed = o[0]; n.steps = 0; flowSave()">{{ o[1] }}</button></div>
+                <input v-if="n.model !== 'h3_image'" type="number" min="1" max="12" class="fn-steps" :value="flowEditStepsShown(n, flowModels(n.type).find((x) => x.id === n.model))"
+                       @change="n.steps = Math.max(1, Math.min(12, Math.round(+$event.target.value) || 0)); n.speed = ''; flowSave()" :disabled="flow.running" title="Exactly this many steps (1–12)">
+              </div>
               <div v-if="n.type === 'edit'" class="fn-sub fn-editpreset" @pointerdown.stop>
                 <select :value="''" @change="flowEditPresetApply(n, $event.target.value); $event.target.value = ''" :disabled="flow.running" title="💾 Load one of your edit presets into this step (model, recipe, words, LoRAs): the same list as Image to image's">
                   <option value="">💾 Edit preset…</option>
