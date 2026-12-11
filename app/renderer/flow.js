@@ -89,6 +89,7 @@
     { id: "bigger", icon: "⬆", label: "Bigger", text: "Upscale with detail" },
     { id: "depth", icon: "🌊", label: "Depth", text: "Layout, lens blur, fog, 3-D" },
     { id: "bymodel", icon: "🧠", label: "By model", text: "What each model can do" },
+    { id: "expand", icon: "↔", label: "Expand canvas", text: "More picture around it (outpaint)" },
   ];
   // 🧠 Templates by model: the model a template likes best (its steps' prefer lists) -> one of these
   const TPL_MODELS = [
@@ -262,8 +263,17 @@
       steps: [{ type: "pic" }, { type: "describe" }, { type: "make", prefer: ["zimage", "ernie", "flux2", "sdxl"] }], links: [[0, 1], [1, 2]] },
     { id: "product", cat: "fix", icon: "💡", label: "Product shot: cut out + relight", tip: "The subject cut out of its background, then lit like a studio photo",
       steps: [{ type: "pic" }, { type: "tool", tool: "cutout" }, { type: "relight", prompt: "soft studio light from the left, clean background" }], links: [[0, 1], [1, 2]] },
-    { id: "expand", cat: "fix", icon: "↔", label: "Make it wider (outpaint)", tip: "More picture on the left and right, filled in to match",
+    // ↔ Expand canvas: more picture around it, the new part filled in to match (FLUX.2 Klein's outpaint LoRA)
+    { id: "expand", cat: "expand", icon: "↔", label: "Make it wider (outpaint)", tip: "More picture on the left and right, filled in to match: a portrait becomes a wider scene",
       steps: [{ type: "pic" }, { type: "expand", sides: "wide", amount: 256 }], links: [[0, 1]] },
+    { id: "expandtall", cat: "expand", icon: "↕", label: "Make it taller", tip: "More picture above and below, filled in to match: room for the sky, the feet, or a phone-shaped picture",
+      steps: [{ type: "pic" }, { type: "expand", sides: "tall", amount: 256 }], links: [[0, 1]] },
+    { id: "expandall", cat: "expand", icon: "⛶", label: "Zoom out (all sides)", tip: "More picture on every side, as if the camera stepped back. Say what's around it in the step's words for a better fill",
+      steps: [{ type: "pic" }, { type: "expand", sides: "all", amount: 256 }], links: [[0, 1]] },
+    { id: "expandtwice", cat: "expand", icon: "🔭", label: "Zoom out twice", tip: "Two zoom-outs one after the other (256 px on each side, twice): a much wider view than one big step gives, with less smearing at the edges",
+      steps: [{ type: "pic" }, { type: "expand", sides: "all", amount: 256 }, { type: "expand", sides: "all", amount: 256 }], links: [[0, 1], [1, 2]] },
+    { id: "expandup", cat: "expand", icon: "⬆", label: "Expand, then upscale", tip: "Wider first, then ⬆ Upscale makes the whole picture sharper and bigger, so the new part and the old match in detail",
+      steps: [{ type: "pic" }, { type: "expand", sides: "wide", amount: 256 }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
     { id: "zdetail", cat: "bigger", icon: "🔍", label: "Add detail with Z-Image Tile", tip: "More detail and sharper edges with the newest model, the picture kept (as Image to image → Add detail): the same size, or ⚙ settings → 2× bigger",
       steps: [{ type: "pic" }, { type: "tool", tool: "detail" }], links: [[0, 1]] },
     { id: "ultimate", cat: "bigger", icon: "🧩", label: "Ultimate upscale", tip: "Bigger with new detail, tile by tile (like ComfyUI's Ultimate SD Upscale)",
@@ -593,7 +603,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -781,6 +791,17 @@
         return list.filter(([type, tool]) => !(n.type === "tool" && tool && n.tool === tool)).map(([type, tool]) => {
           const q = tool && QUICK.find((x) => x.tool === tool), t = Logic.type(type);
           return { type, tool, label: q ? `${q.icon} ${q.label}` : `${t.icon} ${t.label}`, tip: q ? q.tip : t.tip };
+        });
+      },
+      // 🖱 right-click a step → ＋ Then…: what to do with its picture next (added after it and cabled, even when it
+      // already leads somewhere: a second branch)
+      flowCtxThen(n) {
+        if (!n || this.flow.running || Logic.type(n.type).out !== "picture" || (n.type === "pic" && !n.path)) return [];
+        const list = [["expand", null, "↔ Expand canvas", "More picture around it, filled in to match (outpaint)"],
+                      ["edit"], ["redraw"], ["tool", "enhance"], ["tool", "faces"], ["faceswap"], ["tool", "cutout"]];
+        return list.map(([type, tool, label, tip]) => {
+          const q = tool && (QUICK.find((x) => x.tool === tool) || TOOLS.find((x) => x.id === tool)), t = Logic.type(type);
+          return { type, tool, label: label || (q ? `${q.icon} ${q.label}` : `${t.icon} ${t.label}`), tip: tip || (q ? q.tip || q.hint : t.tip) };
         });
       },
       flowAddNext(n, it) {
@@ -1123,6 +1144,13 @@
         this.flowSave();
         const miss = this.editPresetMissing ? this.editPresetMissing(s) : [];
         this.flow.msg = miss.length ? `💾 “${name}” put in ${this.flowTitle(n)}, but these LoRAs aren't on this Mac: ${miss.join(", ")}` : `💾 “${name}” put in ${this.flowTitle(n)}`;
+      },
+      async flowEditPresetDelete(name) {  // 🗑 from a Chain step (the same list as Image to image's)
+        if (!name || !this.editPresetDelete) return;
+        await this.editPresetDelete(name);
+        this.flowUi.editDelAsk = "";
+        if (!(this.editPresets || []).length) this.flowUi.editDel = null;
+        this.flow.msg = `🗑 Edit preset “${name}” deleted.`;
       },
       async flowEditPresetSave(n) {
         const name = (this.flowUi.editSaveName || "").trim();

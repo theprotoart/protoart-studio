@@ -530,47 +530,47 @@ const EDIT_RECIPES = [
     tip: "Puts the character from Picture 2 into the scene of Picture 1, in its light and perspective, keeping the character's face, hair, outfit and art style. Say where and what they're doing after the prompt (“sitting on the dock, waving”).",
     prompt: "Place the character from Picture 2 into the scene of Picture 1. Keep the character's face, hair, eye colour, outfit and art style exactly as in Picture 2, and keep Picture 1's background, lighting, colours and perspective; match the character to the scene's light and shadows so they look like they were always there.",
     licence: "no LoRA: the edit model alone" },
-  { id: "mid_transform", label: "🧬 Mid-transformation", by: "Mid Transformation [2 image input] (Civitai)",
+  { id: "mid_transform", label: "🧬 Mid-transformation", by: "Mid Transformation [2 image input] (Civitai)", p1: "the person (the start)", p2: "what they turn into",
     tip: "A picture of someone halfway through turning into something else: Image 1 changing into Image 2 (a person into a statue, a werewolf, a robot…). It may take a few tries.",
     prompt: "Make image 1 mid-transformation into image 2. Give them a surprised expression.",
     licence: "its author allows any use, also commercial",
     files: { "4b": { url: "https://civitai.com/models/2377407?modelVersionId=2673571", name: "mid-tf-klein-4b", mb: 92 } } },
-  { id: "replace_subject", label: "🔁 Replace subject", by: "Replace Subject [Klein 4B & 9B] (Civitai)",
+  { id: "replace_subject", label: "🔁 Replace subject", by: "Replace Subject [Klein 4B & 9B] (Civitai)", p1: "your picture (keeps its framing)", p2: "the new subject",
     tip: "Keeps Image 1's framing, pose and background and puts the subject of Image 2 in its place. Works best when both pictures are framed alike (same angle, same number of people). Say “man” or “woman” instead of “person” if you like.",
     prompt: "replace the person in Image 1 with the person in Image 2",
     licence: "non-commercial use only",
     files: { "4b": { url: "https://civitai.com/models/2508392?modelVersionId=2820876", name: "KleinBase4B_ReplaceSubject", mb: 46 },
              "9b": { url: "https://civitai.com/models/2508392?modelVersionId=2819585", name: "KleinBase9B_ReplaceSubject", mb: 83 } } },
-  { id: "copy_pose", label: "🦴 Copy pose", by: "Copy Pose [Qwen & Klein] (Civitai)",
+  { id: "copy_pose", label: "🦴 Copy pose", by: "Copy Pose [Qwen & Klein] (Civitai)", p1: "your picture (the person)", p2: "the pose",
     tip: "Puts the person in Image 1 into the pose and framing of Image 2 (a photo, a drawing or a mannequin from the 🧍 Pose library), keeping their face, clothes and look. If the pose needs something they don't have (a cup, a chair), it's added.",
     prompt: "change the actions and poses in Image 1 to match those in Image 2",
     licence: "non-commercial use only",
     files: { "4b": { url: "https://civitai.com/models/2380153?modelVersionId=2680617", name: "KleinBase4B_PoseTransfer", mb: 44 },
              "9b": { url: "https://civitai.com/models/2380153?modelVersionId=2701726", name: "KleinBase9B_PoseTransfer", mb: 79 } } },
-  { id: "depth_ref", label: "🌊 Character into a depth map", by: "RefControl depth LoRA by thedeoxen (Hugging Face, Apache-2.0)",
+  { id: "depth_ref", label: "🌊 Character into a depth map", by: "RefControl depth LoRA by thedeoxen (Hugging Face, Apache-2.0)", p1: "the layout (a depth map or photo)", p2: "the character",
     tip: "Puts the character, creature or object in Image 2 into the pose and layout of Image 1: a depth map (Tools → Depth map, or Chain's) or any photo, whose depth is made first. The look comes from Image 2, the shape from Image 1. Made for FLUX.2 Klein 4B (trained on its Base; the quick 4B works, try 0.8–1.0)",
     prompt: "refcontrol", weight: 0.9, lead: true,
     licence: "Apache-2.0",
     files: { "4b": { hf: { repo: "thedeoxen/refcontrol-FLUX.2-klein-4B-reference-depth-lora", file: "flux2_klein_4b_refcontrol_depth.safetensors" }, name: "flux2_klein_4b_refcontrol_depth", mb: 0 } } },
   // 🕺 MiniMax-H3-Image's two-picture pose LoRA: your picture (1) keeps its person and background, the one in More
   // pictures gives the pose. Trained with the pose first, so the backend hands them over in that order (pose_first)
-  { id: "pose_transfer", label: "🕺 Pose transfer (MiniMax-H3)", by: "H3-Image Pose Transfer LoRA by supermansundies (re-uploaded on Hugging Face by Z4z3 after the original page was removed)", h3: true,
+  { id: "pose_transfer", label: "🕺 Pose transfer (MiniMax-H3)", by: "H3-Image Pose Transfer LoRA by supermansundies (re-uploaded on Hugging Face by Z4z3 after the original page was removed)", p1: "your picture (the person)", p2: "the pose", h3: true,
     tip: "Puts the person or character in Image 1 into the pose of the person in Image 2, keeping Image 1's background, clothes and look. Image 2 only gives the pose (its body position). Works best when both pictures have a similar camera angle and size of person. Runs on MiniMax-H3-Image (its edit model is picked for you); identity is only roughly kept, so a 🔁 Face swap after it can help.",
     prompt: "Put the person/character from <Picture 2> into the reference pose shown in <Picture 1>. Preserve the background from <Picture 2>.",
     weight: 1.0, pose_first: true, sampler: "lcm",
     licence: "the re-upload is labelled Apache-2.0 (the original page stated none); the MiniMax H3 Community License (the base model's) applies either way",
     files: { h3: { hf: { repo: "Z4z3/Minimax-H3-Image-Pose-Transfer-Lora", file: "minimax-h3-image_pose-transfer_v2.safetensors" }, name: "minimax-h3-image_pose-transfer_v2", mb: 298 } } },
-  { id: "face_repair", label: "🩹 Repair a damaged face (photos of them)", by: "Protoart's own wording (no LoRA)",
+  { id: "face_repair", label: "🩹 Repair a damaged face (photos of them)", by: "Protoart's own wording (no LoRA)", p1: "the damaged photo", p2: "a clear photo of them",
     tip: "For a face that's stained, scratched, torn, faded or blurred away: Image 1 is the damaged photo, Image 2 (and more pictures) are clear photos of the same person. The damage is cleaned off and the hidden parts are rebuilt with their real face, keeping Image 1's pose, expression, hair, clothes, light and photo look. Then 🔁 Face swap with the same photos (and 🙂 Restore faces) sharpens the likeness: Chain's 📚 Templates → Fix & restore has it all in one. Only people who agreed to it, or your own family's photos.",
     prompt: "Restore this damaged photograph: remove the stains, paint, scratches, tears, blur and discolouration over the face and hair of the person in Image 1, and rebuild the hidden parts of their face so it looks exactly like the person in Image 2: the same face shape, eyes, eyebrows, nose, mouth, skin tone and features. Keep Image 1's pose, head angle, expression, hair, clothes, lighting, framing and photo look; change nothing else.",
     set: { keep_faces: false } },
-  { id: "character_swap", label: "🔄 Character swap (MiniMax-H3)", by: "H3 Character Swap LoRA by akatz-ai, ported to pictures by akhaliq (Hugging Face)", h3: true,
+  { id: "character_swap", label: "🔄 Character swap (MiniMax-H3)", by: "H3 Character Swap LoRA by akatz-ai, ported to pictures by akhaliq (Hugging Face)", p1: "the scene (the person to replace)", p2: "the new character", h3: true,
     tip: "Puts the whole character in Image 2 (face, hair and outfit, even a drawn or 3D one) in place of the person in Image 1, keeping Image 1's background, light, camera, pose and everyone else. Name who to replace if there are several (\u201cthe man in the purple shirt\u201d). Runs on MiniMax-H3-Image (its edit model is picked for you). Only people who agreed to it; explicit results are never saved.",
     prompt: "Swap the person in <Picture 1> with the character in <Picture 2>. Keep the replacement character's face, hair, identity and outfit exactly as in <Picture 2>, including its art style. The new person must hold the same pose, position, scale and gaze as the person being replaced. Preserve the background, the other people, the lighting, the camera framing and every object in <Picture 1> unchanged.",
     weight: 1.0, sampler: "euler",
     licence: "the MiniMax-H3-Image Community License, as its page says",
     files: { h3: { hf: { repo: "akhaliq/MiniMax-H3-Image-Character-Swap", file: "lora/h3_character_swap_v1.5.safetensors" }, name: "h3_character_swap_v1.5", mb: 155 } } },
-  { id: "head_swap", label: "🧑 Head swap", by: "BFS Best Face Swap (Hugging Face, MIT)",
+  { id: "head_swap", label: "🧑 Head swap", by: "BFS Best Face Swap (Hugging Face, MIT)", p1: "your picture (the body)", p2: "the head",
     tip: "Puts the head (face, hair, eye colour) of the person in Image 2 onto the person in Image 1, keeping Image 1's body, pose, light and background, and its head turn and expression. Only with people who agreed to it; explicit results are never saved (like 🔁 Face swap).",
     prompt: "head_swap: start with Picture 1 as the base image, keeping its lighting, environment, and background. remove the head from Picture 1 completely and replace it with the head from Picture 2, strictly preserving the hair, eye color, nose structure of Picture 2. copy the direction of the eye, head rotation, micro expressions from Picture 1, high quality, sharp details, 4k.",
     licence: "MIT; only with people's consent, never public figures",
@@ -2190,6 +2190,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
+              "<b>↔ Expand canvas templates</b> (Chain → 📚 Templates → ↔ Expand canvas): Make it wider, Make it taller, Zoom out (all sides), Zoom out twice, and Expand, then upscale. <b>Right-click a step</b> with a picture for <b>＋ Then…</b>: ↔ Expand canvas, ✏️ Edit with words, 🔄 Redraw, ⬆ Upscale, 🙂 Face fix, 🔁 Face swap or ✂ Cut out, added after it and cabled. The templates' ✕ Close no longer sits on top of a card.",
+              "<b>🗑 Delete edit presets in Chain</b>: an ✏️ Edit with words step has 🗑 delete a preset… under its 💾 Edit preset list: pick 🗑 next to one, then Delete it (the same list as Image to image's).",
+              "<b>Two-picture recipes say what goes where</b> (Image to image → ✏️ Edit with words): the empty boxes are titled with what they're for, e.g. 🕺 Pose transfer's “Your picture (the person)” and “The pose”, and Character swap's “The scene” and “The new character”. Each box has 📚 to pick its picture from the Library, as well as drop or click.",
               "<b>↔ Outpainting workflows open in Chain</b>: a ComfyUI workflow that pads a picture for outpainting (like RunComfy's “Outpainting | Expand Image” on Civitai) becomes a ↔ Expand step with the same number of pixels on each side and its words, instead of an edit of the old picture. Its IP-Adapter picture (IPAdapter Apply / Advanced) becomes a 🖼 reference on SD 1.5 / SDXL steps, and an inpainting ControlNet is no longer mistaken for a depth guide. Nodes the app has no counterpart for (its edge-repair and CharacterFaceSwap mask nodes) are listed as left out.",
               "<b>🕺 Pose transfer works again</b>: its LoRA's original Hugging Face page was removed by its author, so the download failed. It now comes from a re-upload of the same file (by Z4z3). And when a model link points to something that is no longer on Hugging Face, the message now says so (deleted, renamed or made private) instead of asking you to accept a licence.",
               "<b>✍️ FIBO captions on 8 GB Macs</b>: ✍️ Detailed caption and 🔁 Remix a picture use Bria's FIBO-vlm, which takes about 8.5 GB of memory on its own; on an 8 GB Mac that slowed the whole Mac to a crawl. They now need a 16 GB+ Mac (greyed out with the reason on smaller ones); ✍️ Quick caption works everywhere.",
@@ -3181,6 +3184,8 @@ const protoartApp = createApp({
               "<b>Change one step and make only it again</b>: change its settings (the edge map's thresholds, the words), then press <b>▶</b> on its title (or right-click → ▶ Run this step only). The steps before it are re-used when nothing in them changed; the ones after it wait for ▶ Run chain.",
               "<b>Two workflows on one canvas</b>: right-click a step → <b>⏻ Turn this whole workflow off</b>; everything cabled to it is greyed and skipped, the rest runs. Add a saved one with ⭐ My chains → right-click → ＋ Add to the canvas, or a template with ＋ Keep the steps already on the canvas (tick 🔗 Start it from the last picture to join it to your chain).",
               "<b>The same picture again</b>: 🎲 Seed on the Chain bar. Type a number (or ♻ last for the last picture's), change the words, run: the look stays. <i>random</i> gives a new one each run.",
+              "<b>↔ Expand the canvas</b>: 📚 Templates → ↔ Expand canvas (wider, taller, zoom out, zoom out twice, expand then upscale), or right-click any step with a picture → ＋ Then… → ↔ Expand canvas. The Expand step's Sides (Wider / Taller / All) and By (128–384 px) set how much; its words say what's in the new part. Right-click's ＋ Then… also adds ✏️ Edit, 🔄 Redraw, ⬆ Upscale, 🙂 Face fix, 🔁 Face swap and ✂ Cut out after the step.",
+              "<b>💾 Edit presets in Chain</b>: an ✏️ Edit with words step's 💾 Edit preset… list loads one, 💾 save as preset keeps the step's setup, and 🗑 delete a preset… removes ones you don't need (🗑, then Delete it).",
               "<b>A ComfyUI workflow</b>: drop its .json (or the .zip from Civitai) on the Chain canvas. Each sampler becomes a step, loaded pictures become 🖼 steps, and what the app has no counterpart for is listed. Inpainting workflows become an ✏️ Edit of an area (▭ mark it on the 🖼 step); outpainting ones (Pad Image for Outpainting) become a ↔ Expand step with the workflow's padding on each side and its words; an IP-Adapter's picture becomes the step's 🖼 reference; a MiniMax-H3 video workflow opens in 🎬 Video.",
             ] },
             { h: "🔗 Chain recipes: face swap, style transfer, old model → new model", items: [
@@ -14255,6 +14260,12 @@ const protoartApp = createApp({
       const r = this.editRecipe() || {};
       return n === 1 ? (r.p1 || "your picture") : (r.p2 || "the second picture");
     },
+    pairTitle(n) {  // the big title in an empty box: what goes in it (“Your picture”, “The pose”), else Picture n
+      const c = this.pairCap(n), plain = n === 1 ? "your picture" : "the second picture";
+      if (c === plain) return n === 1 ? "Your picture" : "Picture 2";
+      const t = c.replace(/\s*\(.*?\)\s*/g, " ").trim();
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    },
     pairDrop(e, which) {  // ➕ the two-picture layout: a picture dropped on Picture 1 (your picture) or Picture 2
       this.pairOver = "";
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);
@@ -14263,6 +14274,12 @@ const protoartApp = createApp({
       if (!(this.form.edit_refs || []).length) return this.addEditRefs([file]);  // (Combine also gets its box)
       this.preparePicture(window.bee.pathForFile(file)).then((p) => {
         if (p) this.form.edit_refs = [p, ...(this.form.edit_refs || []).slice(1)];
+      });
+    },
+    pairFromLibrary(which) {  // 📚 a Library picture into Picture 1 (your picture) or Picture 2 (the pose, the character…)
+      this.openLibPicker(this.pairTitle(which), (r) => {
+        if (which === 1) Object.assign(this.form, { init_image: r.path, use_init_size: true, i2i_use_init: true });
+        else this.form.edit_refs = [r.path, ...(this.form.edit_refs || []).slice(1)];
       });
     },
     pairPicked(e) {  // Picture 2 picked with the file dialog: it replaces the first More picture

@@ -234,6 +234,14 @@ const CHECK = `
                                   vm.flowUi.depthLib = true; vm.flowUi.depthPick = vm.flow.nodes[0].id; }],
       ["flow-depthedit", (vm) => { vm.tab = "flow"; vm.flowTemplate("depthref", false); vm.flowUi.depthLib = true;
                                    vm.flowUi.dEdit = { src: "/tmp/d1_depth.png", name: "living room", far: 0.2, near: 0.9, gamma: 1.4, blur: 2, invert: false, saveAs: "living room adjusted", node: null }; }],
+      ["i2i-pose-pair", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.form.edit_recipe = "pose_transfer"; vm.form.edit_refs = [];
+                                  vm.$nextTick(() => { const e = document.querySelector(".pair-layout"); if (e) e.scrollIntoView({ block: "center" }); }); }],
+      ["flow-ctx-then", (vm) => { vm.tab = "flow"; vm.flowTemplate("expand", false); const n = vm.flow.nodes[0]; n.path = "/tmp/p1.png";
+                                  vm.flowUi.ctx = { x: 60, y: 40, node: n.id }; }],
+      ["flow-tpl-expand", (vm) => { vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.tpl = true; vm.flow.tplCat = "expand"; }],
+      ["flow-preset-del", (vm) => { vm.tab = "flow"; vm.flowTemplate("swapanything", false);
+                                    vm.editPresets = [{ name: "Cartoon to real", settings: {} }, { name: "A very long preset name that has to be cut short", settings: {} }];
+                                    const e = vm.flow.nodes.find((x) => x.type === "edit"); vm.flowUi.editDel = e.id; vm.flowUi.editDelAsk = "Cartoon to real"; }],
       ["i2i-edit-presets", (vm) => { vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit";
                                      vm.editPresets = [{ name: "Keep my face", settings: { edit_model: "flux2_klein_mlx_q4", loras: [] } }];
                                      vm.editPresetOpen = true; vm.form.edit_loras = [{ name: "skin detail", weight: 0.7 }];
@@ -303,7 +311,7 @@ const CHECK = `
                               vm.train.see.items = [{ path: "/l/cat-step100.safetensors", step: 100, image: "/x/a.png", score: 41 },
                                                     { path: "/l/cat-step200.safetensors", step: 200, image: "/x/b.png", score: 72 },
                                                     { path: "/l/cat.safetensors", step: 300, final: true, image: "/x/c.png", score: 78 }]; vm.train.see.idx = 1; }]]) {
-      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) Object.assign(vm.flowUi, { depthLib: false, box: null, mineCtx: null, mineRename: null }); document.documentElement.dataset.theme = document.documentElement.dataset.theme === "light" ? "dark" : document.documentElement.dataset.theme; (0, eval)("(" + src + ")")(vm); }, setup.toString());
+      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) Object.assign(vm.flowUi, { depthLib: false, box: null, mineCtx: null, mineRename: null, ctx: null, editDel: null, editDelAsk: "" }); document.documentElement.dataset.theme = document.documentElement.dataset.theme === "light" ? "dark" : document.documentElement.dataset.theme; (0, eval)("(" + src + ")")(vm); }, setup.toString());
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(OUT, `${width}-${name}.png`), fullPage: true });
       const bad = await page.evaluate(CHECK);

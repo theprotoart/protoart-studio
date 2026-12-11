@@ -3431,3 +3431,16 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .redux-pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
 .redux-pic .fn-x { position: absolute; top: 3px; right: 3px; }
 .redux-pics .ipa-drop { flex: 1; min-width: 160px; }
+/* 📚 the templates' ✕ Close sits on a row of its own (it floated over the last category card when the canvas was empty) */
+.flow-templates > .flow-tpl-close { position: static; grid-column: 1 / -1; justify-self: end; margin: 0 0 -2px; }
+/* 🖱 a step's right-click menu: ＋ Then… (Expand canvas, Edit, Upscale…), small buttons that wrap */
+.flow-ctx-then { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 6px 6px; border-bottom: 1px solid rgba(255,255,255,.08); max-width: 240px; }
+.flow-ctx-then .hint { width: 100%; font-size: 11px; }
+.flow-ctx-then button.small { font-size: 11px; padding: 2px 7px; }
+/* 🗑 a Chain Edit step's preset list for deleting (asks once more: “Delete it”) */
+.fn-presetdel { display: flex; flex-direction: column; gap: 3px; width: 100%; margin-top: 4px; padding: 5px 6px; border-radius: 6px; background: rgba(0,0,0,.25); }
+.fn-presetdel-row { display: flex; align-items: center; gap: 6px; }
+.fn-presetdel-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.fn-presetdel .fn-del { background: #8a2a22; color: #fff; border-color: #a5362c; }
+.fn-presetdel > .link { align-self: flex-end; }
+:root[data-theme="light"] .fn-presetdel { background: rgba(0,0,0,.06); }

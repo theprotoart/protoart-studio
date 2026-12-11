@@ -1705,6 +1705,9 @@
             <button class="flow-menu-item" @click="flowCtxDo('pick')"><b>🖼 Choose a picture…</b></button>
             <button class="flow-menu-item" @click="flowCtxDo('library')"><b>📚 From the Library…</b></button>
           </template>
+          <div v-if="flowCtxThen(flowCtxNode()).length" class="flow-ctx-then"><span class="hint">＋ Then…</span>
+            <button v-for="it in flowCtxThen(flowCtxNode())" :key="'then' + it.type + (it.tool || '')" class="ghost small" :title="it.tip + ' (added after this step and cabled)'"
+                    @click="flowAddNext(flowCtxNode(), it); flowUi.ctx = null">{{ it.label }}</button></div>
           <button v-if="flowCtxNode().type === 'faceswap'" class="flow-menu-item" @click="flowCtxDo('faces')"><b>🔍 Which face is which?</b><small>number the faces in the picture coming in</small></button>
           <button v-if="flowType(flowCtxNode().type).in === true" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('bypass')"><b>⏸ {{ flowCtxNode().bypass ? 'Turn back on' : 'Bypass' }}</b><small>{{ flowCtxNode().bypass ? 'this step works again' : 'the picture goes straight through' }}</small></button>
           <button v-if="flowCtxNode().type !== 'pic' && flowCtxNode().type !== 'prompts'" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('runOne')"><b>▶ Run this step only</b><small>after changing its settings (a new edge map, other words): the steps before it are re-used if unchanged, the ones after it wait</small></button>
@@ -1975,6 +1978,13 @@
                   <input v-model="flowUi.editSaveName" maxlength="80" placeholder="Preset name" @keydown.enter="flowEditPresetSave(n)" @keydown.esc="flowUi.editSave = null">
                   <button class="primary small" :disabled="!flowUi.editSaveName.trim()" @click="flowEditPresetSave(n)">Save</button></template>
                 <button v-else class="link small" @click="flowUi.editSave = n.id; flowUi.editSaveName = ''" title="Save this step's model, recipe, words and LoRAs as an edit preset (Image to image has the same list)">💾 save as preset</button>
+                <button v-if="editPresets.length && flowUi.editDel !== n.id" class="link small" @click="flowUi.editDel = n.id; flowUi.editDelAsk = ''" title="Delete edit presets you don't need (the same list as Image to image's)">🗑 delete a preset…</button>
+                <div v-if="flowUi.editDel === n.id" class="fn-presetdel">
+                  <span v-for="p in editPresets" :key="'del' + p.name" class="fn-presetdel-row">
+                    <span class="fn-presetdel-name" :title="p.name">{{ p.name }}</span>
+                    <button v-if="flowUi.editDelAsk === p.name" class="small fn-del" @click="flowEditPresetDelete(p.name)">Delete it</button>
+                    <button v-else class="ghost small" @click="flowUi.editDelAsk = p.name" title="Delete this edit preset (asks once more)">🗑</button></span>
+                  <button class="link small" @click="flowUi.editDel = null; flowUi.editDelAsk = ''">done</button></div>
               </div>
               <label v-if="n.type === 'edit'" class="fn-sub" title="Image to image's two-picture recipes: their tested wording, and their LoRA when they have one (🧑 Head swap: the BFS Best Face Swap LoRA, MIT)">Recipe
                 <select :value="n.recipe || ''" @change="flowPickRecipe(n, $event.target.value)">
@@ -5061,15 +5071,17 @@
               <div class="pair-slot" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"
                    @drop.prevent="pairDrop($event, 1)" @click="$refs.startPick.click()">
                 <img v-if="form.init_image" :src="fileUrl(form.init_image)" alt="">
-                <div v-else class="pair-empty"><b>Picture 1</b><span>drop or click</span></div>
+                <div v-else class="pair-empty"><b>{{ pairTitle(1) }}</b><span>drop or click</span></div>
                 <span class="pair-cap">1 · {{ pairCap(1) }}</span>
+                <button class="tf-lib" @click.stop="pairFromLibrary(1)" title="Pick it from your Library">📚</button>
               </div>
               <span class="pair-op" aria-hidden="true">＋</span>
               <div class="pair-slot" :class="{over: pairOver === '2', filled: !!(form.edit_refs || [])[0]}" @dragover.prevent="pairOver = '2'" @dragleave="pairOver = ''"
                    @drop.prevent="pairDrop($event, 2)" @click="$refs.pairPick.click()">
                 <img v-if="(form.edit_refs || [])[0]" :src="fileUrl(form.edit_refs[0])" alt="">
-                <div v-else class="pair-empty"><b>Picture 2</b><span>drop or click</span></div>
+                <div v-else class="pair-empty"><b>{{ pairTitle(2) }}</b><span>drop or click</span></div>
                 <span class="pair-cap">2 · {{ pairCap(2) }}</span>
+                <button class="tf-lib" @click.stop="pairFromLibrary(2)" title="Pick it from your Library">📚</button>
               </div>
               <span class="pair-op arrow" aria-hidden="true">➜</span>
               <div class="pair-slot result" :title="i2iLatest ? 'The last result (click to open it)' : 'The result appears here'" @click="i2iLatest && openDetail && openDetail(i2iLatest)">
@@ -5319,15 +5331,17 @@
               <div class="pair-slot" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"
                    @drop.prevent="pairDrop($event, 1)" @click="$refs.startPick.click()">
                 <img v-if="form.init_image" :src="fileUrl(form.init_image)" alt="">
-                <div v-else class="pair-empty"><b>Picture 1</b><span>drop or click</span></div>
+                <div v-else class="pair-empty"><b>{{ pairTitle(1) }}</b><span>drop or click</span></div>
                 <span class="pair-cap">1 · {{ pairCap(1) }}</span>
+                <button class="tf-lib" @click.stop="pairFromLibrary(1)" title="Pick it from your Library">📚</button>
               </div>
               <span class="pair-op" aria-hidden="true">＋</span>
               <div class="pair-slot" :class="{over: pairOver === '2', filled: !!(form.edit_refs || [])[0]}" @dragover.prevent="pairOver = '2'" @dragleave="pairOver = ''"
                    @drop.prevent="pairDrop($event, 2)" @click="$refs.pairPick2.click()">
                 <img v-if="(form.edit_refs || [])[0]" :src="fileUrl(form.edit_refs[0])" alt="">
-                <div v-else class="pair-empty"><b>Picture 2</b><span>drop or click</span></div>
+                <div v-else class="pair-empty"><b>{{ pairTitle(2) }}</b><span>drop or click</span></div>
                 <span class="pair-cap">2 · {{ pairCap(2) }}</span>
+                <button class="tf-lib" @click.stop="pairFromLibrary(2)" title="Pick it from your Library">📚</button>
               </div>
               <span class="pair-op arrow" aria-hidden="true">➜</span>
               <div class="pair-slot result" :title="i2iLatest ? 'The last result (click to open it)' : 'The result appears here'" @click="i2iLatest && openDetail && openDetail(i2iLatest)">
