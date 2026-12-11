@@ -1735,7 +1735,7 @@
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('unlink')"><b>✂ Take its cables out</b></button>
           <button class="flow-menu-item fn-del" :disabled="flow.running" @click="flowCtxDo('remove')"><b>🗑 Remove this step</b><small>or press Delete</small></button>
         </div>
-        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {off: n.off, min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color}]"
+        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {off: n.off, min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color, ['fc-' + n.color]: !!n.color}]"
              :style="{left: n.x + 'px', top: n.y + 'px', '--fn-color': flowColorHex(n) || 'transparent'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
             <button class="fn-dot" :style="{background: flowColorHex(n) || 'transparent'}" @pointerdown.stop @click.stop="flowSelect(n.id); flowCtx($event, n)" title="🎨 Colour this step (steps that belong together, at a glance)"></button>

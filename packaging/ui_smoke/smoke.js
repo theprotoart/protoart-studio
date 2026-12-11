@@ -239,6 +239,7 @@ const CHECK = `
       ["flow-ctx-then", (vm) => { vm.tab = "flow"; vm.flowTemplate("expand", false); const n = vm.flow.nodes[0]; n.path = "/tmp/p1.png";
                                   vm.flowUi.ctx = { x: 60, y: 40, node: n.id }; }],
       ["flow-edit-speed", (vm) => { vm.tab = "flow"; vm.flowTemplate("swapanything", false); const e = vm.flow.nodes.find((x) => x.type === "edit"); e.speed = "fast"; }],
+      ["flow-colours", (vm) => { vm.tab = "flow"; vm.flowTemplate("poseoutfit", false); ["yellow", "blue", "red", "green", "purple", "orange"].forEach((c, i) => { if (vm.flow.nodes[i]) vm.flow.nodes[i].color = c; }); }],
       ["flow-tpl-expand", (vm) => { vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.tpl = true; vm.flow.tplCat = "expand"; }],
       ["flow-preset-del", (vm) => { vm.tab = "flow"; vm.flowTemplate("swapanything", false);
                                     vm.editPresets = [{ name: "Cartoon to real", settings: {} }, { name: "A very long preset name that has to be cut short", settings: {} }];

@@ -3448,3 +3448,15 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-speed { flex-wrap: wrap; margin: 4px 0; }
 .fn-speed .seg button { font-size: 11px; padding: 3px 6px; }
 .fn-speed .fn-steps { width: 46px; padding: 2px 4px; font-size: 12px; }
+/* 🎨 a coloured step's title bar: lit like the ▶ Run chain / ■ Stop buttons (it was a faint 22 % tint) */
+.flow-node.tinted { box-shadow: inset 4px 0 0 var(--fn-color), 0 0 0 2px var(--fn-color), 0 0 14px color-mix(in srgb, var(--fn-color) 45%, transparent); }
+.flow-node.tinted .fn-head {
+  background: linear-gradient(color-mix(in srgb, var(--fn-color) 88%, white), color-mix(in srgb, var(--fn-color) 82%, black));
+  color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.45); border-bottom: 1px solid color-mix(in srgb, var(--fn-color) 60%, black);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+}
+.flow-node.tinted .fn-head .fn-x { background: rgba(0,0,0,.22); color: #fff; border-color: rgba(0,0,0,.25); }
+.flow-node.tinted .fn-head .fn-dot { border-color: rgba(255,255,255,.85); }
+/* light colours read with dark ink, like the Add to queue button */
+.flow-node.fc-yellow .fn-head, .flow-node.fc-orange .fn-head { color: #1c1406; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+.flow-node.fc-yellow .fn-head .fn-x, .flow-node.fc-orange .fn-head .fn-x { color: #1c1406; background: rgba(255,255,255,.28); }
