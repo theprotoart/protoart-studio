@@ -1426,7 +1426,11 @@ const PATCH_EXAMPLE = [{ from: "src", to: "enhance", c: 0 }, { from: "enhance", 
 // Starting guesses (seconds per step per megapixel) until this Mac has real measurements.
 const DEFAULT_SPS_PER_MP = { sd15: 2.4, sdxl: 3.5, ernie: 9, flux: 12, flux2: 7 };
 const DEFAULT_LOAD_S = { sd15: 15, sdxl: 30, ernie: 60, flux: 60, flux2: 40 };
-const DEFAULT_JOB_S = { faces: 15, enhance: 180, interrogate: 20, enhance_prompt: 25 };
+const DEFAULT_JOB_S = { faces: 15, enhance: 180, interrogate: 20, enhance_prompt: 25,
+  // ✏️ MiniMax-H3 edits on an 8 GB Mac: 6 steps of ~3½–7 min each (speed log), before its own time is learned
+  "edit_words:h3_image": 1800 };
+// ⏱ the model a job's time is learned for: an Edit with words job's edit model, else the job's model
+const perfModelOf = (j) => String((j && (j.cmd === "edit_words" ? j.edit_model || j.model : j.model)) || "");
 const FORM_KEY = "beestudio.lastForm";
 // Pictures you can drop or pick anywhere: these open directly; HEIC, TIFF, RAW… are converted by macOS first
 const DIRECT_EXT = ["png", "jpg", "jpeg", "jpe", "jfif", "webp", "gif", "bmp"];
@@ -2190,6 +2194,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
+              "<b>⏱ Honest time left for MiniMax-H3 edits</b>: 🕺 Pose transfer, 🔄 Character swap and other MiniMax-H3 edits take about 25–40 minutes on an 8 GB Mac (6 steps of several minutes each). TIME LEFT used to sit at 00:01 during the long first step; it now starts from that, learns each edit model's own time (Klein's quick edits no longer set MiniMax-H3's), and shows --:-- rather than a wrong number while it can't tell.",
               "<b>↔ Expand canvas templates</b> (Chain → 📚 Templates → ↔ Expand canvas): Make it wider, Make it taller, Zoom out (all sides), Zoom out twice, and Expand, then upscale. <b>Right-click a step</b> with a picture for <b>＋ Then…</b>: ↔ Expand canvas, ✏️ Edit with words, 🔄 Redraw, ⬆ Upscale, 🙂 Face fix, 🔁 Face swap or ✂ Cut out, added after it and cabled. The templates' ✕ Close no longer sits on top of a card.",
               "<b>🗑 Delete edit presets in Chain</b>: an ✏️ Edit with words step has 🗑 delete a preset… under its 💾 Edit preset list: pick 🗑 next to one, then Delete it (the same list as Image to image's).",
               "<b>Two-picture recipes say what goes where</b> (Image to image → ✏️ Edit with words): the empty boxes are titled with what they're for, e.g. 🕺 Pose transfer's “Your picture (the person)” and “The pose”, and Character swap's “The scene” and “The new character”. Each box has 📚 to pick its picture from the Library, as well as drop or click.",
@@ -5475,11 +5480,15 @@ const protoartApp = createApp({
         } else {
           const key = j.cmd === "postprocess" ? j.action : j.cmd;
           const one = (k) => this.perf.jobs[k] ?? DEFAULT_JOB_S[k] ?? 30;
-          est = key === "both" ? one("enhance") + one("faces") : one(key);
+          // ⏱ learned per model when it can be (an Edit with words on MiniMax-H3 takes ~25–40 min on an 8 GB Mac, on
+          // FLUX.2 Klein ~4): never another model's time
+          const mk = perfModelOf(j) && key + ":" + perfModelOf(j);
+          est = key === "both" ? one("enhance") + one("faces")
+            : (mk && this.perf.jobs[mk]) ?? (mk && DEFAULT_JOB_S[mk]) ?? one(key);
           if ((key === "enhance" || key === "both") && j.upscale) est *= (j.upscale / 2) ** 2;
           if (j.h3_speed === "fast") est *= 0.45;  // ⚡ MiniMax-H3 in 2 of its 6 steps (the prompt and decoder stay)
           else if (j.h3_speed === "balanced") est *= 0.75;  // 4 of 6
-          measured = this.perf.jobs[key] != null;
+          measured = (mk && this.perf.jobs[mk] != null) || (!mk && this.perf.jobs[key] != null);
         }
         if (!["generate", "train_lora", "train_embedding", "model_download"].includes(j.cmd) && j.state === "running") {
           // any other job showing steps (✨ Edit with words, Enhance, Tiled upscale…): the same figure as its progress
@@ -5495,30 +5504,44 @@ const protoartApp = createApp({
             // elapsed × steps made the clock jump far up. The rest at this kind of step's learned pace instead
             // (else the typical job time shared out over its steps)
             const key2 = j.cmd === "postprocess" ? j.action : j.cmd;
-            const pace = ((this.perf.pace || {})[key2 + ":" + (j.model || "")]) || est / Math.max(1, pr.steps);
+            const pace = ((this.perf.pace || {})[key2 + ":" + perfModelOf(j)]) || est / Math.max(1, pr.steps);
             est = left ? elapsed + left.seconds : Math.max(elapsed + (pr.steps - pr.step) * pace + 2, elapsed + 5);
           }
         }
         // ⏱ past the estimate with steps still to go (FLUX.2 Klein 9B with LoRAs and face close-ups on 8 GB: minutes on
         // step 1): count the steps left at this job's own pace so far, not "1 s left" for minutes
-        let slow = null;
+        let slow = null, noStepYet = false;
         const prS = this.progress;
         if (j.state === "running" && est - elapsed < 3 && prS && prS.job === j.id && prS.steps > 0
             && !["model_download", "train_lora", "train_embedding"].includes(j.cmd)) {
           const done = Math.max(0, Math.min(prS.steps, prS.step || 0));
           if (done < prS.steps) {
+            // (no step done yet: the time so far is loading and reading the pictures too, so it says nothing about a
+            // step: × the steps gave hours for a MiniMax-H3 edit. No figure until a step is done)
+            noStepYet = done === 0;
             est = elapsed + Math.max(3, (elapsed / (done + 1)) * (prS.steps - done - 0.5));
             const t = this.timing || {};
             const quiet = Math.max(0, (Date.now() - (t.job === j.id && t.lastAt ? t.lastAt : Date.now() - elapsed * 1000)) / 1000);
-            slow = { step: done + 1, steps: prS.steps, quiet, stalled: quiet > 300 };
+            // (MiniMax-H3's steps take 3½–7 min each on 8 GB: only “stuck” after 15 min without one)
+            slow = { step: done + 1, steps: prS.steps, quiet, stalled: quiet > (perfModelOf(j) === "h3_image" ? 900 : 300) };
           }
         }
         const over = !slow && j.state === "running" && est - elapsed < 3;  // still running past the estimate
         const pr0 = this.progress;  // no step done yet: it's still loading (a model, a ControlNet, a first download)
         const loading = over && !(pr0 && pr0.job === j.id && pr0.step > 0);
+        // still on its first step past the estimate: count the steps at this kind of job's learned pace if there is
+        // one; else there's no honest figure (shown as --:--, not "1 s" for many minutes)
+        let unknown = noStepYet;
+        if (loading) {
+          const key3 = j.cmd === "postprocess" ? j.action : j.cmd;
+          const pace = (this.perf.pace || {})[key3 + ":" + perfModelOf(j)];
+          const steps = pr0 && pr0.job === j.id && pr0.steps > 0 ? pr0.steps : 0;
+          if (pace && steps && elapsed < pace * steps * 1.5) est = elapsed + pace * (steps - 0.5);
+          else unknown = true;
+        }
         const remaining = Math.max(1, est - elapsed);
         clock += remaining;
-        return { id: j.id, remaining, finishIn: clock, measured, over, loading, slow };
+        return { id: j.id, remaining, finishIn: clock, measured, over, loading, slow, unknown };
       });
     },
     elapsedText() {
@@ -5543,11 +5566,11 @@ const protoartApp = createApp({
     rackTimeLeft() {
       const j = this.runningJob;
       const e = j && this.jobEtas.find((x) => x.id === j.id);
-      return e ? this.clockText(e.remaining) : "--:--";
+      return e && !e.unknown ? this.clockText(e.remaining) : "--:--";
     },
     rackQueueLeft() {
       const last = this.jobEtas[this.jobEtas.length - 1];
-      return last && this.queue.length > 1 ? this.clockText(last.finishIn) : "--:--";
+      return last && this.queue.length > 1 && !this.jobEtas.some((x) => x.unknown) ? this.clockText(last.finishIn) : "--:--";
     },
   },
 
@@ -12389,10 +12412,12 @@ const protoartApp = createApp({
         let v = took;
         if (key === "enhance" && job.upscale) v /= (job.upscale / 2) ** 2;
         this.perf.jobs[key] = ema(this.perf.jobs[key], v);
+        const pm = perfModelOf(job);
+        if (pm) this.perf.jobs[key + ":" + pm] = ema(this.perf.jobs[key + ":" + pm], v);  // (per model too)
         const t = this.timing;  // ⏱ the time of one of its steps (✨ Edit with words: ~70 s each on an 8 GB Mac)
         if (t.job === job.id && t.stepTimes.length >= 2 && !t.hadPhase) {
           const sorted = [...t.stepTimes].sort((a, b) => a - b);
-          const pk = key + ":" + (job.model || "");
+          const pk = key + ":" + perfModelOf(job);
           (this.perf.pace ||= {})[pk] = ema(this.perf.pace[pk], sorted[Math.floor(sorted.length / 2)] / 1000);
         }
       }
@@ -12445,9 +12470,14 @@ const protoartApp = createApp({
       if (job.state === "running" && this.paused) return `❚❚ Paused · ~${this.formatDuration(e.remaining)} left when resumed`;
       if (job.state === "running" && e.slow && e.slow.stalled)
         return `⚠ no step finished for ${this.formatDuration(e.slow.quiet)} (step ${e.slow.step} of ${e.slow.steps}): the Mac may be short of memory. ■ Stop it, then try a smaller size, fewer pictures, no face close-ups, or a lighter model (Klein 4B)`;
+      const h3Note = "working on the first step: MiniMax-H3 takes several minutes a step on this Mac (25–40 min in all)…";
+      if (job.state === "running" && e.slow && e.unknown)  // (no step done yet: no honest figure)
+        return perfModelOf(job) === "h3_image" ? h3Note : `working on step 1 of ${e.slow.steps} (${this.formatDuration(e.slow.quiet)} so far)…`;
       if (job.state === "running" && e.slow)
         return `slower than usual: step ${e.slow.step} of ${e.slow.steps} (${this.formatDuration(e.slow.quiet)} on it so far) · ~${this.formatDuration(e.remaining)} left at this pace`;
-      if (job.state === "running" && e.loading) return "getting ready: loading, or working on the first step…";
+      if (job.state === "running" && e.loading) return perfModelOf(job) === "h3_image" && (this.sys?.ram_gb || 0) < 20
+        ? h3Note
+        : "getting ready: loading, or working on the first step…";
       if (job.state === "running" && e.over) return "taking longer than usual: almost done…";
       return job.state === "running"
         ? `~${this.formatDuration(e.remaining)} left`

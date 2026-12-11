@@ -57,7 +57,8 @@ def test_first_step_time_doesnt_make_the_clock_jump():
         return
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     body = app[app.index("    jobEtas() {"):app.index("    elapsedText() {")]
-    js = ("const M = {" + body + "};\n"
+    pm = next(line for line in app.splitlines() if line.startswith("const perfModelOf = "))  # (a helper jobEtas uses)
+    js = (pm + "\nconst DEFAULT_JOB_S = {};\nconst M = {" + body + "};\n"
           "const now = 1000000; const me = { queue: [{ id: 1, cmd: 'edit_words', model: 'k', state: 'running' }], jobStartedAt: now - 110000,"
           " clockNow: () => now, progress: { job: 1, step: 1, steps: 4, image: 1, images: 1 }, perf: { models: {}, jobs: { edit_words: 300 }, pace: { 'edit_words:k': 70 } },"
           " genLeft: () => null, models: [], lastModel: 'k' };\n"
@@ -79,3 +80,37 @@ def test_edit_pictures_go_in_at_the_working_size():
     assert fit(small, 1024 * 1024) is small
     eng = (ROOT / "backend" / "engine.py").read_text()
     assert "self._edit_fit(image, ew * eh).save(first)" in eng and "self._edit_fit(im.convert(\"RGB\"), ref_area).save(p)" in eng
+
+
+def _etas(job, progress, perf, elapsed):
+    import subprocess
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    body = app[app.index("    jobEtas() {"):app.index("    elapsedText() {")]
+    pre = "\n".join(line for line in app.splitlines()
+                    if line.startswith("const perfModelOf = "))
+    start = app.index("const DEFAULT_JOB_S = ")
+    pre += "\n" + app[start:app.index("};", start) + 2]
+    js = (pre + "\nconst M = {" + body + "};\nconst now = 1e7; const me = { queue: [" + json.dumps(job) + "], jobStartedAt: now - "
+          + str(elapsed * 1000) + ", clockNow: () => now, progress: " + json.dumps(progress) + ", perf: " + json.dumps(perf)
+          + ", genLeft: () => null, models: [], lastModel: '', timing: {} };\nconsole.log(JSON.stringify(M.jobEtas.call(me)[0]));")
+    r = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-600:]
+    return json.loads(r.stdout)
+
+
+def test_minimax_edit_time_is_its_own():
+    """⏱ A MiniMax-H3 edit (6 steps of minutes each on 8 GB) isn't timed like FLUX.2 Klein's 4-minute edits: after its
+    first step the rest is counted at MiniMax-H3's pace (it said ~4 min for 25+), and on a long first step with no
+    figure to go by the clock says it can't tell (it sat at 00:01)."""
+    import shutil
+    if not shutil.which("node"):
+        return
+    job = {"id": 1, "cmd": "edit_words", "edit_model": "h3_image", "state": "running"}
+    klein = {"models": {}, "jobs": {"edit_words": 220}, "pace": {"edit_words:flux2_klein9b_mlx_q4": 52}}
+    e = _etas(job, {"job": 1, "step": 1, "steps": 6}, klein, 960)
+    assert e["remaining"] > 20 * 60, e  # 5 steps left at ~5 min, not 4 min
+    e = _etas(job, {"job": 1, "step": 0, "steps": 6}, klein, 2400)
+    assert e["unknown"], e
+    k = _etas({"id": 1, "cmd": "edit_words", "edit_model": "flux2_klein9b_mlx_q4", "state": "running"},
+              {"job": 1, "step": 2, "steps": 4}, klein, 110)
+    assert not k.get("unknown") and k["remaining"] < 200, k

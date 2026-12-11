@@ -1337,7 +1337,7 @@
         <div class="queue-head">
           <span>Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
             <span class="hint" v-if="paused"> · ❚❚ paused</span>
-            <span class="hint" v-else-if="jobEtas.length"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
+            <span class="hint" v-else-if="jobEtas.length && !jobEtas.some((x) => x.unknown)"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
           <span class="queue-btns">
             <button class="ghost small-btn pause-btn" :class="{on: paused}" @click="togglePause"
                     :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
@@ -6401,7 +6401,7 @@
         <div class="queue-head">
           <span>Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
             <span class="hint" v-if="paused"> · ❚❚ paused</span>
-            <span class="hint" v-else-if="jobEtas.length"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
+            <span class="hint" v-else-if="jobEtas.length && !jobEtas.some((x) => x.unknown)"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
           <span class="queue-btns">
             <button class="ghost small-btn pause-btn" :class="{on: paused}" @click="togglePause"
                     :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
