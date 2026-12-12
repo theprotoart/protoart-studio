@@ -2687,11 +2687,13 @@
                       :title="isTypeDefault(m) ? 'Click to stop using it as the default ' + typeName(m) + ' model' : 'Use this one whenever you switch to a ' + typeName(m) + ' model (Create\'s type list, Image to image)'">{{ isTypeDefault(m) ? '✓ ' + typeName(m) + ' default' : 'Make default for ' + typeName(m) }}</button>
               <button class="ghost" :class="{on: m.id === opts.default_model}" :disabled="ramBlocked(m) && m.id !== opts.default_model" @click="setDefaultModel(m)"
                       :title="m.id === opts.default_model ? 'Click to stop starting with it' : 'Create starts with this model every time the app opens (and gets it ready in the background)'">{{ m.id === opts.default_model ? '✓ Starts with this' : '▶ Start with this' }}</button>
-              <button v-if="!isOwnModel(m) && !(modelCheck[m.id] && modelCheck[m.id].bad.length)" class="ghost" @click="checkModel(m)"
+              <button v-if="m.krea2_mixed" class="ghost" @click="krea2MixedAsk(m, true)"
+                      :title="'Where Krea 2\'s original files and its small copy are kept' + (krea2Dir ? ': ' + krea2Dir.path : '') + '. Choosing another folder doesn\'t move what\'s already made.'">📁 Its folder…</button>
+              <button v-if="!isOwnModel(m) && !m.krea2_mixed && !(modelCheck[m.id] && modelCheck[m.id].bad.length)" class="ghost" @click="checkModel(m)"
                       title="✔ Reads every downloaded file and compares it with the fingerprint (SHA-256) Hugging Face published: finds a damaged or swapped download. A few seconds per GB; nothing is changed.">✔ Check files</button>
               <button v-if="modelCheck[m.id] && modelCheck[m.id].bad.length" class="danger-outline" @click="redownloadModel(m)"
                       :title="'Damaged: ' + modelCheck[m.id].bad.map((b) => b.files.join(', ')).join(' · ') + '. Downloads just those files again.'">⟲ Download again · {{ modelCheck[m.id].bad.length }} damaged</button>
-              <button :class="modelDel === m.id ? 'danger' : 'danger-outline'" @click="deleteModel(m)"
+              <button v-if="!m.krea2_mixed" :class="modelDel === m.id ? 'danger' : 'danger-outline'" @click="deleteModel(m)"
                       :title="isOwnModel(m) ? 'Moves the file to the macOS Trash (you can put it back from there)' : 'Deletes the downloaded files from this Mac; it downloads again if you use it later'">
                 {{ modelDel === m.id ? (isOwnModel(m) ? 'Click again: move to Trash' : 'Click again to delete') : (isOwnModel(m) ? '🗑 Move to Trash' : '🗑 Delete') }}</button>
             </template>

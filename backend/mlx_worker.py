@@ -162,6 +162,14 @@ def _klein_size_check(loras, base):
                              f"to use it (it can't fit Klein {want.upper()}).")
 
 
+def _krea2_mixed_copy(path):
+    """Is this folder 🪶 Krea 2's small copy for 8 GB Macs (made by krea2_mixed.py)?"""
+    try:
+        return bool(path) and os.path.exists(os.path.join(str(path), "protoart_quant.json"))
+    except (TypeError, OSError):
+        return False
+
+
 def total_ram_gb():
     try:
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
@@ -524,6 +532,11 @@ class Worker:
                 if self.q21_repo != repo:
                     self.q21_cache, self.q21_repo = {}, repo
                 self.model = self._qwen21_without_reader(klass, path, base, lora_kw)
+            elif self.family == "krea2" and _krea2_mixed_copy(path):
+                # 🪶 Krea 2's small copy for 8 GB Macs (krea2_mixed.py): its picture model alone, the reader read apart
+                if self.k2_repo != repo:
+                    self.k2_cache, self.k2_repo = {}, repo
+                self.model = self._krea2_mixed_build(klass, path, base, lora_kw)
             elif self.family == "krea2" and low_ram:
                 # 🪶 Krea 2 on a 16 GB Mac: the picture model without its 8 GB text reader (read on its own: see generate)
                 if self.k2_repo != repo:
@@ -599,19 +612,48 @@ class Worker:
         mx.clear_cache()
         return m
 
+    def _krea2_mixed_build(self, klass, path, base, lora_kw):
+        """🪶 Krea 2's small copy: built as Krea2Initializer builds Krea 2, with the copy's unevenly shrunk picture model
+        and decoder (krea2_mixed.load_picture_parts) and no text reader (read apart: _krea2_read_prompt). LoRAs stay
+        live adapters on its shrunk layers (nothing to fold them into)."""
+        import types as _types
+        import krea2_mixed
+        import mlx.core as mx
+        from mflux.models.common.config import ModelConfig
+        from mflux.models.krea2.krea2_initializer import Krea2Initializer as I
+        from mlx import nn
+        m = klass.__new__(klass)
+        nn.Module.__init__(m)
+        I._init_config(m, ModelConfig.from_name(base))
+        I._init_tokenizers(m, path)
+        m.transformer, m.vae = krea2_mixed.load_picture_parts(path)
+        m.bits = 2
+        I._apply_lora(m, lora_kw.get("lora_paths"), lora_kw.get("lora_scales"), False,
+                      _types.SimpleNamespace(dense_component=lambda name: None))
+        m.text_encoder = None
+        self.k2_tok = m.tokenizers
+        gc.collect()
+        mx.clear_cache()
+        return m
+
     def _krea2_read_prompt(self, prompt, negative_prompt, guidance):
-        """Krea 2 (16 GB Macs): load only the text reader, read the prompt into self.k2_cache, free the reader."""
+        """Krea 2 (16 GB Macs): load only the text reader, read the prompt into self.k2_cache, free the reader.
+        (Its small copy for 8 GB Macs has an 8-bit reader of its own: krea2_mixed.load_reader.)"""
         import mlx.core as mx
         from mflux.models.common.weights.loading.weight_applier import WeightApplier
         from mflux.models.common.weights.loading.weight_loader import WeightLoader
         from mflux.models.krea2.model.krea2_text_encoder.prompt_encoder import Krea2PromptEncoder
         from mflux.models.krea2.model.krea2_text_encoder.text_encoder import Krea2TextEncoder
-        _, ReaderOnly, _ = self._krea2_defs()
-        weights = WeightLoader.load(weight_definition=ReaderOnly, model_path=self.path)
-        reader = Krea2TextEncoder()
-        WeightApplier.apply_and_quantize(weights=weights, quantize_arg=None, weight_definition=ReaderOnly,
-                                         models={"text_encoder": reader})
-        del weights
+        if _krea2_mixed_copy(self.path):
+            import krea2_mixed
+            reader = krea2_mixed.load_reader(self.path)
+        else:
+            _, ReaderOnly, _ = self._krea2_defs()
+            weights = WeightLoader.load(weight_definition=ReaderOnly, model_path=self.path)
+            reader = Krea2TextEncoder()
+            WeightApplier.apply_and_quantize(weights=weights, quantize_arg=None, weight_definition=ReaderOnly,
+                                             models={"text_encoder": reader})
+            del weights
         if len(self.k2_cache) > 16:
             self.k2_cache.clear()
         Krea2PromptEncoder.encode_prompt_pair(prompt=prompt, negative_prompt=negative_prompt, guidance=guidance,

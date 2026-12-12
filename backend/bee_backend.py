@@ -1753,6 +1753,23 @@ def handle_quick(cmd, a):
     if cmd == "images_dir_get":
         return {"path": str(paths.IMAGES_DIR), "default": str(paths.HOME / "images"),
                 "access": paths.folder_access(str(paths.IMAGES_DIR))}
+    if cmd == "krea2_mixed_dir":  # 🪶 where Krea 2's original files and its small copy are kept ({path} to change it)
+        import shutil as _sh
+        import krea2_mixed
+        new = a.get("path")
+        if new:
+            p = Path(new).expanduser()
+            if not p.is_absolute() or not p.parent.exists():
+                raise ValueError("Pick a folder on a connected drive.")
+            library.set_setting("krea2_mixed_dir", str(p))
+        base, copy, missing = krea2_mixed.dirs(library.get_setting("krea2_mixed_dir"), paths.hub_cache())
+        free = None
+        try:
+            free = None if missing else round(_sh.disk_usage(base if base.exists() else base.parent).free / 2**30, 1)
+        except OSError:
+            pass
+        return {"path": str(base), "copy": str(copy), "missing": missing, "free_gb": free,
+                "set": bool(library.get_setting("krea2_mixed_dir"))}
     if cmd == "downloads_dir_get":
         import shutil as _sh
         cur = paths.hub_cache()

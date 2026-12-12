@@ -2149,6 +2149,7 @@ const protoartApp = createApp({
       content: { checker_installed: false, checker_mb: 340, total: 0, nsfw: 0, unchecked: 0, faces_unchecked: 0, scanning: false, msg: "" },
       revealDetail: false,
       modelDel: "",
+      krea2Dir: null,  // 🪶 Krea 2 small copy: its folder ({path, copy, missing, free_gb, set})
       modelCheck: {},  // ✔ Check files: model id → { checked, skipped, bad: [{ repo, blob, files, size }] }
       folders: [],         // Settings → Moved a folder?: your folders and whether each is there
       relinkMsg: "",
@@ -2197,6 +2198,7 @@ const protoartApp = createApp({
           sections: [
             { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
               "<b>🪶 Qwen-Image 2.1 and Qwen-Image 2.1 Turbo now run on 8 GB and 16 GB Macs</b> (they needed 24 GB). On a Mac under 20 GB, each new prompt is read first by its text reader on its own (about 5 GB), then the picture model (about 4.8 GB) loads and draws, so the two are never in memory together. The pictures are the same as on a big Mac; a new prompt adds the time to load each half, and the same prompt again (more seeds) starts at once. The 10 GB download is the same. Editing with Qwen-Image 2.1 still needs 24 GB+ (it reads the pictures with that reader while it draws); FLUX.2 Klein edits on smaller Macs.",
+              "<b>🪶 Krea 2 Turbo for 8 GB Macs (experimental)</b>, in 📦 Models as <i>Krea 2 Turbo · mixed 2/4-bit</i>. It's made once on your Mac from Krea's own files (about 36 GB, in a folder you choose, an external drive is fine; Krea's licence needs an Agree on Hugging Face first). The picture model is shrunk unevenly to about 4.75 GB (most layers 2-bit, the attention's query and key 3-bit, the first and last blocks 4-bit) and the text reader to 8-bit, and they load in turn. Softer than the 16 GB version, and it may be slow if macOS swaps: try it and compare.",
               "<b>💿 Neater install window</b>: no white border when you make it bigger, and the Applications folder always shows." ] },
             { h: "1.6.45: Pose transfer fixed", items: [
               "<b>✕ Clear clips</b> on the Video tab, like Create's ✕ Clear results: takes Your clips off the screen (all of them, or one with its ✕); they stay in the Library, and ↺ Show all brings them back.",
@@ -3665,6 +3667,10 @@ const protoartApp = createApp({
           ] },
         { id: "models", go: "models", icon: "📦", title: "Models", summary: "What's on this Mac, and what you can download",
           sections: [
+            { h: "🪶 Krea 2 on an 8 GB Mac (experimental)", items: [
+              "<b>Krea 2 Turbo · mixed 2/4-bit</b> is made on your Mac, once. First open huggingface.co/krea/Krea-2-Turbo, sign in and press Agree (Krea's licence), and save a free Hugging Face access token in Settings → Models.",
+              "Then press <b>⤓ Download</b> on its card and choose a folder: Krea's original files (about 36 GB) and the small copy (about 10 GB) go there, so an external drive is a good place. The copy is made after the download; on an 8 GB Mac that can take an hour or more. <b>📁 Its folder…</b> changes where a new copy goes (what's made stays put).",
+              "In use it reads each new prompt with its 8-bit text reader on its own, then draws with the 4.75 GB picture model (the same prompt again starts at once). Expect softer detail than the 16 GB version. To remove it, delete its folder from Finder (the original files can go once the copy is made)." ] },
             { h: "Can I sell what I make? (the licence badge)", items: [
               "Every model card in 📦 Models has a badge for its licence: <b>✅ OK to sell</b> (Apache-2.0, CreativeML OpenRAIL: pictures can be used commercially; OpenRAIL still forbids harmful uses), <b>📜 Conditions</b> (commercial use has limits, such as a revenue cap or countries left out: hover the badge for what to check), <b>🚫 Personal only</b> (non-commercial or research licences: don't sell the pictures or use them in paid work) and <b>❔ Licence unknown</b> (your own files: check the page you got them from).",
               "Hover the badge for the licence's name and a one-line summary. It's a plain reading of the licence's main terms, not legal advice: for paid work, read the licence itself. Tools have their own licences too (face swap and CodeFormer are non-commercial); they say so where you pick them." ] },
@@ -7562,6 +7568,7 @@ const protoartApp = createApp({
     async downloadModel(m) {
       if (this.ramBlocked(m)) return (this.error = this.ramBlockText(m));
       if (this.downloadJob(m)) return;
+      if (m.krea2_mixed && !(await this.krea2MixedAsk(m))) return;
       this.status = `Downloading ${m.label}…`;
       const res = await this.runJob("model_download", { model: m.id });
       this.models = await call("list_models");
@@ -7569,6 +7576,27 @@ const protoartApp = createApp({
       if (res) this.status = res.already ? `${m.label} is already on this Mac`
         : res.check && res.check.bad.length ? `⚠ ${m.label} downloaded, but ${res.check.bad.length} file(s) came out damaged: press ⟲ Download again on its card in 📦 Models`
         : `${m.label} downloaded and checked: it's in Create's model list`;
+    },
+    // 🪶 Krea 2's small copy for 8 GB Macs: it's made from Krea's ~36 GB originals, in a folder you choose (an external
+    // drive is fine). Asked before its Download: where, and a word on what happens (backend krea2_mixed.py).
+    async krea2MixedAsk(m, change = false) {
+      let d = await call("krea2_mixed_dir", {});
+      if (change || !d.set || d.missing) {
+        const picked = await window.bee.pickFolder({ title: "Choose where Krea 2's original files (~36 GB) and its small copy (~10 GB) are kept",
+          defaultPath: d.missing ? "/Volumes" : d.path.replace(/\/[^/]*$/, ""), button: "Use this folder" });
+        const p = Array.isArray(picked) ? picked[0] : picked;
+        if (!p) return false;
+        d = await call("krea2_mixed_dir", { path: p.replace(/\/$/, "") + "/Protoart Krea 2" });
+        this.krea2Dir = d;
+        if (change) return true;
+      }
+      this.krea2Dir = d;
+      return this.confirmAsk(`Make ${m.label.split(" · ")[0]}'s small copy?`,
+        `It's made once from Krea's own files: about 36 GB download, then the copy (about 10 GB), all in\n${d.path}` +
+        (d.free_gb != null ? ` (${d.free_gb} GB free there).` : ".") +
+        "\n\nKrea's files are behind a licence: if you haven't yet, open huggingface.co/krea/Krea-2-Turbo, sign in, press Agree, and save a Hugging Face access token in Settings → Models." +
+        "\n\nMaking the copy reads all 36 GB and can take an hour or more on an 8 GB Mac. It's experimental: softer than the 16 GB version, and it may be slow if macOS needs to swap. The original files stay (to make it again); you can delete them from Finder afterwards.",
+        "Download and make it");
     },
     // ✔ Check files: every downloaded file against the SHA-256 Hugging Face published (backend verify.py)
     async checkModel(m) {

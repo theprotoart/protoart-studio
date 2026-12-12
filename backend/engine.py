@@ -244,6 +244,16 @@ MODELS = {
         "download_gb": 15.8, "engine_gb": 1.5, "min_ram_gb": 32, "low_memory_min_ram_gb": 16, "license": "Krea 2 Community",
         "defaults": {"width": 1024, "height": 1024, "steps": 8, "cfg": 1.0},
     },
+    # 🪶 Krea 2 Turbo for 8 GB Macs (experimental): made once on this Mac from Krea's own files (krea/Krea-2-Turbo,
+    # ~36 GB, gated: accept the licence on Hugging Face), kept in a folder you choose (an external drive is fine):
+    # the picture model shrunk unevenly to ~4.75 GB (2-bit bulk, 3-bit attention query/key, 4-bit ends: krea2_mixed.py)
+    # and the text reader to 8-bit (~4.3 GB), loaded in turn like Krea 2's 16 GB split. Softer than the 4-bit copy.
+    "krea2_turbo_mlx_mixed": {
+        "label": "Krea 2 Turbo · mixed 2/4-bit · ⚡ fast engine (8 GB Macs, experimental)", "family": "krea2",
+        "quant": "mixed 2/3/4-bit MLX", "engine": "mlx", "mlx_repo": "", "mlx_base": "krea-2", "krea2_mixed": True,
+        "download_gb": 36.0, "engine_gb": 1.5, "min_ram_gb": 8, "license": "Krea 2 Community", "gated": True,
+        "defaults": {"width": 1024, "height": 1024, "steps": 8, "cfg": 1.0},
+    },
     # Ideogram 4 (Ideogram, 9.3B single-stream DiT, Qwen3-VL-8B text encoder): posters, logos and lettering; reads
     # structured JSON captions best. Gated (accept the licence on Hugging Face and save a token in Settings → Models);
     # Ideogram 4 Non-Commercial licence. The official FP8 files are shrunk to 4-bit by the fast engine as they load;
@@ -1144,7 +1154,7 @@ class Engine:
              "quant": "8 GB version (4/8-bit)" if v.get("moss") and _moss_small(ram) else v.get("quant"),
              "download_gb": v["download_gb"], "pe_gb": v.get("pe_gb"),
              "min_ram_gb": v["min_ram_gb"], "low_memory_min_ram_gb": v.get("low_memory_min_ram_gb"),
-             "edit_min_ram_gb": v.get("edit_min_ram_gb"),
+             "edit_min_ram_gb": v.get("edit_min_ram_gb"), "krea2_mixed": bool(v.get("krea2_mixed")),
              "cached": self.spec_cached(v), "disk_gb": v.get("disk_gb"),
              "has_original": bool(v.get("local_name") and self.local_copy(v) and v.get("repo")
                                   and self._is_cached(v["repo"])),
@@ -1239,6 +1249,12 @@ class Engine:
         if model_id not in models:
             raise UserError(f"Unknown model: {model_id}")
         spec = models[model_id]
+        if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy: Krea's originals, then the copy made on this Mac
+            if self.spec_cached(spec):
+                return {"model": model_id, "already": True}
+            self._krea2_mixed_prepare(spec)
+            self.emit({"type": "status", "msg": f"{spec['label']} is ready: it's in Create's model list"})
+            return {"model": model_id, "downloaded": True}
         if not again and self.spec_cached(spec):
             self.emit({"type": "status", "msg": f"{spec['label']} is already on this Mac"})
             return {"model": model_id, "already": True}
@@ -1402,6 +1418,9 @@ class Engine:
             return os.path.exists(spec["klein_file"])
         if spec.get("klein_te"):  # 🔤 your Klein text reader: its copy is made on first use
             return os.path.exists(spec["klein_te"])
+        if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy, made by Download (in the folder chosen for it)
+            import krea2_mixed
+            return krea2_mixed.is_copy(self.krea2_mixed_dirs()[1])
         if self.local_copy(spec):
             return True
         if spec.get("file") or spec.get("tdict") or spec.get("local_dir"):
@@ -3382,6 +3401,14 @@ class Engine:
             spec = dict(spec, mlx_repo=str(self._klein_prepare(spec)), mlx_revision=None)
         if spec.get("klein_te"):  # 🔤 the ready-made Klein with your own text reader (made once)
             spec = dict(spec, mlx_repo=str(self._klein_reader_prepare(spec)), mlx_revision=None)
+        if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy: made by Download in 📦 Models (36 GB, one time)
+            import krea2_mixed
+            copy = self.krea2_mixed_dirs()[1]
+            if not krea2_mixed.is_copy(copy):
+                raise UserError(f"{spec['label']} is made once from Krea's own files: press Download on its card in "
+                                "📦 Models first (about 36 GB, then about 10 GB for the copy, in the folder you choose)."
+                                + (" Its folder isn't there: is its drive connected?" if self.krea2_mixed_dirs()[2] else ""))
+            spec = dict(spec, mlx_repo=str(copy), mlx_revision=None)
         if self.pipe is not None or self.enhancer is not None:
             self.unload(keep_mlx=True)  # only one big model in memory at a time
             self.enhancer = None
@@ -3498,6 +3525,60 @@ class Engine:
         if ref is None:
             raise UserError(f"FLUX.2 Klein {size.upper()} didn't download completely: try again.")
         return ref
+
+    KREA2_MIXED_REV = "98e0fe118d17c9e3547fbb2e25acdbae2cadf7c7"  # krea/Krea-2-Turbo, pinned
+
+    def krea2_mixed_dirs(self):
+        """🪶 Krea 2's small copy -> (the folder chosen for it, the copy's folder inside it, is the folder's drive
+        missing?). Chosen on its card in 📦 Models (setting krea2_mixed_dir); before that, beside the downloads."""
+        import krea2_mixed
+        return krea2_mixed.dirs(self.library.get_setting("krea2_mixed_dir"), paths.hub_cache())
+
+    def _krea2_mixed_prepare(self, spec):
+        """🪶 Download Krea 2 Turbo's original files (pinned, ~36 GB; gated) into the chosen folder, then make the small
+        copy beside them in the fast engine's Python (krea2_mixed.py; slow on an 8 GB Mac: it reads ~35 GB). The
+        originals are kept (to make the copy again); they can be deleted from Finder afterwards."""
+        import krea2_mixed
+        import net
+        base, copy, missing = self.krea2_mixed_dirs()
+        if krea2_mixed.is_copy(copy):
+            return copy
+        if missing:
+            raise UserError(f"The folder for Krea 2's small copy ({base}) isn't there: connect its drive, or choose "
+                            "another folder on its card in 📦 Models.")
+        orig = base / "Krea-2-Turbo (original files)"
+        orig.mkdir(parents=True, exist_ok=True)
+        have = sum(f.stat().st_size for f in orig.rglob("*") if f.is_file()) / 2**30
+        need = max(0.0, 33.5 - have) + 10
+        if free_disk_gb(base) < need + 2:
+            raise UserError(f"Krea 2's small copy needs about {need:.0f} GB free in {base} (its original files, then "
+                            f"the copy) and there's {free_disk_gb(base)} GB. Free some space or choose another folder.")
+        if not (orig / ".protoart-complete").exists():
+            if not net.is_online():
+                raise UserError("Downloading Krea 2's original files needs the internet.")
+            self.emit({"type": "status", "msg": "🪶 Downloading Krea 2 Turbo's original files (~36 GB, one time) to "
+                                                f"{base}…"})
+            from huggingface_hub import snapshot_download
+            try:
+                snapshot_download(krea2_mixed.ORIGINAL_REPO, revision=self.KREA2_MIXED_REV,
+                                  allow_patterns=krea2_mixed.ORIGINAL_PATTERNS, local_dir=str(orig))
+            except Exception as e:
+                text = f"{type(e).__name__}: {e}"
+                if any(w in text for w in ("Gated", "401", "403", "gated", "restricted")):
+                    raise UserError("Krea 2's files are behind a licence: open huggingface.co/krea/Krea-2-Turbo, sign "
+                                    "in, press Agree, then save a Hugging Face access token in Settings → Models (free) "
+                                    "and press Download again." if not os.environ.get("HF_TOKEN") else
+                                    "Krea 2's files are behind a licence: open huggingface.co/krea/Krea-2-Turbo, sign in "
+                                    "with the account your saved token belongs to, press Agree, then press Download "
+                                    "again.")
+                raise
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            (orig / ".protoart-complete").write_text(self.KREA2_MIXED_REV)
+        result = self._fast_convert("krea2_mixed.py", [str(orig), str(copy)], "🪶 Making Krea 2's small copy",
+                                    "Krea 2's small copy couldn't be made")
+        print(f"[timing] 🪶 Krea 2 small copy: {result}", flush=True)
+        return copy
 
     def _fast_convert(self, script, argv, saying, failed):
         """Run one of the app's converters (`script convert …argv`) in the fast engine's Python, with nothing else
@@ -3921,6 +4002,9 @@ class Engine:
             raise UserError(f"Unknown model: {model_id}")
         if ":" in model_id and not model_id.startswith("hf:"):
             raise UserError("This is your own file: move it to the Trash from the Models tab instead.")
+        if spec.get("krea2_mixed"):  # 🪶 its files are in the folder chosen for it: removed from Finder, by you
+            raise UserError(f"{spec['label']}'s files are in {self.krea2_mixed_dirs()[0]}: delete that folder from "
+                            "Finder if you don't want it any more.")
         self.unload()  # never delete what's in memory (also stops the fast engine)
         self.enhancer = None
 

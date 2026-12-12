@@ -1,0 +1,258 @@
+"""🪶 Krea 2 Turbo for 8 GB Macs (experimental): a copy shrunk unevenly, made once on this Mac from Krea's own files.
+
+Krea 2's picture model has ~12.8 billion weights: 7.2 GB at 4-bit, too big for an 8 GB Mac even with its text reader
+loaded on its own (mlx_worker's Krea 2 split). Shrinking every layer to 2 bits (4.0 GB) fits but ruins the pictures,
+so the layers get different sizes, by how much the picture suffers when they're rounded:
+
+  * the first two and the last two of its 28 blocks: 4-bit (where the picture is set up and finished)
+  * the attention's query and key in the other blocks: 3-bit (they decide where the model looks)
+  * the rest of the attention and the feed-forward layers in those blocks (the bulk): 2-bit
+  * the text fusion, time and text layers: 4-bit; the very first and last layers stay full size (tiny)
+
+That's ~4.75 GB, about FLUX.2 Klein 9B's size. Its Qwen3-VL-4B text reader (8 GB at full size) is shrunk to 8-bit
+(~4.3 GB), loaded on its own to read each new prompt. Every weight is rounded once, from Krea's full-size files.
+
+  python krea2_mixed.py convert <Krea's download folder> <copy folder>
+
+writes the copy: transformer/ and text_encoder/ (MLX safetensors in the fast engine's own layer names, already
+quantized), vae/, tokenizer/ (copied) and protoart_quant.json (each layer's bits, read back by load_*). It reads one
+part of a layer at a time and writes as it goes, so an 8 GB Mac copes (slowly: it reads ~35 GB). Progress and the
+result are JSON lines on stdout, as the app's other converters (engine._fast_convert). The originals are only read.
+"""
+import gc
+import json
+import os
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+
+GROUP = 64
+EDGE_BLOCKS = 2          # at each end: 4-bit
+TEXT_BITS = 8
+KEEP_FULL = ("first", "last.linear")
+SHARD_BYTES = 1 << 30    # ~1 GB per file written
+FORMAT = 1
+ORIGINAL_REPO = "krea/Krea-2-Turbo"
+ORIGINAL_PATTERNS = ["turbo.safetensors", "vae/*.safetensors", "vae/*.json", "text_encoder/*.safetensors",
+                     "text_encoder/*.json", "tokenizer/**", "model_index.json"]
+
+
+def dirs(chosen, hub_cache):
+    """-> (the folder chosen for the copy, the copy's folder in it, is that folder's drive missing?). Before one is
+    chosen (on its card in 📦 Models), beside the downloaded models."""
+    base = Path(chosen) if chosen else Path(hub_cache).parent / "Protoart Krea 2"
+    return base, base / "Krea-2-Turbo mixed 2-4-bit", not base.parent.exists()
+
+
+def bits_for(path, layers=28):
+    """Bits for one layer of Krea 2's picture model (by its path in the fast engine's model), or None to keep it."""
+    if path in KEEP_FULL:
+        return None
+    m = re.match(r"blocks\.(\d+)\.(attn|mlp)\.(\w+)$", path)
+    if not m:
+        return 4
+    i, part, name = int(m.group(1)), m.group(2), m.group(3)
+    if i < EDGE_BLOCKS or i >= layers - EDGE_BLOCKS:
+        return 4
+    if part == "mlp":
+        return 2
+    return 3 if name in ("wq", "wk") else 2
+
+
+def _quantizable(module):
+    w = getattr(module, "weight", None)
+    return hasattr(module, "to_quantized") and w is not None and w.ndim == 2 and w.shape[-1] % GROUP == 0
+
+
+def picture_plan(transformer, layers):
+    """{layer path: bits} for every layer of the picture model that gets shrunk."""
+    import mlx.nn as nn
+    from mlx.utils import tree_flatten
+    plan = {}
+    for path, mod in tree_flatten(transformer.leaf_modules(), is_leaf=nn.Module.is_module):
+        if _quantizable(mod):
+            b = bits_for(path, layers)
+            if b:
+                plan[path] = b
+    return plan
+
+
+def reader_plan(text_encoder):
+    import mlx.nn as nn
+    from mlx.utils import tree_flatten
+    return {path: TEXT_BITS for path, mod in tree_flatten(text_encoder.leaf_modules(), is_leaf=nn.Module.is_module)
+            if _quantizable(mod)}
+
+
+def apply_plan(module, plan, group=GROUP):
+    """Shrink a module's layers as the plan says (mlx's quantize with each layer's own bits)."""
+    import mlx.nn as nn
+    nn.quantize(module, group_size=group,
+                class_predicate=lambda path, m: {"bits": plan[path], "group_size": group} if path in plan else False)
+
+
+def _emit(**ev):
+    print(json.dumps(ev), flush=True)
+
+
+def save_parts(module, folder, progress=None, label="", keep=False):
+    """Write a module's weights (quantized ones as MLX keeps them: weight, scales, biases) into ~1 GB files, working
+    out a few at a time and letting go of each once written, so the whole thing is never in memory at once. The module
+    is emptied as it's written (keep=True: left as it is, for tests)."""
+    import mlx.core as mx
+    from mlx.utils import tree_flatten
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    flat = dict(tree_flatten(module.parameters()))
+    if not keep:
+        module.clear()  # (an MLX module is a dict of its layers: now only `flat` holds the weights)
+    keys = list(flat)
+    order, chunk, size, n = [], {}, 0, 0
+    for i, k in enumerate(keys):
+        v = flat.pop(k)
+        mx.eval(v)
+        chunk[k] = v
+        size += v.nbytes
+        # (a quantized layer's weight / scales / biases come out of one step: written into the same file)
+        last_of_layer = i + 1 == len(keys) or keys[i + 1].rsplit(".", 1)[0] != k.rsplit(".", 1)[0]
+        if size >= SHARD_BYTES and last_of_layer:
+            name = f"{n}.safetensors"
+            mx.save_safetensors(str(folder / name), chunk)
+            order.append(name)
+            chunk, size, n = {}, 0, n + 1
+            gc.collect()
+            mx.clear_cache()
+        if progress:
+            progress(label, i + 1, len(keys))
+    if chunk:
+        name = f"{n}.safetensors"
+        mx.save_safetensors(str(folder / name), chunk)
+        order.append(name)
+    del chunk
+    gc.collect()
+    mx.clear_cache()
+    return order
+
+
+def read_parts(folder):
+    import mlx.core as mx
+    out = []
+    for f in sorted(Path(folder).glob("*.safetensors"), key=lambda p: int(p.stem) if p.stem.isdigit() else 0):
+        out.extend(mx.load(str(f)).items())
+    return out
+
+
+def quantize_and_save(transformer, vae, text_encoder, out, overrides=None, progress=None, keep=False):
+    """Shrink the picture model and text reader by the plan and write the copy into out (a fresh folder)."""
+    layers = len(transformer.blocks)
+    plan = picture_plan(transformer, layers)
+    apply_plan(transformer, plan)
+    tplan = reader_plan(text_encoder) if text_encoder is not None else {}
+    if text_encoder is not None:
+        apply_plan(text_encoder, tplan)
+    out = Path(out)
+    meta = {"format": FORMAT, "group_size": GROUP, "layers": layers, "transformer_overrides": overrides or {},
+            "transformer": plan, "text_encoder": tplan}
+    files = {"transformer": save_parts(transformer, out / "transformer", progress, "picture model", keep)}
+    del transformer
+    gc.collect()
+    files["vae"] = save_parts(vae, out / "vae", progress, "picture decoder", keep)
+    if text_encoder is not None:
+        files["text_encoder"] = save_parts(text_encoder, out / "text_encoder", progress, "text reader", keep)
+    meta["files"] = files
+    (out / "protoart_quant.json").write_text(json.dumps(meta, indent=1))
+    return meta
+
+
+def meta(folder):
+    return json.loads((Path(folder) / "protoart_quant.json").read_text())
+
+
+def is_copy(folder):
+    try:
+        return meta(folder).get("format") == FORMAT and (Path(folder) / ".protoart-done").exists()
+    except (OSError, ValueError):
+        return False
+
+
+def load_picture_parts(folder):
+    """-> (transformer, vae) of a copy, shrunk as it was made and filled with its weights."""
+    import mlx.core as mx
+    from mflux.models.krea2.model.krea2_transformer.transformer import Krea2Transformer
+    from mflux.models.qwen.model.qwen_vae.qwen_vae import QwenVAE
+    m = meta(folder)
+    t = Krea2Transformer(**(m.get("transformer_overrides") or {}))
+    apply_plan(t, m["transformer"], m.get("group_size", GROUP))
+    t.load_weights(read_parts(Path(folder) / "transformer"), strict=True)
+    vae = QwenVAE()
+    vae.load_weights(read_parts(Path(folder) / "vae"), strict=True)
+    mx.eval(t.parameters(), vae.parameters())
+    return t, vae
+
+
+def load_reader(folder):
+    """-> the copy's 8-bit text reader."""
+    import mlx.core as mx
+    from mflux.models.krea2.model.krea2_text_encoder.text_encoder import Krea2TextEncoder
+    m = meta(folder)
+    te = Krea2TextEncoder()
+    apply_plan(te, m["text_encoder"], m.get("group_size", GROUP))
+    te.load_weights(read_parts(Path(folder) / "text_encoder"), strict=True)
+    mx.eval(te.parameters())
+    return te
+
+
+def convert(src, out):
+    """Krea's download folder -> the copy. Loads Krea 2 the way mflux does (Krea2Initializer), unshrunk and lazily (a
+    weight is only read from disk when it's worked out), then shrinks and writes it a part at a time."""
+    from mflux.models.common.config import ModelConfig
+    from mflux.models.krea2.krea2_initializer import Krea2Initializer as I
+    src, out = Path(src), Path(out)
+    if not (src / "turbo.safetensors").exists():
+        raise ValueError(f"Krea 2 Turbo's turbo.safetensors isn't in {src}")
+    part = out.with_name(out.name + ".part")
+    shutil.rmtree(part, ignore_errors=True)
+    part.mkdir(parents=True)
+    cfg = ModelConfig.krea2()
+    holder = type("Holder", (), {})()
+    weights = I._load_weights(str(src), cfg)
+    I._init_models(holder, cfg)
+    I._apply_weights(holder, weights, None)
+    del weights
+    gc.collect()
+    started, last = time.time(), [0.0]
+
+    def progress(label, done, total):
+        if time.time() - last[0] > 2 or done == total:
+            last[0] = time.time()
+            _emit(type="progress", done=done, total=total, what=label)
+
+    quantize_and_save(holder.transformer, holder.vae, holder.text_encoder, part,
+                      overrides=cfg.transformer_overrides or {}, progress=progress)
+    holder.transformer = holder.vae = holder.text_encoder = None
+    shutil.copytree(src / "tokenizer", part / "tokenizer", dirs_exist_ok=True)
+    (part / ".protoart-done").write_text(json.dumps({"from": ORIGINAL_REPO, "made": int(time.time())}))
+    shutil.rmtree(out, ignore_errors=True)
+    part.rename(out)
+    size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) / 1e9
+    return {"seconds": round(time.time() - started), "gb": round(size, 2)}
+
+
+def main():
+    if len(sys.argv) >= 4 and sys.argv[1] == "convert":
+        try:
+            r = convert(sys.argv[2], sys.argv[3])
+            _emit(type="done", **r)
+        except Exception as e:  # (the app shows it; the details go to the log)
+            import traceback
+            traceback.print_exc()
+            _emit(type="error", msg=str(e))
+            sys.exit(1)
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main()
