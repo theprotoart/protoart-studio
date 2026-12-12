@@ -1670,6 +1670,9 @@
       },
       async flowOpenMine(c) {
         if (this.flow.running) return;
+        // ＋ Keep the steps already on the canvas: stack it under them (and, with 🔗, cabled from their last picture),
+        // the same as a ready-made template, so "real → cartoon" then "copy a pose" runs as one chain
+        if (this.flow.tplAdd && this.flow.nodes.length) return this.flowMineAdd(c, this.flow.tplJoin !== false);
         try {
           const j = await call("chain_get", { name: c.name });
           if (this.flowImportText(JSON.stringify(j))) {
@@ -1712,21 +1715,34 @@
           setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         } catch (e) { this.flow.msg = "⚠ " + e.message; }
       },
-      async flowMineAdd(c) {  // ＋ under what's on the canvas (two workflows side by side), new step ids
+      // ＋ under what's on the canvas, new step ids. join: its first 🖼 Picture (the one cabled into a step's main In) is
+      // replaced by a cable from the canvas chain's last picture (the step whose Out goes nowhere, furthest right), so
+      // two saved chains stack into one; without it, the two run side by side as workflows of their own
+      async flowMineAdd(c, join = false) {
         this.flowUi.mineCtx = null;
         if (this.flow.running) return;
         try {
           const j = await call("chain_get", { name: c.name });
+          const ends = join ? this.flow.nodes.filter((x) => !x.off && x.type !== "pic" && Logic.type(x.type).out === "picture" && !this.flow.links.some((l) => l.from === x.id)) : [];
+          const tail = ends.sort((a, b) => b.x - a.x || b.y - a.y)[0] || null;
           const top = this.flow.nodes.length ? Math.max(...this.flow.nodes.map((n) => n.y)) + 380 : 0;
           const ids = {};
           const nodes = (j.nodes || []).filter((n) => n && TYPES.some((t) => t.id === n.type)).map((n) => {
             ids[n.id] = "n" + this.flow.next++;
             return { ...Mixin.nodeDefaults(), ...n, id: ids[n.id], x: +n.x || 0, y: (+n.y || 0) + top, result: "", lastSig: "", status: "" };
           });
-          this.flow.nodes.push(...nodes);
-          for (const l of j.links || []) if (ids[l.from] && ids[l.to]) this.flow.links.push({ ...l, from: ids[l.from], to: ids[l.to] });
+          const links = [];
+          for (const l of j.links || []) if (ids[l.from] && ids[l.to]) links.push({ ...l, from: ids[l.from], to: ids[l.to] });
+          const main = (n) => links.some((l) => l.from === n.id && (!l.port || l.port === "in"));
+          const pics = nodes.filter((n) => n.type === "pic" && links.some((l) => l.from === n.id));
+          const first = tail ? (pics.find(main) || pics[0] || null) : null;
+          this.flow.nodes.push(...nodes.filter((n) => n !== first));
+          for (const l of links) this.flow.links.push(first && l.from === first.id ? { ...l, from: tail.id } : l);
           this.flow.tpl = false;
-          this.flow.msg = `⭐ ${c.name} added under the canvas: its own workflow (⏻ right-click a step to turn either one off).`;
+          const needPic = nodes.some((n) => n.type === "pic" && n !== first);
+          this.flow.msg = first
+            ? `⭐ ${c.name} added: it starts from the last picture of your chain (${this.flowTitle(tail)}).` + (needPic ? " Choose the other pictures in its 🖼 steps." : "") + " ▶ Run chain runs both."
+            : `⭐ ${c.name} added under the canvas: its own workflow (cable a step's Out into one of its steps to join them).`;
           this.flowSave();
         } catch (e) { this.flow.msg = "⚠ " + e.message; }
       },

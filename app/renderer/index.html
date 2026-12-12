@@ -1539,7 +1539,7 @@
     </div>
     <div v-if="flow.tpl" class="flow-templates" @click="flowUi.mineCtx = null">
       <button class="ghost small flow-tpl-close" @click="flow.tpl = false" title="Close the templates (📚 Templates opens them again)">✕ Close</button>
-      <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template goes under the steps already on the canvas, so two templates can be cabled together (a pose chain into a face-swap chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd"> ＋ Keep the steps already on the canvas (add this below them)</label>
+      <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template or ⭐ saved chain you click goes under the steps already on the canvas, so two can be stacked (a real-to-cartoon chain, then a pose chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd"> ＋ Keep the steps already on the canvas (add this below them)</label>
       <label v-if="flow.nodes.length && flow.tplAdd" class="check flow-tpl-add" title="On: the template's first 🖼 Picture is replaced by a cable from the last picture of the chain already on the canvas (the step whose Out goes nowhere)"><input type="checkbox" :checked="flow.tplJoin !== false" @change="flow.tplJoin = $event.target.checked"> 🔗 Start it from the last picture on the canvas</label>
       <div class="flow-tpl-cats">
         <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" :class="{on: flow.tplCat === c.id}" @click="flow.tplCat = c.id">
@@ -1563,6 +1563,7 @@
         <div v-if="flowUi.mineCtx" class="flow-menu flow-ctx flow-mine-ctx" :style="{left: flowUi.mineCtx.x + 'px', top: flowUi.mineCtx.y + 'px'}" @click.stop @contextmenu.prevent.stop>
           <b class="flow-ctx-title">⭐ {{ flowUi.mineCtx.c.name }}</b>
           <button class="flow-menu-item" @click="(c => { flowUi.mineCtx = null; flowOpenMine(c); })(flowUi.mineCtx.c)"><b>📂 Open</b><small>in place of the steps on the canvas</small></button>
+          <button class="flow-menu-item" :disabled="flow.running || !flow.nodes.length" @click="flowMineAdd(flowUi.mineCtx.c, true)"><b>🔗 Add after my chain</b><small>starts from the last picture of the steps on the canvas</small></button>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowMineAdd(flowUi.mineCtx.c)"><b>＋ Add to the canvas</b><small>under the steps already there, as a workflow of its own</small></button>
           <button class="flow-menu-item" @click="flowMineRenameStart(flowUi.mineCtx.c)"><b>✏️ Rename…</b></button>
           <button class="flow-menu-item" @click="flowMineDuplicate(flowUi.mineCtx.c)"><b>⧉ Duplicate</b><small>a copy to change</small></button>

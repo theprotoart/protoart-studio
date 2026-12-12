@@ -38,6 +38,9 @@ const MOCK = `
     library_list: { rows: [], total: 0 }, queue_get: [], edit_pending: { pending: [], folder: "" },
     list_vaes: { vaes: [], folder: "" }, list_controlnets: { controlnets: [], folder: "" }, libraries_get: { offer: [], used: [], found: [] },
     lora_dirs_get: { dirs: [], default: "/Users/test/.protoartstudio/loras", families: {} }, model_dirs_get: { dirs: [] },
+    chain_get: { kind: "protoart_chain", version: 1, nodes: [{ id: "n1", type: "pic", x: 30, y: 40 }, { id: "n2", type: "pic", x: 30, y: 380 },
+                                                             { id: "n3", type: "edit", x: 400, y: 40, prompt: "copy the pose" }],
+                 links: [{ from: "n2", to: "n3", port: "guide" }, { from: "n1", to: "n3" }] },
     embedding_dirs_get: { dirs: [], default: "/Users/test/.protoartstudio/embeddings" }, list_loras: [], export_presets_get: [], adjust_presets_get: [],
   };
   window.bee = {
@@ -290,6 +293,16 @@ const CHECK = `
                                vm.flow.mine = [{ name: "Klein depth edit", steps: 6, source: "ComfyUI workflow", saved: 1796700000 },
                                                { name: "My portrait upscale", steps: 3, source: "", saved: 1796600000 }];
                                vm.flowUi.saving = true; vm.flowUi.saveName = "My portrait upscale"; }],
+      ["chain-mine-stack", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.tab = "flow"; vm.flowUi.saving = false; vm.flowTemplate("expand", false);
+                                           const tail = vm.flow.nodes.find((n) => n.type !== "pic" && !vm.flow.links.some((l) => l.from === n.id));
+                                           const before = vm.flow.nodes.length; vm.flow.tplAdd = true; vm.flow.tplJoin = true;
+                                           await vm.flowOpenMine({ name: "Pose1" });
+                                           const edit = vm.flow.nodes[vm.flow.nodes.length - 1];
+                                           const ok = vm.flow.nodes.length === before + 2 && edit.type === "edit"
+                                             && vm.flow.links.some((l) => l.from === tail.id && l.to === edit.id && !l.port)
+                                             && vm.flow.links.some((l) => l.to === edit.id && l.port === "guide" && l.from !== tail.id);
+                                           if (!ok) window.__errors.push("chain-mine-stack: the saved chain wasn't cabled to the canvas's last picture");
+                                           vm.flow.tplAdd = false; }],
       ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
                                    vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
                                                { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],

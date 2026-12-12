@@ -2,6 +2,7 @@
 
 ## 1.6.45 (not released yet)
 
+- 🔗 Stack saved chains: ⭐ My chains honours ＋ Keep the steps already on the canvas (`flowOpenMine` → `flowMineAdd(c, join)` when `flow.tplAdd`), and with 🔗 Start it from the last picture (`tplJoin`) the added chain's first 🖼 Picture (the one cabled to a step's main In) is replaced by a cable from the canvas chain's last picture, as templates already did. Right-click a saved chain: 🔗 Add after my chain.
 - 🎚 LoRA strength sliders −10…10 (Create, edit LoRAs, Chain, Video and its number box, Tools → Detail; were −4…4 and −2…3); the video engine's clamp too (`engine` ±10).
 - ▾ Queue fold on Create / Image to image: `queueFold` (kept as protoart.queueFold), `queueShown` (only the running job when folded), `queueFoldToggle`, “N folded” in the head.
 - Fixed: 🕺 Pose transfer (and any MiniMax-H3 picture with the LCM sampler) came out as coloured noise: the vendored `dit.py` LCM step took the clean guess as `patches - sigma * velocity`; the model's velocity points toward the picture (the Euler step adds `(sigma - next) * v`), so it is `patches + sigma * velocity`. Kohya-style MiniMax-H3 LoRA names (`lora_unet_blocks_0_attn_qkv_proj`, as the Pose Transfer LoRA is written) were copied with their underscores and never matched the model's `blocks.0.attn.qkv_proj`, so the LoRA was silently unused: `video_loras.KOHYA_BLOCK` maps them; the cached copies are made again (`-h3names2-`).
