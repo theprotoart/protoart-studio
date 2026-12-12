@@ -131,6 +131,7 @@ FREE_GB=$(df -g "$ROOT" | awk 'NR==2 {print $4}')
 BG_OK=0
 mkdir -p "$STAGE/.background"
 if "$ROOT/backend/.venv/bin/python" "$ROOT/packaging/dmg_background.py" "$STAGE/.background" >/dev/null 2>&1; then
+  # (the picture is bigger than the window, so a window made bigger stays dark; the DMG's compression shrinks it)
   tiffutil -cathidpicheck "$STAGE/.background/bg.png" "$STAGE/.background/bg@2x.png" -out "$STAGE/.background/bg.tiff" >/dev/null 2>&1 &&
     rm -f "$STAGE/.background/bg.png" "$STAGE/.background/bg@2x.png" && BG_OK=1
 fi

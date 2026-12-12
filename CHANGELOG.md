@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.46 (not released yet)
+
+- 💿 Install window (DMG): no white border when the window is made bigger. Finder pins the background picture to the top left, so `dmg_background.py` now draws a 1800×1200 picture (3600×2400 @2x) with the layout in the window's 660×460 and the same dark panel and amber stripe past it.
+
 ## 1.6.45
 
 - ✕ Video → Your clips: ✕ Clear clips and a ✕ on each clip (`vidClearAll`, `vidHide`, `vidShowAll`, `vidShown`): `vid.hideUpTo` (a Library id) and `vid.hidden`, kept with the Video settings, so cleared clips stay off the screen after a restart while new ones show; nothing is deleted (`vidStopAll` pauses a playing clip first). UI smoke: `video-clips-clear`.

@@ -1,13 +1,16 @@
 """Draws the DMG window's background: dark rack panel, an amber arrow from the app to Applications, and a line
 of instructions, plus a light plate behind each icon's name (Finder draws the names in dark text, unreadable on the
-dark panel otherwise). Writes <out>/bg.png (660×460) and <out>/bg@2x.png (1320×920).
+dark panel otherwise). The layout fills the window's 660×460; the picture itself is 1800×1200, the rest the same dark
+panel, because Finder pins a window's background picture to the top left and shows white past its edge when the window
+is made bigger. Writes <out>/bg.png (1800×1200) and <out>/bg@2x.png (3600×2400).
 Usage: python dmg_background.py <out dir>"""
 import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-W, H = 660, 460
+W, H = 660, 460       # the window (make_dmg.sh's bounds): everything is laid out in here
+CW, CH = 1800, 1200   # the whole picture: dark panel past the window's edge, for a window made bigger
 APP_X, APPS_X, ICON_Y = 170, 490, 160   # must match the icon positions in make_dmg.sh
 README_X, README_Y = 330, 335           # "Read me first.txt", below the instructions
 ICON = 96                               # icon size set in make_dmg.sh
@@ -25,14 +28,15 @@ def font(size, bold=False):
 
 def draw(scale):
     w, h = W * scale, H * scale
-    img = Image.new("RGB", (w, h), (24, 25, 28))
+    cw, ch = CW * scale, CH * scale
+    img = Image.new("RGB", (cw, ch), (24, 25, 28))
     d = ImageDraw.Draw(img)
-    # brushed-metal stripes
-    for y in range(0, h, 2 * scale):
+    # brushed-metal stripes (over the whole picture, so a bigger window looks the same past the layout)
+    for y in range(0, ch, 2 * scale):
         shade = 24 + (y * 7 // h) % 3
-        d.line([(0, y), (w, y)], fill=(shade, shade + 1, shade + 4))
-    # amber stripe at the top, like the app's rack
-    d.rectangle([0, 0, w, 6 * scale], fill=(236, 144, 32))
+        d.line([(0, y), (cw, y)], fill=(shade, shade + 1, shade + 4))
+    # amber stripe at the top, like the app's rack (all the way across)
+    d.rectangle([0, 0, cw, 6 * scale], fill=(236, 144, 32))
     # title
     t = "PROTOART STUDIO"
     f = font(22 * scale, True)
