@@ -144,6 +144,18 @@ MODELS = {
         "gated": True,
         "defaults": {"width": 1024, "height": 1024, "steps": 25, "cfg": 3.5},
     },
+    # 🖌 FLUX.1 Fill [dev] (Black Forest Labs' FLUX.1 Tools, Nov 2024): fills a painted area or a widened canvas so it
+    # matches what's around it. The full 12B FLUX.1: its official files (gated, ~33.5 GB) are shrunk once on this Mac
+    # (flux_fill_copy.py: 3-bit on 8-12 GB Macs, 4-bit up to 28 GB, 8-bit above) into a copy beside the downloads.
+    # Used by Image to image → ✨ Edit with words (a painted area) and ↔ Expand, not by Create. FLUX.1 [dev]
+    # Non-Commercial licence. Guidance 30 is BFL's own setting for it.
+    "flux_fill_mlx": {
+        "label": "FLUX.1 Fill · ⚡ fast engine (painted areas & Expand, non-commercial)", "family": "flux",
+        "quant": "Q3/Q4/Q8 MLX (made on this Mac)", "engine": "mlx", "mlx_repo": "black-forest-labs/FLUX.1-Fill-dev",
+        "mlx_base": "dev", "flux_fill": True, "download_gb": 33.5, "engine_gb": 1.5, "min_ram_gb": 8,
+        "license": "FLUX.1 [dev] Non-Commercial", "gated": True,
+        "defaults": {"width": 1024, "height": 1024, "steps": 20, "cfg": 30.0},
+    },
     # FLUX.2 [klein] 4B by Black Forest Labs (Apache-2.0, January 2026): a newer, smaller FLUX that follows
     # prompts and writes text better than FLUX.1 Schnell, in 4 steps. Its text encoder is Qwen3 (sentences in
     # many languages). A community 4-bit MLX conversion (~4.6 GB), pinned to one revision so the files can't
@@ -1175,7 +1187,7 @@ class Engine:
              "missing": bool(":" in k and (v.get("file") or v.get("tdict") or v.get("local_dir"))
                              and not os.path.exists(str(v.get("file") or v.get("tdict") or v.get("local_dir")))),
              "family_set": bool(v.get("family_set")), "detected_family": v.get("detected_family"),
-             "single_file": bool(v.get("file") or v.get("tdict")) and ":" in k, "inpaint": bool(v.get("inpaint")),
+             "single_file": bool(v.get("file") or v.get("tdict")) and ":" in k, "inpaint": bool(v.get("inpaint") or v.get("flux_fill")), "flux_fill": bool(v.get("flux_fill")),
              "nsfw_auto": nsfw_words.name_flag(v["label"], k, os.path.basename(
                  str(v.get("file") or v.get("tdict") or v.get("local_dir") or ""))),
              "kept_from": v.get("kept_from"),
@@ -1252,6 +1264,13 @@ class Engine:
         if model_id not in models:
             raise UserError(f"Unknown model: {model_id}")
         spec = models[model_id]
+        if spec.get("flux_fill"):  # 🖌 FLUX.1 Fill: BFL's originals, then the shrunk copy made on this Mac
+            if self.spec_cached(spec):
+                return {"model": model_id, "already": True}
+            self._flux_fill_prepare(spec)
+            self.emit({"type": "status", "msg": f"{spec['label']} is ready: pick it as the Edit model in Image to "
+                                                "image (paint an area), or for ↔ Expand"})
+            return {"model": model_id, "downloaded": True}
         if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy: Krea's originals, then the copy made on this Mac
             if self.spec_cached(spec) and not remake:
                 return {"model": model_id, "already": True}
@@ -1424,6 +1443,9 @@ class Engine:
         if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy, made by Download (in the folder chosen for it)
             import krea2_mixed
             return krea2_mixed.is_copy(self.krea2_mixed_dirs()[1])
+        if spec.get("flux_fill"):  # 🖌 FLUX.1 Fill's shrunk copy, made by Download
+            import flux_fill_copy
+            return flux_fill_copy.is_copy(self.flux_fill_dir())
         if self.local_copy(spec):
             return True
         if spec.get("file") or spec.get("tdict") or spec.get("local_dir"):
@@ -3415,6 +3437,14 @@ class Engine:
                                 "📦 Models first (about 36 GB, then about 10 GB for the copy, in the folder you choose)."
                                 + (" Its folder isn't there: is its drive connected?" if self.krea2_mixed_dirs()[2] else ""))
             spec = dict(spec, mlx_repo=str(copy), mlx_revision=None)
+        if spec.get("flux_fill"):  # 🖌 FLUX.1 Fill's shrunk copy: made by Download in 📦 Models (one time)
+            import flux_fill_copy
+            copy = self.flux_fill_dir()
+            if not flux_fill_copy.is_copy(copy):
+                raise UserError(f"{spec['label']} is made once from Black Forest Labs' own files: press Download on its "
+                                "card in 📦 Models first (about 33.5 GB, then the shrunk copy).")
+            spec = dict(spec, mlx_repo=str(copy), mlx_revision=None, mlx_quantize=None, mlx_patterns=None)
+            variant = "fill"
         if self.pipe is not None or self.enhancer is not None:
             self.unload(keep_mlx=True)  # only one big model in memory at a time
             self.enhancer = None
@@ -3473,7 +3503,8 @@ class Engine:
                             "itself when the Mac is online: connect to the internet, quit and reopen the app, and try again.")
         if self.cancel_event.is_set():
             raise Cancelled()
-        vae_fix = self._texture_vae_root(spec, allow_download)
+        # (not for 🖌 FLUX.1 Fill: it reads the picture around the hole through the stock encoder it was trained with)
+        vae_fix = self._texture_vae_root(spec, allow_download) if variant != "fill" else None
         load_started = time.time()
         self.mlx.request({"cmd": "load", "repo": spec["mlx_repo"], "base": spec.get("mlx_base"), "vae_fix": vae_fix,
                           "revision": spec.get("mlx_revision"), "variant": variant,
@@ -3577,6 +3608,51 @@ class Engine:
         missing?). Chosen on its card in 📦 Models (setting krea2_mixed_dir); before that, beside the downloads."""
         import krea2_mixed
         return krea2_mixed.dirs(self.library.get_setting("krea2_mixed_dir"), paths.hub_cache())
+
+    def flux_fill_dir(self):
+        """🖌 FLUX.1 Fill's shrunk copy (its size for this Mac's memory), beside the downloaded models."""
+        import flux_fill_copy
+        return flux_fill_copy.copy_dir(paths.hub_cache(), flux_fill_copy.bits_for_ram(total_ram_gb()))
+
+    def _flux_fill_prepare(self, spec):
+        """🖌 Download FLUX.1 Fill [dev]'s official files (gated, ~33.5 GB, into the downloads folder), then make the
+        shrunk copy in the fast engine's Python (flux_fill_copy.py, on the CPU; slow on an 8 GB Mac). The originals
+        are kept (to make it again at another size); they can be deleted from Finder afterwards."""
+        import flux_fill_copy
+        import net
+        copy = self.flux_fill_dir()
+        if flux_fill_copy.is_copy(copy):
+            return copy
+        bits = flux_fill_copy.bits_for_ram(total_ram_gb())
+        from huggingface_hub import snapshot_download
+        try:
+            src = snapshot_download(flux_fill_copy.REPO, allow_patterns=flux_fill_copy.PATTERNS, local_files_only=True)
+            if not os.path.isdir(os.path.join(src, "transformer")):
+                raise FileNotFoundError("transformer/")
+        except Exception:  # noqa: BLE001
+            need = spec["download_gb"] + {3: 7, 4: 9, 8: 17}[bits]
+            if free_disk_gb(_hub_dir()) < need + 2:
+                raise UserError(f"FLUX.1 Fill needs about {need:.0f} GB free in the downloads folder (its original "
+                                f"files, then its {bits}-bit copy) and there's {free_disk_gb(_hub_dir())} GB. Free some "
+                                "space, or move the downloads folder to a bigger drive in Settings → Models.")
+            if not net.is_online():  # (jobs start offline; this wording has the backend retry it online)
+                raise UserError("offline: FLUX.1 Fill's original files aren't on this Mac yet")
+            self.emit({"type": "status", "msg": "🖌 Downloading FLUX.1 Fill's original files (~33.5 GB, one time)…"})
+            try:
+                src = snapshot_download(flux_fill_copy.REPO, allow_patterns=flux_fill_copy.PATTERNS)
+            except Exception as e:
+                text = f"{type(e).__name__}: {e}"
+                if any(w in text for w in ("Gated", "401", "403", "gated", "restricted")):
+                    raise UserError("FLUX.1 Fill's files are behind a licence: open huggingface.co/black-forest-labs/"
+                                    "FLUX.1-Fill-dev, sign in, press Agree, then save a Hugging Face access token in "
+                                    "Settings → Models (free) and press Download again.")
+                raise
+            if self.cancel_event.is_set():
+                raise Cancelled()
+        result = self._fast_convert("flux_fill_copy.py", [str(src), str(copy), str(bits)],
+                                    f"🖌 Making FLUX.1 Fill's {bits}-bit copy", "FLUX.1 Fill's copy couldn't be made")
+        print(f"[timing] 🖌 FLUX.1 Fill copy: {result}", flush=True)
+        return copy
 
     def _krea2_has_fix(self):
         """🩹 Does Krea 2's small copy (if made) have the detail fix? (True when there's no copy yet: one made now gets it.)"""
@@ -4062,6 +4138,9 @@ class Engine:
         if spec.get("krea2_mixed"):  # 🪶 its files are in the folder chosen for it: removed from Finder, by you
             raise UserError(f"{spec['label']}'s files are in {self.krea2_mixed_dirs()[0]}: delete that folder from "
                             "Finder if you don't want it any more.")
+        if spec.get("flux_fill"):  # 🖌 the shrunk copy and BFL's originals: removed from Finder, by you
+            raise UserError(f"{spec['label']}'s copy is in {self.flux_fill_dir()} (and BFL's original files in the "
+                            "downloads folder): delete them from Finder if you don't want it any more.")
         self.unload()  # never delete what's in memory (also stops the fast engine)
         self.enhancer = None
 
@@ -4970,6 +5049,12 @@ class Engine:
             # FLUX 3, Ideogram 4 and MOSS-Image place things themselves from boxes written into the prompt: no extra
             # passes, the areas (or the boxes you drew) just become their layout (after ✨ Enhance, below)
             layout, args = rg0, {**args, "regions": None}
+        if spec.get("flux_fill"):  # 🖌 FLUX.1 Fill (picked in Image to image → Inpaint / Expand): its own way
+            if not (args.get("mask") or isinstance(args.get("outpaint"), dict)):
+                raise UserError(f"{spec['label']} only fills a painted area or an expanded canvas: use it in Image to "
+                                "image (paint an area, or ↔ Expand). Pick another model to make whole pictures.")
+            rec = self._flux_fill_edit(args, model_id, spec)
+            return rec if args.get("_return_image") else [rec]  # (generate hands back a list of records)
         if spec.get("inpaint") and not (args.get("mask") or isinstance(args.get("outpaint"), dict)):
             raise UserError(f"{spec['label']} is an inpainting model: it only fills in painted areas. It's used by "
                             "Image to image → Inpaint and Expand; pick another model to make or change whole pictures.")
@@ -7823,6 +7908,9 @@ class Engine:
         """↔ Expand with FLUX.2 Klein + the outpaint LoRA: works for any picture, whatever model made it."""
         import mlx_engine
         from PIL import Image, ImageDraw, ImageFilter
+        fill = all_models().get(args.get("edit_model") or "")
+        if fill and fill.get("flux_fill"):  # 🖌 ↔ Expand with FLUX.1 Fill: made for exactly this
+            return self._flux_fill_edit(args, args["edit_model"], fill)
         spec = all_models().get(self.EDIT_MODEL)
         if spec is None:
             raise UserError("Expand with FLUX.2 needs the FLUX.2 Klein model, which isn't in this version.")
@@ -8052,6 +8140,118 @@ class Engine:
                 except OSError:
                     pass
 
+    def _flux_fill_edit(self, args, model_id, spec):
+        """🖌 FLUX.1 Fill: the painted area (✨ Edit with words / Inpaint) or the new edges (↔ Expand) filled in so they
+        match the rest. A small painted area is worked on cropped with some picture around it (✂ crop and stitch) at
+        full size; everything outside the mask is the original's own pixels, exactly."""
+        import detailer
+        from PIL import Image, ImageFilter
+        self.emit({"type": "job_model", "model": model_id})
+        src, image = self._source_picture(args)
+        image = image.convert("RGB")
+        o = args.get("outpaint") if isinstance(args.get("outpaint"), dict) else None
+        prompt = (args.get("prompt") or "").strip()
+        stitch = None
+        if o:
+            pads = {k: max(0, int(o.get(k) or 0)) for k in ("left", "right", "top", "bottom")}
+            if not any(pads.values()):
+                raise UserError("Choose how far to expand on at least one side.")
+            w, h = image.size
+            if max(pads["left"] + pads["right"], pads["top"] + pads["bottom"]) > 3 * max(w, h):
+                raise UserError("That's a very big expansion: expand in smaller steps (up to about half the picture "
+                                "each time works best).")
+            work, mask = detailer.outpaint_canvas(image, **pads)
+            keep = Image.new("RGB", work.size)
+            keep.paste(image, (pads["left"], pads["top"]))  # the original, where it was
+            base = work
+            prompt = prompt or "the same scene continues naturally all around, with the same light, colours and style"
+        else:
+            try:
+                mask = detailer.decode_mask(args.get("mask"), image.size) if args.get("mask") else None
+            except Exception:
+                raise UserError("Couldn't read the painted area.")
+            if mask is None or not mask.getbbox():
+                raise UserError("FLUX.1 Fill fills a painted area: paint over the part to change first (or use ↔ Expand).")
+            if not prompt:
+                raise UserError("Say what goes in the painted area, e.g. “a red scarf” or “empty sky”.")
+            box = crop_around(mask.getbbox(), image.size) if args.get("crop_stitch", True) else None
+            if box:
+                stitch = (image, box)
+                work, mask = image.crop(box), mask.crop(box)
+            else:
+                work = image
+            keep = base = work
+        ram = total_ram_gb()
+        side = 768 if 0 < ram < 12 else 1024
+        scale = min(1.0 if o else 2.0, side / max(1.0, (work.width * work.height) ** 0.5))
+        width = max(256, int(work.width * scale) // 16 * 16)
+        height = max(256, int(work.height * scale) // 16 * 16)
+        d = spec["defaults"]
+        steps = max(4, min(50, int(args.get("fill_steps") or d["steps"])))
+        guidance = float(args.get("fill_guidance") or d["cfg"])
+        seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**32 - 1)) % 2**32
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        stamp = int(time.time() * 1000)
+        fin, fmask, out = tmp / f"fill_src_{stamp}.png", tmp / f"fill_mask_{stamp}.png", tmp / f"fill_out_{stamp}.png"
+        base.resize((width, height), Image.LANCZOS).save(fin)
+        # the model sees a hard-edged mask a little bigger than the painted area (so the seam is inside what it draws)
+        hard = mask.point(lambda v: 255 if v > 24 else 0).filter(ImageFilter.MaxFilter(9))
+        hard.resize((width, height), Image.NEAREST).save(fmask)
+        started = time.time()
+        self._mlx_load(spec, args.get("loras") or [], variant="fill")
+        self.loaded_key = None
+        self.family = "flux"
+
+        def on_event(ev):
+            if ev.get("type") == "progress":
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]})
+            elif ev.get("type") == "preview":
+                self.emit({"type": "preview", "image": 1, "src": ev["src"]})
+            elif ev.get("type") == "status":
+                self.emit(ev)
+
+        self.emit({"type": "status", "msg": f"🖌 FLUX.1 Fill: {steps} steps at {width}×{height}…"})
+        try:
+            self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": width,
+                              "height": height, "steps": steps, "cfg": guidance, "seed": seed, "out": str(out),
+                              "preview": self.previews, "fill_image": str(fin), "fill_mask": str(fmask)},
+                             on_event=on_event)
+            drawn = Image.open(out).convert("RGB").resize(work.size, Image.LANCZOS)
+        finally:
+            for f in (fin, fmask, out):
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
+        soft = detailer.soften(mask.convert("L"), 4) if not o else mask.convert("L")
+        result = Image.composite(drawn, keep, soft)
+        if stitch is not None:
+            whole = stitch[0].copy()
+            whole.paste(result, stitch[1][:2])
+            result = whole
+        secs = time.time() - started
+        print(f"[timing] 🖌 FLUX.1 Fill: {secs:.1f}s for {steps} steps at {width}x{height}", flush=True)
+        settings = {"model": model_id, "prompt": prompt, "negative_prompt": "", "width": result.width,
+                    "height": result.height, "steps": steps, "cfg": guidance, "sampler": "flow_euler", "seed": seed,
+                    "engine": "mlx", "loras": [], "seconds": round(secs, 1),
+                    "inpaint": {"outpaint": {k: int((o or {}).get(k) or 0) for k in ("left", "right", "top", "bottom")}}
+                    if o else {"painted": True, "cropped": stitch is not None, "engine": "flux_fill"}}
+        if args.get("loras"):
+            settings["loras"] = [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in args["loras"]
+                                 if isinstance(l, dict) and l.get("name")]
+        if src.get("path"):
+            settings["init_image"] = str(src["path"])
+        if args.get("_return_image"):
+            return {"image": result, "settings": settings}
+        kind = "outpaint" if o else "inpaint"
+        path = self._save(result, settings, suffix="expanded" if o else "filled")
+        record = self.library.add_image(path, settings, parent_id=src.get("id"), kind=kind)
+        record["thumb"] = str(thumbs.make(record["id"], path, result) or "") or None
+        record = self._content_check(record, result)
+        self.emit({"type": "image", "record": record})
+        return record
+
     @staticmethod
     def _edit_fit(im, area):
         """A picture no bigger than `area` pixels (the same shape, sides multiples of 16), for the edit models."""
@@ -8075,6 +8275,8 @@ class Engine:
         h3 = bool(spec and spec.get("h3"))  # MiniMax-H3-Image edits too (the picture and the extras as its references)
         if spec and spec.get("moss"):  # ✏️ MOSS-Image with its edit LoRA (moss_edit.py)
             return self._moss_edit(args, edit_id, spec)
+        if spec and spec.get("flux_fill"):  # 🖌 FLUX.1 Fill: only the painted area
+            return self._flux_fill_edit(args, edit_id, spec)
         if not h3 and (spec is None or spec.get("engine") != "mlx" or not (spec.get("family") in ("flux2", "flux3")
                                                                          or spec.get("mlx_edit_class"))):
             edit_id, spec = self.EDIT_MODEL, all_models().get(self.EDIT_MODEL)  # Klein (FLUX.2, FLUX 3) and FIBO 2.0 edit

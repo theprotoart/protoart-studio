@@ -498,6 +498,9 @@ class Worker:
                 from mflux.models.flux.variants.redux.flux_redux import Flux1Redux
                 _redux_files(allow_download)
                 klass = Flux1Redux
+            elif variant == "fill":  # 🖌 FLUX.1 Fill: its shrunk copy (flux_fill_copy.py), already rounded
+                from mflux.models.flux.variants.fill.flux_fill import Flux1Fill
+                klass, config, q = Flux1Fill, ModelConfig.dev_fill(), None
             self.model = _make(klass, model_path=path, model_config=config, **({"quantize": int(q)} if q else {}), **lora_kw)
         elif self.family == "flux2":
             # "edit": the same weights, but it also looks at reference pictures (Image to image → Edit with words)
@@ -1331,6 +1334,10 @@ class Worker:
             import inspect
             if "step_cache_ratio" in inspect.signature(m.generate_image).parameters:  # mflux's own (Qwen 2.1, FIBO 2)
                 kw["step_cache_ratio"] = ratio
+        if a.get("fill_image"):  # 🖌 FLUX.1 Fill: the picture and the mask of what to fill (white = fill)
+            if self.family != "flux" or not (self.key and self.key[3] == "fill"):
+                raise RuntimeError("filling a painted area needs FLUX.1 Fill loaded")
+            kw["image_path"], kw["masked_image_path"] = a["fill_image"], a["fill_mask"]
         if a.get("init_image"):  # start from a picture: how much of it to keep (mflux image strength)
             import inspect
             if "image_path" not in inspect.signature(m.generate_image).parameters:

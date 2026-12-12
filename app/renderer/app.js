@@ -2201,6 +2201,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
+              "<b>🖌 FLUX.1 Fill</b> (Black Forest Labs' FLUX.1 Tools): the model made for filling in. Paint over part of a picture in Image to image → ✨ Edit with words, pick <b>FLUX.1 Fill</b> as the model and say what goes there; or ↔ Expand with <b>🖌 FLUX.1 Fill</b>. Only what you paint (or the new edges) changes. It's made once from BFL's files (📦 Models → FLUX.1 → Download: ~33.5 GB, then a copy sized for your Mac, 3-bit on 8 GB). FLUX.1 [dev] non-commercial licence.",
               "<b>🩹 Krea 2 small copy: the detail fix</b>. Before each 2- and 3-bit layer is shrunk, its strongest patterns are kept at full precision beside it, so the rounding loses much less fine detail. New copies get it by themselves. A copy you already have shows <b>🩹 Remake with the detail fix</b> on its card in 📦 Models (an hour or more, from Krea's original files; your copy keeps working meanwhile). About 340 MB more, ~2% more time per step.",
               "<b>🔬 UltraFlux decoder</b> for Z-Image and FLUX.1 (a switch under the model in Create, off until you turn it on): the FLUX.1 picture decoder post-trained on 4K pictures for finer detail (Apache-2.0, 335 MB once). It's at its best on big pictures and upscales; on a 1024 px picture some people find it over-sharpens, so compare with it off.",
               "<b>🧽 Texture-fix VAE for Qwen-Image 2.1 and Krea 2</b>: madebyollin's retrained picture decoders. It's the same picture, but fine texture (skin, fabric, leaves, hair) comes out clean instead of with the stock decoder's faint checkerboard and softness. It's on by default and downloads once the first time you use the model while online: 1.35 GB for Qwen-Image 2.1 (non-commercial, like the model), 254 MB for Krea 2 (Apache-2.0; both Krea 2 copies, the 8 GB one too). Switch it off under the model in Create to compare.",
@@ -3154,6 +3155,7 @@ const protoartApp = createApp({
               "Each sampler shows its <b>recommended steps</b>; <b>⚡ Fast mode</b> switches SD 1.5 / SDXL to 6 steps. With FLUX 3 and other FLUX-type models on runs of 10 steps or more, ⚡ Fast mode instead reuses a quarter of the steps (♻️, about 25% quicker, tiny changes in fine detail).",
               "Everything can be changed. To get a model's defaults back, pick another model and then pick it again.",
               "<b>🧽 Texture-fix VAE</b> (Qwen-Image 2.1 and Krea 2; the switch is under the model in Create): the last step of making a picture, turning the model's work into pixels, done by a retrained decoder that draws fine texture without the stock one's faint checkerboard and softness. It applies to making and editing pictures, in Create, Image to image and Chain. Downloaded once when you're online (until then the model's own decoder is used): 1.35 GB for Qwen-Image 2.1 (Qwen research licence, non-commercial, like the model), 254 MB for Krea 2 (Apache-2.0). Unofficial, by madebyollin.",
+              "<b>🖌 FLUX.1 Fill</b> (Image to image): the full FLUX.1 model trained to fill holes. <b>Painted area</b>: ✨ Edit with words → Model: FLUX.1 Fill, paint over what to change, and say what goes there (“a red scarf”, “empty sky”). A small area is worked on cropped with some picture around it, at full size; everything you didn't paint stays exactly as it was. <b>↔ Expand</b>: Fill the new area with → 🖌 FLUX.1 Fill (the prompt is optional). It's ~20 steps of a 12B model: a few minutes at 768 px on an 8 GB Mac. Get it in 📦 Models → FLUX.1 (made once from BFL's files; agree to its licence on Hugging Face first). Non-commercial licence.",
               "<b>🩹 Krea 2's detail fix</b> (its small copy for 8 GB Macs): shrinking most of Krea 2 to 2 bits rounds away fine detail. With the fix, each shrunk layer's strongest patterns are worked out (an SVD, the method of SVDQuant) and kept at full precision beside it, and only the rest is rounded, in finer steps. Copies made from now on have it; for an older copy press <b>🩹 Remake with the detail fix</b> on its card in 📦 Models. It needs Krea's original files in the copy's folder and takes an hour or more; the copy you have works until the new one is ready.",
               "<b>🔬 UltraFlux decoder</b> (Z-Image and FLUX.1; the switch is under the model in Create, off until you turn it on): UltraFlux's picture decoder, the FLUX.1 one post-trained on 4K pictures for fine detail. Best on big pictures (2 MP and up, upscales); at 1024 px it can over-sharpen or shift things slightly, so try a picture with it on and off. 335 MB, downloaded once; Apache-2.0." ] },
             { h: "CLIP skip: what it is", items: [
@@ -7604,6 +7606,10 @@ const protoartApp = createApp({
       if (this.ramBlocked(m)) return (this.error = this.ramBlockText(m));
       if (this.downloadJob(m)) return;
       if (m.krea2_mixed && !(await this.krea2MixedAsk(m))) return;
+      if (m.flux_fill && !(await this.confirmAsk("Download FLUX.1 Fill?",
+        "It's made once from Black Forest Labs' own files: about 33.5 GB into your downloads folder, then a copy shrunk for this Mac's memory (about 6.5 GB on an 8 GB Mac) beside it. Making the copy reads all of it and can take an hour or more on an 8 GB Mac." +
+        "\n\nIts files are behind a licence (FLUX.1 [dev] Non-Commercial: pictures for personal use): if you haven't yet, open huggingface.co/black-forest-labs/FLUX.1-Fill-dev, sign in, press Agree, and save a Hugging Face access token in Settings → Models." +
+        "\n\nIt's used for 🖌 painted areas (Image to image → Edit with words → FLUX.1 Fill) and ↔ Expand.", "Download and make it"))) return;
       this.status = `Downloading ${m.label}…`;
       const res = await this.runJob("model_download", { model: m.id });
       this.models = await call("list_models");
@@ -13838,7 +13844,8 @@ const protoartApp = createApp({
         this.error = "";
         await this.runJob("edit_words", { init_image: f.init_image, prompt: f.prompt || "", seed: f.seed,
                                           ...(f.outpaint_engine === "h3" ? { edit_model: "h3_image", ...this.h3EditArgs() }
-                                            : f.outpaint_engine === "fast" && this.expandFastModel() ? { edit_model: this.expandFastModel().id } : {}),
+                                            : f.outpaint_engine === "fast" && this.expandFastModel() ? { edit_model: this.expandFastModel().id }
+                                            : f.outpaint_engine === "fill" && this.editModelFill() ? { edit_model: "flux_fill_mlx" } : {}),
                                           outpaint: { left: o.left || 0, right: o.right || 0, top: o.top || 0, bottom: o.bottom || 0 } });
         return;
       }
@@ -13959,6 +13966,13 @@ const protoartApp = createApp({
     },
     pickI2iModel(id) {  // Image to image's model list: FLUX.2 Klein means ✨ Edit with words (or Expand with its LoRA)
       const m = this.models.find((x) => x.id === id);
+      if (id === "flux_fill_mlx") {  // 🖌 FLUX.1 Fill: Edit with words on a painted area (or ↔ Expand, below the picture)
+        if (m && !m.cached) return (this.error = "FLUX.1 Fill is made once from Black Forest Labs' files: press Download on its card in 📦 Models first (about 33.5 GB, gated: agree to its licence on Hugging Face).");
+        this.form.edit_model = id;
+        if (this.form.i2i_mode !== "edit") this.setI2iMode("edit");
+        this.status = "🖌 FLUX.1 Fill fills what you paint: paint over the part to change and say what goes there. For ↔ Expand, pick 🖌 FLUX.1 Fill under “Fill the new area with”.";
+        return;
+      }
       if (m && m.inpaint) {  // 🎯 an inpainting model: it does the painted part; the LoRAs follow its type
         this.i2iInpaintPick = id;
         if (m.family !== this.family) {
@@ -14048,7 +14062,11 @@ const protoartApp = createApp({
     editModelH3() {  // MiniMax-H3-Image, which edits too (the picture and the extras are its references)
       return this.models.find((m) => m.id === "h3_image") || null;
     },
+    editModelFill() {  // 🖌 FLUX.1 Fill: a painted area (Edit with words) or ↔ Expand (its shrunk copy is made by Download)
+      return this.models.find((m) => m.id === "flux_fill_mlx") || null;
+    },
     editModelId() {  // Edit with words: H3 or 9B when picked (and this Mac has room for it), else 4B
+      if (this.form.edit_model === "flux_fill_mlx" && this.editModelFill() && this.editModelFill().cached && this.form.i2i_mode === "edit") return "flux_fill_mlx";
       if (this.form.edit_model === "h3_image" && this.editModelH3() && !["outpaint", "combine"].includes(this.form.i2i_mode)) return "h3_image";
       if (this.form.edit_model === "moss_mlx" && this.editModelMoss() && this.form.i2i_mode === "edit") return "moss_mlx";
       if (this.form.edit_model === "flux3_klein_mlx_q4" && this.editModelF3() && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "flux3_klein_mlx_q4";
