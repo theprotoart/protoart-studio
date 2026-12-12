@@ -8871,6 +8871,89 @@ class Engine:
         comp.write_psd(psd, size, stack)
         return {"records": records, "psd": str(psd), "layers": len(stack)}
 
+    def chain_peel(self, args, emit=None):
+        """🔗🧅 Chain's Peel layer step: the part described (or the 🎯 Select / painted area coming in) lifted off as a
+        see-through layer, and the rest with what was behind it filled in, both saved in the Library (the chain's
+        next steps read them from there). The layer keeps the whole picture's colours under its see-through parts,
+        so a step after it (an edit, a redraw) still sees what's around the part; 🧩 Stack layers then cuts it out
+        again with the layer's own outline. -> {"layer": record, "rest": record}"""
+        from PIL import Image
+        emit = emit or self.emit
+        src, _ = self._source_picture(args)
+        got = self.peel(args, emit)
+        layer, rest = Image.open(got["layer"]), Image.open(got["background"])
+        base = dict(src.get("settings") or {})
+        what = str(args.get("describe") or "").strip()[:80] or "selected part"
+        out = {}
+        for key, im, name in (("layer", layer, what), ("rest", rest.convert("RGB"), f"everything but {what}")):
+            st = dict(base, width=im.width, height=im.height,
+                      layer={"part": name, "of": os.path.basename(src.get("path") or "") or "chain"})
+            path = self._save(im, st, suffix="layer" if key == "layer" else "rest")
+            rec = self.library.add_image(path, st, parent_id=src.get("id"), kind="layer")
+            rec["thumb"] = str(thumbs.make(rec["id"], path, im) or "") or None
+            emit({"type": "image", "record": rec})
+            out[key] = rec
+        for f in (got["layer"], got["background"]):
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+        return out
+
+    def chain_stack(self, args, emit=None):
+        """🔗🧩 Chain's Stack layers step: layers put back over a bottom picture, top last. Each layer is cut out by its
+        own see-through parts; one that came through a step which made it solid (an edit, a redraw) gets the outline
+        of the 🧅 Peel layer it came from (`matte`). Per layer: opacity, move (fractions of the picture) and size.
+        Saved in the Library, and as a layered .psd beside it when asked. args: {"init_image": bottom,
+        "layers": [{"path", "matte", "opacity", "dx", "dy", "scale", "name"}], "psd": bool}"""
+        from PIL import Image
+        import numpy as np
+        import postprocess.compose as comp
+        emit = emit or self.emit
+        src, bottom = self._source_picture(args)
+        size = bottom.size
+        canvas = bottom.convert("RGBA")
+        stack = [("Background", canvas.copy(), True)]
+        items = [l for l in (args.get("layers") or []) if isinstance(l, dict) and l.get("path")]
+        if not items:
+            raise UserError("Cable at least one layer into 🧩 Stack layers (from a 🧅 Peel layer, or a step after one).")
+        for i, l in enumerate(items):
+            _, im = self._source_picture({"init_image": l["path"]})
+            im = im.convert("RGBA")
+            alpha = np.asarray(im.split()[-1])
+            if alpha.min() >= 250 and l.get("matte"):  # made solid on the way: the peeled outline again
+                _, m = self._source_picture({"init_image": l["matte"]})
+                m = m.convert("RGBA").split()[-1].resize(im.size, Image.LANCZOS)
+                im.putalpha(m)
+            if im.size != size:  # (an upscaled layer: back to the picture's size first)
+                im = im.resize(size, Image.LANCZOS)
+            scale = max(0.1, min(4.0, float(l.get("scale") or 1.0)))
+            if abs(scale - 1.0) > 1e-3:
+                im = im.resize((max(1, round(size[0] * scale)), max(1, round(size[1] * scale))), Image.LANCZOS)
+            op = max(0.0, min(1.0, float(l.get("opacity") if l.get("opacity") is not None else 1.0)))
+            if op < 0.999:
+                a = im.split()[-1].point(lambda v, op=op: int(v * op + 0.5))
+                im.putalpha(a)
+            # placed at its own spot (scaled about the centre), moved by dx / dy of the picture's size
+            x = round((size[0] - im.width) / 2 + float(l.get("dx") or 0) * size[0])
+            y = round((size[1] - im.height) / 2 + float(l.get("dy") or 0) * size[1])
+            placed = Image.new("RGBA", size, (0, 0, 0, 0))
+            placed.alpha_composite(im, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))
+            canvas = Image.alpha_composite(canvas, placed)
+            stack.append((str(l.get("name") or f"Layer {i + 1}")[:120], placed, True))
+            emit({"type": "progress", "image": 1, "images": 1, "step": i + 1, "steps": len(items)})
+        result = canvas.convert("RGB")
+        st = dict(src.get("settings") or {}, width=size[0], height=size[1], layers_stacked=len(items))
+        path = self._save(result, st, suffix="stacked")
+        rec = self.library.add_image(path, st, parent_id=src.get("id"), kind="stack")
+        rec["thumb"] = str(thumbs.make(rec["id"], path, result) or "") or None
+        if args.get("psd"):
+            psd = Path(path).with_suffix(".psd")
+            comp.write_psd(psd, size, stack, composite=result)
+            rec["psd"] = str(psd)
+        emit({"type": "image", "record": rec})
+        return rec
+
     QUANT_BITS = {8: "int8", 6: "int6", 4: "uint4"}
 
     def quantize_model(self, args):

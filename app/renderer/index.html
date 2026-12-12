@@ -1792,6 +1792,31 @@
               <input v-model="n.words" @change="flowSave" placeholder="What to select, e.g. the shirt, the sky" title="Florence-2 finds it in the picture; cable this step into Edit with words or Redraw: only that part changes">
               <div class="hint">Then ✏️ Edit with words or 🔄 Redraw changes only this part.</div>
             </template>
+            <template v-else-if="n.type === 'peel'">
+              <input v-model="n.describe" @change="flowSave" placeholder="What to peel off, e.g. the person, the car" title="AlphaAnything lifts off what you name, with see-through edges (hair, glass…). Leave it empty to peel what a 🎯 Select cabled into it found">
+              <div class="seg fn-peel-out">
+                <button :class="{on: n.peelOut !== 'rest'}" @click="n.peelOut = 'layer'; flowSave()" title="Out: the part lifted off, as a see-through layer (it keeps the picture's colours under its see-through parts, so a step after it still sees what's around it)">🧅 The layer</button>
+                <button :class="{on: n.peelOut === 'rest'}" @click="n.peelOut = 'rest'; flowSave()" title="Out: the picture without that part, with what was behind it filled in">🏞 The rest</button>
+              </div>
+              <label class="check small" title="Fill in what was behind the part (LaMa, ~208 MB the first time). Off: the rest keeps the part in it"><input type="checkbox" :checked="n.peelFill !== false" @change="n.peelFill = $event.target.checked; flowSave()"> Fill in behind it</label>
+              <div class="hint">Two Peel steps with the same words peel once: one for 🧅 the layer, one for 🏞 the rest. Change each on its own, then 🧩 Stack layers.</div>
+            </template>
+            <template v-else-if="n.type === 'stack'">
+              <div class="fn-scale"><span>Layers</span>
+                <button class="ghost small" :disabled="flowLayerCount(n) <= 1" @click="flowSetLayers(n, -1)" title="One layer input fewer">－</button>
+                <b>{{ flowLayerCount(n) }}</b>
+                <button class="ghost small" :disabled="flowLayerCount(n) >= 6" @click="flowSetLayers(n, 1)" title="One more layer input (up to 6)">＋</button></div>
+              <div v-for="i in flowLayerCount(n)" :key="'ly' + i" class="fn-layer">
+                <span class="fn-layer-name">Layer {{ i }}</span>
+                <label title="How see-through (100% = as it is)">👁 <input type="range" min="0" max="1" step="0.05" :value="flowLayerOpt(n, i, 'opacity', 1)" @input="flowSetLayerOpt(n, i, 'opacity', +$event.target.value)" @change="flowSave()"></label>
+                <label title="Move left / right">↔ <input type="range" min="-0.5" max="0.5" step="0.01" :value="flowLayerOpt(n, i, 'dx', 0)" @input="flowSetLayerOpt(n, i, 'dx', +$event.target.value)" @change="flowSave()"></label>
+                <label title="Move up / down">↕ <input type="range" min="-0.5" max="0.5" step="0.01" :value="flowLayerOpt(n, i, 'dy', 0)" @input="flowSetLayerOpt(n, i, 'dy', +$event.target.value)" @change="flowSave()"></label>
+                <label title="Size (100% = as it is)">⤢ <input type="range" min="0.25" max="2" step="0.05" :value="flowLayerOpt(n, i, 'scale', 1)" @input="flowSetLayerOpt(n, i, 'scale', +$event.target.value)" @change="flowSave()"></label>
+                <button class="link small" @click="flowResetLayer(n, i)" title="Back to where it was, as it was">reset</button>
+              </div>
+              <label class="check small" title="Also save a Photoshop file (.psd) with each layer on its own, beside the picture"><input type="checkbox" v-model="n.psd" @change="flowSave"> Also a layered .psd</label>
+              <div class="hint">The picture into In is the bottom; layer 1 goes on it, then 2… A layer that came from a 🧅 Peel layer keeps its outline, even after an edit or a redraw.</div>
+            </template>
             <template v-else-if="n.type === 'describe'">
               <div class="hint">Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty.</div>
               <div v-if="n.resultText" class="fn-said" :title="n.resultText">“{{ n.resultText }}”</div>

@@ -15,6 +15,8 @@
     { id: "hires", icon: "🔍", label: "Hi-res fix", in: true, out: "picture", group: "change", tip: "Bigger with real new detail: the picture is enlarged (×1.5 or ×2) and a model redraws it lightly at the new size (the classic hires fix)" },
     { id: "edit", icon: "✏️", label: "Edit with words", in: true, out: "picture", group: "change", tip: "Change the picture coming in by telling a model what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3). After 🎯 Select, only the selected part changes" },
     { id: "select", icon: "🎯", label: "Select", in: true, out: "mask", group: "change", tip: "Selects what you name (“the shirt”, “the sky”); the next Edit with words or Redraw changes only that part (inpainting)" },
+    { id: "peel", icon: "🧅", label: "Peel layer", in: true, out: "picture", group: "change", tip: "Lifts off the part you name (“the person”, “the car”) as its own layer, and fills in what was behind it. Out: the layer, or the rest (pick in the step). Change each on its own (edit, redraw, adjust…), then put them back together with 🧩 Stack layers" },
+    { id: "stack", icon: "🧩", label: "Stack layers", in: true, out: "picture", group: "change", tip: "Puts layers back together: the picture into In is the bottom, then each layer cabled in on top (from a 🧅 Peel layer, or a step after one: its outline is kept). Move, size and see-through for each; a layered .psd too if you like" },
     { id: "faceswap", icon: "🔁", label: "Face swap", in: true, out: "picture", group: "change", tip: "Puts the face from the picture cabled into Face onto the people in the picture coming in (Image to image → Face swap's settings). Only faces you have permission to use" },
     { id: "style", icon: "🎨", label: "Style transfer", in: true, out: "picture", group: "change", tip: "Redraws the picture coming in in the style of the picture cabled into Style, keeping what's in it (FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3)" },
     { id: "expand", icon: "↔", label: "Expand", in: true, out: "picture", group: "change", tip: "Makes the picture bigger on the sides you pick and fills in the new part (outpainting, FLUX.2 Klein)" },
@@ -70,7 +72,7 @@
     { label: "Guides for editing", tools: ["canny", "pose"] },
   ];
   // 🧭 Simple view's ＋ Add a step: the steps most chains are made of (the rest behind “All steps”)
-  const SIMPLE_STEPS = ["pic", "make", "redraw", "edit", "faceswap"];
+  const SIMPLE_STEPS = ["pic", "make", "redraw", "edit", "faceswap", "peel", "stack"];
   const SIMPLE_QUICK = ["faces", "enhance", "detail", "extract", "adjust"];
   // ＋ what usually comes next, under the last step of a chain (one click: added after it and cabled)
   const NEXT = {
@@ -108,6 +110,7 @@
     { id: "depth", icon: "🌊", label: "Depth", text: "Layout, lens blur, fog, 3-D" },
     { id: "bymodel", icon: "🧠", label: "By model", text: "What each model can do" },
     { id: "expand", icon: "↔", label: "Expand canvas", text: "More picture around it (outpaint)" },
+    { id: "layers", icon: "🧅", label: "Layers", text: "Peel parts off, change each, stack them back" },
   ];
   // 🧠 Templates by model: the model a template likes best (its steps' prefer lists) -> one of these
   const TPL_MODELS = [
@@ -191,6 +194,21 @@
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
+    { id: "peellayers", cat: "layers", icon: "🧅", label: "Change the person and the background apart, then put them back", tip: "The person is peeled off as a layer and the background filled in behind them; each is changed on its own (the person's outfit with Edit with words, the background redrawn as a new place), then 🧩 Stack layers puts the person back on the new background, with their outline kept. Say what to peel off and what to change in each step; move or size the person in Stack layers",
+      steps: [{ type: "pic", at: [0, 0], name: "the picture" },
+              { type: "peel", at: [1, 0], describe: "the person", peelOut: "layer" },
+              { type: "peel", at: [1, 1], describe: "the person", peelOut: "rest" },
+              { type: "edit", at: [2, 0], prefer: ["flux2_klein_mlx_q4"], prompt: "Change the jacket to a red leather jacket, keep everything else the same." },
+              { type: "edit", at: [2, 1], prefer: ["flux2_klein_mlx_q4"], prompt: "Make it a snowy city street at night, keep the layout." },
+              { type: "stack", at: [3, 0], layerCount: 1 }],
+      links: [[0, 1], [0, 2], [1, 3], [2, 4], [4, 5], [3, 5, "l1"]] },
+    { id: "peelmove", cat: "layers", icon: "🧩", label: "Peel something off, restyle it, and move it", tip: "What you name is peeled off as a layer, the picture filled in behind it; the layer gets a new look (Adjust) and 🧩 Stack layers puts it back where you like (move and size it there), with a layered .psd beside the picture for Photoshop",
+      steps: [{ type: "pic", at: [0, 0], name: "the picture" },
+              { type: "peel", at: [1, 0], describe: "the car", peelOut: "layer" },
+              { type: "peel", at: [1, 1], describe: "the car", peelOut: "rest" },
+              { type: "tool", tool: "adjust", at: [2, 0] },
+              { type: "stack", at: [3, 0], layerCount: 1, psd: true }],
+      links: [[0, 1], [0, 2], [1, 3], [2, 4], [3, 4, "l1"]] },
     { id: "mossedit", cat: "style", icon: "📐", label: "MOSS-Image edit + 4× upscale", tip: "RunComfy's MOSS-Image SFT edit workflow, the Mac way: MOSS-Image with its edit LoRA changes your picture as you say (colour, outfit, light, season, style; 30 steps), then ⬆ Upscale makes it 4× bigger (the app's own enlarger, standing in for the PiD 4× decoder, which needs a big graphics card). Say what to change in the edit step, and name pictures as image 1, image 2…",
       steps: [{ type: "pic", at: [0, 0], name: "the picture" },
               { type: "edit", at: [1, 0], prefer: ["moss_mlx"], prompt: "Make it a snowy winter evening, keep everything else the same." },
@@ -347,6 +365,8 @@
         for (let i = 2; i < 2 + Math.min(4, Number(n.facePics) || 0); i++) out.push({ key: "f" + i, kind: "picture", label: "same face " + i });
       }
       if (n.type === "style") out.push({ key: "style", kind: "picture", label: "style" });  // 🎨 the look to take
+      if (n.type === "stack")  // 🧩 the layers, bottom to top (the picture into In is under them all)
+        for (let i = 1; i <= Logic.layerCount(n); i++) out.push({ key: "l" + i, kind: "picture", label: "layer " + i, optional: i > 1 });
       if (n.type === "edit")
         for (let i = 2; i < 2 + Math.min(3, Number(n.pics) || 0); i++) out.push({ key: "p" + i, kind: "picture", label: "picture " + i });
       return out;
@@ -358,6 +378,19 @@
       const out = {};
       for (const k of ["left", "top", "right", "bottom"]) out[k] = Math.max(0, Math.min(2048, Math.round(Number(p[k]) || 0)));
       return Object.values(out).some((v) => v > 0) ? out : null;
+    },
+    layerCount(n) { return Math.max(1, Math.min(6, Number(n.layerCount) || 2)); },  // 🧩 Stack layers' layer inputs
+    // 🧩 the outline a layer cabled into Stack keeps: the 🧅 Peel layer (Out: the layer) it came from, through any steps
+    peelOf(nodes, links, id) {
+      const seen = new Set();
+      let cur = nodes.find((x) => x.id === id);
+      while (cur && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        if (cur.type === "peel") return cur.peelOut === "rest" ? null : cur;
+        const l = links.find((x) => x.to === cur.id && (x.port || "in") === "in");
+        cur = l ? nodes.find((x) => x.id === l.from) : null;
+      }
+      return null;
     },
     portIndex(n, key) { return Math.max(0, Logic.ports(n).findIndex((p) => p.key === (key || "in"))); },
     // a Hi-res fix's size: the picture's, times the scale, in steps of 64, the long side at most `max` (2048; SD 1.5:
@@ -527,6 +560,11 @@
       if (n.type === "pic") return n.path ? null : "Choose a picture";
       if (n.type === "prompts") return (n.prompt || "").split("\n").some((x) => x.trim()) ? null : "Write one prompt per line";
       if (n.type === "select") return (n.words || "").trim() ? null : "Say what to select (e.g. the shirt)";
+      if (n.type === "peel") {  // 🧅 what to lift: named here, or a 🎯 Select coming in
+        if ((n.describe || "").trim()) return null;
+        const l = links.find((x) => x.to === n.id && (x.port || "in") === "in");
+        return l && (opts.nodes || []).some((x) => x.id === l.from && x.type === "select") ? null : "Say what to peel off (e.g. the person), or cable a 🎯 Select into it";
+      }
       if (n.type === "relight") return (n.prompt || "").trim() || opts.relightPrompt ? null : "Describe the light (e.g. sunset from the left)";
       if (n.type === "expand") return null;
       if (n.type === "facedetail" && m && !Logic.canFaces(m)) return "Face detail redraws faces with Z-Image, ERNIE, FLUX.1 or an SD 1.5 / SDXL model: pick one";
@@ -1301,7 +1339,7 @@
       flowProblem(n) {
         if (n.off) return null;  // ⏻ a workflow turned off doesn't run, so nothing in it holds the others up
         const m = this.models.find((x) => x.id === n.model);
-        const early = Logic.need(n, this.flow.links, m, { relightPrompt: (this.post?.relight?.prompt || "").trim() });
+        const early = Logic.need(n, this.flow.links, m, { relightPrompt: (this.post?.relight?.prompt || "").trim(), nodes: this.flow.nodes });
         if (early || n.bypass || !["make", "redraw", "edit", "style", "hires", "facedetail", "handfix"].includes(n.type)) return early;
         if (!n.model) return this.flowModels(n.type).length ? "Pick a model" : (["edit", "style"].includes(n.type)
           ? "No Edit with words model yet: download FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3 (Models tab)"
@@ -1344,6 +1382,17 @@
       },
       flowLoraRemove(n, i) { n.loras = (n.loras || []).filter((_, k) => k !== i); this.flowSave(); },
       flowPorts(n) { return Logic.ports(n); },
+      // 🧩 Stack layers: how many layer inputs, and each layer's see-through / move / size
+      flowLayerCount(n) { return Logic.layerCount(n); },
+      flowSetLayers(n, d) {
+        const before = Logic.layerCount(n), now = Math.max(1, Math.min(6, before + d));
+        n.layerCount = now;
+        if (now < before) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === "l" + before));
+        this.flowSave();
+      },
+      flowLayerOpt(n, i, k, dflt) { const o = (n.layerOpts || {})["l" + i] || {}; return o[k] ?? dflt; },
+      flowSetLayerOpt(n, i, k, v) { n.layerOpts = { ...(n.layerOpts || {}), ["l" + i]: { ...((n.layerOpts || {})["l" + i] || {}), [k]: v } }; },
+      flowResetLayer(n, i) { const o = { ...(n.layerOpts || {}) }; delete o["l" + i]; n.layerOpts = o; this.flowSave(); },
       flowPics(n, d) {  // ✏️ ＋ / − an extra picture on Edit with words (its cable goes with it)
         const before = Number(n.pics) || 0, now = Math.max(0, Math.min(3, before + d));
         if (now < before) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === "p" + (before + 1)));
@@ -2166,7 +2215,8 @@
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
-          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : ""]);
+          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "",
+          n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : ""]);
       },
       flowLink(from, to, port = "in") {
         const why = Logic.canLink(this.flow.nodes, this.flow.links, from, to, port);
@@ -2236,7 +2286,8 @@
               this.status = `🔗 Chain${this.flow.run ? " " + this.flow.run : ""} · step ${k} of ${steps.length}: ${this.flowTitle(n)}`;
               const into = this.flow.links.filter((l) => l.to === n.id);
               const from = (key) => { const l = into.find((x) => (x.port || "in") === key); return l ? results.get(l.from) : null; };
-              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4"), face: from("face"), style: from("style") };
+              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4"), face: from("face"), style: from("style"),
+                                              l1: from("l1"), l2: from("l2"), l3: from("l3"), l4: from("l4"), l5: from("l5"), l6: from("l6") };
               const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
               const sig = this.flowSig(n, inSig, lines[li]);
               sigs.set(n.id, sig);
@@ -2412,6 +2463,33 @@
           const pads = exact || (n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a });
           return run("edit_words", { init_image: path, prompt: words || "", seed: this.form.seed, outpaint: { left: 0, right: 0, top: 0, bottom: 0, ...pads } });
         }
+        if (n.type === "peel") {  // 🧅 the part lifted off as a layer, or the rest with it filled in (both saved; one goes on)
+          const key = JSON.stringify([path, (n.describe || "").trim(), src && src.mask ? String(src.mask).slice(0, 200) : "", n.peelFill !== false]);
+          this._flowPeels = this._flowPeels || new Map();
+          let got = this._flowPeels.get(key);
+          if (!got) {
+            got = await run("chain_peel", { init_image: path, describe: (n.describe || "").trim(), mask: (!(n.describe || "").trim() && src && src.mask) || null,
+                                            fill: n.peelFill === false ? "none" : "lama" });
+            if (!got || !got.layer) return null;
+            this._flowPeels.set(key, got);
+            if (this._flowPeels.size > 12) this._flowPeels.delete(this._flowPeels.keys().next().value);
+          }
+          return n.peelOut === "rest" ? got.rest : got.layer;
+        }
+        if (n.type === "stack") {  // 🧩 the layers back over the bottom picture, each with its outline, moved / sized / faded
+          const layers = [];
+          for (let i = 1; i <= Logic.layerCount(n); i++) {
+            const inp = ins["l" + i];
+            if (!inp || !inp.path) continue;
+            const l = this.flow.links.find((x) => x.to === n.id && x.port === "l" + i);
+            const peel = l ? Logic.peelOf(this.flow.nodes, this.flow.links, l.from) : null;
+            const o = (n.layerOpts || {})["l" + i] || {};
+            layers.push({ path: inp.path, matte: peel && peel.result ? peel.result : null, name: peel ? (peel.describe || "").trim() || "Layer " + i : "Layer " + i,
+                          opacity: o.opacity ?? 1, dx: o.dx || 0, dy: o.dy || 0, scale: o.scale || 1 });
+          }
+          if (!layers.length) throw new Error("🧩 Cable at least one layer into Stack layers (from a 🧅 Peel layer, or a step after one)");
+          return run("chain_stack", { init_image: path, layers, psd: !!n.psd });
+        }
         if (n.type === "select") {  // 🎯 a selection on the picture, carried to the next step
           const dims = await this.flowDims(path);
           const r = await call("find_words", { path, words: n.words, width: dims[0], height: dims[1] });
@@ -2530,7 +2608,8 @@
   };
   // a new step's settings (and what an older saved chain's steps get when they lack one)
   Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, swapModel: "", vae: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
-                                guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256 });
+                                guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256,
+                                describe: "", peelOut: "layer", peelFill: true, layerCount: 2, layerOpts: {}, psd: false });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
 })();

@@ -335,6 +335,15 @@ const CHECK = `
                                        if (!names.length || !names[0].startsWith("look:")) window.__errors.push("chain-adjust-tools: no Adjust looks offered");
                                        if (!vm.flowToolHint("paper")) window.__errors.push("chain-adjust-tools: the paper cut-out tool has no hint");
                                        if (!vm.FLOW_QUICK.some((q) => q.tool === "extract")) window.__errors.push("chain-adjust-tools: no Detail Extractor button on the bar"); }],
+      ["chain-layers", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🧅🧩
+                                 vm.flow.nodes = []; vm.flow.links = [];
+                                 const t = vm.FLOW_TEMPLATES.find((x) => x.id === "peellayers");
+                                 if (!t) { window.__errors.push("chain-layers: no peel template"); return; }
+                                 vm.flowTemplate(t.id, false);
+                                 const st = vm.flow.nodes.find((n) => n.type === "stack");
+                                 if (!st || !vm.flow.links.some((l) => l.to === st.id && l.port === "l1")) window.__errors.push("chain-layers: the template's layer isn't cabled into Stack");
+                                 if (st) { st.layerCount = 3; vm.flowSetLayerOpt(st, 1, "dx", 0.2); }
+                                 if (!vm.FLOW_TPL_CATS.some((c) => c.id === "layers")) window.__errors.push("chain-layers: no Layers template group"); }],
       ["chain-compare-zoom", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false;
                                        vm.flowUi.cmp = { a: "/tmp/a.png", b: "/tmp/b.png", x: 40, z: 1, tx: 0, ty: 0, title: "Edit with words" };
                                        setTimeout(() => {

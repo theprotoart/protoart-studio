@@ -3496,3 +3496,10 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-tools-menu button.ftm-item { background: none; box-shadow: none; text-shadow: none; color: #ebe7de; font-family: inherit; letter-spacing: 0; text-transform: none; min-height: 0; }
 .flow-tools-menu button.ftm-item:hover:not(:disabled) { background: rgba(255,174,43,.14); border-color: rgba(255,174,43,.5); }
 .flow-tools-menu .ftm-ico { width: 18px; text-align: center; }
+
+/* 🧩 Chain's Stack layers: one row per layer */
+.fn-layer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; border-top: 1px solid rgba(255,255,255,0.08); font-size: 12px; }
+.fn-layer .fn-layer-name { font-weight: 600; min-width: 52px; }
+.fn-layer label { display: inline-flex; align-items: center; gap: 3px; }
+.fn-layer input[type=range] { width: 64px; }
+.fn-peel-out { margin: 4px 0; }
