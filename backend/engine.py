@@ -2161,6 +2161,8 @@ class Engine:
         if pose and fam == "flux2":  # the new picture takes the pose picture's shape (Klein would crop it otherwise)
             width, height = self._pose_size(pose, width, height)
         need = spec.get("min_ram_gb") or 8
+        if spec.get("low_memory_min_ram_gb"):  # 🪶 it loads in parts on smaller Macs (Qwen-Image 2.1, Krea 2, Klein 9B)
+            need = min(need, spec["low_memory_min_ram_gb"])
         ram0 = total_ram_gb()
         if ram0 and ram0 < need * 0.5 and not force:
             raise UserError(f"{spec['label']} needs about {need} GB of memory and this Mac has {ram0} GB. "
@@ -3679,7 +3681,7 @@ class Engine:
             if spec.get("engine") == "mlx":
                 if not mlx_engine.installed():
                     return {"skipped": "the fast engine isn't installed yet"}
-                if ram and ram < (spec.get("min_ram_gb") or 8) * 0.5 and not force:
+                if ram and ram < min(spec.get("min_ram_gb") or 8, spec.get("low_memory_min_ram_gb") or 999) * 0.5 and not force:
                     return {"skipped": "needs more memory than this Mac has"}
                 try:
                     self._mlx_load(spec, loras, allow_download=False)

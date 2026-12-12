@@ -187,6 +187,9 @@ def test_wired_up():
     turbo = eng[eng.index('"qwen21_turbo_mlx_q4": {'):][:900]
     assert '"edit_min_ram_gb": 24' in turbo
     assert 'variant == "edit" and spec.get("edit_min_ram_gb")' in eng  # editing it on a small Mac: a clear message
+    # Create's own memory check goes by the smaller figure too (it said "needs about 24 GB" on an 8 GB Mac)
+    gen = eng[eng.index('need = spec.get("min_ram_gb") or 8'):][:300]
+    assert 'need = min(need, spec["low_memory_min_ram_gb"])' in gen
     wk = (ROOT / "backend" / "mlx_worker.py").read_text()
     assert 'self.family == "qwen21" and low_ram and variant != "edit"' in wk
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
