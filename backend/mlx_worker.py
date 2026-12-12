@@ -566,8 +566,9 @@ class Worker:
             from mflux.models.ernie_image import ErnieImage
             config = ModelConfig.ernie_image_turbo() if base == "ernie-image-turbo" else ModelConfig.ernie_image()
             self.model = _make(ErnieImage, model_path=path, model_config=config, **lora_kw)
-        if vae_fix and self.family in ("qwen21", "krea2") and getattr(self.model, "vae", None) is not None:
-            # 🧽 the texture-fix VAE in place of the model's own (qwen21_vae_fix.py): cleaner fine texture
+        if vae_fix and self.family in ("qwen21", "krea2", "zimage", "flux") and getattr(self.model, "vae", None) is not None:
+            # 🧽 the texture-fix VAE (Qwen-Image 2.1, Krea 2) or 🔬 UltraFlux's (Z-Image, FLUX.1) in place of the
+            # model's own (qwen21_vae_fix.py): finer texture
             import qwen21_vae_fix
             try:
                 n = qwen21_vae_fix.apply_to(self.model, vae_fix, edit=variant == "edit", family=self.family)

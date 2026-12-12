@@ -18,18 +18,35 @@ from pathlib import Path
 FILES = ["config.json", "diffusion_pytorch_model.safetensors"]
 FIXES = {
     "qwen21": {"repo": "madebyollin/texture-fix-vae-for-qwen-image-2.1", "mb": 1350, "name": "Qwen-Image 2.1",
-               "licence": "Qwen research (non-commercial)"},
+               "licence": "Qwen research (non-commercial)", "setting": "texture_vae"},
     "krea2": {"repo": "madebyollin/texture-fix-vae-for-qwen-image-1-and-krea-2", "mb": 254, "name": "Krea 2",
-              "licence": "Apache-2.0"},
+              "licence": "Apache-2.0", "setting": "texture_vae"},
 }
+# 🔬 UltraFlux's decoder (Owen777/UltraFlux-v1, Apache-2.0): the FLUX.1 VAE post-trained on 4K pictures for fine
+# detail, the same design (335 MB, its vae/ folder), so it drops into Z-Image and FLUX.1 too. Sharper, but people find
+# it can over-sharpen or shift a 1024 px picture a little; it's at its best on big pictures (upscales): off by default.
+ULTRAFLUX = {"repo": "Owen777/UltraFlux-v1", "sub": "vae", "mb": 335, "name": "UltraFlux", "licence": "Apache-2.0",
+             "setting": "ultraflux_vae"}
+FIXES["zimage"] = FIXES["flux"] = ULTRAFLUX
+
+
+def files_of(fx):
+    """The files to download for a fix (its folder's two, under its subfolder when it has one)."""
+    return [f"{fx['sub']}/{f}" for f in FILES] if fx.get("sub") else list(FILES)
 REVISION = None  # their latest
 # (kept for the Qwen-Image 2.1 callers)
 REPO, MB = FIXES["qwen21"]["repo"], FIXES["qwen21"]["mb"]
 
 
-def folder_for(snapshot):
-    """mflux reads a component from <root>/vae/: a small folder of links to the downloaded files, next to them."""
+def folder_for(snapshot, sub=None):
+    """mflux reads a component from <root>/vae/: a small folder of links to the downloaded files, next to them (or
+    the download itself, when its files are already in a vae/ folder)."""
     snap = Path(snapshot)
+    if sub == "vae":
+        for name in FILES:
+            if not (snap / "vae" / name).exists():
+                raise FileNotFoundError(f"vae/{name} is missing from the download")
+        return str(snap)
     root = snap.parent.parent / "protoart-vae-root"
     vae = root / "vae"
     vae.mkdir(parents=True, exist_ok=True)
@@ -51,6 +68,10 @@ def folder_for(snapshot):
 def _definition(edit, family="qwen21"):
     if family == "krea2":
         from mflux.models.krea2.weights.krea2_weight_definition import Krea2WeightDefinition as D
+    elif family == "zimage":
+        from mflux.models.z_image.weights.z_image_weight_definition import ZImageWeightDefinition as D
+    elif family == "flux":
+        from mflux.models.flux.weights.flux_weight_definition import FluxWeightDefinition as D
     elif edit:
         from mflux.models.qwen21.weights.qwen_image21_weight_definition import QwenImage21WeightDefinition as D
     else:

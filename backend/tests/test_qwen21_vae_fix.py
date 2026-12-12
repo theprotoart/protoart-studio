@@ -25,6 +25,10 @@ def test_folder_links_the_downloaded_files():
         assert (root / "vae" / "config.json").read_text() == "config.json"
         assert (root / "vae" / "diffusion_pytorch_model.safetensors").exists()
         assert Path(fix.folder_for(snap)) == root  # again: nothing changes
+        (snap / "vae").mkdir()
+        for f in fix.FILES:
+            (snap / "vae" / f).write_text(f)
+        assert Path(fix.folder_for(snap, "vae")) == snap  # UltraFlux: its own vae/ folder is read as it is
         os.remove(snap / "config.json")
         try:
             fix.folder_for(snap)
@@ -37,7 +41,9 @@ def test_engine_asks_only_for_qwen21_and_when_on():
     import engine
     e = engine.Engine.__new__(engine.Engine)
     e.texture_vae = True
-    assert e._texture_vae_root({"family": "zimage"}) is None
+    assert e._texture_vae_root({"family": "ernie"}) is None
+    e.ultraflux_vae = False  # 🔬 UltraFlux is off unless switched on
+    assert e._texture_vae_root({"family": "zimage"}) is None and e._texture_vae_root({"family": "flux"}) is None
     e.texture_vae = False
     assert e._texture_vae_root({"family": "krea2"}) is None
     assert e._texture_vae_root({"family": "qwen21"}) is None
@@ -75,13 +81,15 @@ def test_engine_offline_without_download_uses_own_vae(monkeypatch=None):
 
 
 def test_worker_and_app_wiring():
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
     w = (ROOT / "backend" / "mlx_worker.py").read_text()
     assert 'vae_fix=msg.get("vae_fix")' in w
     assert "qwen21_vae_fix.apply_to(self.model, vae_fix" in w and 'family=self.family' in w
-    assert 'self.family in ("qwen21", "krea2")' in w
-    assert set(fix.FIXES) == {"qwen21", "krea2"} and "Apache" in fix.FIXES["krea2"]["licence"]
+    assert 'self.family in ("qwen21", "krea2", "zimage", "flux")' in w
+    assert set(fix.FIXES) == {"qwen21", "krea2", "zimage", "flux"} and "Apache" in fix.FIXES["krea2"]["licence"]
+    assert fix.FIXES["zimage"] is fix.ULTRAFLUX and fix.files_of(fix.ULTRAFLUX) == ["vae/config.json", "vae/diffusion_pytorch_model.safetensors"]
+    assert 'v-model="opts.ultraflux_vae"' in html
     assert "self.key[:5]" in w and "repo, base, loras, variant, q = self.key\n" not in w  # reloads keep the VAE
     e = (ROOT / "backend" / "engine.py").read_text()
     assert '"vae_fix": vae_fix' in e
-    html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert 'v-model="opts.texture_vae"' in html
