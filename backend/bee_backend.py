@@ -184,7 +184,8 @@ def engine():
 
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
-            "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
+            "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
+            "texture_vae": True}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
 HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
@@ -3394,6 +3395,7 @@ def main():
             eng.output_format = ("jpeg" if settings["image_format"] == "jpeg" else "png",
                                  max(50, min(100, int(settings["jpeg_quality"] or 92))))
             eng.previews = bool(settings.get("previews", True))
+            eng.texture_vae = settings.get("texture_vae", True) is not False
             eng.embed_meta = "none" if settings.get("embed_meta") == "none" else "details"
             eng.check_pictures = bool(settings.get("check_pictures") or settings.get("sfw_mode"))
             forced = bool(a.get("allow_download")) and not net.strict  # ⬇ "Download it now" in the app

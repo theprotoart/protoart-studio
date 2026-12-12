@@ -3472,8 +3472,9 @@ class Engine:
                             "itself when the Mac is online: connect to the internet, quit and reopen the app, and try again.")
         if self.cancel_event.is_set():
             raise Cancelled()
+        vae_fix = self._texture_vae_root(spec, allow_download)
         load_started = time.time()
-        self.mlx.request({"cmd": "load", "repo": spec["mlx_repo"], "base": spec.get("mlx_base"),
+        self.mlx.request({"cmd": "load", "repo": spec["mlx_repo"], "base": spec.get("mlx_base"), "vae_fix": vae_fix,
                           "revision": spec.get("mlx_revision"), "variant": variant,
                           "quantize": spec.get("mlx_quantize"), "patterns": spec.get("mlx_patterns"),
                           "cls": spec.get("mlx_edit_class") if variant == "edit" and spec.get("mlx_edit_class") else spec.get("mlx_class"),
@@ -3485,6 +3486,35 @@ class Engine:
                          on_event=lambda ev: ev.get("type") == "status" and self.emit(ev))
         print(f"[timing] fast engine ready in {time.time() - load_started:.1f}s", flush=True)
         return ram
+
+    def _texture_vae_root(self, spec, allow_download=True):
+        """🧽 Qwen-Image 2.1: the texture-fix VAE's folder (qwen21_vae_fix.py; Settings → Texture-fix VAE, on unless
+        switched off), downloaded once (1.35 GB). None for other models, when it's off, or offline before it's here
+        (then the model's own VAE is used and the next online picture gets it)."""
+        if spec.get("family") != "qwen21" or getattr(self, "texture_vae", True) is False:
+            return None
+        import net
+        import qwen21_vae_fix as fix
+        from huggingface_hub import snapshot_download
+        try:
+            snap = snapshot_download(fix.REPO, revision=fix.REVISION, allow_patterns=fix.FILES, local_files_only=True)
+        except Exception:  # noqa: BLE001
+            if not allow_download or getattr(net, "strict", False):
+                return None
+            if not net.is_online():  # jobs start offline: retried online by the backend (a failed download → None)
+                raise UserError("offline: the texture-fix VAE for Qwen-Image 2.1 isn't on this Mac yet")
+            self.emit({"type": "status", "msg": f"Downloading the texture-fix VAE for Qwen-Image 2.1 (first time only, "
+                                                f"~{fix.MB / 1000:.2f} GB)…"})
+            try:
+                snap = snapshot_download(fix.REPO, revision=fix.REVISION, allow_patterns=fix.FILES)
+            except Exception as e:  # noqa: BLE001
+                print(f"[texture-fix VAE] download failed ({e}): the model's own VAE is used", flush=True)
+                return None
+        try:
+            return fix.folder_for(snap)
+        except Exception as e:  # noqa: BLE001
+            print(f"[texture-fix VAE] {e}: the model's own VAE is used", flush=True)
+            return None
 
     def _klein_prepare(self, spec):
         """🧩 Your FLUX.2 Klein checkpoint -> the folder of its 4-bit copy, made once (klein_ckpt.py, in the fast

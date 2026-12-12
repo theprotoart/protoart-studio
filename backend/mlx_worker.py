@@ -428,10 +428,14 @@ class Worker:
         return cap
 
     def load(self, repo, base="ernie-image-turbo", loras=None, low_ram=False, force=False, allow_download=False,
-             label=None, size_gb=None, revision=None, variant=None, quantize=None, patterns=None, cls=None, save_copy=False):
+             label=None, size_gb=None, revision=None, variant=None, quantize=None, patterns=None, cls=None, save_copy=False,
+             vae_fix=None):
         loras = [tuple(x) for x in (loras or [])]
         variant = variant or None
-        key = (repo, base, tuple(loras), variant, quantize)
+        if force and vae_fix is None:  # reloaded after reading a prompt: the same VAE as before
+            vae_fix = getattr(self, "vae_fix", None)
+        self.vae_fix = vae_fix or None
+        key = (repo, base, tuple(loras), variant, quantize, vae_fix or None)
         if revision is not None or not force:
             self.revision = revision
         if not force:
@@ -562,6 +566,14 @@ class Worker:
             from mflux.models.ernie_image import ErnieImage
             config = ModelConfig.ernie_image_turbo() if base == "ernie-image-turbo" else ModelConfig.ernie_image()
             self.model = _make(ErnieImage, model_path=path, model_config=config, **lora_kw)
+        if vae_fix and self.family == "qwen21" and getattr(self.model, "vae", None) is not None:
+            # 🧽 the texture-fix VAE in place of the model's own (qwen21_vae_fix.py): cleaner fine texture
+            import qwen21_vae_fix
+            try:
+                n = qwen21_vae_fix.apply_to(self.model, vae_fix, edit=variant == "edit")
+                print(f"[mlx] texture-fix VAE: {n} weights", file=sys.stderr, flush=True)
+            except Exception as e:  # noqa: BLE001  (the model's own VAE is kept)
+                print(f"[mlx] texture-fix VAE not used: {e}", file=sys.stderr, flush=True)
         for p, sc in lokrs:
             n = lokr_mlx.apply(self.model, p, float(sc))
             print(f"[mlx] LoKr {os.path.basename(str(p))}: {n} layers at {float(sc):g}", file=sys.stderr, flush=True)
@@ -1232,7 +1244,7 @@ class Worker:
             # again (the same prompt again, e.g. more seeds, starts at once)
             send({"type": "status", "msg": "FLUX.2 Klein 9B: reading the prompt (its text reader on its own, to fit this Mac's memory)…"})
             klass, config = type(m), m.model_config
-            repo, base, loras, variant, q = self.key
+            repo, base, loras, variant, q = self.key[:5]
             self.model = m = None
             gc.collect()
             mx.clear_cache()
@@ -1253,7 +1265,7 @@ class Worker:
             k2neg = neg if neg and cfg > 1.0 else None
             if (a["prompt"], k2neg, cfg) not in self.k2_cache:
                 send({"type": "status", "msg": "Krea 2: reading the prompt (its text reader on its own, to fit this Mac's memory)…"})
-                repo, base, loras, variant, q = self.key
+                repo, base, loras, variant, q = self.key[:5]
                 self.model = m = None
                 gc.collect()
                 mx.clear_cache()
@@ -1268,7 +1280,7 @@ class Worker:
             need = [a["prompt"]] + ([neg or ""] if cfg > 1.0 else [])
             if any(self._q21e_key(p, pics) not in self.q21e_cache for p in need):
                 send({"type": "status", "msg": "Qwen-Image 2.1: reading the prompt and pictures (its reader on its own, to fit this Mac's memory)…"})
-                repo, base, loras, variant, q = self.key
+                repo, base, loras, variant, q = self.key[:5]
                 self.model = m = None
                 gc.collect()
                 mx.clear_cache()
@@ -1282,7 +1294,7 @@ class Worker:
             need = [a["prompt"]] + ([neg] if neg and cfg > 1.0 else [])
             if any(p not in self.q21_cache for p in need):
                 send({"type": "status", "msg": "Qwen-Image 2.1: reading the prompt (its text reader on its own, to fit this Mac's memory)…"})
-                repo, base, loras, variant, q = self.key
+                repo, base, loras, variant, q = self.key[:5]
                 self.model = m = None
                 gc.collect()
                 mx.clear_cache()
@@ -1292,7 +1304,7 @@ class Worker:
             m.prompt_cache = self.q21_cache
         if missing and cache_key not in prompt_cache:
             # Low-memory mode dropped the text encoder after the last prompt: reload to encode this one.
-            repo, base, loras, variant, q = self.key
+            repo, base, loras, variant, q = self.key[:5]
             self.load(repo, base, list(loras), self.low_ram, force=True, revision=self.revision, variant=variant, quantize=q)
             m = self.model
         self.hooks_state = {"steps": int(a["steps"]), "preview": bool(a.get("preview")), "last": 0.0,
@@ -1554,7 +1566,7 @@ def main():
                             allow_download=bool(msg.get("allow_download")), label=msg.get("label"),
                             size_gb=msg.get("size_gb"), revision=msg.get("revision"), variant=msg.get("variant"),
                             quantize=msg.get("quantize"), patterns=msg.get("patterns"), cls=msg.get("cls"),
-                            save_copy=bool(msg.get("save_copy")))
+                            save_copy=bool(msg.get("save_copy")), vae_fix=msg.get("vae_fix"))
                 send({"type": "loaded"})
             elif cmd == "generate":
                 _peak_gb(reset=True)
