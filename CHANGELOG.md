@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.46 (not released yet)
+## 1.6.46
 
 - 🧅🧩 Layers in Chain: step types `peel` (🧅 Peel layer: `describe`, or a 🎯 Select coming in; Out `peelOut` "layer" / "rest"; `peelFill`) and `stack` (🧩 Stack layers: In = the bottom, ports `l1`…`l6` by `layerCount`, `layerOpts` per layer: opacity, dx, dy, scale; `psd`). Engine `chain_peel` (engine.peel, both parts saved in the Library as `layer` records; the layer keeps the picture's colours under its see-through parts) and `chain_stack` (each layer cut by its own alpha, or, made solid on the way, by the outline of the 🧅 Peel it came from (`Logic.peelOf`); moved / sized / faded; saved as `stack`, plus a layered .psd). Two Peel steps with the same input and words peel once (`_flowPeels`). In Simple view's ＋ Add a step; templates 📚 → 🧅 Layers (`peellayers`, `peelmove`). tests/test_chain_layers.py, smoke "chain-layers".
 - 🔔 Models → Downloads available for your models: `modelExtras` (installed models' missing 🧽/🔬 decoders, one row per download, and 🩹 Krea 2's detail fix for an older copy), `getExtra` (job `vae_fix_get`, switches the decoder on; or the remake), `refreshExtras` (↻ Check again). A 🔔 on the More menu for ones not seen yet (`extrasSeen`, localStorage), a note at start-up. Smoke "models-extras".
