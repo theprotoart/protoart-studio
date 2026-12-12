@@ -95,7 +95,9 @@
                quality: s.quality || "best", enlarge: s.enlarge === undefined ? true : !!s.enlarge,  // (the best setup on a small Mac: small, then enlarged)
                star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "",
                cont: null,  // ➕ the clip this one continues (its Library record)
-               loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "" },  // 🎚 your MiniMax-H3 LoRAs [{name, weight}]
+               loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "",
+               // ✕ clips taken off this screen (they stay in the Library): all up to this Library id, and single ones
+               hideUpTo: +s.hideUpTo || 0, hidden: Array.isArray(s.hidden) ? s.hidden : [] },  // 🎚 your MiniMax-H3 LoRAs [{name, weight}]
       };
     },
     methods: {
@@ -114,7 +116,28 @@
       vidSave() {
         const v = this.vid;
         save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge,
-                    star: v.star, first: v.first, last: v.last, loras: v.loras });
+                    star: v.star, first: v.first, last: v.last, loras: v.loras, hideUpTo: v.hideUpTo, hidden: v.hidden.slice(-300) });
+      },
+      // Your clips: ✕ Clear clips / ✕ on one clip take them off this screen (like Create's ✕ Clear results); the files
+      // and their Library entries stay. A clip made afterwards shows again; ↺ Show all brings the cleared ones back.
+      vidShown() {
+        const v = this.vid, off = new Set(v.hidden);
+        return v.recent.filter((r) => r.id > v.hideUpTo && !off.has(r.id));
+      },
+      vidClearAll() {
+        this.vidStopAll();
+        this.vid.hideUpTo = Math.max(this.vid.hideUpTo, ...this.vid.recent.map((r) => +r.id || 0));
+        this.vid.hidden = [];
+        this.vidSave();
+      },
+      vidHide(r) {
+        this.vidStopAll();
+        if (!this.vid.hidden.includes(r.id)) this.vid.hidden.push(r.id);
+        this.vidSave();
+      },
+      vidShowAll() { this.vid.hideUpTo = 0; this.vid.hidden = []; this.vidSave(); },
+      vidStopAll() {  // (a clip playing with its sound stops before it leaves the screen)
+        document.querySelectorAll(".vid-item video, .vid-item audio").forEach((m) => { try { m.pause(); } catch {} });
       },
       // 🎚 your MiniMax-H3 LoRAs (Models type MiniMax-H3): a ⚡ turbo one replaces the app's own speed-up, others go on top
       vidLoraChoices() {

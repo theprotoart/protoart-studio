@@ -2177,9 +2177,13 @@
       </div>
     </section>
     <section v-if="vid.recent.length" class="vid-list">
-      <h3>Your clips</h3>
+      <h3 class="vid-head">Your clips
+        <button v-if="vidShown().length" class="ghost small" @click="vidClearAll" title="Take the clips off this screen (the videos stay in the Library and in their folder)">✕ Clear clips</button>
+        <button v-if="vidShown().length < vid.recent.length" class="link small" @click="vidShowAll" title="Bring back the clips you took off this screen">↺ Show all {{ vid.recent.length }}</button></h3>
+      <p v-if="!vidShown().length" class="hint">Cleared: your clips are still in the 📚 Library (Videos) and in their folder. New clips show here.</p>
       <div class="vid-grid">
-        <div v-for="r in vid.recent" :key="r.id" class="vid-item">
+        <div v-for="r in vidShown()" :key="r.id" class="vid-item">
+          <button class="ghost small vid-hide" @click="vidHide(r)" title="Take this clip off the screen (it stays in the Library)">✕</button>
           <video v-if="r.settings && r.settings.video" :src="fileUrl(r.settings.video)" :poster="fileUrl(r.path)" controls loop muted
             playsinline @play="vidPlay" @pause="vidPause" @seeked="vidSeek" @timeupdate="vidTick"></video>
           <audio v-if="r.settings && r.settings.audio" :src="fileUrl(r.settings.audio)" preload="auto"></audio>

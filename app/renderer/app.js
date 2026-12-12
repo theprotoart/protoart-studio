@@ -2196,6 +2196,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.45: Pose transfer fixed", items: [
+              "<b>✕ Clear clips</b> on the Video tab, like Create's ✕ Clear results: takes Your clips off the screen (all of them, or one with its ✕); they stay in the Library, and ↺ Show all brings them back.",
               "<b>↔ Drag your saved chains into your own order</b> (Chain → 📚 Templates → ⭐ My chains): drag a card onto another and a lit bar shows where it goes. The order is kept; a chain you've just saved comes first.",
               "<b>📜 Licence badges</b> in 📦 Models: ✅ OK to sell, 📜 Conditions, 🚫 Personal only or ❔ unknown on every model card, with the licence's name and what to check when you hover it.",
               "<b>✔ Downloads are checked</b>: after a model downloads, every file is compared with the SHA-256 fingerprint Hugging Face published, and <b>✔ Check files</b> on a model's card checks it again any time. A damaged file gets <b>⟲ Download again</b>, which fetches just that file.",
@@ -3173,6 +3174,8 @@ const protoartApp = createApp({
               "<b>Example</b> builds ERNIE → Z-Image (detail) → MiniMax-H3 or Klein (finish) → Restore faces with the models you have. Each model loads in turn (20–60 s on an 8 GB Mac)." ] } ] },
         { id: "video", go: "video", icon: "🎬", title: "Video", summary: "Short clips with sound from a description",
           sections: [
+            { h: "✕ Clearing Your clips", items: [
+              "<b>✕ Clear clips</b> next to Your clips takes them all off the Video screen, and the <b>✕</b> on a clip takes just that one off. The videos aren't deleted: they stay in the 📚 Library (Videos) and in their folder. New clips show up as usual, and <b>↺ Show all</b> brings the cleared ones back." ] },
             { h: "🎚 Your LoRAs", items: [
               "<b>LoRAs</b> (Video, under Enlarge): add MiniMax-H3 LoRAs you've downloaded (📥 Add a model with a Civitai or Hugging Face link, or drop the file on the window). <b>⚡ A turbo / few-step LoRA</b> (its name says turbo, 4step, step600, DMD…) is used <i>in place of</i> the built-in speed-up, at full strength and 8 steps; only one at a time, and not with 🚀 3 steps. <b>Any other LoRA</b> (a style, a kind of motion) goes on top, up to four, each with its own slider (1 = as made).",
               "LoRAs work with 🎯 Best motion and 🚀 3 steps; ⚡ Fast draft is a smaller model and leaves them out. A LoRA written with another program's layer names gets a renamed copy (your file isn't changed); one the video model can't use at all is said so before anything runs.",

@@ -316,6 +316,17 @@ const CHECK = `
                                      const again = vm.flowMineSorted(["A", "B", "C", "D", "E"].map(mk)).map((c) => c.name).join("");  // E is new: first
                                      if (got !== "DBCA" || again !== "EDBCA") window.__errors.push("chain-mine-order: " + got + " / " + again);
                                      vm.flowUi.mineDrag = "B"; vm.flowUi.mineOver = { name: "C", after: false }; }],
+      ["video-clips-clear", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "video";
+                                      vm.vid.st = { accepted: true, ready: true, reader_ready: true, download_gb: 0, four: true, sizes: [], lengths: [], steps: 8, fast: { ready: true }, fast3: { ready: true, steps: 3 } };
+                                      const clip = (id) => ({ id, path: "/tmp/p" + id + ".png", prompt: "A corgi runs across a meadow " + id, width: 480, height: 320, seed: id,
+                                                              settings: { video: "/tmp/c" + id + ".mp4", clip_seconds: 5, quality: "fast" } });
+                                      vm.vid.hideUpTo = 0; vm.vid.hidden = []; vm.vid.recent = [clip(9), clip(8), clip(7)];
+                                      vm.vidHide(vm.vid.recent[1]);
+                                      const one = vm.vidShown().map((r) => r.id).join(",");
+                                      vm.vidClearAll(); const none = vm.vidShown().length;
+                                      vm.vid.recent.unshift(clip(10)); const fresh = vm.vidShown().map((r) => r.id).join(",");
+                                      if (one !== "9,7" || none !== 0 || fresh !== "10") window.__errors.push("video-clips-clear: " + one + " / " + none + " / " + fresh);
+                                      vm.vid.hidden = [8]; vm.vid.hideUpTo = 0; setTimeout(() => document.querySelector(".vid-list").scrollIntoView(), 150); }],
       ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
                                    vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
                                                { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],

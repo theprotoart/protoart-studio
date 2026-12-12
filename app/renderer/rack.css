@@ -3476,3 +3476,10 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-tpl-mine.dragging { opacity: .45; }
 .flow-tpl-mine.drop-before { box-shadow: inset 4px 0 0 var(--amber, #ffae2b), 0 0 10px rgba(var(--glow-rgb, 255, 174, 43), .45); }
 .flow-tpl-mine.drop-after { box-shadow: inset -4px 0 0 var(--amber, #ffae2b), 0 0 10px rgba(var(--glow-rgb, 255, 174, 43), .45); }
+
+/* Your clips: ✕ on a clip takes it off the screen (it stays in the Library) */
+.vid-item { position: relative; }
+.vid-item .vid-hide { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 0 7px; opacity: .75; }
+.vid-item .vid-hide:hover { opacity: 1; }
+.vid-list .vid-head { display: flex; align-items: center; gap: 12px; }
+.vid-list .vid-head button { text-transform: none; letter-spacing: 0; }
