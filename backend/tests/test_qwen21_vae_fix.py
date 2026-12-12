@@ -1,6 +1,7 @@
-"""🧽 Texture-fix VAE for Qwen-Image 2.1 (qwen21_vae_fix.py): the folder mflux reads it from, when the engine asks for it,
+"""🧽 Texture-fix VAEs for Qwen-Image 2.1 and Krea 2 (qwen21_vae_fix.py): the folder mflux reads it from, when the engine asks for it,
 and that the fast engine's reloads keep it. (That its weights decode exactly as diffusers' AutoencoderKLQwenImage21 does
-was checked with MLX on the CPU: max difference 4e-6 for both the txt2img and edit VAEs, Dec 2026.)"""
+was checked with MLX on the CPU: max difference 4e-6 for both the txt2img and edit VAEs; Krea 2's against
+AutoencoderKLQwenImage: 1.7e-6. Dec 2026.)"""
 import os
 import sys
 import tempfile
@@ -36,8 +37,9 @@ def test_engine_asks_only_for_qwen21_and_when_on():
     import engine
     e = engine.Engine.__new__(engine.Engine)
     e.texture_vae = True
-    assert e._texture_vae_root({"family": "krea2"}) is None
+    assert e._texture_vae_root({"family": "zimage"}) is None
     e.texture_vae = False
+    assert e._texture_vae_root({"family": "krea2"}) is None
     assert e._texture_vae_root({"family": "qwen21"}) is None
 
 
@@ -75,7 +77,9 @@ def test_engine_offline_without_download_uses_own_vae(monkeypatch=None):
 def test_worker_and_app_wiring():
     w = (ROOT / "backend" / "mlx_worker.py").read_text()
     assert 'vae_fix=msg.get("vae_fix")' in w
-    assert "qwen21_vae_fix.apply_to(self.model, vae_fix" in w
+    assert "qwen21_vae_fix.apply_to(self.model, vae_fix" in w and 'family=self.family' in w
+    assert 'self.family in ("qwen21", "krea2")' in w
+    assert set(fix.FIXES) == {"qwen21", "krea2"} and "Apache" in fix.FIXES["krea2"]["licence"]
     assert "self.key[:5]" in w and "repo, base, loras, variant, q = self.key\n" not in w  # reloads keep the VAE
     e = (ROOT / "backend" / "engine.py").read_text()
     assert '"vae_fix": vae_fix' in e

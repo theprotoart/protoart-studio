@@ -3488,25 +3488,26 @@ class Engine:
         return ram
 
     def _texture_vae_root(self, spec, allow_download=True):
-        """🧽 Qwen-Image 2.1: the texture-fix VAE's folder (qwen21_vae_fix.py; Settings → Texture-fix VAE, on unless
-        switched off), downloaded once (1.35 GB). None for other models, when it's off, or offline before it's here
-        (then the model's own VAE is used and the next online picture gets it)."""
-        if spec.get("family") != "qwen21" or getattr(self, "texture_vae", True) is False:
+        """🧽 Qwen-Image 2.1 and Krea 2: the texture-fix VAE's folder (qwen21_vae_fix.py; Create's 🧽 switch, on unless
+        switched off), downloaded once (1.35 GB / 254 MB). None for other models, when it's off, or offline before
+        it's here (then the model's own VAE is used and the next online picture gets it)."""
+        import qwen21_vae_fix as fix
+        fx = fix.FIXES.get(spec.get("family"))
+        if fx is None or getattr(self, "texture_vae", True) is False:
             return None
         import net
-        import qwen21_vae_fix as fix
         from huggingface_hub import snapshot_download
         try:
-            snap = snapshot_download(fix.REPO, revision=fix.REVISION, allow_patterns=fix.FILES, local_files_only=True)
+            snap = snapshot_download(fx["repo"], revision=fix.REVISION, allow_patterns=fix.FILES, local_files_only=True)
         except Exception:  # noqa: BLE001
             if not allow_download or getattr(net, "strict", False):
                 return None
             if not net.is_online():  # jobs start offline: retried online by the backend (a failed download → None)
-                raise UserError("offline: the texture-fix VAE for Qwen-Image 2.1 isn't on this Mac yet")
-            self.emit({"type": "status", "msg": f"Downloading the texture-fix VAE for Qwen-Image 2.1 (first time only, "
-                                                f"~{fix.MB / 1000:.2f} GB)…"})
+                raise UserError(f"offline: the texture-fix VAE for {fx['name']} isn't on this Mac yet")
+            self.emit({"type": "status", "msg": f"Downloading the texture-fix VAE for {fx['name']} (first time only, "
+                                                f"~{fx['mb']} MB)…"})
             try:
-                snap = snapshot_download(fix.REPO, revision=fix.REVISION, allow_patterns=fix.FILES)
+                snap = snapshot_download(fx["repo"], revision=fix.REVISION, allow_patterns=fix.FILES)
             except Exception as e:  # noqa: BLE001
                 print(f"[texture-fix VAE] download failed ({e}): the model's own VAE is used", flush=True)
                 return None

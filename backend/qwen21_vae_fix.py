@@ -1,22 +1,30 @@
-"""🧽 Texture-fix VAE for Qwen-Image 2.1 (madebyollin/texture-fix-vae-for-qwen-image-2.1), run inside the mlx worker.
+"""🧽 Texture-fix VAEs (madebyollin), run inside the mlx worker: Qwen-Image 2.1's, and the one for Krea 2 (whose picture
+decoder is Qwen-Image's first VAE).
 
-An unofficial finetune of Qwen-Image 2.1's own VAE: the same latents, a retrained decoder that draws fine texture
-cleanly instead of with the stock VAE's faint checkerboard (its page: rFID 3.38 → 2.07 on COCO; PSNR a little lower).
-Qwen research licence (non-commercial), the same as Qwen-Image 2.1 itself. Each Mac downloads it from its page; the app
-doesn't share it.
+Unofficial finetunes of each model's own VAE: the same latents, a retrained decoder that draws fine texture cleanly
+instead of with the stock VAE's faint checkerboard and blur (their pages: rFID 3.38 → 2.07 for Qwen-Image 2.1, 4.75 →
+1.74 for Qwen-Image / Krea 2; PSNR a little lower). Each Mac downloads them from their pages; the app doesn't share
+them. Licences: the Qwen-Image 2.1 one is under the Qwen research licence (non-commercial, as the model is); the Krea 2
+one is Apache-2.0.
 
-Its diffusers folder (config.json + diffusion_pytorch_model.safetensors, 1.35 GB at full precision) is read with the
-same weight list mflux uses for the model, so the weights land exactly where the stock VAE's did:
-txt2img (Qwen21WeightDefinition: Qwen21VAE) and editing (QwenImage21WeightDefinition: QwenImage21VAE). The model's
-picture weights are untouched; only its VAE's weights are replaced."""
+Each diffusers folder (config.json + diffusion_pytorch_model.safetensors) is read with the weight list mflux uses for
+the model, so the weights land exactly where the stock VAE's did: Qwen-Image 2.1 txt2img (Qwen21WeightDefinition:
+Qwen21VAE), its editing (QwenImage21WeightDefinition: QwenImage21VAE) and Krea 2 (Krea2WeightDefinition: QwenVAE).
+Only the VAE's weights are replaced."""
 import os
 import shutil
 from pathlib import Path
 
-REPO = "madebyollin/texture-fix-vae-for-qwen-image-2.1"
-REVISION = None  # its latest (2026-10-05 release: the fp16-safe one)
 FILES = ["config.json", "diffusion_pytorch_model.safetensors"]
-MB = 1350
+FIXES = {
+    "qwen21": {"repo": "madebyollin/texture-fix-vae-for-qwen-image-2.1", "mb": 1350, "name": "Qwen-Image 2.1",
+               "licence": "Qwen research (non-commercial)"},
+    "krea2": {"repo": "madebyollin/texture-fix-vae-for-qwen-image-1-and-krea-2", "mb": 254, "name": "Krea 2",
+              "licence": "Apache-2.0"},
+}
+REVISION = None  # their latest
+# (kept for the Qwen-Image 2.1 callers)
+REPO, MB = FIXES["qwen21"]["repo"], FIXES["qwen21"]["mb"]
 
 
 def folder_for(snapshot):
@@ -40,8 +48,10 @@ def folder_for(snapshot):
     return str(root)
 
 
-def _definition(edit):
-    if edit:
+def _definition(edit, family="qwen21"):
+    if family == "krea2":
+        from mflux.models.krea2.weights.krea2_weight_definition import Krea2WeightDefinition as D
+    elif edit:
         from mflux.models.qwen21.weights.qwen_image21_weight_definition import QwenImage21WeightDefinition as D
     else:
         from mflux.models.qwen21.weights.qwen21_weight_definition import Qwen21WeightDefinition as D
@@ -63,19 +73,19 @@ def _definition(edit):
     return VaeOnly
 
 
-def apply_to(model, root, edit=False):
+def apply_to(model, root, edit=False, family="qwen21"):
     """Replace `model.vae`'s weights with the texture-fix VAE's (root: a folder with vae/ inside). Returns how many
     weights were read."""
     import mlx.core as mx
     from mflux.models.common.weights.loading.weight_applier import WeightApplier
     from mflux.models.common.weights.loading.weight_loader import WeightLoader
     from mlx.utils import tree_flatten, tree_map
-    D = _definition(edit)
+    D = _definition(edit, family)
     before = next((v.dtype for _, v in tree_flatten(model.vae.parameters()) if mx.issubdtype(v.dtype, mx.floating)), None)
     weights = WeightLoader.load(weight_definition=D, model_path=str(root))
     n = sum(1 for _ in _leaves(weights.components.get("vae")))
     if not n:
-        raise ValueError("the texture-fix VAE file has no weights for Qwen-Image 2.1's VAE")
+        raise ValueError("the texture-fix VAE file has no weights for this model's VAE")
     WeightApplier.apply_and_quantize(weights=weights, models={"vae": model.vae}, quantize_arg=None, weight_definition=D)
     del weights
     if before is not None:  # the precision the model's own VAE had (bf16 or float32): the same memory as before

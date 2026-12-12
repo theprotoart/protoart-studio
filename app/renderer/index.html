@@ -891,9 +891,9 @@
           </template>
         </div>
         </div>
-        <div v-if="family === 'qwen21'" class="hint rec-lora">
-          <label class="check" title="madebyollin's Texture-Fix VAE: the same pictures, but fine texture (skin, fabric, foliage, hair) comes out clean instead of with the stock VAE's faint checkerboard. 1.35 GB, downloaded once; Qwen research licence (non-commercial), like the model. Switch off to use the model's own VAE.">
-            <input type="checkbox" v-model="opts.texture_vae" @change="saveOpts"> 🧽 <b>Texture-fix VAE</b>: cleaner fine texture, no checkerboard (1.35 GB once; non-commercial, like the model)</label>
+        <div v-if="family === 'qwen21' || family === 'krea2'" class="hint rec-lora">
+          <label class="check" :title="'madebyollin\'s Texture-Fix VAE: the same pictures, but fine texture (skin, fabric, foliage, hair) comes out clean instead of with the stock VAE\'s faint checkerboard and blur. ' + (family === 'krea2' ? '254 MB, downloaded once; Apache-2.0.' : '1.35 GB, downloaded once; Qwen research licence (non-commercial), like the model.') + ' Switch off to use the model\'s own VAE.'">
+            <input type="checkbox" v-model="opts.texture_vae" @change="saveOpts"> 🧽 <b>Texture-fix VAE</b>: cleaner fine texture, no checkerboard ({{ family === 'krea2' ? '254 MB once' : '1.35 GB once; non-commercial, like the model' }})</label>
         </div>
         <div v-if="family === 'zimage' && currentModel?.engine === 'mlx' && !form.loras.some((l) => l.name === 'zit_fdpo_v1')" class="hint rec-lora">
           ✨ <b>Flow-DPO</b> makes Z-Image Turbo's light richer (less flat or plastic): a 170 MB LoRA (Apache-2.0), at 0.6.
