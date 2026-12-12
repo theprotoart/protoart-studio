@@ -136,10 +136,17 @@ def save_parts(module, folder, progress=None, label="", keep=False):
     return order
 
 
-def read_parts(folder):
+def read_parts(folder, names=None):
+    """The weights in a part's files: the ones the copy lists (protoart_quant.json), else its numbered files. Never
+    macOS's "._" files, which it writes beside every file on drives formatted for Windows too (exFAT, FAT)."""
     import mlx.core as mx
+    folder = Path(folder)
+    if names:
+        files = [folder / n for n in names]
+    else:
+        files = sorted((f for f in folder.glob("*.safetensors") if f.stem.isdigit()), key=lambda p: int(p.stem))
     out = []
-    for f in sorted(Path(folder).glob("*.safetensors"), key=lambda p: int(p.stem) if p.stem.isdigit() else 0):
+    for f in files:
         out.extend(mx.load(str(f)).items())
     return out
 
@@ -185,9 +192,10 @@ def load_picture_parts(folder):
     m = meta(folder)
     t = Krea2Transformer(**(m.get("transformer_overrides") or {}))
     apply_plan(t, m["transformer"], m.get("group_size", GROUP))
-    t.load_weights(read_parts(Path(folder) / "transformer"), strict=True)
+    files = m.get("files") or {}
+    t.load_weights(read_parts(Path(folder) / "transformer", files.get("transformer")), strict=True)
     vae = QwenVAE()
-    vae.load_weights(read_parts(Path(folder) / "vae"), strict=True)
+    vae.load_weights(read_parts(Path(folder) / "vae", files.get("vae")), strict=True)
     mx.eval(t.parameters(), vae.parameters())
     return t, vae
 
@@ -199,7 +207,7 @@ def load_reader(folder):
     m = meta(folder)
     te = Krea2TextEncoder()
     apply_plan(te, m["text_encoder"], m.get("group_size", GROUP))
-    te.load_weights(read_parts(Path(folder) / "text_encoder"), strict=True)
+    te.load_weights(read_parts(Path(folder) / "text_encoder", (m.get("files") or {}).get("text_encoder")), strict=True)
     mx.eval(te.parameters())
     return te
 

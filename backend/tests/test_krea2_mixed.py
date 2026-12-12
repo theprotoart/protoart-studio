@@ -59,6 +59,9 @@ def test_made_and_read_back_identical():
         with tempfile.TemporaryDirectory() as d:
             m = K.quantize_and_save(t, vae, None, d, overrides=ov, keep=True)
             assert set(m["transformer"].values()) == {2, 3, 4} and len(m["files"]["transformer"]) > 1
+            for part in ("transformer", "vae"):  # macOS's "._" files on an exFAT drive: never read
+                (Path(d) / part / "._0.safetensors").write_bytes(b"\x00\x05\x16\x07" + b"\x00" * 60)
+            assert len(K.read_parts(Path(d) / "vae")) == len(K.read_parts(Path(d) / "vae", m["files"]["vae"]))
             t2, v2 = K.load_picture_parts(d)
             a, b = dict(tree_flatten(t.parameters())), dict(tree_flatten(t2.parameters()))
             assert a.keys() == b.keys() and all(mx.array_equal(a[k], b[k]).item() for k in a)
