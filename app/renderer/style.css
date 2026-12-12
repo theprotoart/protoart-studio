@@ -779,3 +779,12 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .flow-cmp-tag { position: absolute; top: 8px; font-size: 11px; background: rgba(0,0,0,0.6); color: #fff; padding: 2px 7px; border-radius: 10px; pointer-events: none; }
 .flow-cmp-tag.l { left: 8px; } .flow-cmp-tag.r { right: 8px; }
 .flow-cmp-range { width: 100%; }
+
+/* 🔔 Models: downloads available for models already on this Mac */
+.extras-bell { font-size: 0.85em; }
+.model-extras { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line, #3a3d44); border-radius: 8px; }
+.model-extras h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; }
+.model-extras h3 .ghost { margin-left: auto; }
+.extra-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line, #3a3d44); }
+.extra-row .extra-what { flex: 1; min-width: 0; }
+.extra-row button { flex: none; }

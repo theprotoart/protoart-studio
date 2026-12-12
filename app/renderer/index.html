@@ -69,10 +69,10 @@
       <button :class="{active: tab==='library'}" @click="openLibrary()"><i class="led"></i>Library</button>
       <div class="nav-more-wrap">
         <button class="nav-more" :class="{active: ['train', 'models', 'settings', 'help'].includes(tab), open: navMore}" @click="navMore = !navMore"
-                :aria-expanded="navMore" title="Train, Models, Settings and How to"><i class="led"></i>{{ ({train: 'Train', models: 'Models', settings: 'Settings', help: 'How to'})[tab] || 'More' }} ▾</button>
+                :aria-expanded="navMore" title="Train, Models, Settings and How to"><i class="led"></i>{{ ({train: 'Train', models: 'Models', settings: 'Settings', help: 'How to'})[tab] || 'More' }}<span v-if="extrasNew" class="extras-bell" :title="extrasNew + ' new download(s) available for your models: see 📦 Models'"> 🔔</span> ▾</button>
         <div v-if="navMore" class="nav-more-menu" role="menu" @click="navMore = false">
           <button role="menuitem" :class="{active: tab==='train'}" @click="openTrain()">🎓 Train</button>
-          <button role="menuitem" :class="{active: tab==='models'}" @click="tab='models'">📦 Models</button>
+          <button role="menuitem" :class="{active: tab==='models'}" @click="tab='models'">📦 Models<span v-if="extrasNew" class="extras-bell"> 🔔 {{ extrasNew }}</span></button>
           <button role="menuitem" :class="{active: tab==='settings'}" @click="tab='settings'; loadLogTail()">⚙️ Settings</button>
           <button role="menuitem" :class="{active: tab==='help'}" @click="tab='help'">❓ How to</button>
         </div>
@@ -2388,8 +2388,16 @@
 
 
   <!-- ============================ MODELS ============================ -->
-  <main v-if="tab==='models'" class="models-tab">
+  <main v-if="tab==='models'" class="models-tab" @vue:mounted="extrasMarkSeen()">
     <div class="model-panels">
+      <section class="model-extras" aria-label="Downloads available for your models">
+        <h3>🔔 Downloads available for your models <span class="hint">· {{ modelExtras.length ? modelExtras.length + ' for models already on this Mac' : 'nothing new: your models have everything' }}</span>
+          <button class="ghost small" @click="refreshExtras()" title="Look again for decoders and fixes that go with the models on this Mac">↻ Check again</button></h3>
+        <div v-for="x in modelExtras" :key="x.key" class="extra-row">
+          <span class="extra-what">{{ x.icon }} <b>{{ x.title }}</b> <span class="hint">· {{ x.size }} · for {{ x.models.join(', ') }}{{ x.recommended ? '' : ' · optional' }}</span><br><span class="hint">{{ x.why }}</span></span>
+          <button :class="x.recommended ? 'primary small' : 'ghost small'" :disabled="!!extrasBusy || busy" @click="getExtra(x)">{{ extrasBusy === x.key ? 'Downloading…' : x.kind === 'remake' ? '🩹 Remake' : 'Get it' }}</button>
+        </div>
+      </section>
       <div class="fold-all-links models-fold-all"><button class="link small" @click="modelsFoldAll(true)" title="Fold every panel and model group down to its title">collapse all</button> /
         <button class="link small" @click="modelsFoldAll(false)" title="Open every panel and model group">expand all</button></div>
       <section v-if="recommendedModels().length" class="rec-models" aria-label="Recommended for this Mac">

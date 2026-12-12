@@ -93,3 +93,23 @@ def test_worker_and_app_wiring():
     e = (ROOT / "backend" / "engine.py").read_text()
     assert '"vae_fix": vae_fix' in e
     assert 'v-model="opts.texture_vae"' in html
+
+
+def test_asked_at_the_models_download():
+    import engine
+    e = engine.Engine.__new__(engine.Engine)
+    assert engine.Engine.vae_fix_info("ernie") is None
+    info = engine.Engine.vae_fix_info("krea2")
+    assert info and info["kind"] == "texture" and info["mb"] == 254 and info["setting"] == "texture_vae"
+    assert engine.Engine.vae_fix_info("zimage")["kind"] == "ultraflux"
+    try:
+        e.download_vae_fix("ernie")
+        raise AssertionError("no decoder for ERNIE")
+    except engine.UserError:
+        pass
+    src = (ROOT / "backend" / "engine.py").read_text()
+    assert '"vae_fix": fixes.get(v["family"])' in src
+    b = (ROOT / "backend" / "bee_backend.py").read_text()
+    assert 'kind == "vae_fix_get"' in b and '"vae_fix_get"' in b.split("HEAVY = (")[1].split(")")[0]
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert "const fixAsk = await this.vaeFixAsk(m);" in app and 'runJob("vae_fix_get"' in app

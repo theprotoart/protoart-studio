@@ -352,6 +352,15 @@ const CHECK = `
                                      const all = vm.FLOW_TOOL_GROUPS.flatMap((g) => g.tools);
                                      const missing = vm.FLOW_TOOLS.map((t) => t.id).filter((id) => !all.includes(id));
                                      if (missing.length) window.__errors.push("chain-tools-menu: tools not in the menu: " + missing.join(", ")); }],
+      ["models-extras", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = "";  // 🔔 downloads available for installed models
+                                  const pick = (fam) => vm.models.find((m) => m.family === fam);
+                                  for (const [fam, fx] of [["krea2", { kind: "texture", name: "Krea 2", mb: 254, licence: "Apache-2.0", setting: "texture_vae", have: false }],
+                                                           ["zimage", { kind: "ultraflux", name: "UltraFlux", mb: 335, licence: "Apache-2.0", setting: "ultraflux_vae", have: false }]]) {
+                                    const m = pick(fam);
+                                    if (m) { m.cached = true; m.vae_fix = fx; }
+                                  }
+                                  vm.tab = "models";
+                                  if (vm.modelExtras.length < 1) window.__errors.push("models-extras: no downloads listed"); }],
       ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
                                    vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
                                                { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],

@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -2201,6 +2201,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
+              "<b>🔔 Downloads available for your models</b> (top of 📦 Models, with <b>↻ Check again</b>): decoders and fixes that go with models you already have, each with <b>Get it</b>. A 🔔 on the menu and a note when the app opens tell you when there's something new.",
+              "<b>📦 Decoders asked at Download</b>: downloading Qwen-Image 2.1, Krea 2, Z-Image or a FLUX.1 model now asks whether to get its picture decoder too (🧽 texture-fix or 🔬 UltraFlux), so everything is on your Mac at once instead of at the first picture.",
               "<b>🖌 FLUX.1 Fill</b> (Black Forest Labs' FLUX.1 Tools): the model made for filling in. Paint over part of a picture in Image to image → ✨ Edit with words, pick <b>FLUX.1 Fill</b> as the model and say what goes there; or ↔ Expand with <b>🖌 FLUX.1 Fill</b>. Only what you paint (or the new edges) changes. It's made once from BFL's files (📦 Models → FLUX.1 → Download: ~33.5 GB, then a copy sized for your Mac, 3-bit on 8 GB). FLUX.1 [dev] non-commercial licence.",
               "<b>🩹 Krea 2 small copy: the detail fix</b>. Before each 2- and 3-bit layer is shrunk, its strongest patterns are kept at full precision beside it, so the rounding loses much less fine detail. New copies get it by themselves. A copy you already have shows <b>🩹 Remake with the detail fix</b> on its card in 📦 Models (an hour or more, from Krea's original files; your copy keeps working meanwhile). About 340 MB more, ~2% more time per step.",
               "<b>🔬 UltraFlux decoder</b> for Z-Image and FLUX.1 (a switch under the model in Create, off until you turn it on): the FLUX.1 picture decoder post-trained on 4K pictures for finer detail (Apache-2.0, 335 MB once). It's at its best on big pictures and upscales; on a 1024 px picture some people find it over-sharpens, so compare with it off.",
@@ -3157,6 +3159,8 @@ const protoartApp = createApp({
               "<b>🧽 Texture-fix VAE</b> (Qwen-Image 2.1 and Krea 2; the switch is under the model in Create): the last step of making a picture, turning the model's work into pixels, done by a retrained decoder that draws fine texture without the stock one's faint checkerboard and softness. It applies to making and editing pictures, in Create, Image to image and Chain. Downloaded once when you're online (until then the model's own decoder is used): 1.35 GB for Qwen-Image 2.1 (Qwen research licence, non-commercial, like the model), 254 MB for Krea 2 (Apache-2.0). Unofficial, by madebyollin.",
               "<b>🖌 FLUX.1 Fill</b> (Image to image): the full FLUX.1 model trained to fill holes. <b>Painted area</b>: ✨ Edit with words → Model: FLUX.1 Fill, paint over what to change, and say what goes there (“a red scarf”, “empty sky”). A small area is worked on cropped with some picture around it, at full size; everything you didn't paint stays exactly as it was. <b>↔ Expand</b>: Fill the new area with → 🖌 FLUX.1 Fill (the prompt is optional). It's ~20 steps of a 12B model: a few minutes at 768 px on an 8 GB Mac. Get it in 📦 Models → FLUX.1 (made once from BFL's files; agree to its licence on Hugging Face first). Non-commercial licence.",
               "<b>🩹 Krea 2's detail fix</b> (its small copy for 8 GB Macs): shrinking most of Krea 2 to 2 bits rounds away fine detail. With the fix, each shrunk layer's strongest patterns are worked out (an SVD, the method of SVDQuant) and kept at full precision beside it, and only the rest is rounded, in finer steps. Copies made from now on have it; for an older copy press <b>🩹 Remake with the detail fix</b> on its card in 📦 Models. It needs Krea's original files in the copy's folder and takes an hour or more; the copy you have works until the new one is ready.",
+              "<b>🔔 Downloads available for your models</b> (the top of 📦 Models): extras for models already on this Mac, such as a 🧽 texture-fix or 🔬 UltraFlux decoder that isn't downloaded yet, or 🩹 the detail fix for Krea 2's small copy. Press <b>Get it</b> (or 🩹 Remake) on one; <b>↻ Check again</b> looks again. When there's something new, the More menu shows 🔔 and the app says so when it opens; opening 📦 Models clears the 🔔 (the list stays until they're downloaded).",
+              "<b>Getting the decoders</b>: when you download Qwen-Image 2.1, Krea 2, Z-Image or a FLUX.1 model in 📦 Models, it asks whether to get its decoder too. <b>Get it too</b> downloads it right after the model (UltraFlux is also switched on). <b>Cancel</b> leaves it: the texture-fix switch goes off so nothing downloads at the first picture; switch either on under the model in Create later and it downloads then.",
               "<b>🔬 UltraFlux decoder</b> (Z-Image and FLUX.1; the switch is under the model in Create, off until you turn it on): UltraFlux's picture decoder, the FLUX.1 one post-trained on 4K pictures for fine detail. Best on big pictures (2 MP and up, upscales); at 1024 px it can over-sharpen or shift things slightly, so try a picture with it on and off. 335 MB, downloaded once; Apache-2.0." ] },
             { h: "CLIP skip: what it is", items: [
               "The text encoder reads your prompt in layers, each one more refined than the last. <b>CLIP skip</b> takes the prompt's meaning from an earlier layer instead of the very last one.",
@@ -4194,6 +4198,8 @@ const protoartApp = createApp({
       presetSaveOpen: false,  // Create's header: the Save-as-preset line
       ptoolsMore: loadJSON("protoart.ptoolsMore", false),
       navMore: false,
+      extrasSeen: (() => { try { return JSON.parse(localStorage.getItem("protoart.extrasSeen") || "[]"); } catch (e) { return []; } })(),
+      extrasBusy: "",
       faceRefs: loadJSON("protoart.faceRefs", true),
       editPresets: [], editPresetSel: "", editPresetName: "", editPresetWords: true, editPresetOpen: false, editLoraPick: "",  // 💾 Edit presets  // 🔍 Edit with words: a close-up of each extra picture's face too
       settingsQuery: "",  // 🔍 Settings: find a setting (sections without it are hidden while you search)
@@ -4368,6 +4374,34 @@ const protoartApp = createApp({
     },
     downloadableCount() {
       return this.models.filter((m) => !this.isInstalled(m)).length;
+    },
+    // 🔔 Downloads available for models already on this Mac (as ComfyUI's manager says when something's missing or
+    // new): each model's 🧽 texture-fix / 🔬 UltraFlux decoder that isn't here yet, and 🩹 Krea 2's detail fix for
+    // a copy made before it. One entry per download (Z-Image and FLUX.1 share UltraFlux's).
+    modelExtras() {
+      const out = new Map();
+      for (const m of this.models) {
+        if (!m.cached) continue;
+        const f = m.vae_fix;
+        if (f && !f.have) {
+          const key = "dec:" + f.name + ":" + f.kind;
+          const name = m.label.split(" · ")[0];
+          if (out.has(key)) { out.get(key).models.push(name); continue; }
+          const size = f.mb >= 1000 ? (f.mb / 1000).toFixed(2) + " GB" : f.mb + " MB";
+          out.set(key, f.kind === "texture"
+            ? { key, icon: "🧽", title: `Texture-fix decoder for ${f.name}`, size, family: m.family, kind: "decoder", setting: f.setting,
+                why: `Cleaner fine texture (skin, fabric, leaves, hair) without the stock decoder's faint checkerboard. ${f.licence} licence.`, models: [name], recommended: true }
+            : { key, icon: "🔬", title: "UltraFlux decoder", size, family: m.family, kind: "decoder", setting: f.setting,
+                why: "Sharper fine detail, best on big pictures and upscales (optional: can over-sharpen at 1024 px). Apache-2.0.", models: [name], recommended: false });
+        }
+        if (m.krea2_mixed && !m.krea2_detail_fix)
+          out.set("fix:krea2", { key: "fix:krea2", icon: "🩹", title: "Detail fix for Krea 2's small copy", size: "~340 MB, an hour or more", kind: "remake", model: m,
+                                 why: "Made again from Krea's originals so the 2-bit rounding loses much less fine detail.", models: [m.label.split(" · ")[0]], recommended: true });
+      }
+      return [...out.values()];
+    },
+    extrasNew() {  // the ones not seen yet: the 🔔 on the menu
+      return this.modelExtras.filter((x) => !this.extrasSeen.includes(x.key)).length;
     },
     shopModels() {
       const q = this.shop.search.trim().toLowerCase();
@@ -5993,6 +6027,7 @@ const protoartApp = createApp({
           clearTimeout(slow);
         }
         this.queue = this.queue.filter((x) => x.cmd !== "preload");
+        if (this.extrasNew) setTimeout(() => { if (!this.status || /^Ready/.test(this.status)) this.status = `🔔 ${this.extrasNew} new download${this.extrasNew > 1 ? "s" : ""} available for your models: see 📦 Models`; }, 2500);
         // 1.6.31 builds set a 2048 work size with ⚡ Draft in Image to image; under 16 GB that runs out of memory
         if (!this.h3SpeedEdit() && this.form.h3_side === "2048" && this.form.h3_speed) { this.form.h3_side = ""; this.form.h3_speed = ""; }
         this.loadContentStatus();
@@ -7610,13 +7645,70 @@ const protoartApp = createApp({
         "It's made once from Black Forest Labs' own files: about 33.5 GB into your downloads folder, then a copy shrunk for this Mac's memory (about 6.5 GB on an 8 GB Mac) beside it. Making the copy reads all of it and can take an hour or more on an 8 GB Mac." +
         "\n\nIts files are behind a licence (FLUX.1 [dev] Non-Commercial: pictures for personal use): if you haven't yet, open huggingface.co/black-forest-labs/FLUX.1-Fill-dev, sign in, press Agree, and save a Hugging Face access token in Settings → Models." +
         "\n\nIt's used for 🖌 painted areas (Image to image → Edit with words → FLUX.1 Fill) and ↔ Expand.", "Download and make it"))) return;
+      const fixAsk = await this.vaeFixAsk(m);  // 🧽 / 🔬 its decoder too? (asked now, fetched after the model)
       this.status = `Downloading ${m.label}…`;
       const res = await this.runJob("model_download", { model: m.id });
+      if (res && fixAsk) {
+        this.status = `Downloading ${fixAsk.name}…`;
+        if (await this.runJob("vae_fix_get", { family: m.family })) {
+          if (fixAsk.setting === "ultraflux_vae") { this.opts.ultraflux_vae = true; this.saveOpts(); }
+        }
+      }
       this.models = await call("list_models");
       if (res && res.check) this.modelCheck = { ...this.modelCheck, [m.id]: res.check };
       if (res) this.status = res.already ? `${m.label} is already on this Mac`
         : res.check && res.check.bad.length ? `⚠ ${m.label} downloaded, but ${res.check.bad.length} file(s) came out damaged: press ⟲ Download again on its card in 📦 Models`
         : `${m.label} downloaded and checked: it's in Create's model list`;
+    },
+    async getExtra(x) {  // 🔔 one of Models' “downloads available”
+      if (x.kind === "remake") return this.krea2Remake(x.model);
+      this.extrasBusy = x.key;
+      try {
+        this.status = `Downloading the ${x.title.charAt(0).toLowerCase() + x.title.slice(1)} (${x.size})…`;
+        if (await this.runJob("vae_fix_get", { family: x.family })) {
+          if (x.setting === "ultraflux_vae") this.opts.ultraflux_vae = true;
+          else this.opts.texture_vae = true;
+          this.saveOpts();
+          this.status = `${x.icon} ${x.title} is on this Mac and switched on (under the model in Create)`;
+        }
+        this.models = await call("list_models");
+      } finally {
+        this.extrasBusy = "";
+      }
+    },
+    async refreshExtras() {  // ↻ Check again
+      this.models = await call("list_models");
+      const n = this.modelExtras.length;
+      this.status = n ? `🔔 ${n} download${n > 1 ? "s" : ""} available for your models: see the top of 📦 Models` : "✓ Your models have everything available";
+    },
+    extrasMarkSeen() {  // opening 📦 Models: the 🔔 on the menu goes (the list stays until they're downloaded)
+      const keys = this.modelExtras.map((x) => x.key);
+      if (keys.every((k) => this.extrasSeen.includes(k))) return;
+      this.extrasSeen = [...new Set([...this.extrasSeen, ...keys])];
+      try { localStorage.setItem("protoart.extrasSeen", JSON.stringify(this.extrasSeen)); } catch (e) { /* (not kept) */ }
+    },
+    // 🧽 / 🔬 At a model's Download: the picture decoder that goes with it (Qwen-Image 2.1 and Krea 2: the texture-fix
+    // VAE, on by default; Z-Image and FLUX.1: UltraFlux's, off by default). Yes: fetched with the model (UltraFlux:
+    // and switched on). No: the texture-fix switch goes off (so it isn't fetched at the first picture) and UltraFlux
+    // stays off. Either can be changed under the model in Create. -> {name, setting} to fetch, or null.
+    async vaeFixAsk(m) {
+      const f = m.vae_fix;
+      if (!f || f.have || m.cached) return null;
+      const size = f.mb >= 1000 ? (f.mb / 1000).toFixed(2) + " GB" : f.mb + " MB";
+      const tex = f.kind === "texture";
+      const title = tex ? `Also get the texture-fix decoder for ${f.name}?` : "Also get the UltraFlux decoder?";
+      const body = tex
+        ? `madebyollin's retrained picture decoder for ${f.name}: the same pictures, but fine texture (skin, fabric, leaves, hair) comes out clean instead of with the stock decoder's faint checkerboard and softness. ${size}, ${f.licence} licence.` +
+          "\n\nYou can switch it on or off later under the model in Create (🧽 Texture-fix VAE)."
+        : `UltraFlux's picture decoder (Apache-2.0, ${size}): the FLUX.1 decoder post-trained on 4K pictures for finer detail. It's at its best on big pictures and upscales; on a 1024 px picture some people find it over-sharpens or shifts things a little.` +
+          "\n\nYes downloads it and switches it on (🔬 UltraFlux decoder, under the model in Create), so you can compare pictures with it on and off.";
+      const yes = await this.confirmAsk(title, body, tex ? "Get it too" : "Get it and switch it on", "Not now");
+      if (!yes && tex && this.opts.texture_vae !== false) {
+        this.opts.texture_vae = false;
+        this.saveOpts();
+        this.status = "🧽 The texture-fix decoder is off: switch it on under the model in Create whenever you like (it downloads then).";
+      }
+      return yes ? { name: tex ? `the texture-fix decoder for ${f.name}` : "UltraFlux's decoder", setting: f.setting } : null;
     },
     // 🪶 Krea 2's small copy for 8 GB Macs: it's made from Krea's ~36 GB originals, in a folder you choose (an external
     // drive is fine). Asked before its Download: where, and a word on what happens (backend krea2_mixed.py).

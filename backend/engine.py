@@ -1163,6 +1163,7 @@ class Engine:
 
     def list_models(self):
         ram = total_ram_gb()
+        fixes = {f: self.vae_fix_info(f) for f in ("qwen21", "krea2", "zimage", "flux")}  # 🧽 / 🔬 decoders
         return [
             {"id": k, "label": v["label"], "family": v["family"], "defaults": v["defaults"],
              "quant": "8 GB version (4/8-bit)" if v.get("moss") and _moss_small(ram) else v.get("quant"),
@@ -1170,6 +1171,7 @@ class Engine:
              "min_ram_gb": v["min_ram_gb"], "low_memory_min_ram_gb": v.get("low_memory_min_ram_gb"),
              "edit_min_ram_gb": v.get("edit_min_ram_gb"), "krea2_mixed": bool(v.get("krea2_mixed")),
              "krea2_detail_fix": bool(v.get("krea2_mixed")) and self._krea2_has_fix(),
+             "vae_fix": fixes.get(v["family"]) if v.get("engine") == "mlx" and not v.get("flux_fill") else None,
              "cached": self.spec_cached(v), "disk_gb": v.get("disk_gb"),
              "has_original": bool(v.get("local_name") and self.local_copy(v) and v.get("repo")
                                   and self._is_cached(v["repo"])),
@@ -3533,12 +3535,25 @@ class Engine:
                 return None
         elif getattr(self, "texture_vae", True) is False:
             return None
+        try:
+            return self._vae_fix_folder(fx, allow_download)
+        except UserError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            print(f"[texture-fix VAE] {e}: the model's own VAE is used", flush=True)
+            return None
+
+    def _vae_fix_folder(self, fx, allow_download=True):
+        """The decoder's folder for mflux (qwen21_vae_fix.folder_for), downloaded first if it isn't here. None when it
+        isn't here and can't be fetched now (not allowed, strict offline, or a failed download)."""
+        import net
+        import qwen21_vae_fix as fix
+        from huggingface_hub import snapshot_download
         what = "UltraFlux's decoder" if fx is fix.ULTRAFLUX else f"the texture-fix VAE for {fx['name']}"
         pats = fix.files_of(fx)
-        import net
-        from huggingface_hub import snapshot_download
         try:
             snap = snapshot_download(fx["repo"], revision=fix.REVISION, allow_patterns=pats, local_files_only=True)
+            return fix.folder_for(snap, fx.get("sub"))
         except Exception:  # noqa: BLE001
             if not allow_download or getattr(net, "strict", False):
                 return None
@@ -3550,11 +3565,38 @@ class Engine:
             except Exception as e:  # noqa: BLE001
                 print(f"[texture-fix VAE] download failed ({e}): the model's own VAE is used", flush=True)
                 return None
-        try:
             return fix.folder_for(snap, fx.get("sub"))
-        except Exception as e:  # noqa: BLE001
-            print(f"[texture-fix VAE] {e}: the model's own VAE is used", flush=True)
+
+    @staticmethod
+    def vae_fix_info(family):
+        """The picture decoder that goes with a family (📦 Models asks about it at the model's Download): what it is
+        and whether it's on this Mac. None for families without one."""
+        import qwen21_vae_fix as fix
+        fx = fix.FIXES.get(family)
+        if fx is None:
             return None
+        have = False
+        try:
+            from huggingface_hub import snapshot_download
+            snap = snapshot_download(fx["repo"], revision=fix.REVISION, allow_patterns=fix.files_of(fx),
+                                     local_files_only=True)
+            fix.folder_for(snap, fx.get("sub"))
+            have = True
+        except Exception:  # noqa: BLE001
+            pass
+        return {"kind": "ultraflux" if fx is fix.ULTRAFLUX else "texture", "name": fx["name"], "mb": fx["mb"],
+                "licence": fx["licence"], "setting": fx["setting"], "have": have}
+
+    def download_vae_fix(self, family):
+        """📦 Models: a family's decoder downloaded now (asked at the model's Download), whatever its switch says."""
+        import qwen21_vae_fix as fix
+        fx = fix.FIXES.get(family)
+        if fx is None:
+            raise UserError("There's no extra decoder for that kind of model.")
+        if self._vae_fix_folder(fx, allow_download=True) is None:
+            raise UserError("The decoder couldn't be downloaded just now: it'll be fetched the first time it's used "
+                            "with its switch on (under the model in Create).")
+        return {"family": family, "downloaded": True}
 
     def _klein_prepare(self, spec):
         """🧩 Your FLUX.2 Klein checkpoint -> the folder of its 4-bit copy, made once (klein_ckpt.py, in the fast
