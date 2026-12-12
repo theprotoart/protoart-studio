@@ -188,22 +188,26 @@ MODELS = {
         "download_gb": 5.9, "engine_gb": 1.5, "min_ram_gb": 8, "license": "Apache-2.0",
         "defaults": {"width": 1024, "height": 1024, "steps": 9, "cfg": 1.0},
     },
-    # Qwen-Image 2.1 (Alibaba Qwen, 7B; Qwen research licence: non-commercial) and its 8-step Turbo. 24 GB+.
+    # Qwen-Image 2.1 (Alibaba Qwen, 7B; Qwen research licence: non-commercial) and its 8-step Turbo. 24 GB+ keeps it all
+    # loaded (~10 GB at 4-bit); on 8-16 GB Macs (low_ram) the fast engine reads each new prompt with its Qwen3-VL-8B text
+    # reader (~5 GB) on its own, then loads the ~4.8 GB picture model (mlx_worker._qwen21_*: the same pictures).
+    # Editing reads the pictures with that reader too, so it stays 24 GB+.
     "qwen21_turbo_mlx_q4": {
-        "label": "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (24 GB+, non-commercial)", "family": "qwen21",
+        "label": "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (non-commercial)", "family": "qwen21",
         "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/qwen-image-2-1-turbo-mflux-q4",
         "mlx_revision": "84970354375db04f65d3cd23ee7890ca11956e37", "mlx_base": "qwen-image-2.1-turbo",
         # ✏️ the same weights edit pictures too (mflux's QwenImage21Edit: up to 10 pictures, 8 steps, no guidance)
         "mlx_edit_class": "mflux.models.qwen21.variants.edit.qwen_image_21_edit:QwenImage21Edit",
-        "mflux_min": [0, 24], "download_gb": 10.0, "engine_gb": 1.5, "min_ram_gb": 24,
-        "license": "Qwen Research (non-commercial)",
+        "mflux_min": [0, 24], "download_gb": 10.0, "engine_gb": 1.5, "min_ram_gb": 24, "low_memory_min_ram_gb": 8,
+        "edit_min_ram_gb": 24, "license": "Qwen Research (non-commercial)",
         "defaults": {"width": 1024, "height": 1024, "steps": 8, "cfg": 1.0},
     },
     "qwen21_mlx_q4": {
-        "label": "Qwen-Image 2.1 · 4-bit · ⚡ fast engine (24 GB+, 40 steps, non-commercial)", "family": "qwen21",
+        "label": "Qwen-Image 2.1 · 4-bit · ⚡ fast engine (40 steps, non-commercial)", "family": "qwen21",
         "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/qwen-image-2-1-mflux-q4",
         "mlx_revision": "b6c0fc76350650482d13aea89b316c28cd487f7f", "mlx_base": "qwen-image-2.1",
-        "download_gb": 10.6, "engine_gb": 1.5, "min_ram_gb": 24, "license": "Qwen Research (non-commercial)",
+        "download_gb": 10.6, "engine_gb": 1.5, "min_ram_gb": 24, "low_memory_min_ram_gb": 8,
+        "license": "Qwen Research (non-commercial)",
         "defaults": {"width": 1024, "height": 1024, "steps": 40, "cfg": 1.0},
     },
     # Krea 2 Turbo (Krea, Qwen-Image VAE; Krea 2 Community licence): 8 steps, ~16 GB at 4-bit with its full-precision
@@ -1140,6 +1144,7 @@ class Engine:
              "quant": "8 GB version (4/8-bit)" if v.get("moss") and _moss_small(ram) else v.get("quant"),
              "download_gb": v["download_gb"], "pe_gb": v.get("pe_gb"),
              "min_ram_gb": v["min_ram_gb"], "low_memory_min_ram_gb": v.get("low_memory_min_ram_gb"),
+             "edit_min_ram_gb": v.get("edit_min_ram_gb"),
              "cached": self.spec_cached(v), "disk_gb": v.get("disk_gb"),
              "has_original": bool(v.get("local_name") and self.local_copy(v) and v.get("repo")
                                   and self._is_cached(v["repo"])),
@@ -3383,6 +3388,12 @@ class Engine:
         if self.sdxl_mlx is not None:
             self.sdxl_mlx.stop()
         ram = total_ram_gb()
+        if variant == "edit" and spec.get("edit_min_ram_gb") and 0 < ram < spec["edit_min_ram_gb"]:
+            # Qwen-Image 2.1 makes pictures on 8 GB Macs (its prompt reader runs on its own), but editing reads the
+            # pictures with that reader while the picture model works: that needs it all loaded
+            raise UserError(f"Editing with {spec['label'].split(' · ')[0]} needs {spec['edit_min_ram_gb']} GB of memory "
+                            f"and this Mac has {ram} GB. It still makes new pictures here (Create). For Edit with words, "
+                            "pick FLUX.2 Klein 4B or 9B.")
         if 0 < ram < 16:
             self.drop_helpers()
         if self.mlx is None:

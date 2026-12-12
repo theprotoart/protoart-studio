@@ -318,6 +318,10 @@ class Worker:
         self.k2_cache = {}   # Krea 2 on 16 GB Macs: read prompts, kept while the picture model is loaded again
         self.k2_repo = None
         self.k2_tok = None
+        self.q21_cache = {}  # Qwen-Image 2.1 on Macs under 20 GB: read prompts, kept while the picture model reloads
+        self.q21_repo = None
+        self.q21_tok = None
+        self.q21_parted = False
         self.path = None
         self.reuse = {"skip": frozenset(), "next": 0, "prev": None, "reused": 0, "ratio": 0.0}
 
@@ -513,7 +517,14 @@ class Worker:
                 send({"type": "status", "msg": f"Loading {name} (its {self.quantize}-bit copy on this Mac)…"})
             elif saved:
                 send({"type": "status", "msg": f"Shrinking {name} to {q}-bit (first time only; it's saved for next time)…"})
-            if self.family == "krea2" and low_ram:
+            self.q21_parted = bool(self.family == "qwen21" and low_ram and variant != "edit")
+            if self.q21_parted:
+                # 🪶 Qwen-Image 2.1 on an 8-16 GB Mac: the picture model (~4.8 GB at 4-bit) without its Qwen3-VL-8B
+                # text reader (~5 GB at 4-bit), which reads each new prompt on its own (see generate)
+                if self.q21_repo != repo:
+                    self.q21_cache, self.q21_repo = {}, repo
+                self.model = self._qwen21_without_reader(klass, path, base, lora_kw)
+            elif self.family == "krea2" and low_ram:
                 # 🪶 Krea 2 on a 16 GB Mac: the picture model without its 8 GB text reader (read on its own: see generate)
                 if self.k2_repo != repo:
                     self.k2_cache, self.k2_repo = {}, repo
@@ -607,6 +618,73 @@ class Worker:
                                               tokenizer=self.k2_tok["qwen3vl"], text_encoder=reader,
                                               prompt_cache=self.k2_cache)
         del reader
+        gc.collect()
+        mx.clear_cache()
+
+    @staticmethod
+    def _qwen21_defs():
+        """Qwen-Image 2.1's weight list split in two: (the whole list, the text reader alone, everything else)."""
+        from mflux.models.qwen21.weights.qwen21_weight_definition import (
+            Qwen21NoTextEncoderWeightDefinition as NoReader, Qwen21WeightDefinition as D)
+        reader = [c for c in D.get_components() if c.name == "text_encoder"]
+        ReaderOnly = type("Qwen21ReaderOnly", (D,), {"get_components": staticmethod(lambda: reader)})
+        return D, ReaderOnly, NoReader
+
+    def _qwen21_without_reader(self, klass, path, base, lora_kw):
+        """Qwen-Image 2.1 built as mflux builds it (Qwen21Initializer.init), minus its Qwen3-VL-8B text reader, so the
+        two halves of the 4-bit download (~4.8 GB picture model, ~5 GB reader) are never in memory together on an 8 GB
+        Mac. The prompt is read beforehand by _qwen21_read_prompt into the shared prompt cache: the same pictures."""
+        import mlx.core as mx
+        from mflux.models.common.compute_precision import ComputePrecision
+        from mflux.models.common.config import ModelConfig
+        from mflux.models.common.resolution.path_resolution import PathResolution
+        from mflux.models.qwen21.model.qwen21_transformer.qwen21_transformer import Qwen21Transformer
+        from mflux.models.qwen21.model.qwen21_vae.qwen21_vae import Qwen21VAE
+        from mflux.models.qwen21.qwen21_initializer import Qwen21Initializer as I
+        from mlx import nn
+        _, _, NoReader = self._qwen21_defs()
+        root = PathResolution.resolve(path, NoReader.get_download_patterns())
+        if root is None:
+            raise ValueError("Qwen-Image 2.1's files weren't found")
+        m = klass.__new__(klass)
+        nn.Module.__init__(m)
+        I.init_config(m, ModelConfig.from_name(base))
+        m.small_text_encoder = False
+        I._init_tokenizers(m, str(root))
+        m.vae = Qwen21VAE()
+        m.transformer = Qwen21Transformer()
+        I.load_components(m, Path(root), NoReader, None, validate=True)
+        I.apply_lora(m, lora_kw.get("lora_paths"), lora_kw.get("lora_scales"), lora_kw.get("bake_lora", True))
+        m.compute_precision = ComputePrecision(None)
+        m.text_encoder = None
+        m.prompt_cache = self.q21_cache
+        self.q21_tok = m.tokenizers
+        self.q21_root = Path(root)
+        gc.collect()
+        mx.clear_cache()
+        return m
+
+    def _qwen21_read_prompt(self, prompts):
+        """Qwen-Image 2.1 (Macs under 20 GB): load only the text reader, read the prompts into self.q21_cache, free it."""
+        import types as _types
+        import mlx.core as mx
+        from mflux.models.qwen21.model.qwen21_text_encoder.qwen21_prompt_encoder import Qwen21PromptEncoder
+        from mflux.models.qwen21.model.qwen21_text_encoder.qwen21_text_encoder import Qwen21TextEncoder
+        from mflux.models.qwen21.qwen21_initializer import Qwen21Initializer as I
+        _, ReaderOnly, _ = self._qwen21_defs()
+        holder = _types.SimpleNamespace(text_encoder=Qwen21TextEncoder(), bits=None)
+        I.load_components(holder, self.q21_root, ReaderOnly, None, validate=True)
+        if len(self.q21_cache) > 16:
+            self.q21_cache.clear()
+        for p in prompts:
+            if p in self.q21_cache:
+                continue
+            emb, mask = Qwen21PromptEncoder.encode_prompt(prompt=p, prompt_cache={}, tokenizer=self.q21_tok["qwen21"],
+                                                          text_encoder=holder.text_encoder)
+            mx.eval(emb, mask)
+            self.q21_cache[p] = (emb, mask)  # (under the prompt as given: an empty one too)
+        holder.text_encoder = None
+        del holder
         gc.collect()
         mx.clear_cache()
 
@@ -1035,6 +1113,20 @@ class Worker:
                 self.load(repo, base, list(loras), self.low_ram, force=True, revision=self.revision, variant=variant, quantize=q)
                 m = self.model
             m.prompt_cache = self.k2_cache
+        if self.family == "qwen21" and self.q21_parted and getattr(m, "text_encoder", 1) is None:
+            # 🪶 Qwen-Image 2.1 on an 8-16 GB Mac: a new prompt is read with the picture model out of memory, then it's
+            # loaded again (the same prompt again, e.g. more seeds, starts at once)
+            need = [a["prompt"]] + ([neg] if neg and cfg > 1.0 else [])
+            if any(p not in self.q21_cache for p in need):
+                send({"type": "status", "msg": "Qwen-Image 2.1: reading the prompt (its text reader on its own, to fit this Mac's memory)…"})
+                repo, base, loras, variant, q = self.key
+                self.model = m = None
+                gc.collect()
+                mx.clear_cache()
+                self._qwen21_read_prompt(need)
+                self.load(repo, base, list(loras), self.low_ram, force=True, revision=self.revision, variant=variant, quantize=q)
+                m = self.model
+            m.prompt_cache = self.q21_cache
         if missing and cache_key not in prompt_cache:
             # Low-memory mode dropped the text encoder after the last prompt: reload to encode this one.
             repo, base, loras, variant, q = self.key

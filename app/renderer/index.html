@@ -113,7 +113,7 @@
             <option value="fibo2_turbo_mlx_q4" :disabled="['inpaint', 'outpaint'].includes(form.i2i_mode) || ramBlocked(editModelFibo())">FIBO 2.0 Edit Turbo · ✨ Edit with words (best for light, colours, season){{ ['inpaint', 'outpaint'].includes(form.i2i_mode) ? ' — not for this mode' : editModelFibo().cached ? '' : ' · ' + Math.round(editModelFibo().download_gb) + ' GB download' }}</option>
           </optgroup>
           <optgroup v-if="editModelQwen()" label="Qwen-Image 2.1 · ✨ Edit with words (24 GB+ Macs; non-commercial)">
-            <option value="qwen21_turbo_mlx_q4" :disabled="['inpaint', 'outpaint', 'combine'].includes(form.i2i_mode) || ramBlocked(editModelQwen())">Qwen-Image 2.1 Turbo · ✨ Edit with words{{ ['inpaint', 'outpaint', 'combine'].includes(form.i2i_mode) ? ' — not for this mode' : ramBlocked(editModelQwen()) ? ' — needs a 24 GB+ Mac' : editModelQwen().cached ? '' : ' · ' + Math.round(editModelQwen().download_gb) + ' GB download' }}</option>
+            <option value="qwen21_turbo_mlx_q4" :disabled="['inpaint', 'outpaint', 'combine'].includes(form.i2i_mode) || editRamBlocked(editModelQwen())">Qwen-Image 2.1 Turbo · ✨ Edit with words{{ ['inpaint', 'outpaint', 'combine'].includes(form.i2i_mode) ? ' — not for this mode' : editRamBlocked(editModelQwen()) ? ' — needs a 24 GB+ Mac' : editModelQwen().cached ? '' : ' · ' + Math.round(editModelQwen().download_gb) + ' GB download' }}</option>
           </optgroup>
           <optgroup v-if="editModelF3()" label="FLUX 3 Image Klein · ✨ Edit with words (up to 9 More pictures)">
             <option value="flux3_klein_mlx_q4" :disabled="['inpaint', 'outpaint'].includes(form.i2i_mode) || ramBlocked(editModelF3())">FLUX 3 Image Klein · ✨ Edit with words{{ ['inpaint', 'outpaint'].includes(form.i2i_mode) ? ' — not for this mode' : editModelF3().cached ? '' : ' · ' + Math.round(editModelF3().download_gb) + ' GB download' }}</option>
@@ -4911,7 +4911,7 @@
                 <span class="hint">Draw with:</span>
                 <div class="seg mod-seg">
                   <button :class="{on: !illusionQwen()}" @click="form.edit_model = 'flux2_klein9b_mlx_q4'; shp.ill = ''" title="FLUX.2 Klein 9B with the LoRA's Klein version (strength 1.0–1.5, 1.25 suggested)">FLUX.2 Klein 9B</button>
-                  <button :class="{on: illusionQwen()}" :disabled="ramBlocked(editModelQwen())" @click="form.edit_model = 'qwen21_turbo_mlx_q4'; shp.ill = ''" :title="'Qwen-Image 2.1 Edit with the LoRA\'s Qwen 2.1 version (strength 1.0, about 152 MB; non-commercial)' + (ramBlocked(editModelQwen()) ? ': needs a 24 GB+ Mac' : '')">Qwen-Image 2.1</button>
+                  <button :class="{on: illusionQwen()}" :disabled="editRamBlocked(editModelQwen())" @click="form.edit_model = 'qwen21_turbo_mlx_q4'; shp.ill = ''" :title="'Qwen-Image 2.1 Edit with the LoRA\'s Qwen 2.1 version (strength 1.0, about 152 MB; non-commercial)' + (editRamBlocked(editModelQwen()) ? ': needs a 24 GB+ Mac' : '')">Qwen-Image 2.1</button>
                 </div>
               </div>
               <div class="row small shape-size illusion-strength">

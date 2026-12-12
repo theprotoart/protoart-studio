@@ -1609,7 +1609,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.45";
+const APP_VERSION = "1.6.46";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // (FLUX.2 Klein: 🔄 Change it with its picture as the start, mflux 0.24)
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -2195,6 +2195,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
+              "<b>🪶 Qwen-Image 2.1 and Qwen-Image 2.1 Turbo now run on 8 GB and 16 GB Macs</b> (they needed 24 GB). On a Mac under 20 GB, each new prompt is read first by its text reader on its own (about 5 GB), then the picture model (about 4.8 GB) loads and draws, so the two are never in memory together. The pictures are the same as on a big Mac; a new prompt adds the time to load each half, and the same prompt again (more seeds) starts at once. The 10 GB download is the same. Editing with Qwen-Image 2.1 still needs 24 GB+ (it reads the pictures with that reader while it draws); FLUX.2 Klein edits on smaller Macs.",
+              "<b>💿 Neater install window</b>: no white border when you make it bigger, and the Applications folder always shows." ] },
             { h: "1.6.45: Pose transfer fixed", items: [
               "<b>✕ Clear clips</b> on the Video tab, like Create's ✕ Clear results: takes Your clips off the screen (all of them, or one with its ✕); they stay in the Library, and ↺ Show all brings them back.",
               "<b>↔ Drag your saved chains into your own order</b> (Chain → 📚 Templates → ⭐ My chains): drag a card onto another and a lit bar shows where it goes. The order is kept; a chain you've just saved comes first.",
@@ -3693,7 +3696,7 @@ const protoartApp = createApp({
               "<b>Sign in first (once):</b> Civitai now lets only signed-in accounts download most files. Make a free account on civitai.com, open <b>Account settings → API Keys → Add API key</b>, copy the key and paste it in the box in the Civitai card (<b>Save key only</b>, or <b>Save &amp; download</b>). The box shows until a key is saved; the key stays on this Mac and is only sent to civitai.com. Errors you may see and what they mean are in Troubleshooting → Civitai downloads.",
               "Filter by type (ERNIE, SDXL, SD 1.5) or search. <b>+ Add from your Mac</b> and <b>+ Add from Hugging Face</b> bring in models from elsewhere. In Create, the link under the model list opens this tab.",
               "<b>Keep everything big on an external drive</b>: Settings → <b>Downloaded models folder</b> (models the app downloads), <b>Image folder</b> (your pictures) and <b>📦 Model files the app keeps</b> (LoRAs, embeddings, checkpoints, VAEs, ControlNets, 8-bit copies, converted models: <i>Move to another drive…</i>). Each can move what you already have. <b>Main folder</b> is different: it only reads models you already keep somewhere, where they are. Keep the drive plugged in while you use the app.",
-              "<b>Bigger fast-engine models</b> (greyed out when this Mac has too little memory): <b>FLUX.2 Klein 9B</b> (16 GB+, 9.5 GB download, FLUX non-commercial licence), <b>Z-Image Turbo</b> (now on 8 GB Macs too, 5.9 GB, Apache-2.0, 9 steps), <b>Qwen-Image 2.1 Turbo</b> (24 GB+, 10 GB, 8 steps) and <b>Qwen-Image 2.1</b> (24 GB+, 40 steps; both Qwen research licence, non-commercial) and <b>Krea 2 Turbo</b> (16 GB+, 15.8 GB, Krea 2 Community licence: free for commercial use under $1M a year in revenue; on 16–24 GB Macs each new prompt is read first with the picture model set aside, which adds about half a minute, and the same prompt again starts at once). Write sentences; Z-Image, Qwen-Image and Krea 2 can also start from a picture (Image to image → Change it).",
+              "<b>Bigger fast-engine models</b> (greyed out when this Mac has too little memory): <b>FLUX.2 Klein 9B</b> (16 GB+, 9.5 GB download, FLUX non-commercial licence), <b>Z-Image Turbo</b> (now on 8 GB Macs too, 5.9 GB, Apache-2.0, 9 steps), <b>Qwen-Image 2.1 Turbo</b> (now on 8 GB Macs too, 10 GB, 8 steps) and <b>Qwen-Image 2.1</b> (40 steps; both Qwen research licence, non-commercial; under 20 GB each new prompt is read first with the picture model set aside, and editing with it needs 24 GB+) and <b>Krea 2 Turbo</b> (16 GB+, 15.8 GB, Krea 2 Community licence: free for commercial use under $1M a year in revenue; on 16–24 GB Macs each new prompt is read first with the picture model set aside, which adds about half a minute, and the same prompt again starts at once). Write sentences; Z-Image, Qwen-Image and Krea 2 can also start from a picture (Image to image → Change it).",
               "<b>MiniMax-H3-Image</b> (works on 8 GB Macs): a large model shrunk to 4-bit on your Mac. <b>Create</b>: write sentences (✨ Enhance does), put words in double quotes; steps (6) and guidance (1) are fixed and it has no negative prompt. 1024 × 1024 takes about 4 minutes on an 8 GB M1; 2048 × 2048 looks best (~15 min). <b>Image to image</b>: pick it in the model list for ✨ Edit with words or 📷 Camera angle; say what to change and what to keep (“relight with warm sunset light from the left; keep her face and clothes”); More pictures become &lt;Picture 2&gt;, &lt;Picture 3&gt;… One edit takes about 5–6 minutes at 768 (🧠 Full size: 1024, about 12). 💡 Relight → Speed → <b>🧠 H3</b> relights the whole picture with it. Before the first use: accept its licence in the card (not for use in the US, EU, UK or Korea; its pictures can't train other AI models). It then downloads ~49 GB once and makes a ~27 GB 4-bit copy on this Mac's drive (half an hour); after that it works offline. No LoRAs; painting an area keeps the rest exactly as it was.",
               "<b>FIBO 2.0</b> (Bria, 24 GB Macs and up): <b>Edit Turbo</b> makes a picture in 4 steps; <b>Dev</b> takes 30 steps (each a double pass) for the most detail. It was trained on long structured captions: a short sentence works, a JSON caption (short_description, objects, background_setting, lighting, aesthetics, photographic_characteristics…) gives the most control, and <code>{\"short_description\": \"…\", \"text_render\": [{\"text\": \"OPEN\"}]}</code> writes text in the picture. Non-commercial only (CC BY-NC 4.0). Before the first download: accept the licence on its Hugging Face page and save a Hugging Face token in Settings → Models. It can't start from a picture here (no image to image).",
               "<b>Add new base models (future ones too)</b>: Models → Add from Hugging Face takes a diffusers model id, a single SD 1.5 / SDXL file, or a <b>⚡ fast-engine (MLX) version</b> of a kind of model the fast engine knows (FLUX.2 Klein, Z-Image, Qwen-Image 2.1, Krea 2; e.g. <code>mflux-community/qwen-image-2-1-turbo-mflux-q4</code>). It's recognised by its name and pinned to the version you checked.",
@@ -7660,6 +7663,9 @@ const protoartApp = createApp({
     },
     ramBlocked(m) {
       return !!m && m.enough_ram === false && !this.opts.force_load;
+    },
+    editRamBlocked(m) {  // Qwen-Image 2.1 makes pictures on 8 GB Macs but edits only with 24 GB+ (edit_min_ram_gb)
+      return this.ramBlocked(m) || (!!m && !!m.edit_min_ram_gb && !!this.sys.ram_gb && this.sys.ram_gb < m.edit_min_ram_gb && !this.opts.force_load);
     },
     needRamText(m) {  // Krea 2: 16 GB (it loads in parts there), 32 GB to keep it all loaded
       const low = m.low_memory_min_ram_gb;
@@ -13971,7 +13977,7 @@ const protoartApp = createApp({
       if (this.form.edit_model === "h3_image" && this.editModelH3() && !["outpaint", "combine"].includes(this.form.i2i_mode)) return "h3_image";
       if (this.form.edit_model === "moss_mlx" && this.editModelMoss() && this.form.i2i_mode === "edit") return "moss_mlx";
       if (this.form.edit_model === "flux3_klein_mlx_q4" && this.editModelF3() && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "flux3_klein_mlx_q4";
-      if (this.form.edit_model === "qwen21_turbo_mlx_q4" && this.editModelQwen() && !this.ramBlocked(this.editModelQwen())
+      if (this.form.edit_model === "qwen21_turbo_mlx_q4" && this.editModelQwen() && !this.editRamBlocked(this.editModelQwen())
           && !["outpaint", "inpaint", "combine"].includes(this.form.i2i_mode)) return "qwen21_turbo_mlx_q4";
       if (this.form.edit_model === "fibo2_turbo_mlx_q4" && this.editModelFibo() && !this.ramBlocked(this.editModelFibo())
           && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "fibo2_turbo_mlx_q4";
