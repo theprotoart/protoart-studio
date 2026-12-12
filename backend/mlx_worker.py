@@ -330,6 +330,8 @@ class Worker:
         self.q21_repo = None
         self.q21_tok = None
         self.q21_parted = False
+        self.q21e_parted = False  # its edit model (QwenImage21Edit) on Macs under 20 GB: read with the pictures apart
+        self.q21e_cache = {}
         self.path = None
         self.reuse = {"skip": frozenset(), "next": 0, "prev": None, "reused": 0, "ratio": 0.0}
 
@@ -526,7 +528,14 @@ class Worker:
             elif saved:
                 send({"type": "status", "msg": f"Shrinking {name} to {q}-bit (first time only; it's saved for next time)…"})
             self.q21_parted = bool(self.family == "qwen21" and low_ram and variant != "edit")
-            if self.q21_parted:
+            self.q21e_parted = bool(low_ram and variant == "edit" and ".qwen21." in str(self.cls_path))
+            if self.q21e_parted:
+                # ✏️ Qwen-Image 2.1 editing on an 8-16 GB Mac: the picture model alone; the prompt is read together
+                # with the pictures by the Qwen3-VL reader on its own first (see generate)
+                if self.q21_repo != repo:
+                    self.q21e_cache, self.q21_repo = {}, repo
+                self.model = self._qwen21_edit_without_reader(klass, path, base, lora_kw)
+            elif self.q21_parted:
                 # 🪶 Qwen-Image 2.1 on an 8-16 GB Mac: the picture model (~4.8 GB at 4-bit) without its Qwen3-VL-8B
                 # text reader (~5 GB at 4-bit), which reads each new prompt on its own (see generate)
                 if self.q21_repo != repo:
@@ -705,6 +714,103 @@ class Worker:
         gc.collect()
         mx.clear_cache()
         return m
+
+    @staticmethod
+    def _q21e_key(prompt, images):
+        """Qwen-Image 2.1 edit: what a read prompt is kept under (the words and the very pictures it was read with)."""
+        import hashlib
+        return (prompt or "",) + tuple(hashlib.sha1(im.tobytes()).hexdigest() + f"{im.size}{im.mode}" for im in images)
+
+    @staticmethod
+    def _q21e_pictures(image_paths, resolution=1024):
+        """The reference pictures exactly as QwenImage21Edit.generate_image hands them to its prompt reader."""
+        from PIL import Image
+        from mflux.models.qwen21.latent_creator.qwen_image21_latent_creator import QwenImage21LatentCreator as L
+        from mflux.utils.exif_orientation import open_oriented
+        out = []
+        for p in image_paths:
+            im = open_oriented(p).convert("RGBA")
+            out.append(im.resize(L.dimensions(resolution, im.width / im.height), Image.Resampling.LANCZOS))
+        return out
+
+    def _qwen21_edit_without_reader(self, klass, path, base, lora_kw):
+        """QwenImage21Edit built as QwenImage21Initializer.init builds it, minus its Qwen3-VL-8B reader (~5 GB at
+        4-bit), which reads the prompt together with the pictures on its own first (_qwen21_edit_read). The model's
+        prompt reading is pointed at those read prompts: the same edits as with everything loaded."""
+        import json as _json
+        import mlx.core as mx
+        from mflux.models.common.compute_precision import ComputePrecision
+        from mflux.models.common.config import ModelConfig
+        from mflux.models.common.resolution.path_resolution import PathResolution
+        from mflux.models.common.tokenizer import TokenizerLoader
+        from mflux.models.common.weights.loading.safetensors_reader import SafetensorsReader
+        from mflux.models.qwen21.model.qwen21_text_encoder.processor import QwenImage21Processor
+        from mflux.models.qwen21.model.qwen21_transformer.qwen_image21_transformer import QwenImage21Transformer
+        from mflux.models.qwen21.model.qwen21_vae.vae import QwenImage21VAE
+        from mflux.models.qwen21.qwen21_initializer import Qwen21Initializer as I
+        from mflux.models.qwen21.weights.qwen_image21_weight_definition import (
+            QwenImage21NoTextEncoderWeightDefinition as NoReader, QwenImage21WeightDefinition as D)
+        from mlx import nn
+        root = PathResolution.resolve(path, D.get_download_patterns())
+        if root is None:
+            raise ValueError("Qwen-Image 2.1's files weren't found")
+        root = Path(root)
+        m = klass.__new__(klass)
+        nn.Module.__init__(m)
+        I.init_config(m, ModelConfig.from_name(base))
+        m._checkpoint_path = str(root)
+        m.small_text_encoder = False
+        cfgs = {n: _json.loads((root / n / "config.json").read_text()) for n in ("vae", "transformer", "text_encoder")}
+        m._component_configs = {n: cfgs[n] for n in ("vae", "transformer")}
+        m.tokenizers = TokenizerLoader.load_all(D.get_tokenizers(), str(root))
+        m.processor = QwenImage21Processor(root / "processor", m.tokenizers["qwen21"].tokenizer)
+        m.text_encoder = None
+        m.vae = QwenImage21VAE(cfgs["vae"])
+        m._vae_stored_dtype = SafetensorsReader.stored_float_dtype(root / "vae")
+        m.transformer = QwenImage21Transformer(cfgs["transformer"])
+        I.load_components(m, root, NoReader, None, validate=True)
+        I.apply_lora(m, lora_kw.get("lora_paths"), lora_kw.get("lora_scales"), lora_kw.get("bake_lora", True))
+        m.compute_precision = ComputePrecision(None)
+        self.q21e_root, self.q21e_cfg, self.q21e_proc = root, cfgs["text_encoder"], m.processor
+        cache, key = self.q21e_cache, self._q21e_key
+
+        def encode(prompt, images):  # (in place of the model's own: the prompts were read beforehand)
+            k = key(prompt, images)
+            if k not in cache:
+                raise RuntimeError("Qwen-Image 2.1's edit prompt wasn't read first (its text reader is loaded apart)")
+            return cache[k]
+
+        m._encode_prompt = encode
+        gc.collect()
+        mx.clear_cache()
+        return m
+
+    def _qwen21_edit_read(self, prompts, images):
+        """Qwen-Image 2.1 edit (Macs under 20 GB): load only the Qwen3-VL reader, read each prompt with the pictures
+        into self.q21e_cache, free it."""
+        import types as _types
+        import mlx.core as mx
+        from mflux.models.qwen21.model.qwen21_text_encoder.prompt_encoder import QwenImage21PromptEncoder
+        from mflux.models.qwen21.model.qwen21_text_encoder.text_encoder import QwenImage21TextEncoder
+        from mflux.models.qwen21.qwen21_initializer import Qwen21Initializer as I
+        from mflux.models.qwen21.weights.qwen_image21_weight_definition import QwenImage21WeightDefinition as D
+        reader = [c for c in D.get_components() if c.name == "text_encoder"]
+        ReaderOnly = type("QwenImage21ReaderOnly", (D,), {"get_components": staticmethod(lambda: reader)})
+        holder = _types.SimpleNamespace(text_encoder=QwenImage21TextEncoder(self.q21e_cfg), bits=None)
+        I.load_components(holder, self.q21e_root, ReaderOnly, None, validate=True)
+        if len(self.q21e_cache) > 8:
+            self.q21e_cache.clear()
+        for p in prompts:
+            k = self._q21e_key(p, images)
+            if k in self.q21e_cache:
+                continue
+            emb, slots = QwenImage21PromptEncoder.encode(p, images, self.q21e_proc, holder.text_encoder)
+            mx.eval(emb, slots)
+            self.q21e_cache[k] = (emb, slots)
+        holder.text_encoder = None
+        del holder
+        gc.collect()
+        mx.clear_cache()
 
     def _qwen21_read_prompt(self, prompts):
         """Qwen-Image 2.1 (Macs under 20 GB): load only the text reader, read the prompts into self.q21_cache, free it."""
@@ -1155,6 +1261,21 @@ class Worker:
                 self.load(repo, base, list(loras), self.low_ram, force=True, revision=self.revision, variant=variant, quantize=q)
                 m = self.model
             m.prompt_cache = self.k2_cache
+        if self.q21e_parted and a.get("image_paths") and getattr(m, "text_encoder", 1) is None:
+            # ✏️ Qwen-Image 2.1 editing on an 8-16 GB Mac: the prompt is read with the pictures, the picture model out
+            # of memory, then it's loaded again (the same edit again, e.g. more seeds, starts at once)
+            pics = self._q21e_pictures(a["image_paths"])
+            need = [a["prompt"]] + ([neg or ""] if cfg > 1.0 else [])
+            if any(self._q21e_key(p, pics) not in self.q21e_cache for p in need):
+                send({"type": "status", "msg": "Qwen-Image 2.1: reading the prompt and pictures (its reader on its own, to fit this Mac's memory)…"})
+                repo, base, loras, variant, q = self.key
+                self.model = m = None
+                gc.collect()
+                mx.clear_cache()
+                self._qwen21_edit_read(need, pics)
+                self.load(repo, base, list(loras), self.low_ram, force=True, revision=self.revision, variant=variant,
+                          quantize=q, cls=self.cls_path)
+                m = self.model
         if self.family == "qwen21" and self.q21_parted and getattr(m, "text_encoder", 1) is None:
             # 🪶 Qwen-Image 2.1 on an 8-16 GB Mac: a new prompt is read with the picture model out of memory, then it's
             # loaded again (the same prompt again, e.g. more seeds, starts at once)

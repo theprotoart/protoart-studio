@@ -191,7 +191,7 @@ MODELS = {
     # Qwen-Image 2.1 (Alibaba Qwen, 7B; Qwen research licence: non-commercial) and its 8-step Turbo. 24 GB+ keeps it all
     # loaded (~10 GB at 4-bit); on 8-16 GB Macs (low_ram) the fast engine reads each new prompt with its Qwen3-VL-8B text
     # reader (~5 GB) on its own, then loads the ~4.8 GB picture model (mlx_worker._qwen21_*: the same pictures).
-    # Editing reads the pictures with that reader too, so it stays 24 GB+.
+    # Editing too: there the reader reads the prompt together with the pictures first (mlx_worker._qwen21_edit_*).
     "qwen21_turbo_mlx_q4": {
         "label": "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (non-commercial)", "family": "qwen21",
         "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/qwen-image-2-1-turbo-mflux-q4",
@@ -199,7 +199,7 @@ MODELS = {
         # ✏️ the same weights edit pictures too (mflux's QwenImage21Edit: up to 10 pictures, 8 steps, no guidance)
         "mlx_edit_class": "mflux.models.qwen21.variants.edit.qwen_image_21_edit:QwenImage21Edit",
         "mflux_min": [0, 24], "download_gb": 10.0, "engine_gb": 1.5, "min_ram_gb": 24, "low_memory_min_ram_gb": 8,
-        "edit_min_ram_gb": 24, "license": "Qwen Research (non-commercial)",
+        "license": "Qwen Research (non-commercial)",
         "defaults": {"width": 1024, "height": 1024, "steps": 8, "cfg": 1.0},
     },
     "qwen21_mlx_q4": {

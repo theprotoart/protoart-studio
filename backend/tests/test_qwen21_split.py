@@ -185,12 +185,82 @@ def test_wired_up():
         block = eng[eng.index(mid):][:900]
         assert '"min_ram_gb": 24, "low_memory_min_ram_gb": 8' in block and "24 GB+" not in block.split("label")[1][:80]
     turbo = eng[eng.index('"qwen21_turbo_mlx_q4": {'):][:900]
-    assert '"edit_min_ram_gb": 24' in turbo
-    assert 'variant == "edit" and spec.get("edit_min_ram_gb")' in eng  # editing it on a small Mac: a clear message
+    assert '"edit_min_ram_gb"' not in turbo                            # it edits on 8 GB Macs too (read in turn)
+    assert 'variant == "edit" and spec.get("edit_min_ram_gb")' in eng  # (kept for other models)
     # Create's own memory check goes by the smaller figure too (it said "needs about 24 GB" on an 8 GB Mac)
     gen = eng[eng.index('need = spec.get("min_ram_gb") or 8'):][:300]
     assert 'need = min(need, spec["low_memory_min_ram_gb"])' in gen
     wk = (ROOT / "backend" / "mlx_worker.py").read_text()
     assert 'self.family == "qwen21" and low_ram and variant != "edit"' in wk
+    assert 'low_ram and variant == "edit" and ".qwen21." in str(self.cls_path)' in wk
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert "editRamBlocked(m)" in app and "editRamBlocked(this.editModelQwen())" in app
+
+
+class FakeEdit:
+    def generate_image(self, seed, prompt, num_inference_steps, width, height, guidance, image_paths=None, **kw):
+        pics = [types.SimpleNamespace(tobytes=lambda p=p: p.encode(), size=(8, 8), mode="RGBA") for p in image_paths]
+        emb = self._encode_prompt(prompt, pics)           # (as QwenImage21Edit does, with its prepared pictures)
+        assert emb[0] == "emb:" + prompt
+        LOG.append(("edit", prompt, frozenset(LIVE)))
+
+        class R:
+            image = types.SimpleNamespace(save=lambda out: None)
+        return R()
+
+
+def test_editing_reads_words_and_pictures_apart():
+    _with_stubs(_edit_flow)
+
+
+def _edit_flow(mlx_worker):
+    LOG.clear()
+    w = mlx_worker.Worker()
+    w.family, w.low_ram, w.path = "generic", True, "/models/qwen21"
+    w.cls_path = "mflux.models.qwen21.variants.edit.qwen_image_21_edit:QwenImage21Edit"
+    w.q21e_parted = True
+    w.key = ("mflux-community/qwen-image-2-1-turbo-mflux-q4", "qwen-image-2.1-turbo", (), "edit", None)
+    w._q21e_pictures = lambda paths, resolution=1024: [types.SimpleNamespace(tobytes=lambda p=p: p.encode(), size=(8, 8),
+                                                                              mode="RGBA") for p in paths]
+
+    def build(klass, path, base, lora_kw):            # the picture model alone, its prompt reading on the cache
+        m = FakeEdit()
+        m.transformer, m.vae, m.text_encoder = Part("transformer"), Part("vae"), None
+        m.prompt_cache, m.callbacks = {}, types.SimpleNamespace(register=lambda h: None)
+        cache, key = w.q21e_cache, w._q21e_key
+
+        def encode(prompt, images):
+            k = key(prompt, images)
+            if k not in cache:
+                raise RuntimeError("not read")
+            return cache[k]
+        m._encode_prompt = encode
+        return m
+
+    def read(prompts, images):                          # the reader alone
+        te = Part("text_encoder")
+        assert "transformer" not in LIVE and "vae" not in LIVE
+        for p in prompts:
+            LOG.append(("read", p, len(images)))
+            w.q21e_cache[w._q21e_key(p, images)] = ("emb:" + p, "slots")
+        del te
+
+    def load(repo, base, loras, low_ram, force=False, **kw):
+        assert kw.get("cls") in (None, w.cls_path)
+        w.model = None
+        w.model = build(FakeEdit, w.path, base, {})
+    w.load, w._qwen21_edit_read = load, read
+    load(*w.key[:2], [], True)
+    args = {"prompt": "make it night", "seed": 1, "steps": 8, "width": 1024, "height": 1024, "cfg": 1.0,
+            "out": "/tmp/x.png", "image_paths": ["/a.png", "/b.png"]}
+    w.generate(args)
+    assert [e[:2] for e in LOG if e[0] in ("read", "edit")] == [("read", "make it night"), ("edit", "make it night")]
+    assert [e[2] for e in LOG if e[0] == "read"] == [2]                     # read with both pictures
+    edit = [e for e in LOG if e[0] == "edit"][-1]
+    assert "text_encoder" not in edit[2] and "transformer" in edit[2]
+    n = len(LOG)
+    w.generate({**args, "seed": 2})                                         # same words, same pictures: no reading
+    assert [e[0] for e in LOG[n:] if e[0] in ("read", "edit")] == ["edit"]
+    n = len(LOG)
+    w.generate({**args, "image_paths": ["/a.png", "/c.png"]})               # another picture: read again
+    assert [e[0] for e in LOG[n:] if e[0] in ("read", "edit")] == ["read", "edit"]
