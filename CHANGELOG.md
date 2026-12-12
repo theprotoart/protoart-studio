@@ -3,6 +3,7 @@
 ## 1.6.46 (not released yet)
 
 - 💿 Install window (DMG): no white border when the window is made bigger. Finder pins the background picture to the top left, so `dmg_background.py` now draws a 1800×1200 picture (3600×2400 @2x) with the layout in the window's 660×460 and the same dark panel and amber stripe past it.
+- 💿 Install window: the Applications shortcut's icon is never blank. Finder sometimes doesn't draw it in a disk image window, so `make_dmg.sh` turns macOS's own Applications folder icon into a PNG (`sips`, from CoreTypes.bundle) and `dmg_background.py` draws it exactly under the shortcut; when Finder does draw its icon, it covers this one. Without the icon file, the window is drawn as before.
 
 ## 1.6.45
 

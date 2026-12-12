@@ -3,7 +3,9 @@ of instructions, plus a light plate behind each icon's name (Finder draws the na
 dark panel otherwise). The layout fills the window's 660×460; the picture itself is 1800×1200, the rest the same dark
 panel, because Finder pins a window's background picture to the top left and shows white past its edge when the window
 is made bigger. Writes <out>/bg.png (1800×1200) and <out>/bg@2x.png (3600×2400).
-Usage: python dmg_background.py <out dir>"""
+Usage: python dmg_background.py <out dir> [Applications folder icon .png]
+With the icon: it's drawn exactly where Finder puts the Applications shortcut's icon, because Finder sometimes leaves
+that icon blank in a disk image's window; when Finder does draw it, its own icon covers this one."""
 import os
 import sys
 
@@ -26,7 +28,7 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 
-def draw(scale):
+def draw(scale, apps_icon=None):
     w, h = W * scale, H * scale
     cw, ch = CW * scale, CH * scale
     img = Image.new("RGB", (cw, ch), (24, 25, 28))
@@ -57,6 +59,9 @@ def draw(scale):
     def plate(cx, cy, pw=150):
         d.rounded_rectangle([(cx - pw / 2) * scale, (cy + ICON / 2 + 3) * scale, (cx + pw / 2) * scale, (cy + ICON / 2 + 25) * scale],
                             radius=5 * scale, fill=(222, 217, 205), outline=(120, 114, 102), width=max(1, scale))
+    if apps_icon is not None:  # (under Finder's own, for when Finder leaves it blank)
+        ic = apps_icon.convert("RGBA").resize((ICON * scale, ICON * scale), Image.LANCZOS)
+        img.paste(ic, ((APPS_X - ICON // 2) * scale, (ICON_Y - ICON // 2) * scale), ic)
     plate(APP_X, ICON_Y)
     plate(APPS_X, ICON_Y)
     plate(README_X, README_Y, 140)
@@ -75,8 +80,15 @@ def draw(scale):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out, exist_ok=True)
-    draw(1).save(os.path.join(out, "bg.png"))
-    draw(2).save(os.path.join(out, "bg@2x.png"))
+    icon = None
+    if len(sys.argv) > 2:
+        try:
+            icon = Image.open(sys.argv[2])
+            icon.load()
+        except Exception:
+            icon = None  # (no icon: the window is drawn without it, as before)
+    draw(1, icon).save(os.path.join(out, "bg.png"))
+    draw(2, icon).save(os.path.join(out, "bg@2x.png"))
 
 
 if __name__ == "__main__":

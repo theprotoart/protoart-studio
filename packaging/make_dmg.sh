@@ -130,7 +130,16 @@ FREE_GB=$(df -g "$ROOT" | awk 'NR==2 {print $4}')
 # The window friends see when they open the DMG: the app on the left, an arrow, Applications on the right.
 BG_OK=0
 mkdir -p "$STAGE/.background"
-if "$ROOT/backend/.venv/bin/python" "$ROOT/packaging/dmg_background.py" "$STAGE/.background" >/dev/null 2>&1; then
+# Finder sometimes leaves the Applications shortcut's icon blank in a disk image window, so the background has the
+# folder's picture drawn under it (macOS's own icon, made into a PNG here; without it the window is drawn as before)
+APPS_ICON="$WORK/apps-icon.png"
+rm -f "$APPS_ICON"
+for ICNS in /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/ApplicationsFolderIcon.icns \
+            /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericFolderIcon.icns; do
+  [ -f "$ICNS" ] && sips -s format png --resampleHeightWidth 256 256 "$ICNS" --out "$APPS_ICON" >/dev/null 2>&1 && break
+done
+[ -s "$APPS_ICON" ] || APPS_ICON=""
+if "$ROOT/backend/.venv/bin/python" "$ROOT/packaging/dmg_background.py" "$STAGE/.background" $APPS_ICON >/dev/null 2>&1; then
   # (the picture is bigger than the window, so a window made bigger stays dark; the DMG's compression shrinks it)
   tiffutil -cathidpicheck "$STAGE/.background/bg.png" "$STAGE/.background/bg@2x.png" -out "$STAGE/.background/bg.tiff" >/dev/null 2>&1 &&
     rm -f "$STAGE/.background/bg.png" "$STAGE/.background/bg@2x.png" && BG_OK=1
