@@ -3554,8 +3554,8 @@ class Engine:
             raise UserError(f"Krea 2's small copy needs about {need:.0f} GB free in {base} (its original files, then "
                             f"the copy) and there's {free_disk_gb(base)} GB. Free some space or choose another folder.")
         if not (orig / ".protoart-complete").exists():
-            if not net.is_online():
-                raise UserError("Downloading Krea 2's original files needs the internet.")
+            if not net.is_online():  # (jobs start offline; this wording has the backend retry it online)
+                raise UserError("offline: Krea 2's original files aren't on this Mac yet")
             self.emit({"type": "status", "msg": "🪶 Downloading Krea 2 Turbo's original files (~36 GB, one time) to "
                                                 f"{base}…"})
             from huggingface_hub import snapshot_download

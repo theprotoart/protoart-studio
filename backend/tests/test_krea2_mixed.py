@@ -167,6 +167,9 @@ def test_wired_up():
     assert '"krea2_mixed": True' in block and '"min_ram_gb": 8' in block and "experimental" in block
     assert 'snapshot_download(krea2_mixed.ORIGINAL_REPO, revision=self.KREA2_MIXED_REV' in eng
     assert '"krea2_mixed.py", [str(orig), str(copy)]' in eng
+    import net  # jobs start offline: the "needs a download" error must be one the backend retries online
+    assert net.looks_like_missing_download(Exception("offline: Krea 2's original files aren't on this Mac yet"))
+    assert 'raise UserError("offline: Krea 2\'s original files aren\'t on this Mac yet")' in eng
     assert "turbo.safetensors" in K.ORIGINAL_PATTERNS and not any(p.startswith("transformer/") for p in K.ORIGINAL_PATTERNS)
     be = (ROOT / "backend" / "bee_backend.py").read_text()
     assert 'cmd == "krea2_mixed_dir"' in be
