@@ -143,7 +143,7 @@ def test_hires_fix_face_fix_and_upscale_steps():
               % (json.dumps(MODELS["zit"]), json.dumps(MODELS["moss"])))
     types, quick, tools, zit, moss, has_in = got
     assert "hires" in types and has_in
-    assert quick == ["faces", "enhance", "detail", "tiled"] and all(q in tools for q in quick)
+    assert quick[:4] == ["faces", "enhance", "detail", "tiled"] and "extract" in quick and all(q in tools for q in quick)
     assert zit is None  # a model that can redraw can do a hires fix
     assert "only makes new pictures" in moss
     # x1.5 of 1024 x 768 in steps of 64; x2 of 1024 stops at 2048 on the long side; SD 1.5 stops at 1536

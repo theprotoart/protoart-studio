@@ -45,6 +45,7 @@
     { id: "camera", icon: "🎬", label: "3D camera move (clip)", hint: "A few seconds of slow camera move from the picture and its depth (nearer things move more), saved as a video: the end of a chain" },
     // 🎚 the Tools tab's adjusters (each with Tools' settings, and its own in ⚙ settings)
     { id: "adjust", icon: "🎚", label: "Adjust (a look or your preset)", hint: "Light and colour from Adjust: one of its Looks (Punchy, Detail pop, Moody, Film…) or a preset you saved there. No model: quick" },
+    { id: "extract", icon: "💎", label: "Detail Extractor", hint: "Adjust's Detail Extractor filter on its own: pulls texture out everywhere, an HDR-like look, the picture otherwise kept. No model: quick" },
     { id: "colorize", icon: "🖍", label: "Colourise", hint: "A black-and-white picture in colour (Tools → Colourise's settings)" },
     { id: "detail_lora", icon: "🔎", label: "Detail with a LoRA", hint: "A light redraw with a detail LoRA on an SD 1.5 / SDXL model (Tools → Detail with a LoRA's model and LoRA)" },
     { id: "harmonize", icon: "🌈", label: "Match colours", hint: "The subject's colours and light matched to the background around it, or the other way (Tools → Match colours' settings)" },
@@ -58,10 +59,11 @@
     { tool: "detail", icon: "🔍", label: "Add detail", tip: "More detail and sharper edges, the picture kept: Z-Image Tile (the newest), same size or 2× bigger" },
     { tool: "tiled", icon: "🧩", label: "Tiled upscale", tip: "Bigger with new detail, tile by tile, like ComfyUI's Ultimate SD Upscale (Tools → Tiled upscale's settings)" },
   ];
+  QUICK.push({ tool: "extract", icon: "💎", label: "Detail Extractor", tip: "Pulls texture out everywhere, an HDR-like look (Adjust's Detail Extractor filter): no model, quick" });
   QUICK.push({ tool: "adjust", icon: "🎚", label: "Adjust", tip: "One of Adjust's Looks or your own Adjust preset: light and colour, no model (quick)" });
   // 🧰 ＋ Tools ▾: every Tool step, by what it does (so Enhance, Add detail, Adjust… are one click, not hidden in a step)
   const TOOL_GROUPS = [
-    { label: "Sharper & bigger", tools: ["enhance", "detail", "tiled", "seedvr2", "detail_lora", "faces"] },
+    { label: "Sharper & bigger", tools: ["enhance", "detail", "extract", "tiled", "seedvr2", "detail_lora", "faces"] },
     { label: "Colour & look", tools: ["adjust", "film", "colorize", "harmonize", "fx"] },
     { label: "Cut out & shapes", tools: ["cutout", "shape", "paper"] },
     { label: "Depth & 3-D", tools: ["depth", "lens_blur", "fog", "depthmask", "normal", "stereo", "camera"] },
@@ -69,7 +71,7 @@
   ];
   // 🧭 Simple view's ＋ Add a step: the steps most chains are made of (the rest behind “All steps”)
   const SIMPLE_STEPS = ["pic", "make", "redraw", "edit", "faceswap"];
-  const SIMPLE_QUICK = ["faces", "enhance", "detail", "adjust"];
+  const SIMPLE_QUICK = ["faces", "enhance", "detail", "extract", "adjust"];
   // ＋ what usually comes next, under the last step of a chain (one click: added after it and cabled)
   const NEXT = {
     pic: [["edit"], ["redraw"], ["tool", "enhance"]],
@@ -1363,6 +1365,7 @@
         if (tool === "shape") return { threshold: 128, solid: false, light: false };
         const P = this.post || {};
         if (tool === "adjust") return { adjust: "look:" + (((window.ProtoAdjust && window.ProtoAdjust.LOOKS) || [])[0] || { id: "punchy" }).id };
+        if (tool === "extract") return { deAmount: 0.5, deContrast: 0, deSaturation: 0, deRadius: 1 };
         if (tool === "colorize") return { ...(P.colorize || {}) };
         if (tool === "detail_lora") return { ...(P.det || {}) };
         if (tool === "harmonize") return { ...(P.harmonize || {}) };
@@ -2468,6 +2471,10 @@
                                          background: o.bg === "transparent" ? "transparent" : o.bg === "white" ? "#ffffff" : o.bg === "black" ? "#000000" : o.color });
         }
         if (n.tool === "adjust") return this.flowAdjust(path, { ...this.flowToolBase("adjust"), ...own }.adjust);
+        if (n.tool === "extract") {  // 💎 Adjust's Detail Extractor filter, nothing else
+          const o = { ...this.flowToolBase("extract"), ...own };
+          return this.flowAdjustSet(path, { extractOn: true, deAmount: +o.deAmount, deContrast: +o.deContrast, deSaturation: +o.deSaturation, deRadius: +o.deRadius });
+        }
         if (n.tool === "colorize") {
           const c = { ...this.flowToolBase("colorize"), ...own };
           return run("postprocess", { ...cur, action: "colorize", colorize_model: c.model, size: c.size, amount: c.amount ?? 1 });
@@ -2499,6 +2506,10 @@
         const pre = String(pick || "").startsWith("preset:") && (this.adjPresets || []).find((p) => "preset:" + p.name === pick);
         const set = look ? look.set : pre ? pre.set : null;
         if (!A || !set) throw new Error("🎚 That Adjust look or preset isn't there any more: pick one in the step's ⚙ settings");
+        return this.flowAdjustSet(path, set);
+      },
+      async flowAdjustSet(path, set) {  // Adjust's settings (as a Look or preset holds them) on a picture, saved as a copy
+        const A = window.ProtoAdjust;
         const eng = new A.AdjustEngine(document.createElement("canvas"));
         try {
           await eng.setImage(await createImageBitmap(new Blob([await this.readImageBytes(path)])), 256);

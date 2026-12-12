@@ -45,6 +45,10 @@ def test_key_grouping_and_kinds():
     assert moss_lora.kind_of(g["layers.1.proj.q"]) == "peft"
     assert moss_lora.kind_of(g["layers.2.proj.o"]) == "lora"
     assert moss_lora.kind_of({"hada_w1_a": 1}) == "loha"
+    # chinoll's MOSS-Image edit LoRA: PEFT keys saved without ".weight" (Dec 2026: "isn't a LoRA this app can read")
+    g = moss_lora.group_keys(["layers.0.proj.ffn_down.lora_A", "layers.0.proj.ffn_down.lora_B"])
+    assert moss_lora.kind_of(g["layers.0.proj.ffn_down"]) == "peft"
+    assert g["layers.0.proj.ffn_down"]["lora_A.weight"] == "layers.0.proj.ffn_down.lora_A"
     assert moss_lora.lokr_scale({}, 0, 0, 4.0) == 1.0  # both factors whole: LyCORIS ignores alpha
     assert moss_lora.lokr_scale({}, 0, 8, 4.0) == 0.5
 

@@ -4,7 +4,8 @@ moss-image-mlx reads one adapter format: kohya "diffusion_model.<module>.lora_do
 come in a few more, so this reads them all and attaches each one unmerged (the picture model's weights stay untouched):
 
   kohya LoRA    <module>.lora_down.weight / .lora_up.weight [/ .alpha]
-  PEFT LoRA     <module>.lora_A.weight / .lora_B.weight [/ .alpha]
+  PEFT LoRA     <module>.lora_A.weight / .lora_B.weight [/ .alpha]  (also without ".weight", as chinoll's
+                MOSS-Image edit LoRA saves them: <module>.lora_A / .lora_B, its alpha in the file's adapter_config)
   LyCORIS LoKr  <module>.lokr_w1 (or _w1_a/_w1_b) and .lokr_w2 (or _w2_a/_w2_b) [/ .alpha]
 
 <module> is a path in the picture model (layers.N.proj.q, layers.N.proj.ffn_up_gate…), after an optional
@@ -14,7 +15,8 @@ import re
 from pathlib import Path
 
 PREFIXES = ("diffusion_model.", "transformer.", "model.diffusion_model.", "model.", "base_model.model.")
-_SUFFIX = re.compile(r"\.(lora_down\.weight|lora_up\.weight|lora_A\.weight|lora_B\.weight|alpha|dora_scale|"
+_SUFFIX = re.compile(r"\.(lora_down\.weight|lora_up\.weight|lora_A\.weight|lora_B\.weight|lora_down|lora_up|lora_A|lora_B|"
+                     r"alpha|dora_scale|"
                      r"lokr_w1|lokr_w2|lokr_w1_a|lokr_w1_b|lokr_w2_a|lokr_w2_b|lokr_t2|hada_\w+)$")
 
 
@@ -34,7 +36,10 @@ def group_keys(keys):
             if name.startswith(p):
                 name = name[len(p):]
                 break
-        out.setdefault(name, {})[m.group(1)] = k
+        part = m.group(1)
+        if part in ("lora_down", "lora_up", "lora_A", "lora_B"):  # saved without ".weight"
+            part += ".weight"
+        out.setdefault(name, {})[part] = k
     return out
 
 

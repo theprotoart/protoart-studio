@@ -1845,7 +1845,7 @@
                   <option value="__swap">🔁 Face swap (AI)</option>
                   <option value="__blend">🧩 Face swap · Photo blend (no AI)</option></optgroup>
               </select>
-              <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail', 'depth', 'cutout', 'canny', 'shape', 'lens_blur', 'fog', 'depthmask', 'normal', 'stereo', 'camera', 'adjust', 'colorize', 'detail_lora', 'harmonize', 'fx'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
+              <div class="hint">{{ flowToolHint(n.tool) }} <button v-if="['faces', 'enhance', 'tiled', 'detail', 'depth', 'cutout', 'canny', 'shape', 'lens_blur', 'fog', 'depthmask', 'normal', 'stereo', 'camera', 'adjust', 'extract', 'colorize', 'detail_lora', 'harmonize', 'fx'].includes(n.tool)" class="link small" @click="n.showOpts = !n.showOpts">⚙ {{ n.showOpts ? 'hide settings' : 'settings' }}</button></div>
               <div v-if="n.showOpts && n.tool === 'faces'" class="fn-opts">
                 <div class="seg"><button v-for="fm in faceModels" :key="'ffm' + fm.id" :class="{on: (flowOpt(n, 'face_model') || 'codeformer') === fm.id}" :title="fm.tip" @click="flowSetOpt(n, 'face_model', fm.id)">{{ fm.label }}</button></div>
                 <label>Strength <span class="mod-val">{{ (+flowOpt(n, 'strength')).toFixed(2) }}</span></label>
@@ -1911,6 +1911,16 @@
                 <label>Look or preset</label>
                 <select :value="flowOpt(n, 'adjust')" @change="flowSetOpt(n, 'adjust', $event.target.value)" title="Adjust's Looks, and the presets you saved in Adjust (Library → a picture → 🎚 Adjust)">
                   <option v-for="c in flowAdjustChoices()" :key="c[0]" :value="c[0]">{{ c[1] }}</option></select>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'extract'" class="fn-opts">
+                <label title="How much texture is pulled out">Detail <span class="mod-val">{{ Math.round(+flowOpt(n, 'deAmount') * 100) }}%</span></label>
+                <input type="range" min="0" max="1" step="0.01" :value="flowOpt(n, 'deAmount')" @input="flowSetOptLive(n, 'deAmount', +$event.target.value)" @change="flowSave()">
+                <label title="Left: flatter; right: more contrast">Contrast <span class="mod-val">{{ Math.round(+flowOpt(n, 'deContrast') * 100) }}</span></label>
+                <input type="range" min="-1" max="1" step="0.01" :value="flowOpt(n, 'deContrast')" @input="flowSetOptLive(n, 'deContrast', +$event.target.value)" @change="flowSave()">
+                <label title="Left: less colour; right: more">Saturation <span class="mod-val">{{ Math.round(+flowOpt(n, 'deSaturation') * 100) }}</span></label>
+                <input type="range" min="-1" max="1" step="0.01" :value="flowOpt(n, 'deSaturation')" @input="flowSetOptLive(n, 'deSaturation', +$event.target.value)" @change="flowSave()">
+                <label title="How big the details it pulls out are">Size</label>
+                <div class="seg"><button v-for="c in [[0, 'Fine'], [1, 'Normal'], [2, 'Coarse']]" :key="'fde' + c[0]" :class="{on: +flowOpt(n, 'deRadius') === c[0]}" @click="flowSetOpt(n, 'deRadius', c[0])">{{ c[1] }}</button></div>
               </div>
               <div v-if="n.showOpts && n.tool === 'colorize'" class="fn-opts">
                 <div class="seg"><button v-for="c in [['ddcolor', 'Natural'], ['artistic', 'Artistic']]" :key="'fcz' + c[0]" :class="{on: flowOpt(n, 'model') === c[0]}" @click="flowSetOpt(n, 'model', c[0])">{{ c[1] }}</button></div>

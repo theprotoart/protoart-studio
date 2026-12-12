@@ -15,8 +15,18 @@ const PACKAGED = app.isPackaged || __dirname.startsWith(process.resourcesPath + 
 // of the chip's memory; under that pressure macOS reset the window's drawing process and the window was left
 // showing one texture smeared over everything ("the screen went blank", Dec 2026). The window is simple enough
 // that the processor draws it just as fast. PROTOART_GPU_UI=1 turns the chip back on.
+// Only the window's drawing moves to the processor, not WebGL: turning the whole chip off
+// (disableHardwareAcceleration) also took WebGL 2 away, and 🎚 Adjust, the Chain's Adjust and Detail Extractor
+// steps, the puppet warp and the 3-D view said "This Mac's graphics don't support WebGL 2" (Dec 2026). WebGL keeps
+// the chip; if the chip's drawing process is reset, only that canvas is lost (Adjust reopens it), not the window.
+// SwiftShader (WebGL on the processor) stays allowed as the fallback when the chip can't be used; the window only
+// shows the app's own pages, never other websites.
 const SMALL_MAC = require("os").totalmem() <= 12.5 * 1024 ** 3;
-if (SMALL_MAC && process.env.PROTOART_GPU_UI !== "1") app.disableHardwareAcceleration();
+if (SMALL_MAC && process.env.PROTOART_GPU_UI !== "1") {
+  app.commandLine.appendSwitch("disable-gpu-compositing");
+  app.commandLine.appendSwitch("disable-gpu-rasterization");
+}
+app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 const BACKEND = PACKAGED
   ? path.join(process.resourcesPath, "backend", "bee_backend.py")
   : path.join(ROOT, "backend", "bee_backend.py");
@@ -771,7 +781,7 @@ function setAppMenu() {
 }
 
 app.whenReady().then(() => {
-  windowLog("app started", { smallMac: SMALL_MAC, gpu: (() => { try { return app.getGPUFeatureStatus().gpu_compositing; } catch (e) { return "?"; } })() });
+  windowLog("app started", { smallMac: SMALL_MAC, gpu: (() => { try { const g = app.getGPUFeatureStatus(); return g.gpu_compositing + ", webgl2 " + g.webgl2; } catch (e) { return "?"; } })() });
   setAppMenu();
   // No camera, microphone, location, notifications…: the app never needs them (security audit L2).
   // Writing to the clipboard (Backend log -> Copy all) is the one thing the page may do.
