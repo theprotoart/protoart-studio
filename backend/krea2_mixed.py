@@ -189,8 +189,8 @@ def _fill(module, weights, name):
     ones the module had when the copy was made, which mflux's loader can leave different from a fresh module's (the
     picture decoder's norms: (384,) where a fresh one has (384, 1, 1), the same numbers), so shapes aren't checked."""
     from mlx.utils import tree_flatten
-    want = {k for k, _ in tree_flatten(module.parameters()) if not k.endswith(".inv_freq")}
-    have = {k for k, _ in weights}
+    want = {k for k, _ in tree_flatten(module.parameters()) if not k.endswith(".inv_freq") and k != "inv_freq"}
+    have = {k for k, _ in weights if not k.endswith(".inv_freq") and k != "inv_freq"}  # (rotary tables: worked out)
     missing, extra = sorted(want - have), sorted(have - want)
     if missing or extra:
         raise ValueError(f"Krea 2's small copy doesn't fit its {name}: missing {missing[:4]}, extra {extra[:4]}. Make "
