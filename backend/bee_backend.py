@@ -3071,7 +3071,7 @@ def run_job(kind, a):
             eng.emit({"type": "status", "msg": msg})
         return move_downloads(a, prog)
     if kind == "model_download":
-        return eng.download_model(a.get("model"))
+        return eng.download_model(a.get("model"), remake=bool(a.get("remake")))
     if kind == "model_check":
         return eng.check_model(a.get("model"), force=bool(a.get("force")))
     if kind == "model_redownload":

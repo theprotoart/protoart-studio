@@ -2201,6 +2201,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
+              "<b>🩹 Krea 2 small copy: the detail fix</b>. Before each 2- and 3-bit layer is shrunk, its strongest patterns are kept at full precision beside it, so the rounding loses much less fine detail. New copies get it by themselves. A copy you already have shows <b>🩹 Remake with the detail fix</b> on its card in 📦 Models (an hour or more, from Krea's original files; your copy keeps working meanwhile). About 340 MB more, ~2% more time per step.",
               "<b>🔬 UltraFlux decoder</b> for Z-Image and FLUX.1 (a switch under the model in Create, off until you turn it on): the FLUX.1 picture decoder post-trained on 4K pictures for finer detail (Apache-2.0, 335 MB once). It's at its best on big pictures and upscales; on a 1024 px picture some people find it over-sharpens, so compare with it off.",
               "<b>🧽 Texture-fix VAE for Qwen-Image 2.1 and Krea 2</b>: madebyollin's retrained picture decoders. It's the same picture, but fine texture (skin, fabric, leaves, hair) comes out clean instead of with the stock decoder's faint checkerboard and softness. It's on by default and downloads once the first time you use the model while online: 1.35 GB for Qwen-Image 2.1 (non-commercial, like the model), 254 MB for Krea 2 (Apache-2.0; both Krea 2 copies, the 8 GB one too). Switch it off under the model in Create to compare.",
               "<b>💎 Detail Extractor in Chain</b>: its own step, one click on the bar (<b>＋ 💎 Detail Extractor</b>) or in <b>＋ Tools ▾ → Sharper &amp; bigger</b>. It pulls texture out everywhere, an HDR-like look, with Detail, Contrast, Saturation and Size in the step's ⚙ settings. No model, so it takes seconds.",
@@ -3153,6 +3154,7 @@ const protoartApp = createApp({
               "Each sampler shows its <b>recommended steps</b>; <b>⚡ Fast mode</b> switches SD 1.5 / SDXL to 6 steps. With FLUX 3 and other FLUX-type models on runs of 10 steps or more, ⚡ Fast mode instead reuses a quarter of the steps (♻️, about 25% quicker, tiny changes in fine detail).",
               "Everything can be changed. To get a model's defaults back, pick another model and then pick it again.",
               "<b>🧽 Texture-fix VAE</b> (Qwen-Image 2.1 and Krea 2; the switch is under the model in Create): the last step of making a picture, turning the model's work into pixels, done by a retrained decoder that draws fine texture without the stock one's faint checkerboard and softness. It applies to making and editing pictures, in Create, Image to image and Chain. Downloaded once when you're online (until then the model's own decoder is used): 1.35 GB for Qwen-Image 2.1 (Qwen research licence, non-commercial, like the model), 254 MB for Krea 2 (Apache-2.0). Unofficial, by madebyollin.",
+              "<b>🩹 Krea 2's detail fix</b> (its small copy for 8 GB Macs): shrinking most of Krea 2 to 2 bits rounds away fine detail. With the fix, each shrunk layer's strongest patterns are worked out (an SVD, the method of SVDQuant) and kept at full precision beside it, and only the rest is rounded, in finer steps. Copies made from now on have it; for an older copy press <b>🩹 Remake with the detail fix</b> on its card in 📦 Models. It needs Krea's original files in the copy's folder and takes an hour or more; the copy you have works until the new one is ready.",
               "<b>🔬 UltraFlux decoder</b> (Z-Image and FLUX.1; the switch is under the model in Create, off until you turn it on): UltraFlux's picture decoder, the FLUX.1 one post-trained on 4K pictures for fine detail. Best on big pictures (2 MP and up, upscales); at 1024 px it can over-sharpen or shift things slightly, so try a picture with it on and off. 335 MB, downloaded once; Apache-2.0." ] },
             { h: "CLIP skip: what it is", items: [
               "The text encoder reads your prompt in layers, each one more refined than the last. <b>CLIP skip</b> takes the prompt's meaning from an earlier layer instead of the very last one.",
@@ -7630,6 +7632,18 @@ const protoartApp = createApp({
         "\n\nKrea's files are behind a licence: if you haven't yet, open huggingface.co/krea/Krea-2-Turbo, sign in, press Agree, and save a Hugging Face access token in Settings → Models." +
         "\n\nMaking the copy reads all 36 GB and can take an hour or more on an 8 GB Mac. It's experimental: softer than the 16 GB version, and it may be slow if macOS needs to swap. The original files stay (to make it again); you can delete them from Finder afterwards.",
         "Download and make it");
+    },
+    // 🩹 Krea 2's small copy made again from the originals with the detail fix (krea2_mixed.LOWRANK)
+    async krea2Remake(m) {
+      if (this.downloadJob(m)) return;
+      if (!(await this.confirmAsk("Remake Krea 2's small copy with the detail fix?",
+        "Each 2- and 3-bit layer keeps its strongest patterns at full precision beside it, so the rounding loses much less fine detail (sharper texture, less mush). The copy gets about 340 MB bigger and each step ~2% slower." +
+        "\n\nIt's made again from Krea's original files (they need to be in its folder: " + ((this.krea2Dir && this.krea2Dir.path) || "the folder on its card") + "). That reads all 36 GB again and works out the fix layer by layer: an hour or more on an 8 GB Mac. Your current copy keeps working until the new one replaces it.",
+        "Remake it"))) return;
+      this.status = "🩹 Making Krea 2's small copy again, with the detail fix…";
+      const res = await this.runJob("model_download", { model: m.id, remake: true });
+      this.models = await call("list_models");
+      if (res) this.status = "🩹 Krea 2's small copy now has the detail fix";
     },
     // ✔ Check files: every downloaded file against the SHA-256 Hugging Face published (backend verify.py)
     async checkModel(m) {

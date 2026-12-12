@@ -1157,6 +1157,7 @@ class Engine:
              "download_gb": v["download_gb"], "pe_gb": v.get("pe_gb"),
              "min_ram_gb": v["min_ram_gb"], "low_memory_min_ram_gb": v.get("low_memory_min_ram_gb"),
              "edit_min_ram_gb": v.get("edit_min_ram_gb"), "krea2_mixed": bool(v.get("krea2_mixed")),
+             "krea2_detail_fix": bool(v.get("krea2_mixed")) and self._krea2_has_fix(),
              "cached": self.spec_cached(v), "disk_gb": v.get("disk_gb"),
              "has_original": bool(v.get("local_name") and self.local_copy(v) and v.get("repo")
                                   and self._is_cached(v["repo"])),
@@ -1240,7 +1241,7 @@ class Engine:
         verify.mark_damaged(mine)
         return self.download_model(model_id, again=True)
 
-    def download_model(self, model_id, again=False):
+    def download_model(self, model_id, again=False, remake=False):
         """Fetch a model's files so it's ready offline later, without loading it (Models tab -> Download).
         Works for any catalogue model, even ones too big for this Mac to run. Afterwards each file is checked against
         the fingerprint Hugging Face published (✔ verify.py); again=True: fetch what's missing even if the model looks
@@ -1252,9 +1253,9 @@ class Engine:
             raise UserError(f"Unknown model: {model_id}")
         spec = models[model_id]
         if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy: Krea's originals, then the copy made on this Mac
-            if self.spec_cached(spec):
+            if self.spec_cached(spec) and not remake:
                 return {"model": model_id, "already": True}
-            self._krea2_mixed_prepare(spec)
+            self._krea2_mixed_prepare(spec, remake=remake)
             self.emit({"type": "status", "msg": f"{spec['label']} is ready: it's in Create's model list"})
             return {"model": model_id, "downloaded": True}
         if not again and self.spec_cached(spec):
@@ -3577,22 +3578,33 @@ class Engine:
         import krea2_mixed
         return krea2_mixed.dirs(self.library.get_setting("krea2_mixed_dir"), paths.hub_cache())
 
-    def _krea2_mixed_prepare(self, spec):
+    def _krea2_has_fix(self):
+        """🩹 Does Krea 2's small copy (if made) have the detail fix? (True when there's no copy yet: one made now gets it.)"""
+        import krea2_mixed
+        try:
+            copy = self.krea2_mixed_dirs()[1]
+            return not krea2_mixed.is_copy(copy) or krea2_mixed.has_detail_fix(copy)
+        except Exception:  # noqa: BLE001
+            return True
+
+    def _krea2_mixed_prepare(self, spec, remake=False):
         """🪶 Download Krea 2 Turbo's original files (pinned, ~36 GB; gated) into the chosen folder, then make the small
         copy beside them in the fast engine's Python (krea2_mixed.py; slow on an 8 GB Mac: it reads ~35 GB). The
         originals are kept (to make the copy again); they can be deleted from Finder afterwards."""
         import krea2_mixed
         import net
         base, copy, missing = self.krea2_mixed_dirs()
-        if krea2_mixed.is_copy(copy):
+        if krea2_mixed.is_copy(copy) and not (remake and not krea2_mixed.has_detail_fix(copy)):
             return copy
+        # 🩹 remake (a copy made before the detail fix): made again from the originals; the old copy stays usable
+        # until the new one replaces it (krea2_mixed.convert writes beside it first)
         if missing:
             raise UserError(f"The folder for Krea 2's small copy ({base}) isn't there: connect its drive, or choose "
                             "another folder on its card in 📦 Models.")
         orig = base / "Krea-2-Turbo (original files)"
         orig.mkdir(parents=True, exist_ok=True)
         have = sum(f.stat().st_size for f in orig.rglob("*") if f.is_file()) / 2**30
-        need = max(0.0, 33.5 - have) + 10
+        need = max(0.0, 33.5 - have) + 11
         if free_disk_gb(base) < need + 2:
             raise UserError(f"Krea 2's small copy needs about {need:.0f} GB free in {base} (its original files, then "
                             f"the copy) and there's {free_disk_gb(base)} GB. Free some space or choose another folder.")
@@ -3618,7 +3630,9 @@ class Engine:
             if self.cancel_event.is_set():
                 raise Cancelled()
             (orig / ".protoart-complete").write_text(self.KREA2_MIXED_REV)
-        result = self._fast_convert("krea2_mixed.py", [str(orig), str(copy)], "🪶 Making Krea 2's small copy",
+        result = self._fast_convert("krea2_mixed.py", [str(orig), str(copy)],
+                                    "🩹 Making Krea 2's small copy again, with the detail fix" if remake else
+                                    "🪶 Making Krea 2's small copy",
                                     "Krea 2's small copy couldn't be made")
         print(f"[timing] 🪶 Krea 2 small copy: {result}", flush=True)
         return copy

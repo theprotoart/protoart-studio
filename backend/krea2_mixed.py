@@ -13,6 +13,7 @@ so the layers get different sizes, by how much the picture suffers when they're 
 (~4.3 GB), loaded on its own to read each new prompt. Every weight is rounded once, from Krea's full-size files.
 
   python krea2_mixed.py convert <Krea's download folder> <copy folder>
+  python krea2_mixed.py measure <Krea's download folder> [layers]   (🩹 how much the detail fix helps; writes nothing)
 
 writes the copy: transformer/ and text_encoder/ (MLX safetensors in the fast engine's own layer names, already
 quantized), vae/, tokenizer/ (copied) and protoart_quant.json (each layer's bits, read back by load_*). It reads one
@@ -33,7 +34,15 @@ EDGE_BLOCKS = 2          # at each end: 4-bit
 TEXT_BITS = 8
 KEEP_FULL = ("first", "last.linear")
 SHARD_BYTES = 1 << 30    # ~1 GB per file written
-FORMAT = 1
+FORMAT = 2               # 2: with the 🩹 detail fix (LOWRANK); copies made before it (1) still load
+FORMATS = (1, 2)
+# 🩹 Detail fix (SVDQuant's idea, weights only, no calibration pictures): before a 2- or 3-bit layer is rounded, its
+# strongest patterns (a rank-r SVD of the weight, the outliers that set the rounding step) are taken out and kept at
+# full precision beside it; only what's left is rounded, which has a much smaller range, so the steps are finer and
+# fine detail survives. Worked out from Krea's originals while the copy is made (a few alternating passes of SVD and
+# rounding, as LoRaQ / SVDQuant do). ~340 MB more and ~2% more work per step.
+LOWRANK = {2: 64, 3: 32}  # bits -> rank
+LOWRANK_PASSES = 2
 ORIGINAL_REPO = "krea/Krea-2-Turbo"
 ORIGINAL_PATTERNS = ["turbo.safetensors", "vae/*.safetensors", "vae/*.json", "text_encoder/*.safetensors",
                      "text_encoder/*.json", "tokenizer/**", "model_index.json"]
@@ -90,7 +99,133 @@ def apply_plan(module, plan, group=GROUP):
     """Shrink a module's layers as the plan says (mlx's quantize with each layer's own bits)."""
     import mlx.nn as nn
     nn.quantize(module, group_size=group,
-                class_predicate=lambda path, m: {"bits": plan[path], "group_size": group} if path in plan else False)
+                class_predicate=lambda path, m: {"bits": plan[path], "group_size": group}
+                if path in plan and hasattr(m, "to_quantized") else False)  # (already rounded: the 🩹 layers)
+
+
+def _svd_r(m, rank, oversample=8, power=2, seed=0):
+    """A rank-`rank` approximation a @ b of a 2-D float32 matrix (randomized SVD, a fixed seed: the same each time)."""
+    import mlx.core as mx
+    cpu = mx.cpu
+    k = min(rank + oversample, min(m.shape))
+    om = mx.random.normal((m.shape[1], k), key=mx.random.key(seed))
+    y = m @ om
+    for _ in range(power):  # sharper singular values; orthonormalised each pass so nothing overflows
+        q, _ = mx.linalg.qr(y, stream=cpu)
+        y = m @ (m.T @ q)
+    q, _ = mx.linalg.qr(y, stream=cpu)
+    u, sv, vt = mx.linalg.svd(q.T @ m, stream=cpu)
+    r = min(rank, sv.shape[0])
+    return (q @ u[:, :r]) * sv[:r], vt[:r]
+
+
+def lowrank_split(w, bits, rank, group=GROUP, passes=LOWRANK_PASSES):
+    """-> (a, b, residual): w ≈ a @ b + residual, a and b in bfloat16 (kept at full precision), the residual (in w's
+    own type) to be rounded to `bits`. The parts are chosen so that rounding the residual loses the least: a few
+    passes of (round what's left, take the SVD of what the rounding kept)."""
+    import mlx.core as mx
+    W = w.astype(mx.float32)
+
+    def low(m):
+        a, b = _svd_r(m, rank)
+        a, b = a.astype(mx.bfloat16), b.astype(mx.bfloat16)
+        return a, b, a.astype(mx.float32) @ b.astype(mx.float32)
+
+    a, b, L = low(W)
+    for _ in range(passes):
+        q = mx.dequantize(*mx.quantize(W - L, group_size=group, bits=bits), group_size=group, bits=bits)
+        a, b, L = low(W - q)
+        mx.eval(a, b, L)
+    res = (W - L).astype(w.dtype)
+    mx.eval(a, b, res)
+    return a, b, res
+
+
+def lowrank_plan(plan):
+    """{layer path: rank} for the layers of a plan that get the detail fix."""
+    return {p: LOWRANK[b] for p, b in plan.items() if b in LOWRANK}
+
+
+def split_lowrank(module, plan, progress=None, label="detail fix"):
+    """Take each planned layer's strong patterns out of its weight (left as the residual, to be rounded by apply_plan)
+    -> {"<path>.lr_a": a, "<path>.lr_b": b}. One layer at a time: each original weight is read, split and let go."""
+    import mlx.core as mx
+    import mlx.nn as nn
+    from mlx.utils import tree_flatten
+    mods = dict(tree_flatten(module.leaf_modules(), is_leaf=nn.Module.is_module))
+    ranks = lowrank_plan(plan)
+    out = {}
+    for i, (path, rank) in enumerate(sorted(ranks.items())):
+        mod = mods[path]
+        a, b, res = lowrank_split(mod.weight, plan[path], rank)
+        mod.weight = res
+        # rounded right away (as apply_plan would, which then passes over it): only the small rounded layer stays in
+        # memory, never all the residuals at full size
+        q = mod.to_quantized(group_size=GROUP, bits=plan[path])
+        mx.eval(q.parameters())
+        parent, key = _parent(module, path)
+        setattr(parent, key, q)
+        del mod, res, q
+        mods[path] = None
+        out[path + ".lr_a"], out[path + ".lr_b"] = a, b
+        gc.collect()
+        mx.clear_cache()
+        if progress:
+            progress(label, i + 1, len(ranks))
+    return out
+
+
+def _lowrank_class():
+    import mlx.nn as nn
+
+    class LowRankAdd(nn.Module):
+        """A shrunk layer plus its 🩹 detail fix: base(x) + x @ bᵀ @ aᵀ."""
+
+        def __init__(self, base, a, b):
+            super().__init__()
+            self.base, self.lr_a, self.lr_b = base, a, b
+
+        def __call__(self, x):
+            y = self.base(x)
+            t = (x.astype(self.lr_b.dtype) @ self.lr_b.T) @ self.lr_a.T
+            return y + t.astype(y.dtype)
+
+    return LowRankAdd
+
+
+def _parent(root, path):
+    obj = root
+    parts = path.split(".")
+    for p in parts[:-1]:
+        obj = obj[int(p)] if p.isdigit() else getattr(obj, p)
+    return obj, parts[-1]
+
+
+def attach_lowrank(module, tensors):
+    """Wrap each layer that has a detail fix (whatever is there: the shrunk layer, or a LoRA around it). -> count."""
+    LowRankAdd = _lowrank_class()
+    paths = sorted({k[: -len(".lr_a")] for k in tensors if k.endswith(".lr_a")})
+    for path in paths:
+        parent, key = _parent(module, path)
+        base = parent[int(key)] if key.isdigit() else getattr(parent, key)
+        setattr(parent, key, LowRankAdd(base, tensors[path + ".lr_a"], tensors[path + ".lr_b"]))
+    return len(paths)
+
+
+def attach_detail_fix(transformer, folder):
+    """🩹 The copy's detail fix on its picture model (copies made before it have none: 0)."""
+    m = meta(folder)
+    names = (m.get("files") or {}).get("lowrank")
+    if not m.get("lowrank") or not names:
+        return 0
+    return attach_lowrank(transformer, dict(read_parts(Path(folder) / "lowrank", names)))
+
+
+def has_detail_fix(folder):
+    try:
+        return bool(meta(folder).get("lowrank"))
+    except (OSError, ValueError):
+        return False
 
 
 def _emit(**ev):
@@ -153,18 +288,25 @@ def read_parts(folder, names=None):
 
 def quantize_and_save(transformer, vae, text_encoder, out, overrides=None, progress=None, keep=False):
     """Shrink the picture model and text reader by the plan and write the copy into out (a fresh folder)."""
+    import mlx.core as mx
     layers = len(transformer.blocks)
     plan = picture_plan(transformer, layers)
+    lowrank = split_lowrank(transformer, plan, progress) if LOWRANK else {}
     apply_plan(transformer, plan)
     tplan = reader_plan(text_encoder) if text_encoder is not None else {}
     if text_encoder is not None:
         apply_plan(text_encoder, tplan)
     out = Path(out)
     meta = {"format": FORMAT, "group_size": GROUP, "layers": layers, "transformer_overrides": overrides or {},
-            "transformer": plan, "text_encoder": tplan}
+            "transformer": plan, "text_encoder": tplan, "lowrank": lowrank_plan(plan) if lowrank else {}}
     files = {"transformer": save_parts(transformer, out / "transformer", progress, "picture model", keep)}
     del transformer
     gc.collect()
+    if lowrank:
+        (out / "lowrank").mkdir(parents=True, exist_ok=True)
+        mx.save_safetensors(str(out / "lowrank" / "0.safetensors"), lowrank)
+        files["lowrank"] = ["0.safetensors"]
+        del lowrank
     files["vae"] = save_parts(vae, out / "vae", progress, "picture decoder", keep)
     if text_encoder is not None:
         files["text_encoder"] = save_parts(text_encoder, out / "text_encoder", progress, "text reader", keep)
@@ -179,7 +321,7 @@ def meta(folder):
 
 def is_copy(folder):
     try:
-        return meta(folder).get("format") == FORMAT and (Path(folder) / ".protoart-done").exists()
+        return meta(folder).get("format") in FORMATS and (Path(folder) / ".protoart-done").exists()
     except (OSError, ValueError):
         return False
 
@@ -267,7 +409,36 @@ def convert(src, out):
     return {"seconds": round(time.time() - started), "gb": round(size, 2)}
 
 
+def measure(src, count=6):
+    """🩹 How much the detail fix helps on Krea's real weights: a few middle-block layers from turbo.safetensors,
+    rounded to 2 bits plainly and with the fix, the output error on random inputs. JSON lines; nothing is written."""
+    import mlx.core as mx
+    mx.set_default_device(mx.cpu)
+    w = mx.load(str(Path(src) / "turbo.safetensors"))
+    keys = [k for k in sorted(w) if re.search(r"blocks\.1[0-4]\.", k) and k.endswith("weight") and w[k].ndim == 2
+            and w[k].shape[-1] % GROUP == 0][: int(count)]
+    for k in keys:
+        W = w[k].astype(mx.float32)
+        x = mx.random.normal((128, W.shape[1]), key=mx.random.key(1))
+        ref = x @ W.T
+        out = {"layer": k, "shape": list(W.shape)}
+        for bits, rank in sorted(LOWRANK.items()):
+            plain = mx.dequantize(*mx.quantize(W, group_size=GROUP, bits=bits), group_size=GROUP, bits=bits)
+            a, b, res = lowrank_split(W, bits, rank)
+            fixed = mx.dequantize(*mx.quantize(res, group_size=GROUP, bits=bits), group_size=GROUP, bits=bits) + \
+                a.astype(mx.float32) @ b.astype(mx.float32)
+            e0 = float(mx.linalg.norm(x @ plain.T - ref) / mx.linalg.norm(ref))
+            e1 = float(mx.linalg.norm(x @ fixed.T - ref) / mx.linalg.norm(ref))
+            out[f"{bits}bit"] = {"plain": round(e0, 4), "fixed": round(e1, 4), "less_pct": round(100 * (1 - e1 / e0))}
+        _emit(type="measure", **out)
+        gc.collect()
+        mx.clear_cache()
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "measure":
+        measure(sys.argv[2], *(sys.argv[3:4]))
+        return
     if len(sys.argv) >= 4 and sys.argv[1] == "convert":
         try:
             r = convert(sys.argv[2], sys.argv[3])

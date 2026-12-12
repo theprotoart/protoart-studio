@@ -652,6 +652,9 @@ class Worker:
         m.bits = 2
         I._apply_lora(m, lora_kw.get("lora_paths"), lora_kw.get("lora_scales"), False,
                       _types.SimpleNamespace(dense_component=lambda name: None))
+        n = krea2_mixed.attach_detail_fix(m.transformer, path)  # 🩹 after the LoRAs: it wraps whatever is there
+        if n:
+            print(f"[mlx] Krea 2 detail fix: {n} layers", file=sys.stderr, flush=True)
         m.text_encoder = None
         self.k2_tok = m.tokenizers
         gc.collect()
