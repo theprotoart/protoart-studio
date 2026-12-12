@@ -307,6 +307,15 @@ const CHECK = `
                                            vm.flow.tplAdd = false; }],
       ["models-licence-check", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.tab = "models";
                                          vm.modelCheck = { sd15: { checked: 9, skipped: 0, bad: [{ repo: "x/y", blob: "/b/1", files: ["unet/diffusion_pytorch_model.fp16.safetensors"], size: 3.4e9 }] } }; }],
+      ["chain-mine-order", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.tab = "flow"; vm.flowUi.saving = false; vm.flow.tpl = true; vm.flow.tplCat = "mine"; vm.flowUi.tplQ = "";
+                                     const mk = (n) => ({ name: n, steps: 3, source: "", saved: 1796700000 });
+                                     vm.flow.mine = ["A", "B", "C", "D"].map(mk);
+                                     vm.flowMineMove("D", "A");            // D before A
+                                     vm.flowMineMove("A", "C", true);      // A after C
+                                     const got = vm.flow.mine.map((c) => c.name).join("");
+                                     const again = vm.flowMineSorted(["A", "B", "C", "D", "E"].map(mk)).map((c) => c.name).join("");  // E is new: first
+                                     if (got !== "DBCA" || again !== "EDBCA") window.__errors.push("chain-mine-order: " + got + " / " + again);
+                                     vm.flowUi.mineDrag = "B"; vm.flowUi.mineOver = { name: "C", after: false }; }],
       ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
                                    vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
                                                { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],

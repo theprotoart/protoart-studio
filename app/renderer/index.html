@@ -1554,7 +1554,9 @@
       <button v-for="t in flowTplShown()" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
       <p v-if="flowUi.tplQ && !flowTplShown().length" class="hint">No template has those words: try fewer, or pick a kind above.</p>
       <template v-if="flow.tplCat === 'mine' && !(flowUi.tplQ || '').trim()">
-        <div v-for="c in flow.mine" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowUi.mineRename && flowUi.mineRename.name === c.name ? null : flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" @contextmenu.prevent.stop="flowMineCtx($event, c)" :title="'Open ' + c.name + ' (right-click for more: rename, duplicate…)'">
+        <div v-for="c in flow.mine" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowUi.mineRename && flowUi.mineRename.name === c.name ? null : flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" @contextmenu.prevent.stop="flowMineCtx($event, c)" :title="'Open ' + c.name + ' (drag it to move it; right-click for more: rename, duplicate…)'"
+             :draggable="!(flowUi.mineRename && flowUi.mineRename.name === c.name)" @dragstart="flowMineDragStart($event, c)" @dragover="flowMineDragOver($event, c)" @dragleave="flowUi.mineOver && flowUi.mineOver.name === c.name ? flowUi.mineOver = null : null" @drop="flowMineDrop($event, c)" @dragend="flowMineDragEnd"
+             :class="{dragging: flowUi.mineDrag === c.name, 'drop-before': flowUi.mineOver && flowUi.mineOver.name === c.name && !flowUi.mineOver.after, 'drop-after': flowUi.mineOver && flowUi.mineOver.name === c.name && flowUi.mineOver.after}">
           <span v-if="flowUi.mineRename && flowUi.mineRename.name === c.name" class="flow-mine-rename" @click.stop>
             <input v-model="flowUi.mineRename.value" maxlength="80" @keydown.enter.stop="flowMineRename" @keydown.esc.stop="flowUi.mineRename = null" aria-label="New name">
             <button class="primary small" @click.stop="flowMineRename">Rename</button><button class="link small" @click.stop="flowUi.mineRename = null">cancel</button></span>

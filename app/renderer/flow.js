@@ -603,7 +603,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -1649,7 +1649,52 @@
         return { kind: "protoart_chain", version: 1, nodes: this.flow.nodes.map(({ rec, status, result, lastSig, path, before, resultMask, resultText, ...n }) => n), links: this.flow.links };
       },
       async flowMineLoad() {
-        try { this.flow.mine = (await call("chain_list", {})).chains; } catch { this.flow.mine = []; }
+        let list;
+        try { list = (await call("chain_list", {})).chains || []; } catch { list = []; }
+        this.flow.mine = this.flowMineSorted(list);
+      },
+      // ⭐ My chains in your order (drag a card onto another to move it): kept on this Mac as a list of names; a chain
+      // that isn't in it yet (just saved, or opened from a workflow) comes first, newest first as the list gives them
+      flowMineSorted(list) {
+        const order = loadJSON("protoart.mineOrder", []) || [];
+        const at = new Map(order.map((n, i) => [n, i]));
+        const fresh = list.filter((c) => !at.has(c.name)), known = list.filter((c) => at.has(c.name));
+        known.sort((a, b) => at.get(a.name) - at.get(b.name));
+        return [...fresh, ...known];
+      },
+      flowMineKeepOrder() { saveJSON("protoart.mineOrder", this.flow.mine.map((c) => c.name)); },
+      flowMineDragStart(e, c) {
+        if (this.flowUi.mineRename) return e.preventDefault();
+        this.flowUi.mineDrag = c.name;
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", c.name); } catch {}
+      },
+      flowMineDragOver(e, c) {
+        if (!this.flowUi.mineDrag || this.flowUi.mineDrag === c.name) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const box = e.currentTarget.getBoundingClientRect();
+        this.flowUi.mineOver = { name: c.name, after: e.clientX > box.left + box.width / 2 };
+      },
+      flowMineDrop(e, c) {
+        const from = this.flowUi.mineDrag, over = this.flowUi.mineOver;
+        this.flowMineDragEnd();
+        if (!from || from === c.name) return;
+        e.preventDefault();
+        this.flowMineMove(from, c.name, !!(over && over.name === c.name && over.after));
+      },
+      flowMineDragEnd() { this.flowUi.mineDrag = ""; this.flowUi.mineOver = null; },
+      flowMineMove(name, target, after = false) {  // (also what the drop does, so it can be tested)
+        const list = this.flow.mine.slice();
+        const i = list.findIndex((c) => c.name === name);
+        if (i < 0) return;
+        const [c] = list.splice(i, 1);
+        let j = list.findIndex((x) => x.name === target);
+        if (j < 0) return;
+        if (after) j += 1;
+        list.splice(j, 0, c);
+        this.flow.mine = list;
+        this.flowMineKeepOrder();
       },
       flowSaveMineAsk() {
         this.flowUi.saveName = this.flow.name || "";
@@ -1694,6 +1739,8 @@
         try {
           const got = await call("chain_rename", { name: r.name, new: r.value.trim() });
           if (this.flow.name === r.name) this.flow.name = got.name;
+          const c = this.flow.mine.find((x) => x.name === r.name);  // (it keeps its place in your order)
+          if (c) { c.name = got.name; this.flowMineKeepOrder(); }
           this.flowUi.mineRename = null;
           await this.flowMineLoad();
         } catch (e) { this.flow.msg = "⚠ " + e.message; }

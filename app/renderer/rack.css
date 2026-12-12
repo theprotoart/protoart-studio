@@ -3470,3 +3470,9 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 :root[data-theme="light"] .chip.static.use-ok { color: #1d7a3a; }
 :root[data-theme="light"] .chip.static.use-terms { color: #9a5a00; }
 :root[data-theme="light"] .chip.static.use-nc { color: #b3261e; }
+
+/* ⭐ My chains: drag a card to move it (a lit bar shows where it goes) */
+.flow-tpl-mine[draggable="true"] { cursor: grab; }
+.flow-tpl-mine.dragging { opacity: .45; }
+.flow-tpl-mine.drop-before { box-shadow: inset 4px 0 0 var(--amber, #ffae2b), 0 0 10px rgba(var(--glow-rgb, 255, 174, 43), .45); }
+.flow-tpl-mine.drop-after { box-shadow: inset -4px 0 0 var(--amber, #ffae2b), 0 0 10px rgba(var(--glow-rgb, 255, 174, 43), .45); }
