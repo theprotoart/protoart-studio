@@ -17,6 +17,10 @@ engine) comes from DiffusionBee; no DiffusionBee code is used.
 |---|---|
 | ![Edit with words, the painted area](docs/screenshots/edit-with-words-mask.jpg) | ![Edit with words, the result](docs/screenshots/edit-with-words-result.jpg) |
 
+![Chain: one photo into two Edit with words steps on FLUX.2 Klein 9B (an illustrated caricature and a 3D cartoon), each with its own words, slider LoRA and steps](docs/screenshots/chain-edit-steps.jpg)
+
+![Chain's Before / after: the photo and the caricature it became, with a slider to compare them](docs/screenshots/chain-before-after.jpg)
+
 ![Tools: the patchbay wires Faces and Detail (a LoRA pass) together, with a split view of the original and the face-restored picture](docs/screenshots/tools-patchbay.jpg)
 
 ![A FLUX.2 Klein 4B picture in the Library, with its prompt, settings, seed and face-restore options](docs/screenshots/klein-picture-details.jpg)
