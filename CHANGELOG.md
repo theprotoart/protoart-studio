@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.45 (not released yet)
+## 1.6.45
 
 - ✕ Video → Your clips: ✕ Clear clips and a ✕ on each clip (`vidClearAll`, `vidHide`, `vidShowAll`, `vidShown`): `vid.hideUpTo` (a Library id) and `vid.hidden`, kept with the Video settings, so cleared clips stay off the screen after a restart while new ones show; nothing is deleted (`vidStopAll` pauses a playing clip first). UI smoke: `video-clips-clear`.
 - ↔ ⭐ My chains in your order: the cards are draggable (`flowMineDragStart` / `DragOver` / `Drop` / `DragEnd`, `flowUi.mineDrag` / `mineOver`, `.drop-before` / `.drop-after` bars); `flowMineMove` reorders and `flowMineKeepOrder` saves the names (`protoart.mineOrder`); `flowMineSorted` applies it when the list loads (chains not in it, newest first, come first); a rename keeps its place. `flowMineLoad` copes with an empty answer. UI smoke: `chain-mine-order`.
