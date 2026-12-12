@@ -167,6 +167,8 @@ def test_wired_up():
     assert '"krea2_mixed": True' in block and '"min_ram_gb": 8' in block and "experimental" in block
     assert 'snapshot_download(krea2_mixed.ORIGINAL_REPO, revision=self.KREA2_MIXED_REV' in eng
     assert '"krea2_mixed.py", [str(orig), str(copy)]' in eng
+    src = (ROOT / "backend" / "krea2_mixed.py").read_text()
+    assert src.index("mx.set_default_device(mx.cpu)") < src.index("quantize_and_save(holder.transformer")  # (GPU time limit)
     import net  # jobs start offline: the "needs a download" error must be one the backend retries online
     assert net.looks_like_missing_download(Exception("offline: Krea 2's original files aren't on this Mac yet"))
     assert 'raise UserError("offline: Krea 2\'s original files aren\'t on this Mac yet")' in eng

@@ -9,7 +9,7 @@ so the layers get different sizes, by how much the picture suffers when they're 
   * the rest of the attention and the feed-forward layers in those blocks (the bulk): 2-bit
   * the text fusion, time and text layers: 4-bit; the very first and last layers stay full size (tiny)
 
-That's ~4.75 GB, about FLUX.2 Klein 9B's size. Its Qwen3-VL-4B text reader (8 GB at full size) is shrunk to 8-bit
+(The copy is worked out on the CPU: see convert.) That's ~4.75 GB, about FLUX.2 Klein 9B's size. Its Qwen3-VL-4B text reader (8 GB at full size) is shrunk to 8-bit
 (~4.3 GB), loaded on its own to read each new prompt. Every weight is rounded once, from Krea's full-size files.
 
   python krea2_mixed.py convert <Krea's download folder> <copy folder>
@@ -207,8 +207,13 @@ def load_reader(folder):
 def convert(src, out):
     """Krea's download folder -> the copy. Loads Krea 2 the way mflux does (Krea2Initializer), unshrunk and lazily (a
     weight is only read from disk when it's worked out), then shrinks and writes it a part at a time."""
+    import mlx.core as mx
     from mflux.models.common.config import ModelConfig
     from mflux.models.krea2.krea2_initializer import Krea2Initializer as I
+    # On the CPU, not the GPU: the weights are read from disk as they're worked out, and on an 8 GB Mac (and a slow
+    # external drive) one GPU step waiting on that ran past macOS's GPU time limit ("GPU Timeout Error"). The CPU
+    # has no such limit; rounding the weights is light work, the reading is what takes the time either way.
+    mx.set_default_device(mx.cpu)
     src, out = Path(src), Path(out)
     if not (src / "turbo.safetensors").exists():
         raise ValueError(f"Krea 2 Turbo's turbo.safetensors isn't in {src}")
