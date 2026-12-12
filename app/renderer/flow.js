@@ -43,6 +43,13 @@
     { id: "normal", icon: "🧊", label: "Normal map", hint: "Which way each surface faces (RGB): for relighting in other apps, and 3-D and game textures" },
     { id: "stereo", icon: "👓", label: "Stereo 3D", hint: "A 3-D picture: red-cyan (glasses) or side by side" },
     { id: "camera", icon: "🎬", label: "3D camera move (clip)", hint: "A few seconds of slow camera move from the picture and its depth (nearer things move more), saved as a video: the end of a chain" },
+    // 🎚 the Tools tab's adjusters (each with Tools' settings, and its own in ⚙ settings)
+    { id: "adjust", icon: "🎚", label: "Adjust (a look or your preset)", hint: "Light and colour from Adjust: one of its Looks (Punchy, Detail pop, Moody, Film…) or a preset you saved there. No model: quick" },
+    { id: "colorize", icon: "🖍", label: "Colourise", hint: "A black-and-white picture in colour (Tools → Colourise's settings)" },
+    { id: "detail_lora", icon: "🔎", label: "Detail with a LoRA", hint: "A light redraw with a detail LoRA on an SD 1.5 / SDXL model (Tools → Detail with a LoRA's model and LoRA)" },
+    { id: "harmonize", icon: "🌈", label: "Match colours", hint: "The subject's colours and light matched to the background around it, or the other way (Tools → Match colours' settings)" },
+    { id: "fx", icon: "🧪", label: "Effects lab (engrave, glass)", hint: "Engraving lines or dots, or a glass lens (Tools → Effects lab's settings; the sparkler needs painting, so it stays in Tools)" },
+    { id: "paper", icon: "📄", label: "Paper cut-out", hint: "The subject as a paper cut-out with an edge and a shadow (Tools → Paper cut-out's settings)" },
   ];
   // the ones people look for by name, one click each on the bar (a Tool step with its tool chosen)
   const QUICK = [
@@ -1304,6 +1311,13 @@
         if (tool === "cutout") return { threshold: C.threshold ?? 0.5, grow: C.grow || 0 };
         if (tool === "canny") return { low: 100, high: 200 };
         if (tool === "shape") return { threshold: 128, solid: false, light: false };
+        const P = this.post || {};
+        if (tool === "adjust") return { adjust: "look:" + (((window.ProtoAdjust && window.ProtoAdjust.LOOKS) || [])[0] || { id: "punchy" }).id };
+        if (tool === "colorize") return { ...(P.colorize || {}) };
+        if (tool === "detail_lora") return { ...(P.det || {}) };
+        if (tool === "harmonize") return { ...(P.harmonize || {}) };
+        if (tool === "fx") return { ...(P.fx || {}), effect: P.fx && P.fx.effect !== "sparkler" ? P.fx.effect : "engrave" };
+        if (tool === "paper") return { ...(P.paper || {}) };
         return { ...(DEPTH_FX_BASE[tool] || {}), ...((this.post && this.post.dfx && this.post.dfx[tool]) || {}) };
       },
       flowOpt(n, k) { return (n.opts && n.opts[k] !== undefined) ? n.opts[k] : this.flowToolBase(n.tool)[k]; },
@@ -2403,7 +2417,45 @@
                                          grow: own.grow ?? o.grow, clean: o.clean, fix_edges: o.fix_edges, crop: o.crop,
                                          background: o.bg === "transparent" ? "transparent" : o.bg === "white" ? "#ffffff" : o.bg === "black" ? "#000000" : o.color });
         }
+        if (n.tool === "adjust") return this.flowAdjust(path, { ...this.flowToolBase("adjust"), ...own }.adjust);
+        if (n.tool === "colorize") {
+          const c = { ...this.flowToolBase("colorize"), ...own };
+          return run("postprocess", { ...cur, action: "colorize", colorize_model: c.model, size: c.size, amount: c.amount ?? 1 });
+        }
+        if (n.tool === "detail_lora") {  // 🔎 a light image-to-image pass (it answers with a list of pictures)
+          const r = await run("generate", this.detailArgs({ ...this.flowToolBase("detail_lora"), ...own }, path));
+          return Array.isArray(r) ? r[r.length - 1] || null : r;
+        }
+        if (n.tool === "harmonize") {
+          const o = { ...this.flowToolBase("harmonize"), ...own };
+          return run("harmonize", { ...cur, direction: o.direction, strength: (+o.strength || 0) / 100, light: (+o.light || 0) / 100,
+                                    reference: null, finder: this.post.cut.finder, describe: this.post.cut.describe });
+        }
+        if (n.tool === "fx") {
+          const o = { ...this.flowToolBase("fx"), ...own };
+          if (this.fxPaintKind(o)) throw new Error("🧪 That effect needs painting on the picture, so it stays in Tools: pick Engrave, or Glass with a shape, in the step's ⚙ settings");
+          return run("fx", { ...cur, ...this.fxArgs(o) });
+        }
+        if (n.tool === "paper") return run("papercut", { ...cur, ...this.flowToolBase("paper"), ...own, threshold: this.post.cut.threshold, grow: this.post.cut.grow });
         throw new Error("Unknown tool step");
+      },
+      flowAdjustChoices() {  // 🎚 Adjust's Looks, then your own Adjust presets: [[value, label]]
+        const looks = ((window.ProtoAdjust && window.ProtoAdjust.LOOKS) || []).map((l) => ["look:" + l.id, "Look · " + l.label]);
+        return looks.concat((this.adjPresets || []).map((p) => ["preset:" + p.name, "⭐ " + p.name]));
+      },
+      async flowAdjust(path, pick) {  // 🎚 a Look or an Adjust preset, worked out here on the graphics chip as Adjust does
+        const A = window.ProtoAdjust;
+        const look = String(pick || "").startsWith("look:") && A && A.LOOKS.find((l) => "look:" + l.id === pick);
+        const pre = String(pick || "").startsWith("preset:") && (this.adjPresets || []).find((p) => "preset:" + p.name === pick);
+        const set = look ? look.set : pre ? pre.set : null;
+        if (!A || !set) throw new Error("🎚 That Adjust look or preset isn't there any more: pick one in the step's ⚙ settings");
+        const eng = new A.AdjustEngine(document.createElement("canvas"));
+        try {
+          await eng.setImage(await createImageBitmap(new Blob([await this.readImageBytes(path)])), 256);
+          return await this.adjSaveVersion(eng, A.withDefaults(JSON.parse(JSON.stringify(set))), { id: null, path });
+        } finally {
+          eng.destroy();
+        }
       },
       flowDims(path) {  // a picture's size, read by the page
         return new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([1024, 1024]); im.src = this.fileUrl(path); });

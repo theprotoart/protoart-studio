@@ -327,6 +327,13 @@ const CHECK = `
                                       vm.vid.recent.unshift(clip(10)); const fresh = vm.vidShown().map((r) => r.id).join(",");
                                       if (one !== "9,7" || none !== 0 || fresh !== "10") window.__errors.push("video-clips-clear: " + one + " / " + none + " / " + fresh);
                                       vm.vid.hidden = [8]; vm.vid.hideUpTo = 0; setTimeout(() => document.querySelector(".vid-list").scrollIntoView(), 150); }],
+      ["chain-adjust-tools", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.saving = false;
+                                       vm.flow.nodes = []; vm.flow.links = [];
+                                       [["adjust", 40, 40], ["colorize", 420, 40], ["harmonize", 40, 420], ["detail_lora", 420, 420]].forEach(([tool, x, y]) => {
+                                         vm.flowAdd("tool", { x, y }, false); const n = vm.flow.nodes[vm.flow.nodes.length - 1]; n.tool = tool; n.showOpts = true; });
+                                       const names = vm.flowAdjustChoices().map((c) => c[0]);
+                                       if (!names.length || !names[0].startsWith("look:")) window.__errors.push("chain-adjust-tools: no Adjust looks offered");
+                                       if (!vm.flowToolHint("paper")) window.__errors.push("chain-adjust-tools: the paper cut-out tool has no hint"); }],
       ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
                                    vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
                                                { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],
