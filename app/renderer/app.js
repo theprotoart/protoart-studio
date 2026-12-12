@@ -1610,6 +1610,10 @@ const REGION_TEMPLATES = [
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
 const APP_VERSION = "1.6.46";
+// 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
+// each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
+// Same list as engine.REGIONS_BY_PARTS.
+const REGIONS_BY_PARTS = ["flux", "ernie", "flux2", "zimage", "qwen21", "krea2"];
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // (FLUX.2 Klein: 🔄 Change it with its picture as the start, mflux 0.24)
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -2197,6 +2201,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
+              "<b>🗺 Regional prompts with Z-Image, Qwen-Image 2.1 and Krea 2</b> (the small 8 GB copy too), as with FLUX.1 and ERNIE: the whole picture first, with each area's place in words, then each area redrawn from its own prompt and blended in. On an 8 GB Mac, Qwen-Image and Krea 2 read each area's prompt on their own first, so each area adds a model load: set <i>Redraw each area</i> to 0 for a single pass.",
               "<b>🪶 Qwen-Image 2.1 and Qwen-Image 2.1 Turbo now run on 8 GB and 16 GB Macs</b> (they needed 24 GB). On a Mac under 20 GB, each new prompt is read first by its text reader on its own (about 5 GB), then the picture model (about 4.8 GB) loads and draws, so the two are never in memory together. The pictures are the same as on a big Mac; a new prompt adds the time to load each half, and the same prompt again (more seeds) starts at once. The 10 GB download is the same. <b>Editing with it works on these Macs too</b> (Image to image → Edit with words → Edit model: Qwen-Image 2.1 Turbo, and Chain's Edit steps): the reader reads your words together with the pictures first, then the picture model makes the edit.",
               "<b>🪶 Krea 2 Turbo for 8 GB Macs (experimental)</b>, in 📦 Models as <i>Krea 2 Turbo · mixed 2/4-bit</i>. It's made once on your Mac from Krea's own files (about 36 GB, in a folder you choose, an external drive is fine; Krea's licence needs an Agree on Hugging Face first). The picture model is shrunk unevenly to about 4.75 GB (most layers 2-bit, the attention's query and key 3-bit, the first and last blocks 4-bit) and the text reader to 8-bit, and they load in turn. Softer than the 16 GB version, and it may be slow if macOS swaps: try it and compare.",
               "<b>💿 Neater install window</b>: no white border when you make it bigger, and the Applications folder always shows." ] },
@@ -8649,7 +8654,7 @@ const protoartApp = createApp({
       const zs = this.zstyle.applied, fl = this.film.applied;  // 🎨 / 🎞 on top of the prompt: named in the picture's info
       if (zs && (args.prompt || "").startsWith(zs.pre)) args.style = zs.name;
       if (fl && (args.prompt || "").startsWith(fl.pre)) args.film_look = (FILM_LOOKS.find((x) => x.id === fl.id) || {}).name || fl.id;
-      const byParts = this.currentModel?.engine === "mlx" && ["flux", "ernie", "flux2"].includes(this.family) || this.regionsLayout();
+      const byParts = this.regionsByParts() || this.regionsLayout();
       if (!(sd || byParts) || !args.regions?.on) delete args.regions;
       else if (args.regions.layout === "free" && !this.regionsLayout() && !this.regionsByParts())  // 📦 drawn boxes: not with SD's masks
         args.regions = { ...args.regions, layout: "cols", ratios: args.regions.prompts.map(() => 1).join(",") };
@@ -12860,8 +12865,8 @@ const protoartApp = createApp({
         { label: "Stop using this folder (files stay)", danger: true, run: () => this.forgetFolder(f.path) },
       ]);
     },
-    regionsByParts() {  // FLUX.1 / ERNIE / Klein on the fast engine: regions are drawn by parts
-      return this.currentModel?.engine === "mlx" && ["flux", "ernie", "flux2"].includes(this.family);
+    regionsByParts() {  // FLUX.1 / ERNIE / Klein / Z-Image / Qwen-Image 2.1 / Krea 2 on the fast engine: drawn by parts
+      return this.currentModel?.engine === "mlx" && REGIONS_BY_PARTS.includes(this.family);
     },
     regionsLayout() {  // FLUX 3, Ideogram 4 and MOSS-Image read the areas as layout boxes in the prompt (one pass)
       return ["flux3", "ideogram4", "moss"].includes(this.family);

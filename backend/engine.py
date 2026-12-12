@@ -997,6 +997,8 @@ def lora_shape(path):
 
 
 FAST_I2I_FAMILIES = ("zimage", "ernie", "flux", "qwen21", "krea2")  # fast-engine kinds that start from a picture
+# 🗺 regions drawn by parts (regions_by_parts): those, plus FLUX.2 Klein (it edits each area instead). As app.js's list.
+REGIONS_BY_PARTS = ("flux", "ernie", "flux2") + tuple(f for f in FAST_I2I_FAMILIES if f not in ("flux", "ernie"))
 
 
 def all_models():
@@ -1960,7 +1962,8 @@ class Engine:
         return f"on the {h}" if h else "in the middle"
 
     def regions_by_parts(self, args, force=False):
-        """🗺 Regional prompts on FLUX.1 / ERNIE (fast engine), which can't split one picture's prompt by area:
+        """🗺 Regional prompts on the fast engine (FLUX.1, ERNIE, Klein, Z-Image, Qwen-Image 2.1, Krea 2: REGIONS_BY_PARTS),
+        which can't split one picture's prompt by area:
         1. the whole picture is drawn from the main prompt plus each area's prompt with its place in words
            ("on the left, a woman in a red coat…"), which these models follow well;
         2. each area is then redrawn on its own from its own prompt (image to image on that part, a little bigger
@@ -4907,7 +4910,7 @@ class Engine:
         family = spec["family"]
         is_sd = family in ("sd15", "sdxl") and spec.get("engine") != "mlx"
         rg0 = args.get("regions") if isinstance(args.get("regions"), dict) else None
-        if (rg0 and rg0.get("on", True) and spec.get("engine") == "mlx" and family in ("flux", "ernie", "flux2") and not args.get("_raw")
+        if (rg0 and rg0.get("on", True) and spec.get("engine") == "mlx" and family in REGIONS_BY_PARTS and not args.get("_raw")
                 and not args.get("init_image") and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2):
             return self.regions_by_parts(args, force=force)
         layout = None

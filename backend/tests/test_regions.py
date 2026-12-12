@@ -33,5 +33,23 @@ class RegionLayoutTests(unittest.TestCase):
         self.assertGreater(float(m[1, 8, 20]), 0.99)
 
 
+
+class ByPartsModelsTests(unittest.TestCase):
+    def test_new_fast_models_draw_regions_by_parts(self):
+        import re
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        eng = (root / "backend" / "engine.py").read_text()
+        ns = {}
+        exec(re.search(r"^FAST_I2I_FAMILIES = .*$", eng, re.M).group(0), ns)
+        exec(re.search(r"^REGIONS_BY_PARTS = .*$", eng, re.M).group(0), ns)
+        for fam in ("flux", "ernie", "flux2", "zimage", "qwen21", "krea2"):
+            self.assertIn(fam, ns["REGIONS_BY_PARTS"])
+        self.assertIn("family in REGIONS_BY_PARTS", eng)
+        app = (root / "app" / "renderer" / "app.js").read_text()
+        js = re.search(r"const REGIONS_BY_PARTS = \[([^\]]*)\]", app).group(1)
+        self.assertEqual(sorted(re.findall(r'"(\w+)"', js)), sorted(ns["REGIONS_BY_PARTS"]))  # the two lists agree
+
+
 if __name__ == "__main__":
     unittest.main()
