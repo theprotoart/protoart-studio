@@ -334,6 +334,23 @@ const CHECK = `
                                        const names = vm.flowAdjustChoices().map((c) => c[0]);
                                        if (!names.length || !names[0].startsWith("look:")) window.__errors.push("chain-adjust-tools: no Adjust looks offered");
                                        if (!vm.flowToolHint("paper")) window.__errors.push("chain-adjust-tools: the paper cut-out tool has no hint"); }],
+      ["chain-compare-zoom", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false;
+                                       vm.flowUi.cmp = { a: "/tmp/a.png", b: "/tmp/b.png", x: 40, z: 1, tx: 0, ty: 0, title: "Edit with words" };
+                                       setTimeout(() => {
+                                         const el = document.querySelector(".flow-cmp-box");
+                                         if (!el) return window.__errors.push("chain-compare-zoom: no compare box");
+                                         const r = el.getBoundingClientRect();
+                                         vm.flowCmpWheel({ currentTarget: el, clientX: r.left + r.width * 0.75, clientY: r.top + r.height * 0.25, deltaY: -400, ctrlKey: false });
+                                         const c = vm.flowUi.cmp;
+                                         if (!(c.z > 1.5) || c.tx > 0 || c.ty > 0 || c.tx < r.width * (1 - c.z) - 0.5) window.__errors.push("chain-compare-zoom: zoom " + JSON.stringify(c));
+                                         vm.flowCmpFit(); if (c.z !== 1 || c.tx !== 0) window.__errors.push("chain-compare-zoom: fit");
+                                         vm.flowCmpZoom(2);
+                                       }, 120); }],
+      ["chain-tools-menu", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;
+                                     vm.flowUi.add = true; vm.flowUi.toolsMenu = true;
+                                     const all = vm.FLOW_TOOL_GROUPS.flatMap((g) => g.tools);
+                                     const missing = vm.FLOW_TOOLS.map((t) => t.id).filter((id) => !all.includes(id));
+                                     if (missing.length) window.__errors.push("chain-tools-menu: tools not in the menu: " + missing.join(", ")); }],
       ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
                                    vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
                                                { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],

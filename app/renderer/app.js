@@ -2201,6 +2201,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
+              "<b>🧰 Chain → ＋ Tools ▾</b>: every tool you can add as a step, in one menu by what it does (Sharper &amp; bigger, Colour &amp; look, Cut out &amp; shapes, Depth &amp; 3-D, Guides). <b>＋ 🔍 Add detail</b> and <b>＋ 🎚 Adjust</b> sit beside Face fix and Upscale, and a Tool step's list is grouped the same way.",
+              "<b>🔍 Zoom in Chain's ⇆ Before / after</b>: the mouse wheel (or a pinch) zooms in around the pointer, up to 16×; zoomed in, drag the picture to look around, move the divider by its handle or the slider, double-click (or the % button) to fit again.",
+              "<b>✂️ Copy and paste with a right-click everywhere</b>: in a text box (or on selected text) the usual Cut / Copy / Paste menu shows, also inside Chain steps and other places with menus of their own.",
               "<b>🎚 Tools' adjusters in Chain</b>: new Tool steps for <b>Adjust</b> (one of its Looks, or a preset you saved in Adjust), <b>Colourise</b>, <b>Detail with a LoRA</b>, <b>Match colours</b>, <b>Effects lab</b> (engrave, glass) and <b>Paper cut-out</b>. Each uses Tools' settings, with its own in the step's ⚙ settings.",
               "<b>🗺 Regional prompts with Z-Image, Qwen-Image 2.1 and Krea 2</b> (the small 8 GB copy too), as with FLUX.1 and ERNIE: the whole picture first, with each area's place in words, then each area redrawn from its own prompt and blended in. On an 8 GB Mac, Qwen-Image and Krea 2 read each area's prompt on their own first, so each area adds a model load: set <i>Redraw each area</i> to 0 for a single pass.",
               "<b>🪶 Qwen-Image 2.1 and Qwen-Image 2.1 Turbo now run on 8 GB and 16 GB Macs</b> (they needed 24 GB). On a Mac under 20 GB, each new prompt is read first by its text reader on its own (about 5 GB), then the picture model (about 4.8 GB) loads and draws, so the two are never in memory together. The pictures are the same as on a big Mac; a new prompt adds the time to load each half, and the same prompt again (more seeds) starts at once. The 10 GB download is the same. <b>Editing with it works on these Macs too</b> (Image to image → Edit with words → Edit model: Qwen-Image 2.1 Turbo, and Chain's Edit steps): the reader reads your words together with the pictures first, then the picture model makes the edit.",
@@ -5750,6 +5753,20 @@ const protoartApp = createApp({
   },
 
   async mounted() {
+    // ✂️ Right-click in a text box (or on selected text) always gets the usual Cut / Copy / Paste menu (main.js draws it),
+    // even inside things that have their own right-click menu (a Chain step, a queue row, a picture's details…): the
+    // event is stopped here, before their handlers can call preventDefault, which would hide the system menu.
+    window.addEventListener("contextmenu", (e) => {
+      const t = e.target;
+      const box = t && t.closest && t.closest("textarea, [contenteditable=''], [contenteditable='true'], input");
+      const texty = box && (box.tagName !== "INPUT" || !["checkbox", "radio", "range", "button", "submit", "color", "file"].includes((box.type || "").toLowerCase()));
+      const sel = window.getSelection && window.getSelection();
+      const picked = sel && String(sel).trim() && t && sel.containsNode && sel.containsNode(t, true);
+      if (texty || picked) e.stopPropagation();
+    }, true);
+    window.addEventListener("pointerdown", (e) => {  // 🧰 Chain → ＋ Tools ▾ closes when you click anywhere else
+      if (this.flowUi && this.flowUi.toolsMenu && !(e.target.closest && e.target.closest(".flow-tools-wrap"))) this.flowUi.toolsMenu = false;
+    }, true);
     setTimeout(() => this.askFastCheck(), 2500);  // 📋 ⏱ 📐 Create's notes for the model picked when the app opens
     if (!this.opts.ui_mode) {  // new here: Basic; already using the app: Advanced (nothing disappears)
       let had = {};

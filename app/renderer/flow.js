@@ -58,9 +58,18 @@
     { tool: "detail", icon: "🔍", label: "Add detail", tip: "More detail and sharper edges, the picture kept: Z-Image Tile (the newest), same size or 2× bigger" },
     { tool: "tiled", icon: "🧩", label: "Tiled upscale", tip: "Bigger with new detail, tile by tile, like ComfyUI's Ultimate SD Upscale (Tools → Tiled upscale's settings)" },
   ];
+  QUICK.push({ tool: "adjust", icon: "🎚", label: "Adjust", tip: "One of Adjust's Looks or your own Adjust preset: light and colour, no model (quick)" });
+  // 🧰 ＋ Tools ▾: every Tool step, by what it does (so Enhance, Add detail, Adjust… are one click, not hidden in a step)
+  const TOOL_GROUPS = [
+    { label: "Sharper & bigger", tools: ["enhance", "detail", "tiled", "seedvr2", "detail_lora", "faces"] },
+    { label: "Colour & look", tools: ["adjust", "film", "colorize", "harmonize", "fx"] },
+    { label: "Cut out & shapes", tools: ["cutout", "shape", "paper"] },
+    { label: "Depth & 3-D", tools: ["depth", "lens_blur", "fog", "depthmask", "normal", "stereo", "camera"] },
+    { label: "Guides for editing", tools: ["canny", "pose"] },
+  ];
   // 🧭 Simple view's ＋ Add a step: the steps most chains are made of (the rest behind “All steps”)
   const SIMPLE_STEPS = ["pic", "make", "redraw", "edit", "faceswap"];
-  const SIMPLE_QUICK = ["faces", "enhance"];
+  const SIMPLE_QUICK = ["faces", "enhance", "detail", "adjust"];
   // ＋ what usually comes next, under the last step of a chain (one click: added after it and cabled)
   const NEXT = {
     pic: [["edit"], ["redraw"], ["tool", "enhance"]],
@@ -610,9 +619,9 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
-        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
+        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
                 zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
@@ -855,7 +864,9 @@
         } else n.tool = v;
         this.flowSave();
       },
-      flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar
+      flowToolInfo(id) { return TOOLS.find((t) => t.id === id) || { id, icon: "🧰", label: id, hint: "" }; },
+      flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar, and ＋ 🧰 Tools ▾
+        this.flowUi.toolsMenu = false;
         const n = this.flowAdd("tool");
         n.tool = tool;
         this.flowSave();
@@ -946,7 +957,7 @@
         const before = whole ? Logic.chainStart(n.id, this.flow.nodes, this.flow.links) : n.before;
         if (!before || !n.result || before === n.result)
           return (this.flow.msg = "⇆ Nothing to compare yet: run the chain first (this step's picture and what came into it are compared)");
-        this.flowUi.cmp = { a: before, b: n.result, x: 50, title: (whole ? "The whole chain up to " : "") + this.flowTitle(n) };
+        this.flowUi.cmp = { a: before, b: n.result, x: 50, z: 1, tx: 0, ty: 0, title: (whole ? "The whole chain up to " : "") + this.flowTitle(n) };
       },
       flowCompareChain() {  // ⇆ the toolbar's: the selected step, else the last one with a picture
         const sel = this.flow.nodes.find((x) => x.id === this.flow.sel && x.result && x.type !== "pic");
@@ -955,14 +966,53 @@
         if (!n) return (this.flow.msg = "⇆ Run the chain first: then Before / after shows where it started and where it ended");
         this.flowCompare(n, true);
       },
-      flowCmpDrag(e) {  // the divider follows the pointer while it's held
-        const box = e.currentTarget.getBoundingClientRect();
-        const set = (ev) => { this.flowUi.cmp.x = Math.max(0, Math.min(100, ((ev.clientX - box.left) / box.width) * 100)); };
-        set(e);
-        const move = (ev) => set(ev), up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      // ⇆ Before / after: drag to move the divider; the mouse wheel (or a trackpad pinch) zooms in around the pointer, and
+      // zoomed in, dragging the picture moves it (the divider by its handle, or the slider). Double-click: back to fit.
+      flowCmpDrag(e) {
+        const c = this.flowUi.cmp, box = e.currentTarget.getBoundingClientRect();
+        const lineX = box.left + (c.x / 100) * box.width;
+        const pan = (c.z || 1) > 1.001 && Math.abs(e.clientX - lineX) > 18 && e.button !== 2;
+        let last = { x: e.clientX, y: e.clientY };
+        const set = (ev) => {
+          if (pan) {
+            this.flowCmpPan(c, box, c.tx + ev.clientX - last.x, c.ty + ev.clientY - last.y);
+            last = { x: ev.clientX, y: ev.clientY };
+          } else {
+            c.x = Math.max(0, Math.min(100, ((ev.clientX - box.left) / box.width) * 100));
+          }
+        };
+        if (!pan) set(e);
+        this.flowUi.cmpPanning = pan;
+        const move = (ev) => set(ev), up = () => {
+          this.flowUi.cmpPanning = false;
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+        };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
       },
+      flowCmpPan(c, box, tx, ty) {  // keep the zoomed picture covering the frame
+        const z = c.z || 1;
+        c.tx = Math.min(0, Math.max(box.width * (1 - z), tx));
+        c.ty = Math.min(0, Math.max(box.height * (1 - z), ty));
+      },
+      flowCmpWheel(e) {
+        const c = this.flowUi.cmp;
+        if (!c) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        const old = c.z || 1, z = Math.max(1, Math.min(16, old * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018))));
+        const px = e.clientX - box.left, py = e.clientY - box.top;  // the point under the pointer stays put
+        c.z = z;
+        this.flowCmpPan(c, box, px - (px - (c.tx || 0)) * (z / old), py - (py - (c.ty || 0)) * (z / old));
+      },
+      flowCmpZoom(f) {  // the − / + buttons: around the middle
+        const c = this.flowUi.cmp, el = document.querySelector(".flow-cmp-box");
+        if (!c || !el) return;
+        const r = el.getBoundingClientRect();
+        this.flowCmpWheel({ currentTarget: el, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, deltaY: -Math.log(f) / 0.0018, ctrlKey: false });
+      },
+      flowCmpFit() { const c = this.flowUi.cmp; if (c) Object.assign(c, { z: 1, tx: 0, ty: 0 }); },
+      flowCmpXform() { const c = this.flowUi.cmp || {}; return { transform: `translate(${c.tx || 0}px, ${c.ty || 0}px) scale(${c.z || 1})` }; },
       // ⓘ things worth knowing that don't stop the run: a LoRA made for another kind of model, a model this Mac's memory
       // can't hold, a guide or reference a newer model ignores, a recipe's LoRA still to download, a step left unconnected
       flowNotes(n) {

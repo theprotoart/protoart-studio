@@ -1532,7 +1532,15 @@
         </template>
         <template v-if="g.id === 'finish'">
           <button v-for="q in FLOW_QUICK.filter((x) => flow.full || flowUi.allSteps || FLOW_SIMPLE_QUICK.includes(x.tool))" :key="q.tool" class="ghost small" :disabled="flow.running" @click="flowAddTool(q.tool)" :title="q.tip">＋ {{ q.icon }} {{ q.label }}</button>
-          <button class="ghost small" :disabled="flow.running" @click="flowAdd('tool')" :title="FLOW_TYPES.find((x) => x.id === 'tool').tip">＋ 🧰 Other tool</button>
+          <span class="flow-tools-wrap">
+            <button class="ghost small" :class="{on: flowUi.toolsMenu}" :disabled="flow.running" @click="flowUi.toolsMenu = !flowUi.toolsMenu" title="Every tool you can add as a step: Enhance &amp; upscale, Add detail, Adjust, Film look, Colourise, Cut out, depth effects…">＋ 🧰 Tools ▾</button>
+            <div v-if="flowUi.toolsMenu" class="flow-tools-menu" @click.stop>
+              <div v-for="g in FLOW_TOOL_GROUPS" :key="g.label" class="ftm-group"><b>{{ g.label }}</b>
+                <button v-for="id in g.tools" :key="id" class="ftm-item" :disabled="flow.running" @click="flowAddTool(id)" :title="flowToolInfo(id).hint">
+                  <span class="ftm-ico">{{ flowToolInfo(id).icon }}</span><span>{{ flowToolInfo(id).label }}</span></button>
+              </div>
+            </div>
+          </span>
         </template>
       </span>
       <button v-if="!flow.full" class="link small flow-allsteps" @click="flowUi.allSteps = !flowUi.allSteps" :title="flowUi.allSteps ? 'Just the steps most chains are made of' : 'Every kind of step: Hi-res fix, Select, Style transfer, Expand, Face detail, Fix hands, Relight, Describe, Prompt list and more tools'">{{ flowUi.allSteps ? '▴ fewer steps' : '▾ all steps' }}</button>
@@ -1831,7 +1839,8 @@
             </template>
             <template v-else-if="n.type === 'tool'">
               <select :value="n.tool" @change="flowToolPick(n, $event.target.value)">
-                <option v-for="t in FLOW_TOOLS" :key="t.id" :value="t.id">{{ t.icon }} {{ t.label }}</option>
+                <optgroup v-for="g in FLOW_TOOL_GROUPS" :key="'tg' + g.label" :label="g.label">
+                  <option v-for="id in g.tools" :key="id" :value="id">{{ flowToolInfo(id).icon }} {{ flowToolInfo(id).label }}</option></optgroup>
                 <optgroup label="Faces (this step becomes a 🔁 Face swap step)">
                   <option value="__swap">🔁 Face swap (AI)</option>
                   <option value="__blend">🧩 Face swap · Photo blend (no AI)</option></optgroup>
@@ -2083,11 +2092,13 @@
     </div>
     <div v-if="flowUi.cmp" class="flow-cmp-back" @click.self="flowUi.cmp = null" @keydown.esc="flowUi.cmp = null" tabindex="-1">
       <div class="flow-cmp">
-        <div class="flow-cmp-top"><b>⇆ {{ flowUi.cmp.title }}</b><span class="hint">drag across the picture, or the slider</span><button class="ghost small" @click="flowUi.cmp = null">✕ Close</button></div>
+        <div class="flow-cmp-top"><b>⇆ {{ flowUi.cmp.title }}</b><span class="hint">{{ (flowUi.cmp.z || 1) > 1.001 ? 'drag the picture to look around · the divider by its handle · double-click to fit' : 'drag across the picture, or the slider · mouse wheel to zoom in' }}</span>
+          <span class="flow-cmp-zoom"><button class="ghost small" :disabled="(flowUi.cmp.z || 1) <= 1.001" @click="flowCmpZoom(1 / 1.5)" title="Zoom out">−</button><button class="ghost small" @click="flowCmpFit" title="Fit the whole picture (or double-click it)">{{ Math.round((flowUi.cmp.z || 1) * 100) }}%</button><button class="ghost small" :disabled="(flowUi.cmp.z || 1) >= 16" @click="flowCmpZoom(1.5)" title="Zoom in (or the mouse wheel over the picture)">＋</button></span>
+          <button class="ghost small" @click="flowUi.cmp = null">✕ Close</button></div>
         <div class="flow-cmp-stage">
-          <div class="flow-cmp-box" @pointerdown.prevent="flowCmpDrag">
-            <img :src="fileUrl(flowUi.cmp.b)" alt="after" draggable="false">
-            <img :src="fileUrl(flowUi.cmp.a)" alt="before" class="before" draggable="false" :style="{clipPath: 'inset(0 ' + (100 - flowUi.cmp.x) + '% 0 0)'}">
+          <div class="flow-cmp-box" :class="{zoomed: (flowUi.cmp.z || 1) > 1.001, panning: flowUi.cmpPanning}" @pointerdown.prevent="flowCmpDrag" @wheel.prevent="flowCmpWheel" @dblclick="flowCmpFit">
+            <img :src="fileUrl(flowUi.cmp.b)" alt="after" draggable="false" class="after" :style="flowCmpXform()">
+            <div class="flow-cmp-before" :style="{clipPath: 'inset(0 ' + (100 - flowUi.cmp.x) + '% 0 0)'}"><img :src="fileUrl(flowUi.cmp.a)" alt="before" class="before" draggable="false" :style="flowCmpXform()"></div>
             <div class="flow-cmp-line" :style="{left: flowUi.cmp.x + '%'}"><i></i></div>
             <span class="flow-cmp-tag l">Before</span><span class="flow-cmp-tag r">After</span>
           </div>

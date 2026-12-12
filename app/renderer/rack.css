@@ -3483,3 +3483,16 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .vid-item .vid-hide:hover { opacity: 1; }
 .vid-list .vid-head { display: flex; align-items: center; gap: 12px; }
 .vid-list .vid-head button { text-transform: none; letter-spacing: 0; }
+
+/* 🧰 Chain → ＋ Tools ▾: every Tool step, grouped by what it does */
+.flow-tools-wrap { position: relative; display: inline-block; }
+.flow-tools-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; display: grid; grid-template-columns: repeat(5, minmax(176px, 1fr));
+  gap: 6px 14px; padding: 12px 14px; min-width: 940px; background: #24262b; color: #ebe7de; border: 1px solid rgba(255,255,255,.14);
+  border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,.55); }
+.flow-tools-menu .ftm-group { display: flex; flex-direction: column; gap: 3px; }
+.flow-tools-menu .ftm-group > b { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 3px; }
+.flow-tools-menu .ftm-item { display: flex; gap: 7px; align-items: center; text-align: left; padding: 5px 8px; border-radius: 6px; background: transparent;
+  border: 1px solid transparent; color: inherit; font-size: 13px; cursor: pointer; white-space: normal; line-height: 1.25; height: auto; }
+.flow-tools-menu button.ftm-item { background: none; box-shadow: none; text-shadow: none; color: #ebe7de; font-family: inherit; letter-spacing: 0; text-transform: none; min-height: 0; }
+.flow-tools-menu button.ftm-item:hover:not(:disabled) { background: rgba(255,174,43,.14); border-color: rgba(255,174,43,.5); }
+.flow-tools-menu .ftm-ico { width: 18px; text-align: center; }
