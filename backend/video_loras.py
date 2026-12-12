@@ -30,6 +30,11 @@ def is_speed(name):
     return bool(SPEED_RE.search(Path(str(name or "")).stem.replace(".", " ")))
 
 
+# kohya / ai-toolkit names write the layer's dots as underscores ("lora_unet_blocks_0_attn_qkv_proj"); the model's
+# own are "blocks.0.attn.qkv_proj", "blocks.0.mlp.fc1" (left as they were, the LoRA was silently never used)
+KOHYA_BLOCK = re.compile(r"^blocks_(\d+)_(attn|mlp)_([a-z0-9_]+?)(\.(?:lora_A|lora_B)\.weight|\.alpha)$")
+
+
 def model_key(key):
     """A LoRA tensor's name as the video model reads it, or None for something that isn't a LoRA layer."""
     if key == "__metadata__":
@@ -37,6 +42,9 @@ def model_key(key):
     t = lora_fix.target(key)
     if not re.search(r"\.(lora_A|lora_B)\.weight$|\.alpha$", t):
         return None
+    m = KOHYA_BLOCK.match(t)
+    if m:
+        t = f"blocks.{m.group(1)}.{m.group(2)}.{m.group(3)}{m.group(4)}"
     return "diffusion_model." + t
 
 
@@ -54,7 +62,7 @@ def ready(path, cache_dir):
     if not needs_copy(head):
         return str(path), layers
     st = path.stat()
-    out = Path(cache_dir) / f"{path.stem}-h3names-{int(st.st_mtime)}-{st.st_size}.safetensors"
+    out = Path(cache_dir) / f"{path.stem}-h3names2-{int(st.st_mtime)}-{st.st_size}.safetensors"
     if out.exists():
         return str(out), layers
     out.parent.mkdir(parents=True, exist_ok=True)

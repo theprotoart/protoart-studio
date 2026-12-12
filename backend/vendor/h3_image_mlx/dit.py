@@ -266,7 +266,9 @@ def denoise(
         velocity = x[2 * audio :] @ ww.T + bb
         if lcm_noise:  # (Protoart) LCM, as ComfyUI's SamplerLCM: the clean guess, then fresh noise for the next level,
             # its strength going from s_noise to s_noise_end over the steps
-            clean = patches - sigma * velocity
+            # (the model's velocity points from noise to the picture: the Euler step below adds (sigma - next) * v,
+            # so the clean guess at sigma 0 is x + sigma * v; with "-" every step pushed it back toward noise)
+            clean = patches + sigma * velocity
             if next_sigma > 0:
                 s_noise = lcm_noise[0] + (lcm_noise[1] - lcm_noise[0]) * (step / max(1, last))
                 fresh = mx.array(lcm_rng.standard_normal(patches.shape, dtype=np.float32))

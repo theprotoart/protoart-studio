@@ -120,3 +120,14 @@ def test_wired_up():
     assert '("h3", None)' in civ
     import civitai
     assert civitai.family_of("MiniMax H3") == ("h3", None)
+
+
+def test_kohya_block_names_reach_the_model():
+    """🕺 The Pose Transfer LoRA is written kohya-style ("lora_unet_blocks_0_attn_qkv_proj"): its layers must reach the
+    model's own names ("blocks.0.attn.qkv_proj"), or it is silently never used."""
+    import video_loras
+    assert video_loras.model_key("lora_unet_blocks_0_attn_qkv_proj.lora_down.weight") == \
+        "diffusion_model.blocks.0.attn.qkv_proj.lora_A.weight"
+    assert video_loras.model_key("lora_unet_blocks_49_mlp_fc2.lora_up.weight") == "diffusion_model.blocks.49.mlp.fc2.lora_B.weight"
+    assert video_loras.model_key("lora_unet_blocks_7_attn_out_proj.alpha") == "diffusion_model.blocks.7.attn.out_proj.alpha"
+    assert video_loras.model_key("diffusion_model.blocks.3.mlp.fc1.lora_A.weight") == "diffusion_model.blocks.3.mlp.fc1.lora_A.weight"

@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.6.44 (not released yet)
+## 1.6.45 (not released yet)
+
+- 🎚 LoRA strength sliders −10…10 (Create, edit LoRAs, Chain, Video and its number box, Tools → Detail; were −4…4 and −2…3); the video engine's clamp too (`engine` ±10).
+- ▾ Queue fold on Create / Image to image: `queueFold` (kept as protoart.queueFold), `queueShown` (only the running job when folded), `queueFoldToggle`, “N folded” in the head.
+- Fixed: 🕺 Pose transfer (and any MiniMax-H3 picture with the LCM sampler) came out as coloured noise: the vendored `dit.py` LCM step took the clean guess as `patches - sigma * velocity`; the model's velocity points toward the picture (the Euler step adds `(sigma - next) * v`), so it is `patches + sigma * velocity`. Kohya-style MiniMax-H3 LoRA names (`lora_unet_blocks_0_attn_qkv_proj`, as the Pose Transfer LoRA is written) were copied with their underscores and never matched the model's `blocks.0.attn.qkv_proj`, so the LoRA was silently unused: `video_loras.KOHYA_BLOCK` maps them; the cached copies are made again (`-h3names2-`).
+
+## 1.6.44
 
 - 🎨 Chain step colours: `.flow-node.tinted .fn-head` is a lit gradient of the colour (was a 22 % tint), a 2 px outline with a glow, white title text (dark on yellow / orange: `fc-<colour>` class). UI smoke: `flow-colours`.
 - ⚡ Chain Edit / Style steps: `n.speed` (fast / '' / best) and `n.steps` (1–12) → `flowEditSteps(n, m)` (`steps` from the model's `defaults.steps` × 0.75 / × 1.5, or the number; MiniMax-H3: `h3_speed` when `h3SpeedEdit()`), in the job and the step's signature; `.fn-speed` row with a number box (`flowEditStepsShown`). UI smoke: `flow-edit-speed`.

@@ -34,7 +34,7 @@ def test_reference_megapixels(tmp_path):
 
 def test_lcm_and_sixteen_mp_in_the_app():
     dit = (ROOT / "backend" / "vendor" / "h3_image_mlx" / "dit.py").read_text()
-    assert 'os.environ.get("H3_LCM")' in dit and "clean = patches - sigma * velocity" in dit
+    assert 'os.environ.get("H3_LCM")' in dit and "clean = patches + sigma * velocity" in dit
     worker = (ROOT / "backend" / "h3_worker.py").read_text()
     assert 'os.environ["H3_LCM"] = "1.1,0.9"' in worker
     app = (ROOT / "app" / "renderer" / "app.js").read_text()

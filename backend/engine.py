@@ -2650,7 +2650,7 @@ class Engine:
             if not layers:
                 raise UserError(f"🎬 '{r['name']}' has no layers the video model can use (it may be written for another "
                                 f"program's names).")
-            weight = max(-4.0, min(4.0, float(r.get("weight", 1.0))))
+            weight = max(-10.0, min(10.0, float(r.get("weight", 1.0))))
             if vl.is_speed(r["name"]) and r.get("speed", True):
                 if speed is not None:
                     raise UserError("🎬 Only one speed-up (turbo) LoRA at a time: take one off.")

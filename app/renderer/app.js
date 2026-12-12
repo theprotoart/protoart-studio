@@ -1609,7 +1609,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.44";
+const APP_VERSION = "1.6.45";
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // (FLUX.2 Klein: 🔄 Change it with its picture as the start, mflux 0.24)
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
@@ -1958,6 +1958,7 @@ const protoartApp = createApp({
       jobOpen: {},
       showAddModel: false,  // Create → ＋ Add a model  // 🔽 queue rows showing their whole prompt  // Create → 🎚 Denoise picture
       queue: [],          // jobs from the backend: running first, then queued
+      queueFold: loadJSON("protoart.queueFold", false),  // ▾ the queue panel folded up to the running job
       progress: null,
       status: "Starting…",
       error: "",
@@ -2193,6 +2194,10 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.45: Pose transfer fixed", items: [
+              "<b>🎚 LoRA strength from −10 to 10</b> everywhere (Create, Image to image's edit LoRAs, Chain steps, Video, Tools → Detail): the sliders used to stop at −4…4 (−2…3 for Detail), which was too short for slider LoRAs that need a strong push. 1 is still “as made”.",
+              "<b>▾ Fold the queue</b> (Create and Image to image): the queue panel folds up to the job running now, so a long queue doesn't push the picture down; ▸ Show all brings the rest back (it remembers).",
+              "<b>🕺 Pose transfer works</b>: it came out as coloured noise. Its maker's LCM sampler had a sign mistake (every step pushed the picture back toward noise; it also affected MiniMax-H3 pictures made with the LCM sampler), and the Pose Transfer LoRA's layers were never matched to the model, so it wasn't used at all. Both are fixed." ] },
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
               "<b>🎨 Brighter step colours in Chain</b>: a step you colour (its ● dot, or right-click → Colour) now has a fully lit title bar and a glowing outline, as bright as ▶ Run chain and ■ Stop, so workflows stand apart at a glance.",
               "<b>⚡ Steps in Chain's edit steps</b>: ✏️ Edit with words and 🎨 Style transfer steps have <b>⚡ Fast / ⚖ Balanced / ✨ Best</b> (fewer steps, the model's own, more steps) and a box for an exact number of steps (1–12). MiniMax-H3 goes by its own speeds (2 / 4 / 6 steps), which need a 16 GB+ Mac for an edit; under 16 GB it always takes 6.",
@@ -4641,6 +4646,9 @@ const protoartApp = createApp({
         if (key === "ernie") return ram && ram < 16 ? 60 : 10;
         return ram && ram < 12 ? 4 : 2;
       };
+    },
+    queueShown() {  // the queue panel's rows: all of this tab's jobs, or (▾ Fold) only the one running
+      return this.queueFold ? this.queueHere.filter((j) => j.state === "running") : this.queueHere;
     },
     queuedCount() {
       return this.queue.filter((x) => x.state === "queued").length;
@@ -14292,6 +14300,7 @@ const protoartApp = createApp({
       const r = this.editRecipe() || {};
       return n === 1 ? (r.p1 || "your picture") : (r.p2 || "the second picture");
     },
+    queueFoldToggle() { this.queueFold = !this.queueFold; saveJSON("protoart.queueFold", this.queueFold); },
     pairTitle(n) {  // the big title in an empty box: what goes in it (“Your picture”, “The pose”), else Picture n
       const c = this.pairCap(n), plain = n === 1 ? "your picture" : "the second picture";
       if (c === plain) return n === 1 ? "Your picture" : "Picture 2";

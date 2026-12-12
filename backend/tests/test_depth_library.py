@@ -49,7 +49,7 @@ def test_wider_ranges():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert 'min="0.3" max="2.5" step="0.05" :value="illusionStrength()"' in html and "v >= 0.3 && v <= 2.5" in app
     assert 'min="1" max="254" step="1" :value="shp.thr || 128"' in html
-    assert 'min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()"' in html
+    assert 'min="-10" max="10" step="0.05" v-model.number="l.weight" @change="vidSave()"' in html
     assert 'min="0" max="2.5" step="0.05" v-model.number="n.guideScale"' in html
 
 

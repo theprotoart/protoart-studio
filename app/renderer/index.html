@@ -860,7 +860,7 @@
         <div v-for="(l, i) in form.loras" :key="l.name" class="lora-active" @contextmenu.prevent="menuLora($event, loras.find((x) => x.name === l.name) || l, i)">
         <div class="lora-row">
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
-          <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
+          <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button>
         </div>
@@ -1336,7 +1336,7 @@
       <div v-if="queueHere.length" class="queue">
         <div class="queue-head">
           <span>Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
-            <span class="hint" v-if="paused"> · ❚❚ paused</span>
+            <span class="hint" v-if="paused"> · ❚❚ paused</span><span class="hint" v-if="queueFold && queueHere.length > queueShown.length"> · {{ queueHere.length - queueShown.length }} folded</span>
             <span class="hint" v-else-if="jobEtas.length && !jobEtas.some((x) => x.unknown)"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
           <span class="queue-btns">
             <button class="ghost small-btn pause-btn" :class="{on: paused}" @click="togglePause"
@@ -1345,9 +1345,10 @@
                     :disabled="!!stopping[runningJob.id]"
                     title="Put the job that's running now at the back of the queue, so the others run first. Pictures it already finished are kept; the one it was making starts again when its turn comes.">⤵ Run the others first</button>
             <button class="ghost small-btn" @click="stopAll" title="Stop the current job and clear the queue">Stop all</button>
+            <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
           </span>
         </div>
-        <div v-for="(j, i) in queueHere" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
+        <div v-for="(j, i) in queueShown" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
              :data-qid="j.state === 'queued' ? j.id : null" @contextmenu.prevent="menuJob($event, j)">
           <div class="job-main">
             <span v-if="j.state === 'queued' && queuedCount > 1" class="q-handle" @pointerdown.prevent="qDragStart($event, j)"
@@ -1959,7 +1960,7 @@
                   <button class="fn-x" @click="flowLoraRemove(n, li)" title="Take this LoRA off the step">✕</button>
                   <span class="fn-lora-range" @pointerdown.stop>
                     <small>less</small>
-                    <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight" @change="flowSave"
+                    <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="flowSave"
                            title="Left is less of it, right more: 1 = full strength, 0 = off; below 0 a slider LoRA does the opposite">
                     <small>more</small></span></span>
                 <select v-if="flowLoraOptions(n).length" @change="flowLoraAdd(n, $event.target.value); $event.target.value = ''" title="This step's own LoRAs (of its model's type); with none, a Make step uses Create's">
@@ -2150,8 +2151,8 @@
           <div v-for="(l, i) in vid.loras" :key="'vl' + l.name" class="vid-lora">
             <span class="vid-lora-name" :title="l.name">{{ vidLoraIsSpeed(l.name) ? '⚡ ' : '' }}{{ l.name }}</span>
             <template v-if="!vidLoraIsSpeed(l.name)">
-              <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()" title="How strongly this LoRA works (1 = as made)">
-              <input type="number" class="vid-lora-num" min="-4" max="4" step="0.05" v-model.number="l.weight" @change="vidSave()">
+              <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="vidSave()" title="How strongly this LoRA works (1 = as made)">
+              <input type="number" class="vid-lora-num" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="vidSave()">
             </template>
             <span v-else class="hint" title="A speed-up (turbo) LoRA: used in place of the app's own one, at full strength, 8 steps">in place of the built-in speed-up</span>
             <button class="link small" @click="vidLoraOff(i)" title="Take this LoRA off">✕</button>
@@ -4201,7 +4202,7 @@
           <button v-if="post.det.lora" class="link small-link" @click="toggleDetailLora(post.det.lora)"
                   :title="isDetailLora(post.det.lora) ? 'Take it off the ★ Detail LoRAs list' : 'Put it on the ★ Detail LoRAs list (shown first, and on their own)'">{{ isDetailLora(post.det.lora) ? '☆ not a detail LoRA' : '★ mark as a detail LoRA' }}</button>
           <label>LoRA weight <span class="mod-val">{{ Number(post.det.weight).toFixed(2) }}</span></label>
-          <input type="range" min="-2" max="3" step="0.05" v-model.number="post.det.weight" title="How strongly the LoRA is used">
+          <input type="range" min="-10" max="10" step="0.05" v-model.number="post.det.weight" title="How strongly the LoRA is used">
           <label title="How much may change: 0.2–0.4 adds detail and keeps the picture; higher redraws more">How much to change <span class="mod-val">{{ Number(post.det.strength).toFixed(2) }}</span></label>
           <input type="range" min="0.05" max="0.9" step="0.05" v-model.number="post.det.strength" title="How much may change: 0.2–0.4 adds detail and keeps the picture">
           <label>Steps <span class="mod-val">{{ post.det.steps }}</span></label>
@@ -6101,7 +6102,7 @@
         <div v-if="editLoraFamily()" class="edit-loras">
           <div v-for="(l, li) in form.edit_loras" :key="l.name" class="lora-row edit-lora-row">
             <span class="l-name" :title="l.name">{{ l.name }}</span>
-            <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight" :aria-label="'Strength of ' + l.name">
+            <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" :aria-label="'Strength of ' + l.name">
             <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="edit-lora-num" title="Strength: 1 = full, 0 = off">
             <button class="link small" @click="form.edit_loras.splice(li, 1)" title="Take this LoRA off">✕</button>
           </div>
@@ -6119,7 +6120,7 @@
           <button v-if="form.loras.length" class="link small-link" @click="form.loras = []">clear all</button><span class="cfold-chev" aria-hidden="true"></span></h3>
         <div v-for="(l, i) in form.loras" :key="l.name" class="lora-row">
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
-          <input type="range" min="-4" max="4" step="0.05" v-model.number="l.weight">
+          <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num">
           <button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button>
         </div>
@@ -6408,7 +6409,7 @@
       <div v-if="queueHere.length" class="queue i2i-queue">
         <div class="queue-head">
           <span>Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
-            <span class="hint" v-if="paused"> · ❚❚ paused</span>
+            <span class="hint" v-if="paused"> · ❚❚ paused</span><span class="hint" v-if="queueFold && queueHere.length > queueShown.length"> · {{ queueHere.length - queueShown.length }} folded</span>
             <span class="hint" v-else-if="jobEtas.length && !jobEtas.some((x) => x.unknown)"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
           <span class="queue-btns">
             <button class="ghost small-btn pause-btn" :class="{on: paused}" @click="togglePause"
@@ -6417,9 +6418,10 @@
                     :disabled="!!stopping[runningJob.id]"
                     title="Put the job that's running now at the back of the queue, so the others run first. Pictures it already finished are kept; the one it was making starts again when its turn comes.">⤵ Run the others first</button>
             <button class="ghost small-btn" @click="stopAll" title="Stop the current job and clear the queue">Stop all</button>
+            <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
           </span>
         </div>
-        <div v-for="(j, i) in queueHere" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
+        <div v-for="(j, i) in queueShown" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
              :data-qid="j.state === 'queued' ? j.id : null" @contextmenu.prevent="menuJob($event, j)">
           <div class="job-main">
             <span v-if="j.state === 'queued' && queuedCount > 1" class="q-handle" @pointerdown.prevent="qDragStart($event, j)"
