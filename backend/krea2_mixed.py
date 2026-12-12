@@ -184,6 +184,20 @@ def is_copy(folder):
         return False
 
 
+def _fill(module, weights, name):
+    """Put the copy's weights into a freshly built module. Every weight must be there, by name; their shapes are the
+    ones the module had when the copy was made, which mflux's loader can leave different from a fresh module's (the
+    picture decoder's norms: (384,) where a fresh one has (384, 1, 1), the same numbers), so shapes aren't checked."""
+    from mlx.utils import tree_flatten
+    want = {k for k, _ in tree_flatten(module.parameters()) if not k.endswith(".inv_freq")}
+    have = {k for k, _ in weights}
+    missing, extra = sorted(want - have), sorted(have - want)
+    if missing or extra:
+        raise ValueError(f"Krea 2's small copy doesn't fit its {name}: missing {missing[:4]}, extra {extra[:4]}. Make "
+                         "it again (delete its folder, then Download).")
+    module.load_weights(weights, strict=False)
+
+
 def load_picture_parts(folder):
     """-> (transformer, vae) of a copy, shrunk as it was made and filled with its weights."""
     import mlx.core as mx
@@ -193,9 +207,9 @@ def load_picture_parts(folder):
     t = Krea2Transformer(**(m.get("transformer_overrides") or {}))
     apply_plan(t, m["transformer"], m.get("group_size", GROUP))
     files = m.get("files") or {}
-    t.load_weights(read_parts(Path(folder) / "transformer", files.get("transformer")), strict=True)
+    _fill(t, read_parts(Path(folder) / "transformer", files.get("transformer")), "picture model")
     vae = QwenVAE()
-    vae.load_weights(read_parts(Path(folder) / "vae", files.get("vae")), strict=True)
+    _fill(vae, read_parts(Path(folder) / "vae", files.get("vae")), "picture decoder")
     mx.eval(t.parameters(), vae.parameters())
     return t, vae
 
@@ -207,7 +221,7 @@ def load_reader(folder):
     m = meta(folder)
     te = Krea2TextEncoder()
     apply_plan(te, m["text_encoder"], m.get("group_size", GROUP))
-    te.load_weights(read_parts(Path(folder) / "text_encoder", (m.get("files") or {}).get("text_encoder")), strict=True)
+    _fill(te, read_parts(Path(folder) / "text_encoder", (m.get("files") or {}).get("text_encoder")), "text reader")
     mx.eval(te.parameters())
     return te
 

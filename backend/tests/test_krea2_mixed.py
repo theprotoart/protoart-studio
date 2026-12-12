@@ -52,6 +52,9 @@ def test_made_and_read_back_identical():
     ov = dict(features=256, heads=4, kvheads=2, layers=6, txtdim=128, txtlayers=2, txtheads=2, txtkvheads=2)
     mx.random.seed(0)
     t, vae = Krea2Transformer(**ov), QwenVAE()
+    # as mflux's loader leaves Krea 2's decoder: its attention norms flat (384,), where a fresh one has (384, 1, 1)
+    n = vae.decoder.mid_block.attentions[0].norm
+    n.weight = n.weight.reshape(-1)
     mx.eval(t.parameters(), vae.parameters())
     old = K.SHARD_BYTES
     K.SHARD_BYTES = 200_000
