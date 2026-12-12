@@ -185,7 +185,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False}  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -282,6 +282,10 @@ def job_label(cmd, a):
     if cmd == "model_delete":
         import engine as _e
         return "Delete " + str(_e.all_models().get(a.get("model"), {}).get("label", a.get("model"))) + " from this Mac"
+    if cmd in ("model_check", "model_redownload"):
+        import engine as _e
+        lab = _e.all_models().get(a.get("model"), {}).get("label", a.get("model"))
+        return ("Check the files of " if cmd == "model_check" else "Download damaged files again: ") + str(lab)
     if cmd == "model_download":
         import engine as _e
         spec = _e.all_models().get(a.get("model"), {})
@@ -3050,6 +3054,10 @@ def run_job(kind, a):
         return move_downloads(a, prog)
     if kind == "model_download":
         return eng.download_model(a.get("model"))
+    if kind == "model_check":
+        return eng.check_model(a.get("model"), force=bool(a.get("force")))
+    if kind == "model_redownload":
+        return eng.redownload_model(a.get("model"), a.get("blobs") or [])
     if kind == "preload":
         return eng.preload(a, force=settings["force_load"], low_memory=settings["low_memory"])
     if kind == "nsfw_scan":

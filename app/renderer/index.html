@@ -2653,6 +2653,7 @@
             <span class="chip static">{{ familyName(m.family) }}</span>
             <span v-if="m.flavor" class="chip static">{{ flavorName(m.flavor) }}</span>
             <span v-if="m.engine === 'mlx'" class="chip static">⚡ fast engine</span>
+            <span v-if="m.use" class="chip static use-chip" :class="'use-' + m.use.use" :title="(m.use.licence ? m.use.licence + ': ' : '') + m.use.note + ' (A plain reading of the licence, not legal advice.)'">{{ m.use.label }}</span>
             <span v-if="m.id === form.model" class="chip static">in use</span>
             <span v-if="m.missing" class="chip static warn-chip" title="The file isn't where it was (moved, renamed, or its drive isn't connected): right-click → Reconnect">⚠ file not found</span>
             <span v-if="m.id === opts.default_model" class="chip static default-chip" title="Create starts with this model">▶ starts with</span>
@@ -2680,6 +2681,10 @@
                       :title="isTypeDefault(m) ? 'Click to stop using it as the default ' + typeName(m) + ' model' : 'Use this one whenever you switch to a ' + typeName(m) + ' model (Create\'s type list, Image to image)'">{{ isTypeDefault(m) ? '✓ ' + typeName(m) + ' default' : 'Make default for ' + typeName(m) }}</button>
               <button class="ghost" :class="{on: m.id === opts.default_model}" :disabled="ramBlocked(m) && m.id !== opts.default_model" @click="setDefaultModel(m)"
                       :title="m.id === opts.default_model ? 'Click to stop starting with it' : 'Create starts with this model every time the app opens (and gets it ready in the background)'">{{ m.id === opts.default_model ? '✓ Starts with this' : '▶ Start with this' }}</button>
+              <button v-if="!isOwnModel(m) && !(modelCheck[m.id] && modelCheck[m.id].bad.length)" class="ghost" @click="checkModel(m)"
+                      title="✔ Reads every downloaded file and compares it with the fingerprint (SHA-256) Hugging Face published: finds a damaged or swapped download. A few seconds per GB; nothing is changed.">✔ Check files</button>
+              <button v-if="modelCheck[m.id] && modelCheck[m.id].bad.length" class="danger-outline" @click="redownloadModel(m)"
+                      :title="'Damaged: ' + modelCheck[m.id].bad.map((b) => b.files.join(', ')).join(' · ') + '. Downloads just those files again.'">⟲ Download again · {{ modelCheck[m.id].bad.length }} damaged</button>
               <button :class="modelDel === m.id ? 'danger' : 'danger-outline'" @click="deleteModel(m)"
                       :title="isOwnModel(m) ? 'Moves the file to the macOS Trash (you can put it back from there)' : 'Deletes the downloaded files from this Mac; it downloads again if you use it later'">
                 {{ modelDel === m.id ? (isOwnModel(m) ? 'Click again: move to Trash' : 'Click again to delete') : (isOwnModel(m) ? '🗑 Move to Trash' : '🗑 Delete') }}</button>

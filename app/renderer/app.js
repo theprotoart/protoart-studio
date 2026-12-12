@@ -9,7 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
-const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -2149,6 +2149,7 @@ const protoartApp = createApp({
       content: { checker_installed: false, checker_mb: 340, total: 0, nsfw: 0, unchecked: 0, faces_unchecked: 0, scanning: false, msg: "" },
       revealDetail: false,
       modelDel: "",
+      modelCheck: {},  // ✔ Check files: model id → { checked, skipped, bad: [{ repo, blob, files, size }] }
       folders: [],         // Settings → Moved a folder?: your folders and whether each is there
       relinkMsg: "",
       loraFix: { q: "", move: true, msg: "", unknownOnly: false, showAll: false },  // Settings → Fix a LoRA's type
@@ -2195,6 +2196,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.45: Pose transfer fixed", items: [
+              "<b>📜 Licence badges</b> in 📦 Models: ✅ OK to sell, 📜 Conditions, 🚫 Personal only or ❔ unknown on every model card, with the licence's name and what to check when you hover it.",
+              "<b>✔ Downloads are checked</b>: after a model downloads, every file is compared with the SHA-256 fingerprint Hugging Face published, and <b>✔ Check files</b> on a model's card checks it again any time. A damaged file gets <b>⟲ Download again</b>, which fetches just that file.",
               "<b>🔗 Stack your saved chains</b> (Chain → 📚 Templates → ⭐ My chains): with <b>＋ Keep the steps already on the canvas</b> on, clicking one of your saved chains adds it under the canvas instead of replacing it, and with <b>🔗 Start it from the last picture</b> it's cabled to your chain's last picture. So a “real to cartoon” chain, then a “copy a pose” chain, runs as one: ▶ Run chain makes the cartoon, then poses it. Right-click a saved chain for <b>🔗 Add after my chain</b> too.",
               "<b>🎚 LoRA strength from −10 to 10</b> everywhere (Create, Image to image's edit LoRAs, Chain steps, Video, Tools → Detail): the sliders used to stop at −4…4 (−2…3 for Detail), which was too short for slider LoRAs that need a strong push. 1 is still “as made”.",
               "<b>▾ Fold the queue</b> (Create and Image to image): the queue panel folds up to the job running now, so a long queue doesn't push the picture down; ▸ Show all brings the rest back (it remembers).",
@@ -3654,6 +3657,12 @@ const protoartApp = createApp({
           ] },
         { id: "models", go: "models", icon: "📦", title: "Models", summary: "What's on this Mac, and what you can download",
           sections: [
+            { h: "Can I sell what I make? (the licence badge)", items: [
+              "Every model card in 📦 Models has a badge for its licence: <b>✅ OK to sell</b> (Apache-2.0, CreativeML OpenRAIL: pictures can be used commercially; OpenRAIL still forbids harmful uses), <b>📜 Conditions</b> (commercial use has limits, such as a revenue cap or countries left out: hover the badge for what to check), <b>🚫 Personal only</b> (non-commercial or research licences: don't sell the pictures or use them in paid work) and <b>❔ Licence unknown</b> (your own files: check the page you got them from).",
+              "Hover the badge for the licence's name and a one-line summary. It's a plain reading of the licence's main terms, not legal advice: for paid work, read the licence itself. Tools have their own licences too (face swap and CodeFormer are non-commercial); they say so where you pick them." ] },
+            { h: "✔ Check a model's files", items: [
+              "After a download, each file is compared with the fingerprint (SHA-256) Hugging Face published for it, so a download damaged by a dropped connection, a full disk or a bad drive is found before it's used (Civitai downloads were already checked this way).",
+              "Any time: <b>✔ Check files</b> on a downloaded model's card reads every file again (a few seconds per GB; nothing is changed). If one is damaged, the card shows <b>⟲ Download again · N damaged</b>: it fetches only those files, checks them, and removes the damaged copies." ] },
             { h: "Using another app's model library (Stability Matrix, ComfyUI…)", items: [
               "When the app starts it looks in the usual places for <b>Stability Matrix</b> (its settings, ~/Library/Application Support/StabilityMatrix, a portable <i>Data</i> folder next to the app), <b>ComfyUI</b> (including the desktop app's base path), <b>Automatic1111 / Forge</b>, <b>InvokeAI</b> and <b>Fooocus</b>. If it finds one it asks <i>“Existing model library detected. Would you like to use it?”</i>, with how many checkpoints, LoRAs, embeddings, VAEs and ControlNets it holds.",
               "<b>Use it</b> adds its folders to the places this app looks. The files are <b>read in place</b>: nothing is copied, moved, renamed, changed or deleted, and the other app keeps working as before. Each file's type (SD 1.5, SDXL, Pony, Illustrious, FLUX…) is read from the file itself, so only models that work here are offered for the model you pick.",
@@ -7548,7 +7557,32 @@ const protoartApp = createApp({
       this.status = `Downloading ${m.label}…`;
       const res = await this.runJob("model_download", { model: m.id });
       this.models = await call("list_models");
-      if (res) this.status = res.already ? `${m.label} is already on this Mac` : `${m.label} downloaded: it's in Create's model list`;
+      if (res && res.check) this.modelCheck = { ...this.modelCheck, [m.id]: res.check };
+      if (res) this.status = res.already ? `${m.label} is already on this Mac`
+        : res.check && res.check.bad.length ? `⚠ ${m.label} downloaded, but ${res.check.bad.length} file(s) came out damaged: press ⟲ Download again on its card in 📦 Models`
+        : `${m.label} downloaded and checked: it's in Create's model list`;
+    },
+    // ✔ Check files: every downloaded file against the SHA-256 Hugging Face published (backend verify.py)
+    async checkModel(m) {
+      const r = await this.runJob("model_check", { model: m.id, force: true });
+      if (!r) return;
+      this.modelCheck = { ...this.modelCheck, [m.id]: r };
+      this.status = r.bad.length ? `⚠ ${m.label}: ${r.bad.length} damaged file(s) (${r.bad.map((b) => b.files.join(", ")).join(" · ")}): press ⟲ Download again`
+        : r.none ? `${m.label}: there are no downloaded files here that can be checked`
+        : `✔ ${m.label}: all ${r.checked + r.skipped} files match what was published`;
+    },
+    async redownloadModel(m) {  // ⟲ the damaged files only: put aside, fetched again, checked, then the damaged copies go
+      const c = this.modelCheck[m.id];
+      if (!c || !c.bad.length) return;
+      const gb = c.bad.reduce((t, b) => t + (b.size || 0), 0) / 1e9;
+      if (!(await this.confirmAsk(`Download ${c.bad.length} damaged file(s) again?`,
+        `${m.label}: ${c.bad.map((b) => b.files.join(", ")).join(" · ")} (about ${gb < 0.1 ? "<0.1" : gb.toFixed(1)} GB). The damaged copies are replaced; the rest of the model stays as it is.`, "Download again"))) return;
+      const res = await this.runJob("model_redownload", { model: m.id, blobs: c.bad.map((b) => b.blob) });
+      this.models = await call("list_models");
+      if (!res) return;
+      this.modelCheck = { ...this.modelCheck, [m.id]: res.check || { bad: [] } };
+      this.status = res.check && res.check.bad.length ? `⚠ ${m.label}: still ${res.check.bad.length} damaged file(s). Check the connection and the disk, then try again.`
+        : `✔ ${m.label}: downloaded again and checked`;
     },
     useModel(m) {
       // Models tab -> pick it and go to Create (a model that isn't downloaded yet downloads on the first Generate)

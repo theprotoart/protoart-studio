@@ -22,12 +22,14 @@ const MOCK = `
   const answers = {
     system_info: { ram_gb: 8, free_disk_gb: 120, device: "mps", torch: "2.8", diffusers: "0.36", data_dir: "/Users/test/.protoartstudio" },
     list_models: [
-      { id: "sd15", label: "Stable Diffusion 1.5", family: "sd15", downloaded: true, installed: true },
+      { id: "sd15", label: "Stable Diffusion 1.5", family: "sd15", downloaded: true, installed: true, cached: true,
+        use: { use: "ok", label: "✅ OK to sell", note: "OK to use your pictures commercially.", licence: "CreativeML OpenRAIL-M" } },
       { id: "sdxl", label: "SDXL Base 1.0 · 8-bit", family: "sdxl", downloaded: true, installed: true },
       { id: "klein", label: "FLUX.2 Klein 4B · 4-bit", family: "flux2", engine: "mlx", downloaded: true, installed: true },
       { id: "zimage_turbo_mlx_q4", label: "Z-Image Turbo · 4-bit · ⚡ fast engine", family: "zimage", engine: "mlx", download_gb: 5.9, enough_ram: true },
       { id: "flux_schnell_mlx_q4", label: "FLUX.1 Schnell · 4-bit · ⚡ fast engine", family: "flux", engine: "mlx", downloaded: true, installed: true },
-      { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true },
+      { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true, cached: true,
+        use: { use: "nc", label: "🚫 Personal only", note: "Personal and research use only.", licence: "CC BY-NC 4.0 (Bria)" } },
     ],
     read_settings: {}, privacy_get: { strict: false }, main_folder_get: { path: "/Users/test/Protoart", subs: [], access: true },
     images_dir_get: { path: "/Users/test/Pictures/Protoart", access: true, default: true }, store_info: { kinds: [] }, log_tail: { text: "" },
@@ -303,6 +305,8 @@ const CHECK = `
                                              && vm.flow.links.some((l) => l.to === edit.id && l.port === "guide" && l.from !== tail.id);
                                            if (!ok) window.__errors.push("chain-mine-stack: the saved chain wasn't cabled to the canvas's last picture");
                                            vm.flow.tplAdd = false; }],
+      ["models-licence-check", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.tab = "models";
+                                         vm.modelCheck = { sd15: { checked: 9, skipped: 0, bad: [{ repo: "x/y", blob: "/b/1", files: ["unet/diffusion_pytorch_model.fp16.safetensors"], size: 3.4e9 }] } }; }],
       ["queue-generate", (vm) => { vm.dropAdd.files = null; vm.tab = "create";  // (a queued picture: its time left is worked out)
                                    vm.queue = [{ id: 91, cmd: "generate", state: "running", label: "cute corgi", model: vm.form.model, width: 1024, height: 1024, steps: 4, images: 1 },
                                                { id: 92, cmd: "generate", state: "queued", label: "h3", model: vm.form.model, width: 4096, height: 4096, steps: 6, images: 1 }]; }],

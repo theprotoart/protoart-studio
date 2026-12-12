@@ -21,6 +21,7 @@ import nsfw as nsfw_words
 import jobclock
 import kept
 import paths
+import licences
 import kv_cache
 import samplers
 import thumbs
@@ -279,6 +280,13 @@ MODELS = {
         "defaults": {"width": 1024, "height": 1024, "steps": 50, "cfg": 4.0},
     },
 }
+# 📜 the licences of the models above that don't name one in their entry (shown as a badge in 📦 Models: licences.py)
+for _k, _lic in {"sd15": "CreativeML OpenRAIL-M", "sdxl_int8": "CreativeML Open RAIL++-M",
+                 "sdxl_base_fp16": "CreativeML Open RAIL++-M"}.items():
+    MODELS[_k].setdefault("license", _lic)
+for _k, _v in MODELS.items():
+    if _v.get("family") == "ernie":  # ERNIE-Image and its Turbo (Baidu): Apache-2.0
+        _v.setdefault("license", "Apache-2.0")
 
 # "Fast mode": official LCM speed LoRAs (4-8 steps instead of 25-30)
 FAST_LORAS = {
@@ -1140,6 +1148,7 @@ class Engine:
              "sizes": ERNIE_SIZES if v["family"] == "ernie" else _moss_sizes() if v["family"] == "moss"
              else _h3_sizes() if v["family"] == "h3" else None,
              "licence_needed": bool(v.get("h3")) and not _h3_accepted(),
+             "use": licences.for_spec(v, k),  # 📜 ✅ OK to sell / 📜 conditions / 🚫 personal only / ❔ unknown
              "source": v.get("source"),
              "engine": v.get("engine", "torch"), "fast_mode": v["family"] in FAST_LORAS and not v.get("engine"),
              "clip_skip": recommended_clip_skip(v, k), "flavor": model_flavor(v, k),
@@ -1160,16 +1169,72 @@ class Engine:
             for k, v in all_models().items() if not v.get("kept_as")
         ]
 
-    def download_model(self, model_id):
+    @staticmethod
+    def spec_repos(spec):
+        """The Hugging Face repos a model's files come from (for ✔ Check files)."""
+        repos = [spec.get("mlx_repo"), spec.get("repo"), spec.get("gguf_repo")]
+        if spec.get("family") == "anima":
+            import anima
+            repos += [anima.DIFFUSERS_REPO, anima.WEIGHTS_REPO]
+        return [r for r in dict.fromkeys(repos) if r]
+
+    def check_model(self, model_id, force=False, quiet=False):
+        """✔ Check files: every downloaded file of the model against the fingerprint Hugging Face published (verify.py).
+        Files already checked are skipped unless force. Returns verify.check_repos's answer with the model's label."""
+        import verify
+        spec = all_models().get(model_id)
+        if not spec:
+            raise UserError(f"Unknown model: {model_id}")
+        repos = self.spec_repos(spec)
+        label = spec["label"]
+
+        def prog(done, total):
+            if total:
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": int(done / 1e6), "steps": max(1, int(total / 1e6))})
+                self.emit({"type": "status", "msg": f"Checking {label}'s files: {done / 1e9:.1f} of {total / 1e9:.1f} GB"})
+
+        try:
+            res = verify.check_repos(repos, cancelled=self.cancel_event.is_set, on_progress=prog, force=force)
+        except InterruptedError:
+            raise Cancelled()
+        res.update(model=model_id, label=label)
+        if not quiet:
+            if res["bad"]:
+                self.emit({"type": "status", "msg": f"⚠ {label}: {len(res['bad'])} damaged file(s). Press ⟲ Download again in 📦 Models."})
+            elif res["none"]:
+                self.emit({"type": "status", "msg": f"{label}: no downloaded files that can be checked (your own file, or not downloaded)"})
+            else:
+                self.emit({"type": "status", "msg": f"✔ {label}: every file matches what was published"})
+        return res
+
+    def redownload_model(self, model_id, blobs):
+        """⟲ Download again: the damaged files (from ✔ Check files) are put aside and fetched again; once the new ones
+        pass the check, the damaged copies are removed."""
+        import verify
+        spec = all_models().get(model_id)
+        if not spec:
+            raise UserError(f"Unknown model: {model_id}")
+        cache = os.path.realpath(str(paths.hub_cache()))
+        dirs = [os.path.realpath(str(verify.repo_dir(r))) for r in self.spec_repos(spec)]
+        mine = [b for b in (blobs or []) if any(os.path.realpath(str(b)).startswith(d + os.sep) for d in dirs)
+                and os.path.realpath(str(b)).startswith(cache + os.sep)]
+        if not mine:
+            raise UserError("Nothing to download again: press ✔ Check files first.")
+        verify.mark_damaged(mine)
+        return self.download_model(model_id, again=True)
+
+    def download_model(self, model_id, again=False):
         """Fetch a model's files so it's ready offline later, without loading it (Models tab -> Download).
-        Works for any catalogue model, even ones too big for this Mac to run."""
+        Works for any catalogue model, even ones too big for this Mac to run. Afterwards each file is checked against
+        the fingerprint Hugging Face published (✔ verify.py); again=True: fetch what's missing even if the model looks
+        downloaded (⟲ Download again, after damaged files were put aside)."""
         import threading as _th
         import net
         models = all_models()
         if model_id not in models:
             raise UserError(f"Unknown model: {model_id}")
         spec = models[model_id]
-        if self.spec_cached(spec):
+        if not again and self.spec_cached(spec):
             self.emit({"type": "status", "msg": f"{spec['label']} is already on this Mac"})
             return {"model": model_id, "already": True}
         if net.strict:
@@ -1261,9 +1326,24 @@ class Engine:
         if err:
             problem = net.hf_auth_problem(err[0], spec.get("label"))
             raise UserError(problem or f"Couldn't download {spec['label']}: {err[0]}")
+        out = {"model": model_id, "downloaded": True}
+        try:  # ✔ every file against its published fingerprint (a dropped connection or bad disk shows up here)
+            chk = self.check_model(model_id, quiet=True)
+            out["check"] = {"checked": chk["checked"] + chk["skipped"], "bad": chk["bad"]}
+            if chk["bad"]:
+                self.emit({"type": "status", "msg": f"⚠ {spec['label']} downloaded, but {len(chk['bad'])} file(s) came out "
+                                                    "damaged: press ⟲ Download again in 📦 Models"})
+                return out
+            if again:
+                import verify
+                verify.drop_damaged(self.spec_repos(spec))
+        except Cancelled:
+            raise
+        except Exception as e:  # the check itself failing never stops a finished download
+            print("[engine] download check skipped:", e, flush=True)
         self.emit({"type": "progress", "image": 1, "images": 1, "step": 1, "steps": 1})
-        self.emit({"type": "status", "msg": f"{spec['label']} downloaded: ready to use offline"})
-        return {"model": model_id, "downloaded": True}
+        self.emit({"type": "status", "msg": f"{spec['label']} downloaded and checked: ready to use offline"})
+        return out
 
     def unload(self, keep_mlx=False, keep_sdxl=False):
         if not keep_mlx and self.mlx is not None:

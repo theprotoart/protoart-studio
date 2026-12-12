@@ -3460,3 +3460,13 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* light colours read with dark ink, like the Add to queue button */
 .flow-node.fc-yellow .fn-head, .flow-node.fc-orange .fn-head { color: #1c1406; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
 .flow-node.fc-yellow .fn-head .fn-x, .flow-node.fc-orange .fn-head .fn-x { color: #1c1406; background: rgba(255,255,255,.28); }
+
+/* 📜 can I sell what I make with it? (📦 Models cards: licences.py) */
+.chip.static.use-chip { font-weight: 600; }
+.chip.static.use-ok { color: #6fdc8c; border-color: rgba(111, 220, 140, .5); }
+.chip.static.use-terms { color: var(--amber, #ffae2b); border-color: rgba(255, 174, 43, .5); }
+.chip.static.use-nc { color: #ff7a6b; border-color: rgba(255, 122, 107, .5); }
+.chip.static.use-unknown { color: var(--muted, #9aa3ad); }
+:root[data-theme="light"] .chip.static.use-ok { color: #1d7a3a; }
+:root[data-theme="light"] .chip.static.use-terms { color: #9a5a00; }
+:root[data-theme="light"] .chip.static.use-nc { color: #b3261e; }
