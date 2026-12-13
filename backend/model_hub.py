@@ -438,6 +438,10 @@ def _scan_dirs():
         for f in root.rglob("*.safetensors"):
             if f.name.startswith("._") or "model_index.json" in [x.name for x in f.parent.parent.glob("model_index.json")]:
                 continue
+            # the app's own downloads (a Hugging Face cache inside the downloads folder) and one part of a model split
+            # into several files (…-00001-of-00003) aren't models of yours: MOSS-Image Base's parts showed up as one
+            if any(part.startswith("models--") for part in f.parts) or re.search(r"-\d{5}-of-\d{5}\.safetensors$", f.name):
+                continue
             try:
                 st = f.stat()
                 if st.st_size < 1.5e9:
