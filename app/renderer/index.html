@@ -141,7 +141,7 @@
         </div>
         <span v-if="i2iUsesKlein && editModelId() === 'h3_image'" class="hint">MiniMax-H3-Image · 4-bit · 🧠 Work size sets the time · the other modes use {{ currentModel && currentModel.family !== 'h3' ? currentModel.label : 'an SD model' }}</span>
         <span v-else-if="i2iUsesKlein && editModelId() === 'flux2_klein9b_mlx_q4' && (sys.ram_gb || 0) > 0 && sys.ram_gb < 12" class="hint" title="Klein 9B works on all the pictures' pieces together at every step: your picture, the result, each picture in More pictures and each 🔍 face close-up. On an 8 GB Mac that's about 70 s a step at 768 px with your picture alone (4 steps ≈ 5 min, plus ~40 s loading it and its LoRAs the first time); each extra picture adds about a fifth. Klein 4B does the same in about half the time.">FLUX.2 Klein 9B · ⏱ ~5 min on this Mac (each extra picture or face close-up adds ~1 min; 4B is about twice as quick)</span>
-        <span v-else-if="i2iUsesKlein && editModelId().startsWith('krea2_')" class="hint">Krea 2 · edit LoRA · 8 steps · personal / non-commercial</span>
+        <span v-else-if="i2iUsesKlein && editModelId().startsWith('krea2_')" class="hint">Krea 2 · edit LoRA · {{ form.krea2_speed === 'fast' ? '⚡ 6 steps' : '★ 8 steps' }} · personal / non-commercial</span>
         <span v-else-if="i2iUsesKlein && editModelId() === 'moss_mlx'" class="hint">MOSS-Image · edit LoRA (chinoll) · 30 steps · up to 3 More pictures, named “image 2”, “image 3”… in the prompt</span>
         <span v-else-if="i2iUsesKlein" class="hint">FLUX.2 · ⚡ fast engine · the other modes use {{ currentModel ? currentModel.label : 'the Create model' }}</span>
         <span v-else class="hint">{{ familyLabel }}<template v-if="form.loras.length"> · {{ form.loras.length }} LoRA{{ form.loras.length === 1 ? "" : "s" }}</template></span>
@@ -2178,6 +2178,7 @@
                   <option v-for="r in flowRecipes()" :key="r.id" :value="r.id">{{ r.label }}{{ r.files ? ' · LoRA' : '' }}</option></select></label>
               <div v-if="flowKrea(n)" class="fn-sub fn-krea" title="Krea 2 edits with one of two edit LoRAs (conradlocke, Hugging Face; personal / non-commercial use and the Krea 2 Community License): one keeps a person's face and look in a new scene, pose or outfit, the other follows instructions">
                 <span class="seg small"><button :class="{on: flowKreaKind(n) === 'identity'}" @click="n.krea2Kind = 'identity'; flowSave()">🧑 Keep the person</button><button :class="{on: flowKreaKind(n) === 'general'}" @click="n.krea2Kind = 'general'; flowSave()">✏️ Follow the words</button></span>
+                <span class="seg small" title="★ Best quality: 8 steps · ⚡ Faster: 6 steps at a smaller size, about half the time"><button :class="{on: n.krea2Speed !== 'fast'}" @click="n.krea2Speed = 'best'; flowSave()">★ Best</button><button :class="{on: n.krea2Speed === 'fast'}" @click="n.krea2Speed = 'fast'; flowSave()">⚡ Faster</button></span>
                 <button v-if="!flowKreaLora(n)" class="ghost small" :disabled="n.dl || flow.running" @click="flowKreaDownload(n)">{{ n.dl ? 'Downloading…' : '⤓ Get its edit LoRA (~460 MB)' }}</button></div>
               <div v-if="n.type === 'edit' && flowRecipeFile(n) && !flowRecipeLora(n)" class="fn-recipe-dl">
                 <button class="ghost small" :disabled="n.dl || flow.running" @click="flowRecipeDownload(n)">{{ n.dl ? 'Downloading…' : '⤓ Download its LoRA (' + (flowRecipeFile(n).hf ? 'Hugging Face' : 'Civitai') + ')' }}</button>
@@ -4888,6 +4889,10 @@
              @dragover.prevent="startDragOver=true" @dragleave="startDragOver=false" @drop.prevent="onStartDrop"
              @click="$refs.startPick.click()">
           Drop a picture here <span class="hint">(or click to choose · or “Send to Image to image” on any library picture)</span>
+          <span class="start-pick-row">
+            <button class="ghost small" @click.stop="$refs.startPick.click()" title="Choose a picture from any folder on this Mac">📁 Choose a file…</button>
+            <button class="ghost small" @click.stop="personFromLibrary()" title="Pick one of the pictures in your 📚 Library">📚 From Library</button>
+          </span>
         </div>
         <div v-else-if="['inpaint', 'remove', 'text', 'edit', 'peel', 'combine'].includes(form.i2i_mode)" class="i2i-src mask-editor" :class="{over: startDragOver}"
              @dragover.prevent="startDragOver=true" @dragleave="startDragOver=false" @drop.prevent="onStartDrop" title="Drop another picture here to replace this one">
@@ -5386,7 +5391,11 @@
               <button v-if="!krea2EditReady()" class="small" @click="krea2EditGet()">⬇ Get its edit LoRA (~460 MB)</button>
               <span v-if="krea2Msg" class="hint">{{ krea2Msg }}</span>
             </div>
-            <div class="hint">8 steps · up to 1 More picture (a person to put into your picture) · the LoRA is for personal / non-commercial use</div>
+            <span class="seg small" title="Best quality: the LoRA makers' settings (8 steps, 768 px on 8 GB Macs). Faster: 6 steps at about 30 % fewer pixels (640 px), about half the time; enlarge it afterwards if you need it bigger">
+              <button :class="{on: form.krea2_speed !== 'fast'}" @click="form.krea2_speed = 'best'">★ Best quality · ~{{ krea2Minutes(false) }} min</button>
+              <button :class="{on: form.krea2_speed === 'fast'}" @click="form.krea2_speed = 'fast'">⚡ Faster · ~{{ krea2Minutes(true) }} min</button>
+            </span>
+            <div class="hint">{{ form.krea2_speed === 'fast' ? '6 steps, smaller picture' : '8 steps' }} · up to 1 More picture (a person to put into your picture) · the LoRA is for personal / non-commercial use</div>
           </template>
           <template v-if="editModelId() === 'h3_image'">
             <template v-if="h3SpeedEdit()">
@@ -5447,7 +5456,8 @@
             <input ref="h3SlotPick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="h3SlotPicked">
             <div v-if="(form.edit_refs || []).length < editRefMax()" class="start-drop edit-ref-drop" :class="{over: editRefOver}"
                  @dragover.prevent="editRefOver = true" @dragleave="editRefOver = false" @drop.prevent="onEditRefDrop"
-                 @click="$refs.editRefPick.click()" title="Then say how to use it, e.g. “paint it in the style of the second picture”">+ add</div>
+                 @click="$refs.editRefPick.click()" title="Drop pictures here or click to choose them from any folder; then say how to use them, e.g. “paint it in the style of the second picture”">+ add</div>
+            <button v-if="(form.edit_refs || []).length < editRefMax()" class="ghost small edit-ref-lib" @click="editRefFromLibrary()" title="Pick one of the pictures in your 📚 Library">📚 From Library</button>
             <input ref="editRefPick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="onEditRefPicked">
           </div>
           <label v-if="(form.edit_refs || []).length" class="check" title="For each extra picture with a face, a large close-up of that face (with the hair) is added after them, so the edit model sees its features clearly: a face that's small in its picture loses its detail and the likeness suffers. Uses one more picture slot each (when there's room)"><input type="checkbox" :checked="faceRefs" @change="faceRefs = $event.target.checked; saveFaceRefs()"> 🔍 Add a close-up of each face (better likeness for face and head swaps)</label>

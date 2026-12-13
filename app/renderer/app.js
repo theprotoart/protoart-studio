@@ -1449,7 +1449,7 @@ const DEFAULT_JOB_S = { faces: 15, enhance: 180, interrogate: 20, enhance_prompt
   // ✏️ MiniMax-H3 edits on an 8 GB Mac: 6 steps of ~3½–7 min each (speed log), before its own time is learned
   "edit_words:h3_image": 1800,
   // 🌀 Qwen-Image 2.1 edits on an 8 GB Mac: reading the prompt and pictures, loading, then 8 steps (Turbo) or 40
-  "edit_words:qwen21_turbo_mlx_q4": 900, "edit_words:qwen21_mlx_q4": 2400 };
+  "edit_words:qwen21_turbo_mlx_q4": 900, "edit_words:krea2_turbo_mlx_mixed": 1170, "edit_words:krea2_turbo_mlx_q4": 600, "edit_words:qwen21_mlx_q4": 2400 };
 // ⏱ the model a job's time is learned for: an Edit with words job's edit model, else the job's model
 const perfModelOf = (j) => String((j && (j.cmd === "edit_words" ? j.edit_model || j.model : j.model)) || "");
 const FORM_KEY = "beestudio.lastForm";
@@ -2222,6 +2222,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>⚡ Krea 2 edits: Best quality or Faster</b>: ★ Best quality uses the edit LoRA's own settings (8 steps; about 20 minutes on an 8 GB Mac); ⚡ Faster makes a smaller picture in 6 steps, in about half the time (enlarge it afterwards if you need it bigger). In Image to image and on Chain's Krea 2 edit steps. The LoRA now downloads by itself the first time you edit.",
+              "<b>📚 Pick pictures from your Library</b> in Image to image: 📁 Choose a file… and 📚 From Library under “Drop a picture here”, and 📚 From Library beside More pictures' + add (dragging still works).",
               "<b>🖐 Fix hands follows a correct hand shape</b>: before each hand is redrawn, its wrist, knuckles and finger joints are found and a well-formed five-finger hand in that pose is drawn (a depth map); Z-Image and FLUX.2 Klein follow it while redrawing, so six fingers or a melted hand come back as a real hand. On by default (✋ Follow a correct hand shape, in Image to image → Fix hands and on Chain's Fix hands step). The first time it downloads a small hand finder (~55 MB) and, for Z-Image, its Union ControlNet (~1.9 GB).",
               "<b>▭ Shape cards</b> (Create → Size): 3:2, 1:1 and 2:3 as cards with the shape drawn and the exact size for your model, like Civitai's picker. <b>More</b> opens every other shape (wide, tall, each size); it shows your own shape when you typed a size.",
               "<b>✏️ Krea 2 edits pictures</b>: in Image to image → Edit with words (and a Chain ✏️ Edit step) pick <b>Krea 2 Turbo · ✨ Edit with words</b>. Choose <b>🧑 Keep the person</b> (a person in a new scene, pose or outfit, face kept; add one More picture to put that person into your picture) or <b>✏️ Follow the words</b> (light, style, add or remove things). It uses an edit LoRA made for Krea 2 (about 460 MB, downloaded the first time; for personal, non-commercial use) and reads your words together with the pictures. 8 steps.",
@@ -3325,7 +3327,8 @@ const protoartApp = createApp({
             { h: "✏️ Editing with Krea 2", items: [
               "Pick <b>Krea 2 Turbo · ✨ Edit with words</b> in the model list at the top of Image to image (or in a Chain ✏️ Edit step). Then choose what kind of edit: <b>🧑 Keep the person</b> keeps a person's face and look while you change the scene, the pose or the clothes (“she is sitting in a café by the window”); <b>✏️ Follow the words</b> does other changes (“make it night, with neon light”, “remove the car”).",
               "<b>Put a person into your picture</b>: with 🧑 Keep the person, your picture is the scene and one picture in <b>More pictures</b> is the person to add. Say where and what they're doing.",
-              "The first time, press <b>⬇ Get its edit LoRA</b> (about 460 MB, from Hugging Face; Chain asks before it runs). The LoRAs are free for <b>personal, non-commercial use</b> only, plus Krea 2's own licence. Use them only on pictures of people who agreed.",
+              "<b>★ Best quality</b> (8 steps; about 20 minutes on an 8 GB Mac, 26 with a second picture) or <b>⚡ Faster</b> (6 steps, a smaller picture, about half the time). Faces hold up in both; Best keeps more fine detail.",
+              "The first edit downloads its edit LoRA by itself (or press <b>⬇ Get its edit LoRA</b> first; about 460 MB, from Hugging Face; Chain asks before it runs). The LoRAs are free for <b>personal, non-commercial use</b> only, plus Krea 2's own licence. Use them only on pictures of people who agreed.",
               "Krea 2 reads your words together with the pictures: it needs Krea's own text reader (in Krea's download, which 🪶 Krea 2's small copy is made from) or Qwen3-VL-4B-Instruct on this Mac. 8 steps; on an 8 GB Mac with the small copy, expect a few minutes.",
             ] },
             { h: "Starting from a picture", items: [
@@ -12027,7 +12030,8 @@ const protoartApp = createApp({
     h3EditArgs() {  // MiniMax-H3-Image's edit size (768 / 896 / 1024) and how big the extra pictures go in
       // on a Mac under 16 GB an edit has no ⚡ speed (it needs a 2048 work size, which runs out of memory there)
       return { h3_side: this.form.h3_side || "", h3_ref_detail: !!this.form.h3_ref_detail, h3_speed: this.h3SpeedEdit() ? this.form.h3_speed || "" : "",
-               h3_sampler: this.form.h3_sampler || "", krea2_kind: this.form.krea2_kind === "identity" ? "identity" : "general" };
+               h3_sampler: this.form.h3_sampler || "", krea2_kind: this.form.krea2_kind === "identity" ? "identity" : "general",
+               krea2_speed: this.form.krea2_speed === "fast" ? "fast" : "best" };
     },
     h3RoleOf(i) {  // 🧩 the role of picture i (0 = your picture, 1… = More pictures)
       const r = this.form.h3_roles || [];
@@ -12362,7 +12366,7 @@ const protoartApp = createApp({
       if (!name) return;
       const settings = { edit_model: this.editModelId(), recipe: f.edit_recipe || "", loras: f.edit_loras || [], keep_faces: f.keep_faces !== false,
                          match_colors: !!f.match_colors, face_refs: !!this.faceRefs, h3_side: f.h3_side || "", h3_speed: f.h3_speed || "", h3_sampler: f.h3_sampler || "",
-                         krea2_kind: f.krea2_kind || "" };
+                         krea2_kind: f.krea2_kind || "", krea2_speed: f.krea2_speed || "" };
       if (this.editPresetWords) settings.prompt = f.prompt || "";
       this.editPresets = await call("edit_presets_save", { name, settings }).catch((e) => { this.error = e.message; return this.editPresets; });
       Object.assign(this, { editPresetSel: name, editPresetName: "", editPresetOpen: false });
@@ -12382,7 +12386,7 @@ const protoartApp = createApp({
       if (s.keep_faces != null) f.keep_faces = !!s.keep_faces;
       if (s.match_colors != null) f.match_colors = !!s.match_colors;
       if (s.face_refs != null) { this.faceRefs = !!s.face_refs; this.saveFaceRefs(); }
-      for (const k of ["h3_side", "h3_speed", "h3_sampler", "krea2_kind"]) if (s[k] != null) f[k] = s[k];
+      for (const k of ["h3_side", "h3_speed", "h3_sampler", "krea2_kind", "krea2_speed"]) if (s[k] != null) f[k] = s[k];
       const miss = this.editPresetMissing(s);
       this.status = miss.length ? `Edit preset “${name}” applied, but these LoRAs aren't on this Mac: ${miss.join(", ")}` : `💾 Edit preset “${name}” applied`;
     },
@@ -14283,6 +14287,11 @@ const protoartApp = createApp({
     async krea2EditGet() {  // ⬇ the edit LoRA for the kind picked, from Hugging Face (into your LoRA folder for Krea 2)
       await this.krea2EditEnsure(this.form.krea2_kind === "identity" ? "identity" : "general");
     },
+    krea2Minutes(fast) {  // ⏱ an 8 GB Mac with the small copy: ~19½ min for one picture at Best, ~26 with a second
+      const extra = (this.form.edit_refs || []).filter(Boolean).length;
+      const best = 19.5 * (1 + 0.33 * extra) * (this.sys.ram_gb && this.sys.ram_gb < 12 ? 1 : 0.5);
+      return Math.max(1, Math.round(fast ? best * 0.5 : best));
+    },
     krea2Has(kind) { return this.krea2EditLoras().some((l) => l.kind === kind && l.ok); },
     async krea2EditEnsure(kind) {  // → true when the LoRA is here (downloaded now if it wasn't)
       if (this.krea2Has(kind)) return true;
@@ -14611,6 +14620,13 @@ const protoartApp = createApp({
     },
     tfFromLibrary(sl) {
       this.openLibPicker(this.tfSlotLabel(sl).replace(/ \(optional\)/, ""), (r) => { this.form.tf.pics = { ...this.form.tf.pics, [sl.id]: r.path }; });
+    },
+    editRefFromLibrary() {  // 📚 a More picture from the Library
+      const n = (this.form.edit_refs || []).length + 2;
+      this.openLibPicker(`Picture ${n}`, (r) => {
+        if ((this.form.edit_refs || []).length < this.editRefMax() && !(this.form.edit_refs || []).includes(r.path))
+          this.form.edit_refs = [...(this.form.edit_refs || []), r.path];
+      });
     },
     personFromLibrary() {
       this.openLibPicker("Picture 1", (r) => { this.form.init_image = r.path; this.controlMap = null; });

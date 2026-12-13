@@ -2817,7 +2817,7 @@
           const loras = [...(lora ? [{ name: lora.name, weight: r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
-                                     ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n) } : {}),
+                                     ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
                                      ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
@@ -2825,7 +2825,7 @@
         }
         if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
-                                     ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n) } : {}),
+                                     ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });
         if (n.type === "hand") return this.flowHandWait(n, path, ins.original && ins.original.path);

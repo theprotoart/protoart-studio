@@ -8435,6 +8435,9 @@ class Engine:
                 image, mask = image.crop(box), mask.crop(box)
         ram = total_ram_gb()
         side = 768 if 0 < ram < 12 else 1024
+        k2fast = krea and args.get("krea2_speed") == "fast"
+        if k2fast:  # ⚡ Krea 2 Faster: about 30 % fewer pixels (and 6 steps, below): about half the time
+            side = 640 if 0 < ram < 12 else 864
         # small pictures are worked on bigger (up to 2×): faces and small details come out much closer to the original
         scale = min(2.0, side / max(1.0, (image.width * image.height) ** 0.5))
         width = max(256, int(image.width * scale) // 16 * 16)
@@ -8445,6 +8448,8 @@ class Engine:
             import krea2_edit
             kind = "identity" if args.get("krea2_kind") == "identity" else "general"
             k2 = dict(krea2_edit.settings(kind, two=bool(ref_imgs)), kind=kind)
+            if k2fast:
+                k2["steps"] = 6
             steps = int(k2["steps"])
         keep_faces = bool(args.get("keep_faces")) and not krea
         faces_redone = 0
@@ -8669,6 +8674,7 @@ class Engine:
                              "match_colors": bool(args.get("match_colors")) and mask is None}}
         if k2:
             settings["edit"]["krea2_kind"] = k2["kind"]
+            settings["edit"]["krea2_speed"] = "fast" if k2fast else "best"
         if isinstance(args.get("camera"), dict):  # 📷 Camera angle
             settings["camera"] = {k: args["camera"].get(k) for k in ("az", "el", "zoom", "view", "layout")}
             settings["camera"]["panel_cropped"] = panels_cropped

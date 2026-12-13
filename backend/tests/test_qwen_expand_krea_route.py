@@ -93,3 +93,21 @@ def test_krea2_edit_route(tmp_path):
     assert req["steps"] == 8 and req["cfg"] == 1.0 and len(req["image_paths"]) == 2
     k = req["krea2_edit"]
     assert k["places"] == ["aligned", "beside"] and k["boosts"][0] == 1.0 and 2 <= k["boosts"][1] <= 3 and k["grounding_px"] == 768
+
+
+def test_krea2_edit_faster(tmp_path):
+    from PIL import Image
+    image = Image.new("RGB", (900, 1200), (200, 120, 90))
+    sizes = {}
+    for speed in ("best", "fast"):
+        e, seen = _engine(tmp_path, image)
+        e._krea2_edit_lora = lambda fname: f"/loras/{fname}"
+        e._krea2_reader_dir = lambda spec: None
+        e._steppe_available = lambda: False
+        try:
+            e.edit_words({"edit_model": "krea2_turbo_mlx_mixed", "prompt": "make it night", "krea2_speed": speed, "seed": 1})
+        finally:
+            _restore(seen)
+        sizes[speed] = (seen["req"]["steps"], seen["req"]["width"] * seen["req"]["height"])
+    assert sizes["best"][0] == 8 and sizes["fast"][0] == 6
+    assert sizes["fast"][1] < sizes["best"][1] * 0.8  # a smaller picture too

@@ -3594,3 +3594,6 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
   box-shadow: 0 0 12px rgba(var(--glow-rgb), .55), inset 0 1px 0 rgba(255, 255, 255, .6); }
 .aspect-card.on span { opacity: .85; }
 .aspect-card.open:not(.on) { border-color: rgba(var(--glow-rgb), .5); }
+/* 📁 / 📚 under "Drop a picture here", and 📚 beside More pictures' + add */
+.start-pick-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+.edit-ref-lib { align-self: center; white-space: nowrap; }
