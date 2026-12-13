@@ -7059,7 +7059,9 @@ const protoartApp = createApp({
     async loadSamplers(resetToDefault) {
       this.samplers = await call("list_samplers", { family: this.family });
       if (resetToDefault || !this.samplers.some((s) => s.id === this.form.sampler)) {
-        this.form.sampler = (this.samplers.find((s) => s.default) || this.samplers[0]).id;
+        // the model's own sampler when it names one (🧬 MOSS-Image Base: er_sde), else the family's default
+        const own = this.currentModel && this.currentModel.defaults && this.currentModel.defaults.sampler;
+        this.form.sampler = (this.samplers.find((s) => s.id === own) || this.samplers.find((s) => s.default) || this.samplers[0]).id;
       }
     },
 
