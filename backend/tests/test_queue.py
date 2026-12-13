@@ -143,14 +143,16 @@ class QueueTests(unittest.TestCase):
 
     def test_generate_stops_a_preload_of_another_model(self):
         self.send(1, "preload", model="sdxl")
-        self.wait_for(lambda m: m["type"] == "queue" and m["jobs"] and m["jobs"][0]["cmd"] == "preload")
+        self.wait_for(lambda m: m["type"] == "queue" and m["jobs"] and m["jobs"][0]["cmd"] == "preload"
+                      and m["jobs"][0].get("state") == "running")  # (started, not just queued: a busy Mac lags)
         self.send(2, "generate", prompt="b", model="sd15")
         self.assertTrue(self.outcome(1).get("cancelled"))
         self.assertEqual(self.outcome(2)["type"], "result")
 
     def test_generate_waits_for_a_preload_of_the_same_model(self):
         self.send(1, "preload", model="sd15")
-        self.wait_for(lambda m: m["type"] == "queue" and m["jobs"] and m["jobs"][0]["cmd"] == "preload")
+        self.wait_for(lambda m: m["type"] == "queue" and m["jobs"] and m["jobs"][0]["cmd"] == "preload"
+                      and m["jobs"][0].get("state") == "running")  # (started, not just queued: a busy Mac lags)
         self.send(2, "generate", prompt="b", model="sd15")
         self.assertEqual(self.outcome(1)["data"], {"ready": "sd15"})
         self.assertEqual(self.outcome(2)["type"], "result")
