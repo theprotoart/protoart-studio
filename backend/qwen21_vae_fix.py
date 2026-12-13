@@ -102,6 +102,9 @@ def apply_to(model, root, edit=False, family="qwen21"):
     from mflux.models.common.weights.loading.weight_loader import WeightLoader
     from mlx.utils import tree_flatten, tree_map
     D = _definition(edit, family)
+    # (a 4-bit model can ship its VAE quantized too — the Z-Image q4 does: its layers then hold packed uint32
+    # weights, and full-precision ones loaded into them fail when the picture is decoded. Back to plain layers first)
+    unquantize(model.vae)
     before = next((v.dtype for _, v in tree_flatten(model.vae.parameters()) if mx.issubdtype(v.dtype, mx.floating)), None)
     weights = WeightLoader.load(weight_definition=D, model_path=str(root))
     n = sum(1 for _ in _leaves(weights.components.get("vae")))
@@ -114,6 +117,45 @@ def apply_to(model, root, edit=False, family="qwen21"):
                                   model.vae.parameters()))
     mx.eval(model.vae.parameters())
     return n
+
+
+def unquantize(module):
+    """Turn every quantized Linear inside `module` back into a plain nn.Linear (its weights de-quantized), so
+    full-precision weights can be loaded into it. Returns how many were changed."""
+    import mlx.core as mx
+    import mlx.nn as nn
+
+    def plain(q):
+        kw = {"group_size": q.group_size, "bits": q.bits}
+        if getattr(q, "mode", None) not in (None, "affine"):
+            kw["mode"] = q.mode
+        biases = q["biases"] if "biases" in q else None
+        try:
+            w = mx.dequantize(q.weight, q.scales, biases, **kw)
+        except TypeError:  # (an mlx without `mode`)
+            kw.pop("mode", None)
+            w = mx.dequantize(q.weight, q.scales, biases, **kw)
+        dt = q.scales.dtype
+        lin = nn.Linear(w.shape[1], w.shape[0], bias="bias" in q)
+        lin.weight = w.astype(dt)
+        if "bias" in q:
+            lin.bias = q.bias
+        return lin
+
+    changed = 0
+
+    def walk(node):
+        nonlocal changed
+        items = list(node.items()) if isinstance(node, dict) else list(enumerate(node)) if isinstance(node, list) else []
+        for k, v in items:
+            if isinstance(v, nn.QuantizedLinear):
+                node[k] = plain(v)
+                changed += 1
+            elif isinstance(v, (dict, list)):
+                walk(v)
+
+    walk(module)
+    return changed
 
 
 def _leaves(tree):
