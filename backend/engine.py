@@ -2652,6 +2652,26 @@ class Engine:
         d = est(image.convert("RGB"))["depth"].convert("L").resize(image.size)
         return np.asarray(d, np.float32) / 255.0
 
+    def mockup_depth(self, args):
+        """🌀 Mockup's Wrap by depth: the product picture's depth (near = white) saved once as a small grey PNG beside
+        the app's working files; the same picture asks again -> the same file. -> {depth: path}"""
+        import hashlib
+        from PIL import Image
+        src, image = self._source_picture({"image_id": args.get("image_id"), "path": args.get("path")})
+        p = str(src.get("path") or args.get("path") or "")
+        try:
+            stamp = os.path.getmtime(p)
+        except OSError:
+            stamp = 0
+        key = hashlib.sha1(f"{p}|{stamp}|{args.get('depth_model') or 'small'}".encode()).hexdigest()[:16]
+        out = paths.HOME / "tmp" / f"wrap_depth_{key}.png"
+        if out.exists():
+            return {"depth": str(out)}
+        out.parent.mkdir(parents=True, exist_ok=True)
+        d = self._depth_of(image.convert("RGB"), args.get("depth_model"))
+        Image.fromarray((d * 255).clip(0, 255).astype("uint8")).save(out)
+        return {"depth": str(out)}
+
     def depth_mask(self, args):
         """🎯 Near / far (Chain): the near part (the subject) or the far part (the background) of the picture, picked by
         its depth, as a mask for the next step. -> {path, mask (PNG data URL, white = picked), found, threshold}."""
@@ -8282,6 +8302,7 @@ class Engine:
         o = args.get("outpaint") if isinstance(args.get("outpaint"), dict) else None
         prompt = (args.get("prompt") or "").strip()
         stitch = None
+        asked = ""
         if o:
             pads = {k: max(0, int(o.get(k) or 0)) for k in ("left", "right", "top", "bottom")}
             if not any(pads.values()):
@@ -8304,6 +8325,12 @@ class Engine:
                 raise UserError("FLUX.1 Fill fills a painted area: paint over the part to change first (or use ↔ Expand).")
             if not prompt:
                 raise UserError("Say what goes in the painted area, e.g. “a red scarf” or “empty sky”.")
+            import fill_fix
+            said = fill_fix.describe(prompt)  # Fill draws what words describe: "change X to 34" -> "the X 34"
+            if said and args.get("fill_rewrite", True):
+                asked, prompt = prompt, said
+                self.emit({"type": "status", "msg": f"🖌 FLUX.1 Fill draws a description, not an instruction: reading it as “{said}”"})
+            mask = fill_fix.grow(mask, max(0, min(96, int(args.get("fill_grow") or 0))))  # 🖌 Grow the painted area
             box = crop_around(mask.getbbox(), image.size) if args.get("crop_stitch", True) else None
             if box:
                 stitch = (image, box)
@@ -8354,7 +8381,11 @@ class Engine:
                     os.remove(f)
                 except OSError:
                     pass
-        soft = detailer.soften(mask.convert("L"), 4) if not o else mask.convert("L")
+        if o:
+            soft = mask.convert("L")
+        else:  # the painted area and what the model drew joined to it (a new "3" spilling past the paint is kept whole)
+            import fill_fix
+            soft = fill_fix.paste_area(keep, drawn, mask.convert("L"))
         result = Image.composite(drawn, keep, soft)
         if stitch is not None:
             whole = stitch[0].copy()
@@ -8366,7 +8397,10 @@ class Engine:
                     "height": result.height, "steps": steps, "cfg": guidance, "sampler": "flow_euler", "seed": seed,
                     "engine": "mlx", "loras": [], "seconds": round(secs, 1),
                     "inpaint": {"outpaint": {k: int((o or {}).get(k) or 0) for k in ("left", "right", "top", "bottom")}}
-                    if o else {"painted": True, "cropped": stitch is not None, "engine": "flux_fill"}}
+                    if o else {"painted": True, "cropped": stitch is not None, "engine": "flux_fill",
+                               **({"grow": int(args.get("fill_grow"))} if args.get("fill_grow") else {})}}
+        if asked:
+            settings["prompt_asked"] = asked
         if args.get("loras"):
             settings["loras"] = [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in args["loras"]
                                  if isinstance(l, dict) and l.get("name")]

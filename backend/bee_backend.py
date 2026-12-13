@@ -186,7 +186,7 @@ def engine():
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
             "texture_vae": True, "ultraflux_vae": False}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -330,6 +330,8 @@ def job_label(cmd, a):
         return "Face swap"
     if cmd == "depth_mask":
         return "🎯 Near / far mask"
+    if cmd == "mockup_depth":
+        return "🌀 Wrap · reading the depth"
     if cmd == "depth_video":
         return "🎬 3D camera move"
     if cmd == "depth_3d":
@@ -1550,12 +1552,22 @@ def handle_quick(cmd, a):
         if not prod or not des:
             raise ValueError("Add the blank product (1 · Picture) and your design first.")
         o = a.get("place") if isinstance(a.get("place"), dict) else {}
+        area = None
+        if a.get("area"):  # 🖌 a painted print area (or a 🎯 Select's mask in Chain): that is the outline
+            import detailer
+            try:
+                ph, pw = mockup._load(prod).shape[:2]
+                area = detailer.decode_mask(a["area"], (pw, ph))
+            except mockup.MockupError:
+                raise
+            except Exception:
+                raise ValueError("Couldn't read the painted print area.")
         try:
             if cmd == "mockup_preview":
                 import base64
                 import io
                 from PIL import Image
-                res, info = mockup.preview(prod, des, o, int(a.get("side") or mockup.MAX_PREVIEW))
+                res, info = mockup.preview(prod, des, o, int(a.get("side") or mockup.MAX_PREVIEW), area)
                 buf = io.BytesIO()
                 Image.fromarray(res).save(buf, "PNG", compress_level=1)
                 return {"data": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), **info,
@@ -1563,7 +1575,7 @@ def handle_quick(cmd, a):
             import uuid
             import edits
             from PIL import Image
-            res, info = mockup.full(prod, des, o)
+            res, info = mockup.full(prod, des, o, area)
         except mockup.MockupError as e:
             raise ValueError(str(e))
         tmp_dir = os.path.realpath(str(paths.HOME / "adjust"))
@@ -1574,7 +1586,8 @@ def handle_quick(cmd, a):
         info_ = {"source_id": a.get("image_id"), "source_path": prod, "editor": "Mockup", "settings": {}}
         try:
             return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info_, emit,
-                                             extra={"mockup": {"design": des, **o, "turn": info["turn"]}}, suffix="mockup")
+                                             extra={"mockup": {"design": des, **o, "turn": info["turn"], "painted": area is not None}},
+                                             suffix="mockup")
         finally:
             try:
                 os.remove(f)
@@ -3213,6 +3226,8 @@ def run_job(kind, a):
         return eng.faceswap_files(a)
     if kind == "depth_mask":
         return eng.depth_mask(a)
+    if kind == "mockup_depth":
+        return eng.mockup_depth(a)
     if kind == "depth_video":
         return eng.depth_video(a)
     if kind == "depth_3d":

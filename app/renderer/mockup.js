@@ -1,23 +1,34 @@
 // 🛹 Mockup (Image to image → 🧩 Combine → Mockup): your design printed on a blank product exactly as it is (no AI):
 // the product's outline is found (or comes from a ✂ cut-out), the design is placed in it (Fill / Fit / Stretch, scale,
 // move by dragging, tilt; or 4 corner pins for a product shot at an angle) and the product's light and shade are
-// printed over it (backend/mockup.py). The preview follows every change; Save puts the full-size picture in the Library.
+// printed over it (backend/mockup.py). 🌀 Wrap bends the design along the product's folds and curves (Photoshop's
+// Displace, by its light and shade or its depth); 🖌 painting on the picture marks the print area on any photo.
+// The preview follows every change; Save puts the full-size picture in the Library.
 (function () {
   const Mixin = {
     data() {
       return {
         mock: { design: "", fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", print: 0.85, blend: "multiply", opacity: 1, pins: false,
-                corners: null, prev: null, busy: false, err: "", over: false },
+                corners: null, prev: null, busy: false, err: "", over: false,
+                // 🌀 Wrap (Photoshop's Displace): off, or bent by the product's light and shade, or by its depth
+                wrap: "off", wrapX: 0.6, wrapY: 0.6, depth: "", depthFor: "", depthBusy: false },
       };
     },
     watch: {
-      "form.init_image"() { if (this.form.i2i_mode === "mockup") { this.mock.corners = null; this.mockPreview(); } },
+      "form.init_image"() {
+        if (this.form.i2i_mode !== "mockup") return;
+        this.mock.corners = null;
+        if (this.mock.wrap === "depth") this.mockWrap("depth"); else this.mockPreview();
+      },
       "form.i2i_mode"(m) { if (m === "mockup") this.mockPreview(); },
+      "mask.data"() { if (this.form.i2i_mode === "mockup") this.mockPreview(); },  // 🖌 the painted print area
     },
     methods: {
       mockPlace() {
         const m = this.mock;
-        const look = { print: m.print, blend: m.blend, opacity: m.opacity };
+        const look = { print: m.print, blend: m.blend, opacity: m.opacity,
+                       ...(m.wrap !== "off" ? { wrap_x: m.wrapX, wrap_y: m.wrapY, wrap_map: m.wrap,
+                                                ...(m.wrap === "depth" && m.depthFor === this.form.init_image && m.depth ? { depth: m.depth } : {}) } : {}) };
         return m.pins && m.corners ? { corners: m.corners, turn: m.turn, ...look }
           : { fit: m.fit, scale: m.scale, dx: m.dx, dy: m.dy, angle: m.angle, turn: m.turn, ...look };
       },
@@ -27,17 +38,32 @@
         if (m.busy) { m._again = true; return; }
         m.busy = true;
         m._again = false;
-        call("mockup_preview", { product: this.form.init_image, design: m.design, place: this.mockPlace() })
-          .then((r) => { m.prev = r; m.err = r.found ? "" : "The product's outline wasn't found (its background isn't plain), so the design covers the whole picture: ✂ Cut out the product first, or use 📌 Corner pins."; if (!m.corners) m.corners = r.corners; })
+        call("mockup_preview", { product: this.form.init_image, design: m.design, place: this.mockPlace(), area: this.mockArea() })
+          .then((r) => { m.prev = r; m.err = r.found ? "" : "The product's outline wasn't found (its background isn't plain), so the design covers the whole picture: 🖌 paint the print area on the picture, ✂ Cut out the product first, or use 📌 Corner pins."; if (!m.corners) m.corners = r.corners; })
           .catch((e) => { m.err = e.message; })
           .finally(() => { m.busy = false; if (m._again) this.mockPreview(); });
+      },
+      mockArea() {  // 🖌 the print area painted on the picture (else the product's outline is found by itself)
+        return this.maskIsFor && this.maskIsFor("i2i", this.form.init_image) ? this.mask.data : null;
+      },
+      async mockWrap(how) {  // 🌀 Off · Light & shade · Depth (the depth is read once per picture: a few seconds)
+        const m = this.mock;
+        m.wrap = how;
+        if (how === "depth" && this.form.init_image && m.depthFor !== this.form.init_image) {
+          m.depthBusy = true;
+          try {
+            const r = await this.runJob("mockup_depth", { path: this.form.init_image });
+            if (r && r.depth) Object.assign(m, { depth: r.depth, depthFor: this.form.init_image });
+          } catch (e) { m.err = e.message; } finally { m.depthBusy = false; }
+        }
+        this.mockPreview();
       },
       mockSet(k, v) {
         this.mock[k] = v;
         this.mockPreview();
       },
       mockReset() {
-        Object.assign(this.mock, { fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", corners: null });
+        Object.assign(this.mock, { fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", corners: null, wrapX: 0.6, wrapY: 0.6 });
         this.mockPreview();
       },
       mockTurn() {  // a quarter turn more (from what auto chose)
@@ -103,7 +129,8 @@
         if (!m.design) return (this.error = "Add your design (the picture to print on it).");
         this.error = "";
         try {
-          const rec = await call("mockup_save", { product: this.form.init_image, design: m.design, place: this.mockPlace() });
+          if (m.wrap === "depth" && m.depthFor !== this.form.init_image) await this.mockWrap("depth");
+          const rec = await call("mockup_save", { product: this.form.init_image, design: m.design, place: this.mockPlace(), area: this.mockArea() });
           if (rec) {
             if (!this.session.some((x) => x.id === rec.id)) this.session.unshift({ ...rec, _tab: "i2i" });  // (with Image to image's results)
             this.status = "🛹 The mockup is in the Library (full size). ✨ Edit with words can put it in a scene: “on a skate park ramp at sunset”.";

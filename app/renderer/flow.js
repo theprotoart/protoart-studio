@@ -19,6 +19,7 @@
     { id: "stack", icon: "🧩", label: "Stack layers", in: true, out: "picture", group: "change", tip: "Puts layers back together: the picture into In is the bottom, then each layer cabled in on top (from a 🧅 Peel layer, or a step after one: its outline is kept). Move, size and see-through for each; a layered .psd too if you like" },
     { id: "faceswap", icon: "🔁", label: "Face swap", in: true, out: "picture", group: "change", tip: "Puts the face from the picture cabled into Face onto the people in the picture coming in (Image to image → Face swap's settings). Only faces you have permission to use" },
     { id: "style", icon: "🎨", label: "Style transfer", in: true, out: "picture", group: "change", tip: "Redraws the picture coming in in the style of the picture cabled into Style, keeping what's in it (FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3)" },
+    { id: "wrap", icon: "🌀", label: "Wrap onto shape", in: true, out: "picture", group: "change", tip: "Prints the picture cabled into Design onto the picture coming in and bends it with the shape under it, like Photoshop's Displace: a logo on a shirt follows its folds, a label follows a mug's curve. After 🎯 Select (“the shirt”), only there. No AI: lettering stays sharp" },
     { id: "expand", icon: "↔", label: "Expand", in: true, out: "picture", group: "change", tip: "Makes the picture bigger on the sides you pick and fills in the new part (outpainting, FLUX.2 Klein)" },
     { id: "facedetail", icon: "🎭", label: "Face detail", in: true, out: "picture", group: "finish", tip: "Finds each face, redraws it bigger and puts it back (ComfyUI's FaceDetailer): with Z-Image, ERNIE or FLUX.1 (each face cut out, redrawn lightly, stitched back) or an SD 1.5 / SDXL model" },
     { id: "handfix", icon: "🖐", label: "Fix hands", in: true, out: "picture", group: "finish", tip: "Finds each hand (Florence-2), cuts it out with room around it and draws it again properly (FLUX.2 Klein is told to fix it; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
@@ -165,6 +166,10 @@
                 prompt: "a cosy reading nook by a large window, soft afternoon light, highly detailed" },
               { type: "tool", tool: "faces", at: [3, 0] }, { type: "tool", tool: "enhance", at: [4, 0] }],
       links: [[0, 1], [1, 3, "guide"], [2, 3, "ref"], [3, 4], [4, 5]] },
+    { id: "wrapshirt", cat: "style", icon: "🌀", label: "A logo or number on a shirt (wrapped)", tip: "Picture 1 is the photo, Picture 2 the logo or number (a PNG with a see-through background is best). 🎯 Select finds the shirt, 🌀 Wrap onto shape prints the design there and bends it with the folds (no AI, so it stays sharp). Change “the shirt” to where it goes (the mug, the cap, the left sleeve)",
+      steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "pic", at: [0, 1], name: "the logo or number" },
+              { type: "select", at: [1, 0], words: "the shirt" }, { type: "wrap", at: [2, 0] }],
+      links: [[0, 2], [2, 3], [1, 3, "design"]] },
     { id: "portraitmode", cat: "depth", icon: "🔭", label: "Portrait mode (lens blur)", tip: "The subject in front stays sharp, the background blurs like a real lens, then a light film look",
       steps: [{ type: "pic" }, { type: "tool", tool: "lens_blur" }, { type: "tool", tool: "film" }], links: [[0, 1], [1, 2]] },
     { id: "newbackground", cat: "depth", icon: "🎯", label: "New background, same subject (near / far)", tip: "The background is picked by distance (no words needed) and only it is redrawn: the person or thing in front stays exactly as it is",
@@ -343,6 +348,15 @@
         " Keep everything that is in Picture 1: the same subject, faces, pose, layout and framing; take nothing that is in Picture 2 except its style." +
         (String(extra || "").trim() ? " " + String(extra).trim() : "");
     },
+    // 🌀 Wrap onto shape: how it bends (flat, by light and shade, by depth) and Mockup's placement for it
+    wrapMap(n) { return ["off", "light", "depth"].includes(n.wrapMap) ? n.wrapMap : "light"; },
+    wrapPlace(n) {
+      const how = Logic.wrapMap(n), num = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) && v !== "" && v != null ? +v : d));
+      return { fit: ["fill", "fit", "stretch"].includes(n.wrapFit) ? n.wrapFit : "fit", scale: num(n.wrapScale, 0.8, 0.1, 3), dx: 0, dy: 0, angle: 0, turn: 0,
+               blend: ["multiply", "softlight", "overlay", "normal"].includes(n.wrapBlend) ? n.wrapBlend : "multiply",
+               print: num(n.wrapTexture, 0.85, 0, 1), opacity: num(n.wrapOpacity, 1, 0, 1),
+               ...(how !== "off" ? { wrap_x: num(n.wrapX, 0.6, 0, 2), wrap_y: num(n.wrapY, 0.6, 0, 2), wrap_map: how } : {}) };
+    },
     isSD(m) { return !!m && ["sd15", "sdxl", "anima"].includes(m.family) && m.engine !== "mlx" && !m.inpaint; },
     // 🎭 Face detail on a newer model: the fast-engine kinds that start from a picture (each face cut out, redrawn, put back)
     faceFast(m) { return !!m && m.engine === "mlx" && REDRAW_FAST.includes(m.family) && m.family !== "flux2"; },  // (Face detail's fast kinds: not Klein)
@@ -373,6 +387,7 @@
         for (let i = 2; i < 2 + Math.min(4, Number(n.facePics) || 0); i++) out.push({ key: "f" + i, kind: "picture", label: "same face " + i });
       }
       if (n.type === "style") out.push({ key: "style", kind: "picture", label: "style" });  // 🎨 the look to take
+      if (n.type === "wrap") out.push({ key: "design", kind: "picture", label: "design" });  // 🌀 what's printed on it
       if (n.type === "stack")  // 🧩 the layers, bottom to top (the picture into In is under them all)
         for (let i = 1; i <= Logic.layerCount(n); i++) out.push({ key: "l" + i, kind: "picture", label: "layer " + i, optional: i > 1 });
       if (n.type === "edit")
@@ -2573,7 +2588,8 @@
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "",
-          n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : ""]);
+          n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
+          n.type === "wrap" ? Logic.wrapPlace(n) : ""]);
       },
       flowLink(from, to, port = "in") {
         const why = Logic.canLink(this.flow.nodes, this.flow.links, from, to, port);
@@ -2643,7 +2659,7 @@
               this.status = `🔗 Chain${this.flow.run ? " " + this.flow.run : ""} · step ${k} of ${steps.length}: ${this.flowTitle(n)}`;
               const into = this.flow.links.filter((l) => l.to === n.id);
               const from = (key) => { const l = into.find((x) => (x.port || "in") === key); return l ? results.get(l.from) : null; };
-              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4"), face: from("face"), style: from("style"),
+              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4"), face: from("face"), style: from("style"), design: from("design"),
                                               l1: from("l1"), l2: from("l2"), l3: from("l3"), l4: from("l4"), l5: from("l5"), l6: from("l6") };
               const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
               const sig = this.flowSig(n, inSig, lines[li]);
@@ -2769,7 +2785,7 @@
         const run = (cmd, args, ...rest) => this.runJob(cmd, { ...args, from_chain: true }, ...rest);  // 🔗 Chain's own job
         const path = src && src.path, said = (src && src.text) || "";
         // 🎯 a Select's mask; else ▭ the area marked on the 🖼 Picture step: only that part changes
-        const mask = (src && src.mask) || (src && src.box && ["edit", "redraw", "style"].includes(n.type) ? Logic.boxMask(src.box) : null);
+        const mask = (src && src.mask) || (src && src.box && ["edit", "redraw", "style", "wrap"].includes(n.type) ? Logic.boxMask(src.box) : null);
         const m = this.models.find((x) => x.id === n.model);
         const words = (n.prompt || "").trim() || said;
         const d = (m && m.defaults) || {};
@@ -2838,6 +2854,17 @@
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });
+        if (n.type === "wrap") {  // 🌀 the design printed on the picture and bent with its shape (Mockup's wrap; no AI)
+          const design = ins.design && ins.design.path;
+          if (!design) throw new Error("🌀 Cable the logo, number or pattern into Wrap onto shape's Design");
+          const how = Logic.wrapMap(n), place = Logic.wrapPlace(n);
+          if (how === "depth") {
+            const r = await run("mockup_depth", { path });
+            if (!r || !r.depth) throw new Error("🌀 Couldn't read the picture's depth: try Light & shade");
+            place.depth = r.depth;
+          }
+          return call("mockup_save", { product: path, design, place, area: mask || null });
+        }
         if (n.type === "hand") return this.flowHandWait(n, path, ins.original && ins.original.path);
         if (n.type === "faceswap") {  // 🔁 Image to image → Face swap's settings (no model, no prompt)
           const sw = this.form.swap || {};

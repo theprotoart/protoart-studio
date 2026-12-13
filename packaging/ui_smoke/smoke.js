@@ -535,6 +535,15 @@ const CHECK = `
                                        if (!vm.ziRealSkinOn() || !vm.form.prompt.startsWith("a woman in a cafe, ")) window.__errors.push("create-zimage-tips: Real skin didn't add its tags");
                                        vm.ziRealSkin(false); if (vm.form.prompt !== "a woman in a cafe") window.__errors.push("create-zimage-tips: Real skin didn't take its tags out: " + vm.form.prompt);
                                        vm.ziRealSkin(true); vm.ziTipsOpen = true; setTimeout(() => { const t = document.querySelector(".zi-tips"); if (t) t.scrollIntoView(); else window.__errors.push("create-zimage-tips: no tips box"); }, 80); }],
+      ["i2i-mockup-wrap", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // 🌀 Mockup's Wrap
+                                    vm.setI2iMode("mockup"); vm.mock.design = "/tmp/p2.png"; vm.mock.wrap = "light";
+                                    setTimeout(() => { vm.mock.prev = { data: "/tmp/p1.png", width: 600, height: 400, scale: 1, box: [0, 0, 600, 400], corners: [], turn: 0, found: true }; vm.mock.err = "";
+                                                       const t = document.querySelector(".mockup-card"); if (!t) window.__errors.push("i2i-mockup-wrap: no mockup card");
+                                                       const mp = document.querySelector(".mock-paint"); if (!mp) window.__errors.push("i2i-mockup-wrap: no print-area tools"); else mp.scrollIntoView({ block: "center" }); }, 60); }],
+      ["chain-wrap", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🌀 Wrap onto shape step
+                               vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                               vm.flowAdd("wrap"); const n = vm.flow.nodes[vm.flow.nodes.length - 1]; vm.flow.sel = n.id;
+                               if (vm.flowPorts(n).length !== 2) window.__errors.push("chain-wrap: no design input"); }],
       ["chain-krea-edit", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // ✏️ a Krea 2 edit step
                                     vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                     vm.flowAdd("edit"); const n = vm.flow.nodes[vm.flow.nodes.length - 1]; n.model = "krea2_turbo_mlx_mixed"; n.pics = 1; vm.flow.sel = n.id; }],

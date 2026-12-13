@@ -7,6 +7,11 @@ t-shirt, a mug, a phone case, a poster) exactly as it is: no AI redraw, so lette
      then your scale, nudge and tilt; or pinned by 4 corners onto a product photographed at an angle.
   3. Printed, not pasted: the product's light and shade (wood grain, folds, shine) multiplied over the design, as
      much as "Print" says; dark details (a deck's bolt holes) show through.
+  4. 🌀 Wrapped (optional): Photoshop's Displace filter. A map of the product (its light and shade, or its depth from
+     Depth Anything) pushes each part of the design sideways and up / down by how light or near it is there, so a
+     print bends with the folds of a shirt or the curve of a mug. Horizontal and Vertical set how far, like Photoshop's
+     scales; the map is blurred a little first (as Photoshop's guides advise) so the design bends instead of tearing.
+  The print area can also be painted (🖌): then that is the outline, on any photo (a jersey on a person).
 
 Pure numpy / OpenCV, so a preview is quick enough to follow a slider."""
 import numpy as np
@@ -139,12 +144,57 @@ def auto_turn(design_shape, box):
     return 1 if (dw >= dh) != (bw >= bh) and max(dw, dh) > 1.15 * min(dw, dh) and max(bw, bh) > 1.15 * min(bw, bh) else 0
 
 
-def compose(product, design, o):
+WRAP_REACH = 0.04  # 🌀 100% Horizontal / Vertical moves a part of the design up to 4% of the picture's long side
+
+
+def wrap_map(product, depth=None):
+    """🌀 The displacement map (float32 0..1 at the product's size): the given depth map (near = 1), else the product's
+    own light and shade. Blurred a little, so the design bends with the folds rather than tearing at every speck."""
+    import cv2
+    h, w = product.shape[:2]
+    if depth is not None:
+        m = np.asarray(depth, np.float32)
+        if m.ndim == 3:
+            m = m[..., :3].mean(axis=2)
+        if m.shape != (h, w):
+            m = cv2.resize(m, (w, h), interpolation=cv2.INTER_LINEAR)
+        m = m / (255.0 if m.max() > 1.5 else 1.0)
+    else:
+        m = product[..., :3].astype(np.float32) @ np.float32([0.299, 0.587, 0.114]) / 255.0
+    sigma = max(1.0, 0.004 * max(h, w))
+    return cv2.GaussianBlur(m, (0, 0), sigma)
+
+
+def wrap(layer, dmap, area, amount_x, amount_y):
+    """🌀 Photoshop's Displace on the placed design (RGBA layer): each pixel comes from (x - dx, y - dy), where
+    dx, dy = (map - the map's average over the print area) × the reach. Mid tones stay put, lighter / nearer parts push
+    one way and darker / farther ones the other, so the design follows the shape under it."""
+    import cv2
+    ax, ay = float(amount_x or 0), float(amount_y or 0)
+    if ax <= 0 and ay <= 0:
+        return layer
+    h, w = dmap.shape
+    wt = area if area is not None and float(area.sum()) > 1 else np.ones_like(dmap)
+    centre = float((dmap * wt).sum() / max(1e-6, float(wt.sum())))
+    reach = WRAP_REACH * max(h, w)
+    d = dmap - centre
+    xs, ys = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    mx = xs - d * (reach * min(ax, 2.0))
+    my = ys - d * (reach * min(ay, 2.0))
+    return cv2.remap(layer, mx, my, interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+
+
+def compose(product, design, o, area=None, depth=None):
     """product, design: RGBA arrays. o: {fit, scale, dx, dy, angle, turn ("auto" | 0..3), blend (BLENDS), print
-    0..1 (Multiply's texture), opacity 0..1, corners?}.
+    0..1 (Multiply's texture), opacity 0..1, corners?, wrap_x / wrap_y 0..2 (🌀 how far the design bends; 0 = flat),
+    wrap_map ("light" | "depth")}. area: a painted print area (float 0..1 at the product's size), used as the outline;
+    depth: a depth map (near = light) for wrap_map "depth".
     -> (RGBA array, info {box, found, corners, turn})."""
     import cv2
-    mask, found = product_mask(product)
+    if area is not None and float((area > 0.5).sum()) > 16:
+        mask, found = area.astype(np.float32), True
+    else:
+        mask, found = product_mask(product)
     h, w = mask.shape
     box = area_box(mask) if found else (0, 0, w, h)
     turn = o.get("turn", "auto")
@@ -160,6 +210,10 @@ def compose(product, design, o):
         layer = _place(design, box, (w, h), o.get("fit", "fill"), float(o.get("scale", 1) or 1),
                        float(o.get("dx", 0) or 0), float(o.get("dy", 0) or 0), float(o.get("angle", 0) or 0), turn)
         area = mask
+    wx, wy = float(o.get("wrap_x") or 0), float(o.get("wrap_y") or 0)
+    if wx > 0 or wy > 0:  # 🌀 bent to follow the shape under it
+        use_depth = o.get("wrap_map") == "depth" and depth is not None
+        layer = wrap(layer, wrap_map(product, depth if use_depth else None), area, wx, wy)
     base = product[..., :3].astype(np.float32)
     lum = base @ np.float32([0.299, 0.587, 0.114])
     inside = lum[(area > 0.5)]
@@ -200,16 +254,35 @@ def scaled(o, k):
     return o
 
 
-def preview(product_path, design_path, o, side=MAX_PREVIEW):
-    """-> (RGBA small, info with box/corners in the FULL picture's pixels, scale)"""
+def _sized(a, shape):
+    """A painted area (PIL / array, 0..255 or 0..1) or a depth map, at an (h, w) size, as float32 0..1."""
+    import cv2
+    if a is None:
+        return None
+    a = np.asarray(a, np.float32)
+    if a.ndim == 3:
+        a = a[..., 3] if a.shape[2] == 4 and a[..., 3].min() < 250 else a[..., :3].mean(axis=2)
+    if a.max() > 1.5:
+        a = a / 255.0
+    h, w = shape[:2]
+    return a if a.shape == (h, w) else cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def _depth(path):
+    return None if not path else _load(path)[..., :3].mean(axis=2)
+
+
+def preview(product_path, design_path, o, side=MAX_PREVIEW, area=None):
+    """area: a painted print area (any size). -> (RGBA small, info with box/corners in the FULL picture's pixels, scale)"""
     prod, k = _shrink(_load(product_path), side)
     des, _k = _shrink(_load(design_path), side * 2)
-    res, info = compose(prod, des, scaled(o, k))
+    res, info = compose(prod, des, scaled(o, k), _sized(area, prod.shape), _sized(_depth(o.get("depth")), prod.shape))
     info["box"] = [round(v / k) for v in info["box"]]
     info["corners"] = [[round(x / k), round(y / k)] for x, y in info["corners"]]
     info["scale"] = k
     return res, info
 
 
-def full(product_path, design_path, o):
-    return compose(_load(product_path), _load(design_path), o)
+def full(product_path, design_path, o, area=None):
+    prod = _load(product_path)
+    return compose(prod, _load(design_path), o, _sized(area, prod.shape), _sized(_depth(o.get("depth")), prod.shape))

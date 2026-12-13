@@ -81,7 +81,9 @@ def test_only_the_painted_area_changes(tmp_path):
     assert res.size == image.size
     assert res.getpixel((560, 460)) == (255, 0, 0)          # inside: filled
     assert res.getpixel((50, 50)) == (20, 120, 200)          # far outside: the original's own pixels
-    assert res.getpixel((480, 460)) == (20, 120, 200)
+    assert res.getpixel((400, 460)) == (20, 120, 200)
+    # (this stand-in model paints everything red: what it changed just past the paint is kept, as the preview shows it,
+    # but no further than a band around the painted area)
     assert out["settings"]["inpaint"]["cropped"] is True     # a small area: worked on cropped, at full size
 
 
