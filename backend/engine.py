@@ -8354,7 +8354,7 @@ class Engine:
             if os.path.splitext(os.path.basename(str(l.get("file") or "")))[0].lower() == stem:
                 return l["file"]
         raise UserError(f"Krea 2 editing needs its edit LoRA ({fname}, about 460 MB, from {krea2_edit.LORA_REPO}; "
-                        "personal / non-commercial use): press “Get the Krea 2 edit LoRAs” under the model, then try again.")
+                        "personal / non-commercial use): press “⬇ Get its edit LoRA” under ✏️ Krea 2 edit, then try again.")
 
     def _krea2_reader_dir(self, spec):
         """Krea's own text reader (it reads pictures too): text_encoder in Krea's download, if it's on this Mac."""

@@ -11547,6 +11547,11 @@ const protoartApp = createApp({
       if (!(await this.downloadCheck(cmd, args || {}))) return null;  // ⬇ a model to download first: ask
       const h3 = cmd === "edit_words" && args && args.edit_model === "h3_image";
       if (h3 && !(await this.h3LongCheck(args))) return null;  // ⏱ a very long MiniMax edit: say so first
+      if (cmd === "edit_words" && args && KREA2_EDIT_IDS.includes(args.edit_model) && !args.outpaint) {
+        // ✏️ Krea 2's edit LoRA for this kind of edit: fetched now if it isn't here (it stopped with "needs its edit LoRA")
+        const kind = args.krea2_kind === "identity" ? "identity" : "general";
+        if (!(await this.krea2EditEnsure(kind))) return null;
+      }
       const started = Date.now(), alone = !this.queue.length;  // (learned only when it didn't wait behind other jobs)
       const quiet = setTimeout(() => this.engineQuiet(started, args), ENGINE_QUIET_MS);
       try {
@@ -14276,15 +14281,25 @@ const protoartApp = createApp({
       return this.krea2EditLoras().some((l) => l.kind === k && l.ok);
     },
     async krea2EditGet() {  // ⬇ the edit LoRA for the kind picked, from Hugging Face (into your LoRA folder for Krea 2)
-      const k = this.form.krea2_kind === "identity" ? "identity" : "general";
-      this.krea2Msg = "Downloading the Krea 2 edit LoRA (~460 MB)…";
+      await this.krea2EditEnsure(this.form.krea2_kind === "identity" ? "identity" : "general");
+    },
+    krea2Has(kind) { return this.krea2EditLoras().some((l) => l.kind === kind && l.ok); },
+    async krea2EditEnsure(kind) {  // → true when the LoRA is here (downloaded now if it wasn't)
+      if (this.krea2Has(kind)) return true;
+      const what = kind === "identity" ? "Keep the person" : "Follow the words";
+      this.krea2Msg = this.status = `Downloading Krea 2's edit LoRA for ${what} (~460 MB, first time only; personal / non-commercial use)…`;
       try {
-        await call("lora_hf_download", { repo: KREA2_EDIT_REPO, file: KREA2_EDIT_LORAS[k] });
+        await call("lora_hf_download", { repo: KREA2_EDIT_REPO, file: KREA2_EDIT_LORAS[kind] });
         await this.refreshLoras();
-        this.krea2Msg = this.krea2EditReady() ? "✓ Ready" : "Downloaded: press ↻ Refresh in Models if it isn't listed yet.";
       } catch (e) {
         this.krea2Msg = e.cancelled ? "" : "Couldn't download it: " + (e.message || e);
+        if (!e.cancelled) this.error = "Krea 2's edit LoRA couldn't be downloaded: " + (e.message || e);
+        return false;
       }
+      if (this.krea2Has(kind)) { this.krea2Msg = "✓ Ready"; this.status = "✓ Krea 2's edit LoRA is ready"; return true; }
+      // (the file is there but the list hasn't caught up: the backend finds it by name anyway)
+      this.krea2Msg = "Downloaded.";
+      return true;
     },
     editModelMoss() {  // ✏️ MOSS-Image with its edit LoRA (the picture and up to 3 more as references)
       return this.models.find((m) => m.id === "moss_mlx") || null;
