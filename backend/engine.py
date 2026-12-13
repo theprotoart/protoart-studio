@@ -1175,10 +1175,15 @@ class Engine:
     def list_models(self):
         ram = total_ram_gb()
         fixes = {f: self.vae_fix_info(f) for f in ("qwen21", "krea2", "zimage", "flux")}  # 🧽 / 🔬 decoders
+        try:  # 🧬 MOSS-Image Base: only its own ~10 GB when MOSS-Image's reader and decoder are here already
+            import moss_engine
+            moss_here = bool(moss_engine.weights_dir() or moss_engine.small_ready() or moss_engine.small_ready_made())
+        except Exception:  # noqa: BLE001
+            moss_here = False
         return [
             {"id": k, "label": v["label"], "family": v["family"], "defaults": v["defaults"],
              "quant": "8 GB version (4/8-bit)" if v.get("moss") and _moss_small(ram) else v.get("quant"),
-             "download_gb": v["download_gb"], "pe_gb": v.get("pe_gb"),
+             "download_gb": 10.4 if v.get("moss_base") and moss_here else v["download_gb"], "pe_gb": v.get("pe_gb"),
              "min_ram_gb": v["min_ram_gb"], "low_memory_min_ram_gb": v.get("low_memory_min_ram_gb"),
              "edit_min_ram_gb": v.get("edit_min_ram_gb"), "krea2_mixed": bool(v.get("krea2_mixed")),
              "krea2_detail_fix": bool(v.get("krea2_mixed")) and self._krea2_has_fix(),
