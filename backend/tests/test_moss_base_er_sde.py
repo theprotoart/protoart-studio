@@ -72,12 +72,15 @@ def test_downloaded_parts_are_not_listed_as_your_models(tmp_path, monkeypatch=No
         with open(f, "wb") as h:
             h.truncate(int(1.6e9))  # (sparse: big enough to be looked at, takes no room)
     seen = []
-    old_dirs, old_inspect = model_hub.MODEL_DIRS, model_hub.inspect_local
+    saved = (model_hub.MODEL_DIRS, model_hub.inspect_local, model_hub._klein_in_lora_dirs, model_hub.klein_readers)
     model_hub.MODEL_DIRS = [str(tmp_path)]
     model_hub.inspect_local = lambda f: seen.append(str(f)) or None
+    # (this Mac's own LoRA and text-reader folders aren't part of this test)
+    model_hub._klein_in_lora_dirs = lambda seen_paths: []
+    model_hub.klein_readers = lambda: []
     try:
         model_hub._scan_cache.clear()
         model_hub._scan_dirs()
     finally:
-        model_hub.MODEL_DIRS, model_hub.inspect_local = old_dirs, old_inspect
+        model_hub.MODEL_DIRS, model_hub.inspect_local, model_hub._klein_in_lora_dirs, model_hub.klein_readers = saved
     assert seen == [str(mine)], seen
