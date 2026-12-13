@@ -152,3 +152,39 @@ def _js_flow(expr):
     p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     return json.loads(p.stdout)
+
+
+def test_dropped_workflows_are_not_saved_by_themselves():
+    """A ComfyUI workflow or a chain file opened in Chain isn't kept in ⭐ My chains unless you press ⭐ Save as a
+    preset… (flow.offer "save", its name ready)."""
+    if not shutil.which("node"):
+        return
+    r = comfy_chain.to_chain(KLEIN)
+    expr = """(async () => {
+      const calls = [];
+      globalThis.call = async (cmd, a) => { calls.push(cmd); return cmd === "chain_save" ? { name: a.name } : (%s); };
+      const M = globalThis.FlowMixin.methods;
+      const models = [{id: "flux2_klein9b_mlx_q4", label: "FLUX.2 Klein 9B · 4-bit", family: "flux2", engine: "mlx", klein: true}];
+      const me = { flow: { nodes: [], links: [], next: 1, msg: "", offer: "" }, flowUi: { importName: "My_house_workflow.json" },
+                   form: { prompt: "", width: 512, height: 512, seed: -1, negative_prompt: "" }, models, loras: [],
+                   isInstalled: () => true, ramBlocked: () => false, sortModels: (x) => x, flowSave() {}, flowMineLoad: async () => {},
+                   flowChainData: () => ({}) };
+      for (const k of ["flowAdd", "flowModels", "flowSaveMine"]) me[k] = M[k].bind(me);
+      await M.flowImportComfy.call(me, { text: "{}" });
+      const first = { offer: me.flow.offer, name: me.flow.offerName, calls: calls.slice() };
+      me.flowUi.importName = "chain.json";
+      M.flowImportText.call(me, JSON.stringify({ kind: "protoart_chain", name: "Night look", nodes: [{ id: "n1", type: "make" }], links: [] }));
+      const second = { offer: me.flow.offer, name: me.flow.offerName };
+      me.flowUi.saveName = "Night look";
+      await me.flowSaveMine("Night look");
+      return { first, second, after: me.flow.offer, calls };
+    })()""" % json.dumps(r)
+    js = "globalThis.window = undefined;\n" + (ROOT / "app" / "renderer" / "flow.js").read_text() + \
+         f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    got = json.loads(p.stdout)
+    assert got["first"]["offer"] == "save" and got["first"]["name"] == "My house workflow"
+    assert "chain_save" not in got["first"]["calls"]
+    assert got["second"] == {"offer": "save", "name": "Night look"}
+    assert got["after"] == "" and got["calls"].count("chain_save") == 1  # saved only when asked

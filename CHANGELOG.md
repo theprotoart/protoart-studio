@@ -2,6 +2,7 @@
 
 ## 1.6.47 (not released yet)
 
+- ⭐ Chain: a dropped or opened ComfyUI workflow is no longer saved to ⭐ My chains by itself (`flowImportComfy` called `flowSaveMine`); it and a dropped chain .json (`flowImportText` with `importName`) offer **⭐ Save as a preset…** beside the message instead (`flow.offer` "save", `offerName`, `offerSource`; `flowSaveMineAsk(name)`), cleared once saved. Test in test_comfy_klein_import.py.
 - ⚡ Krea 2 edits: ★ Best quality / ⚡ Faster (`krea2_speed`; engine `k2fast`: 6 steps and a 640 px side on 8 GB Macs, 864 above, instead of 8 steps at 768 / 1024), in Image to image (`form.krea2_speed`, minutes by `krea2Minutes` from the first runs: 19½ min for one picture, 26 with two, on an 8 GB Mac) and Chain (`n.krea2Speed`); `DEFAULT_JOB_S` for Krea 2 edits; settings `edit.krea2_speed`. Test in test_qwen_expand_krea_route.py. (First runs on the Mac: the identity LoRA's 768/768 keys matched; the pictures read by Krea's own text_encoder.)
 - 📚 Image to image: 📁 Choose a file… and 📚 From Library buttons under “Drop a picture here” (`personFromLibrary`), and 📚 From Library beside More pictures' + add (`editRefFromLibrary`).
 - Fix: ✏️ Krea 2 editing stopped with “needs its edit LoRA” when it hadn't been downloaded with its button first: `runJob` now fetches the LoRA for the kind of edit before the edit (`krea2EditEnsure`), as Chain already did.

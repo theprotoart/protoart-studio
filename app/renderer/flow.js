@@ -701,7 +701,7 @@
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
+                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", offerName: "", offerSource: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
                 // 🧭 Simple view (the default): the steps people use most in ＋ Add a step, and each step's extras (LoRAs, guide,
                 // reference) behind ▾ more options until one is used. Off: everything, as before
                 full: !!(saved && saved.full),
@@ -2158,8 +2158,8 @@
         this.flow.mine = list;
         this.flowMineKeepOrder();
       },
-      flowSaveMineAsk() {
-        this.flowUi.saveName = this.flow.name || "";
+      flowSaveMineAsk(name) {
+        this.flowUi.saveName = (typeof name === "string" && name) || this.flow.name || "";
         this.flowUi.saving = true;
         this.$nextTick(() => { const i = document.querySelector(".flow-save-name"); if (i) i.focus(); });
       },
@@ -2167,7 +2167,10 @@
         name = String(name || "").trim();
         if (!name || !this.flow.nodes.length) return;
         try {
+          if (!source && this.flow.offerSource && name === this.flowUi.saveName) source = this.flow.offerSource;
           const r = await call("chain_save", { name, chain: this.flowChainData(), source });
+          this.flow.offer = this.flow.offer === "save" ? "" : this.flow.offer;
+          this.flow.offerSource = "";
           this.flow.name = r.name;
           this.flowUi.saving = false;
           await this.flowMineLoad();
@@ -2275,6 +2278,12 @@
           links.push(l.port && l.port !== "in" ? { from: l.from, to: l.to, port: l.port } : { from: l.from, to: l.to });
         const next = 1 + Math.max(0, ...nodes.map((n) => parseInt(String(n.id).replace(/\D/g, ""), 10) || 0));
         Object.assign(this.flow, { nodes, links, next, msg: "Chain opened: models that aren't on this Mac show a ⚠ on their step." });
+        const ui = this.flowUi || {};
+        if (ui.importName) {  // a chain file dropped or opened: kept only if you say so (⭐ Save as a preset…)
+          this.flow.offerName = String(j.name || ui.importName).replace(/\.json$/i, "").replace(/[_]+/g, " ").trim();
+          this.flow.offer = "save";
+          ui.importName = "";
+        }
         this.flowSave();
         return true;
       },
@@ -2391,9 +2400,10 @@
         const wfName = (ui.importName || String(src.path || "").split("/").pop() || "Workflow")
           .replace(/\.(json|zip|png|webp)$/i, "").replace(/[_]+/g, " ").trim();
         ui.importName = "";
-        const saved = r.steps.length && this.flowSaveMine ? await this.flowSaveMine(wfName, "ComfyUI workflow", true) : null;
-        this.flow.msg = `ComfyUI workflow opened: ${r.steps.length} step${r.steps.length === 1 ? "" : "s"}` +
-          (saved ? ` (kept in 📚 Templates → ⭐ My chains as “${saved}”).` : ".") + (notes.length ? " " + [...new Set(notes)].join(" · ") + "." : "") +
+        // (not kept by itself any more: ⭐ Save as a preset… beside this message keeps it in ⭐ My chains)
+        if (r.steps.length) { this.flow.offer = "save"; this.flow.offerName = wfName; this.flow.offerSource = "ComfyUI workflow"; }
+        this.flow.msg = `ComfyUI workflow opened: ${r.steps.length} step${r.steps.length === 1 ? "" : "s"}.` +
+          (notes.length ? " " + [...new Set(notes)].join(" · ") + "." : "") +
           (r.notes.length ? " " + r.notes.join(" · ") + "." : "");
         return true;
       },

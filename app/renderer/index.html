@@ -1741,7 +1741,8 @@
     <input ref="depthImport" type="file" accept="image/*" multiple hidden @change="flowDepthImport">
     <p v-if="flow.msg || flow.offer" class="flow-msg" :class="{clamp: !flowUi.msgFull && !flow.offer}" @click="flowUi.msgFull = !flowUi.msgFull" :title="flowUi.msgFull ? '' : flow.msg">{{ flow.msg }}
       <button v-if="flow.offer === 'skip' && !flow.running" class="ghost small" @click.stop="flowRun({ skip: true })" title="Run the chain now, passing over the steps with a ⚠ (the picture goes straight through them, like ⏸ Bypass). Fix them later and run again">▶ Run without that step</button>
-      <button v-if="flow.offer === 'resume' && !flow.running" class="ghost small" @click.stop="flowRun({ resume: true })" title="Carry on from the step that stopped: the steps that already finished are re-used, not made again">▶ Continue the run</button></p>
+      <button v-if="flow.offer === 'resume' && !flow.running" class="ghost small" @click.stop="flowRun({ resume: true })" title="Carry on from the step that stopped: the steps that already finished are re-used, not made again">▶ Continue the run</button>
+      <button v-if="flow.offer === 'save'" class="ghost small" @click.stop="flowSaveMineAsk(flow.offerName)" title="Keep this chain in 📚 Templates → ⭐ My chains, to open again later (you choose the name). Not saved unless you press this">⭐ Save as a preset…</button></p>
     <p v-if="flow.run" class="flow-msg">📋 Prompt {{ flow.run }}</p>
     <div class="flow-canvas" ref="flowCanvas" tabindex="0" :class="{hand: flowUi.hand || flowUi.panning}" @pointerdown.capture="flowHandDown" @wheel.prevent="flowWheel" @pointerdown="flowUi.ctx = null; flowPanStart($event)" @dblclick="flowDbl" @contextmenu.prevent="flowCtxCanvas($event)"
          @keydown="flowKey" @dragover.prevent @drop.prevent="flowDrop">
