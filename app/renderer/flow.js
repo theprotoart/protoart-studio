@@ -689,7 +689,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -1091,7 +1091,12 @@
         if (keep) { this.flow.msg = `📚 ${t.label} added under your chain: cable a step's Out into one of its steps to join them (or take out the steps you don't need).`; return; }
         this.flow.msg = `📚 ${t.label}: ${t.tip}. ` + (needPic ? "Choose your picture in the 🖼 step, " : "Write what to make in Make (or leave it empty to use Create's prompt), ") + "then ▶ Run chain.";
       },
-      flowSelect(id) { this.flow.sel = id; },
+      flowSelect(id, ev) {
+        if (ev && (ev.shiftKey || ev.metaKey || ev.ctrlKey)) return;  // (⇧/⌘-click: flowDragNode added or took it out)
+        this.flow.sel = id;
+        if (!this.flowUi.picked.includes(id)) this.flowUi.picked = [];  // (a step outside the group: just that one)
+      },
+      flowPicked(id) { return this.flowUi.picked.includes(id); },
       flowColor(n, id, after = false) {  // 🎨 a step's colour (and, with `after`, every step its Out leads to)
         const ids = after ? Logic.downstream(n.id, this.flow.links) : new Set([n.id]);
         for (const x of this.flow.nodes) if (ids.has(x.id)) x.color = id;
@@ -1654,10 +1659,26 @@
         const z = this.flow.zoom || 1;
         return { x: (ev.clientX - r.left + c.scrollLeft) / z, y: (ev.clientY - r.top + c.scrollTop) / z };
       },
+      // ✥ drag a step by its title; with several picked (a box dragged round them, or ⇧/⌘-click), they all move
+      // together. ⇧/⌘-click a title: that step in or out of the group
       flowDragNode(ev, n) {
+        const ui = this.flowUi;
+        if (ev.shiftKey || ev.metaKey || ev.ctrlKey) {
+          const had = ui.picked.length ? ui.picked : (this.flow.sel && this.flow.sel !== n.id ? [this.flow.sel] : []);
+          ui.picked = had.includes(n.id) ? had.filter((x) => x !== n.id) : had.concat(n.id);
+          this.flow.sel = ui.picked.includes(n.id) ? n.id : ui.picked[ui.picked.length - 1] || null;
+          return;
+        }
+        if (!ui.picked.includes(n.id)) ui.picked = [];
         this.flow.sel = n.id;
-        const p0 = this.flowPoint(ev), x0 = n.x, y0 = n.y;
-        const move = (e) => { const p = this.flowPoint(e); n.x = Math.max(0, x0 + p.x - p0.x); n.y = Math.max(0, y0 + p.y - p0.y); };
+        const group = ui.picked.length > 1 ? this.flow.nodes.filter((x) => ui.picked.includes(x.id)) : [n];
+        const p0 = this.flowPoint(ev), start = group.map((x) => [x, x.x, x.y]);
+        // (the group never goes past the top or left edge: it stops as one, keeping its shape)
+        const minX = Math.min(...start.map((s) => s[1])), minY = Math.min(...start.map((s) => s[2]));
+        const move = (e) => {
+          const p = this.flowPoint(e), dx = Math.max(-minX, p.x - p0.x), dy = Math.max(-minY, p.y - p0.y);
+          for (const [x, x0, y0] of start) { x.x = Math.round(x0 + dx); x.y = Math.round(y0 + dy); }
+        };
         const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); this.flowSave(); };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
@@ -1784,12 +1805,43 @@
         if (down) e.preventDefault();
         this.flowUi.hand = down;
       },
+      // ⬚ as in ComfyUI: ⌘ (or Ctrl) + drag on the empty canvas draws a box and picks every step it touches (⇧ + drag
+      // adds to the ones picked already; or turn ⬚ Select on and just drag). Then drag any of them by its title and
+      // they all move. A plain drag still moves around the canvas; a click unpicks
       flowPanStart(e) {
         if (e.button !== 0 || e.target.closest(".flow-node, .flow-menu, .flow-wire")) return;
-        this.flow.sel = null;
         this.flow.menu = null;
-        this.flowPan(e);
+        const ui = this.flowUi;
+        if (!(e.shiftKey || e.metaKey || e.ctrlKey || ui.boxMode)) {
+          this.flow.sel = null;
+          ui.picked = [];
+          return this.flowPan(e);
+        }
+        const keep = e.shiftKey ? ui.picked.slice() : [];
+        const p0 = this.flowPoint(e);
+        let moved = false;
+        const move = (ev) => {
+          const p = this.flowPoint(ev);
+          if (!moved && Math.abs(p.x - p0.x) + Math.abs(p.y - p0.y) < 4) return;
+          moved = true;
+          const box = { x: Math.min(p0.x, p.x), y: Math.min(p0.y, p.y), w: Math.abs(p.x - p0.x), h: Math.abs(p.y - p0.y) };
+          ui.selBox = box;
+          const inside = this.flow.nodes.filter((n) => {
+            const el = document.querySelector(`[data-flow-node="${n.id}"]`), h = el ? el.offsetHeight : 120;
+            return n.x < box.x + box.w && box.x < n.x + nodeW(n) && n.y < box.y + box.h && box.y < n.y + h;
+          }).map((n) => n.id);
+          ui.picked = keep.concat(inside.filter((id) => !keep.includes(id)));
+          this.flow.sel = ui.picked[ui.picked.length - 1] || null;
+        };
+        const up = () => {
+          window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+          ui.selBox = null;
+          if (!moved && !keep.length) { ui.picked = []; this.flow.sel = null; }  // (a click: nothing picked)
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
       },
+      flowPickAll() { this.flowUi.picked = this.flow.nodes.map((n) => n.id); },
       flowPan(e) {
         const c = this.$refs.flowCanvas, x0 = e.clientX, y0 = e.clientY, sl = c.scrollLeft, st = c.scrollTop;
         const move = (ev) => { c.scrollLeft = sl - (ev.clientX - x0); c.scrollTop = st - (ev.clientY - y0); };
@@ -1833,8 +1885,14 @@
       },
       flowKey(e) {  // Delete removes the picked step; ⌘↵ runs; Esc closes the menu
         if (e.target.closest("input, textarea, select")) return;
-        if (e.key === "Escape") this.flow.menu = null;
-        else if ((e.key === "Delete" || e.key === "Backspace") && this.flow.sel && !this.flow.running) {
+        if (e.key === "Escape") { this.flow.menu = null; this.flowUi.picked = []; }
+        else if ((e.key === "a" || e.key === "A") && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.flowPickAll(); }
+        else if ((e.key === "Delete" || e.key === "Backspace") && this.flowUi.picked.length > 1 && !this.flow.running) {
+          e.preventDefault();  // (the picked group, all at once)
+          for (const n of this.flow.nodes.filter((x) => this.flowUi.picked.includes(x.id))) this.flowRemove(n);
+          this.flowUi.picked = [];
+          this.flow.sel = null;
+        } else if ((e.key === "Delete" || e.key === "Backspace") && this.flow.sel && !this.flow.running) {
           const n = this.flow.nodes.find((x) => x.id === this.flow.sel);
           if (n) { e.preventDefault(); this.flowRemove(n); }
         } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.flowRun(); }

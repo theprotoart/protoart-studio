@@ -472,6 +472,29 @@ const CHECK = `
                                    vm.flow.links.push({ from: pic.id, to: h.id, port: "original" });
                                    if (window.FlowLogic.need(h, vm.flow.links, null)) window.__errors.push("chain-faceback: Touch up asks for something");
                                    fb.thenHand = true; fb.handWaiting = true; vm.flow.running = true; vm.flow.at = fb.id; }],
+      ["chain-pick-many", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // ⬚
+                                          vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                          const ids = [["pic", 40, 40], ["edit", 400, 40], ["tool", 760, 40]].map(([t, x, y]) => vm.flowAdd(t, { x, y }, false).id);
+                                          await new Promise((r) => setTimeout(r, 150));
+                                          const cv = document.querySelector(".flow-canvas"), cr = cv.getBoundingClientRect();
+                                          const ev = (t, X, Y, mods) => new PointerEvent(t, { clientX: cr.left + X, clientY: cr.top + Y, bubbles: true, pointerId: 1, button: 0, ...mods });
+                                          // ⌘ + drag a box round the first two
+                                          cv.dispatchEvent(ev("pointerdown", 20, 20, { metaKey: true })); window.dispatchEvent(ev("pointermove", 500, 120, { metaKey: true })); window.dispatchEvent(ev("pointerup", 500, 120));
+                                          await new Promise((r) => setTimeout(r, 80));
+                                          if (vm.flowUi.picked.length !== 2 || !vm.flowUi.picked.includes(ids[0]) || !vm.flowUi.picked.includes(ids[1])) window.__errors.push("chain-pick-many: box picked " + JSON.stringify(vm.flowUi.picked));
+                                          // drag one of them by its title: both move, the third stays
+                                          const head = document.querySelector(`[data-flow-node="${ids[1]}"] .fn-head`), hr = head.getBoundingClientRect();
+                                          const he = (t, X, Y) => new PointerEvent(t, { clientX: X, clientY: Y, bubbles: true, pointerId: 1, button: 0 });
+                                          head.dispatchEvent(he("pointerdown", hr.left + 60, hr.top + 8)); window.dispatchEvent(he("pointermove", hr.left + 160, hr.top + 208)); window.dispatchEvent(he("pointerup", hr.left + 160, hr.top + 208));
+                                          await new Promise((r) => setTimeout(r, 80));
+                                          const at = (id) => vm.flow.nodes.find((n) => n.id === id);
+                                          if (at(ids[0]).x !== 140 || at(ids[0]).y !== 240 || at(ids[1]).x !== 500 || at(ids[2]).x !== 760) window.__errors.push("chain-pick-many: moved " + JSON.stringify(vm.flow.nodes.map((n) => [n.x, n.y])));
+                                          // ⇧-click the third's title: added; a plain drag on the canvas: unpicked
+                                          const h3 = document.querySelector(`[data-flow-node="${ids[2]}"] .fn-head`), r3 = h3.getBoundingClientRect();
+                                          h3.dispatchEvent(new PointerEvent("pointerdown", { clientX: r3.left + 40, clientY: r3.top + 8, bubbles: true, shiftKey: true, button: 0 }));
+                                          window.dispatchEvent(he("pointerup", r3.left + 40, r3.top + 8));
+                                          if (vm.flowUi.picked.length !== 3) window.__errors.push("chain-pick-many: ⇧-click didn't add (" + vm.flowUi.picked.length + ")");
+                                          vm.flowUi.selBox = { x: 120, y: 220, w: 520, h: 140 }; }],
       ["chain-tools-menu", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;
                                      vm.flowUi.add = true; vm.flowUi.toolsMenu = true;
                                      const all = vm.FLOW_TOOL_GROUPS.flatMap((g) => g.tools);

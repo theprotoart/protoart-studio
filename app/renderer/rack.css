@@ -3555,3 +3555,9 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 
 /* ✋ Touch up in PhotoCraft: a real button on every step with a picture */
 .fn-touchup { align-self: flex-start; }
+
+/* ⬚ picking several Chain steps: the box being dragged, and the picked steps (they move together) */
+.flow-selbox { position: absolute; z-index: 60; pointer-events: none; border: 1.5px dashed var(--accent, #e8b84a);
+  background: rgba(232,184,74,.10); border-radius: 3px; }
+.flow-node.picked { outline: 2px solid var(--accent, #e8b84a); outline-offset: 2px; box-shadow: 0 0 0 6px rgba(232,184,74,.18); }
+.flow-boxmode.on { background: rgba(232,184,74,.22); border-color: var(--accent, #e8b84a); }
