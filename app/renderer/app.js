@@ -350,7 +350,7 @@ const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for ea
   qwen21: { fast: ["flow_euler"], quality: [] },
   krea2: { fast: ["flow_euler"], quality: [] },
   fibo2: { fast: ["flow_euler"], quality: [] },
-  moss: { fast: ["flow_euler"], quality: [] },
+  moss: { fast: ["flow_euler"], quality: ["er_sde"] },  // (er_sde: what Civitai's generator uses for MOSS-Image)
   h3: { fast: ["flow_euler"], quality: [] },
 };
 // 🎚 Denoise in Create works with the model types that can start from a picture
@@ -2222,6 +2222,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🧬 MOSS-Image Base</b> (📦 Models): the MOSS-Image that LoRA trainers use, Civitai's included. A LoRA trained on Base looks most like its subject on Base: on Turbo or on fine-tunes the likeness fades. It starts at Civitai's own settings: 25 steps, guidance 2.5, ER-SDE. A big one-time download (~22 GB with MOSS-Image's reader), then converted for this Mac once.",
+              "<b>🎛 ER-SDE sampler for MOSS-Image</b> (Sampler list, next to Flow Euler): the sampler Civitai's generator uses for MOSS-Image, for pictures closer to the ones you see there.",
               "<b>⭐ Workflows you drop on Chain aren't saved by themselves</b>: a ComfyUI workflow or a chain .json opens as before, and <b>⭐ Save as a preset…</b> beside the message keeps it in 📚 Templates → ⭐ My chains, under a name you choose, only if you want it.",
               "<b>⚡ Krea 2 edits: Best quality or Faster</b>: ★ Best quality uses the edit LoRA's own settings (8 steps; about 20 minutes on an 8 GB Mac); ⚡ Faster makes a smaller picture in 6 steps, in about half the time (enlarge it afterwards if you need it bigger). In Image to image and on Chain's Krea 2 edit steps. The LoRA now downloads by itself the first time you edit.",
               "<b>📚 Pick pictures from your Library</b> in Image to image: 📁 Choose a file… and 📚 From Library under “Drop a picture here”, and 📚 From Library beside More pictures' + add (dragging still works).",
@@ -3116,6 +3118,10 @@ const protoartApp = createApp({
               "<b>Max size</b> switch: click it to step to the next size, drag to turn it, or click a label (Small, Medium, Large). If you type your own width and height it shows <i>custom size</i>.",
               "<b>Toggle switches</b>: lever up = on, down = off. Buttons that are on light up amber.",
               "<b>Top panel</b>: Power, Busy and Fault lights; amber clocks for the time left on the current job and on the whole queue (--:-- while there's no honest figure yet, e.g. a model still loading past its usual time; the first run on a model is a guess); the <b>VU meter</b> needle shows the same progress as the progress bar, and its lamp warms up while a job runs. The clocks and meter are hidden on Library, Settings and How to." ] },
+            { h: "🧬 Your LoRA looks different than on Civitai?", items: [
+              "Use the model it was trained on. Civitai's LoRA trainer trains MOSS-Image LoRAs on <b>MOSS-Image Base</b>: pick <b>MOSS-Image · Base</b> in Create, your LoRA at 1.0, and keep its starting settings (25 steps, guidance 2.5, ER-SDE, 1024 × 1024). Turbo and fine-tuned versions (e.g. a Juggernaut MOSS) draw in fewer steps but lose much of the likeness.",
+              "Civitai's picture details (the ⓘ on a sample) list the model, sampler, steps and guidance it was made with: match those here.",
+            ] },
             { h: "💡 Z-Image Turbo: real photos, real skin", items: [
               "With Z-Image picked, <b>💡 Z-Image Turbo tips</b> sits under the prompt tools. Tick <b>🧴 Real skin</b> to add the snapshot and skin tags (amateur digital snapshot, candid, smartphone capture, high ISO noise, direct on-camera flash, visible pores, visible vellus hair, subsurface scattering, detailed skin texture); untick to take them out again. <b>▸</b> shows each tag as a button, plus the lens tags (wide-angle lens, barrel distortion, chromatic aberration, depth of field).",
               "Leave the negative prompt empty (Z-Image Turbo doesn't use it). To give a picture you already have real skin, use Image to image → Change it with Z-Image at a strength of 0.60–0.70.",
@@ -7194,6 +7200,8 @@ const protoartApp = createApp({
         saveJSON("protoart.lorasAside", this.lorasAside);
       }
       await this.loadSamplers(true);
+      // a model's own sampler (🧬 MOSS-Image Base: er_sde, as Civitai's generator draws it)
+      if (!this.form.fast && m.defaults && m.defaults.sampler && this.samplers.some((x) => x.id === m.defaults.sampler)) this.form.sampler = m.defaults.sampler;
       if (this.form.fast && m.fast_mode && this.samplers.some((x) => x.id === "lcm")) this.form.sampler = "lcm";
       this.applyModelDefaults(m, true);  // your own starting settings for this model, if you saved some
     },

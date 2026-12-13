@@ -88,6 +88,8 @@ OTHER_SAMPLERS = {"default": ("Model default", None, {}, None)}  # models added 
 def table_for(family):
     if family == "ernie":
         return FLOW_SAMPLERS
+    if family == "moss":  # MOSS-Image: its Euler, or 🎛 er_sde (flow_samplers.py; what Civitai's generator uses)
+        return {"flow_euler": FLOW_SAMPLERS["flow_euler"], "er_sde": ("ER-SDE (as Civitai)", None, {}, None)}
     if family in ONE_FLOW:
         return {"flow_euler": FLOW_SAMPLERS["flow_euler"]}  # these use their own flow sampler
     if family in ("sd15", "sdxl"):

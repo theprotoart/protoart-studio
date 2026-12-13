@@ -101,6 +101,16 @@ MODELS = {
         "download_gb": 12.1, "engine_gb": 1.0, "min_ram_gb": 8, "license": "Apache-2.0",
         "defaults": {"width": 1024, "height": 1024, "steps": 50, "cfg": 3.0},
     },
+    "moss_base_mlx": {  # 🧬 for LoRAs trained on MOSS-Image Base (Civitai's trainer): its own picture model, the reader
+        # and decoder of the copy above; converted once into the app's format (moss_ckpt, folder of parts)
+        "label": "MOSS-Image · Base (for LoRAs trained on Base, e.g. Civitai's trainer)", "family": "moss", "quant": "8-bit MLX",
+        "engine": "mlx", "moss": True, "moss_base": True, "moss_base_repo": "OpenMOSS-Team/MOSS-Image-Base",
+        "mlx_repo": "VisualInference/MOSS-Image-SFT-MLX-compact", "mlx_revision": "310ab44798e3711eb134c1b7d30a73083c91af58",
+        "mlx_patterns": ["*.json", "*.jinja", "LICENSE", "NOTICE", "scheduler/*", "text_encoder/*", "tokenizer/*",
+                         "transformer/*", "vae/*"],
+        "download_gb": 22.5, "engine_gb": 1.0, "min_ram_gb": 8, "license": "Apache-2.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 25, "cfg": 2.5, "sampler": "er_sde"},
+    },
     "ernie_turbo_int4": {
         "label": "ERNIE-Image Turbo · 4-bit (smallest)", "family": "ernie", "quant": "int4",
         "repo": "OzzyGT/ERNIE_Image_Turbo_sdnq_dynamic_int4",
@@ -1307,6 +1317,8 @@ class Engine:
             if spec.get("moss_turbo"):  # MOSS-Image Turbo's two small adapters
                 import moss_engine
                 jobs.append(lambda: moss_engine.turbo_files(download=True))
+            if spec.get("moss_base"):  # 🧬 MOSS-Image Base's own picture model (~10 GB, Apache-2.0)
+                jobs.append(lambda: snapshot_download(spec["moss_base_repo"], allow_patterns=["transformer/*", "LICENSE*", "README.md"]))
         elif spec.get("gguf_file"):
             jobs.append(lambda: hf_hub_download(spec["gguf_repo"], spec["gguf_file"]))
             jobs.append(lambda: snapshot_download(spec["repo"], ignore_patterns=["transformer/*", "pe/*", "pe_tokenizer/*"]))
@@ -1459,6 +1471,8 @@ class Engine:
         if spec.get("moss"):
             import moss_engine
             here = bool(moss_engine.weights_dir() or moss_engine.small_ready() or moss_engine.small_ready_made())
+            if here and spec.get("moss_base"):
+                return self._moss_base_dir() is not None
             return here and (not spec.get("moss_turbo") or bool(moss_engine.turbo_files()))
         if spec.get("engine") == "mlx":
             if spec.get("mlx_patterns"):
@@ -3100,34 +3114,46 @@ class Engine:
                                                                      "tokenizer*", "vocab*", "merges*"])
         return {"qwen": qwen, "key": key}
 
-    def _moss_converted(self, file, base):
+    def _moss_base_dir(self):
+        """MOSS-Image Base's transformer/ folder in the download cache, or None."""
+        try:
+            from huggingface_hub import snapshot_download
+            d = Path(snapshot_download(all_models()["moss_base_mlx"]["moss_base_repo"], local_files_only=True,
+                                       allow_patterns=["transformer/*"])) / "transformer"
+            return str(d) if any(d.glob("*.safetensors")) else None
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _moss_converted(self, file, base, name=None):
         """🧩 A single-file MOSS-Image checkpoint in the app's format, made once next to the other MOSS-Image copies
         (stored exactly like `base`, the MOSS-Image copy this Mac uses: moss_worker.convert)."""
         import hashlib
         import moss_engine
         st = os.stat(file)
+        size = sum(f.stat().st_size for f in Path(file).glob("*.safetensors")) if Path(file).is_dir() else st.st_size
         base_cfg = json.loads((Path(base) / "transformer" / "config.json").read_text())
         q = (base_cfg.get("moss_image_mlx") or {}).get("quantization") or {}
-        key = hashlib.sha1(json.dumps([os.path.realpath(file), st.st_size, int(st.st_mtime), q], sort_keys=True).encode()).hexdigest()[:12]
-        out = moss_engine._HOME / "quantized" / f"moss-ckpt-{Path(file).stem[:40]}-{key}"
+        key = hashlib.sha1(json.dumps([os.path.realpath(file), size, int(st.st_mtime), q], sort_keys=True).encode()).hexdigest()[:12]
+        out = moss_engine._HOME / "quantized" / f"moss-ckpt-{(name or Path(file).stem)[:40]}-{key}"
         if (out / ".protoart-done").exists() and (out / "transformer" / "config.json").exists():
             return str(out)
-        need = st.st_size / 1e9 * (0.8 if q.get("bits") == 4 else 1.15) + 1
+        shown = "MOSS-Image Base" if name == "moss-image-base" else Path(file).name
+        need = size / 1e9 * (0.8 if q.get("bits") == 4 else 1.15) + 1
         free = free_disk_gb(str(out.parent.parent))
         if free < need + 2:
-            raise UserError(f"Converting {Path(file).name} needs about {need:.0f} GB free; only {free} GB is free.")
+            raise UserError(f"Converting {shown} needs about {need:.0f} GB free; only {free} GB is free.")
         out.parent.mkdir(parents=True, exist_ok=True)
-        self.emit({"type": "status", "msg": f"Converting {Path(file).name} to MOSS-Image's format (one time, a few minutes)…"})
+        self.emit({"type": "status", "msg": f"Converting {shown} to MOSS-Image's format (one time, a few minutes)…"})
 
         def on_convert(ev):
             if ev.get("type") == "progress":  # parts of the file, not drawing steps (the app says so)
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"],
-                           "phase": "convert", "label": f"Converting {Path(file).name} (one time)"})
+                           "phase": "convert", "label": f"Converting {shown} (one time)"})
             elif ev.get("type") == "status":
                 self.emit(ev)
 
         self.moss.request({"cmd": "convert", "file": str(file), "base": str(base), "out": str(out)}, on_event=on_convert)
-        self.emit({"type": "status", "msg": f"{Path(file).name} is ready"})
+        self.emit({"type": "status", "msg": f"{shown} is ready"})
         return str(out)
 
     def _moss_edit(self, args, model_id, spec):
@@ -3173,7 +3199,8 @@ class Engine:
         width = max(256, int(image.width * scale) // 16 * 16)
         height = max(256, int(image.height * scale) // 16 * 16)
         seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)) % 2**31
-        base = {k: v for k, v in all_models().items() if v.get("moss") and not v.get("moss_turbo") and not v.get("moss_file")}
+        base = {k: v for k, v in all_models().items() if v.get("moss") and not v.get("moss_turbo") and not v.get("moss_file")
+                and not v.get("moss_base")}
         full_id = next(iter(base), model_id)
         available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
         mine = [r for r in args.get("loras") or [] if isinstance(r, dict) and (available.get(r.get("name")) or {}).get("family") == "moss"]
@@ -3202,6 +3229,7 @@ class Engine:
             raise UserError("MOSS-Image makes new pictures from a prompt only: for Image to image, pick an SD 1.5 / SDXL "
                             "model or FLUX.2 Klein (Edit with words).")
         user_loras = self._family_loras(args, "moss", "MOSS")  # LoRA or LoKr files (moss_lora.py), attached at load
+        moss_er = args.get("sampler") == "er_sde" and not spec.get("moss_turbo") and not args.get("moss_refs")
         if args.get("moss_edit_lora"):  # ✏️ the edit LoRA goes on first
             user_loras = [[args["moss_edit_lora"], 1.0]] + list(user_loras)
         need = spec.get("min_ram_gb") or 16
@@ -3281,6 +3309,17 @@ class Engine:
                 weights = str(small_dir)
             if spec.get("moss_file"):  # 🧩 your MOSS-Image checkpoint, stored like the copy above (once)
                 weights = self._moss_converted(spec["moss_file"], weights)
+            elif spec.get("moss_base"):  # 🧬 MOSS-Image Base, stored like the copy above (once)
+                base_dir = self._moss_base_dir()
+                if base_dir is None:
+                    self.emit({"type": "status", "msg": "Downloading MOSS-Image Base's picture model (~10 GB, first time only)…"})
+                    from huggingface_hub import snapshot_download
+                    self._download_once("MOSS-Image Base", lambda: snapshot_download(
+                        spec["moss_base_repo"], allow_patterns=["transformer/*", "LICENSE*", "README.md"]))
+                    base_dir = self._moss_base_dir()
+                if base_dir is None:
+                    raise UserError("MOSS-Image Base's picture model couldn't be downloaded: try again (📦 Models).")
+                weights = self._moss_converted(base_dir, weights, name="moss-image-base")
             cache = paths.HOME / "moss-prompts"
             cache.mkdir(parents=True, exist_ok=True)
             light = self._moss_light() if args.get("moss_light") else None
@@ -3327,7 +3366,9 @@ class Engine:
                     req = {"cmd": "generate", "prompt": p_i,
                            "negative_prompt": n_i or "nsfw, worst quality, bad anatomy, watermark, jpeg artifact", "width": draw_w,
                            "height": draw_h, "steps": steps, "cfg": cfg, "seed": img_seed, "out": str(out),
-                           "preview": self.previews}
+                           "preview": self.previews,
+                           # 🎛 er_sde (Civitai's sampler) instead of Euler; the turbo schedule keeps its own
+                           "sampler": "er_sde" if moss_er else "flow_euler"}
                     if steppe_file:  # 📐 half the size, then 🌾 Steppe doubles it before the decoder
                         req["steppe"] = {"file": steppe_file, "seed": img_seed}
                     if args.get("moss_refs"):  # ✏️ the pictures to edit from (moss_edit.py)
@@ -3352,7 +3393,7 @@ class Engine:
                       flush=True)
                 settings = {"model": model_id, "prompt": p_i, "negative_prompt": n_i, "width": image.width,
                             "height": image.height, "steps": 15 if spec.get("moss_turbo") else steps, "cfg": cfg,
-                            "sampler": "flow_euler" + (" · turbo" if spec.get("moss_turbo") else ""), "seed": img_seed,
+                            "sampler": "er_sde" if moss_er else "flow_euler" + (" · turbo" if spec.get("moss_turbo") else ""), "seed": img_seed,
                             "engine": "moss", "seconds": round(secs, 1),
                             "loras": [{"name": l["name"], "weight": float(l.get("weight", 1.0))}
                                       for l in args.get("loras") or [] if isinstance(l, dict) and l.get("name")]}

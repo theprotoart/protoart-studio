@@ -79,17 +79,29 @@ def decode(raw, dtype, shape):
 
 
 class Reader:
-    """One tensor at a time (a memory map: the 5 GB file is never read whole)."""
+    """One tensor at a time (a memory map: the 5 GB file is never read whole). `path` may also be a folder of
+    .safetensors parts (the official MOSS-Image-Base `transformer/` folder, in the reference layer names)."""
 
     def __init__(self, path):
         self.path = Path(path)
-        self.head, self.meta, self.start = read_header(self.path)
-        self.mm = np.memmap(self.path, np.uint8, mode="r")
+        files = sorted(self.path.glob("*.safetensors")) if self.path.is_dir() else [self.path]
+        if not files:
+            raise ValueError(f"no .safetensors files in {self.path}")
+        self.head, self.meta, self._where = {}, {}, {}
+        for f in files:
+            head, meta, start = read_header(f)
+            mm = np.memmap(f, np.uint8, mode="r")
+            self.meta.update(meta)
+            for k, v in head.items():
+                self.head[k] = v
+                self._where[k] = (mm, start)
+        self.start = 0
 
     def raw(self, key):
         t = self.head[key]
+        mm, start = self._where[key]
         a, b = t["data_offsets"]
-        return bytes(self.mm[self.start + a:self.start + b]), t["dtype"], t["shape"]
+        return bytes(mm[start + a:start + b]), t["dtype"], t["shape"]
 
     def tensor(self, key):
         return decode(*self.raw(key))

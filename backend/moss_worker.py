@@ -355,9 +355,16 @@ class Worker:
                 send({"type": "status", "msg": "🌾 Making it twice as big (Steppe)…"})
                 return decode(steppe_double(latents, st), keep=keep)
             self.pipe.decode = decode_bigger
+        er = a.get("sampler") == "er_sde" and not turbo
+        if er:  # 🎛 the er_sde sampler (Civitai's / ComfyUI's), in place of Euler for this picture
+            import moss_image_mlx.pipeline as _P
+            _euler = _P._sample
+            _P._sample = _er_sde_sample
         try:
             image = self.pipe(req, on_step=on_step)
         finally:
+            if er:
+                _P._sample = _euler
             if st:
                 self.pipe.decode = decode
             if live:
@@ -371,6 +378,49 @@ class Worker:
         print(f"[moss] {req.width}x{req.height} turbo={turbo} in {time.time() - started:.1f}s "
               f"{json.dumps(self.pipe.timings)}", file=sys.stderr, flush=True)
         return a["out"]
+
+
+def _er_sde_sample(model, req, positive, negative, latents, on_step):
+    """moss_image_mlx.pipeline._sample with the er_sde sampler (flow_samplers.ErSde) in place of Euler: the same
+    model calls, CFG, skipped layers and schedule; each step's picture guess (latents - σ·velocity) goes to ER-SDE,
+    with fresh noise from the seed. (The turbo schedule keeps its own sampler.)"""
+    import mlx.core as mx
+    import flow_samplers
+    import moss_image_mlx.pipeline as P
+    req.validate(len(model.layers))
+    P.set_strength(model, 1.0, "default")
+    if latents is None:
+        latents = mx.array(P.randn((1, model.config["latent_channels"], req.height // 16, req.width // 16), req.seed))
+    sigmas = np.array(req.sigmas, dtype=np.float32) if req.sigmas else P.sigmas_for(req.steps, req.shift)
+    timesteps = P.timesteps_for(sigmas)
+    n = len(timesteps)
+    solver = flow_samplers.ErSde(sigmas)
+    key = mx.random.key((int(req.seed) * 7919 + 17) % 2**31)
+    for i, t in enumerate(timesteps):
+        skip_active = req.slg_start <= i / n < req.slg_stop
+        guidance = req.step_guidance[i] if req.step_guidance else req.guidance
+        do_cfg = guidance != 1.0 and negative is not None
+        if req.step_lora:
+            P.set_strength(model, req.step_lora[i], "default")
+        cond = model(latents, float(t), positive).astype(mx.float32)
+        prediction = cond
+        if do_cfg:
+            skip = req.uncond_skip_layers if (req.uncond_skip_layers and skip_active) else ()
+            uncond = model(latents, float(t), negative, skip).astype(mx.float32)
+            prediction = uncond + guidance * (cond - uncond)
+        if req.slg_layers and req.slg_scale > 0 and skip_active:
+            skipped = model(latents, float(t), positive, req.slg_layers).astype(mx.float32)
+            if not do_cfg:
+                prediction = skipped
+            prediction = prediction + req.slg_scale * (cond - skipped)
+        x = latents.astype(mx.float32)
+        denoised = x - float(sigmas[i]) * prediction
+        key, sub = mx.random.split(key)
+        latents = solver.step(i, x, denoised, mx.random.normal(x.shape, key=sub))
+        mx.eval(latents)
+        if on_step:
+            on_step(i, n)
+    return latents
 
 
 class _LivePreview:
