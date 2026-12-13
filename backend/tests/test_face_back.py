@@ -178,6 +178,44 @@ def test_touch_up_from_tools_goes_after_the_last_picture():
     assert out["ctxFirst"] == "✋ Touch up in PhotoCraft" and "original photo attached" in out["msg"]
 
 
+
+def test_touch_up_with_a_cabled_original():
+    """✋ a picture cabled into the Touch up step's optional "original" opens beside it, not the chain's first photo;
+    with nothing cabled it's still the photo the chain started from."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const M = globalThis.FlowMixin.methods, L = globalThis.FlowLogic, opened = [];
+      const me = { flow: { nodes: [], links: [], next: 1, running: false }, flowUi: {}, models: [], form: { seed: 1, swap: {} }, sortModels: (x) => x,
+                   isInstalled: () => true, ramBlocked: () => false, flowCanDownload: () => false, editorName: () => "PhotoCraft", error: "",
+                   editWithOriginal: async (r, o) => { opened.push([r.path, o]); }, editIn: async (r) => { opened.push([r.path]); } };
+      for (const k of Object.keys(M)) if (typeof M[k] === "function") me[k] = M[k].bind(me);
+      me.flowSave = () => {};
+      const scene = me.flowAdd("pic", { x: 0, y: 0 }, false); scene.path = "/scene.png";
+      const face = me.flowAdd("pic", { x: 0, y: 400 }, false); face.path = "/face.png";
+      const ed = me.flowAdd("edit", { x: 400, y: 0 }, false); me.flow.links.push({ from: scene.id, to: ed.id });
+      ed.result = "/edited.png";
+      const h = me.flowAddTouchUp(ed);
+      const ports = L.ports(h).map((p) => p.key + (p.optional ? "?" : ""));
+      const need0 = L.need(h, me.flow.links, null);
+      me.flow.running = true;
+      let p = M.flowStep.call(me, h, { path: "/edited.png" }, {}); await new Promise((r) => setTimeout(r, 5)); me.flowHandDone(h, "skip"); await p;
+      me.flow.links.push({ from: face.id, to: h.id, port: "original" });
+      p = M.flowStep.call(me, h, { path: "/edited.png" }, { original: { path: "/face.png" } }); await new Promise((r) => setTimeout(r, 5)); me.flowHandDone(h, "skip"); await p;
+      me.flow.running = false; h.result = "/mine.png";
+      me.flowEditOut(h, true);
+      return { ports, need0, opened, label: me.flowFaceFromLabel(h) };
+    })()"""
+    js = "globalThis.window = undefined; globalThis.localStorage = {getItem: () => null, setItem() {}};\n" + \
+         (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    out = json.loads(p.stdout)
+    assert out["ports"] == ["in", "original?"] and out["need0"] is None
+    assert out["opened"] == [["/edited.png", "/scene.png"], ["/edited.png", "/face.png"], ["/mine.png", "/face.png"]]
+    assert "cabled into original" in out["label"]
+
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

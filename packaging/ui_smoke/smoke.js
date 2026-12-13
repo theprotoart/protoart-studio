@@ -469,6 +469,8 @@ const CHECK = `
                                    const hi = vm.flowNext(fb).find((x) => x.type === "hand");
                                    if (!hi) return window.__errors.push("chain-faceback: no ＋ Touch up after it");
                                    const h = vm.flowAddNext(fb, hi); h.y = 520; h.x = 750;
+                                   vm.flow.links.push({ from: pic.id, to: h.id, port: "original" });
+                                   if (window.FlowLogic.need(h, vm.flow.links, null)) window.__errors.push("chain-faceback: Touch up asks for something");
                                    fb.thenHand = true; fb.handWaiting = true; vm.flow.running = true; vm.flow.at = fb.id; }],
       ["chain-tools-menu", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;
                                      vm.flowUi.add = true; vm.flowUi.toolsMenu = true;

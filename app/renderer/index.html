@@ -1859,7 +1859,7 @@
             </template>
             <template v-else-if="n.type === 'hand'">
               <ol class="fn-howto">
-                <li>The chain stops here and opens the picture in <b>{{ editorName() }}</b><template v-if="n.handOriginal !== false">, with your original photo beside it</template>.</li>
+                <li>The chain stops here and opens the picture in <b>{{ editorName() }}</b><template v-if="n.handOriginal !== false">, with {{ flowFaceFromLabel(n) }} beside it</template>.</li>
                 <li>Fix it by hand (copy the original face over, for one).</li>
                 <li><b>Save (⌘S)</b>: the chain carries on with your picture by itself.</li>
               </ol>

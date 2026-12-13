@@ -351,6 +351,8 @@
       if (t.in) out.push({ key: "in", kind: t.in === "text" ? "text" : "picture", optional: t.in === "text",
                            // (✏️ with more pictures: the one coming into In is Picture 1, named as clearly as 2, 3, 4)
                            label: t.in === "text" ? "words" : n.type === "edit" && Number(n.pics) > 0 ? "picture 1" : "picture" });
+      if (n.type === "hand")  // ✋ the picture to open beside it (optional: else the photo the chain started from)
+        out.push({ key: "original", kind: "picture", label: "original", optional: true });
       if (["make", "redraw", "hires"].includes(n.type)) {
         if (n.guideOn) out.push({ key: "guide", kind: "picture", label: "guide" });
         if (n.refOn) out.push({ key: "ref", kind: "picture", label: "reference" });
@@ -1388,8 +1390,22 @@
         const rec = n.rec && n.rec.id != null ? n.rec : { path: n.result };
         this._flowEditing = { ...(this._flowEditing || {}), [n.id]: { id: rec.id, path: n.result } };
         if (!withOriginal) return this.editIn(rec);
-        const start = Logic.chainStart(n.id, this.flow.nodes, this.flow.links) || n.before || "";
+        const start = (this.flowOriginalOf ? this.flowOriginalOf(n) : Logic.chainStart(n.id, this.flow.nodes, this.flow.links)) || n.before || "";
         return this.editWithOriginal(rec, start);
+      },
+      // ✋ the original to open beside a step's picture: the picture cabled into its "original" input (a ✋ Touch up
+      // step), else the photo the chain started from. given: the cabled picture's path when the chain is running
+      flowFaceFromLabel(n) {  // ✋ what opens beside it, in words
+        const l = this.flow.links.find((x) => x.to === n.id && x.port === "original");
+        const from = l && this.flow.nodes.find((x) => x.id === l.from);
+        return from ? "“" + this.flowTitle(from) + "” (cabled into original)" : "your original photo (or cable any picture into original)";
+      },
+      flowOriginalOf(n, given) {
+        if (given) return given;
+        const l = this.flow.links.find((x) => x.to === n.id && x.port === "original");
+        const from = l && this.flow.nodes.find((x) => x.id === l.from);
+        if (from) return from.type === "pic" ? from.path || "" : from.override || from.result || "";
+        return Logic.chainStart(n.id, this.flow.nodes, this.flow.links);
       },
       flowAdoptEdits(recs) {
         const h = this._flowHand;  // 🖌 a Finish by hand step waiting for its picture
@@ -2665,7 +2681,7 @@
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });
-        if (n.type === "hand") return this.flowHandWait(n, path);
+        if (n.type === "hand") return this.flowHandWait(n, path, ins.original && ins.original.path);
         if (n.type === "faceswap") {  // 🔁 Image to image → Face swap's settings (no model, no prompt)
           const sw = this.form.swap || {};
           if (n.faceback) {  // 🙂 the starting picture's own faces back, each on the face in the same place (no AI, no download)
@@ -2676,7 +2692,7 @@
                                               by_place: true, amount: Math.max(0.2, Math.min(1, Number(n.facebackAmount ?? 1))), restore: false, consent: true,
                                               occlusion: sw.occlusion === false ? false : true });
             if (!n.thenHand || !r || !r.path) return r;
-            return this.flowHandWait(n, r.path);  // ✋ then: touch it up in PhotoCraft (the result and the original open there)
+            return this.flowHandWait(n, r.path, orig);  // ✋ then: touch it up in PhotoCraft (the result and the original open there)
           }
           if (!loadJSON("protoart.swapConsent", false)) {
             const yes = await this.confirmAsk("Face swap: before you start",
@@ -2836,17 +2852,18 @@
       },
       // 🖌 Finish by hand: the picture (and the original) opened in PhotoCraft; the chain waits for the picture to be
       // saved there (flowAdoptEdits), or for ⏭ Carry on as it is / ■ Stop
-      flowHandWait(n, path) {
+      flowHandWait(n, path, original) {
         if (!path) throw new Error("✋ Touch up: cable a picture into its In");
-        const start = Logic.chainStart(n.id, this.flow.nodes, this.flow.links);
+        const start = this.flowOriginalOf(n, original);
         return new Promise((done) => {
           const resolve = (v) => { n.handWaiting = false; done(v); };
-          this._flowHand = { id: n.id, path, resolve };
+          const both = !!start && start !== path && (n.handOriginal !== false || this.flow.links.some((x) => x.to === n.id && x.port === "original"));
+          this._flowHand = { id: n.id, path, resolve, start, both };
           n.handWaiting = true;
           const ed = this.editorName ? this.editorName() : "PhotoCraft";
           n.status = `✋ Your turn in ${ed}: fix the picture, then save it (⌘S)`;
-          this.flow.msg = `✋ Your turn: the picture${start && n.handOriginal !== false ? " and the original are" : " is"} open in ${ed}. Copy what you want from the original, then save the picture (⌘S): the chain carries on by itself. (⏭ Skip on the step to carry on without a change.)`;
-          const opened = start && n.handOriginal !== false && start !== path ? this.editWithOriginal({ path }, start) : this.editIn({ path });
+          this.flow.msg = `✋ Your turn: the picture${both ? " and the original are" : " is"} open in ${ed}. Copy what you want from the original, then save the picture (⌘S): the chain carries on by itself. (⏭ Skip on the step to carry on without a change.)`;
+          const opened = both ? this.editWithOriginal({ path }, start) : this.editIn({ path });
           Promise.resolve(opened).then(() => {
             if (this.error && this._flowHand && this._flowHand.id === n.id) n.status = "⚠ " + this.error;
           });
@@ -2856,8 +2873,8 @@
         const h = this._flowHand;
         if (!h || h.id !== n.id) return;
         if (how === "open") {
-          const start = Logic.chainStart(n.id, this.flow.nodes, this.flow.links);
-          return start && n.handOriginal !== false && start !== h.path ? this.editWithOriginal({ path: h.path }, start) : this.editIn({ path: h.path });
+          const start = h.start;
+          return h.both ? this.editWithOriginal({ path: h.path }, start) : this.editIn({ path: h.path });
         }
         this._flowHand = null;
         n.status = "⏭ skipped: carried on without a change";
