@@ -1597,19 +1597,39 @@
     <div v-if="flow.running" class="flow-next running" :class="{bad: runningJob && (jobEtas.find((x) => x.id === runningJob.id) || {}).slow}">
       <div class="flow-next-row"><span class="fx-go">⏳ Running:</span>
         <span v-if="flow.at" class="fx-step" @click="flowFocus(flow.at)" title="Go to that step">{{ flowTitle(flow.nodes.find((x) => x.id === flow.at) || {type: 'make'}) }}</span>
+        <span v-if="flow.at && flowStepModel(flow.nodes.find((x) => x.id === flow.at))" class="flow-q-model" title="The model this step uses">🧠 {{ flowStepModel(flow.nodes.find((x) => x.id === flow.at)) }}</span>
         <span class="fx-text">{{ runningJob ? etaText(runningJob) : 'starting…' }}</span>
         <span class="grow"></span><button class="ghost small" @click="flowStop" title="Stop this chain (queued ones wait: ▶ Run next starts them)">■ Stop</button>
         <button v-if="flow.pending.length" class="danger small" @click="flowStopAll" title="Stop this chain and take every queued chain out of the queue">■ Stop all</button></div>
     </div>
     <div v-if="flow.pending.length" class="flow-queue" :class="{folded: flowUi.queueFold}">
       <button class="link small fx-go" @click="flowUi.queueFold = !flowUi.queueFold" :title="flowUi.queueFold ? 'Show the queued chains' : 'Fold the queue up'">{{ flowUi.queueFold ? '▸' : '▾' }} ⏳ Queued ({{ flow.pending.length }})</button>
-      <template v-if="!flowUi.queueFold">
-        <span v-for="(q, qi) in flow.pending" :key="q.id" class="flow-queue-item" :title="q.label">{{ qi + 1 }}. {{ q.label }}
-          <button class="fn-x" @click="flowQueueRemove(qi)" title="Take it out of the queue">✕</button></span>
-      </template>
       <span class="grow"></span>
       <button v-if="!flow.running" class="primary small" @click="flowQueueNext(true)" title="Put the next queued chain on the canvas and run it">▶ Run next</button>
       <button class="ghost small" @click="flow.pending.splice(0)" title="Take every chain out of the queue (the one running now goes on)">✕ Clear the queue</button>
+      <div v-if="!flowUi.queueFold" class="flow-q-list">
+        <div v-for="(q, qi) in flow.pending" :key="q.id" class="flow-q-row" :class="{open: flowUi.qOpen[q.id]}">
+          <div class="flow-q-head">
+            <button class="link small flow-q-open" @click="flowUi.qOpen = { ...flowUi.qOpen, [q.id]: !flowUi.qOpen[q.id] }" :title="flowUi.qOpen[q.id] ? 'Hide its steps' : 'Show its steps: what each does, its model and its words'">{{ flowUi.qOpen[q.id] ? '▾' : '▸' }}</button>
+            <b class="flow-q-num">{{ qi + 1 }}.</b>
+            <span class="flow-q-label" :title="q.label">{{ q.label }}</span>
+            <span v-for="m in flowQueueModels(q)" :key="m" class="flow-q-model" title="A model this chain uses">🧠 {{ m }}</span>
+            <span class="grow"></span>
+            <button class="ghost small" :disabled="qi === 0" @click="flowQueueMove(qi, -1)" title="Run it one place earlier">↑</button>
+            <button class="ghost small" :disabled="qi === flow.pending.length - 1" @click="flowQueueMove(qi, 1)" title="Run it one place later">↓</button>
+            <button class="ghost small flow-q-cancel" @click="flowQueueRemove(qi)" title="Take this chain out of the queue (the others stay)">✕ Cancel</button>
+          </div>
+          <ol v-if="flowUi.qOpen[q.id]" class="flow-q-steps">
+            <li v-for="st in flowQueueSteps(q)" :key="st.id" :class="{off: st.off}">
+              <span class="flow-q-step">{{ st.title }}<template v-if="st.off"> · off</template></span>
+              <span v-if="st.model" class="flow-q-model">🧠 {{ st.model }}</span>
+              <span v-if="st.pic" class="hint">🖼 {{ st.pic }}</span>
+              <span v-for="l in st.loras" :key="l" class="flow-q-lora">🎚 {{ l }}</span>
+              <div v-if="st.words" class="flow-q-words">“{{ st.words }}”</div>
+            </li>
+          </ol>
+        </div>
+      </div>
     </div>
     <div v-else-if="flowTodo()" class="flow-next" :class="{bad: !flowTodo().ready}">
       <div class="flow-next-row">

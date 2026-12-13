@@ -634,7 +634,7 @@ def handle_quick(cmd, a):
         if path and path.lower().endswith(".zip"):  # a Civitai workflow download: its biggest workflow
             import tempfile
             import link_import
-            tmp = Path(tempfile.mkdtemp(prefix="wf-", dir=str(paths.HOME / "tmp" if (paths.HOME / "tmp").is_dir() else None)))
+            tmp = Path(tempfile.mkdtemp(prefix="wf-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").is_dir() else None))
             z = tmp / "workflow.zip"
             shutil.copyfile(path, z)
             found = []

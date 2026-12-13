@@ -3512,3 +3512,21 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 
 /* 🖌 Finish by hand: what to press while the chain waits for the picture to be saved in the picture editor */
 .fn-hand-wait { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ⏳ Chain's queue: one row per queued chain (▸ its steps, its models, ↑ ↓ and ✕ Cancel) */
+.flow-q-list { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.flow-q-row { border-radius: 5px; background: rgba(255,255,255,0.05); padding: 3px 6px; min-width: 0; }
+.flow-q-head { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.flow-q-head .grow { flex: 1; }
+.flow-q-label { min-width: 0; flex: 0 1 auto; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-q-model { display: inline-block; padding: 0 6px; border-radius: 9px; background: rgba(111,183,255,0.16); color: #bcdcff; font-size: 11px; white-space: nowrap; }
+.flow-q-lora { display: inline-block; padding: 0 6px; border-radius: 9px; background: rgba(232,184,74,0.16); color: #f0d79a; font-size: 11px; white-space: nowrap; }
+.flow-q-steps { margin: 4px 0 2px 22px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.flow-q-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.flow-q-steps li.off { opacity: .55; }
+.flow-q-step { font-weight: 600; }
+.flow-q-words { flex-basis: 100%; color: #b9b4aa; font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; }
+[data-theme="light"] .flow-q-row { background: rgba(0,0,0,0.05); }
+[data-theme="light"] .flow-q-model { background: rgba(30,90,170,0.12); color: #1d4f8f; }
+[data-theme="light"] .flow-q-lora { background: rgba(160,110,0,0.12); color: #7a4f00; }
+[data-theme="light"] .flow-q-words { color: #4a4a50; }

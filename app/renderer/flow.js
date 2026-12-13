@@ -685,7 +685,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -2482,6 +2482,43 @@
         this.flow.msg = `＋ Queued (${this.flow.pending.length} waiting): it runs when this chain finishes. Change the canvas and press ＋ again to queue another version.`;
       },
       flowQueueRemove(i) { this.flow.pending.splice(i, 1); },
+      flowQueueMove(i, d) {  // ↑ a queued chain one place earlier (or later)
+        const j = i + d, p = this.flow.pending;
+        if (j < 0 || j >= p.length) return;
+        p.splice(j, 0, p.splice(i, 1)[0]);
+      },
+      // 🧠 the model a step uses, by its short name ("FLUX.2 Klein 9B"), or "" (a picture, most tools)
+      flowStepModel(n) {
+        if (!n) return "";
+        const short = (label) => String(label || "").split(" · ")[0].trim();
+        if (n.type === "faceswap") {
+          if (n.faceback || n.swapModel === "blend") return "Photo blend";
+          const list = this.swapModels || [];
+          const sm = list.find((m) => m.id === (n.swapModel || (this.form && this.form.swap && this.form.swap.model))) || list[0];  // (the first: the default)
+          return sm ? short(sm.label).replace(/^[^\w(]+/, "") : "";
+        }
+        if (n.type === "hand") return this.editorName ? this.editorName() : "PhotoCraft";
+        if (!n.model) return "";
+        const m = (this.models || []).find((x) => x.id === n.model);
+        return m ? short(m.label) : n.model;
+      },
+      // ⏳ a queued chain's steps, in the order they run, for its ▸ row: what each does, its model, its words
+      flowQueueSteps(q) {
+        if (!q || !q.nodes) return [];
+        return Logic.order(q.nodes, q.links || []).map((n) => {
+          const words = String(n.prompt || n.words || n.describe || "").trim();
+          return { id: n.id, title: this.flowTitle(n), model: this.flowStepModel(n), off: !!(n.off || n.bypass),
+                   words: words.length > 160 ? words.slice(0, 160) + "…" : words,
+                   loras: (n.loras || []).map((l) => l.name.replace(/\.safetensors$/i, "") + (Number(l.weight) && Number(l.weight) !== 1 ? " " + Number(l.weight) : "")),
+                   pic: n.type === "pic" && n.path ? String(n.path).split("/").pop() : "",
+                   recipe: n.recipe || "" };
+        });
+      },
+      flowQueueModels(q) {  // its models, each once, in the order the steps use them
+        const seen = [];
+        for (const s of this.flowQueueSteps(q)) if (s.model && !s.off && !seen.includes(s.model)) seen.push(s.model);
+        return seen;
+      },
       flowQueueNext(force = false) {  // the next queued chain onto the canvas, and run it (not after ■ Stop, unless asked)
         if (!this.flow.pending.length || this.flow.running || (this.flow.stopped && !force)) {
           if (this.flow.pending.length && this.flow.stopped && !force)

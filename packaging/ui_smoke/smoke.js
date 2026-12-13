@@ -264,7 +264,14 @@ const CHECK = `
                                 vm.h3Sheet = { prompt: "x", width: 2208, height: 896, full_width: 3168, full_height: 1280, label: "Standard · 5 views", views: 5 }; }],
       ["models-add-civitai", (vm) => { vm.tab = "models"; vm.openModelsPanel("civitai"); }],
       ["flow-queue", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); vm.flow.running = true; vm.flow.at = vm.flow.nodes[2].id;
-                               vm.flow.pending = [{ id: 1, label: "5 steps · “a knight in the rain”" }, { id: 2, label: "5 steps · “a knight at sunset”" }]; }],
+                               vm.flow.pending = [];
+                               for (const n of vm.flow.nodes) if (["edit", "make", "redraw"].includes(n.type)) { n.model = "klein"; n.loras = [{ name: "bfs_head_v1.1_qwen_2.1.safetensors", weight: 1 }]; }
+                               vm.flowQueueAdd(); vm.flowQueueAdd();
+                               const q = vm.flow.pending[0];
+                               if (!q || !vm.flowQueueModels(q).includes("FLUX.2 Klein 4B")) window.__errors.push("flow-queue: no model on the queued chain: " + JSON.stringify(q && vm.flowQueueModels(q)));
+                               vm.flowUi.qOpen = { [q.id]: true };
+                               vm.flowQueueMove(1, -1); if (vm.flow.pending[0] === q) window.__errors.push("flow-queue: ↑ didn't move it");
+                               vm.flowQueueMove(0, 1); }],
       ["flow-facebox", (vm) => { vm.tab = "flow"; vm.flowTemplate("facerepair", false); const n = vm.flow.nodes[0]; n.path = "/tmp/p1.png";
                                  n.box = { x0: 0.3, y0: 0.1, x1: 0.6, y1: 0.5 }; vm.flowBoxOpen(n); }],
       ["flow-bymodel", (vm) => { vm.tab = "flow"; vm.flow.tpl = true; vm.flow.tplCat = "bymodel"; vm.flowUi.tplModel = "h3"; }],
