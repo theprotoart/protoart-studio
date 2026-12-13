@@ -903,6 +903,7 @@
       // 🖌 ＋ Finish by hand: after a step that changed a picture, a stop where it opens in PhotoCraft with the original
       flowHandItem(n) {
         if (!n || n.type === "hand" || Logic.type(n.type).out !== "picture") return null;
+        if (n.result && n.type !== "pic") return null;  // (made already: its own ✋ Touch up button does it directly, no extra step)
         if (n.type !== "pic" && !this.flowStartPic(n)) return null;
         const ed = this.editorName ? this.editorName() : "PhotoCraft";
         return { type: "hand", label: "✋ Touch up in " + ed,
@@ -991,6 +992,19 @@
         this.flow.msg = `✋ Added after “${this.flowTitle(n)}”${pic ? ", with your original photo attached" : ""}. Press its ▶ (or ▶ Run chain): ${ed} opens${pic ? " with the picture and the original side by side" : ""}; save (⌘S) there and the picture comes back into the chain.`;
         this.flowSave();
         return m;
+      },
+      // ✋ Tools ▾ → Touch up: the chain's last picture (or the selected step's) and the original straight into
+      // PhotoCraft; what's saved there becomes that step's picture. No picture made yet: a ✋ step to do it on the run
+      flowTouchUpLast() {
+        this.flowUi.toolsMenu = false;
+        const n = this.flowLastPicStep();
+        if (n && n.result && n.type !== "pic") {
+          this.flowEditOut(n, true);
+          const ed = this.editorName ? this.editorName() : "PhotoCraft";
+          this.flow.msg = `✋ “${this.flowTitle(n)}” and your original are open in ${ed}: fix it, save (⌘S), and it comes back as that step's picture.`;
+          return n;
+        }
+        return this.flowAddTouchUp(n);
       },
       flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar, and ＋ 🧰 Tools ▾
         this.flowUi.toolsMenu = false;
@@ -1670,14 +1684,38 @@
         const d = nodeW(n) - old;
         if (d) for (const m of right || this.flow.nodes.filter((x) => x !== n && x.x >= n.x + old - 2)) m.x = Math.max(0, m.x + d);
       },
-      flowResizeNode(ev, n) {  // ↔ drag a step's right edge: wider (its settings, pictures and words spread out)
+      // ↔ ↕ drag a step's edges or corners: wider (its settings, pictures and words spread out) and taller (its
+      // words box and pictures get the room). dir: "e" right, "w" left, "s" bottom, "se" / "sw" corners. Never smaller
+      // than what's in it: the height is a minimum, so nothing is cut off
+      flowResizeNode(ev, n, dir = "e") {
         this.flow.sel = n.id;
-        const p0 = this.flowPoint(ev), w0 = nodeW(n);
+        const p0 = this.flowPoint(ev), w0 = nodeW(n), x0 = n.x;
+        const el = document.querySelector(`[data-flow-node="${n.id}"]`);
+        const h0 = el ? el.offsetHeight : (+n.h || 0);
         const right = this.flow.nodes.filter((x) => x !== n && x.x >= n.x + w0 - 2);  // (decided once, at the start)
-        const move = (e) => this.flowSetNodeW(n, w0 + this.flowPoint(e).x - p0.x, right);
+        const move = (e) => {
+          const p = this.flowPoint(e), dx = p.x - p0.x, dy = p.y - p0.y;
+          if (dir.includes("e")) this.flowSetNodeW(n, w0 + dx, right);
+          if (dir.includes("w")) {  // (the left edge: the step grows to the left, its right edge stays)
+            const w = Math.max(NODE_W, Math.min(NODE_W_MAX, w0 - dx));
+            n.w = w <= NODE_W + 4 ? 0 : Math.round(w);
+            n.x = Math.max(0, Math.round(x0 + w0 - nodeW(n)));
+          }
+          if (dir.includes("s")) n.h = Math.round(h0 + dy) <= (this._flowNatural || {})[n.id] + 4 ? 0 : Math.min(2400, Math.round(h0 + dy));
+        };
+        if (dir.includes("s") && el) {  // its own height with nothing set: dragging back to it means "fit what's in it"
+          const was = el.style.minHeight; el.style.minHeight = "0px";
+          this._flowNatural = { ...(this._flowNatural || {}), [n.id]: el.offsetHeight };
+          el.style.minHeight = was;
+        }
         const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); this.flowSave(); };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
+      },
+      flowResetSize(n, dir = "se") {  // double-click an edge: back to the normal width / height
+        if (dir.includes("e") || dir.includes("w")) { const r = n.x + nodeW(n); this.flowSetNodeW(n, 0); if (dir.includes("w")) n.x = Math.max(0, r - nodeW(n)); }
+        if (dir.includes("s")) n.h = 0;
+        this.flowSave();
       },
       flowWireStart(ev, n) {
         const x1 = n.x + nodeW(n), y1 = n.y + PORT_Y;

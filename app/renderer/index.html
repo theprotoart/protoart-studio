@@ -1547,7 +1547,7 @@
             <button class="ghost small" :class="{on: flowUi.toolsMenu}" :disabled="flow.running" @click="flowUi.toolsMenu = !flowUi.toolsMenu" title="Every tool you can add as a step: Enhance &amp; upscale, Add detail, Adjust, Film look, Colourise, Cut out, depth effects…">＋ 🧰 Tools ▾</button>
             <div v-if="flowUi.toolsMenu" class="flow-tools-menu" @click.stop>
               <div class="ftm-group"><b>By hand</b>
-                <button class="ftm-item" :disabled="flow.running" @click="flowAddTouchUp()" :title="'Adds a step after the last picture of the chain, with your original photo attached. Its ▶ opens both in ' + editorName() + '; save (⌘S) there and the picture comes back into the chain'">
+                <button class="ftm-item" :disabled="flow.running" @click="flowTouchUpLast()" :title="'Opens the last picture of the chain and your original photo side by side in ' + editorName() + ' right away; save (⌘S) there and it comes back into the chain. (No picture made yet: adds a ✋ step that does it when the chain gets there)'">
                   <span class="ftm-ico">✋</span><span>Touch up in {{ editorName() }} (with the original)</span></button>
               </div>
               <div v-for="g in FLOW_TOOL_GROUPS" :key="g.label" class="ftm-group"><b>{{ g.label }}</b>
@@ -1763,7 +1763,7 @@
           <template v-if="flowCtxNode().rec">
             <button class="flow-menu-item" @click="flowCtxDo('open')"><b>🔎 Open its picture</b></button>
             <button class="flow-menu-item" @click="flowCtxDo('i2i')"><b>🖼 Send its picture to Image to image</b></button>
-            <button class="flow-menu-item" @click="flowEditOut(flowCtxNode(), true); flowUi.ctx = null"><b>✏️ Edit in {{ editorName() }} with the original</b><small>this step's picture and the chain's starting picture open together; save the picture there and it comes back to this step</small></button>
+            <button class="flow-menu-item" @click="flowEditOut(flowCtxNode(), true); flowUi.ctx = null"><b>✋ Touch up in {{ editorName() }}</b><small>this picture and your original photo open side by side; save (⌘S) there and it comes back as this step's picture</small></button>
             <button class="flow-menu-item" @click="flowEditOut(flowCtxNode()); flowUi.ctx = null"><b>✏️ Edit in {{ editorName() }}</b><small>save it there and it comes back to this step</small></button>
           </template>
           <button v-if="(flowCtxNode().type === 'pic' && flowCtxNode().path) || flowCtxNode().rec || (flowCtxNode().result && flowCtxNode().type !== 'pic')" class="flow-menu-item" @click="flowCtxDo('text')"><b>🔤 Change the text in its picture</b><small>titles, signs, captions, in a real font (Text &amp; balloons)</small></button>
@@ -1782,8 +1782,8 @@
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('unlink')"><b>✂ Take its cables out</b></button>
           <button class="flow-menu-item fn-del" :disabled="flow.running" @click="flowCtxDo('remove')"><b>🗑 Remove this step</b><small>or press Delete</small></button>
         </div>
-        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {off: n.off, min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color, ['fc-' + n.color]: !!n.color}]"
-             :style="{left: n.x + 'px', top: n.y + 'px', width: flowNodeW(n) + 'px', '--fn-w': flowNodeW(n) + 'px', '--fn-color': flowColorHex(n) || 'transparent'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
+        <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {off: n.off, min: n.min, sel: flow.sel === n.id, running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color, tall: n.h > 0 && !n.min, ['fc-' + n.color]: !!n.color}]"
+             :style="{left: n.x + 'px', top: n.y + 'px', width: flowNodeW(n) + 'px', minHeight: n.h > 0 && !n.min ? n.h + 'px' : null, '--fn-w': flowNodeW(n) + 'px', '--fn-h': (n.h > 0 ? n.h : 0) + 'px', '--fn-color': flowColorHex(n) || 'transparent'}" @pointerdown="flowSelect(n.id)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
           <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
             <button class="fn-dot" :style="{background: flowColorHex(n) || 'transparent'}" @pointerdown.stop @click.stop="flowSelect(n.id); flowCtx($event, n)" title="🎨 Colour this step (steps that belong together, at a glance)"></button>
             <span :title="flowTitle(n)">{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template><template v-if="n.off"> · ⏻ off</template><template v-if="n.type === 'pic'"><b v-for="t in flowPicTags(n)" :key="t" class="fn-tag" :title="'This picture goes into ' + t">→ {{ t }}</b></template></span>
@@ -1874,7 +1874,6 @@
               <div class="fn-howto-one">Puts the face from <b>the photo you started with</b> back on this picture: lined up, colour-matched and blended in. Nothing to connect, no AI.</div>
               <label class="fn-strength" title="100%: exactly the original face. Lower: a mix of the original and the edited face">Original face: {{ Math.round(Number(n.facebackAmount ?? 1) * 100) }}%
                 <input type="range" min="0.2" max="1" step="0.05" :value="n.facebackAmount ?? 1" @input="n.facebackAmount = Number($event.target.value)" @change="flowSave" @pointerdown.stop></label>
-              <label class="fn-tick" :title="'After the face is put back, the chain pauses and opens the picture in ' + editorName() + ' with your original beside it; save (⌘S) to carry on'"><input type="checkbox" :checked="!!n.thenHand" @change="n.thenHand = $event.target.checked; flowSave()"> ✋ Then let me touch it up in {{ editorName() }}</label>
               <div v-if="n.handWaiting && flow.running" class="fn-hand-wait" @pointerdown.stop>
                 <b class="fn-hand-now">✋ Your turn in {{ editorName() }}: save when you're done</b>
                 <button class="small" @click="flowHandDone(n, 'open')" :title="'Open it in ' + editorName() + ' again'">↗ Open again</button>
@@ -2183,14 +2182,17 @@
             <img v-else-if="n.result && n.type !== 'pic'" :src="fileUrl(n.result)" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
             <div v-if="n.override && !(n.type === 'tool' && n.tool === 'depth')" class="hint fn-override" @pointerdown.stop>✏️ using your edited picture · <button class="link small" @click="n.override = ''; n.result = ''; n.lastSig = ''; flowSave()" title="Go back to what this step makes (on the next run)">↺ use the made one</button></div>
             <button v-if="n.result && n.type !== 'pic' && !n.min" class="link small fn-textedit" @click="flowTextEdit(n)" title="Change the words written in this picture (a title, a sign, a caption): Image to image → 🔤 Text &amp; balloons finds them, clears them and you type the new ones in a real font. Picture models can't spell, so this is the way to get the words right">🔤 Change its text</button>
-            <button v-if="n.result && n.type !== 'pic' && !n.min" class="link small fn-textedit" @pointerdown.stop @click="flowEditOut(n, true)" :disabled="flow.running"
-                    :title="'Open this step\'s picture and the chain\'s starting picture together in ' + editorName() + ': copy what you need from the original (a face…) onto the picture, save it (⌘S) and it comes back as this step\'s picture'">✏️ Edit in {{ editorName() }} with the original</button>
+            <button v-if="n.result && n.type !== 'pic' && !n.min" class="ghost small fn-touchup" @pointerdown.stop @click="flowEditOut(n, true)" :disabled="flow.running"
+                    :title="'Opens this picture and your original photo side by side in ' + editorName() + ': fix it by hand (copy the original face over…), save (⌘S) and it comes back as this step\'s picture. No extra step, nothing to set'">✋ Touch up in {{ editorName() }}</button>
             <div v-if="n.status" class="hint fn-status">{{ n.status }}</div>
             <div v-if="flowNext(n).length && !n.min" class="fn-next" @pointerdown.stop><span class="hint">Next:</span>
               <button v-for="it in flowNext(n)" :key="it.type + (it.tool || '')" class="ghost small" @click="it.type === 'hand' ? flowAddTouchUp(n) : flowAddNext(n, it)" :title="it.tip + ' (added after this step and cabled)'">＋ {{ it.label }}</button></div>
           </div>
-          <div v-if="!n.min" class="fn-resize" :class="{wide: n.w > 0}" @pointerdown.stop.prevent="flowResizeNode($event, n)" @dblclick.stop="flowSetNodeW(n, 0); flowSave()"
-               title="↔ Drag to make this step wider (its settings, pictures and words spread out). Double-click: back to the normal width"></div>
+          <template v-if="!n.min">
+            <div v-for="d in ['e', 'w', 's', 'se', 'sw']" :key="d" :class="['fn-resize', 'fn-rs-' + d, {wide: d === 'se' && (n.w > 0 || n.h > 0)}]"
+                 @pointerdown.stop.prevent="flowResizeNode($event, n, d)" @dblclick.stop="flowResetSize(n, d)"
+                 :title="d === 's' ? '↕ Drag to make this step taller (its words box and pictures get the room). Double-click: back to fit' : d === 'e' || d === 'w' ? '↔ Drag to make this step wider. Double-click: back to the normal width' : '⤡ Drag to make this step wider and taller. Double-click: back to the normal size'"></div>
+          </template>
         </div>
       </div>
       </div>

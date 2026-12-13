@@ -2994,12 +2994,25 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-body select, .fn-body textarea { width: 100%; box-sizing: border-box; font-size: 12px; }
 .fn-strength { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
 .fn-thumb { width: 100%; max-height: max(180px, calc(var(--fn-w, 240px) * .75)); object-fit: contain; border-radius: 6px; background: #111; }
-/* ↔ the right edge of a step: drag to make it wider (below the title bar, so the out-port and its buttons stay free) */
-.fn-resize { position: absolute; top: 40px; bottom: 6px; right: -5px; width: 10px; cursor: ew-resize; z-index: 2; touch-action: none; }
-.fn-resize::after { content: ""; position: absolute; right: 7px; bottom: 0; width: 8px; height: 8px; opacity: .45;
+/* ↔ ↕ a step's edges and bottom corners: drag to make it wider or taller (below the title bar, so the ports and the
+   title stay free; the top edge is the title bar, which moves the step) */
+.fn-resize { position: absolute; z-index: 2; touch-action: none; }
+.fn-rs-e { top: 40px; bottom: 10px; right: -5px; width: 10px; cursor: ew-resize; }
+.fn-rs-w { top: 40px; bottom: 10px; left: -5px; width: 10px; cursor: ew-resize; }
+.fn-rs-s { left: 10px; right: 10px; bottom: -5px; height: 10px; cursor: ns-resize; }
+.fn-rs-se { right: -5px; bottom: -5px; width: 16px; height: 16px; cursor: nwse-resize; }
+.fn-rs-sw { left: -5px; bottom: -5px; width: 16px; height: 16px; cursor: nesw-resize; }
+.fn-rs-se::after { content: ""; position: absolute; right: 7px; bottom: 7px; width: 8px; height: 8px; opacity: .45;
   border-right: 2px solid #b9b4aa; border-bottom: 2px solid #b9b4aa; border-radius: 0 0 4px 0; }
-.fn-resize:hover::after, .fn-resize.wide::after { opacity: .9; border-color: var(--accent, #e8b84a); }
-.fn-resize:hover { background: linear-gradient(90deg, transparent 3px, rgba(var(--accent-rgb, 232,184,74), .35) 3px 6px, transparent 6px); }
+.fn-rs-se:hover::after, .fn-rs-se.wide::after { opacity: .9; border-color: var(--accent, #e8b84a); }
+.fn-rs-e:hover { background: linear-gradient(90deg, transparent 3px, rgba(var(--accent-rgb, 232,184,74), .35) 3px 6px, transparent 6px); }
+.fn-rs-w:hover { background: linear-gradient(90deg, transparent 4px, rgba(var(--accent-rgb, 232,184,74), .35) 4px 7px, transparent 7px); }
+.fn-rs-s:hover { background: linear-gradient(180deg, transparent 3px, rgba(var(--accent-rgb, 232,184,74), .35) 3px 6px, transparent 6px); }
+/* ↕ a taller step: the room goes to its words box and its pictures (never cuts anything: the height is a minimum) */
+.flow-node.tall { display: flex; flex-direction: column; }
+.flow-node.tall > .fn-body { flex: 1 1 auto; }
+.flow-node.tall > .fn-body > textarea { flex: 1 1 auto; min-height: 60px; resize: none; }
+.flow-node.tall .fn-thumb { max-height: max(180px, calc(var(--fn-w, 240px) * .75), calc(var(--fn-h, 0px) - 260px)); }
 .fn-thumb.result { cursor: zoom-in; }
 /* a step's picture (live preview while it works, then its result) sits on top, its words and LoRAs under it */
 .fn-body > .fn-live, .fn-body > .fn-thumb.result, .fn-body > .fn-textedit { order: -1; }
@@ -3539,3 +3552,6 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 [data-theme="light"] .flow-q-model { background: rgba(30,90,170,0.12); color: #1d4f8f; }
 [data-theme="light"] .flow-q-lora { background: rgba(160,110,0,0.12); color: #7a4f00; }
 [data-theme="light"] .flow-q-words { color: #4a4a50; }
+
+/* ✋ Touch up in PhotoCraft: a real button on every step with a picture */
+.fn-touchup { align-self: flex-start; }

@@ -441,7 +441,23 @@ const CHECK = `
                                             h.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
                                             await new Promise((r2) => setTimeout(r2, 100));
                                             if (a.w || b.x !== 390) window.__errors.push("chain-resize-drag: double-click didn't reset (" + a.w + ", " + b.x + ")");
-                                            a.w = 520; b.x = 390 + 280; }],
+                                            // ↕ the bottom edge: taller, the words box gets the room; double-click fits it again
+                                            const hs = document.querySelector(`[data-flow-node="${a.id}"] .fn-rs-s`);
+                                            const h0 = el.offsetHeight, ta0 = el.querySelector("textarea").offsetHeight, rb = hs.getBoundingClientRect();
+                                            const ev2 = (t, Y) => new PointerEvent(t, { clientX: rb.left + 40, clientY: Y, bubbles: true, pointerId: 1 });
+                                            hs.dispatchEvent(ev2("pointerdown", rb.top + 5)); window.dispatchEvent(ev2("pointermove", rb.top + 205)); window.dispatchEvent(ev2("pointerup", rb.top + 205));
+                                            await new Promise((r2) => setTimeout(r2, 200));
+                                            if (Math.abs(el.offsetHeight - (h0 + 200)) > 6) window.__errors.push("chain-resize-drag: height " + el.offsetHeight + " (" + (h0 + 200) + " expected)");
+                                            if (el.querySelector("textarea").offsetHeight < ta0 + 150) window.__errors.push("chain-resize-drag: the words box didn't get the room");
+                                            // ← the left edge: wider to the left, the right edge stays
+                                            const hw = document.querySelector(`[data-flow-node="${a.id}"] .fn-rs-w`), rw = hw.getBoundingClientRect(), right0 = a.x + vm.flowNodeW(a);
+                                            const ev3 = (t, X) => new PointerEvent(t, { clientX: X, clientY: rw.top + 40, bubbles: true, pointerId: 1 });
+                                            a.x = 200; const r1 = a.x + vm.flowNodeW(a); await new Promise((r2) => setTimeout(r2, 50));
+                                            const rw2 = hw.getBoundingClientRect();
+                                            hw.dispatchEvent(ev3("pointerdown", rw2.left + 5)); window.dispatchEvent(ev3("pointermove", rw2.left - 95)); window.dispatchEvent(ev3("pointerup", rw2.left - 95));
+                                            await new Promise((r2) => setTimeout(r2, 100));
+                                            if (Math.abs(a.x + vm.flowNodeW(a) - r1) > 2 || vm.flowNodeW(a) < 330) window.__errors.push("chain-resize-drag: left edge " + a.x + " " + vm.flowNodeW(a));
+                                            a.x = 40; a.w = 520; a.h = 700; b.x = 40 + 520 + 110; }],
       ["chain-faceback", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🙂
                                    vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                    const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";
