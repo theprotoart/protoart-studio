@@ -1071,7 +1071,16 @@
                          :model-value="currentTier" @update:model-value="id => applyTier(sizeTiers.find(t => t.id === id))"
                          off-label="custom size"></rack-switch>
             <div class="size-side">
-          <div class="shape-grid" :style="{gridTemplateColumns: '4.6em repeat(' + Math.max(1, sizeGrid.cols) + ', minmax(0, 1fr))'}">
+          <div class="aspect-cards" role="group" aria-label="Shape">
+            <button v-for="c in aspectCards" :key="c.label" class="aspect-card" :class="{on: c.on}" @click="applySizePreset(c.p)" :title="c.p.label + ': ' + c.w + ' × ' + c.h">
+              <i class="aspect-shape" :style="{width: (c.w >= c.h ? 26 : Math.round(26 * c.w / c.h)) + 'px', height: (c.h >= c.w ? 26 : Math.round(26 * c.h / c.w)) + 'px'}"></i>
+              <b>{{ c.label }}</b><span>{{ c.w }}×{{ c.h }}</span></button>
+            <button class="aspect-card" :class="{on: !aspectCards.some(c => c.on), open: sizeMore}" @click="sizeMore = !sizeMore; saveJSONPublic('protoart.sizeMore', sizeMore)"
+                    :title="sizeMore ? 'Hide the other shapes' : 'Every shape for this model: portrait, landscape, wide, tall, at each size'">
+              <i class="aspect-shape more"></i>
+              <b>{{ aspectCards.some(c => c.on) ? 'More' : aspectText.split(' ')[0] }}</b><span>{{ aspectCards.some(c => c.on) ? '•••' : form.width + '×' + form.height }}</span></button>
+          </div>
+          <div v-if="sizeMore" class="shape-grid" :style="{gridTemplateColumns: '4.6em repeat(' + Math.max(1, sizeGrid.cols) + ', minmax(0, 1fr))'}">
             <span class="shape-row">Square</span>
             <div class="shape-squares" :style="{gridColumn: 'span ' + Math.max(1, sizeGrid.cols)}">
               <button v-for="p in sizeGrid.squares" :key="'sq' + p.tier" class="chip" :class="{on: form.width===p.w && form.height===p.h, fav: p.label.startsWith('★')}"

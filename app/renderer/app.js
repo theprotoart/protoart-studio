@@ -2005,7 +2005,7 @@ const protoartApp = createApp({
       pausedAt: 0,
       requeue: [],           // jobs to re-send after a Force stop restart
       libHasMore: false,
-      startDragOver: false, editRefOver: false, recipeBusy: false, recipeMsg: "", krea2Msg: "", ziTipsOpen: false,
+      startDragOver: false, editRefOver: false, recipeBusy: false, recipeMsg: "", krea2Msg: "", ziTipsOpen: false, sizeMore: loadJSON("protoart.sizeMore", false),
       POSE_VIEWS, poseLib: { open: false, again: false, list: null, cat: "", q: "", thumbs: {}, sel: null, view: "front", busy: false, msg: "", addDesc: true, loading: false },
       lastEnhanced: null,
       undoPrompt: null,
@@ -2222,6 +2222,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>▭ Shape cards</b> (Create → Size): 3:2, 1:1 and 2:3 as cards with the shape drawn and the exact size for your model, like Civitai's picker. <b>More</b> opens every other shape (wide, tall, each size); it shows your own shape when you typed a size.",
               "<b>✏️ Krea 2 edits pictures</b>: in Image to image → Edit with words (and a Chain ✏️ Edit step) pick <b>Krea 2 Turbo · ✨ Edit with words</b>. Choose <b>🧑 Keep the person</b> (a person in a new scene, pose or outfit, face kept; add one More picture to put that person into your picture) or <b>✏️ Follow the words</b> (light, style, add or remove things). It uses an edit LoRA made for Krea 2 (about 460 MB, downloaded the first time; for personal, non-commercial use) and reads your words together with the pictures. 8 steps.",
               "<b>👗 Change outfit: Keep the pose or Stronger transfer</b>: a new switch on the 👗 Change outfit look. 🧍 Keep the pose fits the clothes to the person as they stand; 👗 Stronger transfer copies each piece more exactly (cut, pattern, logos), even if the pose moves a little. Qwen-Image 2.1 copies clothes best.",
               "<b>💡 Z-Image Turbo tips and 🧴 Real skin</b> (Create, under the prompt tools, with Z-Image picked): one tick adds the snapshot and skin tags that make it look like a real phone photo with real skin; ▸ shows every tag as a button (snapshot, skin, lens) to add or take out one at a time.",
@@ -3178,6 +3179,7 @@ const protoartApp = createApp({
               "<b>Embeddings</b> (textual inversions like <i>EasyNegative</i>) work with SD 1.5 and SDXL models (Pony / Illustrious / NoobAI too): click one above the negative prompt, or type its name in either prompt. Only embeddings made for the chosen model's type are shown.",
               "Add embeddings in <b>Settings → Embeddings</b>: <i>Add embedding files…</i> copies .safetensors / .pt files in, <i>Add folders…</i> uses a folder where they are, and <b>From Civitai</b> (Models tab) downloads them (Civitai calls them “Textual Inversion”). Embeddings in your LoRA folders and DiffusionBee's are found too." ] },
             { h: "Size, steps & speed", items: [
+              "<b>▭ Shape</b>: press 3:2 (landscape), 1:1 (square) or 2:3 (portrait); each card shows the size it gives at the current Max size. <b>More</b> shows every shape the model was made for. Turning Max size keeps the shape.",
               "The <b>Max size</b> switch (Small / Medium / Large, and Best for models made for big pictures) sets the size for the model; presets set the shape (each model's own published sizes); 🔗 links width and height.",
               "<b>🎚 Start from a picture</b> (Create, under the pose and image prompt sections): drop a picture to start from, or ↩ Use my last picture, and set <b>How much to change</b>: 0.2–0.35 adds detail and keeps the picture, 0.5–0.6 keeps the layout and colours and redraws the rest, 0.75+ keeps only the rough layout, 1.00 ignores the picture. Lower is also quicker. <i>Use the picture's size</i> keeps its shape. Image to image (🔄 Change it) and Tools use the same <b>How much to change</b> setting, with the same Light touch / Restyle / Mostly new buttons.",
               "Each sampler shows its <b>recommended steps</b>; picking one sets them for you. Under the Sampler list, <b>⚡ Fastest</b> and <b>★ Best quality</b> show the recommended samplers for the chosen model's type (outlined in faint blue; Pony / Illustrious models lead with Euler a). The list itself is grouped the same way.",
@@ -5491,6 +5493,25 @@ const protoartApp = createApp({
       const block = (name) => Object.values(groups[name]).sort((a, b) => order.indexOf(a.tier.id) - order.indexOf(b.tier.id))
         .map((r) => ({ key: name + r.tier.id, label: r.tier.label, cells: r.cells }));
       return { cols: ratios.length, squares, blocks: [{ name: "Portrait", rows: block("Portrait") }, { name: "Landscape", rows: block("Landscape") }].filter((b) => b.rows.length) };
+    },
+    aspectCards() {  // ▭ the three shapes most pictures use, as cards with their shape drawn (like Civitai's picker), at the current size
+      const side = Math.sqrt(this.form.width * this.form.height);
+      const all = this.sizePresets;
+      const pick = (r) => {
+        let best = null, d = Infinity;
+        for (const p of all) {
+          if (Math.abs(Math.log(p.w / p.h / r)) > 0.05) continue;
+          const dd = Math.abs(Math.log(Math.sqrt(p.w * p.h) / side));
+          if (dd < d) { d = dd; best = p; }
+        }
+        if (best && d < 0.2) return best;
+        const m = 16, w = Math.round(side * Math.sqrt(r) / m) * m, h = Math.round(side / Math.sqrt(r) / m) * m;
+        return { w, h, label: `${w} × ${h}` };
+      };
+      return [["3:2", 1.5], ["1:1", 1], ["2:3", 2 / 3]].map(([label, r]) => {
+        const p = pick(r);
+        return { label, p, w: p.w, h: p.h, on: this.form.width === p.w && this.form.height === p.h };
+      });
     },
     livePreviewShown() {
       const lp = this.livePreview;

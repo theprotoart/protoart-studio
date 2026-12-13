@@ -525,6 +525,11 @@ const CHECK = `
       ["i2i-expand-qwen", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // ↔ Qwen-Image 2.1 Expand
                                     vm.form.edit_model = "flux2_klein_mlx_q4"; vm.setI2iMode("outpaint"); vm.form.outpaint_engine = "qwen";
                                     vm.form.outpaint = { left: 128, right: 128, top: 0, bottom: 0 }; }],
+      ["create-shape-cards", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ▭ shape cards (like Civitai's)
+                                       vm.form.model = "zimage_turbo_mlx_q4"; vm.sizeMore = false;
+                                       const c = vm.aspectCards; if (c.length !== 3 || !c.every((x) => x.w % 8 === 0 && x.h % 8 === 0)) window.__errors.push("create-shape-cards: bad cards");
+                                       vm.applySizePreset(c[2].p); if (!vm.aspectCards[2].on || vm.form.height <= vm.form.width) window.__errors.push("create-shape-cards: 2:3 didn't apply");
+                                       setTimeout(() => { const t = document.querySelector(".aspect-cards"); if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("create-shape-cards: no cards"); }, 80); }],
       ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
                                        vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);
                                        if (!vm.ziRealSkinOn() || !vm.form.prompt.startsWith("a woman in a cafe, ")) window.__errors.push("create-zimage-tips: Real skin didn't add its tags");

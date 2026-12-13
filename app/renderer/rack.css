@@ -3579,3 +3579,18 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .zi-tag-row { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .zi-tag-label { min-width: 78px; }
 .zi-tips .chip.small { white-space: nowrap; }
+/* ▭ Shape cards (Create → Size): each shape drawn, its ratio and size; More opens every shape */
+.aspect-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; margin: 2px 0 4px; }
+.aspect-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0;
+  height: 76px; padding: 6px 2px 5px; border-radius: 6px; border: 1px solid #000; overflow: hidden;
+  background: linear-gradient(180deg, #2a2a2d, #1a1a1c); color: #d8d8d4; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.aspect-card b { font-size: 13px; line-height: 1.1; white-space: nowrap; }
+.aspect-card span { font-size: 10.5px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.aspect-card .aspect-shape { display: block; flex: none; margin-bottom: auto; margin-top: auto; border: 2px solid currentColor; border-radius: 4px; opacity: .8; }
+.aspect-card .aspect-shape.more { width: 22px; height: 22px; border-style: dashed; }
+.aspect-card:hover { border-color: rgba(var(--glow-rgb), .6); }
+.aspect-card.on { color: var(--lit-ink); border-color: var(--lit-edge);
+  background: radial-gradient(ellipse at 50% 30%, var(--lit-hi) 0%, var(--lit-mid) 55%, var(--lit-lo) 100%);
+  box-shadow: 0 0 12px rgba(var(--glow-rgb), .55), inset 0 1px 0 rgba(255, 255, 255, .6); }
+.aspect-card.on span { opacity: .85; }
+.aspect-card.open:not(.on) { border-color: rgba(var(--glow-rgb), .5); }
