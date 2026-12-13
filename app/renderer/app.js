@@ -2223,6 +2223,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>⏱ MOSS-Image Base: Best or Faster</b> (Create, under the prompt tools when the model is MOSS-Image Base): ★ Best is Civitai's 25 steps; ⚡ Faster is 16 steps of ER-SDE, about a third less time for nearly the same picture, and is recommended on Macs with less than 16 GB.",
               "<b>🌀 Wrap onto shape</b> (Photoshop's Displace): a logo, a number or a pattern bends with the folds of a shirt or the curve of a mug. In Image to image → 🛹 Mockup, <b>🌀 Wrap</b>: Light &amp; shade (the picture's own folds and creases) or Depth (round shapes), with Horizontal and Vertical sliders; you see it live. 🖌 Paint the print area on any photo (a jersey on a person) and the design goes only there. In Chain: the new <b>🌀 Wrap onto shape</b> step (cable the design into its <b>design</b> input; after 🎯 Select “the shirt” it goes only there), and the template 📚 Style &amp; look → <b>A logo or number on a shirt (wrapped)</b>. No AI redraw, so lettering stays sharp.",
               "<b>🖌 FLUX.1 Fill keeps what it drew</b>: what it draws just past your painting is kept too, so the result matches the live preview (a new “34” could come out as “24” when the paint didn't cover all of the old “2”). An instruction (“change the number to 34”) is read as the result it describes, as Fill needs; <b>🖌 Grow the painted area</b> covers the edges of letters and numbers; and a tip suggests Qwen 2.1 or Klein for lettering.",
               "<b>🧬 MOSS-Image Base</b> (📦 Models): the MOSS-Image that LoRA trainers use, Civitai's included. A LoRA trained on Base looks most like its subject on Base: on Turbo or on fine-tunes the likeness fades. It starts at Civitai's own settings: 25 steps, guidance 2.5, ER-SDE. A big one-time download (~22 GB with MOSS-Image's reader), then converted for this Mac once.",
@@ -3123,6 +3124,7 @@ const protoartApp = createApp({
               "<b>Top panel</b>: Power, Busy and Fault lights; amber clocks for the time left on the current job and on the whole queue (--:-- while there's no honest figure yet, e.g. a model still loading past its usual time; the first run on a model is a guess); the <b>VU meter</b> needle shows the same progress as the progress bar, and its lamp warms up while a job runs. The clocks and meter are hidden on Library, Settings and How to." ] },
             { h: "🧬 Your LoRA looks different than on Civitai?", items: [
               "Use the model it was trained on. Civitai's LoRA trainer trains MOSS-Image LoRAs on <b>MOSS-Image Base</b>: pick <b>MOSS-Image · Base</b> in Create, your LoRA at 1.0, and keep its starting settings (25 steps, guidance 2.5, ER-SDE, 1024 × 1024). Turbo and fine-tuned versions (e.g. a Juggernaut MOSS) draw in fewer steps but lose much of the likeness.",
+              "<b>⏱ Quicker on Base</b>: ⚡ Faster (under the prompt tools) draws 16 steps instead of 25, about a third less time for nearly the same picture (recommended on 8 GB Macs, where Base fills the memory and each step takes about 20 s). Keep the negative prompt short and leave out what you're making: “person” in the negative of a portrait pulls the picture away from it.",
               "Civitai's picture details (the ⓘ on a sample) list the model, sampler, steps and guidance it was made with: match those here.",
             ] },
             { h: "💡 Z-Image Turbo: real photos, real skin", items: [
@@ -7710,6 +7712,12 @@ const protoartApp = createApp({
       const parts = String(this.form.prompt || "").split(",").map((x) => x.trim()).filter(Boolean);
       const rest = parts.filter((x) => x.toLowerCase() !== t.toLowerCase());
       this.form.prompt = (on ? [...rest, t] : rest).join(", ");
+    },
+    mossBaseSpeed() { return (+this.form.steps || 25) <= 18 ? "fast" : (+this.form.steps === 25 ? "best" : ""); },  // ⏱ MOSS-Image Base: Best / Faster
+    mossBaseSet(k) {
+      this.form.steps = k === "fast" ? 16 : 25;
+      this.form.sampler = "er_sde";
+      this.status = k === "fast" ? "⚡ MOSS-Image Base: 16 steps of ER-SDE, about a third less time." : "★ MOSS-Image Base: 25 steps of ER-SDE, as Civitai.";
     },
     ziRealSkinOn() { return ZI_REAL_SKIN.every((t) => this.promptHasTag(t)); },
     ziRealSkin(on) {  // 🧴 Real skin: the snapshot and skin tags, all in or all out

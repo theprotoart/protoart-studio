@@ -3604,3 +3604,6 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* 🛹 Mockup's print-area painting tools, a little tighter; 🖌 Fill's Grow */
 .mock-paint { margin-top: 4px; }
 .fill-grow { margin: 6px 0; }
+
+/* ⏱ MOSS-Image Base speed (Create) */
+.moss-speed { display: flex; flex-direction: column; gap: 4px; }

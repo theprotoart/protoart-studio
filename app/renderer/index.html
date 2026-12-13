@@ -470,6 +470,11 @@
           <input ref="settingsPick" type="file" accept=".png,.jpg,.jpeg,.webp,.json,application/json,image/png,image/jpeg,image/webp" hidden @change="onSettingsPicked">
           <button v-if="undoPrompt" class="link ptool-undo" @click="form.prompt = undoPrompt; undoPrompt = null" title="Put the prompt back as it was">↩ undo</button>
         </div>
+        <div v-if="form.model === 'moss_base_mlx'" class="hint moss-speed">
+          <span class="zi-tips-head">⏱ <b>MOSS-Image Base speed</b>
+            <span class="seg"><button :class="{on: mossBaseSpeed() === 'best'}" @click="mossBaseSet('best')" title="Civitai's own settings: 25 steps of ER-SDE">★ Best (25 steps)</button><button :class="{on: mossBaseSpeed() === 'fast'}" @click="mossBaseSet('fast')" title="16 steps of ER-SDE: about a third less time, nearly the same picture">⚡ Faster (16 steps)</button></span></span>
+          <span>{{ (sys.ram_gb || 8) < 16 ? '⚡ Faster is recommended on this Mac: Base fills its memory, so every step is slow (about 20 s at 944×624 on 8 GB). ' : '' }}Guidance 2.5 runs the model twice a step; keep the negative prompt short, and don't put what you're making in it (“person” in the negative of a portrait).</span>
+        </div>
         <div v-if="family === 'zimage'" class="hint zi-tips">
           <span class="zi-tips-head">
             <button class="link small" @click="ziTipsOpen = !ziTipsOpen" :title="ziTipsOpen ? 'Hide the tips' : 'Tags that make Z-Image Turbo look like a real photo, as buttons'">💡 <b>Z-Image Turbo tips</b> {{ ziTipsOpen ? '▾' : '▸' }}</button>

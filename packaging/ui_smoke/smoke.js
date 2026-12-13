@@ -29,6 +29,7 @@ const MOCK = `
       { id: "zimage_turbo_mlx_q4", label: "Z-Image Turbo · 4-bit · ⚡ fast engine", family: "zimage", engine: "mlx", download_gb: 5.9, enough_ram: true },
       { id: "flux_schnell_mlx_q4", label: "FLUX.1 Schnell · 4-bit · ⚡ fast engine", family: "flux", engine: "mlx", downloaded: true, installed: true },
       { id: "krea2_turbo_mlx_mixed", label: "Krea 2 Turbo · mixed 2/4-bit · ⚡ fast engine (8 GB Macs, experimental)", family: "krea2", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
+      { id: "moss_base_mlx", label: "MOSS-Image · Base (for LoRAs trained on Base)", family: "moss", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true, defaults: { width: 1024, height: 1024, steps: 25, cfg: 2.5, sampler: "er_sde" } },
       { id: "qwen21_turbo_mlx_q4", label: "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "qwen21", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
       { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true, cached: true,
         use: { use: "nc", label: "🚫 Personal only", note: "Personal and research use only.", licence: "CC BY-NC 4.0 (Bria)" } },
@@ -540,6 +541,10 @@ const CHECK = `
                                     setTimeout(() => { vm.mock.prev = { data: "/tmp/p1.png", width: 600, height: 400, scale: 1, box: [0, 0, 600, 400], corners: [], turn: 0, found: true }; vm.mock.err = "";
                                                        const t = document.querySelector(".mockup-card"); if (!t) window.__errors.push("i2i-mockup-wrap: no mockup card");
                                                        const mp = document.querySelector(".mock-paint"); if (!mp) window.__errors.push("i2i-mockup-wrap: no print-area tools"); else mp.scrollIntoView({ block: "center" }); }, 60); }],
+      ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
+                                      vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
+                                      if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");
+                                      setTimeout(() => { const t = document.querySelector(".moss-speed"); if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("create-moss-speed: no box (is moss_base_mlx among the fake models?)"); }, 80); }],
       ["chain-wrap", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🌀 Wrap onto shape step
                                vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                vm.flowAdd("wrap"); const n = vm.flow.nodes[vm.flow.nodes.length - 1]; vm.flow.sel = n.id;
