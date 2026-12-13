@@ -77,6 +77,8 @@ when you first use them, and each comes with its own licence that you accept by 
 | Juggernaut Reborn (enhancer) | CreativeML OpenRAIL-M |
 | 4x-UltraSharp (enhancer upscaler) | CC BY-NC-SA 4.0 (non-commercial) |
 | Florence-2 (image to prompt) | MIT |
+| RTMPose-m hand keypoints ([tasmulaev/rtmpose-m-distill](https://huggingface.co/tasmulaev/rtmpose-m-distill), ONNX, a fine-tune of OpenMMLab's RTMPose-m Hand5; ~55 MB, downloaded on first use of 🖐 Fix hands → Follow a correct hand shape, not bundled). Preprocessing and decoding follow [rtmlib](https://github.com/Tau-J/rtmlib) (Apache-2.0) | Apache-2.0 |
+| Z-Image-Turbo Fun ControlNet Union 2.1 lite (alibaba-pai, `Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2601-8steps.safetensors`, ~1.9 GB, downloaded on first use of 🖐 Fix hands with Z-Image and a hand shape, not bundled) | Apache-2.0 |
 | WD v3 tagger (Danbooru tags) | Apache-2.0 |
 | Depth Anything V2 Small | Apache-2.0 |
 | Falconsai nsfw_image_detection (content filter picture checker, optional) | Apache-2.0 |

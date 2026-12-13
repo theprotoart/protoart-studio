@@ -1178,9 +1178,10 @@ class Worker:
             from mflux.models.common.config import ModelConfig
             t0 = time.time()
             q = int(a["quantize"]) if a.get("quantize") else None
-            if kind == "zimage_tile":
+            if kind in ("zimage_tile", "zimage_depth"):
                 from mflux.models.z_image.variants.controlnet.z_image_turbo_controlnet import ZImageTurboControlnet
-                send({"type": "status", "msg": "Loading Z-Image Turbo with its Tile ControlNet (fast engine)…"})
+                send({"type": "status", "msg": "Loading Z-Image Turbo with its " + ("Tile" if kind == "zimage_tile" else "Union (depth)")
+                                               + " ControlNet (fast engine)…"})
                 root = self._tile_root(a["base_path"], a["cn_file"], a.get("cn_config") or {})
                 self.model = ZImageTurboControlnet(quantize=q, model_path=root,
                                                    model_config=ModelConfig.z_image_turbo_controlnet_union_2_1())
@@ -1210,14 +1211,16 @@ class Worker:
             print(f"[mlx] loaded {kind} in {time.time() - t0:.1f}s", file=sys.stderr, flush=True)
         m = self.model
         self.hooks_state = {"steps": int(a.get("steps") or 8), "preview": False}
-        if kind == "zimage_tile":
+        if kind in ("zimage_tile", "zimage_depth"):
             if getattr(m, "text_encoder", None) is None and a["prompt"] not in self.zi_cache:
                 self.key = None  # a new prompt after the text encoder was let go: load again (rare: one prompt per job)
                 return self.control_generate(a)
             from mflux.models.z_image.variants.controlnet.control_types import ControlSpec, ControlType
             from mflux.models.z_image.variants.controlnet.controlnet_util import ZImageControlnetUtil
             ZImageControlnetUtil._preprocess = staticmethod(lambda img, control_type: img)  # Tile: the picture as it is
-            controls = [ControlSpec(type=ControlType.canny, image_path=a["image"], strength=1.0)]
+            # Tile: the picture itself; 🖐 depth (Fix hands): the hand-shape map drawn by hand_shape (already a map)
+            controls = [ControlSpec(type=ControlType.canny if kind == "zimage_tile" else ControlType.depth,
+                                    image_path=a.get("control_image") or a["image"], strength=1.0)]
             if a.get("image_strength") is not None:  # starts from the picture itself: it stays the same subject
                 out = self._ztile_from_picture(m, a, controls)
                 out.save(a["out"])

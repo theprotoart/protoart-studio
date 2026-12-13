@@ -8,6 +8,7 @@ import gc
 import math
 import json
 import os
+import sys
 import random
 import re
 import shutil
@@ -9361,6 +9362,19 @@ class Engine:
         edit = spec.get("family") in ("flux2", "flux3")  # ✏️ an edit model is told what to fix instead
         work = 768 if 0 < total_ram_gb() < 12 else 1024
         started = time.time()
+        # 🖐 a correct hand shape to follow (hand_shape: a skeleton found in each hand, drawn as a depth map), for
+        # Z-Image (its Union ControlNet, depth) and Klein (a second picture); other models redraw as before
+        maps, union = [None] * len(boxes), None
+        if hands and args.get("hand_shape", True) is not False and (edit or spec.get("family") == "zimage"):
+            self.emit({"type": "status", "msg": "🖐 Fix hands: finding each hand's fingers…"})
+            maps = self._hand_maps(image, boxes, work)
+            if any(m is not None for m in maps) and not edit:
+                union = self._zunion_file()
+                if union is None:
+                    maps = [None] * len(boxes)
+            shaped = sum(m is not None for m in maps)
+            self.emit({"type": "status", "msg": f"🖐 Fix hands: {shaped} of {len(boxes)} hand(s) get a correct hand shape to follow"
+                                               + ("" if shaped == len(boxes) else " (the others are redrawn as before)")})
         self._mlx_load(spec, [], **({"variant": "edit"} if edit else {}))
         self.loaded_key = None
         self.family = spec["family"]
@@ -9368,6 +9382,7 @@ class Engine:
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
         tin, tout = tmp / f"{what}_in_{os.getpid()}.png", tmp / f"{what}_out_{os.getpid()}.png"
+        tmap = tmp / f"{what}_shape_{os.getpid()}.png"
         out = image
         try:
             for i, box in enumerate(boxes):
@@ -9389,8 +9404,23 @@ class Engine:
                 req = {"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": work, "height": work,
                        "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0), "seed": seed + i,
                        "out": str(tout), "preview": False}
+                hmap = maps[i] if hands else None
+                if hmap is not None:
+                    hmap.save(tmap)
                 if edit:  # ✏️ Klein: "fix the hand", the crop as the picture it edits
                     req.update(prompt=self._fix_words(what, box, region, prompt), cfg=1.0, image_paths=[str(tin)])
+                    if hmap is not None:  # 🖐 picture 2: the hand's correct shape, as a depth map
+                        req.update(prompt=req["prompt"] + " Picture 2 is a depth map of a correct hand in this pose: "
+                                   "make the hand's fingers and outline match it, five fingers, as a real hand in the "
+                                   "photo (don't draw the map itself).", image_paths=[str(tin), str(tmap)])
+                elif union:  # 🖐 Z-Image follows the hand-shape map (Union ControlNet, depth); a hand with no map
+                    # goes through the same model with the control off
+                    req = {"cmd": "control_generate", "kind": "zimage_depth", "cn_file": union, "cn_config": self.ZTILE_CONFIG,
+                           "quantize": 4, "image": str(tin), "prompt": prompt, "width": work, "height": work, "steps": 8,
+                           "scale": 0.75 if hmap is not None else 0.0, "seed": seed + i, "out": str(tout),
+                           "control_image": str(tmap if hmap is not None else tin),
+                           # (more of the hand redrawn than without a shape: the map keeps it in place)
+                           "image_strength": round(1.0 - min(0.85, change + 0.3), 3), "low_ram": 0 < total_ram_gb() < 16}
                 else:  # (a hand redrawn at half strength keeps the bad hand's outline under the new one: ghost fingers)
                     req.update(init_image=str(tin), image_strength=1.0 - (min(0.8, change + 0.15) if hands else change))
                 self.mlx.request(req, on_event=on_event)
@@ -9402,7 +9432,7 @@ class Engine:
         except mlx_engine.EngineError as e:
             raise UserError(str(e))
         finally:
-            for f in (tin, tout):
+            for f in (tin, tout, tmap):
                 try:
                     f.unlink()
                 except OSError:
@@ -9414,7 +9444,8 @@ class Engine:
         settings.update(model=spec.get("id") or args.get("model") or self.DETAIL_MODEL, prompt=prompt, width=out.width,
                         height=out.height, steps=steps, seed=seed, engine="mlx",
                         **{"hand_fix" if hands else "face_detail": {"found": len(boxes), "faces" if not hands else "hands": len(boxes),
-                                                                     "strength": change, "model": args.get("model") or self.DETAIL_MODEL}},
+                                                                     "strength": change, "model": args.get("model") or self.DETAIL_MODEL,
+                                                                     **({"shaped": sum(m is not None for m in maps)} if hands else {})}},
                         seconds=round(time.time() - started, 1))
         path = self._save(out, settings, suffix="hands" if hands else "faces")
         record = self.library.add_image(path, settings, parent_id=src.get("id") if isinstance(src, dict) else None, kind="faces")
@@ -9464,6 +9495,68 @@ class Engine:
             return hit
         self.emit({"type": "status", "msg": f"Downloading Z-Image's Tile ControlNet (first time only, ~{self.ZTILE_GB:.1f} GB)…"})
         return self._download_once("Z-Image Tile", lambda: hf_hub_download(self.ZTILE_REPO, self.ZTILE_FILE))
+
+    # 🖐 Fix hands → follow a correct hand shape: Z-Image's Union ControlNet 2.1, the lite one (the same 5-layer
+    # layout as the Tile lite: ZTILE_CONFIG; depth among its controls; Apache-2.0)
+    ZUNION_FILE = "Z-Image-Turbo-Fun-Controlnet-Union-2.1-lite-2601-8steps.safetensors"
+
+    def _zunion_file(self):
+        """Z-Image's Union ControlNet (lite) for 🖐 hand shapes, downloaded once; None if it can't be had (then the hand
+        is redrawn as before, without the shape)."""
+        from huggingface_hub import hf_hub_download, try_to_load_from_cache
+        hit = try_to_load_from_cache(self.ZTILE_REPO, self.ZUNION_FILE)
+        if isinstance(hit, str):
+            return hit
+        self.emit({"type": "status", "msg": f"Downloading Z-Image's Union ControlNet for hand shapes (first time only, ~{self.ZTILE_GB:.1f} GB)…"})
+        try:
+            return self._download_once("Z-Image Union", lambda: hf_hub_download(self.ZTILE_REPO, self.ZUNION_FILE))
+        except UserError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            print(f"[hands] Z-Image Union ControlNet not available: {e}", file=sys.stderr, flush=True)
+            return None
+
+    def _hand_pose(self):
+        """🖐 The hand keypoint finder (hand_shape.HandPose; ~55 MB from Hugging Face, Apache-2.0), loaded once."""
+        if getattr(self, "hand_pose", None) is None:
+            import hand_shape
+            from huggingface_hub import hf_hub_download, try_to_load_from_cache
+            hit = try_to_load_from_cache(hand_shape.REPO, hand_shape.FILE)
+            if not isinstance(hit, str):
+                self.emit({"type": "status", "msg": f"Downloading the hand finder (first time only, ~{hand_shape.SIZE_MB} MB)…"})
+                hit = self._download_once("The hand finder", lambda: hf_hub_download(hand_shape.REPO, hand_shape.FILE))
+            self.hand_pose = hand_shape.HandPose(hit)
+        return self.hand_pose
+
+    def _hand_maps(self, image, boxes, work):
+        """🖐 For each hand box: (its square crop region, the hand-shape depth map at work × work) or None where no
+        hand skeleton was found. The crop is detailer.box_crop's, so the map lines up with what's redrawn."""
+        import detailer
+        import hand_shape
+        import numpy as np
+        try:
+            finder = self._hand_pose()
+        except UserError:
+            raise
+        except Exception as e:  # noqa: BLE001  (no finder: the hands are redrawn as before)
+            print(f"[hands] no hand finder: {e}", file=sys.stderr, flush=True)
+            return [None] * len(boxes)
+        rgb = np.asarray(image.convert("RGB"))
+        out = []
+        for box in boxes:
+            try:
+                pts, scores = finder.keypoints(rgb, box)
+            except Exception as e:  # noqa: BLE001
+                print(f"[hands] keypoints failed: {e}", file=sys.stderr, flush=True)
+                out.append(None)
+                continue
+            if not hand_shape.usable(pts, scores, box):
+                out.append(None)
+                continue
+            _c, region, _m = detailer.box_crop(image, box, padding=2.5, work=work)
+            depth, _sil = hand_shape.render(hand_shape.to_crop(pts, region, work), work)
+            out.append(depth)
+        return out
 
     STEPPE_REPO = "TensorForger/Steppe-Flux.2"
     STEPPE_FILE = "steppe_flux_2_200M_1step.safetensors"

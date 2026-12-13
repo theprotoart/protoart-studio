@@ -2802,7 +2802,8 @@
           return run("generate", fromPicture({ use_init_size: false, width: size.w, height: size.h }));
         }
         if (n.type === "handfix")  // 🖐 each hand cut out with room around it, drawn again, put back
-          return run("face_redraw", { path, model: m.id, target: "hands", strength: Number(n.strength) || 0.5, prompt: (n.prompt || "").trim(), seed: this.form.seed });
+          return run("face_redraw", { path, model: m.id, target: "hands", strength: Number(n.strength) || 0.5, prompt: (n.prompt || "").trim(),
+                                      hand_shape: n.handShape !== false, seed: this.form.seed });
         if (n.type === "facedetail" && Logic.faceFast(m))  // 🎭 a newer model: each face cut out, redrawn lightly, put back
           return run("face_redraw", { path, model: m.id, strength: Number(n.strength) || 0.3, prompt: (n.prompt || "").trim(), seed: this.form.seed });
         if (n.type === "facedetail") {  // 🎭 the picture kept (a touch of change), each face redrawn bigger

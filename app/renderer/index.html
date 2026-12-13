@@ -2207,6 +2207,7 @@
               <div v-if="n.type === 'hires'" class="fn-scale"><span>Bigger</span>
                 <div class="seg mod-seg"><button v-for="k in [1.5, 2]" :key="k" :class="{on: (n.scale || 1.5) === k}" @click="n.scale = k; flowSave()"
                   :title="k === 2 ? 'Twice the size (slower; the long side stops at 2048)' : 'One and a half times the size'">×{{ k }}</button></div></div>
+              <label v-if="n.type === 'handfix' && /^(flux[23]_klein|zimage)/.test(String(n.model))" class="check fn-sub" title="Each hand's finger joints are found and a correct five-finger hand in that pose is drawn as a depth map for the model to follow (a ~55 MB hand finder the first time; Z-Image also its Union ControlNet, ~1.9 GB)"><input type="checkbox" :checked="n.handShape !== false" @change="n.handShape = $event.target.checked; flowSave()"> ✋ Follow a correct hand shape</label>
               <label v-if="['redraw', 'hires', 'facedetail', 'handfix'].includes(n.type) && !(n.type === 'handfix' && String(n.model).includes('klein'))" class="fn-strength" :title="n.type === 'facedetail' ? 'How much each face is redrawn: 30–50% fixes it and keeps the person' : n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
                 Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.05" max="1" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
               <div v-if="flowRedrawTip(n)" class="hint fn-tip">💡 {{ flowRedrawTip(n) }}</div>
@@ -5470,6 +5471,7 @@
           <div class="seg">
             <button v-for="a in [[0.35, 'Light'], [0.5, 'Medium'], [0.65, 'Strong']]" :key="a[1]" :class="{on: hf.amount === a[0]}" @click="hf.amount = a[0]">{{ a[1] }}</button>
           </div>
+          <label v-if="hfModel() && /^(flux[23]_klein|zimage)/.test(hfModel().id)" class="check" title="Before each hand is redrawn, its wrist, knuckles and finger joints are found (a hand-keypoint model, ~55 MB the first time) and a correct five-finger hand in that pose is drawn as a depth map; the model follows it while redrawing. Z-Image uses its Union ControlNet for it (~1.9 GB the first time); Klein gets it as a second picture. Hands whose fingers can't be found are redrawn as before."><input type="checkbox" v-model="hf.shape"> ✋ Follow a correct hand shape</label>
           <label>Prompt <button class="link" @click="hf.prompt = HAND_PROMPT" title="The prompt that works best for hands">reset</button></label>
           <textarea v-model="hf.prompt" rows="3" class="det-prompt"></textarea>
           <div class="hint">Tip: start with what the hands are really doing in this picture (“his hand raised in a fist, …”, “her hand resting on his shoulder, …”); don't name things that aren't there, it will draw them.</div>
