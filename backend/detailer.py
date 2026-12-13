@@ -119,9 +119,15 @@ def decode_mask(data, size):
     else:
         im = Image.open(data)
     im.load()
+    m = None
     if im.mode in ("RGBA", "LA") or "transparency" in im.info:
-        m = im.convert("RGBA").split()[-1]  # painted strokes are opaque
-    else:
+        a = im.convert("RGBA").split()[-1]  # painted strokes are opaque
+        lo, _ = a.getextrema()
+        if lo < 250:
+            m = a
+        # (else: opaque all over, a white-on-black mask saved with an alpha channel, as a canvas makes it: its alpha
+        # says "everywhere" — read its light instead, or a marked area would change the whole picture)
+    if m is None:
         m = im.convert("L")
     m = m.resize(size, Image.LANCZOS)
     return m.point(lambda v: 255 if v > 32 else 0)

@@ -420,8 +420,9 @@
       c.width = c.height = size;
       const g = c.getContext("2d");
       if (!g) return null;
-      g.fillStyle = "#000";
-      g.fillRect(0, 0, size, size);
+      // (see-through around the box, not black: the engine reads a mask's opaque part as "change it", so an opaque
+      // black background made the whole picture change)
+      g.clearRect(0, 0, size, size);
       g.filter = "blur(" + Math.round(size / 100) + "px)";
       g.fillStyle = "#fff";
       const x0 = Math.min(b.x0, b.x1), y0 = Math.min(b.y0, b.y1);
