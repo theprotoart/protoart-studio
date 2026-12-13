@@ -7946,6 +7946,11 @@ class Engine:
         ncc = float((o * n).sum() / (np.sqrt((o * o).sum() * (n * n).sum()) + 1e-6))
         return result, (dx, dy), max(0.0, 1.0 - ncc)
 
+    QWEN_OUTPAINT_PROMPT = ("Outpaint: the picture in the middle continues outwards into the blurred border all around it. "
+                            "Replace the blur with sharp, natural detail that continues the scene: the same place, light, "
+                            "colours, perspective, style and grain, with nothing cut off at the old edges. Keep the picture "
+                            "in the middle exactly as it is.")
+
     def outpaint_klein(self, args):
         """↔ Expand with FLUX.2 Klein + the outpaint LoRA: works for any picture, whatever model made it."""
         import mlx_engine
@@ -7981,7 +7986,43 @@ class Engine:
         L = self.OUTPAINT_LORA  # (named in the saved settings)
         h3x = args.get("edit_model") == "h3_image"
         fast = all_models().get(args.get("edit_model") or "")
-        if fast and fast.get("engine") == "mlx" and fast.get("family") in FAST_I2I_FAMILIES:
+        qedit = fast if fast and o.get("edit") and fast.get("family") == "qwen21" and fast.get("mlx_edit_class") else None
+        if qedit:  # ✏️ Qwen-Image 2.1 Edit continues the picture into a soft border (like the Qwen outpainting workflows)
+            fast = None
+        if qedit:
+            import detailer
+            fill, _m = detailer.outpaint_canvas(image, **pads)
+            k = side / max(1.0, (fill.width * fill.height) ** 0.5)
+            width, height = max(256, int(fill.width * k) // 16 * 16), max(256, int(fill.height * k) // 16 * 16)
+            steps = int(qedit["defaults"]["steps"])
+            prompt = self.QWEN_OUTPAINT_PROMPT + (f" Around it: {extra}" if extra else "")
+            tmp = paths.HOME / "tmp"
+            tmp.mkdir(parents=True, exist_ok=True)
+            first, out = tmp / f"qexpand_src_{os.getpid()}.png", tmp / f"qexpand_out_{os.getpid()}.png"
+            fill.resize((width, height), Image.LANCZOS).save(first)
+            try:
+                self._mlx_load(qedit, [], variant="edit")
+                self.loaded_key = None
+                self.family = qedit["family"]
+                self.emit({"type": "status", "msg": "Expanding with Qwen-Image 2.1 Edit (fast engine)…"})
+                self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": width,
+                                  "height": height, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
+                                  "preview": self.previews, "image_paths": [str(first)]},
+                                 on_event=lambda ev: (ev.get("type") == "progress" and self.emit(
+                                     {"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]}))
+                                 or (ev.get("type") in ("preview", "status") and self.emit(ev)))
+                result = Image.open(out).convert("RGB")
+            except mlx_engine.CancelledError:
+                raise Cancelled()
+            except mlx_engine.EngineError as e:
+                raise UserError(str(e))
+            finally:
+                for f in (out, first):
+                    try:
+                        Path(f).unlink()
+                    except OSError:
+                        pass
+        elif fast and fast.get("engine") == "mlx" and fast.get("family") in FAST_I2I_FAMILIES:
             # ⚡ Z-Image Turbo (and the other fast models that start from a picture): the new area pre-filled with
             # smudged edge colours, the whole canvas redrawn from the prompt, then your picture put back below
             import detailer
@@ -8107,14 +8148,14 @@ class Engine:
             secs = time.time() - started
             settings = {"model": args.get("edit_model") if args.get("edit_model") in all_models() else self.EDIT_MODEL, "prompt": prompt, "negative_prompt": "", "width": result.width,
                         "height": result.height, "steps": steps, "cfg": 1.0, "sampler": "flow_euler", "seed": seed,
-                        "engine": "mlx", "loras": [] if h3x or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
-                        "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
+                        "engine": "mlx", "loras": [] if h3x or qedit or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
+                        "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else "qwen21_edit" if qedit else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
                                                                "kept_original": False}}
             path = self._save(result, settings, suffix="expanded")
             record = self.library.add_image(path, settings, parent_id=src.get("id"), kind="outpaint")
             record["thumb"] = str(thumbs.make(record["id"], path, result) or "") or None
             record = self._content_check(record, result)
-            self.emit({"type": "status", "msg": ("MiniMax-H3-Image" if h3x else "FLUX.2") + " redrew the picture a little, so its whole version was kept "
+            self.emit({"type": "status", "msg": ("MiniMax-H3-Image" if h3x else "Qwen-Image 2.1" if qedit else "FLUX.2") + " redrew the picture a little, so its whole version was kept "
                                                 "(pasting your original back would leave seams). Try another seed, or "
                                                 "expand less at a time, to keep the original exactly."})
             self.emit({"type": "image", "record": record})
@@ -8131,11 +8172,11 @@ class Engine:
         orig = canvas.copy()
         result = Image.composite(orig, result, keep)
         secs = time.time() - started
-        print(f"[timing] expand (FLUX.2 outpaint LoRA): {secs:.1f}s for {steps} steps at {width}x{height}", flush=True)
+        print(f"[timing] expand ({'Qwen-Image 2.1 Edit' if qedit else 'FLUX.2 outpaint LoRA'}): {secs:.1f}s for {steps} steps at {width}x{height}", flush=True)
         settings = {"model": args.get("edit_model") if args.get("edit_model") in all_models() else self.EDIT_MODEL, "prompt": prompt, "negative_prompt": "", "width": result.width,
                     "height": result.height, "steps": steps, "cfg": 1.0, "sampler": "flow_euler", "seed": seed,
-                    "engine": "mlx", "loras": [] if h3x or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
-                    "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
+                    "engine": "mlx", "loras": [] if h3x or qedit or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
+                    "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else "qwen21_edit" if qedit else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
                                                            "kept_original": True, "aligned": list(shift)}}
         path = self._save(result, settings, suffix="expanded")
         record = self.library.add_image(path, settings, parent_id=src.get("id"), kind="outpaint")
@@ -8303,6 +8344,25 @@ class Engine:
             return im
         return im.resize((max(64, int(im.width * k) // 16 * 16), max(64, int(im.height * k) // 16 * 16)), Image.LANCZOS)
 
+    def _krea2_edit_lora(self, fname):
+        """✏️ Krea 2's edit LoRA (conradlocke/krea2-identity-edit, V2: personal / non-commercial use, and the Krea 2
+        Community License): the file in your LoRA folders, downloaded by its button in Image to image / Chain."""
+        import krea2_edit
+        stem = os.path.splitext(fname)[0].lower()
+        for l in lora_scan.all_loras(paths.LORAS_DIR):
+            if os.path.splitext(os.path.basename(str(l.get("file") or "")))[0].lower() == stem:
+                return l["file"]
+        raise UserError(f"Krea 2 editing needs its edit LoRA ({fname}, about 460 MB, from {krea2_edit.LORA_REPO}; "
+                        "personal / non-commercial use): press “Get the Krea 2 edit LoRAs” under the model, then try again.")
+
+    def _krea2_reader_dir(self, spec):
+        """Krea's own text reader (it reads pictures too): text_encoder in Krea's download, if it's on this Mac."""
+        try:
+            base = self.krea2_mixed_dirs()[0] / "Krea-2-Turbo (original files)" / "text_encoder"
+            return str(base) if base.is_dir() else None
+        except Exception:  # noqa: BLE001
+            return None
+
     def edit_words(self, args):
         """✨ Edit with words (Image to image): FLUX.2 [klein] changes the picture as described. Optional: a painted
         area (only that part changes; the rest stays exactly as it was) and more pictures to take a style, an object
@@ -8319,7 +8379,7 @@ class Engine:
             return self._moss_edit(args, edit_id, spec)
         if spec and spec.get("flux_fill"):  # 🖌 FLUX.1 Fill: only the painted area
             return self._flux_fill_edit(args, edit_id, spec)
-        if not h3 and (spec is None or spec.get("engine") != "mlx" or not (spec.get("family") in ("flux2", "flux3")
+        if not h3 and (spec is None or spec.get("engine") != "mlx" or not (spec.get("family") in ("flux2", "flux3", "krea2")
                                                                          or spec.get("mlx_edit_class"))):
             edit_id, spec = self.EDIT_MODEL, all_models().get(self.EDIT_MODEL)  # Klein (FLUX.2, FLUX 3) and FIBO 2.0 edit
         if spec is None:
@@ -8346,7 +8406,10 @@ class Engine:
                 raise UserError("Couldn't read the painted area.")
             if not mask.getbbox():
                 mask = None
-        refs = [r for r in (args.get("refs") or []) if isinstance(r, str) and r][:15 if h3 else 3]  # H3: 16 pictures in all
+        krea = spec.get("family") == "krea2" and not h3  # ✏️ Krea 2 with its edit LoRAs (krea2_edit.py)
+        # H3: 16 pictures in all; FLUX 3: 9 more (as its list says); Qwen-Image 2.1: 5 more (3 under 16 GB: each adds to every step); Krea 2: 1 more (each as big as the drawing)
+        most = 15 if h3 else 9 if spec.get("family") == "flux3" else (5 if not 0 < total_ram_gb() < 16 else 3) if spec.get("family") == "qwen21" else 1 if krea else 3
+        refs = [r for r in (args.get("refs") or []) if isinstance(r, str) and r][:most]
         combine = args.get("combine") if isinstance(args.get("combine"), dict) else None
         ref_imgs = []
         import pictures
@@ -8356,8 +8419,8 @@ class Engine:
                 ref_imgs.append(ImageOps.exif_transpose(Image.open(pictures.prepare(r))))
             except Exception:
                 raise UserError(f"Couldn't read the extra picture: {os.path.basename(r)}")
-        if args.get("face_refs") and combine is None and ref_imgs:  # 🔍 a big close-up of each extra picture's face
-            prompt = self._add_face_closeups(ref_imgs, prompt, 15 if h3 else 3)
+        if args.get("face_refs") and combine is None and ref_imgs and not krea:  # 🔍 a big close-up of each extra picture's face
+            prompt = self._add_face_closeups(ref_imgs, prompt, most)
         if combine is not None:  # 🧩 Combine: the scene is picture 1, the characters / things to add are the others
             image, ref_imgs, mask, prompt = self._combine_prepare(image, refs, ref_imgs, combine, prompt)
         stitch = None
@@ -8376,7 +8439,13 @@ class Engine:
         width = max(256, int(image.width * scale) // 16 * 16)
         height = max(256, int(image.height * scale) // 16 * 16)
         steps = max(1, min(12, int(args.get("steps") or spec["defaults"]["steps"])))
-        keep_faces = bool(args.get("keep_faces"))
+        k2 = None
+        if krea:  # its LoRA authors' settings (Turbo, 8 steps, guidance 1): identity (a person) or general (instructions)
+            import krea2_edit
+            kind = "identity" if args.get("krea2_kind") == "identity" else "general"
+            k2 = dict(krea2_edit.settings(kind, two=bool(ref_imgs)), kind=kind)
+            steps = int(k2["steps"])
+        keep_faces = bool(args.get("keep_faces")) and not krea
         faces_redone = 0
         panels_cropped = False
         grey_retried = still_grey = False
@@ -8434,7 +8503,8 @@ class Engine:
         else:
             try:
                 # LoRAs for FLUX.2 (e.g. a model chain step with its own LoRA); Edit with words itself sends none
-                self._mlx_load(spec, [l for l in (args.get("loras") or []) if isinstance(l, dict) and l.get("name")], variant="edit")
+                self._mlx_load(spec, [l for l in (args.get("loras") or []) if isinstance(l, dict) and l.get("name")], variant="edit",
+                               extra_loras=[(self._krea2_edit_lora(k2["lora"]), 1.0)] if k2 else None)
                 self.loaded_key = None
                 self.family = spec["family"]
                 tmp = paths.HOME / "tmp"
@@ -8466,7 +8536,14 @@ class Engine:
                     self._edit_fit(im.convert("RGB"), ref_area).save(p)
                     ref_files.append(str(p))
                 out = tmp / f"edit_out_{os.getpid()}.png"
-                self.emit({"type": "status", "msg": f"Editing with {'FLUX 3 Klein' if spec.get('family') == 'flux3' else 'FIBO 2.0' if spec.get('family') == 'fibo2' else 'FLUX.2 Klein'} (fast engine)…"})
+                self.emit({"type": "status", "msg": f"Editing with {'FLUX 3 Klein' if spec.get('family') == 'flux3' else 'FIBO 2.0' if spec.get('family') == 'fibo2' else 'Krea 2' if krea else 'Qwen-Image 2.1' if spec.get('family') == 'qwen21' else 'FLUX.2 Klein'} (fast engine)…"})
+                k2req = {}
+                if k2:  # picture 1 (yours) on top of the drawing; a second picture (a person to add) beside it, pulled harder
+                    n = len(ref_files)
+                    k2req = {"krea2_edit": {"places": [k2["place_a"] if n > 1 and i == 0 else k2["place"] for i in range(n)],
+                                            "boosts": [k2["ref_boost_a"] if n > 1 and i == 0 else k2["ref_boost"] for i in range(n)],
+                                            "grounding_px": k2["grounding_px"]},
+                             "krea2_te": self._krea2_reader_dir(spec)}
                 face_files = []
                 # one progress bar for the whole job: a retry or a 🙂 Keep faces pass adds its steps to the same bar
                 # (each pass used to start the bar and the time left again, which looked like it was stuck)
@@ -8491,7 +8568,7 @@ class Engine:
                     self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": ew,
                                       "height": eh, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
                                       "preview": self.previews, "image_paths": ref_files,
-                                      "step_reuse": step_reuse(args, steps)}, on_event=on_event)
+                                      "step_reuse": step_reuse(args, steps), **k2req}, on_event=on_event)
                     result = Image.open(out).convert("RGB")
                     cam = args.get("camera") if isinstance(args.get("camera"), dict) else None
                     if cam and (cam.get("layout") or "single") == "single" and not self.cancel_event.is_set():
@@ -8589,6 +8666,8 @@ class Engine:
                     "engine": "h3" if h3 else "mlx", "loras": [], "seconds": round(secs, 1),
                     "edit": {"painted": mask is not None, "extra_pictures": len(refs), "faces_redone": faces_redone,
                              "match_colors": bool(args.get("match_colors")) and mask is None}}
+        if k2:
+            settings["edit"]["krea2_kind"] = k2["kind"]
         if isinstance(args.get("camera"), dict):  # 📷 Camera angle
             settings["camera"] = {k: args["camera"].get(k) for k in ("az", "el", "zoom", "view", "layout")}
             settings["camera"]["panel_cropped"] = panels_cropped

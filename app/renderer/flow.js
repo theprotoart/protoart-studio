@@ -329,11 +329,14 @@
     balanced: "Redraw it fully in the style: its medium, brushwork or line, shapes, colour palette, light and finish, while the content stays exactly the same.",
     strong: "Transform it completely into the style, as if the style's artist had made this picture from scratch: their medium, exaggeration, simplification, palette and finish everywhere, while the subject, the pose and the layout stay recognizable.",
   };
-  const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image", "moss_mlx", "qwen21_turbo_mlx_q4"];  // (✏️ MOSS-Image with its edit LoRA)
+  // ✏️ Krea 2 edits with conradlocke's edit LoRAs (V2: personal / non-commercial use, and the Krea 2 Community License)
+  const KREA2 = { ids: ["krea2_turbo_mlx_mixed", "krea2_turbo_mlx_q4"], repo: "conradlocke/krea2-identity-edit",
+                  files: { identity: "krea2_identity_edit_v2_r64.safetensors", general: "krea2_general_edit_v2_r64.safetensors" } };
+  const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image", "moss_mlx", "qwen21_turbo_mlx_q4", ...KREA2.ids];  // (✏️ MOSS-Image with its edit LoRA)
   const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // fast-engine kinds that start from a picture
 
   const Logic = {
-    TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, TPL_CATS, TPL_MODELS, EDIT_IDS, PORT_GAP, STYLE_AMOUNTS,
+    TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, TPL_CATS, TPL_MODELS, EDIT_IDS, PORT_GAP, STYLE_AMOUNTS, KREA2,
     stylePrompt(amount, extra) {  // 🎨 what a Style transfer step asks the edit model
       return "Picture 1 is the content, Picture 2 is the style: redraw Picture 1 in the style of Picture 2. " +
         (STYLE_AMOUNTS[amount] || STYLE_AMOUNTS.balanced) +
@@ -777,6 +780,27 @@
         if (files.qwen21 && /^qwen21_/.test(n.model || "")) return files.qwen21;  // 🌀 its Qwen-Image 2.1 version (🧑 Head swap)
         return (n.model === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"];
       },
+      flowKrea(n) { return !!n && ["edit", "style"].includes(n.type) && Logic.KREA2.ids.includes(n.model); },
+      flowKreaKind(n) { return n.krea2Kind === "identity" || (!n.krea2Kind && /head|person|face|identity|scene/.test(n.recipe || "")) ? "identity" : "general"; },
+      flowKreaFile(n) { return Logic.KREA2.files[this.flowKreaKind(n)]; },
+      flowKreaLora(n) {  // ✏️ the Krea 2 edit LoRA this step needs, if it's in your LoRA list
+        const want = this.flowKreaFile(n).replace(/\.safetensors$/, "").toLowerCase();
+        return (this.loras || []).find((l) => String(l.name || "").toLowerCase() === want) || null;
+      },
+      async flowKreaDownload(n) {
+        if (n.dl) return;
+        n.dl = true;
+        n.status = "⤓ Downloading the Krea 2 edit LoRA (~460 MB)…";
+        try {
+          await call("lora_hf_download", { repo: Logic.KREA2.repo, file: this.flowKreaFile(n) });
+          await this.refreshLoras();
+          n.status = this.flowKreaLora(n) ? "" : "Downloaded, but it isn't in the LoRA list yet: press ↻ Refresh in Models";
+        } catch (e) {
+          n.status = e.cancelled ? "" : "⚠ Couldn't download it: " + (e.message || e);
+        } finally {
+          n.dl = false;
+        }
+      },
       flowRecipeLora(n) {
         const f = this.flowRecipeFile(n), want = f && f.name.toLowerCase();
         return want ? (this.loras || []).find((l) => String(l.name || "").toLowerCase() === want) || null : null;
@@ -827,16 +851,21 @@
           const m = n.model && this.models.find((x) => x.id === n.model);
           if (m && !this.isInstalled(m)) models.set(m.id, m);
         }
-        const loras = live.filter((n) => n.type === "edit" && this.flowRecipeFile(n) && !this.flowRecipeLora(n));
+        const loras = live.filter((n) => n.type === "edit" && this.flowRecipeFile(n) && !this.flowRecipeLora(n) && !(this.flowKrea && this.flowKrea(n)));
         const seen = new Set();
         const extra = loras.filter((n) => !seen.has(n.recipe) && seen.add(n.recipe)).map((n) => {
           const f = this.flowRecipeFile(n), r = this.flowRecipe(n);
           return { id: "lora:" + r.id, label: `${r.label}: its LoRA (${f.hf ? "Hugging Face" : "Civitai"})`, download_gb: (f.mb || 150) / 1000, license: r.licence, node: n };
         });
-        return { list: [...models.values(), ...extra], loras };
+        const krea = this.flowKrea ? live.filter((n) => this.flowKrea(n) && !this.flowKreaLora(n)) : [];  // ✏️ Krea 2's edit LoRAs
+        const kseen = new Set();
+        for (const n of krea.filter((x) => !kseen.has(this.flowKreaKind(x)) && kseen.add(this.flowKreaKind(x))))
+          extra.push({ id: "lora:krea2_" + this.flowKreaKind(n), label: `Krea 2 edit LoRA (${this.flowKreaKind(n) === "identity" ? "keep the person" : "follow the words"}; Hugging Face)`,
+                       download_gb: 0.46, license: "Personal / non-commercial use (V2) and the Krea 2 Community License", node: n });
+        return { list: [...models.values(), ...extra], loras, krea };
       },
       async flowDownloadsFirst() {
-        const { list, loras } = this.flowDownloads();
+        const { list, loras, krea } = this.flowDownloads();
         if (!list.length) return true;
         if (loadJSON("protoart.askDownloads", true) !== false) {
           if (!this.dl.path && this.loadDownloadsDir) await this.loadDownloadsDir();
@@ -844,6 +873,10 @@
             this.dlAsk = { list, gb: list.reduce((t, m) => t + Number(m.download_gb || 0), 0), resolve, mute: false };
           });
           if (!ok) { this.flow.msg = "Not started: nothing was downloaded."; return false; }
+        }
+        for (const n of krea || []) {
+          if (!this.flowKreaLora(n)) await this.flowKreaDownload(n);
+          if (!this.flowKreaLora(n)) { this.flow.sel = n.id; this.flow.msg = `⚠ Krea 2's edit LoRA couldn't be downloaded (${n.status || "see the step"})`; return false; }
         }
         for (const n of loras) {  // (models download when their step runs; recipe LoRAs now)
           if (!this.flowRecipeLora(n)) await this.flowRecipeDownload(n);
@@ -2783,6 +2816,7 @@
           const loras = [...(lora ? [{ name: lora.name, weight: r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
+                                     ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n) } : {}),
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
                                      ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
@@ -2790,6 +2824,7 @@
         }
         if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
+                                     ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n) } : {}),
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });
         if (n.type === "hand") return this.flowHandWait(n, path, ins.original && ins.original.path);

@@ -508,6 +508,17 @@ function tfStartPrompt(r, words = {}) {  // the look's wording with each choice'
     .map((sl) => tfChoiceText(sl, String(words[sl.id] || sl.dflt || ""))).filter(Boolean);
   return [r.prompt, ...lines].join("\n");
 }
+// 💡 Z-Image Turbo tips: tags that make it look like a real photo (🧴 Real skin adds the first two groups)
+const ZI_REAL_TAGS = [
+  { id: "snap", label: "📱 Snapshot", tags: ["amateur digital snapshot", "candid", "smartphone capture", "high ISO noise", "direct on-camera flash"] },
+  { id: "skin", label: "🧴 Skin", tags: ["visible pores", "visible vellus hair", "subsurface scattering", "detailed skin texture"] },
+  { id: "lens", label: "🔭 Lens", tags: ["wide-angle lens", "barrel distortion", "chromatic aberration", "depth of field"] },
+];
+const ZI_REAL_SKIN = [...ZI_REAL_TAGS[0].tags, ...ZI_REAL_TAGS[1].tags];
+// ✏️ Krea 2 editing: conradlocke's edit LoRAs (V2: personal / non-commercial use, and the Krea 2 Community License)
+const KREA2_EDIT_IDS = ["krea2_turbo_mlx_mixed", "krea2_turbo_mlx_q4"];
+const KREA2_EDIT_REPO = "conradlocke/krea2-identity-edit";
+const KREA2_EDIT_LORAS = { identity: "krea2_identity_edit_v2_r64.safetensors", general: "krea2_general_edit_v2_r64.safetensors" };
 const EDIT_RECIPES = [
   // two-picture recipes without a LoRA (files: null): they work with any edit model (Klein, FLUX 3, MiniMax-H3)
   { id: "anime_to_real", label: "📸 Anime → Real", by: "", files: null, p1: "the anime picture", p2: "a real photo (the look)",
@@ -956,12 +967,16 @@ const EDIT_RECIPES = [
     licence: "no LoRA: the edit model alone" },
   { id: "tf_outfit", label: "👗 Change outfit", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
     nostyle: true, head: "Picture 1 is the reference photo of the person.",
-    tip: "Try clothes on the person: drop separate pieces in their own boxes (a jacket, trousers, shoes, a hat or bag), or a whole outfit, as pictures, words or both (FLUX.2 Klein takes 3 pictures, MiniMax-H3 up to 15: type the rest). Only the pieces you add change; their face, hair, pose and the background stay the same.",
+    tip: "Try clothes on the person: drop separate pieces in their own boxes (a jacket, trousers, shoes, a hat or bag), or a whole outfit, as pictures, words or both (FLUX.2 Klein takes 3 pictures, Qwen-Image 2.1 5, MiniMax-H3 up to 15: type the rest). Only the pieces you add change; their face, hair and the background stay the same. 🧍 Keep the pose fits the clothes to their pose; 👗 Stronger transfer copies the clothes more exactly (the pose may change a little). Qwen-Image 2.1 copies clothes best.",
     slots: [{ id: "top", kind: "item", noun: "top", label: "Top or jacket (optional)", add: "A top or jacket: {x}." },
             { id: "bottom", kind: "item", noun: "trousers or skirt", label: "Trousers or skirt (optional)", add: "Trousers or skirt: {x}." },
             { id: "shoes", kind: "item", noun: "shoes", label: "Shoes (optional)", add: "Shoes: {x}." },
             { id: "extra", kind: "item", noun: "accessory", label: "Hat, bag or jewellery (optional)", add: "An accessory: {x}." },
-            { id: "outfit", kind: "item", noun: "outfit", label: "Or a whole outfit (optional)", add: "A whole outfit: {x}." }],
+            { id: "outfit", kind: "item", noun: "outfit", label: "Or a whole outfit (optional)", add: "A whole outfit: {x}." },
+            // 🎚 like the try-on workflows for Qwen-Image 2.1: the person's pose kept, or the clothes copied more exactly
+            { id: "transfer", kind: "choice", label: "How", dflt: "keep",
+              options: [["keep", "🧍 Keep the pose", "Keep the pose, the framing and the background exactly as in Picture 1; fit the new clothes to that pose."],
+                        ["strong", "👗 Stronger transfer", "Copy each new piece exactly as it is in its picture: the same cut, length, colours, pattern, fabric, logos, print and small details, even where the pose or framing must change a little to show it; never simplify or restyle it."]] }],
     prompt: "Dress the person in Picture 1 in the new clothes listed below: each piece fitted naturally to their body and pose, with realistic folds, fit and light, and styled together as one outfit. Change only the pieces listed; everything else they wear stays as it is. Keep their face, identity, hair, skin tone, pose, body shape and the background of Picture 1 exactly the same.",
     licence: "no LoRA: the edit model alone" },
   { id: "tf_into_scene", label: "🏞 Into a scene", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
@@ -1990,7 +2005,7 @@ const protoartApp = createApp({
       pausedAt: 0,
       requeue: [],           // jobs to re-send after a Force stop restart
       libHasMore: false,
-      startDragOver: false, editRefOver: false, recipeBusy: false, recipeMsg: "",
+      startDragOver: false, editRefOver: false, recipeBusy: false, recipeMsg: "", krea2Msg: "", ziTipsOpen: false,
       POSE_VIEWS, poseLib: { open: false, again: false, list: null, cat: "", q: "", thumbs: {}, sel: null, view: "front", busy: false, msg: "", addDesc: true, loading: false },
       lastEnhanced: null,
       undoPrompt: null,
@@ -2207,6 +2222,11 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>✏️ Krea 2 edits pictures</b>: in Image to image → Edit with words (and a Chain ✏️ Edit step) pick <b>Krea 2 Turbo · ✨ Edit with words</b>. Choose <b>🧑 Keep the person</b> (a person in a new scene, pose or outfit, face kept; add one More picture to put that person into your picture) or <b>✏️ Follow the words</b> (light, style, add or remove things). It uses an edit LoRA made for Krea 2 (about 460 MB, downloaded the first time; for personal, non-commercial use) and reads your words together with the pictures. 8 steps.",
+              "<b>👗 Change outfit: Keep the pose or Stronger transfer</b>: a new switch on the 👗 Change outfit look. 🧍 Keep the pose fits the clothes to the person as they stand; 👗 Stronger transfer copies each piece more exactly (cut, pattern, logos), even if the pose moves a little. Qwen-Image 2.1 copies clothes best.",
+              "<b>💡 Z-Image Turbo tips and 🧴 Real skin</b> (Create, under the prompt tools, with Z-Image picked): one tick adds the snapshot and skin tags that make it look like a real phone photo with real skin; ▸ shows every tag as a button (snapshot, skin, lens) to add or take out one at a time.",
+              "<b>↔ Expand with Qwen-Image 2.1</b>: Image to image → Expand → Fill the new area with <b>✏️ Qwen-Image 2.1</b>. Its edit model continues the scene into the new area; your picture is put back exactly.",
+              "<b>More pictures for Qwen-Image 2.1 and FLUX 3</b>: Qwen-Image 2.1 edits now take up to 5 More pictures on Macs with 16 GB or more (3 on smaller Macs), and FLUX 3 really uses all 9 its list offers (only 3 were used before).",
               "<b>🧑 Head swap with Qwen-Image 2.1</b>: pick Qwen-Image 2.1 as the edit model (Image to image or a Chain step) and the 🧑 Head swap recipe uses BFS's own Qwen-Image 2.1 version of its LoRA (MIT, downloaded the first time). 🔀 Version → Alternative copies the expression more closely.",
               "<b>⏳ Chain's queue, one row per chain</b>: each queued chain shows the models it uses (🧠 FLUX.2 Klein 9B…), <b>▸</b> opens it to see every step in the order it runs, with its model, its words and its LoRAs, <b>↑ ↓</b> change the order and <b>✕ Cancel</b> takes just that chain out (the others stay). The ⏳ Running line shows the model of the step running now.",
               "<b>✋ Touch up in PhotoCraft</b> (Chain): every step that has made a picture has a <b>✋ Touch up in PhotoCraft</b> button (also on right-click, and in ＋ 🧰 Tools ▾ for the last picture). One click: the picture and your original photo open side by side in PhotoCraft; fix it by hand, <b>save (⌘S)</b>, and it comes back as that step's picture. No extra step, nothing to set. (Before anything is made, ＋ ✋ Touch up adds a stop that does it when the chain gets there.) The ✋ Touch up step has an optional <b>original</b> input: cable any picture into it (a face photo, say) and that one opens beside the result instead of the photo the chain started with; the step's button then uses it too.",
@@ -3091,6 +3111,10 @@ const protoartApp = createApp({
               "<b>Max size</b> switch: click it to step to the next size, drag to turn it, or click a label (Small, Medium, Large). If you type your own width and height it shows <i>custom size</i>.",
               "<b>Toggle switches</b>: lever up = on, down = off. Buttons that are on light up amber.",
               "<b>Top panel</b>: Power, Busy and Fault lights; amber clocks for the time left on the current job and on the whole queue (--:-- while there's no honest figure yet, e.g. a model still loading past its usual time; the first run on a model is a guess); the <b>VU meter</b> needle shows the same progress as the progress bar, and its lamp warms up while a job runs. The clocks and meter are hidden on Library, Settings and How to." ] },
+            { h: "💡 Z-Image Turbo: real photos, real skin", items: [
+              "With Z-Image picked, <b>💡 Z-Image Turbo tips</b> sits under the prompt tools. Tick <b>🧴 Real skin</b> to add the snapshot and skin tags (amateur digital snapshot, candid, smartphone capture, high ISO noise, direct on-camera flash, visible pores, visible vellus hair, subsurface scattering, detailed skin texture); untick to take them out again. <b>▸</b> shows each tag as a button, plus the lens tags (wide-angle lens, barrel distortion, chromatic aberration, depth of field).",
+              "Leave the negative prompt empty (Z-Image Turbo doesn't use it). To give a picture you already have real skin, use Image to image → Change it with Z-Image at a strength of 0.60–0.70.",
+            ] },
             { h: "Prompt helpers", items: [
               "<b>Negative prompt ✨ suggest / 🎲 random</b> (next to <i>Negative prompt</i>, in Create and Image to image): writes a negative prompt that fits your prompt and model: tags for SD 1.5 / SDXL / Pony / Illustrious (with each one's own low-quality tags), plain words for ERNIE and FLUX, and the opposite of the style you asked for (a cartoon prompt avoids “realistic, photo, 3d”). 🎲 random adds a few extra fixes each time; ↩ undo puts yours back. Your embeddings stay in.",
               "<b>🎲 Random prompt</b> and <b>✨ enhance</b> also write the matching negative prompt, unless you typed your own. With FLUX, FLUX.2 or ERNIE the random prompt is a scene written in sentences; with SD 1.5 / SDXL it's tags. Enhance writes tags for SDXL and Pony too.",
@@ -3290,6 +3314,12 @@ const protoartApp = createApp({
               "<b>ControlNet Union ProMax</b> (SDXL models): in 2 · ControlNet pick a <i>Union ProMax</i> type (Canny, Depth, OpenPose, Line art, Scribble, Soft edges, Tile). One ~2.5 GB download covers them all. On 8 GB use 768–1024 px.",
               "<b>Which one should I use?</b> The same person in different pictures → Image prompt · <b>Face</b> (a close-up photo). A picture's style, outfit or colours → Image prompt · <b>Stronger</b>. A pose, drawing, silhouette or layout → <b>ControlNet</b> (OpenPose for poses, Line art or Scribble for drawings, Canny or Depth for shapes). They combine: Face + an OpenPose ControlNet keeps the person and copies the pose.",
               "<b>Any model can start from a picture</b> now except FLUX.2 Klein (which uses ✨ Edit with words): SD 1.5, SDXL, Anima, FLUX.1 Schnell and ERNIE (fast engine)." ] },
+            { h: "✏️ Editing with Krea 2", items: [
+              "Pick <b>Krea 2 Turbo · ✨ Edit with words</b> in the model list at the top of Image to image (or in a Chain ✏️ Edit step). Then choose what kind of edit: <b>🧑 Keep the person</b> keeps a person's face and look while you change the scene, the pose or the clothes (“she is sitting in a café by the window”); <b>✏️ Follow the words</b> does other changes (“make it night, with neon light”, “remove the car”).",
+              "<b>Put a person into your picture</b>: with 🧑 Keep the person, your picture is the scene and one picture in <b>More pictures</b> is the person to add. Say where and what they're doing.",
+              "The first time, press <b>⬇ Get its edit LoRA</b> (about 460 MB, from Hugging Face; Chain asks before it runs). The LoRAs are free for <b>personal, non-commercial use</b> only, plus Krea 2's own licence. Use them only on pictures of people who agreed.",
+              "Krea 2 reads your words together with the pictures: it needs Krea's own text reader (in Krea's download, which 🪶 Krea 2's small copy is made from) or Qwen3-VL-4B-Instruct on this Mac. 8 steps; on an 8 GB Mac with the small copy, expect a few minutes.",
+            ] },
             { h: "Starting from a picture", items: [
               "<b>A badly damaged face</b> (stains, paint, tears): Tools → Restore faces → 🩹 Repair with photos of them… puts the picture in Chain's face-repair chain; choose one or two clear photos of the same person in its 🖼 steps (front-facing, similar age and light work best), then ▶ Run chain. If the face still drifts, raise the Face swap step's Likeness.",
               "<b>Put the original face back by hand</b>: on the result, ✏️ Edit with its original (picture details) or ✏️ Edit in PhotoCraft with the original (a Chain step) opens both pictures in PhotoCraft. Select the face in the original, copy, paste it on the result, line it up and soften the edge, then save (⌘S): the fixed picture comes back to the Library, or to the Chain step.",
@@ -3334,6 +3364,7 @@ const protoartApp = createApp({
               "An add-on is a small tool someone made for Protoart Studio. To add one: <b>Models → 📥 Add from link</b>, paste its GitHub or Codeberg link, press <b>Check</b>. You'll see what it does, who made it, its licence and whether it uses the internet. Install only add-ons from people you trust.",
               "Press <b>Install</b> (it downloads the version you saw and whatever it needs, in its own space). It then has a card in <b>Tools</b>: open a picture, set its options, press <b>🧩 Run</b>. Results go to the Library. <b>Remove</b> on the card deletes it; Check its link again to see if there's an update." ] },
             { h: "↔ Expand (outpaint)", items: [
+              "<b>✏️ Qwen-Image 2.1</b> under Fill the new area with: the Qwen-Image 2.1 edit model gets your picture with a soft border around it and continues the scene into it; your picture itself is pasted back exactly. Optional: say in the prompt what should appear around it. It takes about as long as a Qwen-Image 2.1 edit (non-commercial licence, like the model).",
               "Just want more room around the subject? The <b>↔ Expand the background</b> tile (✨ Edit with words → 🛠 Edit, restore &amp; technical) zooms out with the edit model in one step: the picture stays the same size, with more of the place around the subject.",
               "Choose <b>Expand</b> and how many pixels to add on each side (or use <i>make it wider / taller</i>). The new area is filled in to match.",
               "<b>Fill the new area with ✨ FLUX.2 + outpaint LoRA</b> (the default): works on any picture, whatever model made it (SD 1.5, SDXL, FLUX, a photo). It uses FLUX.2 Klein (the Edit with words model) with <b>fal's outpaint LoRA</b> (Apache-2.0, free to use, 76 MB, downloaded once). The picture goes in with a green border where the new area will be, and the model fills it in. The prompt is optional: add what should appear around the picture. Your picture itself is kept exactly as it was.",
@@ -7625,6 +7656,18 @@ const protoartApp = createApp({
       if (!(await this.confirmAsk("Stop using this LoRA folder?", d + "\n\nIts LoRAs leave the list; the files stay where they are."))) return;
       this.loraDirs = await call("lora_dirs_set", { dirs: this.loraDirs.dirs.filter((x) => x !== d) });
       await this.refreshLoras();
+    },
+    ziTagGroups() { return ZI_REAL_TAGS; },
+    promptHasTag(t) { return new RegExp("(^|,\\s*)" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*(,|$)", "i").test(this.form.prompt || ""); },
+    ziToggleTag(t, on = !this.promptHasTag(t)) {  // a tag at the end of the prompt, or taken out of it
+      const parts = String(this.form.prompt || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const rest = parts.filter((x) => x.toLowerCase() !== t.toLowerCase());
+      this.form.prompt = (on ? [...rest, t] : rest).join(", ");
+    },
+    ziRealSkinOn() { return ZI_REAL_SKIN.every((t) => this.promptHasTag(t)); },
+    ziRealSkin(on) {  // 🧴 Real skin: the snapshot and skin tags, all in or all out
+      for (const t of ZI_REAL_SKIN) this.ziToggleTag(t, on);
+      if (on) this.status = "🧴 Real skin: snapshot and skin tags added to the prompt. Leave the negative prompt empty (Z-Image Turbo doesn't use it); to add real skin to a picture you have, use Image to image → Change it at a strength of 0.60–0.70.";
     },
     async useFlowDpo() {  // ✨ Z-Image Turbo's Flow-DPO lighting LoRA (F16, Apache-2.0): download once, add at 0.6
       if (this.recLoraBusy) return;
@@ -11941,7 +11984,10 @@ const protoartApp = createApp({
     },
     EDIT_RECIPES() { return EDIT_RECIPES; },
     EDIT_QUICK() { return this.editModelId() === "h3_image" ? [...H3_QUICK, ...EDIT_QUICK] : EDIT_QUICK; },
-    editRefMax() { return this.editModelId() === "h3_image" ? 15 : this.editModelId() === "flux3_klein_mlx_q4" ? 9 : 3; },  // H3 takes up to 16 pictures in all
+    editRefMax() {  // H3 takes up to 16 pictures in all; Qwen-Image 2.1 5 more (3 under 16 GB); Krea 2 one (a person to put in the scene)
+      const id = this.editModelId();
+      return id === "h3_image" ? 15 : id === "flux3_klein_mlx_q4" ? 9 : /^qwen21_/.test(id) ? (this.sys.ram_gb && this.sys.ram_gb < 16 ? 3 : 5) : KREA2_EDIT_IDS.includes(id) ? 1 : 3;
+    },
     expandFastModel() {  // ↔ Expand with the ⚡ fast-engine model at the top (Z-Image Turbo…): ones that start from a picture
       const m = this.currentModel;
       return m && m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached !== false ? m : null;
@@ -11949,7 +11995,7 @@ const protoartApp = createApp({
     h3EditArgs() {  // MiniMax-H3-Image's edit size (768 / 896 / 1024) and how big the extra pictures go in
       // on a Mac under 16 GB an edit has no ⚡ speed (it needs a 2048 work size, which runs out of memory there)
       return { h3_side: this.form.h3_side || "", h3_ref_detail: !!this.form.h3_ref_detail, h3_speed: this.h3SpeedEdit() ? this.form.h3_speed || "" : "",
-               h3_sampler: this.form.h3_sampler || "" };
+               h3_sampler: this.form.h3_sampler || "", krea2_kind: this.form.krea2_kind === "identity" ? "identity" : "general" };
     },
     h3RoleOf(i) {  // 🧩 the role of picture i (0 = your picture, 1… = More pictures)
       const r = this.form.h3_roles || [];
@@ -12256,7 +12302,7 @@ const protoartApp = createApp({
     // a recipe's LoRA goes first, yours after it
     editLoraFamily(id = this.editModelId()) {
       return /^flux2_klein/.test(id) ? "flux2" : id === "h3_image" ? "h3" : id === "moss_mlx" ? "moss" : id === "flux3_klein_mlx_q4" ? "flux3"
-        : /^qwen21_/.test(id) ? "qwen21" : "";
+        : /^qwen21_/.test(id) ? "qwen21" : /^krea2_/.test(id) ? "krea2" : "";
     },
     editLoraOptions() {
       const fam = this.editLoraFamily(), have = new Set((this.form.edit_loras || []).map((l) => l.name));
@@ -12283,7 +12329,8 @@ const protoartApp = createApp({
       const name = this.editPresetName.trim(), f = this.form;
       if (!name) return;
       const settings = { edit_model: this.editModelId(), recipe: f.edit_recipe || "", loras: f.edit_loras || [], keep_faces: f.keep_faces !== false,
-                         match_colors: !!f.match_colors, face_refs: !!this.faceRefs, h3_side: f.h3_side || "", h3_speed: f.h3_speed || "", h3_sampler: f.h3_sampler || "" };
+                         match_colors: !!f.match_colors, face_refs: !!this.faceRefs, h3_side: f.h3_side || "", h3_speed: f.h3_speed || "", h3_sampler: f.h3_sampler || "",
+                         krea2_kind: f.krea2_kind || "" };
       if (this.editPresetWords) settings.prompt = f.prompt || "";
       this.editPresets = await call("edit_presets_save", { name, settings }).catch((e) => { this.error = e.message; return this.editPresets; });
       Object.assign(this, { editPresetSel: name, editPresetName: "", editPresetOpen: false });
@@ -12303,7 +12350,7 @@ const protoartApp = createApp({
       if (s.keep_faces != null) f.keep_faces = !!s.keep_faces;
       if (s.match_colors != null) f.match_colors = !!s.match_colors;
       if (s.face_refs != null) { this.faceRefs = !!s.face_refs; this.saveFaceRefs(); }
-      for (const k of ["h3_side", "h3_speed", "h3_sampler"]) if (s[k] != null) f[k] = s[k];
+      for (const k of ["h3_side", "h3_speed", "h3_sampler", "krea2_kind"]) if (s[k] != null) f[k] = s[k];
       const miss = this.editPresetMissing(s);
       this.status = miss.length ? `Edit preset “${name}” applied, but these LoRAs aren't on this Mac: ${miss.join(", ")}` : `💾 Edit preset “${name}” applied`;
     },
@@ -13970,8 +14017,10 @@ const protoartApp = createApp({
         await this.runJob("edit_words", { init_image: f.init_image, prompt: f.prompt || "", seed: f.seed,
                                           ...(f.outpaint_engine === "h3" ? { edit_model: "h3_image", ...this.h3EditArgs() }
                                             : f.outpaint_engine === "fast" && this.expandFastModel() ? { edit_model: this.expandFastModel().id }
-                                            : f.outpaint_engine === "fill" && this.editModelFill() ? { edit_model: "flux_fill_mlx" } : {}),
-                                          outpaint: { left: o.left || 0, right: o.right || 0, top: o.top || 0, bottom: o.bottom || 0 } });
+                                            : f.outpaint_engine === "fill" && this.editModelFill() ? { edit_model: "flux_fill_mlx" }
+                                            : f.outpaint_engine === "qwen" && this.editModelQwen() ? { edit_model: "qwen21_turbo_mlx_q4" } : {}),
+                                          outpaint: { left: o.left || 0, right: o.right || 0, top: o.top || 0, bottom: o.bottom || 0,
+                                                      ...(f.outpaint_engine === "qwen" ? { edit: true } : {}) } });
         return;
       }
       if (f.i2i_mode === "change" && this.currentModel?.engine === "mlx" && FAST_I2I.includes(this.family) && !f.control.type)
@@ -14118,6 +14167,13 @@ const protoartApp = createApp({
         if (!["edit", "camera"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
         return;
       }
+      if (KREA2_EDIT_IDS.includes(id)) {  // ✏️ Krea 2 with its edit LoRAs: ✨ Edit with words only
+        this.form.edit_model = id;
+        if (this.form.i2i_mode !== "edit") this.setI2iMode("edit");
+        this.status = "Krea 2 edits with an edit LoRA (about 460 MB the first time; personal / non-commercial use): " +
+          "🧑 Keep the person for a person in a new scene, pose or outfit; ✏️ Follow the words for other changes. Up to 1 More picture.";
+        return;
+      }
       if (id === "fibo2_turbo_mlx_q4") {  // FIBO 2.0 Edit Turbo: ✨ Edit with words (keeps what you don't name)
         this.form.edit_model = id;
         if (!["edit", "camera", "combine"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
@@ -14181,6 +14237,28 @@ const protoartApp = createApp({
     editModelQwen() {  // ✏️ Qwen-Image 2.1 Turbo edits too (the same download; 8 GB Macs read in turn; non-commercial)
       return this.models.find((m) => m.id === "qwen21_turbo_mlx_q4") || null;
     },
+    editModelsKrea() {  // ✏️ Krea 2 edits too, with conradlocke's edit LoRAs (krea2_edit.py): the Krea 2 models on this list
+      return KREA2_EDIT_IDS.map((id) => this.models.find((m) => m.id === id)).filter(Boolean);
+    },
+    krea2EditLoras() {  // the two edit LoRAs: is each in your LoRA list?
+      const have = new Set((this.loras || []).map((l) => String(l.name || "").toLowerCase()));
+      return Object.entries(KREA2_EDIT_LORAS).map(([kind, file]) => ({ kind, file, ok: have.has(file.replace(/\.safetensors$/, "").toLowerCase()) }));
+    },
+    krea2EditReady() {  // the LoRA for the kind of edit picked is here
+      const k = this.form.krea2_kind === "identity" ? "identity" : "general";
+      return this.krea2EditLoras().some((l) => l.kind === k && l.ok);
+    },
+    async krea2EditGet() {  // ⬇ the edit LoRA for the kind picked, from Hugging Face (into your LoRA folder for Krea 2)
+      const k = this.form.krea2_kind === "identity" ? "identity" : "general";
+      this.krea2Msg = "Downloading the Krea 2 edit LoRA (~460 MB)…";
+      try {
+        await call("lora_hf_download", { repo: KREA2_EDIT_REPO, file: KREA2_EDIT_LORAS[k] });
+        await this.refreshLoras();
+        this.krea2Msg = this.krea2EditReady() ? "✓ Ready" : "Downloaded: press ↻ Refresh in Models if it isn't listed yet.";
+      } catch (e) {
+        this.krea2Msg = e.cancelled ? "" : "Couldn't download it: " + (e.message || e);
+      }
+    },
     editModelMoss() {  // ✏️ MOSS-Image with its edit LoRA (the picture and up to 3 more as references)
       return this.models.find((m) => m.id === "moss_mlx") || null;
     },
@@ -14197,6 +14275,10 @@ const protoartApp = createApp({
       if (this.form.edit_model === "flux3_klein_mlx_q4" && this.editModelF3() && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "flux3_klein_mlx_q4";
       if (this.form.edit_model === "qwen21_turbo_mlx_q4" && this.editModelQwen() && !this.editRamBlocked(this.editModelQwen())
           && !["outpaint", "inpaint", "combine"].includes(this.form.i2i_mode)) return "qwen21_turbo_mlx_q4";
+      if (KREA2_EDIT_IDS.includes(this.form.edit_model) && this.form.i2i_mode === "edit") {
+        const k = this.models.find((m) => m.id === this.form.edit_model);
+        if (k && !this.ramBlocked(k)) return k.id;
+      }
       if (this.form.edit_model === "fibo2_turbo_mlx_q4" && this.editModelFibo() && !this.ramBlocked(this.editModelFibo())
           && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "fibo2_turbo_mlx_q4";
       const nine = this.editModel9();

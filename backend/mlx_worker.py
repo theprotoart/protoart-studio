@@ -722,6 +722,66 @@ class Worker:
         gc.collect()
         mx.clear_cache()
 
+    def _krea2_vision_places(self, given=None):
+        """Where Qwen3-VL's vision tower may be: Krea's own text reader download has it (text_encoder/*.safetensors,
+        keys visual.*); else the same reader from Qwen (Qwen3-VL-4B-Instruct) if it's on this Mac."""
+        out = [given] if given else []
+        if self.path:
+            p = Path(self.path)
+            out += [p / "text_encoder", p.parent / "Krea-2-Turbo (original files)" / "text_encoder"]
+        try:
+            from huggingface_hub import snapshot_download
+            out.append(snapshot_download("Qwen/Qwen3-VL-4B-Instruct", local_files_only=True,
+                                         allow_patterns=["*.safetensors", "config.json"]))
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def _krea2_edit_read(self, prompt, pictures, grounding_px, given=None):
+        """✏️ Krea 2 editing: the instruction read together with the pictures (Qwen3-VL's vision tower beside Krea 2's
+        text reader), kept in self.k2_cache under krea2_edit.cache_key. The picture model is out of memory meanwhile
+        unless its own reader is loaded (big Macs)."""
+        import krea2_edit
+        import mlx.core as mx
+        from PIL import Image
+        found = krea2_edit.find_vision(self._krea2_vision_places(given))
+        if not found:
+            raise RuntimeError("Krea 2 editing needs Krea 2's original text reader (text_encoder from Krea's download, "
+                               "which also reads pictures) or Qwen3-VL-4B-Instruct on this Mac")
+        m = self.model
+        reader = getattr(m, "text_encoder", None) if m is not None else None
+        own = reader is None
+        if own:
+            if _krea2_mixed_copy(self.path):
+                import krea2_mixed
+                reader = krea2_mixed.load_reader(self.path)
+            else:
+                from mflux.models.common.weights.loading.weight_applier import WeightApplier
+                from mflux.models.common.weights.loading.weight_loader import WeightLoader
+                from mflux.models.krea2.model.krea2_text_encoder.text_encoder import Krea2TextEncoder
+                _, ReaderOnly, _ = self._krea2_defs()
+                weights = WeightLoader.load(weight_definition=ReaderOnly, model_path=self.path)
+                reader = Krea2TextEncoder()
+                WeightApplier.apply_and_quantize(weights=weights, quantize_arg=None, weight_definition=ReaderOnly,
+                                                 models={"text_encoder": reader})
+                del weights
+        vision = krea2_edit.load_vision(found)
+        try:
+            pics = [Image.open(p).convert("RGB") for p in pictures]
+            tok = (self.k2_tok or getattr(m, "tokenizers", None) or {})["qwen3vl"]
+            emb = krea2_edit.encode_grounded(reader, vision, getattr(tok, "tokenizer", tok), prompt, pics, grounding_px)
+        finally:
+            del vision
+            if own:
+                del reader
+            gc.collect()
+            mx.clear_cache()
+        if len(self.k2_cache) > 16:
+            self.k2_cache.clear()
+        self.k2_cache[(krea2_edit.cache_key(prompt, pictures, grounding_px), None, 1.0)] = (emb, None)
+        print(f"[mlx] Krea 2 edit: read the words with {len(pictures)} picture(s), {emb.shape[1]} tokens "
+              f"(vision from {found[0]})", file=sys.stderr, flush=True)
+
     @staticmethod
     def _qwen21_defs():
         """Qwen-Image 2.1's weight list split in two: (the whole list, the text reader alone, everything else)."""
@@ -1297,7 +1357,32 @@ class Worker:
                 missing = False
             except Exception as e:  # mflux changed inside: reload the whole model instead
                 print(f"[mlx] FLUX.2 text encoder reload failed ({e}); reloading the model", file=sys.stderr, flush=True)
-        if self.family == "krea2" and getattr(m, "text_encoder", 1) is None:
+        k2edit = None
+        if self.family == "krea2" and a.get("image_paths"):
+            # ✏️ Krea 2 editing (identity / general edit LoRAs): the words are read with the pictures, which also go
+            # into the drawing as clean reference latents beside it (krea2_edit)
+            import krea2_edit
+            k2edit = dict(a.get("krea2_edit") or {})
+            pics = list(a["image_paths"])
+            gp = int(k2edit.get("grounding_px") or krea2_edit.GROUNDING_PX)
+            key = krea2_edit.cache_key(a["prompt"], pics, gp)
+            if (key, None, 1.0) not in self.k2_cache:
+                send({"type": "status", "msg": "Krea 2: reading the instruction with the pictures…"})
+                inside = getattr(m, "text_encoder", None) is not None
+                if not inside:
+                    repo, base, loras, variant, q = self.key[:5]
+                    self.model = m = None
+                    gc.collect()
+                    mx.clear_cache()
+                self._krea2_edit_read(a["prompt"], pics, gp, a.get("krea2_te"))
+                if not inside:
+                    self.load(repo, base, list(loras), self.low_ram, force=True, revision=self.revision,
+                              variant=variant, quantize=q)
+                    m = self.model
+            m.prompt_cache = self.k2_cache
+            a = dict(a, prompt=key, cfg=1.0, negative_prompt=None)
+            cfg, neg, missing = 1.0, None, False
+        elif self.family == "krea2" and getattr(m, "text_encoder", 1) is None:
             # 🪶 Krea 2 on a 16 GB Mac: a new prompt is read with the picture model out of memory, then it's loaded again
             # (the same prompt again, e.g. more seeds, starts at once)
             k2neg = neg if neg and cfg > 1.0 else None
@@ -1375,7 +1460,18 @@ class Worker:
                 raise RuntimeError("this model can't start from a picture on the fast engine")
             kw["image_path"] = a["init_image"]
             kw["image_strength"] = float(a.get("image_strength") or 0.4)
-        if a.get("image_paths"):
+        if k2edit is not None:
+            import krea2_edit
+            from PIL import Image
+            krea2_edit.install()
+            n = len(a["image_paths"])
+            places = k2edit.get("places") or ["aligned"] * n
+            boosts = k2edit.get("boosts") or [1.0] * n
+            refs = krea2_edit.encode_refs(m.vae, [Image.open(p).convert("RGB") for p in a["image_paths"]],
+                                          int(a["width"]), int(a["height"]))
+            m.transformer.edit_refs = [{"latent": lat, "place": places[min(i, len(places) - 1)],
+                                        "boost": float(boosts[min(i, len(boosts) - 1)])} for i, lat in enumerate(refs)]
+        elif a.get("image_paths"):
             import inspect
             generic_edit = bool(self.cls_path) and "image_paths" in inspect.signature(m.generate_image).parameters  # (FIBO 2.0's edit model)
             if not generic_edit and (self.family not in ("flux2", "flux3") or (self.key and self.key[3] != "edit")):
@@ -1390,7 +1486,11 @@ class Worker:
             kw["redux_image_strengths"] = [float(x) for x in (a.get("redux_strengths") or [])] or None
         rgba = a.get("rgba") if self.family == "flux2" else None
         self.keep_final, self.final = bool(rgba), None
-        res = m.generate_image(**kw)
+        try:
+            res = m.generate_image(**kw)
+        finally:
+            if k2edit is not None:
+                m.transformer.edit_refs = None
         if rgba and self.final is not None:  # ✂️ see-through result: the alpha branch beside the decoder
             res.image = self._rgba(rgba)
         self.keep_final, self.final = False, None

@@ -28,6 +28,8 @@ const MOCK = `
       { id: "klein", label: "FLUX.2 Klein 4B · 4-bit", family: "flux2", engine: "mlx", downloaded: true, installed: true },
       { id: "zimage_turbo_mlx_q4", label: "Z-Image Turbo · 4-bit · ⚡ fast engine", family: "zimage", engine: "mlx", download_gb: 5.9, enough_ram: true },
       { id: "flux_schnell_mlx_q4", label: "FLUX.1 Schnell · 4-bit · ⚡ fast engine", family: "flux", engine: "mlx", downloaded: true, installed: true },
+      { id: "krea2_turbo_mlx_mixed", label: "Krea 2 Turbo · mixed 2/4-bit · ⚡ fast engine (8 GB Macs, experimental)", family: "krea2", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
+      { id: "qwen21_turbo_mlx_q4", label: "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "qwen21", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
       { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true, cached: true,
         use: { use: "nc", label: "🚫 Personal only", note: "Personal and research use only.", licence: "CC BY-NC 4.0 (Bria)" } },
     ],
@@ -515,6 +517,22 @@ const CHECK = `
                                      const all = vm.FLOW_TOOL_GROUPS.flatMap((g) => g.tools);
                                      const missing = vm.FLOW_TOOLS.map((t) => t.id).filter((id) => !all.includes(id));
                                      if (missing.length) window.__errors.push("chain-tools-menu: tools not in the menu: " + missing.join(", ")); }],
+      ["i2i-krea-edit", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // ✏️ Krea 2 edits
+                                  vm.form.edit_recipe = ""; vm.setI2iMode("edit"); vm.pickI2iModel("krea2_turbo_mlx_mixed"); vm.form.krea2_kind = "identity";
+                                  if (!vm.editModelId().startsWith("krea2_")) window.__errors.push("i2i-krea-edit: Krea 2 wasn't picked: " + vm.editModelId());
+                                  if (vm.editRefMax() !== 1) window.__errors.push("i2i-krea-edit: Krea 2 should take 1 More picture");
+                                  setTimeout(() => { const t = document.querySelector(".krea2-edit"); if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("i2i-krea-edit: no Krea 2 settings"); }, 80); }],
+      ["i2i-expand-qwen", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // ↔ Qwen-Image 2.1 Expand
+                                    vm.form.edit_model = "flux2_klein_mlx_q4"; vm.setI2iMode("outpaint"); vm.form.outpaint_engine = "qwen";
+                                    vm.form.outpaint = { left: 128, right: 128, top: 0, bottom: 0 }; }],
+      ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
+                                       vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);
+                                       if (!vm.ziRealSkinOn() || !vm.form.prompt.startsWith("a woman in a cafe, ")) window.__errors.push("create-zimage-tips: Real skin didn't add its tags");
+                                       vm.ziRealSkin(false); if (vm.form.prompt !== "a woman in a cafe") window.__errors.push("create-zimage-tips: Real skin didn't take its tags out: " + vm.form.prompt);
+                                       vm.ziRealSkin(true); vm.ziTipsOpen = true; setTimeout(() => { const t = document.querySelector(".zi-tips"); if (t) t.scrollIntoView(); else window.__errors.push("create-zimage-tips: no tips box"); }, 80); }],
+      ["chain-krea-edit", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // ✏️ a Krea 2 edit step
+                                    vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                    vm.flowAdd("edit"); const n = vm.flow.nodes[vm.flow.nodes.length - 1]; n.model = "krea2_turbo_mlx_mixed"; n.pics = 1; vm.flow.sel = n.id; }],
       ["models-extras", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = "";  // 🔔 downloads available for installed models
                                   const pick = (fam) => vm.models.find((m) => m.family === fam);
                                   for (const [fam, fx] of [["krea2", { kind: "texture", name: "Krea 2", mb: 254, licence: "Apache-2.0", setting: "texture_vae", have: false }],
@@ -551,6 +569,10 @@ const CHECK = `
       await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) Object.assign(vm.flowUi, { depthLib: false, box: null, mineCtx: null, mineRename: null, ctx: null, editDel: null, editDelAsk: "" }); document.documentElement.dataset.theme = document.documentElement.dataset.theme === "light" ? "dark" : document.documentElement.dataset.theme; return (0, eval)("(" + src + ")")(vm); }, setup.toString());
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(OUT, `${width}-${name}.png`), fullPage: true });
+      if (process.env.UI_EL) {  // one part of the screen on its own, to look at (UI_EL=".zi-tips")
+        const el = await page.$(process.env.UI_EL);
+        if (el) await el.screenshot({ path: path.join(OUT, `${width}-${name}-el.png`) }).catch(() => {});
+      }
       if (name === "chain-wide" && process.env.UI_NODE_SHOTS) {  // each widened step on its own, to look at
         const dir = path.join(OUT, "wide-steps"); fs.mkdirSync(dir, { recursive: true });
         const nodes = await page.$$(".flow-node");

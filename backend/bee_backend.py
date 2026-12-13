@@ -2599,6 +2599,10 @@ RECIPE_HF_LORAS = {
     # 🔄 Character swap for MiniMax-H3-Image (akatz-ai's video LoRA, ported to pictures and shared by akhaliq; the
     # MiniMax-H3-Image Community License, as its page says): the adapter alone, not the 40 GB merged model
     ("akhaliq/MiniMax-H3-Image-Character-Swap", "lora/h3_character_swap_v1.5.safetensors"): "h3",
+    # ✏️ Krea 2 editing (conradlocke's identity / general edit LoRAs, V2: personal / non-commercial use, and the Krea 2
+    # Community License): fetched on this Mac when asked, never shipped with the app
+    ("conradlocke/krea2-identity-edit", "krea2_identity_edit_v2_r64.safetensors"): "krea2",
+    ("conradlocke/krea2-identity-edit", "krea2_general_edit_v2_r64.safetensors"): "krea2",
 }
 
 
