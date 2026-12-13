@@ -3511,7 +3511,16 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-peel-out { margin: 4px 0; display: grid; grid-template-columns: 1fr 1fr; }  /* (two halves at any width: no empty bar when the step is widened) */
 
 /* 🖌 Finish by hand: what to press while the chain waits for the picture to be saved in the picture editor */
-.fn-hand-wait { display: flex; flex-wrap: wrap; gap: 6px; }
+.fn-hand-wait { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; border-radius: 6px; background: rgba(232,184,74,.14); }
+.fn-hand-now { flex-basis: 100%; color: #f0d79a; }
+/* ✋ / 🙂 steps: short numbered steps, a plain tick box (not a button) */
+.fn-howto { margin: 2px 0 6px 18px; padding: 0; font-size: 12.5px; line-height: 1.4; }
+.fn-howto li { margin: 2px 0; }
+.fn-howto-one { font-size: 12.5px; line-height: 1.4; margin: 2px 0 6px; }
+.fn-tick { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin: 4px 0; cursor: pointer; text-transform: none; letter-spacing: normal; font-weight: normal; }
+.fn-tick input { width: auto; margin: 0; }
+.fn-more summary { cursor: pointer; font-size: 12px; color: var(--accent, #e8b84a); margin-top: 4px; }
+[data-theme="light"] .fn-hand-now { color: #7a4f00; }
 
 /* ⏳ Chain's queue: one row per queued chain (▸ its steps, its models, ↑ ↓ and ✕ Cancel) */
 .flow-q-list { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; min-width: 0; }

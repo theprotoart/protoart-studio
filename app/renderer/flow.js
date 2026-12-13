@@ -24,7 +24,7 @@
     { id: "handfix", icon: "🖐", label: "Fix hands", in: true, out: "picture", group: "finish", tip: "Finds each hand (Florence-2), cuts it out with room around it and draws it again properly (FLUX.2 Klein is told to fix it; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
     { id: "describe", icon: "📝", label: "Describe", in: true, out: "text", group: "finish", tip: "Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty; into a Make step it re-imagines the picture" },
-    { id: "hand", icon: "🖌", label: "Finish by hand", in: true, out: "picture", group: "finish", tip: "The chain stops here and opens the picture coming in, with the original it started from, in your picture editor (PhotoCraft): blend the original face back in (or fix anything) by hand, save (⌘S) and the chain carries on with your picture" },
+    { id: "hand", icon: "✋", label: "Touch up by hand", in: true, out: "picture", group: "finish", tip: "The chain pauses here and opens the picture in PhotoCraft, with the original photo beside it. Fix it by hand (copy the original face over, for one), save (⌘S) and the chain carries on with your picture" },
     { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, SeedVR2 upscale, restore faces, tiled upscale, cut out, film look, depth map, edge map (Canny)" },
   ];
   const TOOLS = [
@@ -361,6 +361,8 @@
         Logic.persons(n).forEach((cnt, pi) => {
           for (let j = 0; j < cnt; j++) out.push({ key: `p${pi}_${j}`, kind: "picture", label: Logic.LETTERS[pi] + (j + 1) });
         });
+      } else if (n.type === "faceswap" && n.faceback) {  // 🙂 Original face back: the chain's starting picture, by itself (a cable only to pick another)
+        out.push({ key: "face", kind: "picture", label: "original", optional: true });
       } else if (n.type === "faceswap") {  // 🔁 whose face goes in, and more photos of the same person (a closer likeness)
         out.push({ key: "face", kind: "picture", label: "face" });
         for (let i = 2; i < 2 + Math.min(4, Number(n.facePics) || 0); i++) out.push({ key: "f" + i, kind: "picture", label: "same face " + i });
@@ -865,6 +867,7 @@
       flowToolHint(id) { return (TOOLS.find((t) => t.id === id) || {}).hint || ""; },
       flowTitle(n) {  // a Tool step is called by its tool (🙂 Restore faces, not 🧰 Tool)
         if (n.type === "faceswap" && n.faceback) return "🙂 Original face back" + (n.name ? " · " + n.name : "");
+        if (n.type === "hand") return "✋ Touch up in " + (this.editorName ? this.editorName() : "PhotoCraft") + (n.name ? " · " + n.name : "");
         if (n.type !== "tool") return Logic.type(n.type).icon + " " + Logic.type(n.type).label + (n.name ? " · " + n.name : "");
         const t = TOOLS.find((x) => x.id === n.tool);
         return t ? t.icon + " " + t.label : "🧰 Tool";
@@ -899,11 +902,11 @@
       },
       // 🖌 ＋ Finish by hand: after a step that changed a picture, a stop where it opens in PhotoCraft with the original
       flowHandItem(n) {
-        if (!n || n.type === "pic" || n.type === "hand" || Logic.type(n.type).out !== "picture") return null;
-        if (!this.flowStartPic(n)) return null;
+        if (!n || n.type === "hand" || Logic.type(n.type).out !== "picture") return null;
+        if (n.type !== "pic" && !this.flowStartPic(n)) return null;
         const ed = this.editorName ? this.editorName() : "PhotoCraft";
-        return { type: "hand", label: "🖌 Finish by hand in " + ed,
-                 tip: "The chain opens this step's picture and the original in " + ed + ": blend the original face back in by hand (or fix anything), save (⌘S) and the chain carries on with your picture" };
+        return { type: "hand", label: "✋ Touch up in " + ed,
+                 tip: "The chain pauses and opens this picture in " + ed + " with the original photo beside it: fix it by hand, save (⌘S) and the chain carries on with your picture" };
       },
       // 🙂 the 🖼 Picture step a step's picture started from (following its In cables back), or null
       flowStartPic(n) {
@@ -924,7 +927,7 @@
         const pic = this.flowStartPic(n);
         if (!pic) return null;
         return { type: "faceswap", faceback: true, label: "🙂 Original face back",
-                 tip: "Put the faces of the starting picture (" + this.flowTitle(pic) + ") back on this step's picture: each person's own face, lined up, colour-matched and blended in (no AI)" };
+                 tip: "Put the face from the photo you started with back on this picture, by itself: lined up, colour-matched and blended in (no AI, no cables)" };
       },
       // 🖱 right-click a step → ＋ Then…: what to do with its picture next (added after it and cabled, even when it
       // already leads somewhere: a second branch)
@@ -932,10 +935,10 @@
         if (!n || this.flow.running || Logic.type(n.type).out !== "picture" || (n.type === "pic" && !n.path)) return [];
         const list = [["expand", null, "↔ Expand canvas", "More picture around it, filled in to match (outpaint)"],
                       ["edit"], ["redraw"], ["tool", "enhance"], ["tool", "faces"], ["faceswap"], ["tool", "cutout"]];
-        return list.map(([type, tool, label, tip]) => {
+        return [].concat((this.flowHandItem && this.flowHandItem(n)) || [], (this.flowFaceBackItem && this.flowFaceBackItem(n)) || [], list.map(([type, tool, label, tip]) => {
           const q = tool && (QUICK.find((x) => x.tool === tool) || TOOLS.find((x) => x.id === tool)), t = Logic.type(type);
           return { type, tool, label: label || (q ? `${q.icon} ${q.label}` : `${t.icon} ${t.label}`), tip: tip || (q ? q.tip || q.hint : t.tip) };
-        }).concat((this.flowFaceBackItem && this.flowFaceBackItem(n)) || [], (this.flowHandItem && this.flowHandItem(n)) || []);
+        }));
       },
       flowAddNext(n, it) {
         if (this.flow.running) return;
@@ -944,9 +947,7 @@
         if (it.tool) m.tool = it.tool;
         this.flow.links.push({ from: n.id, to: m.id });
         if (it.faceback) {  // 🙂 a Face swap step set up as Original face back: Photo blend, Face from the starting picture
-          Object.assign(m, { faceback: true, swapModel: "blend", which: "all", facebackAmount: 1 });
-          const pic = this.flowStartPic(n);
-          if (pic) this.flow.links.push({ from: pic.id, to: m.id, port: "face" });
+          Object.assign(m, { faceback: true, swapModel: "blend", which: "all", facebackAmount: 1, thenHand: false });  // (the original: found by itself, no cable)
         }
         this.flowSave();
         return m;
@@ -968,6 +969,29 @@
         this.flowSave();
       },
       flowToolInfo(id) { return TOOLS.find((t) => t.id === id) || { id, icon: "🧰", label: id, hint: "" }; },
+      // the step a new "after the last picture" step goes after: the selected step (if it makes a picture), else the
+      // end of the chain (a step making a picture whose Out goes nowhere; the latest one added)
+      flowLastPicStep() {
+        const sel = this.flow.nodes.find((x) => x.id === this.flow.sel);
+        if (sel && Logic.type(sel.type).out === "picture" && sel.type !== "hand") return sel;
+        const ends = this.flow.nodes.filter((x) => Logic.type(x.type).out === "picture" && x.type !== "pic" && !this.flow.links.some((l) => l.from === x.id));
+        return ends[ends.length - 1] || this.flow.nodes.filter((x) => x.type === "pic").pop() || null;
+      },
+      // ✋ ＋ Touch up in PhotoCraft (Tools ▾, right-click, Next): a step after the last picture of the chain, with the
+      // original photo found by itself; its ▶ (or ▶ Run chain) opens both in PhotoCraft and takes back what you save
+      flowAddTouchUp(from) {
+        this.flowUi.toolsMenu = false;
+        const n = from || this.flowLastPicStep();
+        if (!n) { this.flow.msg = "✋ Touch up: add a 🖼 Picture (or a step that makes one) first."; return null; }
+        const pic = this.flowStartPic(n);
+        const m = this.flowAddNext(n, { type: "hand" });
+        m.handOriginal = !!pic;
+        this.flow.sel = m.id;
+        const ed = this.editorName ? this.editorName() : "PhotoCraft";
+        this.flow.msg = `✋ Added after “${this.flowTitle(n)}”${pic ? ", with your original photo attached" : ""}. Press its ▶ (or ▶ Run chain): ${ed} opens${pic ? " with the picture and the original side by side" : ""}; save (⌘S) there and the picture comes back into the chain.`;
+        this.flowSave();
+        return m;
+      },
       flowAddTool(tool) {  // ＋ 🙂 Face fix / ＋ ⬆ Upscale on the bar, and ＋ 🧰 Tools ▾
         this.flowUi.toolsMenu = false;
         const n = this.flowAdd("tool");
@@ -980,6 +1004,7 @@
         try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse, full: this.flow.full })); } catch { /* full */ }
       },
       flowAdd(type, at, autoLink = true) {
+        if (type === "hand" && !at && autoLink) return this.flowAddTouchUp();  // ✋ after the last picture, the original attached
         const id = "n" + this.flow.next++;
         const last = this.flow.nodes[this.flow.nodes.length - 1];
         const pos = at || (last ? { x: last.x + nodeW(last) + 110, y: last.y } : { x: 30, y: 30 });
@@ -2337,7 +2362,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? Number(n.facebackAmount ?? 1) : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : ""]);
@@ -2606,10 +2631,14 @@
         if (n.type === "faceswap") {  // 🔁 Image to image → Face swap's settings (no model, no prompt)
           const sw = this.form.swap || {};
           if (n.faceback) {  // 🙂 the starting picture's own faces back, each on the face in the same place (no AI, no download)
-            if (!(ins.face && ins.face.path)) throw new Error("🙂 Original face back: cable the original picture into Face (or pick it in Face from)");
-            return run("faceswap", { init_image: path, face: ins.face.path, which: src && src.box ? Logic.boxWhich(src.box) : "all", swapper: "blend",
-                                     by_place: true, amount: Math.max(0.2, Math.min(1, Number(n.facebackAmount ?? 1))), restore: false, consent: true,
-                                     occlusion: sw.occlusion === false ? false : true });
+            // (the original: whatever is cabled into it, else the picture the chain started from, found by itself)
+            const orig = (ins.face && ins.face.path) || Logic.chainStart(n.id, this.flow.nodes, this.flow.links);
+            if (!orig) throw new Error("🙂 Original face back: the chain doesn't start from a 🖼 Picture, so there's no original face to put back");
+            const r = await run("faceswap", { init_image: path, face: orig, which: src && src.box ? Logic.boxWhich(src.box) : "all", swapper: "blend",
+                                              by_place: true, amount: Math.max(0.2, Math.min(1, Number(n.facebackAmount ?? 1))), restore: false, consent: true,
+                                              occlusion: sw.occlusion === false ? false : true });
+            if (!n.thenHand || !r || !r.path) return r;
+            return this.flowHandWait(n, r.path);  // ✋ then: touch it up in PhotoCraft (the result and the original open there)
           }
           if (!loadJSON("protoart.swapConsent", false)) {
             const yes = await this.confirmAsk("Face swap: before you start",
@@ -2770,13 +2799,15 @@
       // 🖌 Finish by hand: the picture (and the original) opened in PhotoCraft; the chain waits for the picture to be
       // saved there (flowAdoptEdits), or for ⏭ Carry on as it is / ■ Stop
       flowHandWait(n, path) {
-        if (!path) throw new Error("🖌 Finish by hand: cable a picture into its In");
+        if (!path) throw new Error("✋ Touch up: cable a picture into its In");
         const start = Logic.chainStart(n.id, this.flow.nodes, this.flow.links);
-        return new Promise((resolve) => {
+        return new Promise((done) => {
+          const resolve = (v) => { n.handWaiting = false; done(v); };
           this._flowHand = { id: n.id, path, resolve };
+          n.handWaiting = true;
           const ed = this.editorName ? this.editorName() : "PhotoCraft";
-          n.status = `🖌 Waiting for you in ${ed}: change the picture (copy the face from the original onto it), then save it (⌘S)`;
-          this.flow.msg = `🖌 ${this.flowTitle(n)}: the picture${start && n.handOriginal !== false ? " and the original are" : " is"} open in ${ed}. Save the picture there (⌘S) and the chain carries on with it (or ⏭ Carry on as it is).`;
+          n.status = `✋ Your turn in ${ed}: fix the picture, then save it (⌘S)`;
+          this.flow.msg = `✋ Your turn: the picture${start && n.handOriginal !== false ? " and the original are" : " is"} open in ${ed}. Copy what you want from the original, then save the picture (⌘S): the chain carries on by itself. (⏭ Skip on the step to carry on without a change.)`;
           const opened = start && n.handOriginal !== false && start !== path ? this.editWithOriginal({ path }, start) : this.editIn({ path });
           Promise.resolve(opened).then(() => {
             if (this.error && this._flowHand && this._flowHand.id === n.id) n.status = "⚠ " + this.error;
@@ -2791,7 +2822,7 @@
           return start && n.handOriginal !== false && start !== h.path ? this.editWithOriginal({ path: h.path }, start) : this.editIn({ path: h.path });
         }
         this._flowHand = null;
-        n.status = "⏭ carried on without a change";
+        n.status = "⏭ skipped: carried on without a change";
         h.resolve({ path: h.path });
       },
       flowStop() {
@@ -2805,7 +2836,7 @@
   // a new step's settings (and what an older saved chain's steps get when they lack one)
   Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, swapModel: "", vae: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256,
-                                describe: "", peelOut: "layer", peelFill: true, layerCount: 2, layerOpts: {}, psd: false, handOriginal: true });
+                                describe: "", peelOut: "layer", peelFill: true, layerCount: 2, layerOpts: {}, psd: false, handOriginal: true, handWaiting: false, thenHand: false });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
 })();

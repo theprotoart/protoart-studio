@@ -61,16 +61,17 @@ def test_chain_step():
       const none = me.flowFaceBackItem(pic);
       const fb = me.flowAddNext(ed, item);
       const cabled = me.flow.links.filter((l) => l.to === fb.id).map((l) => (l.port || "in") + "<" + l.from).sort();
-      await M.flowStep.call(me, fb, { path: "/edited.png" }, { face: { path: "/orig.png" } });
-      return { item: !!item, none, title: me.flowTitle(fb), cabled, pic: pic.id, ed: ed.id, sent: sent[0] };
+      await M.flowStep.call(me, fb, { path: "/edited.png" }, {});  // (no Face cable: the chain's starting picture)
+      const ready = globalThis.FlowLogic.need(fb, me.flow.links, null);
+      return { item: !!item, none, title: me.flowTitle(fb), cabled, pic: pic.id, ed: ed.id, sent: sent[0], ready };
     })()"""
     js = "globalThis.window = undefined; globalThis.localStorage = {getItem: () => null, setItem() {}};\n" + \
          (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
     p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     out = json.loads(p.stdout)
-    assert out["item"] and out["none"] is None and out["title"] == "🙂 Original face back"
-    assert out["cabled"] == sorted([f"face<{out['pic']}", f"in<{out['ed']}"])
+    assert out["item"] and out["none"] is None and out["title"] == "🙂 Original face back" and out["ready"] is None
+    assert out["cabled"] == [f"in<{out['ed']}"]  # (no cable for the original: it's found by itself)
     cmd, a = out["sent"]
     assert cmd == "faceswap" and a["swapper"] == "blend" and a["by_place"] is True and a["face"] == "/orig.png"
     assert a["init_image"] == "/edited.png" and a["restore"] is False and a["amount"] == 1
@@ -110,9 +111,71 @@ def test_finish_by_hand_waits_for_the_saved_picture():
     p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
     assert p.returncode == 0, p.stderr[-800:]
     out = json.loads(p.stdout)
-    assert "🙂 Original face back" in out["labels"] and "🖌 Finish by hand in PhotoCraft" in out["labels"]
+    assert "🙂 Original face back" in out["labels"] and "✋ Touch up in PhotoCraft" in out["labels"]
     assert out["opened"][0] == ["/edited.png", "/orig.png"] and out["waiting"] is True
     assert out["got"] == "/mine.png" and out["skipped"] == "/e2.png" and out["stopped"] is None
+
+
+
+def test_face_back_then_touch_up():
+    """🙂 + ✋ in one step: the face goes back, then the result opens in PhotoCraft with the original and the chain
+    carries on with the picture saved there."""
+    if not shutil.which("node"):
+        return
+    expr = """(async () => {
+      const M = globalThis.FlowMixin.methods, opened = [];
+      const me = { flow: { nodes: [], links: [], next: 1, running: false }, flowUi: {}, models: [], form: { seed: 1, swap: {} }, sortModels: (x) => x,
+                   isInstalled: () => true, ramBlocked: () => false, flowCanDownload: () => false, editorName: () => "PhotoCraft", error: "",
+                   runJob: async () => ({ path: "/faceback.png" }),
+                   editWithOriginal: async (r, o) => { opened.push([r.path, o]); }, editIn: async (r) => { opened.push([r.path]); } };
+      for (const k of Object.keys(M)) if (typeof M[k] === "function") me[k] = M[k].bind(me);
+      me.flowSave = () => {};
+      const pic = me.flowAdd("pic", { x: 0, y: 0 }, false); pic.path = "/orig.png";
+      const ed = me.flowAdd("edit", { x: 400, y: 0 }, false); me.flow.links.push({ from: pic.id, to: ed.id });
+      const fb = me.flowAddNext(ed, me.flowNext(ed).find((x) => x.faceback)); fb.thenHand = true; me.flow.running = true;
+      const p = M.flowStep.call(me, fb, { path: "/edited.png" }, {});
+      await new Promise((r) => setTimeout(r, 10));
+      const waiting = fb.handWaiting;
+      me.flowAdoptEdits([{ id: 3, path: "/touched.png", settings: { edited_from: "/faceback.png" } }]);
+      const got = await p;
+      return { opened, waiting, got: got.path, after: fb.handWaiting };
+    })()"""
+    js = "globalThis.window = undefined; globalThis.localStorage = {getItem: () => null, setItem() {}};\n" + \
+         (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\n({expr}).then((v) => console.log(JSON.stringify(v)));"
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    out = json.loads(p.stdout)
+    assert out["opened"] == [["/faceback.png", "/orig.png"]] and out["waiting"] is True
+    assert out["got"] == "/touched.png" and out["after"] is False
+
+
+
+def test_touch_up_from_tools_goes_after_the_last_picture():
+    """✋ Tools ▾ → Touch up (and right-click): after the chain's last picture, the original photo attached, first in
+    the right-click ＋ Then… list."""
+    if not shutil.which("node"):
+        return
+    expr = """(() => {
+      const M = globalThis.FlowMixin.methods;
+      const me = { flow: { nodes: [], links: [], next: 1, running: false }, flowUi: {}, models: [], form: { seed: 1, swap: {} }, sortModels: (x) => x,
+                   isInstalled: () => true, ramBlocked: () => false, flowCanDownload: () => false, editorName: () => "PhotoCraft" };
+      for (const k of Object.keys(M)) if (typeof M[k] === "function") me[k] = M[k].bind(me);
+      me.flowSave = () => {};
+      const pic = me.flowAdd("pic", { x: 0, y: 0 }, false); pic.path = "/orig.png";
+      const ed = me.flowAdd("edit", { x: 400, y: 0 }, false); me.flow.links.push({ from: pic.id, to: ed.id });
+      const up = me.flowAdd("tool", { x: 800, y: 300 }, false); up.tool = "enhance"; me.flow.links.push({ from: ed.id, to: up.id });
+      me.flow.sel = null;
+      const ctxFirst = me.flowCtxThen(up)[0].label;
+      const h = me.flowAdd("hand");  // (the bar's ＋ and Tools ▾ both end here)
+      return { from: me.flow.links.filter((l) => l.to === h.id).map((l) => l.from), up: up.id, orig: h.handOriginal, ctxFirst, msg: me.flow.msg };
+    })()"""
+    js = "globalThis.window = undefined; globalThis.localStorage = {getItem: () => null, setItem() {}};\n" + \
+         (ROOT / "app" / "renderer" / "flow.js").read_text() + f"\nconsole.log(JSON.stringify({expr}));"
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    out = json.loads(p.stdout)
+    assert out["from"] == [out["up"]] and out["orig"] is True
+    assert out["ctxFirst"] == "✋ Touch up in PhotoCraft" and "original photo attached" in out["msg"]
 
 
 if __name__ == "__main__":

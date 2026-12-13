@@ -1546,6 +1546,10 @@
           <span class="flow-tools-wrap">
             <button class="ghost small" :class="{on: flowUi.toolsMenu}" :disabled="flow.running" @click="flowUi.toolsMenu = !flowUi.toolsMenu" title="Every tool you can add as a step: Enhance &amp; upscale, Add detail, Adjust, Film look, Colourise, Cut out, depth effects…">＋ 🧰 Tools ▾</button>
             <div v-if="flowUi.toolsMenu" class="flow-tools-menu" @click.stop>
+              <div class="ftm-group"><b>By hand</b>
+                <button class="ftm-item" :disabled="flow.running" @click="flowAddTouchUp()" :title="'Adds a step after the last picture of the chain, with your original photo attached. Its ▶ opens both in ' + editorName() + '; save (⌘S) there and the picture comes back into the chain'">
+                  <span class="ftm-ico">✋</span><span>Touch up in {{ editorName() }} (with the original)</span></button>
+              </div>
               <div v-for="g in FLOW_TOOL_GROUPS" :key="g.label" class="ftm-group"><b>{{ g.label }}</b>
                 <button v-for="id in g.tools" :key="id" class="ftm-item" :disabled="flow.running" @click="flowAddTool(id)" :title="flowToolInfo(id).hint">
                   <span class="ftm-ico">{{ flowToolInfo(id).icon }}</span><span>{{ flowToolInfo(id).label }}</span></button>
@@ -1750,7 +1754,7 @@
           </template>
           <div v-if="flowCtxThen(flowCtxNode()).length" class="flow-ctx-then"><span class="hint">＋ Then…</span>
             <button v-for="it in flowCtxThen(flowCtxNode())" :key="'then' + it.type + (it.tool || '')" class="ghost small" :title="it.tip + ' (added after this step and cabled)'"
-                    @click="flowAddNext(flowCtxNode(), it); flowUi.ctx = null">{{ it.label }}</button></div>
+                    @click="it.type === 'hand' ? flowAddTouchUp(flowCtxNode()) : flowAddNext(flowCtxNode(), it); flowUi.ctx = null">{{ it.label }}</button></div>
           <button v-if="flowCtxNode().type === 'faceswap'" class="flow-menu-item" @click="flowCtxDo('faces')"><b>🔍 Which face is which?</b><small>number the faces in the picture coming in</small></button>
           <button v-if="flowType(flowCtxNode().type).in === true" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('bypass')"><b>⏸ {{ flowCtxNode().bypass ? 'Turn back on' : 'Bypass' }}</b><small>{{ flowCtxNode().bypass ? 'this step works again' : 'the picture goes straight through' }}</small></button>
           <button v-if="flowCtxNode().type !== 'pic' && flowCtxNode().type !== 'prompts'" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('runOne')"><b>▶ Run this step only</b><small>after changing its settings (a new edge map, other words): the steps before it are re-used if unchanged, the ones after it wait</small></button>
@@ -1854,22 +1858,37 @@
               <div class="hint">Tools → Relight's other settings.</div>
             </template>
             <template v-else-if="n.type === 'hand'">
-              <div class="hint">When the chain gets here it stops and opens the picture coming in in <b>{{ editorName() }}</b><template v-if="n.handOriginal !== false">, with the original it started from beside it</template>. Copy the original face (or anything) onto the picture, blend it in, then <b>save the picture (⌘S)</b>: the chain carries on with it. Run it again and your picture is re-used while nothing before it changes.</div>
-              <label class="check small" title="Also open the picture the chain started from, to copy the face from"><input type="checkbox" :checked="n.handOriginal !== false" @change="n.handOriginal = $event.target.checked; flowSave()"> Open the original too</label>
-              <div v-if="flow.running && flow.at === n.id" class="fn-hand-wait" @pointerdown.stop>
-                <button class="small" @click="flowHandDone(n, 'open')" :title="'Open the picture (and the original) in ' + editorName() + ' again'">↗ Open again</button>
-                <button class="ghost small" @click="flowHandDone(n, 'skip')" title="Carry on with the picture as it came in, unchanged">⏭ Carry on as it is</button>
+              <ol class="fn-howto">
+                <li>The chain stops here and opens the picture in <b>{{ editorName() }}</b><template v-if="n.handOriginal !== false">, with your original photo beside it</template>.</li>
+                <li>Fix it by hand (copy the original face over, for one).</li>
+                <li><b>Save (⌘S)</b>: the chain carries on with your picture by itself.</li>
+              </ol>
+              <label class="fn-tick"><input type="checkbox" :checked="n.handOriginal !== false" @change="n.handOriginal = $event.target.checked; flowSave()"> Open my original photo too</label>
+              <div v-if="n.handWaiting && flow.running" class="fn-hand-wait" @pointerdown.stop>
+                <b class="fn-hand-now">✋ Your turn in {{ editorName() }}: save when you're done</b>
+                <button class="small" @click="flowHandDone(n, 'open')" :title="'Open it in ' + editorName() + ' again'">↗ Open again</button>
+                <button class="ghost small" @click="flowHandDone(n, 'skip')" title="Carry on with the picture as it is, unchanged">⏭ Skip</button>
               </div>
             </template>
             <template v-else-if="n.type === 'faceswap' && n.faceback">
-              <label v-if="flowPicSteps().length" class="fn-sub" title="The picture whose faces go back: the photo the chain started from (the same as cabling it into Face)">Faces from
-                <select :value="flowFaceFrom(n)" @change="flowSetFaceFrom(n, $event.target.value)">
-                  <option value="">(cable the original into Face)</option>
-                  <option v-for="p in flowPicSteps()" :key="p.id" :value="p.id">{{ p.name || ('Picture ' + p.id) }}</option></select></label>
-              <label class="fn-strength" title="100%: the original face exactly. Less: some of the edited face shows through (a softer mix of the two)">How much of the original face: {{ Math.round(Number(n.facebackAmount ?? 1) * 100) }}%
+              <div class="fn-howto-one">Puts the face from <b>the photo you started with</b> back on this picture: lined up, colour-matched and blended in. Nothing to connect, no AI.</div>
+              <label class="fn-strength" title="100%: exactly the original face. Lower: a mix of the original and the edited face">Original face: {{ Math.round(Number(n.facebackAmount ?? 1) * 100) }}%
                 <input type="range" min="0.2" max="1" step="0.05" :value="n.facebackAmount ?? 1" @input="n.facebackAmount = Number($event.target.value)" @change="flowSave" @pointerdown.stop></label>
-              <div class="hint">Each person's own face from the original is lined up on their face in this picture, its colours matched to the new picture and blended in (🧩 Photo blend: the real photo's face, no AI). Best when the edit kept the faces where they were and turned the same way. Mark a face or area on the original's 🖼 Picture step to put back only that face.</div>
-              <button class="link small" @click="n.faceback = false; n.swapModel = ''; flowSave()" title="Turn this step into a normal 🔁 Face swap step (an AI swapper: the likeness, not the photo's own pixels; better when the edit turned the head)">Use an AI face swap instead</button>
+              <label class="fn-tick" :title="'After the face is put back, the chain pauses and opens the picture in ' + editorName() + ' with your original beside it; save (⌘S) to carry on'"><input type="checkbox" :checked="!!n.thenHand" @change="n.thenHand = $event.target.checked; flowSave()"> ✋ Then let me touch it up in {{ editorName() }}</label>
+              <div v-if="n.handWaiting && flow.running" class="fn-hand-wait" @pointerdown.stop>
+                <b class="fn-hand-now">✋ Your turn in {{ editorName() }}: save when you're done</b>
+                <button class="small" @click="flowHandDone(n, 'open')" :title="'Open it in ' + editorName() + ' again'">↗ Open again</button>
+                <button class="ghost small" @click="flowHandDone(n, 'skip')" title="Carry on with the face put back, as it is">⏭ Skip</button>
+              </div>
+              <details class="fn-more" @pointerdown.stop>
+                <summary>More</summary>
+                <label v-if="flowPicSteps().length > 1" class="fn-sub" title="Which picture's face to put back (normally the one the chain started from)">Face from
+                  <select :value="flowFaceFrom(n)" @change="flowSetFaceFrom(n, $event.target.value)">
+                    <option value="">the picture the chain started from</option>
+                    <option v-for="p in flowPicSteps()" :key="p.id" :value="p.id">{{ p.name || ('Picture ' + p.id) }}</option></select></label>
+                <div class="hint">Works best when the edit kept the heads in the same place, turned the same way. Mark a face on the 🖼 Picture step to put back only that one.</div>
+                <button class="link small" @click="n.faceback = false; n.swapModel = ''; flowSave()" title="Turn this into a normal 🔁 Face swap step (an AI swap: better when the edit turned the head)">Use an AI face swap instead</button>
+              </details>
             </template>
             <template v-else-if="n.type === 'faceswap'">
               <div class="seg fn-swapmode">
@@ -2168,7 +2187,7 @@
                     :title="'Open this step\'s picture and the chain\'s starting picture together in ' + editorName() + ': copy what you need from the original (a face…) onto the picture, save it (⌘S) and it comes back as this step\'s picture'">✏️ Edit in {{ editorName() }} with the original</button>
             <div v-if="n.status" class="hint fn-status">{{ n.status }}</div>
             <div v-if="flowNext(n).length && !n.min" class="fn-next" @pointerdown.stop><span class="hint">Next:</span>
-              <button v-for="it in flowNext(n)" :key="it.type + (it.tool || '')" class="ghost small" @click="flowAddNext(n, it)" :title="it.tip + ' (added after this step and cabled)'">＋ {{ it.label }}</button></div>
+              <button v-for="it in flowNext(n)" :key="it.type + (it.tool || '')" class="ghost small" @click="it.type === 'hand' ? flowAddTouchUp(n) : flowAddNext(n, it)" :title="it.tip + ' (added after this step and cabled)'">＋ {{ it.label }}</button></div>
           </div>
           <div v-if="!n.min" class="fn-resize" :class="{wide: n.w > 0}" @pointerdown.stop.prevent="flowResizeNode($event, n)" @dblclick.stop="flowSetNodeW(n, 0); flowSave()"
                title="↔ Drag to make this step wider (its settings, pictures and words spread out). Double-click: back to the normal width"></div>

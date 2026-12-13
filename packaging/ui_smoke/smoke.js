@@ -449,10 +449,11 @@ const CHECK = `
                                    const it = vm.flowNext(ed).find((x) => x.faceback);
                                    if (!it) return window.__errors.push("chain-faceback: no ＋ Original face back after an edit");
                                    const fb = vm.flowAddNext(ed, it); fb.facebackAmount = 0.85;
-                                   if (!vm.flow.links.some((l) => l.to === fb.id && l.port === "face" && l.from === pic.id)) window.__errors.push("chain-faceback: the original isn't cabled into Face");
+                                   if (window.FlowLogic.need(fb, vm.flow.links, null)) window.__errors.push("chain-faceback: it asks for a cable: " + window.FlowLogic.need(fb, vm.flow.links, null));
                                    const hi = vm.flowNext(fb).find((x) => x.type === "hand");
-                                   if (!hi) return window.__errors.push("chain-faceback: no ＋ Finish by hand after it");
-                                   const h = vm.flowAddNext(fb, hi); h.y = 480; h.x = 750; }],
+                                   if (!hi) return window.__errors.push("chain-faceback: no ＋ Touch up after it");
+                                   const h = vm.flowAddNext(fb, hi); h.y = 520; h.x = 750;
+                                   fb.thenHand = true; fb.handWaiting = true; vm.flow.running = true; vm.flow.at = fb.id; }],
       ["chain-tools-menu", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;
                                      vm.flowUi.add = true; vm.flowUi.toolsMenu = true;
                                      const all = vm.FLOW_TOOL_GROUPS.flatMap((g) => g.tools);
