@@ -3561,3 +3561,9 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
   background: rgba(232,184,74,.10); border-radius: 3px; }
 .flow-node.picked { outline: 2px solid var(--accent, #e8b84a); outline-offset: 2px; box-shadow: 0 0 0 6px rgba(232,184,74,.18); }
 .flow-boxmode.on { background: rgba(232,184,74,.22); border-color: var(--accent, #e8b84a); }
+
+/* 💎 Detail Extractor: the live picture on the left, its sliders on the right (the step widens by itself) */
+.fn-side { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.fn-side-pic { flex: 1 1 60%; min-width: 0; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; }
+.fn-side > .fn-opts { flex: 1 1 40%; min-width: 180px; }
+.fn-live-canvas { width: auto; max-width: 100%; height: auto; align-self: center; max-height: max(320px, calc(var(--fn-h, 0px) - 220px)); object-fit: contain; border-radius: 6px; background: #111; cursor: zoom-out; display: block; }

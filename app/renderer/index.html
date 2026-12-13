@@ -2006,7 +2006,16 @@
                 <select :value="flowOpt(n, 'adjust')" @change="flowSetOpt(n, 'adjust', $event.target.value)" title="Adjust's Looks, and the presets you saved in Adjust (Library → a picture → 🎚 Adjust)">
                   <option v-for="c in flowAdjustChoices()" :key="c[0]" :value="c[0]">{{ c[1] }}</option></select>
               </div>
-              <div v-if="n.showOpts && n.tool === 'extract'" class="fn-opts">
+              <div v-if="n.showOpts && n.tool === 'extract'" class="fn-side" @pointerdown.stop>
+               <div class="fn-side-pic">
+                <canvas :ref="(el) => flowExtractCanvas(n, el)" class="fn-live-canvas" v-show="n.livePrev === 'ok'"
+                        @pointerdown="flowExtractDraw(n, 'before')" @pointerup="flowExtractDraw(n, 'after')" @pointerleave="flowExtractDraw(n, 'after')"
+                        title="Live: the Detail Extractor on the picture coming in, as you move the sliders. Press and hold to see the picture without it"></canvas>
+                <div v-if="n.livePrev === 'ok'" class="hint"><span class="live-dot"></span> live · press and hold to see it without</div>
+                <div v-else-if="n.livePrev === 'none'" class="hint">The live preview shows here once a picture comes into this step (run the step before it, or cable a 🖼 Picture in).</div>
+                <div v-else-if="n.livePrev" class="hint">{{ n.livePrev }}</div>
+               </div>
+              <div class="fn-opts">
                 <label title="How much texture is pulled out">Detail <span class="mod-val">{{ Math.round(+flowOpt(n, 'deAmount') * 100) }}%</span></label>
                 <input type="range" min="0" max="1" step="0.01" :value="flowOpt(n, 'deAmount')" @input="flowSetOptLive(n, 'deAmount', +$event.target.value)" @change="flowSave()">
                 <label title="Left: flatter; right: more contrast">Contrast <span class="mod-val">{{ Math.round(+flowOpt(n, 'deContrast') * 100) }}</span></label>
@@ -2014,7 +2023,8 @@
                 <label title="Left: less colour; right: more">Saturation <span class="mod-val">{{ Math.round(+flowOpt(n, 'deSaturation') * 100) }}</span></label>
                 <input type="range" min="-1" max="1" step="0.01" :value="flowOpt(n, 'deSaturation')" @input="flowSetOptLive(n, 'deSaturation', +$event.target.value)" @change="flowSave()">
                 <label title="How big the details it pulls out are">Size</label>
-                <div class="seg"><button v-for="c in [[0, 'Fine'], [1, 'Normal'], [2, 'Coarse']]" :key="'fde' + c[0]" :class="{on: +flowOpt(n, 'deRadius') === c[0]}" @click="flowSetOpt(n, 'deRadius', c[0])">{{ c[1] }}</button></div>
+                <div class="seg"><button v-for="c in [[0, 'Fine'], [1, 'Normal'], [2, 'Coarse']]" :key="'fde' + c[0]" :class="{on: +flowOpt(n, 'deRadius') === c[0]}" @click="flowSetOpt(n, 'deRadius', c[0]); flowExtractDraw(n)">{{ c[1] }}</button></div>
+              </div>
               </div>
               <div v-if="n.showOpts && n.tool === 'colorize'" class="fn-opts">
                 <div class="seg"><button v-for="c in [['ddcolor', 'Natural'], ['artistic', 'Artistic']]" :key="'fcz' + c[0]" :class="{on: flowOpt(n, 'model') === c[0]}" @click="flowSetOpt(n, 'model', c[0])">{{ c[1] }}</button></div>

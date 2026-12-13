@@ -495,6 +495,21 @@ const CHECK = `
                                           window.dispatchEvent(he("pointerup", r3.left + 40, r3.top + 8));
                                           if (vm.flowUi.picked.length !== 3) window.__errors.push("chain-pick-many: ⇧-click didn't add (" + vm.flowUi.picked.length + ")");
                                           vm.flowUi.selBox = { x: 120, y: 220, w: 520, h: 140 }; }],
+      ["chain-extract-live", async (vm) => { vm.flowUi.selBox = null; vm.flowUi.picked = []; vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 💎 beside the sliders
+                                             vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                             const c = document.createElement("canvas"); c.width = 384; c.height = 512; const g = c.getContext("2d");
+                                             const gr = g.createLinearGradient(0, 0, 384, 512); gr.addColorStop(0, "#d9a070"); gr.addColorStop(1, "#30405a"); g.fillStyle = gr; g.fillRect(0, 0, 384, 512);
+                                             for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${i % 255},${(i * 7) % 255},90,.35)`; g.fillRect((i * 37) % 384, (i * 91) % 512, 9, 9); }
+                                             const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+                                             window.bee.readImage = async () => bytes;
+                                             const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/ex.png";
+                                             const ex = vm.flowAdd("tool", { x: 330, y: 40 }, false); ex.tool = "extract";
+                                             vm.flow.links.push({ from: pic.id, to: ex.id });
+                                             const live = vm.flow.nodes.find((x) => x.id === ex.id); live.showOpts = true;
+                                             if (vm.flowNodeW(live) < 600) window.__errors.push("chain-extract-live: didn't widen for the picture beside the sliders");
+                                             await new Promise((r) => setTimeout(r, 1200));
+                                             if (live.livePrev !== "ok") window.__errors.push("chain-extract-live: no live preview (" + live.livePrev + ")");
+                                             vm.flowSetOptLive(live, "deAmount", 0.9); await new Promise((r) => setTimeout(r, 100)); }],
       ["chain-tools-menu", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;
                                      vm.flowUi.add = true; vm.flowUi.toolsMenu = true;
                                      const all = vm.FLOW_TOOL_GROUPS.flatMap((g) => g.tools);

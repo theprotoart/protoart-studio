@@ -648,7 +648,10 @@
   const NODE_W = 240, PORT_Y = 22;
   // ↔ a step can be made wider by dragging its right edge (n.w, saved with the chain); never narrower than NODE_W
   const NODE_W_MAX = 900;
-  const nodeW = (n) => Math.round(Math.max(NODE_W, Math.min(NODE_W_MAX, +(n && n.w) || NODE_W)));
+  // (💎 Detail Extractor with its settings open: the picture beside the sliders, so the step is wider by itself)
+  const SIDE_W = 640;
+  const sideBySide = (n) => !!(n && n.type === "tool" && n.tool === "extract" && n.showOpts && !n.min);
+  const nodeW = (n) => Math.round(Math.max(NODE_W, Math.min(NODE_W_MAX, +(n && n.w) || (sideBySide(n) ? SIDE_W : NODE_W))));
   const KEY = "protoart.flow";
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
 
@@ -1563,7 +1566,56 @@
         n.opts = { ...(n.opts || {}), [k]: v };
         this.flowSave();
       },
-      flowSetOptLive(n, k, v) { n.opts = { ...(n.opts || {}), [k]: v }; },  // (a slider moving: saved when it's let go)
+      flowSetOptLive(n, k, v) {  // (a slider moving: saved when it's let go)
+        n.opts = { ...(n.opts || {}), [k]: v };
+        if (n.tool === "extract") this.flowExtractDraw(n);
+      },
+      flowSideBySide(n) { return sideBySide(n); },
+      // 💎 the picture coming into a step (what it will work on), or ""
+      flowInPath(n) {
+        const l = this.flow.links.find((x) => x.to === n.id && (x.port || "in") === "in");
+        const a = l && this.flow.nodes.find((x) => x.id === l.from);
+        if (!a) return "";
+        return a.type === "pic" ? a.path || "" : a.override || a.result || "";
+      },
+      flowExtractSet(n) {
+        const o = { ...this.flowToolBase("extract"), ...(n.opts || {}) };
+        return { extractOn: true, deAmount: +o.deAmount, deContrast: +o.deContrast, deSaturation: +o.deSaturation, deRadius: +o.deRadius };
+      },
+      // 💎 the live preview beside the Detail Extractor's sliders: Adjust's own filter on the picture coming in, drawn
+      // again as each slider moves (the same filter the step runs, at preview size). el: its canvas (null: gone)
+      async flowExtractCanvas(n, el) {
+        const live = (this._flowAdj ||= {});
+        for (const [id, x] of Object.entries(live))  // (previews whose step or settings were closed: their graphics freed)
+          if (!document.body.contains(x.el) && x.el !== el) { try { x.eng.destroy(); } catch {} delete live[id]; }
+        const cur = live[n.id];
+        if (!el) return;
+        const path = this.flowInPath(n);
+        if (cur && cur.el === el && cur.path === path) return;
+        if (cur) { try { cur.eng.destroy(); } catch {} delete live[n.id]; }
+        if (!path) { n.livePrev = "none"; return; }
+        try {
+          const A = window.ProtoAdjust, eng = new A.AdjustEngine(el);
+          const entry = { el, eng, path, ready: false };
+          live[n.id] = entry;
+          await eng.setImage(await createImageBitmap(new Blob([await this.readImageBytes(path)])), 720);
+          entry.ready = true;
+          n.livePrev = "ok";
+          this.flowExtractDraw(n);
+        } catch (e) {
+          n.livePrev = "⚠ " + (e && e.message || e);
+        }
+      },
+      flowExtractDraw(n, view) {  // (one draw per frame, however fast the slider moves)
+        const e = (this._flowAdj || {})[n.id];
+        if (!e || !e.ready) return;
+        e.view = view || e.view || "after";
+        if (e.raf) return;
+        e.raf = requestAnimationFrame(() => {
+          e.raf = 0;
+          try { e.eng.render(window.ProtoAdjust.withDefaults(this.flowExtractSet(n)), e.view); } catch (err) { n.livePrev = "⚠ " + (err && err.message || err); }
+        });
+      },
       flowResetOpts(n) { n.opts = {}; this.flowSave(); },
       flowPersonsOf(n) { return Logic.persons(n); },
       // 🔁 Face swap → Face from: which 🖼 Picture step's face goes in (the character's, by default in the templates)
@@ -2858,10 +2910,8 @@
                                          background: o.bg === "transparent" ? "transparent" : o.bg === "white" ? "#ffffff" : o.bg === "black" ? "#000000" : o.color });
         }
         if (n.tool === "adjust") return this.flowAdjust(path, { ...this.flowToolBase("adjust"), ...own }.adjust);
-        if (n.tool === "extract") {  // 💎 Adjust's Detail Extractor filter, nothing else
-          const o = { ...this.flowToolBase("extract"), ...own };
-          return this.flowAdjustSet(path, { extractOn: true, deAmount: +o.deAmount, deContrast: +o.deContrast, deSaturation: +o.deSaturation, deRadius: +o.deRadius });
-        }
+        if (n.tool === "extract")  // 💎 Adjust's Detail Extractor filter, nothing else (the same settings the live preview draws)
+          return this.flowAdjustSet(path, this.flowExtractSet(n));
         if (n.tool === "colorize") {
           const c = { ...this.flowToolBase("colorize"), ...own };
           return run("postprocess", { ...cur, action: "colorize", colorize_model: c.model, size: c.size, amount: c.amount ?? 1 });
