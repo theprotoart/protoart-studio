@@ -2993,7 +2993,13 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
 .fn-body select, .fn-body textarea { width: 100%; box-sizing: border-box; font-size: 12px; }
 .fn-strength { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
-.fn-thumb { width: 100%; max-height: 180px; object-fit: contain; border-radius: 6px; background: #111; }
+.fn-thumb { width: 100%; max-height: max(180px, calc(var(--fn-w, 240px) * .75)); object-fit: contain; border-radius: 6px; background: #111; }
+/* ↔ the right edge of a step: drag to make it wider (below the title bar, so the out-port and its buttons stay free) */
+.fn-resize { position: absolute; top: 40px; bottom: 6px; right: -5px; width: 10px; cursor: ew-resize; z-index: 2; touch-action: none; }
+.fn-resize::after { content: ""; position: absolute; right: 7px; bottom: 0; width: 8px; height: 8px; opacity: .45;
+  border-right: 2px solid #b9b4aa; border-bottom: 2px solid #b9b4aa; border-radius: 0 0 4px 0; }
+.fn-resize:hover::after, .fn-resize.wide::after { opacity: .9; border-color: var(--accent, #e8b84a); }
+.fn-resize:hover { background: linear-gradient(90deg, transparent 3px, rgba(var(--accent-rgb, 232,184,74), .35) 3px 6px, transparent 6px); }
 .fn-thumb.result { cursor: zoom-in; }
 /* a step's picture (live preview while it works, then its result) sits on top, its words and LoRAs under it */
 .fn-body > .fn-live, .fn-body > .fn-thumb.result, .fn-body > .fn-textedit { order: -1; }
@@ -3500,6 +3506,9 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* 🧩 Chain's Stack layers: one row per layer */
 .fn-layer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; border-top: 1px solid rgba(255,255,255,0.08); font-size: 12px; }
 .fn-layer .fn-layer-name { font-weight: 600; min-width: 52px; }
-.fn-layer label { display: inline-flex; align-items: center; gap: 3px; }
-.fn-layer input[type=range] { width: 64px; }
-.fn-peel-out { margin: 4px 0; }
+.fn-layer label { display: inline-flex; align-items: center; gap: 3px; flex: 1 1 80px; }  /* (the sliders grow with a ↔ widened step) */
+.fn-layer input[type=range] { width: 64px; flex: 1 1 64px; min-width: 48px; }
+.fn-peel-out { margin: 4px 0; display: grid; grid-template-columns: 1fr 1fr; }  /* (two halves at any width: no empty bar when the step is widened) */
+
+/* 🖌 Finish by hand: what to press while the chain waits for the picture to be saved in the picture editor */
+.fn-hand-wait { display: flex; flex-wrap: wrap; gap: 6px; }

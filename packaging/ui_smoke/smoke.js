@@ -95,6 +95,47 @@ const CHECK = `
       if (r.right > b.right + 2 || r.left < b.left - 2) bad.push({ kind: "sticks out of its panel", what: label(el), by: Math.round(Math.max(r.right - b.right, b.left - r.left)) + " px" });
     }
   }
+  // Chain's steps (at any width, ↔ widened too): nothing reaching past the step's edges, and no two pieces of words
+  // drawn over each other
+  for (const node of document.querySelectorAll(".flow-node")) {
+    if (!visible(node)) continue;
+    const nb = node.getBoundingClientRect(), name = (node.querySelector(".fn-head span") || node).innerText.trim().slice(0, 40);
+    const body = node.querySelector(".fn-body");
+    if (!body) continue;
+    const leaves = [];
+    for (const el of body.querySelectorAll("*")) {
+      if (!visible(el) || el.closest(".fn-port, .fn-resize, .flow-menu, .ctx-menu")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.right > nb.right + 2 || r.left < nb.left - 2) {
+        bad.push({ kind: "sticks out of its Chain step", what: name + " › " + label(el), by: Math.round(Math.max(r.right - nb.right, nb.left - r.left)) + " px" });
+        break;
+      }
+      const own = [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+      if (own && !["OPTION", "SCRIPT"].includes(el.tagName)) {
+        const rg = document.createRange(); rg.selectNodeContents(el);
+        const clip = getComputedStyle(el).overflow !== "visible" ? el.getBoundingClientRect() : null;  // (cut short with "…": only what shows)
+        for (const q0 of rg.getClientRects()) {
+          const q = clip ? { left: Math.max(q0.left, clip.left), right: Math.min(q0.right, clip.right), top: Math.max(q0.top, clip.top), bottom: Math.min(q0.bottom, clip.bottom) } : q0;
+          if (q.right - q.left > 1 && q.bottom - q.top > 1) leaves.push({ el, q });
+        }
+      }
+    }
+    let hit = null;
+    for (let i = 0; i < leaves.length && !hit; i++)
+      for (let j = i + 1; j < leaves.length; j++) {
+        const a = leaves[i], b = leaves[j];
+        if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        if (a.q.left < b.q.right - 2 && b.q.left < a.q.right - 2 && a.q.top < b.q.bottom - 3 && b.q.top < a.q.bottom - 3) { hit = [a, b]; break; }
+      }
+    if (hit) bad.push({ kind: "words drawn over each other in a Chain step", what: name + " › " + label(hit[0].el) + " / " + label(hit[1].el) });
+  }
+  const steps = [...document.querySelectorAll(".flow-node")].filter(visible).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  for (let i = 0; i < steps.length; i++)
+    for (let j = i + 1; j < steps.length; j++) {
+      const a = steps[i].r, b = steps[j].r;
+      if (a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2)
+        bad.push({ kind: "Chain steps on top of each other", what: label(steps[i].e.querySelector(".fn-head span")) + " / " + label(steps[j].e.querySelector(".fn-head span")) });
+    }
   return bad;
 })()
 `;
@@ -132,8 +173,10 @@ const CHECK = `
       await page.waitForTimeout(150);
       return page.evaluate((j) => { const b = document.querySelectorAll(".nav-more-menu button")[j]; if (b) b.click(); return !!b; }, i - 7);
     };
+    const only = process.env.UI_ONLY ? new RegExp(process.env.UI_ONLY) : null;  // e.g. UI_ONLY=chain: only those screens
     for (let ti = 0; ti < tabs.length; ti++) {
       const t = tabs[ti];
+      if (only && !only.test(t)) continue;
       const ok = await clickTab(ti);
       if (!ok) {  // the previous tab broke the page (with the pretend backend's answers): start it again
         console.log(`  (the page had to be reloaded before ${t})`);
@@ -329,7 +372,7 @@ const CHECK = `
                                       vm.vid.hidden = [8]; vm.vid.hideUpTo = 0; setTimeout(() => document.querySelector(".vid-list").scrollIntoView(), 150); }],
       ["chain-adjust-tools", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.saving = false;
                                        vm.flow.nodes = []; vm.flow.links = [];
-                                       [["adjust", 40, 40], ["colorize", 420, 40], ["harmonize", 40, 420], ["detail_lora", 420, 420], ["extract", 800, 40]].forEach(([tool, x, y]) => {
+                                       [["adjust", 40, 40], ["colorize", 420, 40], ["harmonize", 40, 900], ["detail_lora", 420, 900], ["extract", 800, 40]].forEach(([tool, x, y]) => {
                                          vm.flowAdd("tool", { x, y }, false); const n = vm.flow.nodes[vm.flow.nodes.length - 1]; n.tool = tool; n.showOpts = true; });
                                        const names = vm.flowAdjustChoices().map((c) => c[0]);
                                        if (!names.length || !names[0].startsWith("look:")) window.__errors.push("chain-adjust-tools: no Adjust looks offered");
@@ -356,6 +399,53 @@ const CHECK = `
                                          vm.flowCmpFit(); if (c.z !== 1 || c.tx !== 0) window.__errors.push("chain-compare-zoom: fit");
                                          vm.flowCmpZoom(2);
                                        }, 120); }],
+      ["chain-wide", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // ↔ widened steps
+                               vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = true; vm.flow.zoom = 1;
+                               const kinds = vm.FLOW_TYPES.filter((t) => t.id !== "tool").map((t) => ({ type: t.id }))
+                                 .concat(vm.FLOW_TOOLS.map((t) => ({ type: "tool", tool: t.id })));
+                               kinds.forEach((k, i) => {
+                                 const n = vm.flowAdd(k.type, { x: 30 + (i % 3) * 760, y: 30 + Math.floor(i / 3) * 900 }, false);
+                                 if (k.tool) n.tool = k.tool;
+                                 n.x = 30 + (i % 3) * 1000; n.y = 30 + Math.floor(i / 3) * 1100;  // (flowAdd wraps a far-right step)
+                                 n.w = [600, 420, 900][i % 3];
+                                 if (n.type === "edit") { n.prompt = "Restore this image in high definition, restored realistic skin texture, remove plastic looking skin keep the entire image content unchanged"; n.model = "gone_model"; }
+                               });
+                               const a = vm.flow.nodes[0]; if (vm.flowNodeW(a) !== 600) window.__errors.push("chain-wide: width not kept");
+                               a.w = 5000; if (vm.flowNodeW(a) !== 900) window.__errors.push("chain-wide: no widest");
+                               a.w = 600;
+                               // widening a step moves the steps to its right along with its edge, and back
+                               const b = vm.flowAdd("tool", { x: 30 + 600 + 110, y: 30 }, false); const bx = b.x;
+                               vm.flowSetNodeW(a, 800); if (b.x !== bx + 200) window.__errors.push("chain-wide: the step to the right didn't move with the edge");
+                               vm.flowSetNodeW(a, 600); if (b.x !== bx) window.__errors.push("chain-wide: it didn't come back");
+                               vm.flow.nodes = vm.flow.nodes.filter((x) => x !== b); }],
+      ["chain-resize-drag", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // ↔ with the mouse
+                                            vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                            const a = vm.flowAdd("edit", { x: 40, y: 40 }, false); const b = vm.flowAdd("tool", { x: 390, y: 40 }, false); b.tool = "enhance";
+                                            await new Promise((r) => setTimeout(r, 150));
+                                            const h = document.querySelector(`[data-flow-node="${a.id}"] .fn-resize`);
+                                            if (!h) return window.__errors.push("chain-resize-drag: no edge to drag");
+                                            const r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 40;
+                                            const ev = (t, X) => new PointerEvent(t, { clientX: X, clientY: y, bubbles: true, pointerId: 1 });
+                                            h.dispatchEvent(ev("pointerdown", x)); window.dispatchEvent(ev("pointermove", x + 260)); window.dispatchEvent(ev("pointerup", x + 260));
+                                            await new Promise((r2) => setTimeout(r2, 200));
+                                            const el = document.querySelector(`[data-flow-node="${a.id}"]`);
+                                            if (Math.abs(el.offsetWidth - 500) > 4) window.__errors.push("chain-resize-drag: width " + el.offsetWidth + " (500 expected)");
+                                            if (b.x !== 390 + 260) window.__errors.push("chain-resize-drag: the step to the right is at " + b.x);
+                                            h.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+                                            await new Promise((r2) => setTimeout(r2, 100));
+                                            if (a.w || b.x !== 390) window.__errors.push("chain-resize-drag: double-click didn't reset (" + a.w + ", " + b.x + ")");
+                                            a.w = 520; b.x = 390 + 280; }],
+      ["chain-faceback", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🙂
+                                   vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                   const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";
+                                   const ed = vm.flowAdd("edit", { x: 390, y: 40 }, false); vm.flow.links.push({ from: pic.id, to: ed.id });
+                                   const it = vm.flowNext(ed).find((x) => x.faceback);
+                                   if (!it) return window.__errors.push("chain-faceback: no ＋ Original face back after an edit");
+                                   const fb = vm.flowAddNext(ed, it); fb.facebackAmount = 0.85;
+                                   if (!vm.flow.links.some((l) => l.to === fb.id && l.port === "face" && l.from === pic.id)) window.__errors.push("chain-faceback: the original isn't cabled into Face");
+                                   const hi = vm.flowNext(fb).find((x) => x.type === "hand");
+                                   if (!hi) return window.__errors.push("chain-faceback: no ＋ Finish by hand after it");
+                                   const h = vm.flowAddNext(fb, hi); h.y = 480; h.x = 750; }],
       ["chain-tools-menu", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;
                                      vm.flowUi.add = true; vm.flowUi.toolsMenu = true;
                                      const all = vm.FLOW_TOOL_GROUPS.flatMap((g) => g.tools);
@@ -393,9 +483,15 @@ const CHECK = `
                               vm.train.see.items = [{ path: "/l/cat-step100.safetensors", step: 100, image: "/x/a.png", score: 41 },
                                                     { path: "/l/cat-step200.safetensors", step: 200, image: "/x/b.png", score: 72 },
                                                     { path: "/l/cat.safetensors", step: 300, final: true, image: "/x/c.png", score: 78 }]; vm.train.see.idx = 1; }]]) {
-      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) Object.assign(vm.flowUi, { depthLib: false, box: null, mineCtx: null, mineRename: null, ctx: null, editDel: null, editDelAsk: "" }); document.documentElement.dataset.theme = document.documentElement.dataset.theme === "light" ? "dark" : document.documentElement.dataset.theme; (0, eval)("(" + src + ")")(vm); }, setup.toString());
+      if (only && !only.test(name)) continue;
+      await page.evaluate((src) => { const vm = [...document.querySelectorAll("*")].find((e) => e.__vue_app__)._vnode.component.proxy; if (vm.flow) { vm.flow.running = false; vm.flow.pending = []; } if (vm.flowUi) Object.assign(vm.flowUi, { depthLib: false, box: null, mineCtx: null, mineRename: null, ctx: null, editDel: null, editDelAsk: "" }); document.documentElement.dataset.theme = document.documentElement.dataset.theme === "light" ? "dark" : document.documentElement.dataset.theme; return (0, eval)("(" + src + ")")(vm); }, setup.toString());
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(OUT, `${width}-${name}.png`), fullPage: true });
+      if (name === "chain-wide" && process.env.UI_NODE_SHOTS) {  // each widened step on its own, to look at
+        const dir = path.join(OUT, "wide-steps"); fs.mkdirSync(dir, { recursive: true });
+        const nodes = await page.$$(".flow-node");
+        for (let k = 0; k < nodes.length; k++) await nodes[k].screenshot({ path: path.join(dir, `${width}-${String(k).padStart(2, "0")}.png`) }).catch(() => {});
+      }
       const bad = await page.evaluate(CHECK);
       if (bad.length) {
         problems += bad.length;

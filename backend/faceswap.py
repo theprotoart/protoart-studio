@@ -231,6 +231,26 @@ def refine_in_box(face_net, image, box, min_score=0.3):
 
 
 
+def _centre(face, w, h):
+    """Where a face sits in its picture, 0..1 across and down (the middle of its box)."""
+    b = face["box"]
+    return ((b[0] + b[2]) / 2 / max(1, w), (b[1] + b[3]) / 2 / max(1, h))
+
+
+def same_place(latent, face, size):
+    """🙂 The source photo's face that sat where `face` sits in the picture being changed (size: its w, h), for
+    putting each person's own face back after an edit. None when the photo's faces are too far from it (more than a
+    quarter of the picture away: not the same person)."""
+    every = latent.get("faces") or []
+    if not every:
+        return None
+    x, y = _centre(face, *size)
+    best = min(every, key=lambda g: (g["at"][0] - x) ** 2 + (g["at"][1] - y) ** 2)
+    if ((best["at"][0] - x) ** 2 + (best["at"][1] - y) ** 2) ** 0.5 > 0.25:
+        return None
+    return best
+
+
 def faces_in_box(faces, which, size):
     """which = "box:x0,y0,x1,y1" (0–1 of the picture's width / height) -> the faces whose centre is in that area; when
     none is, the one that overlaps it most (none: [])."""
@@ -318,7 +338,11 @@ class FaceSwapper:
             if not fs:
                 raise ValueError("no face found in the face picture (use a clear, front-facing photo)")
             f = fs[min(int(index or 0), len(fs) - 1)]
-            return {"bgr": cv2.cvtColor(np.asarray(pictures[0].convert("RGB")), cv2.COLOR_RGB2BGR), "lm": f["landmarks"]}, 1
+            w, h = pictures[0].size
+            # (every face, with where it sits in the picture 0..1: 🙂 Original face back puts each face back on the
+            # face in the same place)
+            every = [{"lm": g["landmarks"], "at": _centre(g, w, h)} for g in fs]
+            return {"bgr": cv2.cvtColor(np.asarray(pictures[0].convert("RGB")), cv2.COLOR_RGB2BGR), "lm": f["landmarks"], "faces": every}, 1
         embs = []
         for k, pic in enumerate(pictures):
             fs = self.faces(pic)
@@ -476,14 +500,14 @@ class FaceSwapper:
         out = np.clip(out * 255.0, 0, 255).astype(np.uint8)
         return out[:, :, ::-1]  # → BGR
 
-    def swap_face(self, bgr, face, latent, boost=1, occlusion=False, region=False):
+    def swap_face(self, bgr, face, latent, boost=1, occlusion=False, region=False, amount=1.0):
         """Swap one face in a BGR image (in place copy). boost 1 = the model's size (256 / 128 px), 2 = twice that (4 tiles).
         occlusion: keep what's in front of the face (True / "one": XSeg; "many": 🔍 thorough, XSeg 1 + 2 + 3);
         region: only the face itself (not hair, ears or neck)."""
         import cv2
         if self.kind == "blend":  # 🧩 the photo's own face, lined up, colour-matched and blended in
             import face_blend
-            out = face_blend.blend_face(latent["bgr"], latent["lm"], bgr, face["landmarks"])
+            out = face_blend.blend_face(latent["bgr"], latent["lm"], bgr, face["landmarks"], amount=float(amount))
             if occlusion_mode(occlusion):  # (what's in front of the face: kept from the target, as with the AI swappers)
                 crop, M = align(bgr, face["landmarks"], 256, self.tpl)
                 keep = self._try("occlusion", self.occlusion_mask, crop, occlusion_mode(occlusion))
@@ -539,19 +563,24 @@ class FaceSwapper:
         return (latent * (1 - x) + tgt * x).astype(np.float32)
 
     def swap(self, source_image, target_image, which="all", source_index=0, boost=1, extra_faces=(), marks=None,
-             occlusion=False, region=False, strength=0.5, expression=0.0, prepared=None, quiet=False):
+             occlusion=False, region=False, strength=0.5, expression=0.0, prepared=None, quiet=False, by_place=False,
+             amount=1.0):
         """Swap the source picture's face onto the target picture.
         which: "all" faces, "biggest", an index (0 = biggest), "left:N" (the Nth face from the left, 0 = leftmost)
         or a list of indexes (the faces you picked).
         extra_faces: more photos of the same person (their likeness is averaged in).
         marks: faces you marked by hand (for faces the finder misses, like a creature's): a list of 5 points each
         (left eye, right eye, nose, left and right mouth corner) in the target's pixels.
+        by_place (🧩 Photo blend only): each face gets the source photo's face that sat in the same place (🙂 Original
+        face back: the picture before an edit, its people's own faces back); a face with none near it is left as it is.
+        amount (Photo blend): how much of the source face, 0..1.
         -> (PIL image, number of faces swapped)"""
         import cv2
         from PIL import Image
         # prepared: (latent, photos used) from identity_of, worked out once for a whole video; quiet: no status per face
         latent, self.photos_used = prepared or self.identity_of([source_image, *extra_faces], source_index)
         self.skipped = []
+        self.left_alone = 0  # (🙂 by_place: faces with no face of the photo near them)
         if marks:
             chosen = []
             for pts in marks:
@@ -591,11 +620,18 @@ class FaceSwapper:
                 self.emit({"type": "status", "msg": f"Swapping face {n + 1} of {len(chosen)}…"})
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": n, "steps": len(chosen)})
             lat = self.balanced(latent, target_image, f, float(strength)) if not marks and self.kind != "blend" else latent
-            bgr = self.swap_face(bgr, f, lat, boost=max(1, min(2, int(boost or 1))), occlusion=occlusion, region=region)
+            if by_place and self.kind == "blend":
+                own = same_place(latent, f, target_image.size)
+                if own is None:
+                    self.left_alone += 1
+                    continue
+                lat = {**latent, "lm": own["lm"]}
+            bgr = self.swap_face(bgr, f, lat, boost=max(1, min(2, int(boost or 1))), occlusion=occlusion, region=region,
+                                 amount=amount)
             if expression > 0 and self.kind != "blend":  # (Photo blend keeps the source photo's own expression)
                 if not quiet:
                     self.emit({"type": "status", "msg": f"Bringing back the expression on face {n + 1}…"})
                 kept = self._try("expression", self.restore_expression, original, bgr, f, float(expression))
                 if kept is not None:  # (a picture: `kept or bgr` asked numpy whether a whole array was true, and failed)
                     bgr = kept
-        return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), len(chosen)
+        return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)), len(chosen) - self.left_alone

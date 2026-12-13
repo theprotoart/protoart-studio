@@ -24,6 +24,7 @@
     { id: "handfix", icon: "🖐", label: "Fix hands", in: true, out: "picture", group: "finish", tip: "Finds each hand (Florence-2), cuts it out with room around it and draws it again properly (FLUX.2 Klein is told to fix it; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
     { id: "describe", icon: "📝", label: "Describe", in: true, out: "text", group: "finish", tip: "Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty; into a Make step it re-imagines the picture" },
+    { id: "hand", icon: "🖌", label: "Finish by hand", in: true, out: "picture", group: "finish", tip: "The chain stops here and opens the picture coming in, with the original it started from, in your picture editor (PhotoCraft): blend the original face back in (or fix anything) by hand, save (⌘S) and the chain carries on with your picture" },
     { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, SeedVR2 upscale, restore faces, tiled upscale, cut out, film look, depth map, edge map (Canny)" },
   ];
   const TOOLS = [
@@ -641,6 +642,9 @@
   if (typeof globalThis !== "undefined") globalThis.FlowLogic = Logic;
 
   const NODE_W = 240, PORT_Y = 22;
+  // ↔ a step can be made wider by dragging its right edge (n.w, saved with the chain); never narrower than NODE_W
+  const NODE_W_MAX = 900;
+  const nodeW = (n) => Math.round(Math.max(NODE_W, Math.min(NODE_W_MAX, +(n && n.w) || NODE_W)));
   const KEY = "protoart.flow";
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
 
@@ -655,7 +659,29 @@
       window.addEventListener("keydown", this._flowKeys[0]);
       window.addEventListener("keyup", this._flowKeys[1]);
       window.addEventListener("blur", this._flowKeys[2]);
+      // a step that grows taller (a picture chosen, ▾ more options, its result shown) or wider pushes the steps it
+      // now reaches down, so it never covers them; moving steps by hand doesn't change sizes, so it isn't fought
+      if (typeof ResizeObserver !== "undefined") {
+        const seen = new WeakSet();
+        this._flowSizes = new Map();  // node id -> [width, height] last seen
+        this._flowRO = new ResizeObserver((entries) => {
+          const grew = [];
+          for (const en of entries) {
+            const id = en.target.dataset.flowNode, el = en.target;
+            const was = this._flowSizes.get(id), now = [el.offsetWidth, el.offsetHeight];
+            this._flowSizes.set(id, now);
+            // (a step seen for the first time counts too: a picture loading into it can make it tall before it's seen)
+            if (!was || now[1] > was[1] + 1 || now[0] > was[0] + 1) grew.push(id);
+          }
+          if (grew.length) this.flowKeepApart(grew);
+        });
+        this._flowWatchNodes = () => {
+          for (const el of document.querySelectorAll("[data-flow-node]")) if (!seen.has(el)) { seen.add(el); this._flowRO.observe(el); }
+        };
+        this._flowWatchNodes();
+      }
     },
+    updated() { if (this._flowWatchNodes) this._flowWatchNodes(); },
     data() {
       const saved = load();
       return {
@@ -678,13 +704,13 @@
           const a = byId.get(l.from), b = byId.get(l.to);
           if (!a || !b) return null;
           const y2 = b.y + PORT_Y + Logic.portIndex(b, l.port) * PORT_GAP;
-          return { ...l, key: l.from + ">" + l.to + ":" + (l.port || "in"), d: Logic.wire(a.x + NODE_W, a.y + PORT_Y, b.x, y2),
+          return { ...l, key: l.from + ">" + l.to + ":" + (l.port || "in"), d: Logic.wire(a.x + nodeW(a), a.y + PORT_Y, b.x, y2),
                    live: this.flow.at === b.id, kind: Logic.type(a.type).out, color: Logic.colorHex(a.color) };
         }).filter(Boolean);
       },
       flowSize() {
         let w = 1200, h = 640;
-        for (const n of this.flow.nodes) { w = Math.max(w, n.x + NODE_W + 200); h = Math.max(h, n.y + 420); }
+        for (const n of this.flow.nodes) { w = Math.max(w, n.x + nodeW(n) + 200); h = Math.max(h, n.y + 420); }
         return { w, h };
       },
       flowCapRows() {  // the table: what each installed model can do in a chain
@@ -740,6 +766,7 @@
         if (!r || !r.files) return null;
         const files = this.recipeFiles ? this.recipeFiles(r) : r.files;  // 🔀 the version picked in Image to image
         if (files.h3) return files.h3;  // 🕺 🔄 a MiniMax-H3 recipe (Pose transfer, Character swap)
+        if (files.qwen21 && /^qwen21_/.test(n.model || "")) return files.qwen21;  // 🌀 its Qwen-Image 2.1 version (🧑 Head swap)
         return (n.model === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"];
       },
       flowRecipeLora(n) {
@@ -777,7 +804,8 @@
         if (r && r.h3 && n.model !== "h3_image") {  // a MiniMax-H3 recipe: its LoRA is for MiniMax-H3-Image
           const h = this.flowModels("edit", "h3_image").find((m) => m.id === "h3_image");
           if (h) n.model = h.id;
-        } else if (r && r.files && !r.h3 && !String(n.model).startsWith("flux2_klein")) {  // its LoRA is for FLUX.2 Klein
+        } else if (r && r.files && !r.h3 && !String(n.model).startsWith("flux2_klein")
+                   && !(r.files.qwen21 && /^qwen21_/.test(n.model || ""))) {  // its LoRA is for FLUX.2 Klein (or Qwen-Image 2.1, when it has that version)
           const k = this.flowModels("edit").find((m) => m.id === "flux2_klein_mlx_q4") || this.flowModels("edit").find((m) => m.id === "flux2_klein9b_mlx_q4");
           if (k) n.model = k.id;
         }
@@ -836,6 +864,7 @@
       },
       flowToolHint(id) { return (TOOLS.find((t) => t.id === id) || {}).hint || ""; },
       flowTitle(n) {  // a Tool step is called by its tool (🙂 Restore faces, not 🧰 Tool)
+        if (n.type === "faceswap" && n.faceback) return "🙂 Original face back" + (n.name ? " · " + n.name : "");
         if (n.type !== "tool") return Logic.type(n.type).icon + " " + Logic.type(n.type).label + (n.name ? " · " + n.name : "");
         const t = TOOLS.find((x) => x.id === n.tool);
         return t ? t.icon + " " + t.label : "🧰 Tool";
@@ -866,7 +895,36 @@
         return list.filter(([type, tool]) => !(n.type === "tool" && tool && n.tool === tool)).map(([type, tool]) => {
           const q = tool && QUICK.find((x) => x.tool === tool), t = Logic.type(type);
           return { type, tool, label: q ? `${q.icon} ${q.label}` : `${t.icon} ${t.label}`, tip: q ? q.tip : t.tip };
-        });
+        }).concat((this.flowFaceBackItem && this.flowFaceBackItem(n)) || [], (this.flowHandItem && this.flowHandItem(n)) || []);
+      },
+      // 🖌 ＋ Finish by hand: after a step that changed a picture, a stop where it opens in PhotoCraft with the original
+      flowHandItem(n) {
+        if (!n || n.type === "pic" || n.type === "hand" || Logic.type(n.type).out !== "picture") return null;
+        if (!this.flowStartPic(n)) return null;
+        const ed = this.editorName ? this.editorName() : "PhotoCraft";
+        return { type: "hand", label: "🖌 Finish by hand in " + ed,
+                 tip: "The chain opens this step's picture and the original in " + ed + ": blend the original face back in by hand (or fix anything), save (⌘S) and the chain carries on with your picture" };
+      },
+      // 🙂 the 🖼 Picture step a step's picture started from (following its In cables back), or null
+      flowStartPic(n) {
+        const byId = new Map(this.flow.nodes.map((x) => [x.id, x]));
+        let cur = n;
+        for (let k = 0; cur && k < 60; k++) {
+          if (cur.type === "pic") return cur;
+          const l = this.flow.links.find((x) => x.to === cur.id && (x.port || "in") === "in");
+          cur = l ? byId.get(l.from) : null;
+        }
+        return null;
+      },
+      // 🙂 ＋ Original face back: after a step that changed a picture that started as a photo of people (an edit, a
+      // redraw, an upscale…), the photo's own faces put back on the result
+      flowFaceBackItem(n) {
+        if (!n || n.type === "pic" || n.type === "faceswap" || Logic.type(n.type).out !== "picture") return null;
+        if (n.type === "tool" && ["camera", "depthmask", "depth", "canny", "pose", "normal", "silhouette"].includes(n.tool)) return null;
+        const pic = this.flowStartPic(n);
+        if (!pic) return null;
+        return { type: "faceswap", faceback: true, label: "🙂 Original face back",
+                 tip: "Put the faces of the starting picture (" + this.flowTitle(pic) + ") back on this step's picture: each person's own face, lined up, colour-matched and blended in (no AI)" };
       },
       // 🖱 right-click a step → ＋ Then…: what to do with its picture next (added after it and cabled, even when it
       // already leads somewhere: a second branch)
@@ -877,14 +935,19 @@
         return list.map(([type, tool, label, tip]) => {
           const q = tool && (QUICK.find((x) => x.tool === tool) || TOOLS.find((x) => x.id === tool)), t = Logic.type(type);
           return { type, tool, label: label || (q ? `${q.icon} ${q.label}` : `${t.icon} ${t.label}`), tip: tip || (q ? q.tip || q.hint : t.tip) };
-        });
+        }).concat((this.flowFaceBackItem && this.flowFaceBackItem(n)) || [], (this.flowHandItem && this.flowHandItem(n)) || []);
       },
       flowAddNext(n, it) {
         if (this.flow.running) return;
-        const below = this.flow.nodes.filter((x) => Math.abs(x.x - (n.x + NODE_W + 110)) < 40 && Math.abs(x.y - n.y) < 200).length;
-        const m = this.flowAdd(it.type, { x: n.x + NODE_W + 110, y: n.y + below * 330 }, false);
+        const below = this.flow.nodes.filter((x) => Math.abs(x.x - (n.x + nodeW(n) + 110)) < 40 && Math.abs(x.y - n.y) < 200).length;
+        const m = this.flowAdd(it.type, { x: n.x + nodeW(n) + 110, y: n.y + below * 330 }, false);
         if (it.tool) m.tool = it.tool;
         this.flow.links.push({ from: n.id, to: m.id });
+        if (it.faceback) {  // 🙂 a Face swap step set up as Original face back: Photo blend, Face from the starting picture
+          Object.assign(m, { faceback: true, swapModel: "blend", which: "all", facebackAmount: 1 });
+          const pic = this.flowStartPic(n);
+          if (pic) this.flow.links.push({ from: pic.id, to: m.id, port: "face" });
+        }
         this.flowSave();
         return m;
       },
@@ -919,7 +982,7 @@
       flowAdd(type, at, autoLink = true) {
         const id = "n" + this.flow.next++;
         const last = this.flow.nodes[this.flow.nodes.length - 1];
-        const pos = at || (last ? { x: last.x + NODE_W + 110, y: last.y } : { x: 30, y: 30 });
+        const pos = at || (last ? { x: last.x + nodeW(last) + 110, y: last.y } : { x: 30, y: 30 });
         if (pos.x > 1500) { pos.x = 30; pos.y += 320; }
         const n = { id, type, x: pos.x, y: pos.y, ...Mixin.nodeDefaults() };
         if (type === "facedetail") n.strength = 0.4;
@@ -981,6 +1044,7 @@
         }
         if (firstPic >= 0) this.flow.nodes = this.flow.nodes.filter((x) => x.id !== made[firstPic].id);
         this.flowSave();
+        if (this.$nextTick) this.$nextTick(() => this.flowUnstack(made.map((n) => n.id)));  // (a tall step no longer hides the one under it)
         const needPic = made.some((n, i) => n.type === "pic" && i !== firstPic);
         if (keep && firstPic >= 0) { this.flow.msg = `📚 ${t.label} added: it starts from the last picture of your chain (${this.flowTitle(tail)}).` + (needPic ? " Choose the other pictures in its 🖼 steps." : ""); return; }
         if (keep) { this.flow.msg = `📚 ${t.label} added under your chain: cable a step's Out into one of its steps to join them (or take out the steps you don't need).`; return; }
@@ -1289,6 +1353,16 @@
         return this.editWithOriginal(rec, start);
       },
       flowAdoptEdits(recs) {
+        const h = this._flowHand;  // 🖌 a Finish by hand step waiting for its picture
+        if (h) {
+          const r = (recs || []).filter((x) => x && x.path && x.settings && x.settings.edited_from === h.path).pop();
+          if (r) {
+            this._flowHand = null;
+            const n = this.flow.nodes.find((x) => x.id === h.id);
+            if (n) n.status = "🖌 your picture from " + (this.editorName ? this.editorName() : "PhotoCraft");
+            h.resolve(r);
+          }
+        }
         const watching = this._flowEditing || {};
         for (const n of this.flow.nodes) {
           const w = watching[n.id];
@@ -1351,7 +1425,9 @@
         if (n.type === "make" && !words && !(n.prompt || "").trim() && !(this.form.prompt || "").trim()) return "Write what to make (or write a prompt in Create)";
         if (n.type === "edit" && n.recipe && this.flowRecipe(n) && this.flowRecipe(n).files) {
           if (this.flowRecipe(n).h3) { if (n.model !== "h3_image") return `${this.flowRecipe(n).label} uses a LoRA made for MiniMax-H3-Image: pick it`; }
-          else if (!String(n.model).startsWith("flux2_klein")) return `${this.flowRecipe(n).label} uses a LoRA made for FLUX.2 Klein: pick it`;
+          else if (this.flowRecipe(n).files.qwen21 && /^qwen21_/.test(n.model || "")) { /* 🌀 its Qwen-Image 2.1 version */ }
+          else if (!String(n.model).startsWith("flux2_klein"))
+            return `${this.flowRecipe(n).label} uses a LoRA made for FLUX.2 Klein${this.flowRecipe(n).files.qwen21 ? " or Qwen-Image 2.1" : ""}: pick one`;
         }
         if (n.type === "edit" && !(n.prompt || "").trim() && !n.recipe) return "Say what to change";
         if (n.guideOn && !this.flowGuideType(n, m)) return "No ControlNet of this kind for this model yet: download one in Models → ControlNet";
@@ -1531,8 +1607,55 @@
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
       },
+      flowNodeW(n) { return nodeW(n); },
+      // steps placed in a column (a template, a recipe): each one moved down below the one over it, by their real
+      // heights (an Edit with words step is taller than the 330 px a row was given, and covered the step under it)
+      flowUnstack(ids) {
+        const set = new Set(ids), gap = 30;
+        const mine = this.flow.nodes.filter((n) => set.has(n.id));
+        const h = (n) => { const el = document.querySelector(`[data-flow-node="${n.id}"]`); return el ? el.offsetHeight : 0; };
+        let moved = false;
+        for (const n of mine) {
+          const over = mine.filter((m) => m !== n && m.y < n.y && m.x < n.x + nodeW(n) && n.x < m.x + nodeW(m));
+          for (const m of over.sort((a, b) => a.y - b.y)) {
+            const bottom = m.y + h(m) + gap;
+            if (h(m) && n.y < bottom) { n.y = bottom; moved = true; }
+          }
+        }
+        if (moved) this.flowSave();
+      },
+      flowKeepApart(ids) {  // the steps under (or beside) these, which they now cover, moved down below them
+        const gap = 30, size = (n) => { const el = document.querySelector(`[data-flow-node="${n.id}"]`); return el ? [el.offsetWidth, el.offsetHeight] : [nodeW(n), 0]; };
+        const todo = this.flow.nodes.filter((n) => ids.map(String).includes(String(n.id)));
+        let moved = false, guard = 0;
+        while (todo.length && guard++ < 200) {
+          const a = todo.shift(), [aw, ah] = size(a);
+          if (!ah) continue;
+          for (const b of this.flow.nodes) {
+            if (b === a || b.y < a.y) continue;  // (only the ones that start under its top)
+            const [bw] = size(b);
+            if (b.x < a.x + aw && a.x < b.x + bw && b.y < a.y + ah + 4) { b.y = a.y + ah + gap; moved = true; todo.push(b); }
+          }
+        }
+        if (moved) this.flowSave();
+      },
+      flowSetNodeW(n, w, right) {  // ↔ a step's width; the steps to its right move with its edge (nothing covered)
+        const old = nodeW(n);
+        n.w = w <= NODE_W + 4 ? 0 : Math.min(NODE_W_MAX, Math.round(w));
+        const d = nodeW(n) - old;
+        if (d) for (const m of right || this.flow.nodes.filter((x) => x !== n && x.x >= n.x + old - 2)) m.x = Math.max(0, m.x + d);
+      },
+      flowResizeNode(ev, n) {  // ↔ drag a step's right edge: wider (its settings, pictures and words spread out)
+        this.flow.sel = n.id;
+        const p0 = this.flowPoint(ev), w0 = nodeW(n);
+        const right = this.flow.nodes.filter((x) => x !== n && x.x >= n.x + w0 - 2);  // (decided once, at the start)
+        const move = (e) => this.flowSetNodeW(n, w0 + this.flowPoint(e).x - p0.x, right);
+        const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); this.flowSave(); };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+      },
       flowWireStart(ev, n) {
-        const x1 = n.x + NODE_W, y1 = n.y + PORT_Y;
+        const x1 = n.x + nodeW(n), y1 = n.y + PORT_Y;
         const move = (e) => { const p = this.flowPoint(e); this.flow.wire = { d: Logic.wire(x1, y1, p.x, p.y) }; };
         const up = (e) => {
           window.removeEventListener("pointermove", move);
@@ -2040,6 +2163,7 @@
         }
         if (r.skipped.length) notes.push(`not in the app, left out: ${r.skipped.join(", ")}`);
         this.flowSave();
+        if (this.$nextTick) this.$nextTick(() => this.flowUnstack(Object.values(byStep).map((n) => n.id)));
         const ui = this.flowUi || {};
         const wfName = (ui.importName || String(src.path || "").split("/").pop() || "Workflow")
           .replace(/\.(json|zip|png|webp)$/i, "").replace(/[_]+/g, " ").trim();
@@ -2213,7 +2337,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? Number(n.facebackAmount ?? 1) : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : ""]);
@@ -2441,8 +2565,15 @@
           return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });
+        if (n.type === "hand") return this.flowHandWait(n, path);
         if (n.type === "faceswap") {  // 🔁 Image to image → Face swap's settings (no model, no prompt)
           const sw = this.form.swap || {};
+          if (n.faceback) {  // 🙂 the starting picture's own faces back, each on the face in the same place (no AI, no download)
+            if (!(ins.face && ins.face.path)) throw new Error("🙂 Original face back: cable the original picture into Face (or pick it in Face from)");
+            return run("faceswap", { init_image: path, face: ins.face.path, which: src && src.box ? Logic.boxWhich(src.box) : "all", swapper: "blend",
+                                     by_place: true, amount: Math.max(0.2, Math.min(1, Number(n.facebackAmount ?? 1))), restore: false, consent: true,
+                                     occlusion: sw.occlusion === false ? false : true });
+          }
           if (!loadJSON("protoart.swapConsent", false)) {
             const yes = await this.confirmAsk("Face swap: before you start",
               "The first swap downloads the face-swap model (about 0.5 GB). Only swap faces of people who have given you permission, never public figures, and never to deceive or harm anyone. Every result is checked: explicit results aren't saved.\n\nBy pressing I agree, you confirm you'll use it this way. You won't be asked again.", "I agree");
@@ -2599,7 +2730,35 @@
       flowDims(path) {  // a picture's size, read by the page
         return new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([1024, 1024]); im.src = this.fileUrl(path); });
       },
+      // 🖌 Finish by hand: the picture (and the original) opened in PhotoCraft; the chain waits for the picture to be
+      // saved there (flowAdoptEdits), or for ⏭ Carry on as it is / ■ Stop
+      flowHandWait(n, path) {
+        if (!path) throw new Error("🖌 Finish by hand: cable a picture into its In");
+        const start = Logic.chainStart(n.id, this.flow.nodes, this.flow.links);
+        return new Promise((resolve) => {
+          this._flowHand = { id: n.id, path, resolve };
+          const ed = this.editorName ? this.editorName() : "PhotoCraft";
+          n.status = `🖌 Waiting for you in ${ed}: change the picture (copy the face from the original onto it), then save it (⌘S)`;
+          this.flow.msg = `🖌 ${this.flowTitle(n)}: the picture${start && n.handOriginal !== false ? " and the original are" : " is"} open in ${ed}. Save the picture there (⌘S) and the chain carries on with it (or ⏭ Carry on as it is).`;
+          const opened = start && n.handOriginal !== false && start !== path ? this.editWithOriginal({ path }, start) : this.editIn({ path });
+          Promise.resolve(opened).then(() => {
+            if (this.error && this._flowHand && this._flowHand.id === n.id) n.status = "⚠ " + this.error;
+          });
+        });
+      },
+      flowHandDone(n, how) {  // ⏭ carry on with the picture as it is (how "skip"), or ↗ open it again
+        const h = this._flowHand;
+        if (!h || h.id !== n.id) return;
+        if (how === "open") {
+          const start = Logic.chainStart(n.id, this.flow.nodes, this.flow.links);
+          return start && n.handOriginal !== false && start !== h.path ? this.editWithOriginal({ path: h.path }, start) : this.editIn({ path: h.path });
+        }
+        this._flowHand = null;
+        n.status = "⏭ carried on without a change";
+        h.resolve({ path: h.path });
+      },
       flowStop() {
+        if (this._flowHand) { const h = this._flowHand; this._flowHand = null; h.resolve(null); }
         this.flow.stopped = true;
         const j = this.runningJob;
         if (j) this.cancelJob(j.id);
@@ -2609,7 +2768,7 @@
   // a new step's settings (and what an older saved chain's steps get when they lack one)
   Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, swapModel: "", vae: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256,
-                                describe: "", peelOut: "layer", peelFill: true, layerCount: 2, layerOpts: {}, psd: false });
+                                describe: "", peelOut: "layer", peelFill: true, layerCount: 2, layerOpts: {}, psd: false, handOriginal: true });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
 })();

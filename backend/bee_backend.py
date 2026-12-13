@@ -2586,6 +2586,9 @@ RECIPE_HF_LORAS = {
     # 🧑 Head swap's alternative versions (the BFS page lists them beside the main ones, without saying which is better)
     ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1.1_optional_flux-klein_4b.safetensors"): "flux2",
     ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1_flux-klein_9b_step3500_rank128.safetensors"): "flux2",
+    # 🧑 Head swap on Qwen-Image 2.1 (BFS's own Qwen 2.1 versions, MIT): the recommended v1.1 and its alternative
+    ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1.1_qwen_2.1.safetensors"): "qwen21",
+    ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1.1_alternative_qwen_2.1.safetensors"): "qwen21",
     # 🌊 Character into a depth map: thedeoxen's RefControl depth LoRA (Apache-2.0)
     ("thedeoxen/refcontrol-FLUX.2-klein-4B-reference-depth-lora", "flux2_klein_4b_refcontrol_depth.safetensors"): "flux2",
     ("F16/z-image-turbo-flow-dpo", "zit_fdpo_v1.safetensors"): "zimage",  # Flow-DPO lighting LoRA, Apache-2.0

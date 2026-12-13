@@ -571,15 +571,18 @@ const EDIT_RECIPES = [
     licence: "the MiniMax-H3-Image Community License, as its page says",
     files: { h3: { hf: { repo: "akhaliq/MiniMax-H3-Image-Character-Swap", file: "lora/h3_character_swap_v1.5.safetensors" }, name: "h3_character_swap_v1.5", mb: 155 } } },
   { id: "head_swap", label: "🧑 Head swap", by: "BFS Best Face Swap (Hugging Face, MIT)", p1: "your picture (the body)", p2: "the head",
-    tip: "Puts the head (face, hair, eye colour) of the person in Image 2 onto the person in Image 1, keeping Image 1's body, pose, light and background, and its head turn and expression. Only with people who agreed to it; explicit results are never saved (like 🔁 Face swap).",
+    tip: "Puts the head (face, hair, eye colour) of the person in Image 2 onto the person in Image 1, keeping Image 1's body, pose, light and background, and its head turn and expression. Works with FLUX.2 Klein (4B or 9B) or Qwen-Image 2.1 as the edit model: each has its own version of the LoRA. Only with people who agreed to it; explicit results are never saved (like 🔁 Face swap).",
     prompt: "head_swap: start with Picture 1 as the base image, keeping its lighting, environment, and background. remove the head from Picture 1 completely and replace it with the head from Picture 2, strictly preserving the hair, eye color, nose structure of Picture 2. copy the direction of the eye, head rotation, micro expressions from Picture 1, high quality, sharp details, 4k.",
     licence: "MIT; only with people's consent, never public figures",
     files: { "4b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_4b.safetensors" }, name: "bfs_head_v1_flux-klein_4b", mb: 0 },
-             "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3750_rank64", mb: 0 } },
+             "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3750_rank64", mb: 0 },
+             // 🌀 BFS's own Qwen-Image 2.1 version (v1.1, its recommended one): used when Qwen-Image 2.1 is the edit model
+             qwen21: { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1.1_qwen_2.1.safetensors" }, name: "bfs_head_v1.1_qwen_2.1", mb: 0 } },
     // 🔀 the other versions on the same page (no settings or "better" given there): picked with Version → Alternative
-    alt: { label: "Alternative", tip: "4B: BFS's v1.1 (optional) file · 9B: the rank-128 file from step 3500 (bigger, may hold more detail). Try both on the same pictures and keep what looks right.",
+    alt: { label: "Alternative", tip: "4B: BFS's v1.1 (optional) file · 9B: the rank-128 file from step 3500 (bigger, may hold more detail) · Qwen-Image 2.1: BFS's alternative v1.1 (copies the expression better, a wide-open mouth too; about a degree more head-turn error). Try both on the same pictures and keep what looks right.",
            files: { "4b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1.1_optional_flux-klein_4b.safetensors" }, name: "bfs_head_v1.1_optional_flux-klein_4b", mb: 0 },
-                    "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3500_rank128.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3500_rank128", mb: 0 } } } },
+                    "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3500_rank128.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3500_rank128", mb: 0 },
+                    qwen21: { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1.1_alternative_qwen_2.1.safetensors" }, name: "bfs_head_v1.1_alternative_qwen_2.1", mb: 0 } } } },
   // 🎭 Transform a person: one photo of the person (Picture 1), an optional style picture, and boxes for the items the
   // prompt asks for (a picture, words, or both). The prompt's [PLACEHOLDERS] are filled in when you press Generate.
   { id: "tf_action_figure", label: "🦸 Action figure", group: "transform", by: "", files: null, p1: "the person",
@@ -1424,11 +1427,14 @@ const CABLE_COLOURS = ["#c8372d", "#e0882a", "#2f7fc1", "#3d9a4b", "#d9b52c", "#
 const PATCH_DEFAULT = [];  // the patchbay starts with no cables: you plug in what you want
 const PATCH_EXAMPLE = [{ from: "src", to: "enhance", c: 0 }, { from: "enhance", to: "faces", c: 1 }, { from: "faces", to: "result", c: 2 }];
 // Starting guesses (seconds per step per megapixel) until this Mac has real measurements.
-const DEFAULT_SPS_PER_MP = { sd15: 2.4, sdxl: 3.5, ernie: 9, flux: 12, flux2: 7 };
-const DEFAULT_LOAD_S = { sd15: 15, sdxl: 30, ernie: 60, flux: 60, flux2: 40 };
+// (Qwen-Image 2.1 and Krea 2 on an 8 GB Mac: ~35–50 s and ~55 s a step at 768 px, speed log)
+const DEFAULT_SPS_PER_MP = { sd15: 2.4, sdxl: 3.5, ernie: 9, flux: 12, flux2: 7, qwen21: 60, krea2: 90 };
+const DEFAULT_LOAD_S = { sd15: 15, sdxl: 30, ernie: 60, flux: 60, flux2: 40, qwen21: 120, krea2: 120 };
 const DEFAULT_JOB_S = { faces: 15, enhance: 180, interrogate: 20, enhance_prompt: 25,
   // ✏️ MiniMax-H3 edits on an 8 GB Mac: 6 steps of ~3½–7 min each (speed log), before its own time is learned
-  "edit_words:h3_image": 1800 };
+  "edit_words:h3_image": 1800,
+  // 🌀 Qwen-Image 2.1 edits on an 8 GB Mac: reading the prompt and pictures, loading, then 8 steps (Turbo) or 40
+  "edit_words:qwen21_turbo_mlx_q4": 900, "edit_words:qwen21_mlx_q4": 2400 };
 // ⏱ the model a job's time is learned for: an Edit with words job's edit model, else the job's model
 const perfModelOf = (j) => String((j && (j.cmd === "edit_words" ? j.edit_model || j.model : j.model)) || "");
 const FORM_KEY = "beestudio.lastForm";
@@ -1609,7 +1615,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.46";
+const APP_VERSION = "1.6.47";
 // 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
 // each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
 // Same list as engine.REGIONS_BY_PARTS.
@@ -2200,6 +2206,15 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🧑 Head swap with Qwen-Image 2.1</b>: pick Qwen-Image 2.1 as the edit model (Image to image or a Chain step) and the 🧑 Head swap recipe uses BFS's own Qwen-Image 2.1 version of its LoRA (MIT, downloaded the first time). 🔀 Version → Alternative copies the expression more closely.",
+              "<b>🖌 Finish by hand</b> (Chain): a step where the chain stops and opens its picture, with the original it started from, in PhotoCraft (your picture editor). Blend the original face back in (or fix anything) by hand and save (⌘S): the chain carries on with your picture. <b>＋ 🖌 Finish by hand in PhotoCraft</b> is under a step (or right-click → ＋ Then…); while it waits, <b>↗ Open again</b> and <b>⏭ Carry on as it is</b>. Run the chain again and your picture is re-used while nothing before it changed.",
+              "<b>🙂 Original face back</b> (Chain): after an ✏️ Edit with words, a 🔄 Redraw, an upscale or any step that changed a photo of people, press <b>＋ 🙂 Original face back</b> under the step (or right-click it → ＋ Then…). Each person's own face from the starting picture is lined up on their face in the new picture, its colours matched and blended in (🧩 Photo blend: the photo's real face, no AI, nothing to download). <b>How much of the original face</b> sets the mix. Best when the edit kept the faces where they were (a restore, a relight, a new background).",
+              "<b>↔ Wider Chain steps</b>: drag a step's right edge to make it wider (double-click the edge: back to normal). Everything in it spreads out to fill the width, the steps to its right move along, and a step that grows taller moves the ones under it down, so steps no longer cover each other (a template's tall ✏️ Edit with words step used to hide the step under it). 🧅 Peel layer's two choices and 🧩 Stack layers' sliders fill the width too.",
+              "<b>⏱ Time left for Qwen-Image 2.1 and Krea 2</b>: the first run on these models now shows a starting guess (a Qwen-Image 2.1 Turbo edit about 15 minutes on an 8 GB Mac) instead of --:--, marked as a guess until the model has run once; after that it uses this Mac's own times. While a model is still loading, the line also says how long it has been at it.",
+              "<b>⚡ Qwen-Image 2.1 kept on an external drive</b> no longer stops with “GPU Timeout Error” while reading the prompt: its text reader is read into memory first.",
+              "<b>⚡ After a graphics-chip error</b> the fast engine starts fresh for the next job, so the jobs after it in the queue don't fail with “The fast engine stopped unexpectedly”.",
+              "<b>💽 Room on your Mac</b>: copies of models from an external drive are only made on this Mac when at least 15 GB stays free afterwards (macOS needs room to swap while big models run), and a copy older than its model (Krea 2 remade with the detail fix) isn't used." ] },
             { h: "1.6.46: Qwen-Image 2.1 on 8 GB Macs", items: [
               "<b>🧅 Layers in Chain</b>: <b>🧅 Peel layer</b> lifts off what you name (“the person”) as its own layer and fills in what was behind it; <b>🧩 Stack layers</b> puts layers back together. In between, change each layer on its own with any step (edit, redraw, adjust, upscale…): the layer keeps its outline. Move, size and fade each layer in Stack, and save a layered .psd if you like. Two templates to start from: 📚 Templates → 🧅 Layers.",
               "<b>🔔 Downloads available for your models</b> (top of 📦 Models, with <b>↻ Check again</b>): decoders and fixes that go with models you already have, each with <b>Get it</b>. A 🔔 on the menu and a note when the app opens tell you when there's something new.",
@@ -3069,7 +3084,7 @@ const protoartApp = createApp({
               "<b>Type an exact value</b>: click the amber number under a knob, type, and press Return. Esc cancels. Knobs click in steps (whole numbers for Steps and Images, 0.5 for Guidance); typed values are kept exactly, e.g. Guidance 7.3. The knob and its number always show the same value.",
               "<b>Max size</b> switch: click it to step to the next size, drag to turn it, or click a label (Small, Medium, Large). If you type your own width and height it shows <i>custom size</i>.",
               "<b>Toggle switches</b>: lever up = on, down = off. Buttons that are on light up amber.",
-              "<b>Top panel</b>: Power, Busy and Fault lights; amber clocks for the time left on the current job and on the whole queue; the <b>VU meter</b> needle shows the same progress as the progress bar, and its lamp warms up while a job runs. The clocks and meter are hidden on Library, Settings and How to." ] },
+              "<b>Top panel</b>: Power, Busy and Fault lights; amber clocks for the time left on the current job and on the whole queue (--:-- while there's no honest figure yet, e.g. a model still loading past its usual time; the first run on a model is a guess); the <b>VU meter</b> needle shows the same progress as the progress bar, and its lamp warms up while a job runs. The clocks and meter are hidden on Library, Settings and How to." ] },
             { h: "Prompt helpers", items: [
               "<b>Negative prompt ✨ suggest / 🎲 random</b> (next to <i>Negative prompt</i>, in Create and Image to image): writes a negative prompt that fits your prompt and model: tags for SD 1.5 / SDXL / Pony / Illustrious (with each one's own low-quality tags), plain words for ERNIE and FLUX, and the opposite of the style you asked for (a cartoon prompt avoids “realistic, photo, 3d”). 🎲 random adds a few extra fixes each time; ↩ undo puts yours back. Your embeddings stay in.",
               "<b>🎲 Random prompt</b> and <b>✨ enhance</b> also write the matching negative prompt, unless you typed your own. With FLUX, FLUX.2 or ERNIE the random prompt is a scene written in sentences; with SD 1.5 / SDXL it's tags. Enhance writes tags for SDXL and Pony too.",
@@ -3199,6 +3214,8 @@ const protoartApp = createApp({
               "A new step is cabled after the last one. To wire it yourself, drag from a step's <b>Out</b> ● (right) to another step's <b>In</b> ● (left); click a cable to take it out. One Out can feed several steps, to try two finishes of the same picture.",
               "<b>Each step only lists the models that can do it</b>: some only make new pictures (MOSS-Image), some change a picture when you tell them what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3), and SD 1.5, SDXL, Z-Image, ERNIE and FLUX can redraw a picture. <i>Which model can do which step?</i> under the canvas shows every model on this Mac.",
               "Leave Make's or Redraw's words empty to use Create's prompt. Make uses Create's size; Create's LoRAs are used when the model is the same type. Every step's picture is saved in the Library; click one on the canvas to see it big.",
+              "<b>🙂 Put the original face back</b>: when an edit changed a face you wanted kept (a restore made the skin plastic, a new look changed the person), press <b>＋ 🙂 Original face back</b> under that step (or right-click it → ＋ Then…). It adds a step that takes each face from the 🖼 Picture the chain started from and puts it on the same person in the new picture: lined up, colour-matched to the new picture and blended in, the real photo's face (no AI). Slide <b>How much of the original face</b> below 100% for a mix of the two. If the edit turned or moved the heads, use <b>Use an AI face swap instead</b>. To blend it by hand instead (or as well), press <b>＋ 🖌 Finish by hand in PhotoCraft</b>: the chain stops there and opens the picture with the original beside it in PhotoCraft; copy the face over, save (⌘S) and the chain carries on with your picture. A step that has already run also has <b>✏️ Edit in PhotoCraft with the original</b>.",
+              "<b>↔ Wider steps</b>: drag a step's right edge (the little corner at its bottom right) to make it wider, up to about four times: its boxes, settings and pictures spread out and its words wrap less. The steps to its right move along with the edge, so nothing is covered. Double-click the edge for the normal width again. The width is kept with the chain. A step that grows taller (a picture chosen, more options shown) moves the steps under it down.",
               "<b>Like ComfyUI</b>: double-click the canvas to add a step (type to search); drop a cable on the empty canvas to add the step that follows; the wheel zooms, dragging the background moves around; Delete removes the picked step and ⌘↵ runs. <b>⏸</b> bypasses a step (the picture goes straight through). With <b>⋯ → ♻ Re-use unchanged steps</b> on, a step whose settings and incoming picture are the same as last time keeps its picture, so changing the last step only makes the last step again; <b>↻</b> on a step makes it again. <b>⋯ → ⤓ Save chain</b> / <b>📂 Open</b> (or drop the .json on the canvas) keep and share chains; drop a picture on the canvas for a Picture step.",
               "<b>New to chains?</b> On the empty canvas pick 📚 <b>Start from a template</b> (a ready chain: add your picture, ▶ Run chain), 🖼 <b>Start from a picture</b> or ✨ <b>Start from words</b>, then use <b>Next:</b> under the step to add what comes after it. Keep <b>🧭 Simple view</b> on: it shows the usual steps only, and each step's extras (LoRAs, 🦴 guide, 🖼 reference) wait under <b>▾ more options</b>. A ⚠ bar over the canvas lists anything a step still needs (a picture to choose, a model that can't do that step); click a line to go to it.",
               "<b>Open a chain from its picture</b>: a picture a chain made keeps the chain inside (PNG). Drop it on an empty canvas to open that chain again (🗑 Clear the canvas first); dropped on a canvas with steps, it's just a 🖼 Picture step.",
@@ -5552,10 +5569,10 @@ const protoartApp = createApp({
           const mp = dm.mp;
           const p = this.perf.models[perfKey(j)] || {};
           if (!p.sps) measured = false;
-          const sps = (p.sps || DEFAULT_SPS_PER_MP[fam]) * mp;
+          const sps = (p.sps || DEFAULT_SPS_PER_MP[fam] || 12) * mp;  // (a family with no default: not NaN)
           const steps = Math.max(1, Math.ceil((j.steps || 25) * (j.strength || 1)));
           est = (sps * (steps + 2) + dm.extra) * (j.images || 1); // +2 steps' worth for decoding/saving each image
-          if (j.model !== loaded) est += p.load ?? DEFAULT_LOAD_S[fam];
+          if (j.model !== loaded) est += p.load ?? DEFAULT_LOAD_S[fam] ?? 60;
           if (j.enhance) est += this.perf.jobs.enhance_prompt ?? DEFAULT_JOB_S.enhance_prompt;
           loaded = j.model;
           const left = j.state === "running" && this.progress && this.progress.job === j.id && this.genLeft(this.progress);
@@ -12713,10 +12730,10 @@ const protoartApp = createApp({
         return `slower than usual: step ${e.slow.step} of ${e.slow.steps} (${this.formatDuration(e.slow.quiet)} on it so far) · ~${this.formatDuration(e.remaining)} left at this pace`;
       if (job.state === "running" && e.loading) return perfModelOf(job) === "h3_image" && (this.sys?.ram_gb || 0) < 20
         ? h3Note
-        : "getting ready: loading, or working on the first step…";
+        : `getting ready: loading, or working on the first step (${this.formatDuration(this.jobStartedAt ? (this.clockNow() - this.jobStartedAt) / 1000 : 0)} so far)…`;
       if (job.state === "running" && e.over) return "taking longer than usual: almost done…";
       return job.state === "running"
-        ? `~${this.formatDuration(e.remaining)} left`
+        ? `~${this.formatDuration(e.remaining)} left${e.measured ? "" : " (a guess until this model has run once)"}`
         : `~${this.formatDuration(e.remaining)} · done in ~${this.formatDuration(e.finishIn)}${guess}`;
     },
     clockText(sec) {

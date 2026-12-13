@@ -267,6 +267,27 @@ def _save_copy(model, dest, name):
         print(f"[mlx] couldn't save a shrunk copy of {name}: {e}", file=sys.stderr, flush=True)
 
 
+def _read_in_first(load, module):  # module: a function giving the loaded part
+    """Load a part's weights and read them all into memory on the CPU before the GPU runs it. Weights are read from
+    disk lazily, the first time the GPU needs them; from a slow or external drive (a model kept on another drive, as
+    8 GB Macs often do) the text reader's ~4 GB then arrive inside one GPU step and macOS stops it: "GPU Timeout
+    Error" (Qwen-Image 2.1's prompt reading, Dec 2026). Read on the CPU first, the GPU step has nothing to wait for."""
+    import mlx.core as mx
+    if not hasattr(mx, "set_default_device"):  # (a stand-in MLX in the tests)
+        load()
+        return
+    was = mx.default_device()
+    mx.set_default_device(mx.cpu)
+    try:
+        load()
+        mx.eval(module().parameters())
+    finally:
+        mx.set_default_device(was)
+
+
+KEEP_FREE = 15 << 30  # bytes left free on this Mac's drive after a model copy (_internal_copy)
+
+
 def _internal_copy(path, name, auto=True):
     """Small Macs: use a copy on this Mac's own drive of a model kept on an external drive (once).
 
@@ -285,13 +306,23 @@ def _internal_copy(path, name, auto=True):
     home = Path(os.environ.get("PROTOART_HOME") or (Path.home() / ".protoartstudio"))
     dest = home / "fast-copies" / f"{src.parent.parent.name}--{src.name}"  # models--org--name--<revision>
     if (dest / ".protoart-done").exists():
+        try:  # made before the original was made again (🩹 Krea 2's remake): out of date, so the original is used
+            newest = max((f.stat().st_mtime for f in src.rglob("*") if f.is_file()), default=0)
+            if newest > (dest / ".protoart-done").stat().st_mtime + 60:
+                print(f"[mlx] the copy of {name} on this Mac is older than the original: reading the original",
+                      file=sys.stderr, flush=True)
+                return path
+        except OSError:
+            pass
         return str(dest)
     if not auto:  # Settings → Models kept on this Mac: copying automatically is off (copies are made from there)
         return path
     files = [f for f in src.rglob("*") if f.is_file()]
     need = sum(f.stat().st_size for f in files)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(dest.parent).free < need + (3 << 30):
+    # at least 15 GB left free afterwards: an 8 GB Mac runs big models with macOS swapping memory to this drive
+    # (3 GB was the old margin: Krea 2's 9.3 GB copy left a Mac with 2 GB, Dec 2026)
+    if shutil.disk_usage(dest.parent).free < need + KEEP_FREE:
         print(f"[mlx] not enough space to copy {name} off the external drive; reading it from there", file=sys.stderr,
               flush=True)
         return path
@@ -816,7 +847,7 @@ class Worker:
         reader = [c for c in D.get_components() if c.name == "text_encoder"]
         ReaderOnly = type("QwenImage21ReaderOnly", (D,), {"get_components": staticmethod(lambda: reader)})
         holder = _types.SimpleNamespace(text_encoder=QwenImage21TextEncoder(self.q21e_cfg), bits=None)
-        I.load_components(holder, self.q21e_root, ReaderOnly, None, validate=True)
+        _read_in_first(lambda: I.load_components(holder, self.q21e_root, ReaderOnly, None, validate=True), lambda: holder.text_encoder)
         if len(self.q21e_cache) > 8:
             self.q21e_cache.clear()
         for p in prompts:
@@ -840,7 +871,7 @@ class Worker:
         from mflux.models.qwen21.qwen21_initializer import Qwen21Initializer as I
         _, ReaderOnly, _ = self._qwen21_defs()
         holder = _types.SimpleNamespace(text_encoder=Qwen21TextEncoder(), bits=None)
-        I.load_components(holder, self.q21_root, ReaderOnly, None, validate=True)
+        _read_in_first(lambda: I.load_components(holder, self.q21_root, ReaderOnly, None, validate=True), lambda: holder.text_encoder)
         if len(self.q21_cache) > 16:
             self.q21_cache.clear()
         for p in prompts:
@@ -1601,7 +1632,16 @@ def main():
             send({"type": "error", "cancelled": True, "msg": "Stopped"})
         except Exception as e:
             traceback.print_exc()
-            send({"type": "error", "msg": f"{type(e).__name__}: {e}"})
+            text = f"{type(e).__name__}: {e}"
+            gpu_lost = "kIOGPUCommandBuffer" in text or "Command buffer execution failed" in text
+            if gpu_lost:  # macOS refuses this process's GPU work after a GPU error: start the next job in a fresh one
+                text = ("The graphics chip stopped this step (macOS's GPU time limit), usually while a model is read "
+                        "from a slow or external drive. Try again: the fast engine starts fresh. (" + text + ")")
+            send({"type": "error", "msg": text})
+            if gpu_lost:
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os._exit(3)  # (the app starts a new fast engine for the next job)
 
 
 if __name__ == "__main__":

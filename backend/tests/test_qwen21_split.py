@@ -264,3 +264,29 @@ def _edit_flow(mlx_worker):
     n = len(LOG)
     w.generate({**args, "image_paths": ["/a.png", "/c.png"]})               # another picture: read again
     assert [e[0] for e in LOG[n:] if e[0] in ("read", "edit")] == ["read", "edit"]
+
+
+def test_reader_weights_read_in_on_the_cpu_first():
+    # Qwen-Image 2.1 kept on an external drive: its ~4 GB text reader read lazily inside one GPU step ran past macOS's
+    # GPU time limit ("GPU Timeout Error", Dec 2026). The reader's weights are read into memory on the CPU first.
+    from pathlib import Path
+    w = (Path(__file__).resolve().parents[1] / "mlx_worker.py").read_text()
+    assert "def _read_in_first(load, module)" in w and "mx.set_default_device(mx.cpu)" in w
+    assert w.count("_read_in_first(lambda: I.load_components(holder, self.q21") == 2  # making and editing
+
+
+def test_a_gpu_error_starts_the_next_job_in_a_fresh_engine():
+    # after a GPU timeout macOS ignores the process's GPU work ("SubmissionsIgnored"), so every later job crashed it
+    from pathlib import Path
+    w = (Path(__file__).resolve().parents[1] / "mlx_worker.py").read_text()
+    body = w[w.index('gpu_lost = "kIOGPUCommandBuffer" in text'):]
+    assert "os._exit(3)" in body[:900] and "(\\" + '"' not in body[:10]
+    e = (Path(__file__).resolve().parents[1] / "mlx_engine.py").read_text()
+    assert '"kIOGPUCommandBufferCallbackErrorTimeout" in raw' in e  # (still seen as a GPU timeout: retried once)
+
+
+def test_model_copies_leave_room_and_aren_t_used_when_stale():
+    from pathlib import Path
+    w = (Path(__file__).resolve().parents[1] / "mlx_worker.py").read_text()
+    assert "KEEP_FREE = 15 << 30" in w and "free < need + KEEP_FREE" in w and "need + (3 << 30)" not in w
+    assert "is older than the original: reading the original" in w

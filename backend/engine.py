@@ -9621,7 +9621,9 @@ class Engine:
                                                     extra_faces=extra, marks=marks if len(jobs) == 1 else None,
                                                     occlusion=fsw.occlusion_mode(args.get("occlusion")), region=bool(args.get("region")),
                                                     strength=max(0.0, min(1.0, float(args.get("strength", 0.5)))),
-                                                    expression=max(0.0, min(1.0, float(args.get("expression") or 0))))
+                                                    expression=max(0.0, min(1.0, float(args.get("expression") or 0))),
+                                                    by_place=bool(args.get("by_place")),
+                                                    amount=max(0.0, min(1.0, float(args.get("amount", 1.0)))))
             except ValueError as e:
                 msg = str(e)
                 if len(jobs) > 1:
@@ -9629,10 +9631,14 @@ class Engine:
                 raise UserError(msg[:1].upper() + msg[1:] + ".")
             n += got
             photos_used.append(getattr(self.face_swapper, "photos_used", 1))
+        if args.get("by_place") and not n:  # 🙂 Original face back: no face of the original where a face is now
+            raise UserError("Original face back: none of the faces in the picture is where a face was in the original "
+                            "(the edit moved or re-framed the people). Use 🔁 Face swap with an AI swapper instead, or ✏️ Edit "
+                            "in PhotoCraft with the original")
         info = {"faces": n, **({"people": len(jobs)} if len(jobs) > 1 else {}), "boost": int(args.get("boost") or 1), "licence": self.face_swapper.licence,
                 "swapper": self.face_swapper.label,
                 "likeness_photos": photos_used[0] if len(photos_used) == 1 else photos_used, "marked_by_hand": bool(marks), **({"boxed_faces_found": refined} if refined else {}),
-                **{k: args[k] for k in ("occlusion", "region", "strength", "expression") if args.get(k) not in (None, False, 0)}}
+                **{k: args[k] for k in ("occlusion", "region", "strength", "expression", "by_place", "amount") if args.get(k) not in (None, False, 0)}}
         if getattr(self.face_swapper, "skipped", None):
             info["skipped"] = list(self.face_swapper.skipped)
         if args.get("restore", True):  # tidy the new face (CodeFormer, blended so skin texture survives)
