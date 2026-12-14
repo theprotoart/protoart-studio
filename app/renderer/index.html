@@ -3402,7 +3402,27 @@
             </span>
             <span class="hint">{{ adj.paintMode ? 'paint on the picture · [ ] brush size' : adj.pointMode ? 'click the picture to place it' : adjPointCount() || adjHasPaint() ? 'shows only around the points and painted areas' : 'no points: the whole picture' }}</span>
           </div>
-          <div v-if="adj.paintMode" class="adj-points adj-point-opts">
+          <div class="adj-points adj-masks">
+            <span class="hint" title="Where the step chosen above shows: picked in one click, then fixed with the brush if needed">🎯 Mask</span>
+            <button class="ghost small" :disabled="adj.maskBusy" @click="adjMask({k: 'sky'})" title="The sky, found in a moment (no download): this step then shows only on the sky (darker, bluer, a warm sunset…)">☁ Sky</button>
+            <button class="ghost small" :disabled="adj.maskBusy" @click="adjMask({k: 'subject'})" title="The person, animal or thing in front (✂ Cut out's model): brighten a face, sharpen just the subject">👤 Subject</button>
+            <button class="ghost small" :disabled="adj.maskBusy" @click="adjMask({k: 'background'})" title="Everything except the subject: darken, blur or cool the background">🏞 Background</button>
+            <button class="ghost small" :class="{on: adj.paintMode === 'linear'}" @click="adjGradMode('linear')" title="A straight fade: drag on the picture from where it shows fully to where it stops (a sky, a dark foreground)">▭ Linear</button>
+            <button class="ghost small" :class="{on: adj.paintMode === 'radial'}" @click="adjGradMode('radial')" title="A soft circle: drag from its middle outwards (a light on a face, a vignette of your own)">◯ Radial</button>
+            <template v-if="adjHasPaint()">
+              <span class="hint">edge</span>
+              <button class="ghost small" :disabled="adj.maskBusy" @click="adjMask({k: 'grow', px: 0.01})" title="Make the mask a little bigger">＋ Grow</button>
+              <button class="ghost small" :disabled="adj.maskBusy" @click="adjMask({k: 'shrink', px: 0.01})" title="Make the mask a little smaller">－ Shrink</button>
+              <button class="ghost small" :disabled="adj.maskBusy" @click="adjMask({k: 'feather', px: 0.008})" title="Soften the mask's edge">◌ Feather</button>
+              <button class="ghost small" :disabled="adj.maskBusy" @click="adjMask({k: 'invert'})" title="Swap: the step shows everywhere except where it did">⇆ Invert</button>
+            </template>
+            <span v-if="adj.maskBusy" class="hint">finding it…</span>
+            <span v-else-if="adjMaskSmart()" class="hint" title="Made with these buttons only: a preset saved now, or these settings kept for another picture, finds the sky / subject again on each picture (gradients stay where they are)">🧠 found again on each picture</span>
+            <template v-if="adj.paintMode === 'radial'">
+              <label>Softness</label><input type="range" min="0.05" max="1" step="0.05" v-model.number="adj.gradSoft" title="How gently the circle fades out">
+            </template>
+          </div>
+          <div v-if="adj.paintMode === 'paint' || adj.paintMode === 'erase'" class="adj-points adj-point-opts">
             <span class="hint">🖌 Brush</span>
             <label>Size</label><input type="range" min="0.01" max="0.5" step="0.005" v-model.number="adj.brush" @input="adjRingPreview" title="Brush size · [ ] keys (the ring on the picture shows it)">
             <label>Strength</label><input type="range" min="0.1" max="1" step="0.05" v-model.number="adj.brushOp" title="Lower: build it up gently with several strokes">
@@ -3990,8 +4010,10 @@
             <p class="mod-desc mod-live">← Paint over it on the picture (the painting tools are under the picture). Cover it fully, a little past its edges.</p>
             <label>Method</label>
             <div class="seg mod-seg">
-              <button :class="{on: form.heal_method !== 'quick'}" @click="form.heal_method = 'lama'"
+              <button :class="{on: form.heal_method !== 'quick' && form.heal_method !== 'fast'}" @click="form.heal_method = 'lama'"
                       title="Rebuilds what was behind it: textures, lines and backgrounds (AI fill, ~208 MB the first time). Best for objects and people.">Smart fill</button>
+              <button :class="{on: form.heal_method === 'fast'}" @click="form.heal_method = 'fast'"
+                      title="A small, quick AI fill (MI-GAN, ~30 MB the first time): several times faster than Smart fill, a little less detailed on big areas">Fast fill</button>
               <button :class="{on: form.heal_method === 'quick'}" @click="form.heal_method = 'quick'"
                       title="Instant, no download: blends the edges inward. Good for small spots, dust and scratches">Quick fill</button>
             </div>
@@ -6252,12 +6274,14 @@
           </div>
           <label>Method</label>
           <div class="seg">
-            <button :class="{on: form.heal_method !== 'quick'}" @click="form.heal_method = 'lama'"
+            <button :class="{on: form.heal_method !== 'quick' && form.heal_method !== 'fast'}" @click="form.heal_method = 'lama'"
                     title="Rebuilds what was behind it: continues textures, lines and backgrounds (an AI fill model called LaMa, ~208 MB the first time, then offline). Best for objects and people.">✨ Smart fill</button>
+            <button :class="{on: form.heal_method === 'fast'}" @click="form.heal_method = 'fast'"
+                    title="A small, quick AI fill (MI-GAN, ~30 MB the first time, then offline): several times faster than Smart fill, a little less detailed on big areas">🚀 Fast fill</button>
             <button :class="{on: form.heal_method === 'quick'}" @click="form.heal_method = 'quick'"
                     title="Instant, no download: blends the edges inward. Good for small spots, dust, scratches and thin lines">⚡ Quick fill</button>
           </div>
-          <div class="hint">{{ form.heal_method === 'quick' ? 'Quick fill: instant blend from the edges, for small spots, dust and scratches.' : 'Smart fill: rebuilds what was behind it (textures, lines, background). Best for objects and people.' }}</div>
+          <div class="hint">{{ form.heal_method === 'quick' ? 'Quick fill: instant blend from the edges, for small spots, dust and scratches.' : form.heal_method === 'fast' ? 'Fast fill: a small AI fill model (MI-GAN), several times quicker than Smart fill; good for objects on simple backgrounds.' : 'Smart fill: rebuilds what was behind it (textures, lines, background). Best for objects and people.' }}</div>
         </template>
         <template v-else-if="form.i2i_mode === 'inpaint'">
           <div class="hint">Paint over what you want to change, then describe what should be there in the prompt.</div>

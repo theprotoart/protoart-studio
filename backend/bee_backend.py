@@ -1593,6 +1593,23 @@ def handle_quick(cmd, a):
                 os.remove(f)
             except OSError:
                 pass
+    if cmd == "adjust_mask":  # 🎯 Adjust's one-click masks: ☁ the sky (no model); 👤 subject / background use cutout
+        import smart_mask
+        import pictures
+        from PIL import Image, ImageOps
+        import numpy as np
+        p = str(a.get("path") or "")
+        if not p or not os.path.exists(p):
+            raise ValueError("The picture isn't there any more.")
+        with Image.open(pictures.prepare(p)) as im:
+            rgb = ImageOps.exif_transpose(im).convert("RGB")
+            rgb.thumbnail((1600, 1600))
+            arr = np.asarray(rgb)
+        m = smart_mask.sky(arr)
+        w, h = int(a.get("width") or arr.shape[1]), int(a.get("height") or arr.shape[0])
+        if m is None:
+            return {"found": False}
+        return {"found": True, "mask": smart_mask.to_png_data_url(m, (max(1, w), max(1, h))), "share": round(float(m.mean()), 3)}
     if cmd in ("mockup3d_save", "mockup3d_clip"):  # 🧥 3D Mockup: what the 3D viewer rendered, into the Library
         import mockup3d
         import edits

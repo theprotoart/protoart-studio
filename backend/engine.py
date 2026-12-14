@@ -7525,10 +7525,23 @@ class Engine:
         if grow > 0:  # 🪡 Puppet warp's background: cover the subject's edge fully, so no outline is left behind
             from PIL import ImageFilter
             mask = mask.convert("L").point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MaxFilter(min(61, grow * 2 + 1)))
-        method = "quick" if args.get("method") == "quick" else "lama"
+        method = args.get("method") if args.get("method") in ("quick", "fast") else "lama"
         started = time.time()
         emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 1})
         sess = None
+        if method == "fast":  # ⚡ MI-GAN (~30 MB once)
+            if not heal.migan_downloaded():
+                if net.strict:
+                    raise UserError("⚡ Fast fill needs a one-time download of MI-GAN (~30 MB), and Strict offline mode "
+                                    "is on. Turn it off in Settings → Privacy, or pick Quick fill.")
+                emit({"type": "status", "msg": f"Downloading the fast Remove model (MI-GAN, ~{heal.MIGAN_MB} MB, first time only)…"})
+                net.set_online(True)
+                try:
+                    sess = heal.migan_session(download=True)
+                finally:
+                    net.set_online(False)
+            else:
+                sess = heal.migan_session(download=False)
         if method == "lama":
             if not heal.lama_downloaded():
                 if net.strict:

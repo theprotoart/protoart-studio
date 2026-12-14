@@ -1533,6 +1533,59 @@ let adjEngine = null;                   // the WebGL engine (kept outside Vue: n
 let adjFrame = 0;
 let adjPaint = {};
 let adjHist = [], adjFut = [];           // ↶ / ↷ Adjust steps: {kind: "p", before: JSON} or {kind: "paint", key, before: ImageData}                       // 🖌 step id -> canvas of where it was painted to show (white = shows)
+// 🎯 Adjust's masks as steps that can be done again on another picture (p.smartMasks[target] = [op, …]):
+// {k: "sky" | "subject" | "background"} (added to what's there), {k: "linear", a: [x, y], b: [x, y]},
+// {k: "radial", c: [x, y], r, soft}, {k: "grow" | "shrink" | "feather", px} (px: share of the long side), {k: "invert"}.
+// The mask is the red channel of an opaque canvas (white = the step shows), like a brush stroke's.
+const maskBaseCache = new Map();  // "path|kind|w|h" -> canvas (✂ the subject takes a few seconds; asked once per picture)
+async function maskFromUrl(url, W, H, useAlpha) {
+  const im = new Image();
+  await new Promise((ok, bad) => { im.onload = ok; im.onerror = bad; im.src = url; });
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.drawImage(im, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H), px = d.data;
+  for (let i = 0; i < px.length; i += 4) { const v = useAlpha ? px[i + 3] : px[i]; px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+function maskMorph(c, radius, grow) {  // a separable max (grow) or min (shrink) of the mask over `radius` pixels
+  const W = c.width, H = c.height, g = c.getContext("2d"), d = g.getImageData(0, 0, W, H), px = d.data;
+  const R = Math.max(1, Math.round(radius));
+  let a = new Uint8Array(W * H), b = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) a[i] = px[i * 4];
+  const pick = grow ? Math.max : Math.min;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {  // rows
+    let v = a[y * W + x];
+    for (let k = Math.max(0, x - R), e = Math.min(W - 1, x + R); k <= e; k++) v = pick(v, a[y * W + k]);
+    b[y * W + x] = v;
+  }
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {  // then columns
+    let v = b[y * W + x];
+    for (let k = Math.max(0, y - R), e = Math.min(H - 1, y + R); k <= e; k++) v = pick(v, b[k * W + x]);
+    a[y * W + x] = v;
+  }
+  for (let i = 0; i < W * H; i++) { px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = a[i]; px[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0);
+}
+function maskDrawGradient(c, op) {  // ▭ linear: full at a, nothing at b · ◯ radial: full in the middle, fading to r
+  const g = c.getContext("2d"), W = c.width, H = c.height, long = Math.max(W, H);
+  let gr;
+  if (op.k === "linear") {
+    gr = g.createLinearGradient(op.a[0] * W, op.a[1] * H, op.b[0] * W, op.b[1] * H);
+  } else {
+    const r = Math.max(2, op.r * long), soft = Math.max(0.02, Math.min(1, op.soft == null ? 0.6 : op.soft));
+    gr = g.createRadialGradient(op.c[0] * W, op.c[1] * H, r * (1 - soft), op.c[0] * W, op.c[1] * H, r);
+  }
+  gr.addColorStop(0, "#fff");
+  gr.addColorStop(1, "#000");
+  g.save();
+  g.globalCompositeOperation = "lighten";
+  g.fillStyle = gr;
+  g.fillRect(0, 0, W, H);
+  g.restore();
+}
 let pwEngine = null;                    // 🪡 Puppet warp's WebGL engine (outside Vue too)
 let pwFrame = 0;
 let cutCache = null;                     // ✂ Cut out: the matte and the picture at preview size (outside Vue: big arrays)
@@ -2161,7 +2214,7 @@ const protoartApp = createApp({
              // and the selected point
              pointTarget: "base", pointMode: false, pointSel: -1, pointDrag: null, ovl: null,
              paintMode: "", brush: 0.08, brushOp: 1, paintRev: 0,   // 🖌 paint where a step shows ("paint" / "erase")
-             skinTol: 1, skinSubject: true, skinBusy: false,         // 🧴 👤 Select the skin: how much counts as skin, only on the person
+             skinTol: 1, skinSubject: true, skinBusy: false, maskBusy: false, gradSoft: 0.6,  // 🎯 masks         // 🧴 👤 Select the skin: how much counts as skin, only on the person
              hist: 0, fut: 0,   // ↶ / ↷: how many steps can be undone / redone (the steps themselves are kept outside Vue)
              ring: { show: false, x: 0.5, y: 0.5 },   // the brush ring over the picture while painting
              fold: {}, which: "original", view: "after", split: 0.5, presetName: "", savingPreset: false,
@@ -2249,6 +2302,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🎯 One-click masks in 🎚 Adjust</b>: pick the step under ◎ Control points, then <b>☁ Sky</b>, <b>👤 Subject</b> or <b>🏞 Background</b>, or drag a <b>▭ Linear</b> or <b>◯ Radial</b> fade on the picture; <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge. Masks made this way are found again on each picture: in a preset you save, and in the Library's batch export.",
+              "<b>🚀 Fast fill</b> in 🩹 Remove: a small AI fill model (MI-GAN, ~30 MB the first time), several times quicker than Smart fill.",
               "<b>📜 Torn paper</b> (Image to image → 🧩 Combine → 📜 Torn paper): paint around the eyes (or a face, an object) on picture 1, and a second picture shows through a ragged torn hole with a white paper edge and a soft shadow, like a collage. Paper edge sets how wide the white strip is; 🎲 Tear it again tears it another way. No AI: both pictures stay exactly as they are.",
               "<b>🔥 Clothes on fire</b> (Image to image → 🎭 Transform a person): a jacket (or any clothing you name) turned into living flames, glowing on the face, the person and background kept. 🖌 Paint over the clothing to keep the fire on it.",
               "<b>🖌 Remove what you paint</b> (Image to image → 🎭 Transform a person → 🛠 Edit, restore &amp; technical): press <b>🖌 Paint over what to remove</b>, paint over a fence, wires or a sign, type what it is, and press ✨ Edit: it's taken out and what was behind it is drawn in; only the painted part changes (a little wider, so no wire edge is left). Chain has a <b>🖌 Remove a thing</b> template too.",
@@ -3105,6 +3160,8 @@ const protoartApp = createApp({
               "<b>Fix a type</b> (Models tab): <b>🔒</b> locks a row's type so it can't change by accident, and <b>Show all</b> lists every file.",
               "Image prompt (Style / Face…) on a fresh install: the adapter downloads by itself the first time instead of stopping with “does not appear to have a file named…”." ] },
             { h: "🎚 Adjust: edit after generating (Lightroom / Color Efex style)", items: [
+              "<b>🎯 Masks</b>: choose the step under <b>◎ Control points for</b> (Light, Color &amp; Presence, or a filter), then press <b>☁ Sky</b> (found in a moment, no download), <b>👤 Subject</b> or <b>🏞 Background</b> (✂ Cut out's model), or press <b>▭ Linear</b> / <b>◯ Radial</b> and drag on the picture (Linear: full where you start, nothing where you let go; Radial: from the middle outwards, with Softness). Several add up (sky + a radial on a face). <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge; 🖌 / 🧽 too.",
+              "<b>🧠 Found again on each picture</b>: a mask made only with the 🎯 buttons is kept as steps, so a preset saved with it (＋ Save as preset), the same settings on the next picture, and Library → batch export with that preset find the sky or subject again on every picture. Brushing it by hand makes it an ordinary painted area again.",
               "<b>❄ Cool glamour</b> (Looks): a cool blue glow that streaks sideways from the light, a soft glow and fine grain. <b>Bloom</b> → <b>Style: Motion</b> smears the light in one direction (<b>Direction</b>: 0 or 180 sideways, 90 up and down), <b>Warmth</b> colours the light (left blue, right orange) and <b>Softness</b> spreads it wider.",
               "In <b>Tools</b>: <b>🎚 Adjust the original</b> or <b>Adjust the result</b>; also <b>🎚 Adjust</b> in the Library's picture details and in Image to image.",
               "Light, Color and Presence sliders (Exposure … Vignette), six filters in a stack you can reorder (Color Efex-style, plus a Procreate-style <b>Bloom</b>), seven ready Looks, and <b>your own presets</b>.",
@@ -16251,7 +16308,12 @@ const protoartApp = createApp({
           try {
             if (adj && r) {
               // the Adjust preset / Look runs here on the graphics chip; the engine does the rest
-              await eng.setImage(await createImageBitmap(new Blob([await this.readImageBytes(r.path)])), 256);
+              const bmp = await createImageBitmap(new Blob([await this.readImageBytes(r.path)]));
+              await eng.setImage(bmp, 256);
+              for (const [target, ops] of Object.entries(adj.set.smartMasks || {})) {  // 🎯 the preset's masks, found on this picture
+                const k = 1024 / Math.max(bmp.width, bmp.height);
+                eng.setPaint(target, await this.adjMaskBuild(ops, r.path, Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k))));
+              }
               const blob = await eng.exportPNG(window.ProtoAdjust.withDefaults(JSON.parse(JSON.stringify(adj.set))));
               const bytes = new Uint8Array(await blob.arrayBuffer());
               try {
@@ -16365,10 +16427,12 @@ const protoartApp = createApp({
         if (adjEngine) adjEngine.destroy();
         adjEngine = new window.ProtoAdjust.AdjustEngine(canvas);
         await adjEngine.setImage(bmp, 1600);
+        for (const sk of Object.keys((p && p.smartMasks) || {})) delete adjPaint[sk];  // 🎯 found again below instead
         for (const [id, cv] of Object.entries(adjPaint)) adjEngine.setPaint(id, cv);  // painted areas carry over
         this.adj.size = [bmp.width, bmp.height];
         this.adj.msg = "";
         this.adjRender();
+        if (p && p.smartMasks) this.adjMasksAgain();
         this.$nextTick(() => document.getElementById("adjust-card")?.scrollIntoView({ behavior: "smooth", block: "start" }));
       } catch (e) {
         this.adj.error = "Couldn't open the picture for adjusting: " + (e.message || e);
@@ -17509,9 +17573,153 @@ const protoartApp = createApp({
         this.adj.error = "Couldn't select the skin: " + (e.message || e);
       } finally { this.adj.skinBusy = false; }
     },
+    // 🎯 One-click masks: ☁ Sky (found without a model), 👤 Subject / 🏞 Background (✂ Cut out's model), ▭ Linear and
+    // ◯ Radial gradients (drag on the picture), then ＋ Grow / － Shrink / ◌ Feather / ⇆ Invert. They're kept as steps
+    // (p.smartMasks), so a preset or a batch export finds the sky (or the subject…) again on each picture.
+    async adjMaskBase(kind, path, W, H) {
+      const key = [path, kind === "background" ? "subject" : kind, W, H].join("|");
+      let c = maskBaseCache.get(key);
+      if (!c) {
+        if (kind === "sky") {
+          const r = await call("adjust_mask", { path, kind: "sky", width: W, height: H });
+          if (!r || !r.found) return null;
+          c = await maskFromUrl(r.mask, W, H, false);
+        } else {
+          const m = await call("cutout", { mode: "mask", path, width: W, height: H });
+          if (!m || !m.found || !m.mask) return null;
+          c = await maskFromUrl(m.mask, W, H, true);
+        }
+        if (maskBaseCache.size > 12) maskBaseCache.delete(maskBaseCache.keys().next().value);
+        maskBaseCache.set(key, c);
+      }
+      const out = document.createElement("canvas");
+      out.width = W; out.height = H;
+      const g = out.getContext("2d");
+      g.drawImage(c, 0, 0);
+      if (kind === "background") { g.globalCompositeOperation = "difference"; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); }
+      return out;
+    },
+    async adjMaskOp(c, op, path) {  // one step onto the mask canvas c; false when a base mask found nothing
+      const g = c.getContext("2d"), long = Math.max(c.width, c.height);
+      if (["sky", "subject", "background"].includes(op.k)) {
+        const m = await this.adjMaskBase(op.k, path, c.width, c.height);
+        if (!m) return false;
+        g.save(); g.globalCompositeOperation = "lighten"; g.drawImage(m, 0, 0); g.restore();
+      } else if (op.k === "linear" || op.k === "radial") maskDrawGradient(c, op);
+      else if (op.k === "grow" || op.k === "shrink") maskMorph(c, op.px * long, op.k === "grow");
+      else if (op.k === "feather") {
+        const t = document.createElement("canvas"); t.width = c.width; t.height = c.height;
+        t.getContext("2d").drawImage(c, 0, 0);
+        g.save(); g.filter = `blur(${Math.max(1, op.px * long)}px)`; g.drawImage(t, 0, 0); g.restore();
+      } else if (op.k === "invert") {
+        g.save(); g.globalCompositeOperation = "difference"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.restore();
+      }
+      return true;
+    },
+    async adjMaskBuild(ops, path, W, H) {  // a whole mask from its steps, for another picture
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const g = c.getContext("2d");
+      g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+      for (const op of ops || []) await this.adjMaskOp(c, op, path);
+      return c;
+    },
+    adjMaskSmart(target) {  // the steps of this step's mask, if it was made with the 🎯 buttons only (no brush)
+      void this.adj.paintRev;
+      const sm = this.adj.p && this.adj.p.smartMasks;
+      return sm && Array.isArray(sm[target || this.adj.pointTarget]) ? sm[target || this.adj.pointTarget] : null;
+    },
+    adjMaskForget(target) {  // brushed by hand: it can't be found again on another picture
+      const sm = this.adj.p && this.adj.p.smartMasks;
+      if (sm && sm[target]) { const n = { ...sm }; delete n[target]; this.adj.p.smartMasks = Object.keys(n).length ? n : undefined; }
+    },
+    async adjMask(op) {  // a 🎯 button: one more step on the mask of the step being worked on
+      const r = this.adj.rec, target = this.adj.pointTarget;
+      if (!r || this.adj.maskBusy) return;
+      const had = !!adjPaint[target], smart = this.adjMaskSmart(target);
+      if (["grow", "shrink", "feather", "invert"].includes(op.k) && !had) return;
+      this.adj.maskBusy = true;
+      this.adj.error = "";
+      if (op.k === "subject" || op.k === "background") this.status = "Finding the subject…";
+      try {
+        this.adjPaintSnapshot(target);  // ⌘Z takes it back
+        const c = this.adjPaintCanvas(target);
+        if (!(await this.adjMaskOp(c, op, r.path))) {
+          this.status = op.k === "sky" ? "No open sky found at the top of this picture: paint it with 🖌, or try ▭ Linear from the top"
+            : "No subject found: paint it with 🖌";
+          return;
+        }
+        if (!had || smart) this.adj.p.smartMasks = { ...(this.adj.p.smartMasks || {}), [target]: [...(smart || []), op] };
+        adjEngine && adjEngine.setPaint(target, c);
+        this.adj.paintRev++;
+        if (!this.adj.paintMode) this.adjPaintToggle("paint");
+        this.adjPaintShow();
+        this.adjRender();
+        if (["sky", "subject", "background"].includes(op.k))
+          this.status = `${{ sky: "☁ Sky", subject: "👤 Subject", background: "🏞 Background" }[op.k]} selected: this step now shows only there · fix the edge with ＋ Grow / － Shrink / ◌ Feather, or 🖌 / 🧽`;
+      } catch (e) {
+        this.adj.error = "Couldn't make the mask: " + (e.message || e);
+      } finally { this.adj.maskBusy = false; }
+    },
+    adjGradMode(kind) {  // ▭ / ◯: drag on the picture
+      if (this.adj.paintMode === kind) { this.adj.paintMode = ""; this.adjPaintShow(); return; }
+      if (this.adj.view === "before") this.adj.view = "after";
+      this.adj.pointMode = false;
+      this.adj.paintMode = kind;
+      this.status = kind === "linear" ? "▭ Drag on the picture: full strength where you start, fading to nothing where you let go"
+        : "◯ Drag from the middle outwards: full strength in the middle, fading out to the circle's edge";
+      this.$nextTick(() => this.adjPaintShow());
+    },
+    adjGradDown(e) {
+      const target = this.adj.pointTarget, kind = this.adj.paintMode;
+      const had = !!adjPaint[target], smart = this.adjMaskSmart(target);
+      this.adjPaintSnapshot(target);
+      const c = this.adjPaintCanvas(target), g = c.getContext("2d");
+      const before = g.getImageData(0, 0, c.width, c.height);
+      const a = this.adjStageXY(e);
+      let op = null;
+      const draw = (b) => {
+        g.putImageData(before, 0, 0);
+        const [w, h] = this.adj.size || [1, 1], long = Math.max(w, h);
+        op = kind === "linear" ? { k: "linear", a: a.map((v) => +v.toFixed(4)), b: b.map((v) => +v.toFixed(4)) }
+          : { k: "radial", c: a.map((v) => +v.toFixed(4)), r: +Math.max(0.01, Math.hypot((b[0] - a[0]) * w / long, (b[1] - a[1]) * h / long)).toFixed(4), soft: this.adj.gradSoft };
+        if (op.k === "linear" && Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.005) { op = null; return; }
+        maskDrawGradient(c, op);
+        adjEngine && adjEngine.setPaint(target, c);
+        this.adj.paintRev++;
+        this.adjPaintShow();
+        this.adjRender();
+      };
+      const move = (ev) => draw(this.adjStageXY(ev));
+      const up = () => {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+        if (op && (!had || smart)) this.adj.p.smartMasks = { ...(this.adj.p.smartMasks || {}), [target]: [...(smart || []), op] };
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    },
+    async adjMasksAgain() {  // a new picture (or a preset with masks): each 🎯 mask found again on this picture
+      const sm = this.adj.p && this.adj.p.smartMasks, r = this.adj.rec;
+      if (!sm || !r || !this.adj.size) return;
+      const [w, h] = this.adj.size, k = 1024 / Math.max(w, h), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+      this.adj.maskBusy = true;
+      try {
+        for (const [target, ops] of Object.entries(sm)) {
+          const c = await this.adjMaskBuild(ops, r.path, W, H);
+          adjPaint[target] = c;
+          adjEngine && adjEngine.setPaint(target, c);
+        }
+        this.adj.paintRev++;
+        this.adjPaintShow();
+        this.adjRender();
+      } catch (e) {
+        this.adj.error = "Couldn't find the masks again on this picture: " + (e.message || e);
+      } finally { this.adj.maskBusy = false; }
+    },
     adjClearPaint(target) {
       if (!adjPaint[target]) return;
       this.adjPaintSnapshot(target);
+      this.adjMaskForget(target);
       delete adjPaint[target];
       if (adjEngine) adjEngine.setPaint(target, null);
       this.adj.paintRev++;
@@ -17540,8 +17748,10 @@ const protoartApp = createApp({
       ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
     },
     adjPaintDown(e) {
+      if (this.adj.paintMode === "linear" || this.adj.paintMode === "radial") return this.adjGradDown(e);
       const target = this.adj.pointTarget;
       this.adjPaintSnapshot(target);  // ⌘Z takes this stroke back
+      this.adjMaskForget(target);  // (brushed by hand: no longer found again on other pictures)
       const c = this.adjPaintCanvas(target);
       let [lx, ly] = this.adjStageXY(e);
       this.adjPaintDot(c, lx, ly);
@@ -17632,6 +17842,16 @@ const protoartApp = createApp({
         if (k === "order") { if (this.adj.p.order.join() !== d.order.join()) out.order = this.adj.p.order.slice(); }
         else if (this.adj.p[k] !== d[k]) out[k] = this.adj.p[k];
       }
+      const sm = this.adj.p.smartMasks;
+      if (sm && Object.keys(sm).length) {  // 🎯 masks made with the buttons: found again on each picture the preset is used on
+        out.smartMasks = JSON.parse(JSON.stringify(sm));
+        const lay = {};
+        for (const [step, list] of Object.entries(this.adj.p.layers || {})) {
+          const keep = (list || []).filter((l) => l && sm[l.key]);
+          if (keep.length) lay[step] = keep;
+        }
+        if (Object.keys(lay).length) out.layers = lay;
+      }
       return out;
     },
     async adjSavePreset() {
@@ -17649,8 +17869,12 @@ const protoartApp = createApp({
       }
     },
     adjApplyPreset(pr) {
-      this.adj.p = this.adjLockedOrder(Object.assign(window.ProtoAdjust.withDefaults(JSON.parse(JSON.stringify(pr.set || {}))), this.adjKeepPoints()));
+      const set = JSON.parse(JSON.stringify(pr.set || {}));
+      const keep = this.adjKeepPoints();
+      if (set.layers) keep.layers = { ...(keep.layers || {}), ...set.layers };
+      this.adj.p = this.adjLockedOrder(Object.assign(window.ProtoAdjust.withDefaults(set), keep, set.smartMasks ? { smartMasks: set.smartMasks } : {}));
       this.adj.openFilter = "";
+      if (set.smartMasks) this.adjMasksAgain();  // 🎯 the preset's sky / subject / gradients, found on this picture
     },
     adjPresetOn(pr) {
       const d = window.ProtoAdjust.withDefaults(pr.set || {});

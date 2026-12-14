@@ -334,6 +334,30 @@ const CHECK = `
       ["i2i-restore-folder", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.pickEditRecipe("tf_repair_colour"); vm.rf.folder = "/Users/test/Scans";
                                        setTimeout(() => document.querySelector(".restore-folder").scrollIntoView(), 150); }],
       ["create-klein-transparent", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.form.model = "klein"; vm.form.transparent = true; vm.form.prompt = "a glass butterfly"; }],
+      ["tools-adjust-masks", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "tools";  // 🎯 Adjust: ☁ Sky, ▭ Linear, ＋ Grow; found again on another picture
+                                             const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d");
+                                             const gr = g.createLinearGradient(0, 0, 0, 220); gr.addColorStop(0, "#4a7fd0"); gr.addColorStop(1, "#cfe0f5"); g.fillStyle = gr; g.fillRect(0, 0, 600, 220);
+                                             g.fillStyle = "#3d5a2a"; g.fillRect(0, 220, 600, 180);
+                                             const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+                                             window.bee.readImage = async () => bytes;
+                                             const m = document.createElement("canvas"); m.width = 600; m.height = 400; const mg = m.getContext("2d"); mg.fillStyle = "#000"; mg.fillRect(0, 0, 600, 400); mg.fillStyle = "#fff"; mg.fillRect(0, 0, 600, 220);
+                                             const sky = m.toDataURL(); const old = window.call; const asked = [];
+                                             window.call = async (cmd, a) => { asked.push(cmd); return cmd === "adjust_mask" ? { found: true, mask: sky } : old(cmd, a); };
+                                             try {
+                                               await vm.openAdjust({ id: 1, path: "/tmp/sky.png", width: 600, height: 400 });
+                                               vm.adj.pointTarget = "base"; vm.adj.p.exposure = -0.6;
+                                               await vm.adjMask({ k: "sky" });
+                                               await vm.adjMask({ k: "grow", px: 0.01 });
+                                               const ops = vm.adjMaskSmart("base");
+                                               if (!ops || ops.length !== 2) window.__errors.push("tools-adjust-masks: the mask's steps weren't kept: " + JSON.stringify(ops));
+                                               const set = vm.adjCurrentSet();
+                                               if (!set.smartMasks || !set.smartMasks.base) window.__errors.push("tools-adjust-masks: a preset wouldn't keep the mask");
+                                               const again = await vm.adjMaskBuild(ops, "/tmp/sky.png", 300, 200);
+                                               const px = again.getContext("2d").getImageData(0, 0, 300, 200).data;
+                                               if (px[(20 * 300 + 150) * 4] < 200 || px[(180 * 300 + 150) * 4] > 30) window.__errors.push("tools-adjust-masks: rebuilt mask is wrong");
+                                               vm.adjGradMode("linear");
+                                             } finally { window.call = old; }
+                                             await new Promise((r) => setTimeout(r, 300)); }],
       ["tools-mockup3d", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "tools"; vm.setToolsView("modules");  // 🧥 3D Mockup: the window, a front print
                                          const c = document.createElement("canvas"); c.width = 600; c.height = 600; const g = c.getContext("2d");
                                          g.fillStyle = "#ff4081"; g.beginPath(); g.arc(300, 260, 200, 0, 7); g.fill(); g.fillStyle = "#111"; g.font = "bold 120px sans-serif"; g.textAlign = "center"; g.fillText("PROTO", 300, 560);
