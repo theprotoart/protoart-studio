@@ -2194,19 +2194,19 @@ const protoartApp = createApp({
       ],
       // 🔁 Face swap's models (backend/faceswap.py MODELS): px = the face's size, mb = first download (with ArcFace)
       swapModels: [
-        { id: "hyperswap", label: "★ HyperSwap 1c", px: 256, mb: 570, licence: "HyperSwap 1c is licensed for research use (FaceFusion’s ResearchRAIL)",
+        { id: "hyperswap", label: "★ HyperSwap 1c", short: "sharpest, closest likeness (default; research use)", px: 256, mb: 570, licence: "HyperSwap 1c is licensed for research use (FaceFusion’s ResearchRAIL)",
           tip: "FaceFusion's HyperSwap 1c (2025), the default: sharp skin, eyes and outline, close likeness" },
-        { id: "alphaface", label: "AlphaFace", px: 256, mb: 0, licence: "AlphaFace is for non-commercial use (as FaceFusion lists it)",
+        { id: "alphaface", label: "AlphaFace", short: "for faces turned or tilted (non-commercial)", px: 256, mb: 0, licence: "AlphaFace is for non-commercial use (as FaceFusion lists it)",
           tip: "AlphaFace (2026): made for faces turned to the side or tilted, where the others smear" },
-        { id: "ghost1", label: "GhostFace v1", px: 256, mb: 710, licence: "GhostFace is Apache-2.0: free to use, also commercially",
+        { id: "ghost1", label: "GhostFace v1", short: "quickest (free for commercial use)", px: 256, mb: 710, licence: "GhostFace is Apache-2.0: free to use, also commercially",
           tip: "GhostFace (ai-forever): the quickest of the three, free to use commercially" },
-        { id: "ghost2", label: "GhostFace v2", px: 256, mb: 930, licence: "GhostFace is Apache-2.0: free to use, also commercially",
+        { id: "ghost2", label: "GhostFace v2", short: "closer likeness (free for commercial use)", px: 256, mb: 930, licence: "GhostFace is Apache-2.0: free to use, also commercially",
           tip: "GhostFace (ai-forever): a closer likeness than v1, free to use commercially" },
-        { id: "ghost3", label: "GhostFace v3", px: 256, mb: 1050, licence: "GhostFace is Apache-2.0: free to use, also commercially",
+        { id: "ghost3", label: "GhostFace v3", short: "closest of the three, slowest (free for commercial use)", px: 256, mb: 1050, licence: "GhostFace is Apache-2.0: free to use, also commercially",
           tip: "GhostFace (ai-forever): the closest likeness of the three, the slowest, free to use commercially" },
-        { id: "blend", label: "🧩 Photo blend (no AI)", px: 0, mb: 0, licence: "Photo blend is the app's own (no AI model): free to use, also commercially",
+        { id: "blend", label: "🧩 Photo blend (no AI)", short: "the real face, colour-matched; same angle and light", px: 0, mb: 0, licence: "Photo blend is the app's own (no AI model): free to use, also commercially",
           tip: "Photoshop's way, done for you: the face from your photo is lined up on the other face, its colours matched and blended in seamlessly (like Free Transform + Match Color + Auto-Blend Layers). The real photo's face, pixel for pixel, no AI look; best when both faces look the same way and have similar light. Nothing to download" },
-        { id: "inswapper", label: "inswapper", px: 128, mb: 450, licence: "inswapper_128 is licensed for non-commercial research use only",
+        { id: "inswapper", label: "inswapper", short: "the old default, quick, softer", px: 128, mb: 450, licence: "inswapper_128 is licensed for non-commercial research use only",
           tip: "InsightFace's inswapper (the one before 1.6.31): 128 px, quick" },
       ],
       depthModels: [
@@ -2223,6 +2223,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>😀 Face swap's Model list says what each one is for</b>: HyperSwap 1c (sharpest, the default), AlphaFace (turned or tilted faces), GhostFace v1–v3 (quickest to closest, free for commercial use), Photo blend (the real face, no AI) and inswapper (the old default), each with its licence.",
               "<b>Image to image's Model box says when a mode has its own model</b>: in 😀 Face swap it now reads “Face swap uses its own model: HyperSwap 1c” (and 🛹 Mockup, 🩹 Remove and 💡 Relight say theirs) instead of showing an edit model such as Qwen-Image 2.1, which those modes never use or load. <b>Face swap on 8 GB Macs</b> stops a fast-engine model left in memory (a Klein or FIBO edit) before it starts, so it doesn't run through swap.",
               "<b>🖐 Fix hands, cleaner</b>: the new hand's colours are now matched from the picture around it, not painted over it from the old picture (fingers that moved over a dark jacket came out grey and dirty-looking). <b>✋ Follow a correct hand shape</b> is now off to start with and marked experimental: on real photos the hand finder could be sure of a wrong pose (a curled hand read as splayed fingers). When it's on, only clearly found hands use it, the fingers are drawn at the hand's real size, and Klein gets the hand painted in its own skin colour (a grey map made the fingers grey), smaller so each step is quicker.",
               "<b>⏱ MOSS-Image Base: Best or Faster</b> (Create, under the prompt tools when the model is MOSS-Image Base): ★ Best is Civitai's 25 steps; ⚡ Faster is 16 steps of ER-SDE, about a third less time for nearly the same picture, and is recommended on Macs with less than 16 GB.",

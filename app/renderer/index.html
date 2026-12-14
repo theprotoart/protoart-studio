@@ -1942,7 +1942,7 @@
               <label class="fn-sub" title="How the face goes in: an AI face swapper, or 🧩 Photo blend (the photo's real face lined up, colour-matched and blended in, no AI). Image to image → Face swap's own choice unless you pick one here">Model
                 <select :value="n.swapModel || ''" @change="n.swapModel = $event.target.value; flowSave()">
                   <option value="">As in Image to image ({{ (swapModels.find((m) => m.id === (form.swap && form.swap.model)) || swapModels[0]).label }})</option>
-                  <option v-for="m in swapModels" :key="'fsm' + m.id" :value="m.id" :title="m.tip">{{ m.label }}</option></select></label>
+                  <option v-for="m in swapModels" :key="'fsm' + m.id" :value="m.id" :title="m.tip">{{ m.label }}{{ m.short ? ' — ' + m.short : '' }}</option></select></label>
               <label v-if="n.which !== 'each' && flowPicSteps().length" class="fn-sub" title="The picture whose face goes in: any 🖼 Picture step on the canvas (the same as cabling it into Face)">Face from
                 <select :value="flowFaceFrom(n)" @change="flowSetFaceFrom(n, $event.target.value)">
                   <option value="">(cable a picture into Face)</option>
@@ -5911,7 +5911,7 @@
           </div>
           <label>Model</label>
           <select :value="swapModel.id" @change="form.swap.model = $event.target.value" :title="swapModel.tip + '. ' + swapModel.licence">
-            <option v-for="m in swapModels" :key="'swm' + m.id" :value="m.id" :title="m.tip">{{ m.label }}{{ m.px ? ' · ' + m.px + ' px' : '' }}</option>
+            <option v-for="m in swapModels" :key="'swm' + m.id" :value="m.id" :title="m.tip">{{ m.label }}{{ m.px ? ' · ' + m.px + ' px' : '' }}{{ m.short ? ' — ' + m.short : '' }}</option>
           </select>
           <div class="hint">{{ swapModel.tip }}.</div>
           <template v-if="swapModel.id !== 'blend'">
