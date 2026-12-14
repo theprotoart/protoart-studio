@@ -330,6 +330,27 @@ const CHECK = `
       ["i2i-restore-folder", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.pickEditRecipe("tf_repair_colour"); vm.rf.folder = "/Users/test/Scans";
                                        setTimeout(() => document.querySelector(".restore-folder").scrollIntoView(), 150); }],
       ["create-klein-transparent", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.form.model = "klein"; vm.form.transparent = true; vm.form.prompt = "a glass butterfly"; }],
+      ["tools-mockup3d", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "tools"; vm.setToolsView("modules");  // 🧥 3D Mockup: the window, a front print
+                                         const c = document.createElement("canvas"); c.width = 600; c.height = 600; const g = c.getContext("2d");
+                                         g.fillStyle = "#ff4081"; g.beginPath(); g.arc(300, 260, 200, 0, 7); g.fill(); g.fillStyle = "#111"; g.font = "bold 120px sans-serif"; g.textAlign = "center"; g.fillText("PROTO", 300, 560);
+                                         const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+                                         window.bee.readImage = async () => bytes;
+                                         if (!document.querySelector("#rack-mockup3d")) window.__errors.push("tools-mockup3d: no module in Tools");
+                                         vm.tool.source = { path: "/tmp/design.png" };
+                                         await vm.gm3Open();
+                                         if (!vm.gm3.ready) window.__errors.push("tools-mockup3d: didn't open: " + vm.gm3.msg);
+                                         if (!vm.gm3.designs.front) window.__errors.push("tools-mockup3d: 1 · Picture wasn't put on the front");
+                                         vm.gm3Color("#24324d"); vm.gm3Light("blinds");
+                                         await new Promise((r) => setTimeout(r, 400)); }],
+      ["tools-mockup3d-hoodie", async (vm) => { await vm.gm3Garment("hoodie"); vm.gm3Color("#c9b79c"); vm.gm3Fabric("fleece"); vm.gm3Light("palm");
+                                                await vm.gm3SetDesign("back", "/tmp/design.png"); vm.gm3.place.back.scale = 1.1; vm.gm3Place("back");
+                                                vm.gm3.shape = "portrait";
+                                                const sent = []; const old = window.call; window.call = async (cmd, a) => { sent.push([cmd, a && a.step]); return cmd === "mockup3d_clip" && a.step === "start" ? { clip: "c1" } : {}; };
+                                                try { await vm.gm3Save(); vm.gm3.seconds = 3; vm.gm3Motion("wind"); await vm.gm3Video(); } finally { window.call = old; }
+                                                const frames = sent.filter((x) => x[1] === "frame").length;
+                                                if (!sent.some((x) => x[0] === "mockup3d_save")) window.__errors.push("tools-mockup3d: picture not sent: " + vm.gm3.msg);
+                                                if (frames !== 72 || !sent.some((x) => x[1] === "end")) window.__errors.push("tools-mockup3d: clip frames " + frames + " · " + vm.gm3.msg);
+                                                vm.gm3Motion("still"); vm.gm3Face("back"); await new Promise((r) => setTimeout(r, 400)); }],
       ["tools-vector-ai", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "tools"; vm.setToolsView("modules"); vm.post.vec.method = "ai";
                                     vm.svgSt = { ready: false, supported: true, enough_ram: true, full_gb: 6.7, keep_gb: 3.9, min_ram: 8 };
                                     setTimeout(() => document.querySelector("#rack-vector").scrollIntoView(), 150); }],

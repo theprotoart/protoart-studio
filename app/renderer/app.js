@@ -1853,7 +1853,7 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
-  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
+  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
@@ -2225,6 +2225,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🧥 3D Mockup</b> (Tools → 🎛 All modules → 🧥 3D Mockup): your design printed on a 3D t-shirt or hoodie that you can turn with the mouse. Pick the colour, the fabric (cotton jersey, twill, fleece), a wash, front and back prints, and a light (Studio, Window light, Blinds, Palm leaves, Moody), then <b>📸 Save picture</b> or <b>🎬 Save a video</b> of it turning or in the wind. No AI: the design is printed exactly as it is and follows the folds.",
               "<b>🧑 Head swap uses its own wording</b>: a prompt left in the box from something else (a Create prompt, a Library picture's) no longer replaces it. Looks with their own LoRA (Head swap, Character swap…) put their wording back when it's missing, and say so; you can still add to it.",
               "<b>🧑 Head swap: pick the head</b> in a group photo: press <b>▭ Draw a box around the head to swap</b> and drag a box around just that head on picture 1. The model works on that part alone, so it can't change someone else's head, and everyone else stays exactly as they were. The same goes for Character swap and Replace subject.",
               "<b>🖼 Up to 100 pictures in one go</b> (the Images slider goes to 25; click the number under it to type up to 100), and Create shows only your latest 20 pictures, so the window stays quick on long runs; every picture is in the 📚 Library.",
@@ -3425,6 +3426,13 @@ const protoartApp = createApp({
           ] },
         { id: "tools", go: "tools", icon: "🧰", title: "Tools", summary: "Enhance, 🎚 adjust, restore faces, 🩹 remove objects, ✒️ vectorize, 🔌 patchbay, image → prompt, convert files",
           sections: [
+            { h: "🧥 3D Mockup: your design on a 3D t-shirt or hoodie", items: [
+              "Open <b>Tools → 🎛 All modules → 🧥 3D Mockup → Open 3D Mockup</b>. The picture in 1 · Picture (if any) goes on the front. <b>Drag</b> on the garment to turn it, <b>scroll</b> to zoom.",
+              "<b>Front print / Back print</b>: 📚 a picture from the Library, 📁 a file, or drop a picture on the box. <b>Size</b>, <b>Up / down</b>, <b>Left / right</b> and <b>Turn</b> place it inside the print area; <b>👁 see it</b> turns the garment to that side. Pictures with a see-through background (PNG) print as just the design.",
+              "<b>Colour</b> (or any colour with the colour box), <b>Fabric</b> (the weave you see up close), <b>Wash</b> (Vintage fades it a little, Acid gives bleached marbling) and <b>Light</b>: Window light, Blinds and Palm leaves cast their pattern across the garment and the wall; <b>Backdrop</b> changes the wall's colour.",
+              "<b>📸 Save picture</b>: the view as you see it, in the <b>Shape</b> you pick (1:1, 4:5, 9:16, 16:9), at 1080 px (or twice that with Large pictures), into the 📚 Library. <b>🎬 Save a video</b>: a clip (3–12 s, 24 frames a second) of the garment turning round, or rippling with <b>🌬 Wind</b>, into the Library; ■ Stop stops it.",
+              "No AI is used and nothing is downloaded: the garments are made by the app itself, so the pictures are yours to use. The 3D drawing uses three.js (MIT).",
+            ] },
             { h: "🔢 Typing exact numbers", items: [
               "Every slider in Tools shows its value in an amber box. <b>Double-click that number</b> to type the value you want (steps, LoRA weight, change strength, text size…), then press <b>Return</b> (or click away). <b>Esc</b> cancels. Values stay within the slider's range, except the text size, which can go past it." ] },
             { h: "🔌 Patchbay: run the tools in your own order", items: [

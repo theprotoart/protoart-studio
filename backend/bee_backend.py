@@ -1593,6 +1593,44 @@ def handle_quick(cmd, a):
                 os.remove(f)
             except OSError:
                 pass
+    if cmd in ("mockup3d_save", "mockup3d_clip"):  # 🧥 3D Mockup: what the 3D viewer rendered, into the Library
+        import mockup3d
+        import edits
+        try:
+            if cmd == "mockup3d_save":
+                f, size = mockup3d.save_picture(a.get("data"), os.path.realpath(str(paths.HOME / "adjust")))
+                info_ = {"source_id": a.get("image_id"), "source_path": str(a.get("design") or f), "editor": "3D Mockup", "settings": {}}
+                try:
+                    return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info_, emit,
+                                                     extra={"mockup3d": a.get("look") if isinstance(a.get("look"), dict) else {}},
+                                                     suffix="mockup3d")
+                finally:
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        pass
+            step = str(a.get("step") or "")
+            if step == "start":
+                from datetime import datetime as _dt
+                day = paths.IMAGES_DIR / _dt.now().strftime("%Y-%m-%d")
+                return {"clip": mockup3d.start(day, a.get("fps") or 24, a.get("width") or 1080, a.get("height") or 1080)}
+            if step == "frame":
+                return {"frames": mockup3d.add(a.get("clip"), a.get("data"))}
+            if step == "cancel":
+                mockup3d.cancel(a.get("clip"))
+                return {"ok": True}
+            if step == "end":
+                r = mockup3d.finish(a.get("clip"))
+                look = a.get("look") if isinstance(a.get("look"), dict) else {}
+                settings = {"prompt": f"3D mockup ({look.get('motion') or 'turn'})", "model": "3d_mockup", "negative_prompt": "", "seed": 0,
+                            "width": r["width"], "height": r["height"], "video": r["video"], "fps": r["fps"], "frames": r["frames"],
+                            "clip_seconds": round(r["frames"] / r["fps"], 1), "mockup3d": look}
+                rec = library.add_image(r["poster"], settings, kind="video")
+                emit({"type": "image", "record": rec})
+                return rec
+            raise ValueError("Unknown clip step.")
+        except mockup3d.Mockup3DError as e:
+            raise ValueError(str(e))
     if cmd == "canvas_prep":  # 🧱 Canvas: what's under the frame (a PNG with see-through empty parts) -> inpaint inputs
         import base64
         import io

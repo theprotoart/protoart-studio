@@ -4253,6 +4253,17 @@
           </div>
         </div>
 
+        <div id="rack-mockup3d" class="card rack-module m3d-card" :class="{active: gm3.open}">
+          <div class="mod-head"><i class="mod-lamp" :class="{on: gm3.open}"></i><span class="mod-icon">🧥</span>
+            <h3>3D Mockup</h3><span class="mod-sub">t-shirt · hoodie · no AI</span></div>
+          <p class="mod-desc" title="Your design printed on a 3D garment, exactly as it is (no AI redraw): it follows the folds as you turn it. Pick the colour, the fabric, the light, front and back prints, then save a picture or a video of it turning">Your design on a 3D t-shirt or hoodie you can turn, light and film.</p>
+          <div class="hint">The picture in 1 · Picture (if there is one) goes on the front; change it and add a back print in the window.</div>
+          <div class="mod-foot">
+            <button class="primary mod-go" @click="gm3Open">🧥 Open 3D Mockup</button>
+            <span class="mod-plate">Garment studio · GS-3</span>
+          </div>
+        </div>
+
         <div id="rack-paper" class="card rack-module paper-card" :class="{active: paperJob}">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">📄</span>
             <h3>Paper cut-out</h3><button class="mod-reset" @click.stop="resetToolPart('paper')" title="This module's settings back to the start">↺</button><span class="mod-sub">torn-paper sticker</span></div>
@@ -8370,6 +8381,82 @@
     </div>
   </div>
 
+  <!-- 🧥 3D Mockup (mockup3d.js) -->
+  <div v-if="gm3.open" class="d3-back m3d-back" @click.self="gm3Close" @keydown.esc="gm3Close" tabindex="-1">
+    <div class="d3-box m3d-box">
+      <div class="d3-top"><b>🧥 3D Mockup</b>
+        <span class="hint">drag to turn · wheel to zoom</span>
+        <button class="ghost small" @click="gm3Close">✕ Close</button></div>
+      <div class="m3d-main">
+        <div class="m3d-stage" :class="'m3d-' + gm3.shape">
+          <canvas ref="gm3Canvas" class="m3d-canvas" @contextmenu.prevent></canvas>
+          <div v-if="!gm3.ready && !gm3.msg" class="m3d-loading">Opening…</div>
+        </div>
+        <div class="m3d-side">
+          <label>Garment</label>
+          <div class="seg mod-seg">
+            <button v-for="g in gm3Garments" :key="'m3g' + g.id" :class="{on: gm3.garment === g.id}" :disabled="gm3.busy" @click="gm3Garment(g.id)">{{ g.label }}</button>
+          </div>
+          <label>Colour</label>
+          <div class="m3d-swatches">
+            <button v-for="c in gm3Colors" :key="'m3c' + c[0]" class="m3d-swatch" :class="{on: gm3.color === c[0]}" :style="{background: c[0]}" :title="c[1]" @click="gm3Color(c[0])"></button>
+            <input type="color" :value="gm3.color" @input="gm3Color($event.target.value)" title="Any colour">
+          </div>
+          <label title="The weave's texture you see up close, and how it catches the light">Fabric</label>
+          <div class="seg mod-seg">
+            <button v-for="f in gm3Fabrics" :key="'m3f' + f[0]" :class="{on: gm3.fabric === f[0]}" @click="gm3Fabric(f[0])">{{ f[1] }}</button>
+          </div>
+          <label title="A washed look over the colour (the print fades a little with Vintage)">Wash</label>
+          <div class="seg mod-seg">
+            <button v-for="w in gm3Washes" :key="'m3w' + w[0]" :class="{on: gm3.wash === w[0]}" @click="gm3Wash(w[0])">{{ w[1] }}</button>
+          </div>
+          <template v-for="side in ['front', 'back']" :key="'m3s' + side">
+            <label>{{ side === 'front' ? 'Front print' : 'Back print' }}
+              <button class="link small-link" @click="gm3Face(side)" :title="'Turn to the ' + side">👁 see it</button></label>
+            <div class="m3d-print" @dragover.prevent @drop.prevent="gm3Drop($event, side)">
+              <span class="m3d-file">{{ gm3.designs[side] ? gm3.designs[side].name : 'none (drop a picture here)' }}</span>
+              <button class="ghost small" @click="gm3PickLib(side)" title="A picture from the Library">📚</button>
+              <label class="ghost small m3d-filebtn" title="A picture file">📁<input type="file" accept="image/*" hidden @change="gm3File($event, side)"></label>
+              <button v-if="gm3.designs[side]" class="ghost small" @click="gm3Clear(side)" title="No print on this side">✕</button>
+            </div>
+            <div v-if="gm3.designs[side]" class="m3d-place">
+              <label>Size <span class="mod-val">{{ Math.round(gm3.place[side].scale * 100) }}%</span>
+                <input type="range" min="0.1" max="1.4" step="0.01" v-model.number="gm3.place[side].scale" @input="gm3Place(side)"></label>
+              <label>Up / down <input type="range" min="-1" max="1" step="0.01" v-model.number="gm3.place[side].y" @input="gm3Place(side)"></label>
+              <label>Left / right <input type="range" min="-1" max="1" step="0.01" v-model.number="gm3.place[side].x" @input="gm3Place(side)"></label>
+              <label>Turn <span class="mod-val">{{ gm3.place[side].rot }}°</span>
+                <input type="range" min="-45" max="45" step="1" v-model.number="gm3.place[side].rot" @input="gm3Place(side)"></label>
+              <button class="link small-link" @click="gm3PlaceReset(side)">↺ centre it</button>
+            </div>
+          </template>
+          <label title="The light on it, and the pattern it casts (through a window, blinds or palm leaves)">Light</label>
+          <div class="seg mod-seg m3d-wrap">
+            <button v-for="l in gm3Lights" :key="'m3l' + l[0]" :class="{on: gm3.light === l[0]}" @click="gm3Light(l[0])">{{ l[1] }}</button>
+          </div>
+          <label>Backdrop <input type="color" :value="gm3.backdrop || '#d9d6d0'" @input="gm3Backdrop($event.target.value)" title="The wall behind it (each light has its own until you pick one)"></label>
+          <label title="Still: as you leave it · Turn: it spins round · Wind: a breeze ripples through the cloth">Motion</label>
+          <div class="seg mod-seg">
+            <button v-for="o in [['still', 'Still'], ['turn', '🔄 Turn'], ['wind', '🌬 Wind']]" :key="'m3m' + o[0]" :class="{on: gm3.motion === o[0]}" :disabled="gm3.busy" @click="gm3Motion(o[0])">{{ o[1] }}</button>
+          </div>
+          <label title="The saved picture's and video's shape">Shape</label>
+          <div class="seg mod-seg">
+            <button v-for="(v, k) in gm3Shapes" :key="'m3sh' + k" :class="{on: gm3.shape === k}" :disabled="gm3.busy" @click="gm3.shape = k">{{ v[2] }}</button>
+          </div>
+          <label class="check" title="Pictures at twice the size (videos stay at the normal size)"><input type="checkbox" v-model="gm3.big"> Large pictures (×2)</label>
+          <label>Video length <span class="mod-val">{{ gm3.seconds }} s</span>
+            <input type="range" min="3" max="12" step="1" v-model.number="gm3.seconds" :disabled="gm3.busy"></label>
+        </div>
+      </div>
+      <div v-if="gm3.busy || gm3.msg" class="hint d3-msg">{{ gm3.msg || 'Working…' }}</div>
+      <div class="d3-controls">
+        <span class="grow"></span>
+        <button v-if="gm3.clip" class="ghost small" @click="gm3Stop">■ Stop</button>
+        <button class="ghost" :disabled="!gm3.ready || gm3.busy" @click="gm3Video" title="A video of it turning (or in the wind, with 🌬 Wind), saved to the Library">🎬 Save a video</button>
+        <button class="primary" :disabled="!gm3.ready || gm3.busy" @click="gm3Save" title="This view as a picture, saved to the Library">📸 Save picture</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 🧊 Depth in 3D (depth3d.js) -->
   <div v-if="d3.open" class="d3-back" @click.self="d3Close" @keydown.esc="d3Close" tabindex="-1">
     <div class="d3-box">
@@ -8412,6 +8499,8 @@
 <script src="video.js"></script>
 <script src="i2i_canvas.js"></script>
 <script src="mockup.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="mockup3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

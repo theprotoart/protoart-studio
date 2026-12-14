@@ -1,0 +1,537 @@
+// 🧥 3D Mockup: your design printed on a 3D garment you can turn, light and move (three.js, MIT; vendor/three.min.js).
+// No AI: the design is printed exactly as it is into the picture painted on the garment, so it follows every fold.
+// Garments: assets/garments/*.js (window.PROTOART_GARMENTS[name]) (positions, UVs, triangles; u 0-0.5 is the front, 0.5-1 the back seen from behind;
+// "print_areas" give each side's printable rectangle in the texture). Fabrics are drawn here (a weave's relief as a
+// normal map), lights are three.js lights with a pattern cast through them (blinds, leaves, a window), motions are
+// Turn (a spin) and Wind (a ripple through the cloth). Snapshots and video frames are rendered at the size asked for.
+(function () {
+  const TEX_W = 4096, TEX_H = 2048;  // the garment's picture: front on the left half, back on the right
+
+  function b64(str, Type) {
+    const bin = atob(str), buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return new Type(buf.buffer);
+  }
+
+  // a garment's file is a script (the page is a file, and a file page can't fetch()): added once, when first needed
+  function loadGarment(name, url) {
+    const have = () => window.PROTOART_GARMENTS && window.PROTOART_GARMENTS[name];
+    if (have()) return Promise.resolve(have());
+    return new Promise((ok, bad) => {
+      const s = document.createElement("script");
+      s.src = url;
+      s.onload = () => (have() ? ok(have()) : bad(new Error("The garment's file is damaged")));
+      s.onerror = () => bad(new Error("Couldn't open the garment's file"));
+      document.head.appendChild(s);
+    });
+  }
+
+  // --- fabrics: a small tile of relief (0..1), turned into a normal map --------------------------------------------
+  function reliefTile(kind, n = 128) {
+    const h = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let v;
+      if (kind === "twill") v = 0.5 + 0.5 * Math.sin(((x + y) / n) * Math.PI * 2 * 16) * (0.7 + 0.3 * Math.sin((y / n) * Math.PI * 2 * 32));
+      else if (kind === "knit") {  // jersey: columns of small V loops
+        const cx = (x % 8) / 8, cy = (y % 6) / 6;
+        v = 1 - Math.min(1, Math.abs(cx - 0.5 + (cy - 0.5) * 0.6 * (x % 16 < 8 ? 1 : -1)) * 2.6);
+      } else if (kind === "fleece") v = Math.random() * 0.5 + 0.25;
+      else v = 0.5;
+      h[y * n + x] = v;
+    }
+    if (kind === "fleece") {  // soft, blurred
+      const t = h.slice();
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        let s = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) s += t[((y + dy + n) % n) * n + ((x + dx + n) % n)];
+        h[y * n + x] = s / 25;
+      }
+    }
+    return { h, n };
+  }
+
+  function normalMap(kind, strength) {
+    const { h, n } = reliefTile(kind);
+    const c = document.createElement("canvas");
+    c.width = c.height = n;
+    const g = c.getContext("2d"), img = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = (h[y * n + (x + 1) % n] - h[y * n + (x - 1 + n) % n]) * strength;
+      const dy = (h[((y + 1) % n) * n + x] - h[((y - 1 + n) % n) * n + x]) * strength;
+      const l = Math.hypot(dx, dy, 1), i = (y * n + x) * 4;
+      img.data[i] = (-dx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (dy / l * 0.5 + 0.5) * 255;
+      img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  // --- light patterns cast through the key light ---------------------------------------------------------------------
+  function gobo(kind) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 512, 512);
+    g.fillStyle = "#000";
+    if (kind === "blinds") {
+      for (let y = 0; y < 512; y += 46) g.fillRect(0, y, 512, 22);
+      const t = document.createElement("canvas"); t.width = t.height = 512;
+      const tg = t.getContext("2d"); tg.filter = "blur(3px)"; tg.drawImage(c, 0, 0);
+      return t;
+    } else if (kind === "window") {
+      g.fillRect(0, 0, 512, 60); g.fillRect(0, 452, 512, 60); g.fillRect(0, 0, 60, 512); g.fillRect(452, 0, 60, 512);
+      g.fillRect(241, 0, 30, 512); g.fillRect(0, 241, 512, 30);
+      const t = document.createElement("canvas"); t.width = t.height = 512;
+      const tg = t.getContext("2d"); tg.filter = "blur(5px)"; tg.drawImage(c, 0, 0);
+      return t;
+    } else if (kind === "palm") {  // leaves: fronds of long thin blades, softly out of focus
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let f = 0; f < 5; f++) {
+        const ox = rnd() * 512, oy = rnd() * 512, a0 = rnd() * Math.PI * 2;
+        for (let b = 0; b < 26; b++) {
+          const t = b / 26, a = a0 + (t - 0.5) * 1.6, len = 120 + rnd() * 120;
+          const bx = ox + Math.cos(a0) * t * 260, by = oy + Math.sin(a0) * t * 260;
+          g.save(); g.translate(bx, by); g.rotate(a + Math.PI / 2 * (b % 2 ? 1 : -1) * 0.9);
+          g.beginPath(); g.ellipse(len / 2, 0, len / 2, 7 + rnd() * 5, 0, 0, Math.PI * 2); g.fill(); g.restore();
+        }
+      }
+      const t = document.createElement("canvas"); t.width = t.height = 512;
+      const tg = t.getContext("2d"); tg.filter = "blur(5px)"; tg.drawImage(c, 0, 0);
+      return t;
+    }
+    return c;
+  }
+
+  const LIGHTS = {
+    studio: { label: "Studio", env: 1.0, key: 2.2, gobo: null, keyPos: [1.6, 2.2, 2.4], back: "#d9d6d0" },
+    window: { label: "Window light", env: 0.3, key: 9, gobo: "window", keyPos: [2.4, 1.8, 1.8], back: "#cfc7ba" },
+    blinds: { label: "Blinds", env: 0.28, key: 10, gobo: "blinds", keyPos: [2.6, 1.6, 2.0], back: "#d2c9bb" },
+    palm: { label: "Palm leaves", env: 0.3, key: 10, gobo: "palm", keyPos: [2.2, 2.4, 2.0], back: "#e0d6c3" },
+    night: { label: "Moody", env: 0.18, key: 3.2, gobo: null, keyPos: [-2.2, 1.6, 1.4], back: "#2b2c31" },
+  };
+  const FABRICS = { cotton: { label: "Cotton jersey", relief: "knit", strength: 1.6, repeat: 90, rough: 0.92, sheen: 0.35 },
+                    twill: { label: "Twill", relief: "twill", strength: 2.2, repeat: 70, rough: 0.85, sheen: 0.25 },
+                    fleece: { label: "Fleece", relief: "fleece", strength: 3.0, repeat: 40, rough: 0.97, sheen: 0.6 } };
+  const WASHES = { none: "Clean", vintage: "Vintage wash", acid: "Acid wash" };
+
+  class Mockup3D {
+    constructor(canvas) {
+      const T = window.THREE;
+      if (!T) throw new Error("3D isn't available (three.js didn't load)");
+      this.T = T;
+      this.canvas = canvas;
+      this.renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: false });
+      this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      this.renderer.toneMapping = T.ACESFilmicToneMapping;
+      this.renderer.outputColorSpace = T.SRGBColorSpace;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+      this.scene = new T.Scene();
+      this.camera = new T.PerspectiveCamera(30, 1, 0.05, 50);
+      this.camera.position.set(0, 0.5, 3.1);
+      this.target = new T.Vector3(0, 0.5, 0);
+      this.yaw = 0; this.pitch = 0; this.dist = 3.1;
+      const pm = new T.PMREMGenerator(this.renderer);
+      this.envTex = pm.fromScene(new window.THREE_RoomEnvironment(), 0.04).texture;
+      this.scene.environment = this.envTex;
+      this.key = new T.SpotLight(0xffffff, 3, 12, Math.PI / 7, 0.45, 1.2);
+      this.key.castShadow = true;
+      this.key.shadow.mapSize.set(2048, 2048);
+      this.key.shadow.bias = -0.0004;
+      this.key.target.position.set(0, 0.5, 0);
+      this.scene.add(this.key, this.key.target);
+      this.fill = new T.HemisphereLight(0xffffff, 0x888070, 0.25);
+      this.scene.add(this.fill);
+      this.wall = new T.Mesh(new T.PlaneGeometry(12, 8), new T.MeshStandardMaterial({ color: 0xd9d6d0, roughness: 0.95 }));
+      this.wall.position.set(0, 0.5, -0.9);
+      this.wall.receiveShadow = true;
+      this.scene.add(this.wall);
+      this.colorCanvas = document.createElement("canvas");
+      this.colorCanvas.width = TEX_W;
+      this.colorCanvas.height = TEX_H;
+      this.colorTex = new T.CanvasTexture(this.colorCanvas);
+      this.colorTex.colorSpace = T.SRGBColorSpace;
+      this.colorTex.anisotropy = 8;
+      this.time = { value: 0 };
+      this.wind = { value: 0 };
+      this.material = new T.MeshPhysicalMaterial({ map: this.colorTex, roughness: 0.92, sheen: 0.35, sheenRoughness: 0.8,
+                                                   sheenColor: new T.Color(0xffffff), side: T.DoubleSide });
+      this.material.onBeforeCompile = (sh) => {  // 🌬 Wind: a ripple through the cloth, stronger towards the hem and sleeves
+        sh.uniforms.uTime = this.time; sh.uniforms.uWind = this.wind;
+        sh.vertexShader = "uniform float uTime; uniform float uWind;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+          `#include <begin_vertex>
+           float free = clamp((0.95 - position.y) * 1.1, 0.0, 1.0) * (0.35 + 0.65 * clamp(abs(position.x) * 2.2, 0.0, 1.0));
+           float w = sin(uTime * 3.1 + position.y * 9.0 + position.x * 4.0) * 0.6 + sin(uTime * 5.3 + position.y * 17.0) * 0.4;
+           transformed.z += uWind * free * w * 0.035;
+           transformed.x += uWind * free * sin(uTime * 2.3 + position.y * 6.0) * 0.012;`);
+      };
+      this.state = { garment: "", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio", motion: "still",
+                     designs: { front: null, back: null } };
+      this.garment = null;
+      this.mesh = null;
+      this._images = {};
+      this._clock = 0;
+      this._running = true;
+      this._resize();
+      this._ro = new ResizeObserver(() => this._resize());
+      this._ro.observe(canvas);
+      this._bindMouse();
+      this.setLight("studio");
+      this.setFabric("cotton");
+      const loop = (t) => {
+        if (!this._running) return;
+        this._raf = requestAnimationFrame(loop);
+        this._tick(t / 1000);
+      };
+      this._raf = requestAnimationFrame(loop);
+    }
+
+    _resize() {
+      const r = this.canvas.getBoundingClientRect(), w = Math.max(50, r.width), h = Math.max(50, r.height);
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
+
+    _bindMouse() {
+      let drag = null;
+      this.canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch }; this.canvas.setPointerCapture(e.pointerId); });
+      this.canvas.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        this.yaw = drag.yaw - (e.clientX - drag.x) * 0.008;
+        this.pitch = Math.max(-0.5, Math.min(0.6, drag.pitch + (e.clientY - drag.y) * 0.005));
+      });
+      this.canvas.addEventListener("pointerup", () => { drag = null; });
+      this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.dist = Math.max(1.4, Math.min(6, this.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+    }
+
+    _placeCamera() {
+      const c = this.camera, d = this.dist;
+      c.position.set(this.target.x + Math.sin(this.yaw) * Math.cos(this.pitch) * d, this.target.y + Math.sin(this.pitch) * d,
+                     this.target.z + Math.cos(this.yaw) * Math.cos(this.pitch) * d);
+      c.lookAt(this.target);
+    }
+
+    _tick(t, fixed) {
+      const dt = fixed != null ? 0 : Math.min(0.05, t - (this._last || t));
+      this._last = t;
+      this._clock = fixed != null ? fixed : this._clock + dt;
+      this.time.value = this._clock;
+      this.wind.value = this.state.motion === "wind" ? 1 : 0;
+      if (this.mesh) this.mesh.rotation.y = this.state.motion === "turn" ? this._clock * 0.9 : (this.spin || 0);
+      this._placeCamera();
+      this.renderer.render(this.scene, this.camera);
+    }
+
+    async setGarment(name, url) {
+      const T = this.T;
+      const g = await loadGarment(name, url);
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.BufferAttribute(b64(g.positions, Float32Array), 3));
+      geo.setAttribute("uv", new T.BufferAttribute(b64(g.uvs, Float32Array), 2));
+      geo.setIndex(new T.BufferAttribute(b64(g.indices, Uint32Array), 1));
+      geo.computeVertexNormals();
+      if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
+      this.mesh = new T.Mesh(geo, this.material);
+      this.mesh.castShadow = true;
+      this.mesh.receiveShadow = true;
+      this.scene.add(this.mesh);
+      this.garment = g;
+      this.state.garment = name;
+      this.paint();
+    }
+
+    setColor(hex) { this.state.color = hex; this.paint(); }
+    setWash(w) { this.state.wash = w; this.paint(); }
+    setMotion(m) { this.state.motion = m; if (m !== "turn") this.spin = this.mesh ? this.mesh.rotation.y % (Math.PI * 2) : 0; }
+
+    setFabric(kind) {
+      const f = FABRICS[kind] || FABRICS.cotton, T = this.T;
+      this.state.fabric = kind;
+      const nt = new T.CanvasTexture(normalMap(f.relief, f.strength));
+      nt.wrapS = nt.wrapT = T.RepeatWrapping;
+      nt.repeat.set(f.repeat, f.repeat);
+      if (this.material.normalMap) this.material.normalMap.dispose();
+      this.material.normalMap = nt;
+      this.material.normalScale = new T.Vector2(0.6, 0.6);
+      this.material.roughness = f.rough;
+      this.material.sheen = f.sheen;
+      this.material.needsUpdate = true;
+    }
+
+    setLight(name, backdrop) {
+      const L = LIGHTS[name] || LIGHTS.studio, T = this.T;
+      this.state.light = name;
+      this.renderer.toneMappingExposure = name === "night" ? 0.8 : 1.0;
+      this.scene.environmentIntensity = L.env;
+      this.key.intensity = L.key;
+      this.key.position.set(...L.keyPos);
+      if (this.key.map) this.key.map.dispose();
+      this.key.map = L.gobo ? new T.CanvasTexture(gobo(L.gobo)) : null;
+      this.key.angle = L.gobo ? Math.PI / 5 : Math.PI / 7;
+      this.wall.material.color.set(backdrop || L.back);
+      this.scene.background = new T.Color(backdrop || L.back);
+    }
+
+    setBackdrop(hex) { this.wall.material.color.set(hex); this.scene.background = new this.T.Color(hex); }
+
+    // im: anything a canvas can draw (an ImageBitmap from the file's bytes, so the canvas stays readable for saving)
+    setDesign(side, im, place) {
+      this.state.designs[side] = im ? { im, place: { x: 0, y: 0, scale: 0.8, rot: 0, ...(place || {}) } } : null;
+      this.paint();
+    }
+
+    placeDesign(side, place) {
+      const d = this.state.designs[side];
+      if (d) { d.place = { ...d.place, ...place }; this.paint(); }
+    }
+
+    // the garment's picture: its colour, a wash, and each side's design in its print area (drawn in garment units,
+    // so a circle stays round whatever the texture's pixels per unit across and up)
+    paint() {
+      const g = this.colorCanvas.getContext("2d"), W = TEX_W, H = TEX_H;
+      g.globalAlpha = 1;
+      g.fillStyle = this.state.color;
+      g.fillRect(0, 0, W, H);
+      if (this.state.wash !== "none") this._wash(g, W, H);
+      const gm = this.garment || {}, areas = gm.print_areas || {}, hu = gm.half_units || [1, 1];
+      const pxX = (W / 2) / hu[0], pxY = H / hu[1];  // texture pixels per garment unit
+      for (const side of ["front", "back"]) {
+        const d = this.state.designs[side], a = areas[side];
+        if (!d || !a) continue;
+        const [u0, v0, u1, v1] = a;
+        const ax = u0 * W, ay = (1 - v1) * H, aw = (u1 - u0) * W, ah = (v1 - v0) * H;
+        const uw = aw / pxX, uh = ah / pxY;  // the print area in units
+        const p = d.place, k = Math.min(uw / d.im.width, uh / d.im.height) * p.scale;
+        const w = d.im.width * k, h = d.im.height * k;
+        g.save();
+        g.translate(ax + aw / 2 + p.x * aw / 2, ay + ah / 2 - p.y * ah / 2);
+        g.scale(pxX, pxY);
+        g.rotate(((p.rot || 0) * (side === "back" ? 1 : 1)) * Math.PI / 180);
+        g.globalAlpha = this.state.wash === "vintage" ? 0.85 : 1;
+        g.drawImage(d.im, -w / 2, -h / 2, w, h);
+        g.restore();
+      }
+      this.colorTex.needsUpdate = true;
+    }
+
+    _wash(g, W, H) {
+      const c = document.createElement("canvas"); c.width = c.height = 256;
+      const cg = c.getContext("2d"), img = cg.createImageData(256, 256);
+      for (let i = 0; i < 256 * 256; i++) {
+        const x = i % 256, y = (i / 256) | 0;
+        let v;
+        if (this.state.wash === "acid") v = Math.abs(Math.sin(x * 0.09 + Math.sin(y * 0.05) * 3 + Math.sin((x + y) * 0.031) * 4));
+        else v = 0.5 + 0.25 * Math.sin(x * 0.05 + y * 0.03) + Math.random() * 0.2;
+        const a = this.state.wash === "acid" ? Math.pow(v, 6) * 0.75 : v * 0.18;
+        img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
+        img.data[i * 4 + 3] = a * 255;
+      }
+      cg.putImageData(img, 0, 0);
+      g.save();
+      g.filter = this.state.wash === "acid" ? "blur(1px)" : "blur(2px)";
+      g.drawImage(c, 0, 0, W, H);
+      g.restore();
+    }
+
+    // 📸 a still at w × h, as a data URL (the view you have, the light and motion as they are)
+    snapshot(w, h, type = "image/png", q) {
+      const r = this.renderer, size = r.getSize(new this.T.Vector2()), pr = r.getPixelRatio();
+      r.setPixelRatio(1);
+      r.setSize(w, h, false);
+      this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+      this._placeCamera();
+      r.render(this.scene, this.camera);
+      const url = this.canvas.toDataURL(type, q);
+      r.setPixelRatio(pr);
+      r.setSize(size.x, size.y, false);
+      this.camera.aspect = size.x / size.y; this.camera.updateProjectionMatrix();
+      return url;
+    }
+
+    // 🎬 frames of a clip: Turn (one full spin) or Wind, `seconds` long at `fps`, as JPEG data URLs, to onFrame(i, url)
+    async frames(seconds, fps, w, h, onFrame) {
+      const n = Math.round(seconds * fps), was = this._running, motion = this.state.motion;
+      this._running = false;
+      cancelAnimationFrame(this._raf);
+      try {
+        for (let i = 0; i < n; i++) {
+          const t = i / fps;
+          this.time.value = t;
+          this.wind.value = motion === "wind" ? 1 : 0;
+          if (this.mesh) this.mesh.rotation.y = motion === "turn" ? (i / n) * Math.PI * 2 : (this.spin || 0);
+          await onFrame(i, n, this.snapshot(w, h, "image/jpeg", 0.92));
+        }
+      } finally {
+        this._running = was;
+        if (was) { const loop = (t) => { if (!this._running) return; this._raf = requestAnimationFrame(loop); this._tick(t / 1000); }; this._raf = requestAnimationFrame(loop); }
+      }
+    }
+
+    dispose() {
+      this._running = false;
+      cancelAnimationFrame(this._raf);
+      if (this._ro) this._ro.disconnect();
+      this.renderer.dispose();
+    }
+  }
+
+  Mockup3D.LIGHTS = LIGHTS;
+  Mockup3D.FABRICS = FABRICS;
+  Mockup3D.WASHES = WASHES;
+  Mockup3D.GARMENTS = [{ id: "tee", label: "T-shirt", file: "assets/garments/tee.js" },
+                       { id: "hoodie", label: "Hoodie", file: "assets/garments/hoodie.js" }];
+  window.Mockup3D = Mockup3D;
+})();
+
+// --- the 🧥 3D Mockup window (a Vue mixin; the viewer itself stays outside Vue: three.js objects are big) ------------
+/* global call */
+(function () {
+  "use strict";
+  let viewer = null;
+  const SHAPES = { square: [1080, 1080, "1:1"], portrait: [1080, 1350, "4:5"], story: [1080, 1920, "9:16"], wide: [1920, 1080, "16:9"] };
+  const COLORS = [["#f2f0eb", "White"], ["#1d1d1f", "Black"], ["#8a8d91", "Heather grey"], ["#24324d", "Navy"], ["#6b1f2a", "Burgundy"],
+                  ["#4b5a3a", "Olive"], ["#c9b79c", "Sand"], ["#e8b4b8", "Pink"], ["#3f6fb5", "Royal blue"], ["#d9a33c", "Mustard"]];
+  const place0 = () => ({ x: 0, y: 0, scale: 0.8, rot: 0 });
+
+  window.Mockup3DMixin = {
+    data() {
+      return { gm3: { open: false, ready: false, garment: "tee", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio",
+                      backdrop: "", motion: "still", side: "front", shape: "square", big: false, seconds: 6, busy: false, msg: "", clip: null,
+                      designs: { front: null, back: null }, place: { front: place0(), back: place0() } } };
+    },
+    computed: {
+      gm3Colors() { return COLORS; },
+      gm3Shapes() { return SHAPES; },
+      gm3Garments() { return window.Mockup3D ? window.Mockup3D.GARMENTS : []; },
+      gm3Lights() { return window.Mockup3D ? Object.entries(window.Mockup3D.LIGHTS).map(([k, v]) => [k, v.label]) : []; },
+      gm3Fabrics() { return window.Mockup3D ? Object.entries(window.Mockup3D.FABRICS).map(([k, v]) => [k, v.label]) : []; },
+      gm3Washes() { return window.Mockup3D ? Object.entries(window.Mockup3D.WASHES) : []; },
+    },
+    methods: {
+      async gm3Open() {
+        const m = this.gm3;
+        Object.assign(m, { open: true, ready: false, msg: "", busy: false });
+        await this.$nextTick();
+        try {
+          viewer = new window.Mockup3D(this.$refs.gm3Canvas);
+          await this.gm3Garment(m.garment);
+          viewer.setColor(m.color); viewer.setFabric(m.fabric); viewer.setWash(m.wash); viewer.setLight(m.light, m.backdrop || null); viewer.setMotion(m.motion);
+          for (const side of ["front", "back"]) if (m.designs[side]) await this.gm3SetDesign(side, m.designs[side].path, true);
+          // the picture already in Tools (1 · Picture) is the first design, if there isn't one yet
+          const src = this.tool && this.tool.source;
+          if (!m.designs.front && src && src.path) await this.gm3SetDesign("front", src.path, true);
+          m.ready = true;
+        } catch (e) {
+          m.msg = "⚠ " + (e.message || e);
+        }
+      },
+      gm3Close() {
+        if (this.gm3.busy && this.gm3.clip) return this.gm3Stop();
+        this.gm3.open = false;
+        this.gm3.ready = false;
+        if (viewer) { viewer.dispose(); viewer = null; }
+      },
+      async gm3Garment(id) {
+        const g = this.gm3Garments.find((x) => x.id === id) || this.gm3Garments[0];
+        this.gm3.garment = g.id;
+        if (viewer) await viewer.setGarment(g.id, g.file);
+      },
+      gm3Color(hex) { this.gm3.color = hex; if (viewer) viewer.setColor(hex); },
+      gm3Fabric(k) { this.gm3.fabric = k; if (viewer) viewer.setFabric(k); },
+      gm3Wash(k) { this.gm3.wash = k; if (viewer) viewer.setWash(k); },
+      gm3Light(k) { this.gm3.light = k; this.gm3.backdrop = ""; if (viewer) viewer.setLight(k); },
+      gm3Backdrop(hex) { this.gm3.backdrop = hex; if (viewer) viewer.setBackdrop(hex); },
+      gm3Motion(k) { this.gm3.motion = k; if (viewer) viewer.setMotion(k); },
+      gm3Face(side) {  // turn the camera to look at the front or the back
+        this.gm3.side = side;
+        if (!viewer) return;
+        if (this.gm3.motion === "turn") this.gm3Motion("still");
+        viewer.spin = 0;
+        viewer.yaw = side === "back" ? Math.PI : 0;
+        viewer.pitch = 0;
+      },
+      gm3PickLib(side) {
+        this.openLibPicker(side === "back" ? "Back print" : "Front print", (r) => this.gm3SetDesign(side, r.path));
+      },
+      async gm3File(e, side) {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        const p = await this.preparePicture(window.bee.pathForFile(file));
+        if (p) await this.gm3SetDesign(side, p);
+      },
+      async gm3Drop(e, side) {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        const p = await this.preparePicture(window.bee.pathForFile(file));
+        if (p) await this.gm3SetDesign(side, p);
+      },
+      async gm3SetDesign(side, path, quiet) {
+        const m = this.gm3;
+        try {
+          const bmp = await createImageBitmap(new Blob([await this.readImageBytes(path)]));
+          m.designs[side] = { path, name: path.split("/").pop() };
+          if (viewer) viewer.setDesign(side, bmp, m.place[side]);
+          if (!quiet) this.gm3Face(side);
+        } catch (e) {
+          m.msg = "⚠ Couldn't open that picture: " + (e.message || e);
+        }
+      },
+      gm3Clear(side) {
+        this.gm3.designs[side] = null;
+        this.gm3.place[side] = place0();
+        if (viewer) viewer.setDesign(side, null);
+      },
+      gm3Place(side) { if (viewer) viewer.placeDesign(side, { ...this.gm3.place[side] }); },
+      gm3PlaceReset(side) { this.gm3.place[side] = place0(); this.gm3Place(side); },
+      gm3Look() {
+        const m = this.gm3;
+        return { garment: m.garment, color: m.color, fabric: m.fabric, wash: m.wash, light: m.light, backdrop: m.backdrop || null, motion: m.motion,
+                 front: m.designs.front && m.designs.front.name, back: m.designs.back && m.designs.back.name };
+      },
+      gm3Size(video) {
+        const [w, h] = SHAPES[this.gm3.shape] || SHAPES.square;
+        return this.gm3.big && !video ? [w * 2, h * 2] : [w, h];
+      },
+      async gm3Save() {  // 📸 the view as it is, into the Library
+        const m = this.gm3;
+        if (!viewer || m.busy) return;
+        m.busy = true; m.msg = "Saving…";
+        try {
+          const [w, h] = this.gm3Size(false);
+          const d = m.designs.front || m.designs.back;
+          await call("mockup3d_save", { data: viewer.snapshot(w, h), design: d && d.path, look: this.gm3Look() });
+          m.msg = `📸 Saved to the Library (${w} × ${h})`;
+          this.status = "3D mockup saved to the Library";
+        } catch (e) { m.msg = "⚠ " + (e.message || e); } finally { m.busy = false; }
+      },
+      async gm3Video() {  // 🎬 a clip of the garment turning (or in the wind), into the Library as a video
+        const m = this.gm3;
+        if (!viewer || m.busy) return;
+        if (m.motion === "still") this.gm3Motion("turn");
+        const [w, h] = this.gm3Size(true), fps = 24;
+        m.busy = true; m.msg = "🎬 Starting the clip…";
+        let clip = null;
+        try {
+          clip = (await call("mockup3d_clip", { step: "start", fps, width: w, height: h })).clip;
+          m.clip = clip;
+          await viewer.frames(m.seconds, fps, w, h, async (i, n, data) => {
+            if (m.clip !== clip) throw new Error("stopped");
+            await call("mockup3d_clip", { step: "frame", clip, data });
+            m.msg = `🎬 Frame ${i + 1} of ${n}…`;
+          });
+          await call("mockup3d_clip", { step: "end", clip, look: this.gm3Look() });
+          m.msg = `🎬 Saved to the Library: a ${m.seconds}-second video (${w} × ${h})`;
+          this.status = "3D mockup video saved to the Library";
+        } catch (e) {
+          if (clip) call("mockup3d_clip", { step: "cancel", clip }).catch(() => {});
+          m.msg = e.message === "stopped" ? "Stopped: no video was saved." : "⚠ " + (e.message || e);
+        } finally { m.busy = false; m.clip = null; }
+      },
+      gm3Stop() { this.gm3.clip = null; },
+    },
+  };
+})();
