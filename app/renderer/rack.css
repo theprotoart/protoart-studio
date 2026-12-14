@@ -3611,3 +3611,14 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 /* ⚖️ MOSS-Image word weights hint (Create) */
 .moss-weights code { font-size: 12px; }
 .moss-weights { display: block; margin-bottom: 6px; }
+
+/* 🧑 Head swap: pick the person with a box (a big, clear button) */
+.pick-person { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.pick-person-btn { display: flex; align-items: center; gap: 12px; align-self: stretch; box-sizing: border-box; min-width: 0; white-space: normal; padding: 12px 14px; text-align: left;
+  background: linear-gradient(#efe6c4, #d8c88f); color: #1c1a14; border: 1px solid #a8975e; border-radius: 8px;
+  font-size: 15px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.pick-person-btn:hover { filter: brightness(1.06); }
+.pick-person-btn .pp-icon { font-size: 28px; line-height: 1; border: 2px dashed #1c1a14; border-radius: 4px; padding: 2px 8px; }
+.pick-person-btn b { display: block; font-size: 15px; }
+.pick-person-btn small { display: block; font-size: 12px; opacity: .75; margin-top: 2px; }
+.pick-person-btn.done { background: linear-gradient(#cfe8c4, #a9cf98); border-color: #6f9a5e; }

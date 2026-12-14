@@ -5331,11 +5331,15 @@
               <input ref="pairPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="pairPicked">
             </div>
             <div class="hint">{{ editRecipe().tip }} Keep the prompt's wording{{ editRecipe().files ? ' (the LoRA learned it)' : '' }} and add to it.</div>
-            <div v-if="['head_swap', 'character_swap', 'replace_subject'].includes(form.edit_recipe)" class="hint pick-person">
-              🧑 <b>More than one person in picture 1?</b> Pick the one to change: in the painting tools below, choose
-              <button class="link" @click="setMaskTool('rect')">▭ Box</button> and drag a box around that person (or their head).
-              Only they are changed: the model works on that part of the picture alone, and everyone else stays exactly as they are.
-              <span v-if="maskIsFor('i2i', form.init_image)">✓ a person is picked · <button class="link" @click="maskClear()">clear it</button></span></div>
+            <div v-if="['head_swap', 'character_swap', 'replace_subject'].includes(form.edit_recipe)" class="pick-person">
+              <button class="pick-person-btn" :class="{done: maskIsFor('i2i', form.init_image)}" @click="pickPersonBox()"
+                      title="With more than one person in picture 1: drag a box around the one to change (or just their head). Only that part is changed; everyone else stays exactly as they are">
+                <span class="pp-icon">▭</span>
+                <span v-if="!maskIsFor('i2i', form.init_image)"><b>Draw a box around the person to change</b><small>only needed when picture 1 has more than one person</small></span>
+                <span v-else><b>✓ Person picked</b><small>click to draw the box again</small></span>
+              </button>
+              <button v-if="maskIsFor('i2i', form.init_image)" class="link" @click="maskClear()">✕ clear the box</button>
+            </div>
             <div v-if="editRecipe().files" class="hint">LoRA: {{ editRecipe().by }} · {{ editRecipe().licence }}{{ recipeIs9b(editRecipe(), editRecipeFile()) ? ' · the 9B version' : '' }}</div>
             <div v-if="editRecipe().alt" class="row recipe-version"><span class="hint">Version</span>
               <div class="seg">

@@ -10033,6 +10033,15 @@ const protoartApp = createApp({
         if (w > 6 && h > 6) this.objectSelect(x0, y0, w, h, s.sub);
       }
     },
+    pickPersonBox() {  // 🧑 Head swap in a group photo: the ▭ Box tool, the picture brought into view, and what to do
+      this.maskClear();
+      this.setMaskTool("rect");
+      this.$nextTick(() => {
+        const el = document.querySelector(".mask-editor");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      this.status = "▭ Drag a box around the person to change on the picture (their head is enough), then press Generate";
+    },
     setMaskTool(id) {
       if (id === "subject") return this.selAutoSubject(this.mask.subtract);  // a one-click action, not a brush
       if (id === "text") return this.selAutoText(this.mask.subtract);
