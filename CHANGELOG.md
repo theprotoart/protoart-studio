@@ -2,6 +2,7 @@
 
 ## 1.6.47 (not released yet)
 
+- 🌀 Wrap onto shape is easier to find: Image to image → 🧩 Combine says “wrap a design onto a shape” and its button reads “🛹 Mockup & 🌀 Wrap”; Chain's 🌀 Wrap onto shape step is in Simple view's ＋ Add a step too.
 - 🏠 Home: the Tools card shows the Tools patchbay (`assets/home/tools_patchbay.jpg`) and the Chain card a chain of Edit with words steps (`assets/home/chain.jpg`, replaced), both from screenshots of the app.
 - 🖼 Create: the Images slider goes to 25 and typed amounts to 100 (`generate` caps at 100; was 16 on the slider and 64 typed). Create shows only the latest 20 pictures (`SESSION_SHOWN`) and keeps 60 in memory (`SESSION_KEEP`); every picture is in the Library.
 - ⚖️ MOSS-Image word weights: new `moss_weights.py`. `(words:number)` is parsed out of the prompt (`parse`; brackets without a number stay), the words' tokens in the chat-templated prompt are found with the tokenizer's offsets (`token_weights`), and the picture model's attention is patched (`install`: `dit.attention` / `dit._attention32`, and `MOSSImageTransformer.__call__` to set the masks for the prompt's call only, told from the negative's by its length): weight > 1 adds log(weight) to those keys' scores (a mask, only then), < 1 scales their values. Weights clamp to −1…3; editing with pictures is left unweighted. `moss_worker.generate` reads both prompts without weight syntax. Create shows a hint for MOSS-Image. The idea follows KJNodes' MOSS-Image Prompt Weight / ComfyUI-MOSS-PromptWeight; the code is our own.

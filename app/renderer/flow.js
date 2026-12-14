@@ -74,7 +74,7 @@
     { label: "Guides for editing", tools: ["canny", "pose"] },
   ];
   // 🧭 Simple view's ＋ Add a step: the steps most chains are made of (the rest behind “All steps”)
-  const SIMPLE_STEPS = ["pic", "make", "redraw", "edit", "faceswap", "peel", "stack"];
+  const SIMPLE_STEPS = ["pic", "make", "redraw", "edit", "faceswap", "peel", "stack", "wrap"];
   const SIMPLE_QUICK = ["faces", "enhance", "detail", "extract", "adjust"];
   // ＋ what usually comes next, under the last step of a chain (one click: added after it and cabled)
   const NEXT = {

@@ -39,7 +39,7 @@ def test_ports_problems_and_outline_lookup():
     assert "layer 1" in got["stackNeeds"]
     assert got["outline"] == 2 and got["restNone"] is None
     flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
-    assert '"peel", "stack"]' in flow  # in Simple view's ＋ Add a step
+    assert '"peel", "stack", "wrap"]' in flow  # in Simple view's ＋ Add a step
     assert 'run("chain_peel"' in flow and 'run("chain_stack"' in flow and 'id: "peellayers"' in flow
 
 
