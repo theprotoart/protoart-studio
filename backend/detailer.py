@@ -6,6 +6,27 @@ Also: helpers for inpainting masks and outpainting (expanding the canvas).
 import numpy as np
 
 
+FIND_SIDE = 1600  # RetinaFace looks at a copy no bigger than this (faces in a group photo stay 100 px or more)
+
+
+def detect_scaled(net, bgr, min_score, side=FIND_SIDE):
+    """RetinaFace (facexlib) on a copy of the picture no bigger than `side`, its boxes and landmarks put back in the
+    picture's pixels. On the full size a big photo (a 4000 × 6000 scan, a phone picture) made feature maps of several
+    GB on the CPU: an 8 GB Mac swapped for many minutes on the first step of a face swap."""
+    import cv2
+    h, w = bgr.shape[:2]
+    k = min(1.0, side / max(h, w))
+    small = bgr if k >= 1.0 else cv2.resize(bgr, (max(1, round(w * k)), max(1, round(h * k))), interpolation=cv2.INTER_AREA)
+    dets = net.detect_faces(small, conf_threshold=min_score)
+    if dets is None or k >= 1.0:
+        return dets
+    dets = np.array(dets, dtype=np.float32)
+    if dets.size:
+        dets[:, :4] /= k
+        dets[:, 5:15] /= k
+    return dets
+
+
 class FaceFinder:
     """RetinaFace (facexlib, already used by Restore faces). Runs on the CPU."""
 
@@ -21,7 +42,7 @@ class FaceFinder:
         import cv2
         bgr = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
         with self.torch.no_grad():
-            dets = self.net.detect_faces(bgr, conf_threshold=min_score)
+            dets = detect_scaled(self.net, bgr, min_score)
         boxes = []
         for d in dets if dets is not None else []:
             x1, y1, x2, y2 = [float(v) for v in d[:4]]

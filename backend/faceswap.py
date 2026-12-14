@@ -192,8 +192,9 @@ def find_faces(face_net, image, min_score=0.6):
     import cv2
     import torch
     bgr = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
+    import detailer
     with torch.no_grad():
-        dets = face_net.detect_faces(bgr, conf_threshold=min_score)
+        dets = detailer.detect_scaled(face_net, bgr, min_score)  # (a big photo: found on a smaller copy)
     out = []
     for d in dets if dets is not None else []:
         d = [float(v) for v in d]

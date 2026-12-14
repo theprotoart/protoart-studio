@@ -2223,6 +2223,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>😀 Face swap no longer stalls on big photos</b>: faces are found on a copy of each picture no bigger than 1600 px (the picture and every likeness photo), then placed back at full size. On the full size a big photo made the face finder use several GB, and an 8 GB Mac sat on “step 0 of 1” for many minutes. The same goes for every other place that finds faces (Face detail, Restore faces…).",
               "<b>😀 Face swap's Model list says what each one is for</b>: HyperSwap 1c (sharpest, the default), AlphaFace (turned or tilted faces), GhostFace v1–v3 (quickest to closest, free for commercial use), Photo blend (the real face, no AI) and inswapper (the old default), each with its licence.",
               "<b>Image to image's Model box says when a mode has its own model</b>: in 😀 Face swap it now reads “Face swap uses its own model: HyperSwap 1c” (and 🛹 Mockup, 🩹 Remove and 💡 Relight say theirs) instead of showing an edit model such as Qwen-Image 2.1, which those modes never use or load. <b>Face swap on 8 GB Macs</b> stops a fast-engine model left in memory (a Klein or FIBO edit) before it starts, so it doesn't run through swap.",
               "<b>🖐 Fix hands, cleaner</b>: the new hand's colours are now matched from the picture around it, not painted over it from the old picture (fingers that moved over a dark jacket came out grey and dirty-looking). <b>✋ Follow a correct hand shape</b> is now off to start with and marked experimental: on real photos the hand finder could be sure of a wrong pose (a curled hand read as splayed fingers). When it's on, only clearly found hands use it, the fingers are drawn at the hand's real size, and Klein gets the hand painted in its own skin colour (a grey map made the fingers grey), smaller so each step is quicker.",
@@ -12854,7 +12855,7 @@ const protoartApp = createApp({
       const guess = e.measured ? "" : " (rough guess until the first run)";
       if (job.state === "running" && this.paused) return `❚❚ Paused · ~${this.formatDuration(e.remaining)} left when resumed`;
       if (job.state === "running" && e.slow && e.slow.stalled)
-        return `⚠ no step finished for ${this.formatDuration(e.slow.quiet)} (step ${e.slow.step} of ${e.slow.steps}): the Mac may be short of memory. ■ Stop it, then try a smaller size, fewer pictures, no face close-ups, or a lighter model (Klein 4B)`;
+        return `⚠ no step finished for ${this.formatDuration(e.slow.quiet)} (step ${e.slow.step} of ${e.slow.steps}): the Mac may be short of memory. ■ Stop it, then ${job.cmd === "faceswap" ? "try fewer people at once, fewer likeness photos, or Detail: Normal" : "try a smaller size, fewer pictures, no face close-ups, or a lighter model (Klein 4B)"}`;
       const h3Note = "working on the first step: MiniMax-H3 takes several minutes a step on this Mac (25–40 min in all)…";
       if (job.state === "running" && e.slow && e.unknown)  // (no step done yet: no honest figure)
         return perfModelOf(job) === "h3_image" ? h3Note : `working on step 1 of ${e.slow.steps} (${this.formatDuration(e.slow.quiet)} so far)…`;
