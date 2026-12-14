@@ -192,9 +192,14 @@ def find_faces(face_net, image, min_score=0.6):
     import cv2
     import torch
     bgr = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
+    import sys
+    import time
     import detailer
+    t0 = time.time()
     with torch.no_grad():
         dets = detailer.detect_scaled(face_net, bgr, min_score)  # (a big photo: found on a smaller copy)
+    print(f"[faceswap] faces found in {time.time() - t0:.1f}s on a {bgr.shape[1]}x{bgr.shape[0]} picture: "
+          f"{0 if dets is None else len(dets)}", file=sys.stderr, flush=True)
     out = []
     for d in dets if dets is not None else []:
         d = [float(v) for v in d]
