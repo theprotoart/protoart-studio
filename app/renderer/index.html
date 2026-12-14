@@ -104,7 +104,8 @@
       <div v-else-if="tab==='i2i'" class="slot-model">
         <span class="eng slot-label">Model</span>
         <div class="slot-row">
-        <select title="The model Image to image uses: FLUX.2 Klein for Edit with words and Expand, or an SD 1.5 / SDXL model for the other modes" :value="i2iModelValue()" @change="pickI2iModel($event.target.value)">
+        <span v-if="i2iOwnModel()" class="slot-own" :title="'This mode doesn\'t use the Image to image model: ' + i2iOwnModel() + '. Nothing else is loaded for it.'">{{ i2iOwnModel() }}</span>
+        <select v-else title="The model Image to image uses: FLUX.2 Klein for Edit with words and Expand, or an SD 1.5 / SDXL model for the other modes" :value="i2iModelValue()" @change="pickI2iModel($event.target.value)">
           <optgroup v-if="editModel()" label="FLUX.2 · ✨ Edit with words (uses More pictures instead of Instant look / ControlNet)">
             <option value="flux2_klein_mlx_q4" :disabled="form.i2i_mode === 'inpaint'">FLUX.2 Klein 4B · {{ form.i2i_mode === 'inpaint' ? '— not an inpainting model' : form.i2i_mode === 'outpaint' ? '↔ Expand with the outpaint LoRA' : '✨ Edit with words' }}{{ editModel().cached ? '' : ' · ' + Math.round(editModel().download_gb) + ' GB download' }}</option>
             <option v-if="editModel9() && form.i2i_mode !== 'outpaint'" value="flux2_klein9b_mlx_q4" :disabled="form.i2i_mode === 'inpaint' || ramBlocked(editModel9())">FLUX.2 Klein 9B · ✨ Edit with words (★ sharper, ~5 min on 8 GB){{ ramBlocked(editModel9()) ? ' — needs ' + editModel9().min_ram_gb + ' GB memory' : editModel9().cached ? '' : ' · ' + Math.round(editModel9().download_gb) + ' GB download' }}</option>
@@ -135,11 +136,12 @@
               {{ m.label }}{{ m.people ? ' ●' : '' }}{{ m.nsfw ? ' ⚑' : '' }}{{ ramBlocked(m) ? ' — needs ' + needRamText(m) : m.i2iOk ? (m.cached ? '' : ' · ' + Math.round(m.download_gb) + ' GB download') : (m.why || ' — not for image to image') }}</option>
           </optgroup>
         </select>
-          <select class="model-sort small" :value="opts.model_sort || ''" @change="setModelSort($event.target.value)" title="Sort the model list (★ favourites stay first)">
+          <select v-if="!i2iOwnModel()" class="model-sort small" :value="opts.model_sort || ''" @change="setModelSort($event.target.value)" title="Sort the model list (★ favourites stay first)">
           <option value="">usual order</option><option value="az">A → Z</option><option value="za">Z → A</option><option value="size">biggest first</option>
         </select>
         </div>
-        <span v-if="i2iUsesKlein && editModelId() === 'h3_image'" class="hint">MiniMax-H3-Image · 4-bit · 🧠 Work size sets the time · the other modes use {{ currentModel && currentModel.family !== 'h3' ? currentModel.label : 'an SD model' }}</span>
+        <span v-if="i2iOwnModel()" class="hint">nothing else is loaded for it</span>
+        <span v-else-if="i2iUsesKlein && editModelId() === 'h3_image'" class="hint">MiniMax-H3-Image · 4-bit · 🧠 Work size sets the time · the other modes use {{ currentModel && currentModel.family !== 'h3' ? currentModel.label : 'an SD model' }}</span>
         <span v-else-if="i2iUsesKlein && editModelId() === 'flux2_klein9b_mlx_q4' && (sys.ram_gb || 0) > 0 && sys.ram_gb < 12" class="hint" title="Klein 9B works on all the pictures' pieces together at every step: your picture, the result, each picture in More pictures and each 🔍 face close-up. On an 8 GB Mac that's about 70 s a step at 768 px with your picture alone (4 steps ≈ 5 min, plus ~40 s loading it and its LoRAs the first time); each extra picture adds about a fifth. Klein 4B does the same in about half the time.">FLUX.2 Klein 9B · ⏱ ~5 min on this Mac (each extra picture or face close-up adds ~1 min; 4B is about twice as quick)</span>
         <span v-else-if="i2iUsesKlein && editModelId().startsWith('krea2_')" class="hint">Krea 2 · edit LoRA · {{ form.krea2_speed === 'fast' ? '⚡ 6 steps' : '★ 8 steps' }} · personal / non-commercial</span>
         <span v-else-if="i2iUsesKlein && editModelId() === 'moss_mlx'" class="hint">MOSS-Image · edit LoRA (chinoll) · 30 steps · up to 3 More pictures, named “image 2”, “image 3”… in the prompt</span>

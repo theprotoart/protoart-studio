@@ -2223,6 +2223,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>Image to image's Model box says when a mode has its own model</b>: in 😀 Face swap it now reads “Face swap uses its own model: HyperSwap 1c” (and 🛹 Mockup, 🩹 Remove and 💡 Relight say theirs) instead of showing an edit model such as Qwen-Image 2.1, which those modes never use or load. <b>Face swap on 8 GB Macs</b> stops a fast-engine model left in memory (a Klein or FIBO edit) before it starts, so it doesn't run through swap.",
               "<b>🖐 Fix hands, cleaner</b>: the new hand's colours are now matched from the picture around it, not painted over it from the old picture (fingers that moved over a dark jacket came out grey and dirty-looking). <b>✋ Follow a correct hand shape</b> is now off to start with and marked experimental: on real photos the hand finder could be sure of a wrong pose (a curled hand read as splayed fingers). When it's on, only clearly found hands use it, the fingers are drawn at the hand's real size, and Klein gets the hand painted in its own skin colour (a grey map made the fingers grey), smaller so each step is quicker.",
               "<b>⏱ MOSS-Image Base: Best or Faster</b> (Create, under the prompt tools when the model is MOSS-Image Base): ★ Best is Civitai's 25 steps; ⚡ Faster is 16 steps of ER-SDE, about a third less time for nearly the same picture, and is recommended on Macs with less than 16 GB.",
               "<b>🌀 Wrap onto shape</b> (Photoshop's Displace): a logo, a number or a pattern bends with the folds of a shirt or the curve of a mug. In Image to image → 🛹 Mockup, <b>🌀 Wrap</b>: Light &amp; shade (the picture's own folds and creases) or Depth (round shapes), with Horizontal and Vertical sliders; you see it live. 🖌 Paint the print area on any photo (a jersey on a person) and the design goes only there. In Chain: the new <b>🌀 Wrap onto shape</b> step (cable the design into its <b>design</b> input; after 🎯 Select “the shirt” it goes only there), and the template 📚 Style &amp; look → <b>A logo or number on a shirt (wrapped)</b>. No AI redraw, so lettering stays sharp.",
@@ -7713,6 +7714,17 @@ const protoartApp = createApp({
       const parts = String(this.form.prompt || "").split(",").map((x) => x.trim()).filter(Boolean);
       const rest = parts.filter((x) => x.toLowerCase() !== t.toLowerCase());
       this.form.prompt = (on ? [...rest, t] : rest).join(", ");
+    },
+    i2iOwnModel() {  // modes with their own model: the header says which, instead of showing an Image to image model they don't use
+      const m = this.form.i2i_mode;
+      if (m === "faceswap") {
+        const sw = this.swapModel;
+        return "😀 Face swap uses its own model" + (sw && sw.label ? ": " + sw.label.replace(/^★\s*/, "") : " (below)");
+      }
+      if (m === "mockup") return "🛹 Mockup: no AI model";
+      if (m === "remove") return "🩹 Remove uses its own (LaMa)";
+      if (m === "relight") return "💡 Relight uses its own model (below)";
+      return "";
     },
     mossBaseSpeed() { return (+this.form.steps || 25) <= 18 ? "fast" : (+this.form.steps === 25 ? "best" : ""); },  // ⏱ MOSS-Image Base: Best / Faster
     mossBaseSet(k) {
