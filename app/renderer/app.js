@@ -2223,6 +2223,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🏠 Home no longer shows your latest pictures</b>: only the cards for each part of the app. Your pictures are in 📚 Library.",
               "<b>😀 Face swap no longer stalls on big photos</b>: faces are found on a copy of each picture no bigger than 1600 px (the picture and every likeness photo), then placed back at full size. On the full size a big photo made the face finder use several GB, and an 8 GB Mac sat on “step 0 of 1” for many minutes. The same goes for every other place that finds faces (Face detail, Restore faces…).",
               "<b>😀 Face swap's Model list says what each one is for</b>: HyperSwap 1c (sharpest, the default), AlphaFace (turned or tilted faces), GhostFace v1–v3 (quickest to closest, free for commercial use), Photo blend (the real face, no AI) and inswapper (the old default), each with its licence.",
               "<b>Image to image's Model box says when a mode has its own model</b>: in 😀 Face swap it now reads “Face swap uses its own model: HyperSwap 1c” (and 🛹 Mockup, 🩹 Remove and 💡 Relight say theirs) instead of showing an edit model such as Qwen-Image 2.1, which those modes never use or load. <b>Face swap on 8 GB Macs</b> stops a fast-engine model left in memory (a Klein or FIBO edit) before it starts, so it doesn't run through swap.",
@@ -4322,9 +4323,6 @@ const protoartApp = createApp({
   },
 
   computed: {
-    homeRecent() {  // 🏠 the latest pictures of this session (made here or opened)
-      return (this.session || []).filter((r) => r && r.id != null && r.path).slice(0, 8);
-    },
     detailOriginalPrompt() {
       const d = this.detail;
       const o = d && d.settings && d.settings.original_prompt;

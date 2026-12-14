@@ -2,6 +2,7 @@
 
 ## 1.6.47 (not released yet)
 
+- 🏠 Home: the "Your latest pictures" strip is gone (`homeRecent` and its styles removed); Home shows only the app's cards.
 - 😀 Face swap stalled on "step 0 of 1" on an 8 GB Mac: RetinaFace ran on each picture at full size. New `detailer.detect_scaled` looks at a copy no bigger than `FIND_SIDE` (1600 px) and scales boxes and landmarks back; used by `faceswap.find_faces` and `FaceFinder.find`. The stall warning for a face swap suggests fewer people / likeness photos / Detail: Normal instead of Klein 4B.
 - 😀 Face swap: each model in the Model list (Image to image and Chain) says what it's best at and its licence (`swapModels[].short`), e.g. “AlphaFace · 256 px — for faces turned or tilted (non-commercial)”.
 - Image to image: the header's Model box shows `i2iOwnModel()` in modes with their own model (😀 Face swap: the swap model's name; 🛹 Mockup, 🩹 Remove, 💡 Relight) instead of the edit-model list (it showed Qwen-Image 2.1, which a face swap doesn't use). `memory.make_room`: face swap needs 3.0 GB free (was 1.5), and on Macs under 12 GB every job's need is ×1.5 (macOS's "available" counts pages it would compress or swap out), so a held fast-engine model is stopped first.

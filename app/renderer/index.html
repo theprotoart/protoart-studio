@@ -1517,12 +1517,7 @@
         <span class="home-text">{{ c.text }}</span>
       </button>
     </div>
-    <div v-if="homeRecent.length" class="home-recent">
-      <h3>Your latest pictures</h3>
-      <div class="home-strip">
-        <img v-for="r in homeRecent" :key="r.id" :src="thumbUrl(r)" :title="r.prompt || ''" @click="detail = r" alt="">
-      </div>
-    </div>
+    <!-- (no strip of your latest pictures here: Home shows only the app's own cards; your pictures are in the Library) -->
     <p class="hint home-foot"><label class="check"><input type="checkbox" :checked="opts.start_home !== false"
       @change="opts.start_home = $event.target.checked; saveOpts()"> Open the app on this page</label> (off: it opens in Create)</p>
   </main>

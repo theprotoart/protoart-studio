@@ -2932,9 +2932,6 @@ section.cfold > label:first-child:hover .cfold-chev, .i2ifold > h3:hover .cfold-
 .home-ba-tag.l { left: 8px; } .home-ba-tag.r { right: 8px; }
 .home-name { font-size: 16px; font-weight: 600; padding: 10px 14px 2px; }
 .home-text { font-size: 13px; color: #b9b4aa; padding: 0 14px 14px; line-height: 1.4; white-space: normal; }
-.home-recent h3 { margin: 24px 0 8px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
-.home-strip { display: flex; gap: 8px; overflow-x: auto; }
-.home-strip img { height: 110px; border-radius: 6px; cursor: pointer; }
 .home-foot { margin-top: 22px; }
 nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right: 14px; }
 
