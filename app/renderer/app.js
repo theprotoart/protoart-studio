@@ -1757,7 +1757,7 @@ const HOME_CARDS = [
   { tab: "tools", icon: "🧰", title: "Tools", pic: "home/tools_patchbay.jpg", pos: "50% 50%", text: "Enhance and upscale, restore faces, cut out, relight, film looks, vectorize." },
   { tab: "flow", icon: "🔗", title: "Chain", pic: "home/chain.jpg", pos: "50% 50%", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
   { tab: "train", icon: "🎓", title: "Train", pic: "presets/tf_figurine_desk.jpg", text: "Teach a model a face, a character or a style from your own pictures (a LoRA)." },
-  { tab: "library", icon: "📚", title: "Library", pic: "presets/tf_90s_film.jpg", text: "Every picture you've made, with its prompt and settings, to search and reuse." },
+  { tab: "library", icon: "📚", title: "Library", pic: "home/library.jpg", pos: "50% 50%", text: "Every picture you've made, with its prompt and settings, to search and reuse." },
 ];
 function isPdf(file) {  // 📄 a PDF (for its prompts)
   return !!file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name || ""));
