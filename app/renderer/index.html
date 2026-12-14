@@ -3925,20 +3925,40 @@
 
         <div id="rack-repair" class="card rack-module">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🧹</span>
-            <h3>Photo repair</h3><button class="mod-reset" @click.stop="resetToolPart('repair')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">NAFNet · Retinexformer</span></div>
+            <h3>Photo repair</h3><button class="mod-reset" @click.stop="resetToolPart('repair')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">NAFNet · SwinIR · Retinexformer</span></div>
           <p class="mod-desc" title="Models made for one job each: they clean the photo itself, nothing is redrawn or invented">Clean up noise, blur or a dark photo.</p>
           <div class="seg mod-seg mod-seg-wrap">
             <button :class="{on: post.repair.kind === 'denoise'}" @click="post.repair.kind = 'denoise'" title="Grainy, speckled phone or night photos: the noise goes, the detail stays (NAFNet, ~464 MB the first time)">🔇 Denoise</button>
             <button :class="{on: post.repair.kind === 'deblur'}" @click="post.repair.kind = 'deblur'" title="A shaky or slightly out-of-focus photo, and blocky JPEG edges: sharper and cleaner (NAFNet, ~272 MB the first time). Can't rescue a badly blurred photo">🫨 Fix blur</button>
             <button :class="{on: post.repair.kind === 'lowlight'}" @click="post.repair.kind = 'lowlight'" title="A photo taken in the dark: brightened with natural colour, not just lifted (Retinexformer, ~7 MB the first time)">🌙 Brighten</button>
+            <button :class="{on: post.repair.kind === 'jpeg'}" @click="post.repair.kind = 'jpeg'" title="Blocky squares, smudged edges and colour bleeding from a heavily compressed JPEG (a saved-again screenshot, a photo from a chat app): cleaned up (SwinIR, ~50 MB the first time)">🧱 Fix JPEG</button>
           </div>
+          <template v-if="post.repair.kind === 'denoise'">
+            <label title="Two models for the same job">Model</label>
+            <div class="seg mod-seg">
+              <button :class="{on: (post.repair.engine || 'nafnet') === 'nafnet'}" @click="post.repair.engine = 'nafnet'" title="NAFNet: learned on real phone-camera noise; the best for real photos (~464 MB once)">NAFNet</button>
+              <button :class="{on: post.repair.engine === 'swinir'}" @click="post.repair.engine = 'swinir'" title="SwinIR: learned on even, film-like grain at a level you pick; good for scans, renders and evenly grainy pictures (~50 MB once per level)">SwinIR</button>
+            </div>
+            <template v-if="post.repair.engine === 'swinir'">
+              <label>Noise</label>
+              <div class="seg mod-seg">
+                <button v-for="n in [[15, 'Light'], [25, 'Medium'], [50, 'Heavy']]" :key="'rpn' + n[0]" :class="{on: (post.repair.level || 25) === n[0]}" @click="post.repair.level = n[0]">{{ n[1] }}</button>
+              </div>
+            </template>
+          </template>
+          <template v-if="post.repair.kind === 'jpeg'">
+            <label title="How bad the blocks are: pick the one that matches (a stronger setting smooths more)">Blocks</label>
+            <div class="seg mod-seg">
+              <button v-for="q in [[40, 'Light'], [30, 'Some'], [20, 'Strong'], [10, 'Very strong']]" :key="'rpq' + q[0]" :class="{on: (post.repair.jpeg || 20) === q[0]}" @click="post.repair.jpeg = q[0]">{{ q[1] }}</button>
+            </div>
+          </template>
           <label v-if="post.repair.kind === 'lowlight'" class="check" title="Brightening also brightens the noise hidden in the dark: clean it after (the Denoise model too, slower)">
             <input type="checkbox" v-model="post.repair.then_denoise"> 🔇 then remove the noise</label>
           <label title="How much of the repair is used: lower keeps some of the original (a little grain can look more natural)">Amount <span class="mod-val">{{ Math.round((post.repair.amount ?? 1) * 100) }}%</span></label>
           <input type="range" min="0.2" max="1" step="0.05" v-model.number="post.repair.amount" @dblclick="post.repair.amount = 1">
-          <p class="mod-note">MIT-licensed code, the models are the authors' own: the first use of each downloads it.</p>
+          <p class="mod-note">NAFNet and Retinexformer (MIT), SwinIR (Apache-2.0); the models are the authors' own, each downloaded on first use.</p>
           <div class="mod-foot">
-            <button class="primary mod-go" :disabled="!tool.source" @click="toolRepair">{{ post.repair.kind === 'deblur' ? 'Fix blur' : post.repair.kind === 'lowlight' ? 'Brighten' : 'Denoise' }}</button>
+            <button class="primary mod-go" :disabled="!tool.source" @click="toolRepair">{{ post.repair.kind === 'deblur' ? 'Fix blur' : post.repair.kind === 'lowlight' ? 'Brighten' : post.repair.kind === 'jpeg' ? 'Fix JPEG' : 'Denoise' }}</button>
             <span class="mod-plate">Repair unit · RP-1</span>
           </div>
         </div>

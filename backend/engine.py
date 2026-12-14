@@ -340,7 +340,7 @@ LOW_MEMORY_SAVES_GB = {"sd15": 2, "sdxl": 6}  # rough RAM saved by int8 low-memo
 # ⏩ Instant upscalers other than the built-in 4x-UltraSharp (postprocess/realesrgan.py MODELS)
 _EXTRA_UPSCALERS = ("realesrgan_x4plus", "realesrgan_x2plus", "realesr_general_x4v3", "realesrgan_anime6b",
                     "realesr_animevideov3", "animesharp", "nomos8ksc", "ultrasharpv2", "ultrasharpv2_lite",
-                    "nomos_webphoto")
+                    "nomos_webphoto", "swinir_real_m", "swinir_real_l")
 
 
 class Cancelled(Exception):
@@ -6676,11 +6676,22 @@ class Engine:
                 continue
             if step == "repair":  # 🧹 Photo repair: 🔇 denoise / 🫨 fix blur (NAFNet), 🌙 brighten (Retinexformer)
                 import numpy as np
+                import net
                 import restore_net as rn
+                from postprocess import realesrgan
                 kind = args.get("kind") if args.get("kind") in rn.KINDS else "denoise"
-                label = {"denoise": "🔇 Removing noise", "deblur": "🫨 Fixing blur", "lowlight": "🌙 Brightening"}[kind]
-                if not rn.is_cached(kind):
-                    import net
+                label = {"denoise": "🔇 Removing noise", "deblur": "🫨 Fixing blur", "lowlight": "🌙 Brightening", "jpeg": "🧱 Fixing JPEG blocks"}[kind]
+                swin = rn.swin_id(kind, args)  # 🧱 JPEG fix, or Denoise with SwinIR picked: SwinIR (its own download)
+                if swin:
+                    try:
+                        if not realesrgan.downloaded(swin) and not net.strict:
+                            net.set_online(True)
+                        model = rn.swin_load(swin, emit=self.emit)
+                    except RuntimeError as e:
+                        raise UserError(str(e))
+                    finally:
+                        net.set_online(False)
+                elif not rn.is_cached(kind):
                     if net.strict:
                         raise UserError(f"{label} needs a one-time download (~{rn.download_mb(kind)} MB), and Strict offline mode is on. "
                                         "Turn it off in Settings → Privacy.")
@@ -6699,7 +6710,7 @@ class Engine:
                 prog(0, 1)
                 amount = float(args.get("amount", 1.0))
                 try:
-                    res = rn.run(kind, np.asarray(out.convert("RGB")), amount, net=model, progress=prog)
+                    res = rn.run(kind, np.asarray(out.convert("RGB")), amount, net=model, progress=prog, tile=192 if swin else None)
                     if kind == "lowlight" and args.get("then_denoise"):  # brightening shows the noise in the dark: clean it too
                         self.emit({"type": "status", "msg": "🔇 Removing the noise it showed…"})
                         res = rn.run("denoise", res, 1.0, net=rn.load("denoise", download=True), progress=prog)
@@ -6707,7 +6718,8 @@ class Engine:
                     if 0 < total_ram_gb() < 16:
                         rn.free()  # (8 GB Macs: not kept next to the image model)
                 out = Image.fromarray(res)
-                settings["repair"] = {"kind": kind, "amount": round(amount, 2), "model": (rn.RETINEX if kind == "lowlight" else rn.NAF[kind])["label"],
+                settings["repair"] = {"kind": kind, "amount": round(amount, 2),
+                                      "model": realesrgan.MODELS[swin]["label"] if swin else (rn.RETINEX if kind == "lowlight" else rn.NAF[kind])["label"],
                                       **({"then_denoise": True} if kind == "lowlight" and args.get("then_denoise") else {}), "licence": rn.LICENCE}
                 continue
             if step == "colorize":  # 🎨 Colourise (DDColor): colour for a black-and-white or faded photo

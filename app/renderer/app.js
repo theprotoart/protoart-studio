@@ -254,7 +254,7 @@ function defaultPost() {  // Tools settings on a fresh install
     relight: { prompt: "", subject: "", direction: "none", model: "", size: 640, hires: true, speed: "standard", background: "keep", ref_on: false, ref: "",
                shadow: true, blend: true, full_size: true, warmth: 0, colour_on: false, colour: "#ffb066" },
     mesh3d: { steps: 30, octree: 380, faces: 40000 },
-    repair: { kind: "denoise", amount: 1, then_denoise: false },  // 🧹 Photo repair
+    repair: { kind: "denoise", amount: 1, then_denoise: false, engine: "nafnet", level: 25, jpeg: 20 },  // 🧹 Photo repair
   };
 }
 // each Tools module's own starting settings (its ↺ reset button); the big ↺ Reset Tools settings does them all
@@ -2201,6 +2201,8 @@ const protoartApp = createApp({
         { id: "realesrgan_x4plus", group: "photo", speed: "medium", label: "Real-ESRGAN", tip: "Real-ESRGAN x4plus: photos and general pictures; cleans up blur, noise and JPEG blocks (~64 MB once, BSD licence)" },
         { id: "realesrgan_x2plus", group: "photo", speed: "medium", label: "Real-ESRGAN 2×", tip: "Real-ESRGAN x2plus: made for 2× (photos and general pictures), so 2× is cleaner than shrinking a 4× result (~64 MB once, BSD licence)" },
         { id: "nomos_webphoto", group: "photo", speed: "fast", pick: "quality", label: "Nomos WebPhoto", tip: "4xNomosWebPhoto by Philip Hofmann (RealPLKSR): photos from phones and the web: removes noise, lens blur and JPEG/WebP blocks and keeps natural detail (~30 MB once; CC BY 4.0)" },
+        { id: "swinir_real_m", group: "photo", speed: "slow", label: "SwinIR", tip: "SwinIR real-world x4 by Jingyun Liang et al. (a Swin transformer): real photos with noise, blur and JPEG blocks, natural detail; slower than Real-ESRGAN (~70 MB once, Apache-2.0)" },
+        { id: "swinir_real_l", group: "photo", speed: "slow", label: "SwinIR-L", tip: "SwinIR-L real-world x4: the larger SwinIR, the most detail of the two; slow on 8 GB Macs (~140 MB once, Apache-2.0)" },
         { id: "nomos8ksc", group: "photo", speed: "medium", label: "Nomos8kSC", tip: "4xNomos8kSC by Philip Hofmann: clean photos: keeps natural skin, hair and fabric texture (~64 MB once; CC BY 4.0)" },
         { id: "animesharp", group: "anime", speed: "medium", pick: "quality", label: "AnimeSharp", tip: "4x-AnimeSharp by Kim2091: anime, line art and text, very crisp (~34 MB once; non-commercial licence: CC BY-NC-SA)" },
         { id: "realesrgan_anime6b", group: "anime", speed: "fast", label: "Real-ESRGAN Anime", tip: "Real-ESRGAN x4plus Anime 6B: anime, cartoons, comics and drawings: clean, sharp lines and flat colours (~18 MB once)" },
@@ -2317,6 +2319,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>SwinIR</b>: 🧹 Photo repair has <b>🧱 Fix JPEG</b> (blocky, smudged, over-compressed pictures) and a second Denoise model to choose (SwinIR, next to NAFNet), and ✨ Enhance → ⏩ Instant has <b>SwinIR</b> and <b>SwinIR-L</b> upscalers for real photos.",
               "<b>🧹 Photo repair</b> (Tools → 🎛 All modules): <b>🔇 Denoise</b> grainy phone and night photos, <b>🫨 Fix blur</b> from a shaky hand or soft focus (and blocky JPEG edges), <b>🌙 Brighten</b> a photo taken in the dark with natural colour. Each model downloads the first time it's used.",
               "<b>🧴 Retouching in 🎚 Adjust</b>: <b>Smooth skin</b> (frequency separation: blotches and uneven tones even out, pores stay), <b>🔆 Dodge</b> and <b>🌑 Burn</b> (paint light and shade onto a face, like a darkroom print).",
               "<b>🎯 One-click masks in 🎚 Adjust</b>: pick the step under ◎ Control points, then <b>☁ Sky</b>, <b>👤 Subject</b> or <b>🏞 Background</b>, or drag a <b>▭ Linear</b> or <b>◯ Radial</b> fade on the picture; <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge. Masks made this way are found again on each picture: in a preset you save, and in the Library's batch export.",
@@ -3539,6 +3542,7 @@ const protoartApp = createApp({
             ] },
             { h: "🧹 Photo repair: noise, blur, dark photos", items: [
               "Tools → 🎛 All modules → <b>🧹 Photo repair</b>. Pick <b>🔇 Denoise</b> (speckled phone or night photos), <b>🫨 Fix blur</b> (a little camera shake or soft focus, blocky JPEG edges) or <b>🌙 Brighten</b> (a dark photo; tick <b>🔇 then remove the noise</b> for very dark ones), then press the button. Nothing is redrawn: the photo itself is cleaned.",
+              "<b>🧱 Fix JPEG</b> cleans the blocky squares, smudged edges and colour bleeding of an over-compressed JPEG: pick <b>Blocks</b> to match how bad it is (Light … Very strong). <b>Denoise → Model</b>: NAFNet (real camera noise, the default) or SwinIR (even grain at a level you pick: scans, renders).",
               "<b>Amount</b> mixes in some of the original: a little grain often looks more natural. A badly blurred photo can't be rescued; try ✨ Enhance or 🔍 Add detail for that.",
               "The models download the first time each is used (Denoise ~464 MB, Fix blur ~272 MB, Brighten ~7 MB), then work offline. NAFNet and Retinexformer, MIT.",
             ] },
@@ -15976,8 +15980,9 @@ const protoartApp = createApp({
     },
     async toolRepair() {  // 🧹 Photo repair: 🔇 denoise · 🫨 fix blur (NAFNet) · 🌙 brighten (Retinexformer)
       const r = this.post.repair || { kind: "denoise", amount: 1 };
-      const label = { denoise: "Removing noise", deblur: "Fixing blur", lowlight: "Brightening" }[r.kind] || "Repairing";
-      return this.toolRun(label, { action: "repair", kind: r.kind, amount: r.amount ?? 1, then_denoise: r.kind === "lowlight" && !!r.then_denoise });
+      const label = { denoise: "Removing noise", deblur: "Fixing blur", lowlight: "Brightening", jpeg: "Fixing JPEG blocks" }[r.kind] || "Repairing";
+      return this.toolRun(label, { action: "repair", kind: r.kind, amount: r.amount ?? 1, then_denoise: r.kind === "lowlight" && !!r.then_denoise,
+                                   engine: r.engine || "nafnet", level: r.level || 25, jpeg: r.jpeg || 20 });
     },
     async toolColorize() {  // 🎨 Colourise (DDColor)
       const c = this.post.colorize || { model: "ddcolor", size: 256, amount: 1 };

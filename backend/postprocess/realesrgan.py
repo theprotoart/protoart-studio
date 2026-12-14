@@ -29,6 +29,7 @@ from PIL import Image
 from .esrgan_model import UpscalerESRGAN
 
 _REL = "https://github.com/xinntao/Real-ESRGAN/releases/download/"
+_SWIN = "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/"
 MODELS = {
     "realesrgan_x2plus": {"label": "Real-ESRGAN x2plus", "kind": "rrdb", "blocks": 23, "scale": 2,
                           "file": "RealESRGAN_x2plus.pth", "url": _REL + "v0.2.1/RealESRGAN_x2plus.pth", "mb": 64,
@@ -63,10 +64,39 @@ MODELS = {
     "realesrgan_anime6b": {"label": "Real-ESRGAN x4plus Anime 6B", "kind": "rrdb", "blocks": 6,
                            "file": "RealESRGAN_x4plus_anime_6B.pth", "url": _REL + "v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
                            "mb": 18, "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"},
+    # SwinIR (JingyunLiang/SwinIR, Apache-2.0; the authors' release v0.0; no published checksums: loaded with
+    # weights_only and a strict key check). Real-world 4× (BSRGAN-trained GAN), and the 🧹 Photo repair models.
+    "swinir_real_m": {"label": "SwinIR real-world x4", "kind": "swinir", "cfg": "real_m", "mb": 70, "fp32": True,
+                      "file": "003_realSR_BSRGAN_DFO_s64w8_SwinIR-M_x4_GAN.pth", "url": _SWIN + "003_realSR_BSRGAN_DFO_s64w8_SwinIR-M_x4_GAN.pth"},
+    "swinir_real_l": {"label": "SwinIR-L real-world x4", "kind": "swinir", "cfg": "real_l", "mb": 140, "fp32": True, "tile": 192,
+                      "file": "003_realSR_BSRGAN_DFOWMFC_s64w8_SwinIR-L_x4_GAN.pth",
+                      "url": _SWIN + "003_realSR_BSRGAN_DFOWMFC_s64w8_SwinIR-L_x4_GAN.pth"},
+    **{f"swinir_jpeg{q}": {"label": f"SwinIR JPEG fix (quality {q})", "kind": "swinir", "cfg": "jpeg", "mb": 50, "fp32": True,
+                           "file": f"006_colorCAR_DFWB_s126w7_SwinIR-M_jpeg{q}.pth", "url": _SWIN + f"006_colorCAR_DFWB_s126w7_SwinIR-M_jpeg{q}.pth"}
+       for q in (10, 20, 30, 40)},
+    **{f"swinir_dn{n}": {"label": f"SwinIR denoise (level {n})", "kind": "swinir", "cfg": "dn", "mb": 50, "fp32": True,
+                         "file": f"005_colorDN_DFWB_s128w8_SwinIR-M_noise{n}.pth", "url": _SWIN + f"005_colorDN_DFWB_s128w8_SwinIR-M_noise{n}.pth"}
+       for n in (15, 25, 50)},
     "realesr_animevideov3": {"label": "Real-ESRGAN AnimeVideo v3", "kind": "vgg", "convs": 16,
                              "file": "realesr-animevideov3.pth", "url": _REL + "v0.2.5.0/realesr-animevideov3.pth",
                              "mb": 3, "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"},
 }
+
+
+def swinir_net(cfg):
+    """SwinIR built the way its authors' test script builds each model (main_test_swinir.py define_model)."""
+    from .swinir_arch import SwinIR
+    six = dict(depths=[6] * 6, embed_dim=180, num_heads=[6] * 6, mlp_ratio=2)
+    if cfg == "real_m":
+        return SwinIR(upscale=4, in_chans=3, img_size=64, window_size=8, img_range=1.0, upsampler="nearest+conv", resi_connection="1conv", **six)
+    if cfg == "real_l":
+        return SwinIR(upscale=4, in_chans=3, img_size=64, window_size=8, img_range=1.0, depths=[6] * 9, embed_dim=240,
+                      num_heads=[8] * 9, mlp_ratio=2, upsampler="nearest+conv", resi_connection="3conv")
+    if cfg == "jpeg":  # (window 7: JPEG works in 8×8 blocks; its pictures range 0..255 inside)
+        return SwinIR(upscale=1, in_chans=3, img_size=126, window_size=7, img_range=255.0, upsampler="", resi_connection="1conv", **six)
+    if cfg == "dn":
+        return SwinIR(upscale=1, in_chans=3, img_size=128, window_size=8, img_range=1.0, upsampler="", resi_connection="1conv", **six)
+    raise ValueError(cfg)
 
 
 def _lrelu(x):
@@ -197,7 +227,7 @@ def fetch(mid, emit=None):
             raise RuntimeError(f"Couldn't download {m['label']} (~{m['mb']} MB, needed once): this Mac couldn't reach "
                                "huggingface.co. Check the internet connection (or the VPN), then press Enhance again"
                                + (f"; or pick an upscaler that's already here ({', '.join(others[:3])})." if others else ".")) from None
-    if hashlib.sha256(tmp.read_bytes()).hexdigest() != m["sha256"]:
+    if m.get("sha256") and hashlib.sha256(tmp.read_bytes()).hexdigest() != m["sha256"]:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"The {m['label']} download was damaged; try again.")
     tmp.replace(dest)
@@ -226,6 +256,8 @@ class RealESRGAN(UpscalerESRGAN):
             net = RRDBNet(m["blocks"], scale=m.get("scale", 4))
         elif m["kind"] == "vgg":
             net = SRVGGNetCompact(m["convs"])
+        elif m["kind"] == "swinir":
+            net = swinir_net(m["cfg"])
         elif m["kind"] in ("dat", "plksr"):
             from . import sr_arch
             if sr_arch.is_dat(state):

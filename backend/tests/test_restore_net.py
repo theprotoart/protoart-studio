@@ -62,6 +62,22 @@ class TestRestoreNet(unittest.TestCase):
         finally:
             rn.LOWLIGHT_SIDE = old
 
+    def test_swinir_models(self):
+        from postprocess import realesrgan
+        self.assertEqual(rn.swin_id("jpeg", {"jpeg": 12}), "swinir_jpeg10")
+        self.assertEqual(rn.swin_id("denoise", {"engine": "swinir", "level": 50}), "swinir_dn50")
+        self.assertIsNone(rn.swin_id("denoise", {"engine": "nafnet"}))
+        for mid in ("swinir_real_m", "swinir_jpeg20", "swinir_dn25"):
+            self.assertIn(mid, realesrgan.MODELS)
+        net = realesrgan.swinir_net("jpeg").eval()
+        rgb = (np.random.default_rng(1).random((70, 90, 3)) * 255).astype(np.uint8)
+        self.assertEqual(rn.run("jpeg", rgb, 1.0, net=net, tile=64).shape, rgb.shape)
+        up = realesrgan.swinir_net("real_m").eval()
+        with torch.no_grad():
+            self.assertEqual(tuple(up(torch.rand(1, 3, 20, 28)).shape), (1, 3, 80, 112))
+        keys = set(realesrgan.swinir_net("real_l").state_dict())
+        self.assertIn("conv_after_body.4.weight", keys)  # (3conv)
+
     def test_unknown_kind(self):
         with self.assertRaises(ValueError):
             rn.run("paint", np.zeros((8, 8, 3), np.uint8), 1.0, net=object())

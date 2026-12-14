@@ -1,4 +1,6 @@
-"""🧹 Photo repair (Tools): 🔇 Denoise, 🫨 Fix blur (NAFNet) and 🌙 Brighten a dark photo (Retinexformer).
+"""🧹 Photo repair (Tools): 🔇 Denoise, 🫨 Fix blur (NAFNet), 🌙 Brighten a dark photo (Retinexformer), and
+🧱 Fix JPEG blocks plus a SwinIR choice for Denoise (SwinIR, Apache-2.0; its network is postprocess/swinir_arch.py,
+its models are in postprocess/realesrgan.py MODELS: the authors' release, downloaded once).
 
 NAFNet: "Simple Baselines for Image Restoration" (Chen, Chu, Zhang, Sun, ECCV 2022), megvii-research/NAFNet, MIT,
 © 2022 megvii-model. The network below is its NAFNet_arch.py (NAFBlock, SimpleGate, simplified channel attention,
@@ -31,8 +33,37 @@ NAF = {
 RETINEX = {"repo": "CaiYuanhao/Retinexformer", "rev": "7983bc70dca2cf043000f1efe793d51172d2f83b", "file": "LOL_v2_real.pth",
            "mb": 7, "label": "Retinexformer (LOL-v2 real)"}
 LOWLIGHT_SIDE = 1280
-KINDS = ("denoise", "deblur", "lowlight")
-LICENCE = "NAFNet and Retinexformer: MIT code (megvii-model; Yuanhao Cai); the authors' own checkpoints"
+KINDS = ("denoise", "deblur", "lowlight", "jpeg")
+LICENCE = "NAFNet and Retinexformer: MIT code (megvii-model; Yuanhao Cai); SwinIR: Apache-2.0 (Jingyun Liang); the authors' own checkpoints"
+
+
+def swin_id(kind, args):
+    """The SwinIR model for 🧱 JPEG fix (by how bad the blocks are: quality 10…40) or for Denoise with SwinIR picked
+    (noise level 15 / 25 / 50); None when NAFNet / Retinexformer do it. (postprocess/realesrgan.py MODELS)"""
+    if kind == "jpeg":
+        q = int(args.get("jpeg") or 20)
+        return f"swinir_jpeg{min((10, 20, 30, 40), key=lambda v: abs(v - q))}"
+    if kind == "denoise" and args.get("engine") == "swinir":
+        n = int(args.get("level") or 25)
+        return f"swinir_dn{min((15, 25, 50), key=lambda v: abs(v - n))}"
+    return None
+
+
+def swin_load(mid, emit=None):
+    """A SwinIR model (downloaded once from its authors' release), on the GPU if there is one."""
+    if mid in _cache:
+        return _cache[mid]
+    _cache.clear()
+    import torch
+    from postprocess import realesrgan
+    path = realesrgan.fetch(mid, emit)
+    state = torch.load(path, weights_only=True, map_location="cpu")
+    state = state.get("params_ema") or state.get("params") or state
+    net = realesrgan.swinir_net(realesrgan.MODELS[mid]["cfg"])
+    net.load_state_dict(state, strict=True)
+    net.eval().to(_device())
+    _cache[mid] = net
+    return net
 
 
 def _nets():
@@ -352,16 +383,19 @@ def _lowlight(net, img):
     return np.clip(img * gain[..., None] + tint, 0, 1)
 
 
-def run(kind, rgb, amount=1.0, net=None, progress=None):
-    """rgb: uint8 H×W×3 -> uint8 H×W×3. amount 0..1 mixes the result with the original."""
+def run(kind, rgb, amount=1.0, net=None, progress=None, tile=None):
+    """rgb: uint8 H×W×3 -> uint8 H×W×3. amount 0..1 mixes the result with the original. tile: the tile size (SwinIR
+    models are run in smaller tiles)."""
     if kind not in KINDS:
         raise ValueError(f"Unknown repair: {kind}")
+    if kind == "jpeg" and net is None:
+        raise ValueError("The JPEG fix needs its SwinIR model (swin_load)")
     net = net or load(kind)
     img = rgb.astype(np.float32) / 255.0
     if kind == "lowlight":
         out = _lowlight(net, img)
     else:
-        out = _tiles(net, img, NAF[kind]["tile"], progress=progress)
+        out = _tiles(net, img, tile or NAF.get(kind, NAF["denoise"])["tile"], progress=progress)
     a = float(np.clip(amount, 0, 1))
     res = img * (1 - a) + out * a
     return np.clip(res * 255 + 0.5, 0, 255).astype(np.uint8)
