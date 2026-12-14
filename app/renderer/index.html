@@ -2065,6 +2065,16 @@
                 <div class="seg"><button v-for="c in [[0, 'Fine'], [1, 'Normal'], [2, 'Coarse']]" :key="'fde' + c[0]" :class="{on: +flowOpt(n, 'deRadius') === c[0]}" @click="flowSetOpt(n, 'deRadius', c[0]); flowExtractDraw(n)">{{ c[1] }}</button></div>
               </div>
               </div>
+              <div v-if="n.showOpts && n.tool === 'gradmap'" class="fn-opts">
+                <div class="gmap-swatches">
+                  <button v-for="g in GRADMAP_PRESETS()" :key="'fgm' + g.id" class="gmap-sw" :class="{on: !flowOpt(n, 'useColour') && flowOpt(n, 'preset') === g.id}"
+                          :style="{background: gmapCss(g.stops)}" :title="g.label" @click="flowSetOpt(n, 'preset', g.id); flowSetOpt(n, 'useColour', false)"></button>
+                  <label class="gmap-own" :class="{on: flowOpt(n, 'useColour')}" title="Any colour"><input type="color" :value="flowOpt(n, 'colour') || '#b0151f'" @input="flowSetOpt(n, 'colour', $event.target.value); flowSetOpt(n, 'useColour', true)"> own</label>
+                </div>
+                <label title="Brighten the part first: a black dress needs it">Lift <input type="range" min="-1" max="1" step="0.05" :value="flowOpt(n, 'lift') ?? 0.35" @input="flowSetOpt(n, 'lift', +$event.target.value)"></label>
+                <label>Amount <input type="range" min="0" max="1" step="0.05" :value="flowOpt(n, 'amount') ?? 1" @input="flowSetOpt(n, 'amount', +$event.target.value)"></label>
+                <div class="seg"><button :class="{on: flowOpt(n, 'blend') !== 'colour'}" @click="flowSetOpt(n, 'blend', 'map')">Gradient map</button><button :class="{on: flowOpt(n, 'blend') === 'colour'}" @click="flowSetOpt(n, 'blend', 'colour')">Colour only</button></div>
+              </div>
               <div v-if="n.showOpts && n.tool === 'colorize'" class="fn-opts">
                 <div class="seg"><button v-for="c in [['ddcolor', 'Natural'], ['artistic', 'Artistic']]" :key="'fcz' + c[0]" :class="{on: flowOpt(n, 'model') === c[0]}" @click="flowSetOpt(n, 'model', c[0])">{{ c[1] }}</button></div>
                 <label>Amount <span class="mod-val">{{ Math.round((+(flowOpt(n, 'amount') ?? 1)) * 100) }}%</span></label>
@@ -3923,6 +3933,42 @@
           </div>
         </div>
 
+        <div id="rack-gradmap" class="card rack-module">
+          <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🌈</span>
+            <h3>Gradient map</h3><button class="mod-reset" @click.stop="resetToolPart('gradmap')" title="This module's settings back to the start">↺</button><span class="mod-sub">recolour · no AI</span></div>
+          <p class="mod-desc" title="Each part's light and shade picks a colour along the gradient, so folds, shine and texture stay: a black dress becomes a red one">Change the colour of a person's clothes, hair or any object.</p>
+          <ol class="mod-steps">
+            <li><b>🖌 Select the part</b>: brush, lasso, 👤 subject or 🔍 words (nothing selected: the whole picture)</li>
+            <li>Pick a colour, then <b>🌈 Recolour</b></li>
+          </ol>
+          <div class="gmap-ctl">
+            <label>Colour</label>
+            <div class="gmap-swatches">
+              <button v-for="g in GRADMAP_PRESETS()" :key="'gm' + g.id" class="gmap-sw" :class="{on: !post.gradmap.useColour && post.gradmap.preset === g.id}"
+                      :style="{background: gmapCss(g.stops)}" :title="g.label" @click="post.gradmap.preset = g.id; post.gradmap.useColour = false"></button>
+              <label class="gmap-own" :class="{on: post.gradmap.useColour}" title="Any colour: its shadows and highlights are made from it">
+                <input type="color" :value="post.gradmap.colour" @input="post.gradmap.colour = $event.target.value; post.gradmap.useColour = true"> own</label>
+            </div>
+            <div class="gmap-bar" :style="{background: gmapCss(gmapStops())}" :title="'Dark parts take the left colour, light parts the right' + (post.gradmap.reverse ? ' (reversed)' : '')"></div>
+            <label title="Brighten the part first (Levels' middle slider): a black dress needs it for the colour to show">Lift <span class="mod-val">{{ Math.round(post.gradmap.lift * 100) }}</span></label>
+            <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.lift" @dblclick="post.gradmap.lift = 0.35">
+            <label title="More or less difference between its dark and light parts">Contrast <span class="mod-val">{{ Math.round(post.gradmap.contrast * 100) }}</span></label>
+            <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.contrast" @dblclick="post.gradmap.contrast = 0">
+            <label title="How much of the new colour">Amount <span class="mod-val">{{ Math.round(post.gradmap.amount * 100) }}%</span></label>
+            <input type="range" min="0" max="1" step="0.05" v-model.number="post.gradmap.amount" @dblclick="post.gradmap.amount = 1">
+            <div class="seg mod-seg">
+              <button :class="{on: post.gradmap.blend !== 'colour'}" @click="post.gradmap.blend = 'map'" title="The gradient's colours as they are (Photoshop's Gradient Map)">Gradient map</button>
+              <button :class="{on: post.gradmap.blend === 'colour'}" @click="post.gradmap.blend = 'colour'" title="Only the gradient's colour; the picture keeps its own light and shade (a gentler recolour)">Colour only</button>
+            </div>
+            <label class="check"><input type="checkbox" v-model="post.gradmap.reverse"> Reverse the gradient</label>
+          </div>
+          <div class="mod-foot">
+            <button v-if="!(tool.healing && tool.paintFor === 'gradmap')" class="ghost mod-go" :disabled="!tool.source" @click="toolPaintStart('gradmap')">🖌 {{ toolPaintFor('gradmap') ? 'Change the selection' : 'Select the part' }}</button>
+            <button class="primary mod-go" :disabled="!tool.source || !!tool.working" @click="toolGradmap">🌈 Recolour</button>
+            <span class="mod-plate">Colour unit · GM-1</span>
+          </div>
+        </div>
+
         <div id="rack-repair" class="card rack-module">
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🧹</span>
             <h3>Photo repair</h3><button class="mod-reset" @click.stop="resetToolPart('repair')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span class="mod-sub">NAFNet · SwinIR · Retinexformer</span></div>
@@ -4983,7 +5029,7 @@
             <button class="ghost small" @click.stop="personFromLibrary()" title="Pick one of the pictures in your 📚 Library">📚 From Library</button>
           </span>
         </div>
-        <div v-else-if="['inpaint', 'remove', 'text', 'edit', 'peel', 'combine', 'mockup'].includes(form.i2i_mode)" class="i2i-src mask-editor" :class="{over: startDragOver}"
+        <div v-else-if="['inpaint', 'remove', 'text', 'edit', 'peel', 'combine', 'mockup', 'recolor'].includes(form.i2i_mode)" class="i2i-src mask-editor" :class="{over: startDragOver}"
              @dragover.prevent="startDragOver=true" @dragleave="startDragOver=false" @drop.prevent="onStartDrop" title="Drop another picture here to replace this one">
           <div class="i2i-zoom-src zoom-frame" :class="{zoomed: zoom.i2iSrc.z > 1, panning: zoomSpace}"
                @wheel="zoomWheel('i2iSrc', $event)" @pointerdown.capture="zoomPanDown('i2iSrc', $event)">
@@ -5034,6 +5080,7 @@
           <button v-show="inI2iGroup('outpaint')" :class="{cant: !!i2iModeWhy('outpaint'), on: i2iView !== 'canvas' && form.i2i_mode === 'outpaint'}" @click="pickI2iMode('outpaint')" :title="i2iModeWhy('outpaint') ? '⛔ ' + i2iModeWhy('outpaint') : `Make the picture bigger and fill in the new area`">↔ Expand</button>
           <button v-show="inI2iGroup('text')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'text'}" @click="pickI2iMode('text')" title="Add words, speech and thought balloons and sound effects in a real font, or replace words already in the picture">🔤 Text &amp; balloons</button>
           <button v-show="inI2iGroup('relight')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'relight'}" @click="pickI2iMode('relight')" title="New light on the picture (IC-Light): described in words or copied from a reference picture, on your own background or a new one">💡 Relight</button>
+          <button v-show="inI2iGroup('recolor')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'recolor'}" @click="pickI2iMode('recolor')" title="Gradient map: select clothes, hair or anything (brush, lasso, 👤 subject, 🔍 words) and give it a new colour that keeps its folds, shine and texture (no AI)">🌈 Recolour</button>
           <button v-show="inI2iGroup('remove')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'remove'}" @click="pickI2iMode('remove')" title="Paint over something and it disappears, filled in from what's around it (no prompt or model needed)">🩹 Remove</button>
           <button v-show="inI2iGroup('combine')" :class="{cant: !!i2iModeWhy('combine'), on: i2iView !== 'canvas' && form.i2i_mode === 'combine'}" @click="pickI2iMode('combine')" :title="i2iModeWhy('combine') ? '⛔ ' + i2iModeWhy('combine') : `Put a character (or anything) from another picture into this scene, just by asking: “add this character sitting on the bench”. Its light is matched to the scene`">🧩 Combine</button>
           <button v-show="i2iGroup() === 'combine'" :class="{cant: !!i2iModeWhy('tryon'), on: i2iView !== 'canvas' && isTryOn()}" @click="pickTryOn()" :title="i2iModeWhy('tryon') ? '⛔ ' + i2iModeWhy('tryon') : `Try clothes on the person in this picture: drop a jacket, trousers or a skirt, shoes, and a hat, bag or jewellery in their own boxes (pictures, words or both), or a whole outfit. Only what you add changes`">👗 Try on clothes</button>
@@ -6287,6 +6334,48 @@
           </template>
           <button v-if="txIn('i2i')" class="primary" :disabled="tx.busy || !tx.layers.length" @click="txSave">{{ tx.busy ? 'Saving…' : '💾 Save the picture with the text' }}</button>
         </template>
+        <template v-else-if="form.i2i_mode === 'recolor'">
+          <div class="hint">🌈 <b>Gradient map</b>: select the part to recolour on the picture (🖌 brush, ➰ lasso, 👤 subject, 🔍 words: “the dress”), pick a colour, then press <b>🌈 Recolour</b>. Its light and shade pick the new colours, so folds, shine and sequins stay. Nothing selected: the whole picture. No AI.</div>
+          <div class="mask-tools">
+            <div class="sel-tools" role="toolbar" aria-label="Painting and selection tools">
+              <button v-for="t in SEL_TOOLS" :key="t.id" class="sel-tool" :class="{on: (mask.tool || 'brush') === t.id}" @click="setMaskTool(t.id)" :title="t.tip"><span>{{ t.icon }}</span><small>{{ t.label }}</small></button>
+            </div>
+            <div class="sel-opts">
+              <div class="seg"><button :class="{on: !mask.subtract}" @click="mask.subtract = false" title="Add to the painted area">＋ Add</button><button :class="{on: mask.subtract}" @click="mask.subtract = true" title="Take away from the painted area (or hold ⌥ Option while you select)">－ Subtract</button></div>
+              <span class="grow"></span><button class="ghost small sel-end" :disabled="!mask.data" @click="maskInvert" title="Swap painted and unpainted areas: after 👤 Subject, everything except the subject (the background)">⇄ Invert</button><button class="ghost small sel-end sel-clear" :disabled="!mask.data" @click="maskClear" title="Take away everything painted or selected, to start again">✕ Clear selection</button>
+              <template v-if="mask.tool === 'wand'"><span class="hint">tolerance</span><input type="range" min="2" max="120" step="1" v-model.number="mask.tolerance" title="How different a colour may be and still be picked"><span class="hint">{{ mask.tolerance }}</span></template>
+              <span v-else-if="mask.tool === 'poly'" class="hint">click corners · click the first point or double-click to close · Esc cancels</span>
+              <span v-else-if="mask.tool === 'lasso'" class="hint">draw around it; it fills when you let go</span>
+              <span v-else-if="mask.tool === 'object'" class="hint">drag a box around the object</span><template v-else-if="mask.tool === 'words'"><input v-model="selWords" class="sel-words" placeholder="what to select, e.g. the red shirt" @keydown.enter.prevent="selByWords(mask.subtract)"><button class="ghost small" :disabled="objFinding || !selWords.trim()" @click="selByWords(mask.subtract)">{{ objFinding ? 'Looking…' : '🔍 Select' }}</button></template>
+              <span v-else-if="mask.tool === 'wand'" class="hint">click a colour</span>
+            </div>
+            <span class="hint">brush</span>
+            <input type="range" min="4" max="160" step="2" v-model.number="mask.size" @input="brushPreview">
+            <span class="brush-well" :title="'Brush size: ' + mask.size + ' px across on the picture (the ring on the picture shows it at full size)'"><i :class="{erase: mask.erase}" :style="{width: brushWellPx + 'px', height: brushWellPx + 'px'}"></i></span>
+            <span class="hint">{{ mask.size }}</span>
+          </div>
+<div class="gmap-ctl">
+          <label>Colour</label>
+          <div class="gmap-swatches">
+            <button v-for="g in GRADMAP_PRESETS()" :key="'gm' + g.id" class="gmap-sw" :class="{on: !post.gradmap.useColour && post.gradmap.preset === g.id}"
+                    :style="{background: gmapCss(g.stops)}" :title="g.label" @click="post.gradmap.preset = g.id; post.gradmap.useColour = false"></button>
+            <label class="gmap-own" :class="{on: post.gradmap.useColour}" title="Any colour: its shadows and highlights are made from it">
+              <input type="color" :value="post.gradmap.colour" @input="post.gradmap.colour = $event.target.value; post.gradmap.useColour = true"> own</label>
+          </div>
+          <div class="gmap-bar" :style="{background: gmapCss(gmapStops())}" :title="'Dark parts take the left colour, light parts the right' + (post.gradmap.reverse ? ' (reversed)' : '')"></div>
+          <label title="Brighten the part first (Levels' middle slider): a black dress needs it for the colour to show">Lift <span class="mod-val">{{ Math.round(post.gradmap.lift * 100) }}</span></label>
+          <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.lift" @dblclick="post.gradmap.lift = 0.35">
+          <label title="More or less difference between its dark and light parts">Contrast <span class="mod-val">{{ Math.round(post.gradmap.contrast * 100) }}</span></label>
+          <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.contrast" @dblclick="post.gradmap.contrast = 0">
+          <label title="How much of the new colour">Amount <span class="mod-val">{{ Math.round(post.gradmap.amount * 100) }}%</span></label>
+          <input type="range" min="0" max="1" step="0.05" v-model.number="post.gradmap.amount" @dblclick="post.gradmap.amount = 1">
+          <div class="seg mod-seg">
+            <button :class="{on: post.gradmap.blend !== 'colour'}" @click="post.gradmap.blend = 'map'" title="The gradient's colours as they are (Photoshop's Gradient Map)">Gradient map</button>
+            <button :class="{on: post.gradmap.blend === 'colour'}" @click="post.gradmap.blend = 'colour'" title="Only the gradient's colour; the picture keeps its own light and shade (a gentler recolour)">Colour only</button>
+          </div>
+          <label class="check"><input type="checkbox" v-model="post.gradmap.reverse"> Reverse the gradient</label>
+          </div>
+        </template>
         <template v-else-if="form.i2i_mode === 'remove'">
           <div class="hint">Paint over what you want gone (cover it fully, a little past its edges), then press <b>🩹 Remove</b>.
             No prompt or model needed; only the painted part changes. Smart fill (LaMa, the same kind of model watermark removers use) takes a few seconds, and doesn't wait for pictures being made. Long thin marks (watermarks, captions, wires) are worked along at full size.</div>
@@ -6698,7 +6787,7 @@
       </div>
 
       <div class="actions" :class="{busy}">
-        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'mockup' ? (mock.torn ? '📜 Save' : '🛹 Save the mockup') : form.i2i_mode === 'detail' ? '🔍 Add detail' + (busy ? ' (queue)' : '') : form.i2i_mode === 'hands' ? '🖐 Fix hands' + (busy ? ' (queue)' : '') : form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
+        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'mockup' ? (mock.torn ? '📜 Save' : '🛹 Save the mockup') : form.i2i_mode === 'detail' ? '🔍 Add detail' + (busy ? ' (queue)' : '') : form.i2i_mode === 'hands' ? '🖐 Fix hands' + (busy ? ' (queue)' : '') : form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'recolor' ? '🌈 Recolour' : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
         <div v-if="busy" class="stop-group">
           <button v-if="runningJob || queue.length" class="ghost pause-btn" :class="{on: paused}" @click="togglePause"
                   :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>

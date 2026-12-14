@@ -50,6 +50,7 @@
     // 🎚 the Tools tab's adjusters (each with Tools' settings, and its own in ⚙ settings)
     { id: "adjust", icon: "🎚", label: "Adjust (a look or your preset)", hint: "Light and colour from Adjust: one of its Looks (Punchy, Detail pop, Moody, Film…) or a preset you saved there. No model: quick" },
     { id: "extract", icon: "💎", label: "Detail Extractor", hint: "Adjust's Detail Extractor filter on its own: pulls texture out everywhere, an HDR-like look, the picture otherwise kept. No model: quick" },
+    { id: "gradmap", icon: "🌈", label: "Gradient map (recolour)", hint: "New colour for clothes, hair or anything, its folds and shine kept (no model): after a 🎯 Select (“the dress”), or a ▭ area on the Picture step, only that part; else the whole picture. Colour in ⚙ settings" },
     { id: "colorize", icon: "🖍", label: "Colourise", hint: "A black-and-white picture in colour (Tools → Colourise's settings)" },
     { id: "detail_lora", icon: "🔎", label: "Detail with a LoRA", hint: "A light redraw with a detail LoRA on an SD 1.5 / SDXL model (Tools → Detail with a LoRA's model and LoRA)" },
     { id: "harmonize", icon: "🌈", label: "Match colours", hint: "The subject's colours and light matched to the background around it, or the other way (Tools → Match colours' settings)" },
@@ -68,7 +69,7 @@
   // 🧰 ＋ Tools ▾: every Tool step, by what it does (so Enhance, Add detail, Adjust… are one click, not hidden in a step)
   const TOOL_GROUPS = [
     { label: "Sharper & bigger", tools: ["enhance", "detail", "extract", "tiled", "seedvr2", "detail_lora", "faces"] },
-    { label: "Colour & look", tools: ["adjust", "film", "colorize", "harmonize", "fx"] },
+    { label: "Colour & look", tools: ["adjust", "gradmap", "film", "colorize", "harmonize", "fx"] },
     { label: "Cut out & shapes", tools: ["cutout", "shape", "paper"] },
     { label: "Depth & 3-D", tools: ["depth", "lens_blur", "fog", "depthmask", "normal", "stereo", "camera"] },
     { label: "Guides for editing", tools: ["canny", "pose"] },
@@ -190,6 +191,9 @@
       steps: [{ type: "pic" }, { type: "tool", tool: "faces" }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
     { id: "img2img", cat: "style", icon: "🎨", label: "Picture in a new style", tip: "Your picture redrawn by a model following your words (image to image), then upscaled",
       steps: [{ type: "pic" }, { type: "redraw", strength: 0.55, prefer: ["zimage", "sdxl", "flux", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
+    { id: "recolour", cat: "style", icon: "🌈", label: "Recolour clothes (gradient map)", tip: "🎯 Select finds “the dress”, then 🌈 Gradient map gives it a new colour that keeps its folds, shine and sequins (no model, quick). Change the words to what to recolour (the jacket, her hair, the car) and pick the colour in the step's ⚙ settings",
+      steps: [{ type: "pic" }, { type: "select", words: "the dress" }, { type: "tool", tool: "gradmap", opts: { preset: "red", useColour: false, lift: 0.35 } }],
+      links: [[0, 1], [1, 2]] },
     { id: "removething", cat: "fix", icon: "🖌", label: "Remove a thing (a fence, wires, a sign)", tip: "🎯 Select finds it by name (or paint it on the Select step's picture), then ✏️ Edit with words takes it out and draws in what was behind it; only that part changes. Change “the fence” in both steps to what you want gone",
       steps: [{ type: "pic" }, { type: "select", words: "the fence" },
               { type: "edit", recipe: "tf_remove_painted", faceRefs: false, prompt: "Remove the fence from the photograph completely, every part of it, and draw in naturally what was behind it, continuing the background, the subject and the light as if it had never been there.\nKeep everything else exactly the same: the same people, faces, fur, colours, light, focus and framing. Add nothing new.", prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] }],
@@ -1608,6 +1612,7 @@
         if (tool === "adjust") return { adjust: "look:" + (((window.ProtoAdjust && window.ProtoAdjust.LOOKS) || [])[0] || { id: "punchy" }).id };
         if (tool === "extract") return { deAmount: 0.5, deContrast: 0, deSaturation: 0, deRadius: 1 };
         if (tool === "colorize") return { ...(P.colorize || {}) };
+        if (tool === "gradmap") return { ...(P.gradmap || {}) };
         if (tool === "detail_lora") return { ...(P.det || {}) };
         if (tool === "harmonize") return { ...(P.harmonize || {}) };
         if (tool === "fx") return { ...(P.fx || {}), effect: P.fx && P.fx.effect !== "sparkler" ? P.fx.effect : "engrave" };
@@ -2990,6 +2995,11 @@
         if (n.tool === "adjust") return this.flowAdjust(path, { ...this.flowToolBase("adjust"), ...own }.adjust);
         if (n.tool === "extract")  // 💎 Adjust's Detail Extractor filter, nothing else (the same settings the live preview draws)
           return this.flowAdjustSet(path, this.flowExtractSet(n));
+        if (n.tool === "gradmap") {  // 🌈 a 🎯 Select's part (or a ▭ area), or the whole picture
+          const o = { ...this.flowToolBase("gradmap"), ...own };
+          const area = mask || (src && src.box ? Logic.boxMask(src.box) : null);
+          return run("gradient_map", { ...cur, ...(area ? { mask: area } : {}), ...this.gmapArgs(o) });
+        }
         if (n.tool === "colorize") {
           const c = { ...this.flowToolBase("colorize"), ...own };
           return run("postprocess", { ...cur, action: "colorize", colorize_model: c.model, size: c.size, amount: c.amount ?? 1 });

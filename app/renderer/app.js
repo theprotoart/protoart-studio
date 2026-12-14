@@ -10,7 +10,7 @@ const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
 const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
-                        "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize"]);
+                        "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize", "gradient_map"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
 const jobTab = new Map();  // queue job id -> the tab it was started from (its pictures show there, not in the other tab)
@@ -187,7 +187,7 @@ function call(cmd, args = {}) {
   if (HEAVY.has(cmd)) jobArgs.set(id, { cmd, args: plainArgs });
   // the tab the job belongs to. An edit of a picture (✨ Edit with words, 🎭 looks, 🩹 Remove, 🧅 Peel) is Image to
   // image's (or Tools', when sent from there) even when a run of looks queues it after you've moved to Create
-  const edit = ["edit_words", "heal", "peel"].includes(cmd) && plainArgs.init_image;
+  const edit = ["edit_words", "heal", "peel", "gradient_map"].includes(cmd) && plainArgs.init_image;
   // 🔗 a Chain step's job is Chain's, wherever you are when it starts (its pictures show on its steps and in the Library)
   // job_tab: a run that keeps queuing jobs (🐶 style previews, 🎨 Run styles) says whose they are, wherever you are by then
   const forced = plainArgs.job_tab;
@@ -254,13 +254,14 @@ function defaultPost() {  // Tools settings on a fresh install
     relight: { prompt: "", subject: "", direction: "none", model: "", size: 640, hires: true, speed: "standard", background: "keep", ref_on: false, ref: "",
                shadow: true, blend: true, full_size: true, warmth: 0, colour_on: false, colour: "#ffb066" },
     mesh3d: { steps: 30, octree: 380, faces: 40000 },
+    gradmap: { preset: "red", colour: "#b0151f", useColour: false, lift: 0.35, contrast: 0, amount: 1, blend: "map", reverse: false },  // 🌈 Gradient map
     repair: { kind: "denoise", amount: 1, then_denoise: false, engine: "nafnet", level: 25, jpeg: 20 },  // 🧹 Photo repair
   };
 }
 // each Tools module's own starting settings (its ↺ reset button); the big ↺ Reset Tools settings does them all
 const TOOL_PARTS = {
   enhance: { post: ["enh", "do_enhance"] }, faces: { post: ["face_strength", "face_model", "face_fidelity", "do_faces"] },
-  depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, repair: { post: ["repair"] }, dfx: { post: ["dfx", "dfxPick"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
+  depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, gradmap: { post: ["gradmap"] }, repair: { post: ["repair"] }, dfx: { post: ["dfx", "dfxPick"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
   heal: {}, tiled: {}, quant: {}, merge: {}, convert: {},
 };
 // 😀 Expression sheets (📷 Camera angle → Picture layout): the expressions to show, picked in the window
@@ -1809,6 +1810,21 @@ const RECOMMENDED_MODELS = [
   { id: "krea2_turbo_mlx_q4", why: "Rich, detailed pictures", ram: 32 },
 ];
 
+// 🌈 Gradient map's colours (backend/postprocess/gradient_map.py PRESETS: the same ids and stops)
+const GRADMAP_PRESETS = [
+  { id: "red", label: "Red", stops: [[0, "#1a0004"], [0.45, "#8e0d18"], [0.8, "#d8323c"], [1, "#ffc2c2"]] },
+  { id: "wine", label: "Wine", stops: [[0, "#12000a"], [0.5, "#5e0b2c"], [1, "#e08aa6"]] },
+  { id: "pink", label: "Pink", stops: [[0, "#2a0618"], [0.5, "#d4478a"], [1, "#ffd3ea"]] },
+  { id: "gold", label: "Gold", stops: [[0, "#2a1a00"], [0.45, "#a9761b"], [0.8, "#f2cd6b"], [1, "#fff6d8"]] },
+  { id: "emerald", label: "Emerald", stops: [[0, "#001a10"], [0.5, "#0b6b45"], [1, "#a9f2cf"]] },
+  { id: "royal", label: "Royal blue", stops: [[0, "#03081f"], [0.5, "#1f3fa8"], [1, "#bcd0ff"]] },
+  { id: "white", label: "White", stops: [[0, "#3c3a38"], [0.5, "#bdb8b1"], [1, "#ffffff"]] },
+  { id: "black", label: "Black", stops: [[0, "#000000"], [0.6, "#2a2a2c"], [1, "#9a9aa0"]] },
+  { id: "teal_orange", label: "Teal & orange", stops: [[0, "#062b33"], [0.5, "#4c7d7a"], [1, "#ffb066"]] },
+  { id: "sepia", label: "Sepia", stops: [[0, "#1c1208"], [0.5, "#8a6a45"], [1, "#f4e6cc"]] },
+  { id: "neon", label: "Neon", stops: [[0, "#12002e"], [0.5, "#e0119a"], [1, "#35f2ff"]] },
+  { id: "bw", label: "Black & white", stops: [[0, "#000000"], [1, "#ffffff"]] },
+];
 const QUICK_TOOLS = [
   { id: "enhance", icon: "✨", label: "Enhance", text: "Sharper and 2× bigger", tip: "✨ Enhance & upscale with its usual settings" },
   { id: "faces", icon: "🙂", label: "Restore faces", text: "Fix blurry faces and eyes", tip: "🙂 Restore faces (with the model picked in its module)" },
@@ -2319,6 +2335,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🌈 Gradient map</b> (Tools, Image to image → 🎨 Restyle → 🌈 Recolour, and Chain): select clothes, hair or anything with the brush, ➰ lasso, 👤 subject or 🔍 words (“the dress”) and give it a new colour: its light and shade pick the colours along a gradient, so folds, shine and sequins stay (a black dress → a red one). 12 ready colours or your own, Lift, Contrast, Amount, Colour only. No AI. Chain has a <b>🌈 Recolour clothes</b> template.",
               "<b>SwinIR</b>: 🧹 Photo repair has <b>🧱 Fix JPEG</b> (blocky, smudged, over-compressed pictures) and a second Denoise model to choose (SwinIR, next to NAFNet), and ✨ Enhance → ⏩ Instant has <b>SwinIR</b> and <b>SwinIR-L</b> upscalers for real photos.",
               "<b>🧹 Photo repair</b> (Tools → 🎛 All modules): <b>🔇 Denoise</b> grainy phone and night photos, <b>🫨 Fix blur</b> from a shaky hand or soft focus (and blocky JPEG edges), <b>🌙 Brighten</b> a photo taken in the dark with natural colour. Each model downloads the first time it's used.",
               "<b>🧴 Retouching in 🎚 Adjust</b>: <b>Smooth skin</b> (frequency separation: blotches and uneven tones even out, pores stay), <b>🔆 Dodge</b> and <b>🌑 Burn</b> (paint light and shade onto a face, like a darkroom print).",
@@ -3539,6 +3556,11 @@ const protoartApp = createApp({
               "<b>Colour</b> (or any colour with the colour box), <b>Fabric</b> (the weave you see up close), <b>Wash</b> (Vintage fades it a little, Acid gives bleached marbling) and <b>Light</b>: Window light, Blinds and Palm leaves cast their pattern across the garment and the wall; <b>Backdrop</b> changes the wall's colour.",
               "<b>📸 Save picture</b>: the view as you see it, in the <b>Shape</b> you pick (1:1, 4:5, 9:16, 16:9), at 1080 px (or twice that with Large pictures), into the 📚 Library. <b>🎬 Save a video</b>: a clip (3–12 s, 24 frames a second) of the garment turning round, or rippling with <b>🌬 Wind</b>, into the Library; ■ Stop stops it.",
               "No AI is used and nothing is downloaded: the garments are made by the app itself, so the pictures are yours to use. The 3D drawing uses three.js (MIT).",
+            ] },
+            { h: "🌈 Gradient map: recolour clothes, hair or anything", items: [
+              "In <b>Tools</b>: the <b>🌈 Gradient map</b> module → <b>🖌 Select the part</b>, select it on the picture (🖌 brush, ➰ lasso, ⬠ polygon, 👤 subject, 🔍 words such as “the dress”), pick a colour, then <b>🌈 Recolour</b>. In <b>Image to image</b>: 🎨 Restyle → <b>🌈 Recolour</b>, the same tools on the picture. Nothing selected: the whole picture (a duotone, sepia).",
+              "How it works: each part's brightness picks a colour along the gradient (shadows the left end, highlights the right), like a Gradient Map layer, so folds, shine and sequins stay. <b>Lift</b> brightens the part first (a black dress needs it, like Levels' middle slider); <b>Contrast</b>; <b>Amount</b>; <b>Colour only</b> keeps the picture's own light and changes just the colour; <b>Reverse</b>. The bar shows the gradient.",
+              "In <b>Chain</b>: 🧰 Tools → Colour &amp; look → <b>🌈 Gradient map</b>, after a 🎯 Select (or a ▭ area on the Picture step); or 📚 Templates → <b>🌈 Recolour clothes</b>. Its colour is in the step's ⚙ settings.",
             ] },
             { h: "🧹 Photo repair: noise, blur, dark photos", items: [
               "Tools → 🎛 All modules → <b>🧹 Photo repair</b>. Pick <b>🔇 Denoise</b> (speckled phone or night photos), <b>🫨 Fix blur</b> (a little camera shake or soft focus, blocky JPEG edges) or <b>🌙 Brighten</b> (a dark photo; tick <b>🔇 then remove the noise</b> for very dark ones), then press the button. Nothing is redrawn: the photo itself is cleaned.",
@@ -6246,7 +6268,7 @@ const protoartApp = createApp({
         // (a Remove from Tools is tagged from_tools: Image to image's 🩹 Remove makes the same kind of picture)
         const fromJob = this.queue.find((j) => j.id === m.job);
         const sent = jobArgs.get(m.job);
-        const toolKinds = ["enhanced", "faces", "depth", "colorized", "depthfx", "normal", "edited", "vector", "cutout", "papercut", "layer"];
+        const toolKinds = ["enhanced", "faces", "depth", "colorized", "depthfx", "normal", "edited", "vector", "cutout", "papercut", "layer", "recolour"];
         const toolCmds = ["postprocess", "vectorize", "cutout", "papercut", "procreate_layers", "peel_save", "harmonize"];
         const cmd = sent ? sent.cmd : fromJob ? fromJob.cmd : null;
         const startedIn = jobTab.get(m.job);
@@ -7864,6 +7886,7 @@ const protoartApp = createApp({
       }
       if (m === "mockup") return this.mock && this.mock.torn ? "📜 Torn paper: no AI model" : "🛹 Mockup: no AI model";
       if (m === "remove") return "🩹 Remove uses its own (LaMa)";
+      if (m === "recolor") return "🌈 Gradient map: no AI model";
       if (m === "relight") return "💡 Relight uses its own model (below)";
       return "";
     },
@@ -10926,7 +10949,8 @@ const protoartApp = createApp({
       return { remove: "what 🩹 Remove takes out", enhArea: "the part ✨ Enhance works on", enhProtect: "what ✨ Enhance must leave as it is",
                protect: "what the patch must leave as it is", pw: "the part 🪡 Puppet warp moves",
                sparkle: "the path the ✨ sparkler follows (a line round the person or thing)",
-               glassArea: "where the 🪟 glass goes (brush, ▭ box, 👤 subject, then Invert for everything else)" };
+               glassArea: "where the 🪟 glass goes (brush, ▭ box, 👤 subject, then Invert for everything else)",
+               gradmap: "the part 🌈 Gradient map recolours (brush, ➰ lasso, 👤 subject, 🔍 words)" };
     },
     toolPaintSlot(kind) {  // where a painting is kept: {data, for}
       if (kind === "protect") return this.patch.protect;
@@ -14167,6 +14191,12 @@ const protoartApp = createApp({
                                        reference: o.ref_on && o.ref ? o.ref : null, ...this.relightFinish(o), finder: this.post.cut.finder, describe: this.post.cut.describe });
         return;
       }
+      if (f.i2i_mode === "recolor") {  // 🌈 Gradient map: the selected part (or the whole picture), no model
+        this.error = "";
+        const mask = this.maskIsFor("i2i", f.init_image) ? this.mask.data : null;
+        await this.runJob("gradient_map", { init_image: f.init_image, ...(mask ? { mask } : {}), ...this.gmapArgs() });
+        return;
+      }
       if (f.i2i_mode === "remove") {  // 🩹 spot healing: no model or prompt involved
         if (!this.maskIsFor("i2i", f.init_image)) return (this.error = "Paint over what you want to remove first.");
         this.error = "";
@@ -15977,6 +16007,35 @@ const protoartApp = createApp({
       }
       const label = { lens_blur: "🔭 Lens blur", fog: "🌫 Fog", stereo: "👓 Stereo 3D", normal: "🧊 Normal map" }[id];
       return this.toolRun(label, { action: id, depth_model: this.post.depth.model, ...o });
+    },
+    GRADMAP_PRESETS() { return GRADMAP_PRESETS; },
+    gmapOneColour(hex) {  // (as gradient_map.one_colour: dark → the colour → light)
+      const c = [1, 3, 5].map((i) => parseInt(String(hex || "#b0151f").slice(i, i + 2), 16) || 0);
+      const h = (v) => "#" + v.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("");
+      return [[0, h(c.map((x) => x * 0.12))], [0.5, h(c)], [1, h(c.map((x) => x + (255 - x) * 0.72))]];
+    },
+    gmapStops(o) {
+      o = o || this.post.gradmap;
+      return o.useColour ? this.gmapOneColour(o.colour) : (GRADMAP_PRESETS.find((g) => g.id === o.preset) || GRADMAP_PRESETS[0]).stops;
+    },
+    gmapCss(stops) { return "linear-gradient(90deg, " + stops.map(([p, c]) => `${c} ${Math.round(p * 100)}%`).join(", ") + ")"; },
+    gmapArgs(o) {  // 🌈 the job's settings
+      o = o || this.post.gradmap;
+      return { ...(o.useColour ? { colour: o.colour } : { preset: o.preset }), lift: +o.lift || 0, contrast: +o.contrast || 0,
+               amount: o.amount ?? 1, blend: o.blend === "colour" ? "colour" : "map", reverse: !!o.reverse };
+    },
+    async toolGradmap() {  // 🌈 Gradient map in Tools: the selected part (or the whole picture)
+      const s = this.tool.source;
+      if (!s) return;
+      if (this.tool.healing && this.tool.paintFor === "gradmap") this.toolPaintKeep();
+      this.error = "";
+      this.tool.working = { label: "Recolouring", started: Date.now() };
+      this.tool.latest = null;
+      try {
+        const mask = this.toolPaintFor("gradmap");
+        const rec = await this.runJob("gradient_map", { ...this.toolArgs(), ...(mask ? { mask } : {}), ...this.gmapArgs(), from_tools: true });
+        if (rec) { this.tool.latest = rec; this.afterPost(rec); }
+      } finally { this.tool.working = null; }
     },
     async toolRepair() {  // 🧹 Photo repair: 🔇 denoise · 🫨 fix blur (NAFNet) · 🌙 brighten (Retinexformer)
       const r = this.post.repair || { kind: "denoise", amount: 1 };

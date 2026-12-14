@@ -3646,3 +3646,13 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .m3d-wrap { flex-wrap: wrap; }
 .m3d-side > * { flex: none; }
 .m3d-side input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid #444; border-radius: 4px; background: none; }
+
+/* 🌈 Gradient map */
+.gmap-ctl { display: flex; flex-direction: column; gap: 4px; }
+.gmap-swatches { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.gmap-sw { width: 26px; height: 18px; border-radius: 4px; border: 2px solid #444; padding: 0; cursor: pointer; }
+.gmap-sw.on { border-color: #ff4081; box-shadow: 0 0 0 2px rgba(255,64,129,.35); }
+.gmap-own { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #aaa; border: 2px solid transparent; border-radius: 4px; padding: 0 3px; cursor: pointer; }
+.gmap-own.on { border-color: #ff4081; }
+.gmap-own input[type=color] { width: 22px; height: 18px; padding: 0; border: none; background: none; }
+.gmap-bar { height: 10px; border-radius: 5px; border: 1px solid #444; margin: 2px 0 4px; }

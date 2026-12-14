@@ -311,6 +311,9 @@ const CHECK = `
       ["create-speed", (vm) => { vm.tab = "create"; vm.setUiMode("advanced"); const m = vm.models.find((x) => x.family === "sdxl") || vm.models[0];
                                  vm.form.model = m.id; vm.form.fast = false; vm.setQualityTier("fast"); vm.$nextTick(() => { const e = document.querySelector(".speed-row"); if (e) e.scrollIntoView({ block: "center" }); }); }],
       ["flow-headswap", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); }],
+      ["i2i-recolor", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickI2iMode("recolor"); vm.post.gradmap.useColour = true; vm.post.gradmap.colour = "#1f3fa8";  // 🌈 Gradient map
+                                if (vm.form.i2i_mode !== "recolor") window.__errors.push("i2i-recolor: not in Recolour mode");
+                                const a = vm.gmapArgs(); if (a.colour !== "#1f3fa8" || a.preset) window.__errors.push("i2i-recolor: wrong args " + JSON.stringify(a)); }],
       ["i2i-torn", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.mockKind(true); vm.mock.design = "/tmp/p2.png";  // 📜 Torn paper
                              if (!vm.mock.torn || vm.form.i2i_mode !== "mockup") window.__errors.push("i2i-torn: not in torn paper mode"); }],
       ["i2i-remove-painted", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.pickEditRecipe("tf_remove_painted");  // 🖌 Remove what you paint

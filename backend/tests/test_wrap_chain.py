@@ -38,7 +38,7 @@ def test_its_template_and_the_pages_controls():
     assert 'design: from("design")' in flow and 'call("mockup_save", { product: path, design, place, area: mask || null })' in flow
     html = (R / "index.html").read_text()
     assert "n.type === 'wrap'" in html and "mockWrap(o[0])" in html and "mock-paint" in html
-    assert "'combine', 'mockup'].includes(form.i2i_mode)" in html  # 🖌 the print area is painted on the picture
+    assert "'combine', 'mockup', 'recolor'].includes(form.i2i_mode)" in html  # 🖌 the print area is painted on the picture
     mock = (R / "mockup.js").read_text()
     assert "mockArea()" in mock and 'runJob("mockup_depth"' in mock and "wrap_map: m.wrap" in mock
     assert "fillGrow" in html and "fill_grow: this.fillGrow" in (R / "app.js").read_text()

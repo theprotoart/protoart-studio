@@ -186,7 +186,7 @@ def engine():
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
             "texture_vae": True, "ultraflux_vae": False}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -361,6 +361,8 @@ def job_label(cmd, a):
         return "Paper cut-out"
     if cmd == "fx":
         return "✨ Effects lab"
+    if cmd == "gradient_map":
+        return "🌈 Gradient map" + (" · selected part" if a.get("mask") else "")
     if cmd == "film":
         import postprocess.film as _film
         return "🎞 Film look · " + _film.STOCKS.get(a.get("stock") or "", {}).get("label", "")
@@ -431,7 +433,7 @@ class JobQueue:
             info["edit_model"] = str(a["edit_model"])
         if a.get("h3_speed") in ("fast", "balanced"):  # ⚡ MiniMax-H3 in 2 / 3 steps: its time estimate is shorter
             info["h3_speed"] = a["h3_speed"]
-        if j["cmd"] in ("edit_words", "heal", "peel") and a.get("init_image") and not a.get("from_tools"):
+        if j["cmd"] in ("edit_words", "heal", "peel", "gradient_map") and a.get("init_image") and not a.get("from_tools"):
             info["i2i"] = True  # Edit with words / Remove: progress shows in Image to image, where they were started
         if j["cmd"] == "generate":  # what the UI needs to estimate how long the job will take
             if a.get("h3_best"):  # ⬆ / 🧠 MiniMax-H3: the size it really draws at (jobDrawMp)
@@ -2940,7 +2942,7 @@ def reader():
 
 # Tools jobs that run on the processor (not the graphics chip) and take seconds: while a picture is being made they
 # run beside it instead of waiting in the queue (Remove with smart fill uses LaMa on the CPU; quick fill is OpenCV).
-SIDE_LANE = ("heal", "cutout", "harmonize", "papercut", "film", "fx", "peel", "peel_save")
+SIDE_LANE = ("gradient_map", "heal", "cutout", "harmonize", "papercut", "film", "fx", "peel", "peel_save")
 
 
 def _ram_gb():
@@ -2969,6 +2971,8 @@ def run_side(mid, cmd, a):
             data = eng.papercut(a, emit=side_emit)
         elif cmd == "film":
             data = eng.film(a, emit=side_emit)
+        elif cmd == "gradient_map":
+            data = eng.gradient_map(a, emit=side_emit)
         elif cmd == "fx":
             data = eng.fx(a, emit=side_emit)
         elif cmd == "peel":
@@ -3251,6 +3255,8 @@ def run_job(kind, a):
         return eng.harmonize(a)
     if kind == "papercut":
         return eng.papercut(a)
+    if kind == "gradient_map":  # 🌈 Gradient map (Tools, Image to image, Chain)
+        return eng.gradient_map(a)
     if kind == "film":  # 🎞 Film look (Tools)
         return eng.film(a)
     if kind == "fx":  # ✨ Effects lab (Tools)

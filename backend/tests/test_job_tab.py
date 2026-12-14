@@ -10,7 +10,7 @@ def test_edits_are_filed_under_image_to_image():
     src = APP.read_text()
     m = re.search(r"function call\(cmd, args = \{\}\) \{(.*?)\n\}", src, re.S)
     body = m.group(1)
-    assert 'const edit = ["edit_words", "heal", "peel"].includes(cmd) && plainArgs.init_image;' in body
+    assert 'const edit = ["edit_words", "heal", "peel", "gradient_map"].includes(cmd) && plainArgs.init_image;' in body
     js = """
 let currentTab = "create"; const jobTab = new Map(); const HEAVY = new Set(); const jobArgs = new Map();
 function file(cmd, args) {

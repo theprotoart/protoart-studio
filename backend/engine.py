@@ -7430,6 +7430,47 @@ class Engine:
         emit({"type": "image", "record": record})
         return record
 
+    def gradient_map(self, args, emit=None):
+        """🌈 Gradient map: the selected part (or the whole picture) recoloured by its light and shade (no model)."""
+        import numpy as np
+        from PIL import Image, ImageFilter
+        import detailer
+        import postprocess.gradient_map as gm
+        emit = emit or self.emit
+        src, image = self._source_picture(args)
+        started = time.time()
+        try:
+            opts = gm.opts_of(args)
+        except ValueError as e:
+            raise UserError(str(e))
+        mask = None
+        if args.get("mask"):
+            try:
+                m = detailer.decode_mask(args.get("mask"), image.size)
+            except Exception:
+                raise UserError("Couldn't read the selected area.")
+            if not m.getbbox():
+                raise UserError("Select or paint the part to recolour first (or clear the painting to recolour the whole picture).")
+            mask = np.asarray(m.convert("L").filter(ImageFilter.GaussianBlur(max(1, min(image.size) // 500))), np.float32) / 255
+        emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 1})
+        rgba = image.convert("RGBA")
+        res = gm.apply(np.asarray(rgba.convert("RGB")), mask, **opts)
+        out = Image.fromarray(res)
+        if image.mode in ("RGBA", "LA") or "transparency" in image.info:
+            out.putalpha(rgba.getchannel("A"))
+        emit({"type": "progress", "image": 1, "images": 1, "step": 1, "steps": 1})
+        settings = dict(src.get("settings") or {})
+        settings.update({k: src.get(k) for k in ("prompt", "negative_prompt", "model", "sampler", "steps", "cfg", "seed")})
+        settings["loras"] = src.get("loras") or []
+        settings.update(width=out.width, height=out.height, seconds=round(time.time() - started, 1),
+                        gradient_map={**{k: v for k, v in opts.items() if k != "stops"}, **({"stops": opts["stops"]} if "stops" in opts else {}),
+                                      "selected": mask is not None})
+        path = self._save(out, settings, suffix="recolour")
+        record = self.library.add_image(path, settings, parent_id=src.get("id"), kind="recolour")
+        record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
+        emit({"type": "image", "record": record})
+        return record
+
     @staticmethod
     def _fx_opts(args):
         """✨ Effects lab: the effect and its settings, checked."""
