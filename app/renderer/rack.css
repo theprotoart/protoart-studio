@@ -3607,3 +3607,7 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 
 /* Image to image header: a mode with its own model */
 .slot-own { display: inline-block; padding: 6px 10px; color: #d8d2c4; font-size: 14px; }
+
+/* ⚖️ MOSS-Image word weights hint (Create) */
+.moss-weights code { font-size: 12px; }
+.moss-weights { display: block; margin-bottom: 6px; }

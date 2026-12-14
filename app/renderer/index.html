@@ -472,6 +472,7 @@
           <input ref="settingsPick" type="file" accept=".png,.jpg,.jpeg,.webp,.json,application/json,image/png,image/jpeg,image/webp" hidden @change="onSettingsPicked">
           <button v-if="undoPrompt" class="link ptool-undo" @click="form.prompt = undoPrompt; undoPrompt = null" title="Put the prompt back as it was">↩ undo</button>
         </div>
+        <div v-if="family === 'moss' && !form.i2i" class="hint moss-weights" title="MOSS-Image's prompt reader ignores (word:1.3) by itself; Protoart Studio weights those words inside the picture model instead (only in the prompt, not the negative)">⚖️ Word weights work with MOSS-Image: <code>(red jacket:1.4)</code> stronger, <code>(hat:0.5)</code> weaker, <code>(glasses:0)</code> left out. Brackets without a number stay as words.</div>
         <div v-if="form.model === 'moss_base_mlx'" class="hint moss-speed">
           <span class="zi-tips-head">⏱ <b>MOSS-Image Base speed</b>
             <span class="seg"><button :class="{on: mossBaseSpeed() === 'best'}" @click="mossBaseSet('best')" title="Civitai's own settings: 25 steps of ER-SDE">★ Best (25 steps)</button><button :class="{on: mossBaseSpeed() === 'fast'}" @click="mossBaseSet('fast')" title="16 steps of ER-SDE: about a third less time, nearly the same picture">⚡ Faster (16 steps)</button></span></span>

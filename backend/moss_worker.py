@@ -13,6 +13,7 @@ The pipeline loads each part when it's needed and frees it after (text encoder, 
 decoder), so the most memory in use at once is about one part's worth. Encoded prompts are kept on disk, so making
 another picture of the same prompt skips the 9B text encoder.
 """
+from pathlib import Path
 import json
 import os
 import sys
@@ -299,7 +300,14 @@ class Worker:
         if self.pipe is None:
             raise RuntimeError("model not loaded")
         turbo = self.key[1]
-        req = Request(prompt=a["prompt"], negative_prompt=a.get("negative_prompt") or "",
+        import moss_weights
+        prompt, weighted = a["prompt"], None
+        if moss_weights.has_weights(prompt) and not a.get("refs"):  # ⚖️ (words:1.3): read without the numbers,
+            prompt, spans = moss_weights.parse(prompt)               # weighted in the picture model's attention
+            prompt = prompt.strip()
+            weighted = spans or None
+        negative = moss_weights.parse(a.get("negative_prompt") or "")[0].strip()  # (the negative: words only)
+        req = Request(prompt=prompt, negative_prompt=negative,
                       width=int(a["width"]), height=int(a["height"]), steps=int(a.get("steps") or 50),
                       guidance=float(a.get("cfg") or 3.0), seed=int(a["seed"]) % 2**31, turbo=turbo)
         started = time.time()
@@ -360,9 +368,31 @@ class Worker:
             import moss_image_mlx.pipeline as _P
             _euler = _P._sample
             _P._sample = _er_sde_sample
+        if weighted:
+            try:
+                tok = getattr(self, "_tok", None)
+                if tok is None:
+                    from transformers import AutoTokenizer
+                    tok = self._tok = AutoTokenizer.from_pretrained(str(Path(self.pipe.model_dir) / "tokenizer"))
+                w = moss_weights.token_weights(tok, req.prompt, weighted, req.max_sequence_length)
+                neg_len = None
+                if req.uses_cfg():
+                    neg_len = len(moss_weights.token_weights(tok, req.negative_prompt, [], req.max_sequence_length))
+                moss_weights.install()
+                if moss_weights.arm(w, neg_len):
+                    n_w = sum(1 for x in w if x != 1.0)
+                    send({"type": "status", "msg": f"⚖️ Word weights on {n_w} word piece{'s' if n_w != 1 else ''} of the prompt"})
+                else:
+                    send({"type": "status", "msg": "⚖️ Word weights left off for this one (the prompt and the negative "
+                                                   "prompt are the same length): add or remove a word in either"})
+            except Exception as e:  # noqa: BLE001 (weights are a nicety: the picture is still made without them)
+                moss_weights.disarm()
+                print(f"[moss] word weights skipped: {e}", file=sys.stderr, flush=True)
         try:
             image = self.pipe(req, on_step=on_step)
         finally:
+            if weighted:
+                moss_weights.disarm()
             if er:
                 _P._sample = _euler
             if st:
