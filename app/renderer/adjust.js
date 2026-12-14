@@ -23,7 +23,7 @@
       darkOn: false, dcStrength: 0.5, dcBrightness: 0, dcSaturation: 0,
       bleachOn: false, bbBrightness: 0, bbSaturation: 0, bbContrast: 0, bbLocalContrast: 0,
       glowOn: false, ggGlow: 0.5, ggSaturation: 0, ggWarmth: 0,
-      bloomOn: false, blAmount: 0.6, blTransition: 0.4, blSize: 0.4, blBurn: 0,
+      bloomOn: false, blAmount: 0.6, blTransition: 0.4, blSize: 0.4, blBurn: 0, blKind: 0, blAngle: 0, blWarmth: 0, blSoft: 0.5,
       blurOn: false, bzSize: 0.3, bzMix: 1, bzKind: 0,
       skinOn: false, skAmount: 0.5, skSize: 0.35, skFine: 0.5, skFreckles: 0, skSeed: 0,
       grainOn: false, grainAmount: 0.5, grainSize: 0.3, grainSoftness: 0.3, grainColor: false,
@@ -39,6 +39,10 @@
     { id: "film", label: "Film", tip: "Bleach Bypass with fine grain", set: { bleachOn: true, bbSaturation: 0.1, grainOn: true, grainAmount: 0.35, grainSize: 0.2 } },
     { id: "glow", label: "Soft glow", tip: "Glamour Glow, warm: flattering skin", set: { glowOn: true, ggGlow: 0.45, ggWarmth: 0.2, contrast: -0.05 } },
     { id: "bloom", label: "Bloom", tip: "Procreate-style Bloom: the highlights glow", set: { bloomOn: true, blAmount: 0.6, blTransition: 0.45, blSize: 0.45 } },
+    { id: "glamour", label: "Cool glamour", tip: "A cool blue glow streaking sideways across the light, soft skin and fine grain: a moody fashion portrait",
+      set: { bloomOn: true, blAmount: 0.35, blTransition: 0.45, blSize: 0.59, blKind: 1, blAngle: 180, blWarmth: -1, blSoft: 0.5,
+             glowOn: true, ggGlow: 0.15, ggWarmth: -0.5, temperature: -0.1, contrast: 0.12, shadows: -0.05,
+             grainOn: true, grainAmount: 0.15, grainSize: 0.25, grainSoftness: 0.5 } },
     { id: "bw", label: "B&W contrast", tip: "Black and white with deep contrast", set: { saturation: -1, darkOn: true, dcStrength: 0.5, clarity: 0.2 } },
   ];
 
@@ -259,11 +263,12 @@ void main() {
   float w = smoothstep(threshold - knee, threshold + knee, l);
   o = vec4(toLin(c) * w, 1.0);
 }`,
-    bloom: `uniform sampler2D near; uniform sampler2D far; uniform float amount, burn;
+    bloom: `uniform sampler2D near; uniform sampler2D far; uniform float amount, burn, warmth, soft;
 void main() {
   vec3 c = clamp(texture(img, uv).rgb, 0.0, 1.0);
-  vec3 light = texture(near, uv).rgb * 0.6 + texture(far, uv).rgb * 0.8;   // a tight core and a wide halo
+  vec3 light = texture(near, uv).rgb * (0.9 - 0.6 * soft) + texture(far, uv).rgb * (0.5 + 0.6 * soft);   // a tight core and a wide halo
   light *= amount * (1.6 + 4.0 * burn);
+  light *= vec3(1.0 + 0.45 * warmth, 1.0 + 0.08 * warmth, 1.0 - 0.45 * warmth);   // warm (orange) or cool (blue) light
   vec3 lin = toLin(c);
   vec3 scr = 1.0 - (1.0 - lin) * (1.0 - clamp(light, 0.0, 1.0));            // screen: never darkens
   lin = mix(scr, lin + light, burn);                                           // burn: adds light, can blow out
@@ -521,6 +526,25 @@ void main() { o = vec4(clamp(texture(img, flipY ? vec2(uv.x, 1.0 - uv.y) : uv).r
       return b;
     }
 
+    // a blur along one direction only (angle in radians, 0 = left-right): light streaks
+    _streak(input, sigma, angle) {
+      let cur = input, w = input.w, h = input.h, ds = 1, owned = null;
+      while (sigma / ds > 12 && w > 16 && h > 16) {
+        const nw = Math.max(1, Math.ceil(w / 2)), nh = Math.max(1, Math.ceil(h / 2));
+        const t = this._target(nw, nh);
+        this._pass("down", cur, t, { texel: [1 / w, 1 / h] });
+        this._release(owned);
+        owned = t; cur = t; w = nw; h = nh; ds *= 2;
+      }
+      const s = Math.max(0.5, sigma / ds), radius = Math.min(48, Math.ceil(s * 3));
+      const dir = [Math.cos(angle) / w, Math.sin(angle) / h];
+      const a = this._target(w, h), b = this._target(w, h);
+      this._pass("blur", cur, a, { dir, sigma: s, radius });
+      this._pass("blur", a, b, { dir: [dir[0] * 2, dir[1] * 2], sigma: s, radius });
+      this._release(owned, a);
+      return b;
+    }
+
     _local(input, sigma, amount, midtones = false) {
       if (Math.abs(amount) < 0.001) return input;
       const bl = this._blur(input, sigma);
@@ -683,9 +707,14 @@ void main() { o = vec4(clamp(texture(img, flipY ? vec2(uv.x, 1.0 - uv.y) : uv).r
           const t = Math.min(1, Math.max(0, p.blTransition));
           const pick = this._step(cur, "bloomPick", { threshold: 0.92 - 0.7 * t, knee: 0.04 + 0.2 * t });
           const r = (4 + 56 * Math.min(1, Math.max(0, p.blSize))) * unit;
-          const near = this._blur(pick, r), far = this._blur(pick, r * 3.5);
+          // Motion: the light is smeared in one direction (streaks, like light through a moving lens) instead of round
+          const motion = (p.blKind | 0) === 1;
+          const near = this._blur(pick, motion ? r * 0.5 : r);
+          const far = motion ? this._streak(pick, r * 5, (Number(p.blAngle) || 0) * Math.PI / 180) : this._blur(pick, r * 3.5);
           this._release(pick);
-          swap(this._step(cur, "bloom", { amount: p.blAmount, burn: Math.min(1, Math.max(0, p.blBurn)) }, { near, far }));
+          swap(this._step(cur, "bloom", { amount: p.blAmount, burn: Math.min(1, Math.max(0, p.blBurn)),
+                                          warmth: Math.max(-1, Math.min(1, Number(p.blWarmth) || 0)),
+                                          soft: Math.max(0, Math.min(1, p.blSoft == null ? 0.5 : Number(p.blSoft))) }, { near, far }));
           this._release(near, far);
         } else if (id === "blur" && p.blurOn && p.bzMix > 0) {
           const bl = this._blur(cur, (0.5 + 40 * Math.pow(Math.min(1, Math.max(0, p.bzSize)), 1.6)) * unit);

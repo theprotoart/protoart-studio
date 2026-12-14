@@ -1,4 +1,5 @@
 """🛹 Mockup: the product's outline, the design's placement and the printed look (backend/mockup.py)."""
+import unittest
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -115,7 +116,7 @@ def test_blend_modes_and_opacity():
     assert s[0] > s[1] and abs(s[1] - wood[1]) < abs(30 - wood[1])  # soft light: a red tint, the wood still there
     assert sl[95, 200, 0] < sl[40, 200, 0]  # the darker band stays darker
     assert ml[95, 200, 0] < ml[40, 200, 0]
-    assert set(mockup.BLENDS) == {"multiply", "softlight", "overlay", "normal"}
+    assert set(mockup.BLENDS) == {"multiply", "softlight", "overlay", "normal", "torn"}
 
 
 def _stripes(w=200, h=100):
@@ -171,3 +172,41 @@ def test_the_backend_passes_the_painted_area_and_a_depth_map():
     assert "mockup.preview(prod, des, o, int(a.get(\"side\") or mockup.MAX_PREVIEW), area)" in src
     assert "mockup.full(prod, des, o, area)" in src and 'if kind == "mockup_depth":' in src
     assert "def mockup_depth(self, args)" in open("engine.py").read()
+
+
+class TestTornPaper(unittest.TestCase):
+    """📜 Torn paper: a second picture through a ragged hole where it's painted, with a white paper edge and a shadow."""
+
+    def _pics(self):
+        import numpy as np
+        outside = np.dstack([np.full((200, 300, 3), (40, 60, 120), np.uint8), np.full((200, 300), 255, np.uint8)])
+        inside = np.dstack([np.full((100, 150, 3), (200, 30, 30), np.uint8), np.full((100, 150), 255, np.uint8)])
+        area = np.zeros((200, 300), np.float32)
+        area[70:130, 80:220] = 1
+        return outside, inside, area
+
+    def test_hole_edge_and_outside(self):
+        import numpy as np
+        outside, inside, area = self._pics()
+        res, info = mockup.compose(outside, inside, {"blend": "torn", "edge": 0.5, "seed": 1}, area=area)
+        rgb = res[..., :3].astype(int)
+        self.assertEqual(info["box"], [0, 0, 300, 200])  # moved over the whole picture
+        self.assertTrue(np.all(np.abs(rgb[100, 150] - [200, 30, 30]) < 40))  # the middle: the second picture
+        self.assertTrue(np.all(np.abs(rgb[5, 5] - [40, 60, 120]) < 3))  # far away: untouched
+        white = (rgb.min(axis=2) > 200).sum()
+        self.assertGreater(white, 300)  # a strip of white paper round the hole
+        self.assertLess(white, 200 * 300 * 0.25)
+
+    def test_seed_changes_the_tear(self):
+        import numpy as np
+        outside, inside, area = self._pics()
+        a, _ = mockup.compose(outside, inside, {"blend": "torn", "seed": 1}, area=area)
+        b, _ = mockup.compose(outside, inside, {"blend": "torn", "seed": 2}, area=area)
+        c, _ = mockup.compose(outside, inside, {"blend": "torn", "seed": 1}, area=area)
+        self.assertTrue(np.array_equal(a, c))
+        self.assertFalse(np.array_equal(a, b))
+
+    def test_needs_painting(self):
+        outside, inside, _ = self._pics()
+        with self.assertRaises(mockup.MockupError):
+            mockup.compose(outside, inside, {"blend": "torn"}, area=None)

@@ -11,7 +11,9 @@
         mock: { design: "", fit: "fill", scale: 1, dx: 0, dy: 0, angle: 0, turn: "auto", print: 0.85, blend: "multiply", opacity: 1, pins: false,
                 corners: null, prev: null, busy: false, err: "", over: false,
                 // 🌀 Wrap (Photoshop's Displace): off, or bent by the product's light and shade, or by its depth
-                wrap: "off", wrapX: 0.6, wrapY: 0.6, depth: "", depthFor: "", depthBusy: false },
+                wrap: "off", wrapX: 0.6, wrapY: 0.6, depth: "", depthFor: "", depthBusy: false,
+                // 📜 Torn paper: the design (a second picture) shows through a torn hole where you paint
+                torn: false, edge: 0.5, seed: 0 },
       };
     },
     watch: {
@@ -24,8 +26,15 @@
       "mask.data"() { if (this.form.i2i_mode === "mockup") this.mockPreview(); },  // 🖌 the painted print area
     },
     methods: {
+      mockKind(torn) {  // 🛹 Mockup or 📜 Torn paper (the same window, the same painting tools)
+        this.pickI2iMode("mockup");
+        this.mock.torn = !!torn;
+        if (torn) this.setMaskTool && this.setMaskTool("brush");
+        this.mockPreview();
+      },
       mockPlace() {
         const m = this.mock;
+        if (m.torn) return { blend: "torn", edge: m.edge, seed: m.seed, scale: m.scale, dx: m.dx, dy: m.dy, angle: m.angle };
         const look = { print: m.print, blend: m.blend, opacity: m.opacity,
                        ...(m.wrap !== "off" ? { wrap_x: m.wrapX, wrap_y: m.wrapY, wrap_map: m.wrap,
                                                 ...(m.wrap === "depth" && m.depthFor === this.form.init_image && m.depth ? { depth: m.depth } : {}) } : {}) };
@@ -39,7 +48,7 @@
         m.busy = true;
         m._again = false;
         call("mockup_preview", { product: this.form.init_image, design: m.design, place: this.mockPlace(), area: this.mockArea() })
-          .then((r) => { m.prev = r; m.err = r.found ? "" : "The product's outline wasn't found (its background isn't plain), so the design covers the whole picture: 🖌 paint the print area on the picture, ✂ Cut out the product first, or use 📌 Corner pins."; if (!m.corners) m.corners = r.corners; })
+          .then((r) => { m.prev = r; m.err = r.found || m.torn ? "" : "The product's outline wasn't found (its background isn't plain), so the design covers the whole picture: 🖌 paint the print area on the picture, ✂ Cut out the product first, or use 📌 Corner pins."; if (!m.corners) m.corners = r.corners; })
           .catch((e) => { m.err = e.message; })
           .finally(() => { m.busy = false; if (m._again) this.mockPreview(); });
       },
@@ -125,15 +134,17 @@
       },
       async mockSave() {
         const m = this.mock;
-        if (!this.form.init_image) return (this.error = "Add the blank product first (1 · Picture): a skateboard deck, a t-shirt, a mug…");
-        if (!m.design) return (this.error = "Add your design (the picture to print on it).");
+        if (!this.form.init_image) return (this.error = m.torn ? "Add the picture to tear first (1 · Picture)." : "Add the blank product first (1 · Picture): a skateboard deck, a t-shirt, a mug…");
+        if (!m.design) return (this.error = m.torn ? "Add the picture that shows through the tear." : "Add your design (the picture to print on it).");
+        if (m.torn && !this.mockArea()) return (this.error = "🖌 Paint where the paper is torn on the picture (around the eyes, a face, an object).");
         this.error = "";
         try {
           if (m.wrap === "depth" && m.depthFor !== this.form.init_image) await this.mockWrap("depth");
           const rec = await call("mockup_save", { product: this.form.init_image, design: m.design, place: this.mockPlace(), area: this.mockArea() });
           if (rec) {
             if (!this.session.some((x) => x.id === rec.id)) this.session.unshift({ ...rec, _tab: "i2i" });  // (with Image to image's results)
-            this.status = "🛹 The mockup is in the Library (full size). ✨ Edit with words can put it in a scene: “on a skate park ramp at sunset”.";
+            this.status = m.torn ? "📜 The torn paper picture is in the Library (full size)."
+              : "🛹 The mockup is in the Library (full size). ✨ Edit with words can put it in a scene: “on a skate park ramp at sunset”.";
           }
         } catch (e) { this.error = e.message; }
       },

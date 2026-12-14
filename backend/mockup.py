@@ -191,6 +191,8 @@ def compose(product, design, o, area=None, depth=None):
     depth: a depth map (near = light) for wrap_map "depth".
     -> (RGBA array, info {box, found, corners, turn})."""
     import cv2
+    if o.get("blend") == "torn":  # 📜 the second picture shows through a torn hole where you painted
+        return torn(product, design, o, area)
     if area is not None and float((area > 0.5).sum()) > 16:
         mask, found = area.astype(np.float32), True
     else:
@@ -228,7 +230,55 @@ def compose(product, design, o, area=None, depth=None):
     return res, {"box": list(box), "found": bool(found), "corners": corners or default_corners(box), "turn": turn}
 
 
-BLENDS = ("multiply", "softlight", "overlay", "normal")
+BLENDS = ("multiply", "softlight", "overlay", "normal", "torn")
+
+
+def _noise(h, w, cell, rng):
+    """Smooth random values (-1..1) that change about every `cell` pixels."""
+    import cv2
+    gh, gw = max(2, int(h / cell) + 2), max(2, int(w / cell) + 2)
+    return cv2.resize(rng.uniform(-1, 1, (gh, gw)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+
+
+def torn(product, design, o, area):
+    """📜 Torn paper: the design (a second picture, lined up over the whole picture: Fill, then your scale and nudge)
+    shows through a torn hole where `area` is painted, as a torn piece of paper: a ragged edge, a strip of white paper
+    fibre round it (o["edge"] 0..1, how wide) and a soft shadow on the picture under it. o["seed"]: a different tear.
+    -> (RGBA array, info)."""
+    import cv2
+    h, w = product.shape[:2]
+    if area is None or float((area > 0.5).sum()) < 16:
+        raise MockupError("🖌 Paint where the paper is torn (around the eyes, a face, an object) on picture 1.")
+    side = float(max(h, w))
+    rng = np.random.default_rng(int(o.get("seed") or 0) & 0xFFFFFFFF)
+    layer = _place(design, (0, 0, w, h), (w, h), "fill", float(o.get("scale", 1) or 1),
+                   float(o.get("dx", 0) or 0), float(o.get("dy", 0) or 0), float(o.get("angle", 0) or 0), 0)
+    m = (area > 0.5).astype(np.uint8)
+    # signed distance to the painted outline (pixels, + inside), so the tear can wander either side of it
+    sd = cv2.distanceTransform(m, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - m, cv2.DIST_L2, 5)
+    rough = (_noise(h, w, side / 18, rng) * 0.6 + _noise(h, w, side / 70, rng) * 0.3 + _noise(h, w, side / 260, rng) * 0.1)
+    fibre = _noise(h, w, side / 400, rng) * 0.6 + _noise(h, w, side / 120, rng) * 0.4
+    edge = float(np.clip(o.get("edge", 0.5) if o.get("edge") is not None else 0.5, 0, 1))
+    reach = side * 0.014  # how far the tear wanders from the painted line
+    width = side * (0.003 + 0.016 * edge)  # the white strip of paper
+    soft = lambda x: np.clip(x + 0.5, 0, 1)  # noqa: E731  (a 1-pixel antialiased edge)
+    hole = soft(sd + reach * rough)
+    paper = soft(sd + reach * rough + width * (1.0 + 0.55 * fibre))
+    sh_r = max(1.0, side * 0.006)
+    shadow = cv2.GaussianBlur(paper, (0, 0), sh_r)
+    shadow = cv2.warpAffine(shadow, np.float32([[1, 0, side * 0.003], [0, 1, side * 0.005]]), (w, h), borderMode=cv2.BORDER_CONSTANT)
+    base = product[..., :3].astype(np.float32)
+    out = base * (1 - 0.5 * shadow * (1 - paper))[..., None]
+    tone = 236 + 14 * np.clip(_noise(h, w, side / 500, rng) * 0.5 + 0.5, 0, 1)  # paper: off-white, a little uneven
+    near_hole = np.clip(1 + (sd + reach * rough) / max(1.0, width * 0.9), 0, 1)  # greyer fibres at the torn edge
+    tone = tone - 28 * near_hole * np.clip(fibre * 0.5 + 0.5, 0, 1)
+    pc = np.dstack([tone, tone - 2, tone - 7])
+    out = out * (1 - paper[..., None]) + pc * paper[..., None]
+    inner = 1 - 0.18 * np.clip(1 - cv2.GaussianBlur(hole, (0, 0), max(1.0, side * 0.002)), 0, 1)  # the photo's edge a touch darker
+    a = hole[..., None] * (layer[..., 3:4].astype(np.float32) / 255)
+    out = out * (1 - a) + layer[..., :3].astype(np.float32) * inner[..., None] * a
+    res = np.dstack([np.clip(out, 0, 255).round().astype(np.uint8), product[..., 3]])
+    return res, {"box": [0, 0, w, h], "found": True, "corners": default_corners((0, 0, w, h)), "turn": 0}
 
 
 def blend(base, design, mode, shade, texture):

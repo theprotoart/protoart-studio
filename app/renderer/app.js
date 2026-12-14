@@ -826,6 +826,20 @@ const EDIT_RECIPES = [
             { id: "colour", kind: "item", label: "Smoke colour (optional)", add: "The smoke glows {x}." }],
     prompt: "Transform the subject of the reference photograph into a figure formed from swirling wisps of smoke.\nKeep the recognizable face, features and the exact pose and outline; the face stays the clearest part, the rest built from soft glowing smoke that follows the forms and folds.\nThe edges dissolve into curling smoke trails drifting outward and upward, fine particles and haze around them.\nA near-black background, the smoke lit cool white and pale blue from within, deep contrast.\nPhotorealistic, ethereal and dramatic. No text.",
     licence: "no LoRA: the edit model alone" },
+  { id: "tf_fx_fire", label: "🔥 Clothes on fire", group: "transform", by: "", files: null, p1: "the person",
+    head: "Picture 1 is the reference photograph of a person.",
+    tip: "Their jacket (or any piece of clothing you name) turns into living flames: the same shape, seams, collar and zip, made of rippling orange fire, glowing on the face. The person, the pose and the background stay. 🖌 Paint over the clothing to keep the fire on it alone.",
+    slots: [{ id: "style", kind: "style", label: "A look to follow (optional)" },
+            { id: "what", kind: "item", label: "What's on fire", ph: "[CLOTHING]", dflt: "their jacket" },
+            { id: "how", kind: "item", label: "How it burns (optional)", add: "The fire looks like this: {x}." }],
+    prompt: "Turn [CLOTHING] of the person in the reference photograph into living fire.\nKeep its exact shape, size and fit: the same collar, seams, quilted panels, folds, zip and cuffs, but every surface is made of bright rippling orange and yellow flames with glowing ember highlights and dark red shadows in the folds, a few small sparks rising from the edges.\nThe flames light the face and neck with a warm orange glow.\nKeep the person's face, skin, hair, expression and pose exactly the same, and keep the background as it is.\nPhotorealistic, sharp, like a high-end fashion photo with a special effect.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_fx_glamour", label: "❄ Cool glamour", group: "transform", by: "", files: null, p1: "the person",
+    head: "Picture 1 is the reference photograph of a person.",
+    tip: "A moody fashion portrait: cool blue studio light, a soft glow, a light streak smeared sideways across the frame and fine film grain. For the same look with no AI (your photo kept exactly), use Tools → 🎚 Adjust → Looks → Cool glamour.",
+    slots: [{ id: "style", kind: "style", label: "A look to follow (optional)" }],
+    prompt: "Restyle the reference photograph as a moody high-end fashion portrait with a cool glamour glow.\nKeep the person's face, features, hairstyle, skin tone, expression, pose and clothes exactly the same.\nLight it with cool pale-blue studio light against a soft light-blue backdrop, a dreamy blue-white glow blooming around the highlights, and a horizontal streak of light smeared sideways across the frame near the face, like light through a moving lens.\nDeep blue-black shadows, smooth glowing skin with real texture, fine film grain, slightly lifted blacks, a cinematic colour grade.",
+    licence: "no LoRA: the edit model alone" },
   { id: "tf_fx_pencil", label: "✏️ Pencil sketch", group: "transform", by: "", files: null, p1: "the photo",
     head: "Picture 1 is the reference photograph (a person, a thing or a place).",
     tip: "A hand-drawn graphite sketch on textured paper: confident outlines, diagonal hatching for the shading, the edges left unfinished.",
@@ -1003,6 +1017,12 @@ const EDIT_RECIPES = [
     tip: "Takes one person out: say which one in the box (or paint over them on the picture).",
     slots: [{ id: "who", kind: "item", label: "Which person", ph: "[WHO]", dflt: "the person on the left" }],
     prompt: "Remove [WHO] from this picture and fill in what was behind them naturally, with matching light and shadows. Keep everyone and everything else exactly the same.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_remove_painted", label: "🖌 Remove what you paint", group: "transform", sec: "fix", by: "", files: null, p1: "the photo", paint: true,
+    head: "Picture 1 is the photograph.", nostyle: true,
+    tip: "🖌 Paint over the thing to take out (a fence in front, wires, a sign, a person in the back) with the red brush, and say what it is: it's removed and what was behind it is drawn in. Only the painted part changes. A fence or a net: paint over all of it, a little wider than the wire.",
+    slots: [{ id: "what", kind: "item", label: "What to remove", ph: "[THING]", dflt: "the object in front" }],
+    prompt: "Remove [THING] from the photograph completely, every part of it, and draw in naturally what was behind it, continuing the background, the subject and the light as if it had never been there.\nKeep everything else exactly the same: the same people, faces, fur, colours, light, focus and framing. Add nothing new.",
     licence: "no LoRA: the edit model alone" },
   { id: "tf_tidy_bg", label: "🪄 Tidy the background", group: "transform", sec: "fix", by: "", files: null, p1: "the photo",
     nostyle: true, head: "Picture 1 is the photo.",
@@ -1567,7 +1587,11 @@ const ADJ_FILTERS = {
     { k: "blAmount", label: "Bloom", min: 0, max: 1, tip: "How strong the glow is" },
     { k: "blTransition", label: "Transition", min: 0, max: 1, tip: "How much of the picture glows: low = only the brightest highlights, high = the mid-tones too" },
     { k: "blSize", label: "Size", min: 0, max: 1, tip: "How far the light spreads" },
-    { k: "blBurn", label: "Burn", min: 0, max: 1, tip: "Pushes the glow brighter, towards blown-out light" }] },
+    { k: "blBurn", label: "Burn", min: 0, max: 1, tip: "Pushes the glow brighter, towards blown-out light" },
+    { k: "blWarmth", label: "Warmth", tip: "The glow's colour: left = cool blue light, right = warm orange light" },
+    { k: "blSoft", label: "Softness", min: 0, max: 1, tip: "Low: a bright core close to the light; high: a wider, softer haze" },
+    { k: "blAngle", label: "Direction", min: -180, max: 180, step: 1, tip: "With Motion: which way the light streaks (0 or 180 = sideways, 90 = up and down)" }],
+    seg: { k: "blKind", label: "Style", options: [[0, "Round"], [1, "Motion"]] } },
   blur: { label: "Blur", on: "blurOn", tip: "Softens the picture. Paint it on (🖌 paint it on) to blur only the background, a face's skin or the edges, like a shallow depth of field.", sliders: [
     { k: "bzSize", label: "Amount", min: 0, max: 1, tip: "How far the blur spreads" },
     { k: "bzMix", label: "Strength", min: 0, max: 1, tip: "How much of the blur shows" }],
@@ -2225,6 +2249,10 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>📜 Torn paper</b> (Image to image → 🧩 Combine → 📜 Torn paper): paint around the eyes (or a face, an object) on picture 1, and a second picture shows through a ragged torn hole with a white paper edge and a soft shadow, like a collage. Paper edge sets how wide the white strip is; 🎲 Tear it again tears it another way. No AI: both pictures stay exactly as they are.",
+              "<b>🔥 Clothes on fire</b> (Image to image → 🎭 Transform a person): a jacket (or any clothing you name) turned into living flames, glowing on the face, the person and background kept. 🖌 Paint over the clothing to keep the fire on it.",
+              "<b>🖌 Remove what you paint</b> (Image to image → 🎭 Transform a person → 🛠 Edit, restore &amp; technical): press <b>🖌 Paint over what to remove</b>, paint over a fence, wires or a sign, type what it is, and press ✨ Edit: it's taken out and what was behind it is drawn in; only the painted part changes (a little wider, so no wire edge is left). Chain has a <b>🖌 Remove a thing</b> template too.",
+              "<b>❄ Cool glamour</b> (Tools → 🎚 Adjust → Looks): a cool blue glow streaking sideways from the light, a soft glow and fine grain, for a moody fashion portrait. <b>Bloom</b> has a <b>Style</b> (Round or Motion: light streaks in one direction), <b>Direction</b>, <b>Warmth</b> (cool blue to warm orange light) and <b>Softness</b>.",
               "<b>🧥 3D Mockup</b> (Tools → 🎛 All modules → 🧥 3D Mockup): your design printed on a 3D t-shirt or hoodie that you can turn with the mouse. Pick the colour, the fabric (cotton jersey, twill, fleece), a wash, front and back prints, and a light (Studio, Window light, Blinds, Palm leaves, Moody), then <b>📸 Save picture</b> or <b>🎬 Save a video</b> of it turning or in the wind. No AI: the design is printed exactly as it is and follows the folds.",
               "<b>🧑 Head swap uses its own wording</b>: a prompt left in the box from something else (a Create prompt, a Library picture's) no longer replaces it. Looks with their own LoRA (Head swap, Character swap…) put their wording back when it's missing, and say so; you can still add to it.",
               "<b>🧑 Head swap: pick the head</b> in a group photo: press <b>▭ Draw a box around the head to swap</b> and drag a box around just that head on picture 1. The model works on that part alone, so it can't change someone else's head, and everyone else stays exactly as they were. The same goes for Character swap and Replace subject.",
@@ -3077,6 +3105,7 @@ const protoartApp = createApp({
               "<b>Fix a type</b> (Models tab): <b>🔒</b> locks a row's type so it can't change by accident, and <b>Show all</b> lists every file.",
               "Image prompt (Style / Face…) on a fresh install: the adapter downloads by itself the first time instead of stopping with “does not appear to have a file named…”." ] },
             { h: "🎚 Adjust: edit after generating (Lightroom / Color Efex style)", items: [
+              "<b>❄ Cool glamour</b> (Looks): a cool blue glow that streaks sideways from the light, a soft glow and fine grain. <b>Bloom</b> → <b>Style: Motion</b> smears the light in one direction (<b>Direction</b>: 0 or 180 sideways, 90 up and down), <b>Warmth</b> colours the light (left blue, right orange) and <b>Softness</b> spreads it wider.",
               "In <b>Tools</b>: <b>🎚 Adjust the original</b> or <b>Adjust the result</b>; also <b>🎚 Adjust</b> in the Library's picture details and in Image to image.",
               "Light, Color and Presence sliders (Exposure … Vignette), six filters in a stack you can reorder (Color Efex-style, plus a Procreate-style <b>Bloom</b>), seven ready Looks, and <b>your own presets</b>.",
               "Live preview on the Mac's graphics chip; compare with <b>Edited / Original / Split</b> (or the \\ key). Saved as a new picture; the original never changes.",
@@ -3457,6 +3486,17 @@ const protoartApp = createApp({
               "<b>Blend</b>: <b>Multiply</b> prints like ink on the product (<b>Texture</b> sets how much of its light, shade and grain shows through: wood grain, fabric folds, a mug's shine; dark details such as a deck's bolt holes show through too), <b>Soft light</b> tints it (a dyed or worn print), <b>Overlay</b> is a stronger Soft light, <b>Normal</b> is the design as it is (a sticker). <b>Opacity</b> sets how strong the design is in any of them. <b>🛹 Save the mockup</b> puts the full-size picture in the Library; then ✨ Edit with words can put it in a scene (“on a skate park ramp at sunset”).",
               "<b>🌀 Wrap</b> bends the design with the shape under it, like Photoshop's Displace filter: <b>Light &amp; shade</b> uses the picture's own folds, creases and wrinkles (lighter parts push the design one way, darker ones the other); <b>Depth</b> uses how near each part is (read once per picture), for round things such as a chest, a mug or a ball. <b>↔ Horizontal</b> and <b>↕ Vertical</b> set how far it moves; start around 60% and go up for deep folds. Use it with Multiply and Texture, so the folds' shading lies over the design too.",
               "<b>🖌 Print area</b>: on any photo (a jersey on a person, a sign on a wall), paint or select where the design goes on the picture on the left (brush, lasso, 👤 Subject, 🔍 words…): that is the outline. In Chain, 🎯 Select → <b>🌀 Wrap onto shape</b> does the same, with the design cabled into its <b>design</b> input" ] },
+            { h: "📜 Torn paper: a second picture through a torn hole", items: [
+              "Image to image → <b>🧩 Combine</b> → <b>📜 Torn paper</b>. Put the outside picture (a painting, a portrait) in <b>1 · Picture</b> and the picture that shows through in <b>Shows through the tear</b> (Choose…, From the Library…, or drop it).",
+              "<b>Paint</b> over the part to tear open (the eyes, a face, an object) with the brush on the picture. The tear wanders a little around your painting, with a white strip of torn paper and a soft shadow, like a real collage.",
+              "<b>Paper edge</b>: how wide the white strip is. <b>Scale</b> and dragging the preview move the second picture inside the hole. <b>🎲 Tear it again</b>: the same area torn another way. <b>📜 Save</b> puts it in the Library at full size.",
+              "Tip: make the second picture from the first (✨ Edit with words: “a realistic photo of her”, or a 🎭 look) so the eyes and face line up through the tear.",
+            ] },
+            { h: "🖌 Remove a thing you paint (a fence, wires, a sign)", items: [
+              "Image to image → ✨ Edit with words → 🎭 Transform a person → 🛠 Edit, restore &amp; technical → <b>🖌 Remove what you paint</b>. Drop the photo, press <b>🖌 Paint over what to remove</b> and paint over it on the picture (a fence: all of the wire, a little wider). Type what it is in <b>What to remove</b> (“the chain-link fence”), then press <b>✨ Edit</b>.",
+              "Only the painted part changes (made a little wider, so no edge of a wire is left); what was behind it is drawn in by the edit model. If a bit is left, paint over it and run it again on the result.",
+              "In Chain: <b>📚 Templates → 🖌 Remove a thing</b>: 🎯 Select finds it by name, then Edit with words takes it out. Change “the fence” in both steps.",
+            ] },
             { h: "🧩 Combine: add a character to a scene", items: [
               "In <b>Image to image</b>, drop the <b>scene</b> as the picture, pick <b>🧩 Combine</b>, and drop the character (a person, a cartoon character, a pet, a product) under <b>Add to the scene</b>. Up to 3: they're numbered 2, 3 and 4 (the scene is 1), so you can say “picture 2 sits on the bench, picture 3 stands behind her”.",
               "Say what you want in <b>3 · Prompt</b>: where, doing what (“on the left, sitting on the steps, reading”). Leave it empty and it's put in where it fits. Press <b>🧩 Combine</b>.",
@@ -7738,7 +7778,7 @@ const protoartApp = createApp({
         const sw = this.swapModel;
         return "😀 Face swap uses its own model" + (sw && sw.label ? ": " + sw.label.replace(/^★\s*/, "") : " (below)");
       }
-      if (m === "mockup") return "🛹 Mockup: no AI model";
+      if (m === "mockup") return this.mock && this.mock.torn ? "📜 Torn paper: no AI model" : "🛹 Mockup: no AI model";
       if (m === "remove") return "🩹 Remove uses its own (LaMa)";
       if (m === "relight") return "💡 Relight uses its own model (below)";
       return "";
@@ -10051,6 +10091,15 @@ const protoartApp = createApp({
         const w = Math.abs(s.end.x - s.start.x), h = Math.abs(s.end.y - s.start.y);
         if (w > 6 && h > 6) this.objectSelect(x0, y0, w, h, s.sub);
       }
+    },
+    pickPaintArea() {  // 🖌 Remove what you paint: the brush, the picture brought into view, and what to do
+      this.setMaskTool("brush");
+      this.mask.erase = false;
+      this.$nextTick(() => {
+        const el = document.querySelector(".mask-editor");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      this.status = "🖌 Paint over what to remove on the picture (all of it, a little wider), say what it is in the box, then press ✨ Edit";
     },
     pickPersonBox() {  // 🧑 Head swap in a group photo: the ▭ Box tool, the picture brought into view, and what to do
       this.maskClear();

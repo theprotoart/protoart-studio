@@ -4976,7 +4976,8 @@
           <button v-show="inI2iGroup('combine')" :class="{cant: !!i2iModeWhy('combine'), on: i2iView !== 'canvas' && form.i2i_mode === 'combine'}" @click="pickI2iMode('combine')" :title="i2iModeWhy('combine') ? '⛔ ' + i2iModeWhy('combine') : `Put a character (or anything) from another picture into this scene, just by asking: “add this character sitting on the bench”. Its light is matched to the scene`">🧩 Combine</button>
           <button v-show="i2iGroup() === 'combine'" :class="{cant: !!i2iModeWhy('tryon'), on: i2iView !== 'canvas' && isTryOn()}" @click="pickTryOn()" :title="i2iModeWhy('tryon') ? '⛔ ' + i2iModeWhy('tryon') : `Try clothes on the person in this picture: drop a jacket, trousers or a skirt, shoes, and a hat, bag or jewellery in their own boxes (pictures, words or both), or a whole outfit. Only what you add changes`">👗 Try on clothes</button>
           <button v-show="i2iGroup() === 'combine'" :class="{cant: !!i2iModeWhy('mix'), on: i2iView !== 'canvas' && form.i2i_mode === 'edit' && i2iMix}" @click="pickMix()" :title="i2iModeWhy('mix') ? '⛔ ' + i2iModeWhy('mix') : `Two pictures made into one: a recipe for each (a product into a scene, a character into a pose, a style onto a photo…), with Picture 1 and Picture 2 in their boxes`">🧩 Mix two pictures</button>
-          <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup'}" @click="pickI2iMode('mockup')" title="Print your design on a blank product (a skateboard deck, a t-shirt, a mug): exactly as it is, with the product's light and shade, no AI redraw. 🌀 Wrap bends it with the folds and curves, with a displacement map">🛹 Mockup &amp; 🌀 Wrap</button>
+          <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup' && !mock.torn}" @click="mock.torn = false; pickI2iMode('mockup'); mockPreview()" title="Print your design on a blank product (a skateboard deck, a t-shirt, a mug): exactly as it is, with the product's light and shade, no AI redraw. 🌀 Wrap bends it with the folds and curves, with a displacement map">🛹 Mockup &amp; 🌀 Wrap</button>
+          <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup' && mock.torn}" @click="mockKind(true)" title="A torn piece of paper: paint around the eyes (or a face, an object) and a second picture shows through a ragged hole with a white paper edge and a soft shadow (no AI)">📜 Torn paper</button>
           <button v-show="inI2iGroup('camera')" :class="{cant: !!i2iModeWhy('camera'), on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" :title="i2iModeWhy('camera') ? '⛔ ' + i2iModeWhy('camera') : `See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)`">📷 Camera angle</button>
           <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
           <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap' && !isHeadSwap()}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
@@ -5296,6 +5297,14 @@
               <input ref="tfPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="tfPicked">
             </div>
             <div class="hint">{{ editRecipe().tip }}<template v-if="editRecipe().slots.length"> The words in [BRACKETS] in the prompt are filled in from the boxes when you press Generate; edit the rest of the prompt as you like.</template></div>
+            <div v-if="editRecipe().paint" class="pick-person">
+              <button class="pick-person-btn" :class="{done: maskIsFor('i2i', form.init_image)}" @click="pickPaintArea()" title="Paint with the brush over everything to remove (a fence: all of the wire, a little wider). Only the painted part is changed">
+                <span class="pp-icon">🖌</span>
+                <span v-if="!maskIsFor('i2i', form.init_image)"><b>Paint over what to remove</b><small>on the picture below, then say what it is</small></span>
+                <span v-else><b>✓ Painted</b><small>click to paint more</small></span>
+              </button>
+              <button v-if="maskIsFor('i2i', form.init_image)" class="link" @click="maskClear()">✕ clear the painting</button>
+            </div>
             <div v-if="tfBuild().refs.length > editRefMax()" class="hint warn">{{ tfBuild().refs.length }} pictures in the boxes, and this edit model takes {{ editRefMax() }}: type some items instead, or pick FLUX 3 or MiniMax-H3 as the edit model.</div>
             <div v-if="!form.init_image && !(editRecipe().group === 'shape' && (form.tf.words.word || '').trim())" class="hint warn">{{ editRecipe().group === 'shape' ? 'Type a word, or drop a black shape on white in the first box.' : 'Drop ' + (editRecipe().p1 === 'the photo' ? 'the photo' : editRecipe().p1 === 'the shape' ? 'a picture of the object or shape' : editRecipe().p1 === 'your picture' ? 'your picture' : 'a photo of the person') + ' in the first box.' }}</div>
           </div>
@@ -5572,6 +5581,23 @@
           <div class="hint">Tip: add what the picture is made of (“detailed fur, embroidered fabric”), not the scene.</div>
         </template>
         <template v-else-if="form.i2i_mode === 'mockup'">
+          <template v-if="mock.torn">
+          <div class="hint">📜 A torn piece of paper: <b>picture 1</b> is the outside (a painting, a portrait), and a <b>second picture</b> shows through a ragged hole where you paint, with a white paper edge and a soft shadow. Nothing is redrawn. Tip: make the second picture from the first (✨ Edit with words: “a realistic photo of her”) so the eyes line up.</div>
+          <div class="mock-head">Shows through the tear</div>
+          <div class="mock-design" :class="{over: mock.over}" @dragover.prevent="mock.over = true" @dragleave="mock.over = false" @drop.prevent="mockDrop">
+            <img v-if="mock.design" :src="fileUrl(mock.design)" alt="">
+            <span v-else class="hint">Drop the second picture here</span>
+            <span class="mock-design-btns">
+              <button class="ghost small" @click="$refs.mockPick.click()">Choose…</button>
+              <button class="ghost small" @click="mockPickDesign">From the Library…</button>
+              <button v-if="mock.design" class="link" @click="mockSet('design', '')">remove</button></span>
+            <input ref="mockPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" style="display:none" @change="mockDesignFile">
+          </div>
+          <label class="mock-slider" title="How wide the white strip of torn paper is">Paper edge <input type="range" min="0" max="1" step="0.01" :value="mock.edge" @input="mockSet('edge', +$event.target.value)"> {{ Math.round(mock.edge * 100) }}%</label>
+          <label class="mock-slider" title="Make the second picture bigger or smaller (drag the preview to move it)">Scale <input type="range" min="0.5" max="2.5" step="0.01" :value="mock.scale" @input="mockSet('scale', +$event.target.value)"> {{ Math.round(mock.scale * 100) }}%</label>
+          <div class="row mock-row"><button class="ghost small" @click="mockSet('seed', (mock.seed + 1) % 1000)" title="The same area, torn a different way">🎲 Tear it again</button></div>
+          </template>
+          <template v-else>
           <div class="hint">Your design printed on the blank product in 1 · Picture, exactly as it is: the product's light, shade and texture show through, nothing is redrawn. A product on a plain background is found by itself; on a busy one, 🖌 paint the print area on the picture, ✂ Cut it out first or use 📌 Corner pins.</div>
           <div class="mock-head">Your design</div>
           <div class="mock-design" :class="{over: mock.over}" @dragover.prevent="mock.over = true" @dragleave="mock.over = false" @drop.prevent="mockDrop">
@@ -5611,8 +5637,9 @@
             <label class="mock-slider" title="How far the design moves left / right with the shape (Photoshop's Horizontal scale)">↔ Horizontal <input type="range" min="0" max="2" step="0.05" :value="mock.wrapX" @input="mockSet('wrapX', +$event.target.value)"> {{ Math.round(mock.wrapX * 100) }}%</label>
             <label class="mock-slider" title="How far the design moves up / down with the shape (Photoshop's Vertical scale)">↕ Vertical <input type="range" min="0" max="2" step="0.05" :value="mock.wrapY" @input="mockSet('wrapY', +$event.target.value)"> {{ Math.round(mock.wrapY * 100) }}%</label>
           </template>
-          <div class="mock-head">🖌 Print area <span class="hint">(optional)</span></div>
-          <div class="hint">On any photo (a jersey on a person), paint or select the print area on the picture: the design goes only there. Multiply with Texture keeps the folds' shading on it.</div>
+          </template>
+          <div class="mock-head">🖌 {{ mock.torn ? 'Where it tears' : 'Print area' }} <span class="hint">{{ mock.torn ? '(paint it)' : '(optional)' }}</span></div>
+          <div class="hint">{{ mock.torn ? 'Paint over the part to tear open (the eyes, a face, an object) on the picture: the tear wanders a little around your painting, like real torn paper.' : "On any photo (a jersey on a person), paint or select the print area on the picture: the design goes only there. Multiply with Texture keeps the folds' shading on it." }}</div>
           <div class="mask-tools mock-paint">
             <div class="sel-tools" role="toolbar" aria-label="Painting and selection tools">
               <button v-for="t in SEL_TOOLS" :key="t.id" class="sel-tool" :class="{on: (mask.tool || 'brush') === t.id}" @click="setMaskTool(t.id)" :title="t.tip"><span>{{ t.icon }}</span><small>{{ t.label }}</small></button>
@@ -6607,7 +6634,7 @@
       </div>
 
       <div class="actions" :class="{busy}">
-        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'mockup' ? '🛹 Save the mockup' : form.i2i_mode === 'detail' ? '🔍 Add detail' + (busy ? ' (queue)' : '') : form.i2i_mode === 'hands' ? '🖐 Fix hands' + (busy ? ' (queue)' : '') : form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
+        <button class="primary" @click="generateI2I" :disabled="backendDead">{{ form.i2i_mode === 'mockup' ? (mock.torn ? '📜 Save' : '🛹 Save the mockup') : form.i2i_mode === 'detail' ? '🔍 Add detail' + (busy ? ' (queue)' : '') : form.i2i_mode === 'hands' ? '🖐 Fix hands' + (busy ? ' (queue)' : '') : form.i2i_mode === 'camera' ? (form.cam.turnaround ? '📷 Make 8 views' : '📷 New angle') + (busy ? ' (queue)' : '') : form.i2i_mode === 'combine' ? '🧩 Combine' + (busy ? ' (queue)' : '') : form.i2i_mode === 'peel' ? '🧅 Peel off' : form.i2i_mode === 'faceswap' ? '🔁 Swap face' + (busy ? ' (queue)' : '') : form.i2i_mode === 'text' ? (txIn('i2i') ? '💾 Save the text' : '🧽 Clear the text' + (busy ? ' (queue)' : '')) : form.i2i_mode === 'relight' ? '💡 Relight' + (busy ? ' (queue)' : '') : form.i2i_mode === 'remove' ? '🩹 Remove' + (busy ? ' (queue)' : '') : form.i2i_mode === 'edit' ? '✨ Edit' + (busy ? ' (queue)' : '') : form.i2i_mode === 'outpaint' && form.outpaint_engine !== 'model' ? '↔ Expand' + (busy ? ' (queue)' : '') : busy ? 'Add to queue' : 'Generate' }}</button>
         <div v-if="busy" class="stop-group">
           <button v-if="runningJob || queue.length" class="ghost pause-btn" :class="{on: paused}" @click="togglePause"
                   :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
@@ -6659,15 +6686,15 @@
           : 'FLUX.2 Klein with its outpaint LoRA continues any picture, on any Mac. Each fill is also kept in the Library.' }}</div>
       </div>
       <div v-if="form.i2i_mode === 'mockup' && i2iView !== 'canvas'" class="card mockup-card">
-        <h3>🛹 Mockup <span class="hint">· {{ !form.init_image ? 'add the blank product in 1 · Picture' : !mock.design ? 'add your design on the left' : mock.pins ? 'drag the pins onto the corners' : 'drag to move the design' }}</span></h3>
+        <h3>{{ mock.torn ? '📜 Torn paper' : '🛹 Mockup' }} <span class="hint">· {{ mock.torn ? (!form.init_image ? 'add the picture to tear in 1 · Picture' : !mock.design ? 'add the picture that shows through, on the left' : !mockArea() ? 'paint where it tears' : 'drag to move the picture inside') : !form.init_image ? 'add the blank product in 1 · Picture' : !mock.design ? 'add your design on the left' : mock.pins ? 'drag the pins onto the corners' : 'drag to move the design' }}</span></h3>
         <div v-if="mock.prev" class="mock-stage" :class="{pins: mock.pins}" @pointerdown="mockDown" @pointermove="mockMove" @pointerup="mockUp" @pointercancel="mockUp">
           <img :src="mock.prev.data" alt="" draggable="false">
           <template v-if="mock.pins && mock.corners"><i v-for="(c, i) in mock.corners" :key="i" class="mock-pin" :style="mockPinStyle(c)"></i></template>
         </div>
-        <div v-else class="hint mock-empty">The preview shows here once there's a product and a design.</div>
+        <div v-else class="hint mock-empty">{{ mock.torn ? 'The preview shows here once there are two pictures and a painted area.' : "The preview shows here once there's a product and a design." }}</div>
         <div v-if="mock.err" class="warn-text">{{ mock.err }}</div>
-        <div class="row"><button class="primary" @click="mockSave" :disabled="!mock.prev || backendDead">🛹 Save the mockup</button>
-          <span class="hint">Full size, into the Library. Then ✨ Edit with words can put it in a scene (“on a skate park ramp at sunset”).</span></div>
+        <div class="row"><button class="primary" @click="mockSave" :disabled="!mock.prev || backendDead">{{ mock.torn ? '📜 Save' : '🛹 Save the mockup' }}</button>
+          <span class="hint">{{ mock.torn ? 'Full size, into the Library.' : 'Full size, into the Library. Then ✨ Edit with words can put it in a scene (“on a skate park ramp at sunset”).' }}</span></div>
       </div>
       <div v-if="h3LicenceShown()" class="card cn-guide model-guide h3-licence">
         <div class="cn-guide-head"><h3>📜 MiniMax-H3-Image · licence</h3></div>

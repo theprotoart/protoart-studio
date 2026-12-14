@@ -8741,6 +8741,10 @@ class Engine:
         if mask is not None:
             # only the painted area changes, with a soft edge; everything else is the untouched original
             m = mask.convert("L").point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MaxFilter(5))
+            if args.get("recipe") == "tf_remove_painted":
+                # 🖌 Remove what you paint: a little wider than the paint, so no edge of a fence wire or a sign is left
+                grow = max(3, min(image.size) // 120) | 1
+                m = mask.convert("L").point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MaxFilter(grow))
             m = m.filter(ImageFilter.GaussianBlur(max(2, min(image.size) // 200)))
             if args.get("recipe") in ("head_swap", "character_swap", "replace_subject") and _is_box(mask):
                 # 🧑 a ▭ box around a head: a wide soft edge inside the box, so no straight seam shows round the new head
