@@ -9163,10 +9163,20 @@ const protoartApp = createApp({
     async generate() {
       if (!(await this.slowCheck("create"))) return;
       await this.createPicsCheck();
-      this.dropMismatchedLoras();
-      if (this.rnd.every) this.randomPrompt();  // 🎲 a new random prompt each time
-      if (this.loraRand.every && this.randomPool.length) await this.randomLoras(true);
-      const ga = this.createArgs();
+      // (Create's picture started while Image to image is open — a repeat, a queued run — uses Create's own prompt, and a
+      // 🎲 new random prompt goes into Create's box: it was written into Image to image's prompt, and a 🧑 Head swap there
+      // then drew a library)
+      const away = this.form.prompt_owner === "i2i";
+      if (away) this.swapPrompts("create");
+      let ga;
+      try {
+        this.dropMismatchedLoras();
+        if (this.rnd.every) this.randomPrompt();  // 🎲 a new random prompt each time
+        if (this.loraRand.every && this.randomPool.length) await this.randomLoras(true);
+        ga = this.createArgs();
+      } finally {
+        if (away) this.swapPrompts("i2i");
+      }
       if (this.fastEngineBlockers && !this.fastEngineBlockers.length) ga.ui_engine = "mlx";  // (its own time-left figures)
       const res = await this.runJob("generate", ga);
       if (res) this.models = await call("list_models"); // refresh "downloaded" flags
