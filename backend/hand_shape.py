@@ -84,6 +84,26 @@ class HandPose:
         return decode(simcc_x, simcc_y, center, scale)
 
 
+def hand_size(p):
+    """The hand's size (palm length, wrist → middle knuckle) for the finger widths, read robustly: a hand seen from
+    the back or with its wrist in a sleeve has a short wrist → knuckle line in the picture, which drew thin, rake-like
+    fingers. The knuckles' span and the fingers' lengths say how big it really is."""
+    p = np.asarray(p, np.float32)
+    palm = float(np.linalg.norm(p[9] - p[0]))
+    span = float(np.linalg.norm(p[5] - p[17])) * 1.25  # (the knuckles span about 0.8 of the palm's length)
+    fingers = [float(np.linalg.norm(p[b] - p[a])) + float(np.linalg.norm(p[c] - p[b])) + float(np.linalg.norm(p[d] - p[c]))
+               for a, b, c, d in (FINGERS["index"], FINGERS["middle"], FINGERS["ring"])]
+    return max(palm, span, float(np.median(fingers)) * 1.05)
+
+
+def confident(scores):
+    """🖐 A skeleton sure enough to redraw a hand to (Klein copies its shape closely): most points clearly found. An
+    unsure one (a hand half hidden, small or blurred in an old photo) drew a wrong hand: then the hand is redrawn
+    without it."""
+    sc = np.asarray(scores, np.float32)
+    return sc.size == 21 and float(sc.mean()) >= 0.5 and int((sc < 0.3).sum()) <= 2
+
+
 def usable(pts, scores, box=None, min_score=0.25):
     """A skeleton worth drawing: most points found, the hand not tiny, and (with a box) inside it more or less."""
     pts, scores = np.asarray(pts, np.float32), np.asarray(scores, np.float32)
@@ -108,7 +128,7 @@ def render(pts, size, ss=2):
     from PIL import Image
     p = np.asarray(pts, np.float32) * ss
     W = int(size * ss)
-    hand = float(np.linalg.norm(p[9] - p[0]))
+    hand = hand_size(p)
     depth = np.zeros((W, W), np.float32)
     sil = np.zeros((W, W), np.uint8)
 
@@ -162,3 +182,33 @@ def box_in_crop(box, region, work):
     left, top, right, bottom = region
     k = work / max(1, right - left)
     return [(box[0] - left) * k, (box[1] - top) * k, (box[2] - left) * k, (box[3] - top) * k]
+
+
+def skin_guide(crop, depth, sil, box=None, side=None):
+    """🖐 Klein's picture 2: the crop with the correct hand drawn in the hand's OWN skin colour (taken from the crop
+    around the hand), shaded by the depth map, so Klein copies a shape and not a colour. A grey depth map as picture 2
+    made the redrawn fingers grey / bluish. side: made smaller (fewer picture tokens: each step is quicker).
+    crop: PIL RGB (work × work); depth: PIL RGB; sil: PIL L; box: the hand in crop pixels. -> PIL RGB."""
+    import cv2
+    from PIL import Image
+    c = np.asarray(crop.convert("RGB"), np.float32)
+    h, w = c.shape[:2]
+    d = np.asarray(depth.convert("L").resize((w, h), Image.BILINEAR), np.float32) / 255.0
+    m = np.asarray(sil.convert("L").resize((w, h), Image.BILINEAR), np.float32) / 255.0
+    pick = m > 0.5
+    m = (d > 0.05).astype(np.float32)  # (painted only where the hand is: the outline mask is drawn a little bigger)
+    if box is not None:  # the skin colour: the crop's pixels inside both the hand's box and the drawn hand
+        x1, y1, x2, y2 = (int(round(v)) for v in box)
+        inside = np.zeros_like(pick)
+        inside[max(0, y1):max(0, y2), max(0, x1):max(0, x2)] = True
+        if (pick & inside).sum() > 50:
+            pick = pick & inside
+    px = c[pick] if pick.sum() > 50 else c.reshape(-1, 3)
+    lum = px @ np.float32([0.299, 0.587, 0.114])
+    lo, hi = np.percentile(lum, [35, 85])  # skin, not the dark gaps or bright highlights between the old fingers
+    skin = px[(lum >= lo) & (lum <= hi)].mean(axis=0) if ((lum >= lo) & (lum <= hi)).any() else px.mean(axis=0)
+    shade = 0.62 + 0.55 * np.clip((d - 0.5) / 0.4, 0, 1)  # the dome: nearer = lighter
+    hand = np.clip(skin[None, None, :] * shade[..., None], 0, 255)
+    a = cv2.GaussianBlur(m, (0, 0), max(1.0, w / 400))[..., None]
+    out = Image.fromarray((c * (1 - a) + hand * a).astype(np.uint8))
+    return out.resize((side, side), Image.LANCZOS) if side and side < w else out

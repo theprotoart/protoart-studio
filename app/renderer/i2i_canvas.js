@@ -131,7 +131,7 @@
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
         i2iMix: false,  // 🧩 Combine → Mix two pictures: Edit with words' two-picture recipes, shown under Combine
-        hf: { model: "", amount: 0.5, shape: true, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands
+        hf: { model: "", amount: 0.5, shape: false, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands
         det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
@@ -175,7 +175,7 @@
         const boxes = mine ? h.picks.map((i) => h.boxes[i]).filter(Boolean) : null;
         if (mine && !boxes.length) return (this.error = "Pick at least one hand on the picture (click its box), or draw a box round it.");
         return this.runJob("face_redraw", { path: f.init_image, model: m.id, target: "hands", strength: Number(this.hf.amount) || 0.5,
-                                            prompt: (this.hf.prompt || "").trim(), seed: f.seed, hand_shape: this.hf.shape !== false, ...(boxes ? { boxes } : {}) });
+                                            prompt: (this.hf.prompt || "").trim(), seed: f.seed, hand_shape: this.hf.shape === true, ...(boxes ? { boxes } : {}) });
       },
       async hfFind() {  // 🔍 the hands in the picture, as boxes to pick (all picked to start)
         const f = this.form, h = this.hf;

@@ -9451,7 +9451,8 @@ class Engine:
         # 🖐 a correct hand shape to follow (hand_shape: a skeleton found in each hand, drawn as a depth map), for
         # Z-Image (its Union ControlNet, depth) and Klein (a second picture); other models redraw as before
         maps, union = [None] * len(boxes), None
-        if hands and args.get("hand_shape", True) is not False and (edit or spec.get("family") == "zimage"):
+        if hands and args.get("hand_shape") is True and (edit or spec.get("family") == "zimage"):  # (opt-in: on real
+            # photos the hand finder can be sure of a wrong pose, and the hand was redrawn to it)
             self.emit({"type": "status", "msg": "🖐 Fix hands: finding each hand's fingers…"})
             maps = self._hand_maps(image, boxes, work)
             if any(m is not None for m in maps) and not edit:
@@ -9491,14 +9492,21 @@ class Engine:
                        "steps": steps, "cfg": float(spec["defaults"].get("cfg") or 1.0), "seed": seed + i,
                        "out": str(tout), "preview": False}
                 hmap = maps[i] if hands else None
-                if hmap is not None:
+                if hmap is not None and edit:  # 🖐 Klein: the correct hand drawn in its own skin colour on the crop
+                    import hand_shape
+                    sil = hmap.info.get("silhouette") or hmap.convert("L").point(lambda v: 255 if v > 8 else 0)
+                    hand_shape.skin_guide(crop, hmap, sil, hand_shape.box_in_crop(box, region, work),
+                                          side=min(512, work)).save(tmap)
+                elif hmap is not None:
                     hmap.save(tmap)
                 if edit:  # ✏️ Klein: "fix the hand", the crop as the picture it edits
                     req.update(prompt=self._fix_words(what, box, region, prompt), cfg=1.0, image_paths=[str(tin)])
-                    if hmap is not None:  # 🖐 picture 2: the hand's correct shape, as a depth map
-                        req.update(prompt=req["prompt"] + " Picture 2 is a depth map of a correct hand in this pose: "
-                                   "make the hand's fingers and outline match it, five fingers, as a real hand in the "
-                                   "photo (don't draw the map itself).", image_paths=[str(tin), str(tmap)])
+                    if hmap is not None:  # 🖐 picture 2: the same photo with the hand's correct shape roughly painted
+                        # in its own skin colour (smaller, so each step is quicker)
+                        req.update(prompt=req["prompt"] + " Picture 2 is the same photo with the correct hand roughly "
+                                   "painted in: give the hand in picture 1 that pose, outline and five fingers, as a real, "
+                                   "detailed hand with the skin colour, light and grain of the photo (not flat or painted).",
+                                   image_paths=[str(tin), str(tmap)])
                 elif union:  # 🖐 Z-Image follows the hand-shape map (Union ControlNet, depth); a hand with no map
                     # goes through the same model with the control off
                     req = {"cmd": "control_generate", "kind": "zimage_depth", "cn_file": union, "cn_config": self.ZTILE_CONFIG,
@@ -9511,7 +9519,11 @@ class Engine:
                     req.update(init_image=str(tin), image_strength=1.0 - (min(0.8, change + 0.15) if hands else change))
                 self.mlx.request(req, on_event=on_event)
                 new = Image.open(tout).convert("RGB").resize(crop.size, Image.LANCZOS)
-                new = color_match.keep_tones(new, crop)
+                if hands:  # (the colour cast put right from what wasn't redrawn: keep_tones painted the old picture's
+                    # local colours onto the new fingers, a finger over a dark jacket came out grey and dirty)
+                    new = color_match.match_around(new, crop, mask)
+                else:
+                    new = color_match.keep_tones(new, crop)
                 out = detailer.paste_back(out, new, region, mask)
         except mlx_engine.CancelledError:
             raise Cancelled()
@@ -9636,11 +9648,12 @@ class Engine:
                 print(f"[hands] keypoints failed: {e}", file=sys.stderr, flush=True)
                 out.append(None)
                 continue
-            if not hand_shape.usable(pts, scores, box):
+            if not hand_shape.usable(pts, scores, box) or not hand_shape.confident(scores):
                 out.append(None)
                 continue
             _c, region, _m = detailer.box_crop(image, box, padding=2.5, work=work)
-            depth, _sil = hand_shape.render(hand_shape.to_crop(pts, region, work), work)
+            depth, sil = hand_shape.render(hand_shape.to_crop(pts, region, work), work)
+            depth.info["silhouette"] = sil  # (🖐 Klein's skin-coloured guide needs the hand's outline too)
             out.append(depth)
         return out
 

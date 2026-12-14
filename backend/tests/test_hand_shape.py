@@ -88,7 +88,7 @@ def test_fix_hands_zimage_follows_the_shape(tmp_path):
     e, seen, model = _engine(tmp_path, "zimage")
     try:
         rec = e.face_redraw({"model": model, "target": "hands", "boxes": [[0.3, 0.3, 0.45, 0.5], [0.6, 0.3, 0.75, 0.5]],
-                             "strength": 0.5, "seed": 4})
+                             "strength": 0.5, "seed": 4, "hand_shape": True})
     finally:
         _done(seen)
     a, b = seen["reqs"]
@@ -101,11 +101,12 @@ def test_fix_hands_zimage_follows_the_shape(tmp_path):
 def test_fix_hands_klein_gets_a_second_picture(tmp_path):
     e, seen, model = _engine(tmp_path, "flux2")
     try:
-        e.face_redraw({"model": model, "target": "hands", "boxes": [[0.3, 0.3, 0.45, 0.5]], "strength": 0.5, "seed": 4})
+        e.face_redraw({"model": model, "target": "hands", "boxes": [[0.3, 0.3, 0.45, 0.5]], "strength": 0.5, "seed": 4,
+                       "hand_shape": True})
     finally:
         _done(seen)
     (a,) = seen["reqs"]
-    assert a["cmd"] == "generate" and len(a["image_paths"]) == 2 and "depth map of a correct hand" in a["prompt"]
+    assert a["cmd"] == "generate" and len(a["image_paths"]) == 2 and "correct hand roughly painted in" in a["prompt"]
 
 
 def test_fix_hands_shape_off(tmp_path):
@@ -116,3 +117,61 @@ def test_fix_hands_shape_off(tmp_path):
         _done(seen)
     (a,) = seen["reqs"]
     assert a["cmd"] == "generate" and "init_image" in a  # as before
+
+
+def test_klein_gets_the_hand_in_its_own_skin_colour_not_a_grey_map():
+    """🖐 A grey depth map as Klein's picture 2 made the new fingers grey / bluish: the guide is now the crop with
+    the correct hand painted in the hand's own skin colour, made smaller (quicker steps)."""
+    import numpy as np
+    from PIL import Image
+    crop = Image.new("RGB", (256, 256), (30, 30, 40))  # a dark jacket
+    a = np.asarray(crop).copy()
+    a[60:200, 70:190] = (150, 100, 70)  # the old hand: brown skin
+    crop = Image.fromarray(a)
+    depth, sil = H.render(OPEN_HAND, 256)
+    g = H.skin_guide(crop, depth, sil, [70, 60, 190, 200], side=128)
+    assert g.size == (128, 128)
+    ga = np.asarray(g.resize((256, 256))).astype(int)
+    hand = np.asarray(sil.resize((256, 256))) > 200
+    r, gg, b = ga[hand].mean(axis=0)
+    assert r > gg > b and r - b > 25  # skin-coloured (warm), not grey
+    assert tuple(ga[5, 5]) == (30, 30, 40) or abs(ga[5, 5] - [30, 30, 40]).max() < 6  # the rest is the photo
+
+
+def test_hand_colours_are_matched_from_around_the_hand_only():
+    """keep_tones painted the old picture's local colours onto moved fingers (grey fingertips over a dark jacket);
+    match_around corrects only the overall cast, measured outside the redrawn part."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    import color_match
+    orig = Image.new("RGB", (200, 200), (30, 30, 40))
+    new = Image.new("RGB", (200, 200), (30, 30, 40))
+    ImageDraw.Draw(new).rectangle([80, 80, 120, 180], fill=(160, 110, 80))  # a new finger, over the jacket
+    mask = Image.new("L", (200, 200))
+    ImageDraw.Draw(mask).rectangle([60, 60, 140, 190], fill=255)
+    out = np.asarray(color_match.match_around(new, orig, mask)).astype(int)
+    assert out[150, 100][0] > 120 and out[150, 100][0] - out[150, 100][2] > 40  # still skin, not the jacket's colour
+    src = open("engine.py").read()
+    assert "color_match.match_around(new, crop, mask)" in src and "hand_shape.skin_guide(crop, hmap, sil" in src
+
+
+def test_hand_shape_is_opt_in_and_needs_a_sure_skeleton(tmp_path):
+    """On a real photo the hand finder drew wrong poses (a curled hand as splayed fingers): the shape is off unless
+    asked for, and then only a confidently found skeleton is used. Fingers are sized from the knuckles and finger
+    lengths too (a hand seen from the back drew thin, rake-like fingers)."""
+    import numpy as np
+    e, seen, model = _engine(tmp_path, "flux2")
+    try:
+        e.face_redraw({"model": model, "target": "hands", "boxes": [[0.3, 0.3, 0.45, 0.5]], "strength": 0.5, "seed": 4})
+    finally:
+        _done(seen)
+    (a,) = seen["reqs"]
+    assert len(a["image_paths"]) == 1  # no hand_shape: Klein just fixes the hand
+    assert H.confident(np.full(21, 0.8)) and not H.confident(np.r_[np.full(18, 0.8), [0.1, 0.1, 0.2]])
+    assert not H.confident(np.full(21, 0.45))
+    squashed = OPEN_HAND.copy().astype(np.float32)
+    squashed[0] = squashed[9] + (squashed[0] - squashed[9]) * 0.25  # the wrist seen end-on: a short palm line
+    assert H.hand_size(squashed) > 0.8 * H.hand_size(OPEN_HAND)
+    for f in ("i2i_canvas.js", "flow.js"):
+        src = (Path(__file__).resolve().parents[2] / "app" / "renderer" / f).read_text()
+        assert "hand_shape: this.hf.shape === true" in src or "hand_shape: n.handShape === true" in src

@@ -144,6 +144,26 @@ def match_subject(image, matte, direction="subject", strength=0.7, light=0.5, re
 
 
 # ------------------------------------------------------------------------- 🎨 Keep the original's colours (edits)
+def match_around(result, original, mask, strength=1.0):
+    """The result's colours moved towards the original's (as match_global), measured only OUTSIDE `mask` (L, 0..255,
+    the part that was redrawn), so the overall cast is put right without painting the original's local colours onto
+    what moved. 🖐 Fix hands: a finger now over a dark jacket kept the jacket's colour with keep_tones (grey, dirty
+    looking fingertips)."""
+    r = np.asarray(result.convert("RGB"), dtype=np.float32)
+    o = np.asarray(original.convert("RGB").resize(result.size, Image.BILINEAR), dtype=np.float32)
+    m = np.asarray(mask.convert("L").resize(result.size, Image.BILINEAR), dtype=np.float32) / 255.0
+    keep = (1.0 - m) ** 2
+    if float(keep.sum()) < 0.05 * keep.size:  # (almost all of it was redrawn: the whole picture is the measure)
+        keep = np.ones_like(keep)
+    rl, ol = _to_lab(r), _to_lab(o)
+    rm, rs = _stats(rl, keep)
+    om, os_ = _stats(ol, keep)
+    moved = (rl - rm) / rs * os_ + om
+    s = max(0.0, min(1.0, float(strength)))
+    out = _from_lab(rl + (moved - rl) * s)
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
 def match_global(result, original, strength=1.0):
     """The result's colours moved towards the original's (Reinhard: each Lab channel's mean and spread, like ComfyUI's
     Color Match node), by `strength` 0..1. For edits that should keep the picture's colours: Klein / FLUX 3 sometimes
