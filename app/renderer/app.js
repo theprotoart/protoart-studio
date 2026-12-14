@@ -254,12 +254,13 @@ function defaultPost() {  // Tools settings on a fresh install
     relight: { prompt: "", subject: "", direction: "none", model: "", size: 640, hires: true, speed: "standard", background: "keep", ref_on: false, ref: "",
                shadow: true, blend: true, full_size: true, warmth: 0, colour_on: false, colour: "#ffb066" },
     mesh3d: { steps: 30, octree: 380, faces: 40000 },
+    repair: { kind: "denoise", amount: 1, then_denoise: false },  // 🧹 Photo repair
   };
 }
 // each Tools module's own starting settings (its ↺ reset button); the big ↺ Reset Tools settings does them all
 const TOOL_PARTS = {
   enhance: { post: ["enh", "do_enhance"] }, faces: { post: ["face_strength", "face_model", "face_fidelity", "do_faces"] },
-  depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, dfx: { post: ["dfx", "dfxPick"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
+  depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, repair: { post: ["repair"] }, dfx: { post: ["dfx", "dfxPick"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
   heal: {}, tiled: {}, quant: {}, merge: {}, convert: {},
 };
 // 😀 Expression sheets (📷 Camera angle → Picture layout): the expressions to show, picked in the window
@@ -1626,6 +1627,20 @@ const ADJ_SECTIONS = [
     { k: "cgBalance", label: "Balance", tip: "Left: more of the picture counts as shadows; right: more counts as highlights" } ] },
 ];
 const ADJ_FILTERS = {
+  freq: { label: "Smooth skin", on: "freqOn", paintFirst: true,
+    paintTip: "Smooth skin: paint over the skin (cheeks, forehead, chin), not the eyes, lips, brows or hair · or 🎯 👤 Subject",
+    tip: "Frequency separation, the pro retouching way: blotches, redness and uneven tones even out while the pores and fine texture stay. Switch it on, then 🖌 paint it on over the skin.", sliders: [
+    { k: "fsAmount", label: "Smoothing", min: 0, max: 1, tip: "How much the tones even out" },
+    { k: "fsSize", label: "Size", min: 0, max: 1, tip: "What counts as texture: low keeps only the finest pores, high evens out bigger blotches" },
+    { k: "fsDetail", label: "Texture", min: 0, max: 1.5, tip: "How much of the skin's own texture is put back (1 = all of it; above 1 a little crisper)" }] },
+  dodge: { label: "🔆 Dodge", on: "dodgeOn", paintFirst: true,
+    paintTip: "🔆 Dodge: paint where it should be brighter (cheekbones, the bridge of the nose, the eyes, a highlight in the hair)",
+    tip: "Brighter where you paint, like a darkroom print: shape a face with light, lift the eyes. Use a soft, low-strength brush and build it up.", sliders: [
+    { k: "dgAmount", label: "Brighter", min: 0, max: 1 }] },
+  burn: { label: "🌑 Burn", on: "burnOn", paintFirst: true,
+    paintTip: "🌑 Burn: paint where it should be darker (under the cheekbones, the jaw line, the edges of the picture)",
+    tip: "Darker where you paint: contour a face, deepen shadows, hold back a bright spot. Use a soft, low-strength brush and build it up.", sliders: [
+    { k: "bnAmount", label: "Darker", min: 0, max: 1 }] },
   extract: { label: "Detail Extractor", on: "extractOn", tip: "Pulls out texture everywhere, an HDR-like look.", sliders: [
     { k: "deAmount", label: "Detail", min: 0, max: 1 }, { k: "deContrast", label: "Contrast" }, { k: "deSaturation", label: "Saturation" }],
     seg: { k: "deRadius", label: "Size", options: [[0, "Fine"], [1, "Normal"], [2, "Coarse"]] } },
@@ -2302,6 +2317,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🧹 Photo repair</b> (Tools → 🎛 All modules): <b>🔇 Denoise</b> grainy phone and night photos, <b>🫨 Fix blur</b> from a shaky hand or soft focus (and blocky JPEG edges), <b>🌙 Brighten</b> a photo taken in the dark with natural colour. Each model downloads the first time it's used.",
+              "<b>🧴 Retouching in 🎚 Adjust</b>: <b>Smooth skin</b> (frequency separation: blotches and uneven tones even out, pores stay), <b>🔆 Dodge</b> and <b>🌑 Burn</b> (paint light and shade onto a face, like a darkroom print).",
               "<b>🎯 One-click masks in 🎚 Adjust</b>: pick the step under ◎ Control points, then <b>☁ Sky</b>, <b>👤 Subject</b> or <b>🏞 Background</b>, or drag a <b>▭ Linear</b> or <b>◯ Radial</b> fade on the picture; <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge. Masks made this way are found again on each picture: in a preset you save, and in the Library's batch export.",
               "<b>🚀 Fast fill</b> in 🩹 Remove: a small AI fill model (MI-GAN, ~30 MB the first time), several times quicker than Smart fill.",
               "<b>📜 Torn paper</b> (Image to image → 🧩 Combine → 📜 Torn paper): paint around the eyes (or a face, an object) on picture 1, and a second picture shows through a ragged torn hole with a white paper edge and a soft shadow, like a collage. Paper edge sets how wide the white strip is; 🎲 Tear it again tears it another way. No AI: both pictures stay exactly as they are.",
@@ -3160,6 +3177,7 @@ const protoartApp = createApp({
               "<b>Fix a type</b> (Models tab): <b>🔒</b> locks a row's type so it can't change by accident, and <b>Show all</b> lists every file.",
               "Image prompt (Style / Face…) on a fresh install: the adapter downloads by itself the first time instead of stopping with “does not appear to have a file named…”." ] },
             { h: "🎚 Adjust: edit after generating (Lightroom / Color Efex style)", items: [
+              "<b>🧴 Retouching</b> (Filters): <b>Smooth skin</b> evens out blotches, redness and uneven tones while keeping the pores (frequency separation): switch it on and paint over the skin (or 🎯 👤 Subject, then 🧽 erase the eyes, lips and hair); <b>Size</b> sets how big a blotch it evens out, <b>Texture</b> how much of the skin's texture comes back. <b>🔆 Dodge</b> brightens and <b>🌑 Burn</b> darkens only where you paint: a soft brush at low Strength, built up in strokes, shapes a face with light (cheekbones, the nose, under the jaw).",
               "<b>🎯 Masks</b>: choose the step under <b>◎ Control points for</b> (Light, Color &amp; Presence, or a filter), then press <b>☁ Sky</b> (found in a moment, no download), <b>👤 Subject</b> or <b>🏞 Background</b> (✂ Cut out's model), or press <b>▭ Linear</b> / <b>◯ Radial</b> and drag on the picture (Linear: full where you start, nothing where you let go; Radial: from the middle outwards, with Softness). Several add up (sky + a radial on a face). <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge; 🖌 / 🧽 too.",
               "<b>🧠 Found again on each picture</b>: a mask made only with the 🎯 buttons is kept as steps, so a preset saved with it (＋ Save as preset), the same settings on the next picture, and Library → batch export with that preset find the sky or subject again on every picture. Brushing it by hand makes it an ordinary painted area again.",
               "<b>❄ Cool glamour</b> (Looks): a cool blue glow that streaks sideways from the light, a soft glow and fine grain. <b>Bloom</b> → <b>Style: Motion</b> smears the light in one direction (<b>Direction</b>: 0 or 180 sideways, 90 up and down), <b>Warmth</b> colours the light (left blue, right orange) and <b>Softness</b> spreads it wider.",
@@ -3518,6 +3536,11 @@ const protoartApp = createApp({
               "<b>Colour</b> (or any colour with the colour box), <b>Fabric</b> (the weave you see up close), <b>Wash</b> (Vintage fades it a little, Acid gives bleached marbling) and <b>Light</b>: Window light, Blinds and Palm leaves cast their pattern across the garment and the wall; <b>Backdrop</b> changes the wall's colour.",
               "<b>📸 Save picture</b>: the view as you see it, in the <b>Shape</b> you pick (1:1, 4:5, 9:16, 16:9), at 1080 px (or twice that with Large pictures), into the 📚 Library. <b>🎬 Save a video</b>: a clip (3–12 s, 24 frames a second) of the garment turning round, or rippling with <b>🌬 Wind</b>, into the Library; ■ Stop stops it.",
               "No AI is used and nothing is downloaded: the garments are made by the app itself, so the pictures are yours to use. The 3D drawing uses three.js (MIT).",
+            ] },
+            { h: "🧹 Photo repair: noise, blur, dark photos", items: [
+              "Tools → 🎛 All modules → <b>🧹 Photo repair</b>. Pick <b>🔇 Denoise</b> (speckled phone or night photos), <b>🫨 Fix blur</b> (a little camera shake or soft focus, blocky JPEG edges) or <b>🌙 Brighten</b> (a dark photo; tick <b>🔇 then remove the noise</b> for very dark ones), then press the button. Nothing is redrawn: the photo itself is cleaned.",
+              "<b>Amount</b> mixes in some of the original: a little grain often looks more natural. A badly blurred photo can't be rescued; try ✨ Enhance or 🔍 Add detail for that.",
+              "The models download the first time each is used (Denoise ~464 MB, Fix blur ~272 MB, Brighten ~7 MB), then work offline. NAFNet and Retinexformer, MIT.",
             ] },
             { h: "🔢 Typing exact numbers", items: [
               "Every slider in Tools shows its value in an amber box. <b>Double-click that number</b> to type the value you want (steps, LoRA weight, change strength, text size…), then press <b>Return</b> (or click away). <b>Esc</b> cancels. Values stay within the slider's range, except the text size, which can go past it." ] },
@@ -15951,6 +15974,11 @@ const protoartApp = createApp({
       const label = { lens_blur: "🔭 Lens blur", fog: "🌫 Fog", stereo: "👓 Stereo 3D", normal: "🧊 Normal map" }[id];
       return this.toolRun(label, { action: id, depth_model: this.post.depth.model, ...o });
     },
+    async toolRepair() {  // 🧹 Photo repair: 🔇 denoise · 🫨 fix blur (NAFNet) · 🌙 brighten (Retinexformer)
+      const r = this.post.repair || { kind: "denoise", amount: 1 };
+      const label = { denoise: "Removing noise", deblur: "Fixing blur", lowlight: "Brightening" }[r.kind] || "Repairing";
+      return this.toolRun(label, { action: "repair", kind: r.kind, amount: r.amount ?? 1, then_denoise: r.kind === "lowlight" && !!r.then_denoise });
+    },
     async toolColorize() {  // 🎨 Colourise (DDColor)
       const c = this.post.colorize || { model: "ddcolor", size: 256, amount: 1 };
       return this.toolRun("Colourising", { action: "colorize", colorize_model: c.model, size: c.size, amount: c.amount ?? 1 });
@@ -17290,8 +17318,8 @@ const protoartApp = createApp({
       this.adj.openFilter = this.adj.p[f.on] ? id : (this.adj.openFilter === id ? "" : this.adj.openFilter);
       if (this.adj.p[f.on]) { this.adj.pointTarget = id; this.adj.pointSel = -1; }  // ◎ Add now puts points for this filter
       if (this.adj.p[f.on] && f.paintFirst && !this.adjHasPaint(id) && !this.adjPointCount(id)) {
-        this.adjPaintToggle("paint");  // 🧴 Skin texture: brushed on where the skin is, not on the whole picture
-        this.status = "Skin texture: paint over the skin (cheeks, forehead, nose, chin), not the eyes, lips or hair";
+        this.adjPaintToggle("paint");  // 🧴 Skin texture, smooth skin, dodge & burn: brushed on, not on the whole picture
+        this.status = f.paintTip || "Skin texture: paint over the skin (cheeks, forehead, nose, chin), not the eyes, lips or hair";
       }
       else if (this.adj.pointTarget === id) { this.adj.pointTarget = "base"; this.adj.pointSel = -1; }
     },

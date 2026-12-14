@@ -6628,7 +6628,7 @@ class Engine:
         # "both" = enhance & upscale first, then restore faces on the sharper result (one saved image).
         steps = {"faces": ["faces"], "enhance": ["enhance"], "both": ["enhance", "faces"], "depth": ["depth"],
                  "canny": ["canny"], "pose": ["pose"], "colorize": ["colorize"], "lens_blur": ["depthfx"], "fog": ["depthfx"],
-                 "normal": ["depthfx"], "stereo": ["depthfx"]}.get(action)
+                 "normal": ["depthfx"], "stereo": ["depthfx"], "repair": ["repair"]}.get(action)
         if not steps:
             raise UserError(f"Unknown action: {action}")
         out = image
@@ -6673,6 +6673,42 @@ class Engine:
                 settings["depth_fx"] = {"effect": action, **{k: args[k] for k in ("strength", "focus", "point", "dof", "amount",
                                                                                    "start", "colour", "cool", "mode", "directx")
                                                              if args.get(k) is not None}}
+                continue
+            if step == "repair":  # 🧹 Photo repair: 🔇 denoise / 🫨 fix blur (NAFNet), 🌙 brighten (Retinexformer)
+                import numpy as np
+                import restore_net as rn
+                kind = args.get("kind") if args.get("kind") in rn.KINDS else "denoise"
+                label = {"denoise": "🔇 Removing noise", "deblur": "🫨 Fixing blur", "lowlight": "🌙 Brightening"}[kind]
+                if not rn.is_cached(kind):
+                    import net
+                    if net.strict:
+                        raise UserError(f"{label} needs a one-time download (~{rn.download_mb(kind)} MB), and Strict offline mode is on. "
+                                        "Turn it off in Settings → Privacy.")
+                    self.emit({"type": "status", "msg": f"Downloading the repair model (~{rn.download_mb(kind)} MB, first time only)…"})
+                    net.set_online(True)
+                    try:
+                        model = rn.load(kind, download=True)
+                    except Exception as e:  # noqa: BLE001
+                        raise UserError(f"Couldn't download the repair model: check the internet connection. ({e})")
+                    finally:
+                        net.set_online(False)
+                else:
+                    model = rn.load(kind, download=False)
+                self.emit({"type": "status", "msg": f"{label}…"})
+                prog = lambda d, n: self.emit({"type": "progress", "image": 1, "images": 1, "step": d, "steps": n})  # noqa: E731
+                prog(0, 1)
+                amount = float(args.get("amount", 1.0))
+                try:
+                    res = rn.run(kind, np.asarray(out.convert("RGB")), amount, net=model, progress=prog)
+                    if kind == "lowlight" and args.get("then_denoise"):  # brightening shows the noise in the dark: clean it too
+                        self.emit({"type": "status", "msg": "🔇 Removing the noise it showed…"})
+                        res = rn.run("denoise", res, 1.0, net=rn.load("denoise", download=True), progress=prog)
+                finally:
+                    if 0 < total_ram_gb() < 16:
+                        rn.free()  # (8 GB Macs: not kept next to the image model)
+                out = Image.fromarray(res)
+                settings["repair"] = {"kind": kind, "amount": round(amount, 2), "model": (rn.RETINEX if kind == "lowlight" else rn.NAF[kind])["label"],
+                                      **({"then_denoise": True} if kind == "lowlight" and args.get("then_denoise") else {}), "licence": rn.LICENCE}
                 continue
             if step == "colorize":  # 🎨 Colourise (DDColor): colour for a black-and-white or faded photo
                 import colorize as col

@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  const FILTER_ORDER = ["extract", "dark", "bleach", "glow", "bloom", "blur", "skin", "grain"];
+  const FILTER_ORDER = ["freq", "dodge", "burn", "extract", "dark", "bleach", "glow", "bloom", "blur", "skin", "grain"];
   // Camera Raw's Color Mixer (HSL): the eight colour bands, centred at these hues (degrees)
   const MIX_HUES = ["red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta"];
 
@@ -27,6 +27,9 @@
       blurOn: false, bzSize: 0.3, bzMix: 1, bzKind: 0,
       skinOn: false, skAmount: 0.5, skSize: 0.35, skFine: 0.5, skFreckles: 0, skSeed: 0,
       grainOn: false, grainAmount: 0.5, grainSize: 0.3, grainSoftness: 0.3, grainColor: false,
+      // 🧴 retouching: frequency separation (even skin tones, pores kept) and dodge & burn (painted light and shade)
+      freqOn: false, fsAmount: 0.6, fsSize: 0.35, fsDetail: 1,
+      dodgeOn: false, dgAmount: 0.4, burnOn: false, bnAmount: 0.4,
       order: FILTER_ORDER.slice(),
     };
   }
@@ -96,6 +99,24 @@ void main() {
   vec3 c = texture(img, uv).rgb, b = texture(blurred, uv).rgb;
   vec3 t = soft ? mix(c, 1.0 - (1.0 - c) * (1.0 - b), 0.6) * 0.5 + b * 0.5 : b;
   o = vec4(mix(c, t, amount), 1.0);
+}`,
+    // 🧴 Frequency separation: the picture split into its tones (blurred at the pore size) and its texture (the rest);
+    // the tones are smoothed further (blotches, redness, uneven light even out) and the texture is put back on top,
+    // so skin keeps its pores. Where the smoothing would cross an edge (a lip line, an eye) it holds back.
+    freq: `uniform sampler2D low; uniform sampler2D lower; uniform float amount, detail;
+void main() {
+  vec3 c = texture(img, uv).rgb, l = texture(low, uv).rgb, ll = texture(lower, uv).rgb;
+  vec3 d = ll - l;
+  float edge = exp(-dot(d, d) * 90.0);   // a big change between the two blurs: an edge, so less smoothing there
+  vec3 tex = (c - l) * detail;
+  o = vec4(mix(c, l + d * edge + tex, amount), 1.0);
+}`,
+    // 🔆 Dodge / 🌑 Burn: brighter or darker where painted, the way a darkroom print is (in light, colour kept)
+    dodgeburn: `uniform float amount;
+void main() {
+  vec3 c = clamp(texture(img, uv).rgb, 0.0, 1.0);
+  vec3 lin = toLin(c) * exp2(amount * 1.6);
+  o = vec4(clamp(toGam(lin), 0.0, 1.0), 1.0);
 }`,
     // 4-tap box downsample (the first step of a big blur)
     down: `uniform vec2 texel;
@@ -602,6 +623,7 @@ void main() { o = vec4(clamp(texture(img, flipY ? vec2(uv.x, 1.0 - uv.y) : uv).r
       // (p.layers[id] = [{key, own}]: the step is run again with `own` on top and shows only there)
       const withLayers = (id, run) => {
         const layers = ((p.layers || {})[id] || []).filter((l) => l && l.key && masked(l.key));
+        if (!layers.length && (id === "dodge" || id === "burn") && !masked(id)) return;  // 🔆🌑 only where painted
         if (!layers.length) {
           const before = masked(id) ? this._step(cur, "copy", {}) : null;
           run(p);
@@ -680,7 +702,16 @@ void main() { o = vec4(clamp(texture(img, flipY ? vec2(uv.x, 1.0 - uv.y) : uv).r
 
       // 3. Filters, in the stacked order
       const runFilter = (id, p) => {
-        if (id === "extract" && p.extractOn) {
+        if (id === "freq" && p.freqOn && p.fsAmount > 0) {
+          const r = (1.2 + 10 * Math.min(1, Math.max(0, p.fsSize))) * unit;
+          const low = this._blur(cur, r), lower = this._blur(low, r * 2.5);
+          swap(this._step(cur, "freq", { amount: Math.min(1, Math.max(0, p.fsAmount)), detail: Math.max(0, Math.min(1.5, p.fsDetail == null ? 1 : p.fsDetail)) }, { low, lower }));
+          this._release(low, lower);
+        } else if (id === "dodge" && p.dodgeOn && p.dgAmount > 0) {
+          swap(this._step(cur, "dodgeburn", { amount: Math.min(1, p.dgAmount) }));
+        } else if (id === "burn" && p.burnOn && p.bnAmount > 0) {
+          swap(this._step(cur, "dodgeburn", { amount: -Math.min(1, p.bnAmount) }));
+        } else if (id === "extract" && p.extractOn) {
           const r = [2, 5, 14][Math.min(2, Math.max(0, p.deRadius | 0))] * unit;
           const bl = this._blur(cur, 12 * unit);
           swap(this._step(cur, "recover", { shadowLift: 0.5 * p.deAmount, highlightAmt: 1 - 0.3 * p.deAmount }, { blurred: bl }));
@@ -732,7 +763,7 @@ void main() { o = vec4(clamp(texture(img, flipY ? vec2(uv.x, 1.0 - uv.y) : uv).r
         }
       };
       for (const id of fullOrder(p.order)) {
-        const on = { extract: p.extractOn, dark: p.darkOn, bleach: p.bleachOn, glow: p.glowOn, bloom: p.bloomOn, blur: p.blurOn, skin: p.skinOn, grain: p.grainOn }[id];
+        const on = { freq: p.freqOn, dodge: p.dodgeOn, burn: p.burnOn, extract: p.extractOn, dark: p.darkOn, bleach: p.bleachOn, glow: p.glowOn, bloom: p.bloomOn, blur: p.blurOn, skin: p.skinOn, grain: p.grainOn }[id];
         if (on) withLayers(id, (P) => runFilter(id, P));
       }
       return cur;
