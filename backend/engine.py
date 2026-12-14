@@ -453,6 +453,16 @@ class _SameSize(Exception):
     """(🔍 Add detail at the same size: no enlarging step)"""
 
 
+def _is_box(mask):
+    """A painted area that's a filled rectangle (the ▭ Box tool), not a brushed shape."""
+    bb = mask.getbbox()
+    if not bb:
+        return False
+    import numpy as np
+    a = np.asarray(mask.convert("L").crop(bb)) > 127
+    return a.size > 0 and float(a.mean()) > 0.97
+
+
 def _looks_grey(image, tol=6):
     """A picture with no colour in it (a depth map, an edge map, a black-and-white photo)."""
     import numpy as np
@@ -8732,6 +8742,14 @@ class Engine:
             # only the painted area changes, with a soft edge; everything else is the untouched original
             m = mask.convert("L").point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MaxFilter(5))
             m = m.filter(ImageFilter.GaussianBlur(max(2, min(image.size) // 200)))
+            if args.get("recipe") in ("head_swap", "character_swap", "replace_subject") and _is_box(mask):
+                # 🧑 a ▭ box around a head: a wide soft edge inside the box, so no straight seam shows round the new head
+                import numpy as np
+                r = max(6, int(min(image.size) * 0.05))
+                a = (np.asarray(mask.convert("L")) > 127).astype(np.uint8) * 255
+                import cv2
+                a = cv2.erode(a, np.ones((3, 3), np.uint8), iterations=r // 2)
+                m = Image.fromarray(cv2.GaussianBlur(a, (0, 0), r / 2.5))
             try:  # the redraw often comes out a little lighter overall: match its light to the original around it
                 import color_match
                 if args.get("mask_light", True):  # 🔤 Fill a shape: no (the material has its own colours)

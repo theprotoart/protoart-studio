@@ -2225,6 +2225,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🧑 Head swap uses its own wording</b>: a prompt left in the box from something else (a Create prompt, a Library picture's) no longer replaces it. Looks with their own LoRA (Head swap, Character swap…) put their wording back when it's missing, and say so; you can still add to it.",
               "<b>🧑 Head swap: pick the head</b> in a group photo: press <b>▭ Draw a box around the head to swap</b> and drag a box around just that head on picture 1. The model works on that part alone, so it can't change someone else's head, and everyone else stays exactly as they were. The same goes for Character swap and Replace subject.",
               "<b>🖼 Up to 100 pictures in one go</b> (the Images slider goes to 25; click the number under it to type up to 100), and Create shows only your latest 20 pictures, so the window stays quick on long runs; every picture is in the 📚 Library.",
               "<b>⚖️ Word weights for MOSS-Image</b>: write <code>(red jacket:1.4)</code> to make words stronger, <code>(hat:0.5)</code> weaker, <code>(glasses:0)</code> to leave them out. MOSS-Image's prompt reader ignores weights by itself, so they're applied inside the picture model's attention (the method of ComfyUI's MOSS-Image Prompt Weight nodes). Only the prompt is weighted; brackets without a number stay as words.",
@@ -12341,7 +12342,10 @@ const protoartApp = createApp({
       const r = this.editRecipe();
       // the recipe's own wording (it was trained on it); a prompt you wrote yourself is kept unless it was the last recipe's
       const mine = (f.prompt || "").trim() && !(old && f.prompt === old.prompt) && f.prompt !== f.recipe_prompt && !EDIT_QUICK.some((q) => q.prompt === f.prompt);
-      if (r && !mine) f.prompt = tfStartPrompt(r, f.tf.words);  // with its buttons' lines (🍬 made of…)
+      // (a look with its own LoRA learned its wording: a prompt without it, left from something else, isn't kept; a
+      // Create prompt about a library ran as 🧑 Head swap and drew a library)
+      const lost = r && r.files && r.prompt && !(f.prompt || "").includes(String(r.prompt).slice(0, 30));
+      if (r && (!mine || lost)) f.prompt = tfStartPrompt(r, f.tf.words);  // with its buttons' lines (🍬 made of…)
       f.recipe_prompt = r && f.prompt === tfStartPrompt(r, f.tf.words) ? f.prompt : null;  // the wording as the look gave it (so it's updated, not kept as yours)
       // a few looks take their own settings (🔬 Ultra-detail: keep faces and colours), only while they're picked
       if (this._recipeSaved) { Object.assign(f, this._recipeSaved); this._recipeSaved = null; }
@@ -14095,6 +14099,12 @@ const protoartApp = createApp({
         if (rec && !rec.slots) {  // 🧬 / 🔁 two-picture recipes
           if (!(f.edit_refs || []).length) return (this.error = `${rec.label} needs a second picture: add it under “More pictures”.`);
           if (rec.files && !this.editRecipeLora(rec)) return (this.error = `${rec.label} needs its LoRA first: press ⤓ Download under the recipe.`);
+        }
+        if (rec && rec.files && rec.prompt && !tfb && !(f.prompt || "").includes(String(rec.prompt).slice(0, 30))) {
+          // a look with its own LoRA needs its wording: a prompt without it (left from Create, a Library picture…) is put back
+          f.prompt = tfStartPrompt(rec, f.tf.words);
+          f.recipe_prompt = f.prompt;
+          this.status = `${rec.label}: the prompt didn't have its wording (its LoRA learned it), so it's back in the prompt; add to it if you like`;
         }
         await this.runJob("edit_words", { edit_model: this.editModelId(), ...this.h3EditArgs(), ...(fill && this.fillGrow > 0 ? { fill_grow: this.fillGrow } : {}),
                                           init_image: shapeInit || f.init_image, prompt: tfb ? tfb.prompt : f.prompt, mask: shapeInit ? null : painted,

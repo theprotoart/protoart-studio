@@ -36,3 +36,17 @@ def test_a_boxed_person_in_a_group_photo_is_edited_on_their_own():
     assert c is not None and c[0] >= 880 and c[2] <= W and (c[2] - c[0]) < 0.45 * W
     src = open("engine.py").read()
     assert 'args.get("recipe") in ("head_swap", "character_swap", "replace_subject")' in src
+
+
+def test_a_boxed_head_gets_a_wide_soft_edge():
+    """A ▭ box pasted back with a 3 px edge showed a straight seam round the new head: box picks get a wide soft edge
+    inside the box."""
+    from PIL import Image, ImageDraw
+    import engine
+    m = Image.new("L", (200, 200))
+    ImageDraw.Draw(m).rectangle([50, 50, 149, 149], fill=255)
+    assert engine._is_box(m)
+    b = Image.new("L", (200, 200))
+    ImageDraw.Draw(b).ellipse([50, 50, 149, 149], fill=255)
+    assert not engine._is_box(b)
+    assert '_is_box(mask)' in open("engine.py").read()
