@@ -1187,8 +1187,8 @@
                      :default-value="recSteps ? recSteps[0] : (currentModel?.defaults?.steps ?? 25)"></rack-knob>
           <rack-knob v-model.number="form.cfg" :min="0" :max="30" :step="0.5" label="Guidance" title="Guidance (CFG): how strictly to follow the prompt"
                      :default-value="currentModel?.defaults?.cfg ?? 7"></rack-knob>
-          <rack-fader v-model.number="form.num_images" :min="1" :max="16" :step="1" label="Images" :marks="[1, 2, 4, 8, 12, 16]"
-                      :height="118" title="How many images to make (click the number under it to type any amount up to 64)" :default-value="1" :type-max="64"></rack-fader>
+          <rack-fader v-model.number="form.num_images" :min="1" :max="25" :step="1" label="Images" :marks="[1, 5, 10, 15, 20, 25]"
+                      :height="118" title="How many images to make, up to 25 (click the number under it to type an amount)" :default-value="1" :type-max="25"></rack-fader>
           <div v-if="['sd15', 'sdxl'].includes(family) && currentModel?.engine !== 'mlx'" class="sd-boost adv">
             <label class="check" title="FreeU (Si et al. 2023): turns up the model's own detail and turns down its blur inside the image model, for crisper texture and richer colour. No extra time. Turn it off if pictures look over-sharpened or too saturated">
               <input type="checkbox" v-model="form.freeu"> ✨ FreeU <span class="hint">(more detail, no extra time)</span></label>

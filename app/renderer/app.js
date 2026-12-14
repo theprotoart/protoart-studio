@@ -1445,6 +1445,8 @@ const PATCH_EXAMPLE = [{ from: "src", to: "enhance", c: 0 }, { from: "enhance", 
 // (Qwen-Image 2.1 and Krea 2 on an 8 GB Mac: ~35–50 s and ~55 s a step at 768 px, speed log)
 const DEFAULT_SPS_PER_MP = { sd15: 2.4, sdxl: 3.5, ernie: 9, flux: 12, flux2: 7, qwen21: 60, krea2: 90 };
 const DEFAULT_LOAD_S = { sd15: 15, sdxl: 30, ernie: 60, flux: 60, flux2: 40, qwen21: 120, krea2: 120 };
+// Create shows the latest 20 pictures (all are in the Library) and keeps a few more in memory
+const SESSION_SHOWN = 20, SESSION_KEEP = 60;
 const DEFAULT_JOB_S = { faces: 15, enhance: 180, interrogate: 20, enhance_prompt: 25,
   // ✏️ MiniMax-H3 edits on an 8 GB Mac: 6 steps of ~3½–7 min each (speed log), before its own time is learned
   "edit_words:h3_image": 1800,
@@ -2223,6 +2225,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🖼 Up to 25 pictures in one go</b> (the Images slider goes to 25), and Create shows only your latest 20 pictures, so the window stays quick on long runs; every picture is in the 📚 Library.",
               "<b>⚖️ Word weights for MOSS-Image</b>: write <code>(red jacket:1.4)</code> to make words stronger, <code>(hat:0.5)</code> weaker, <code>(glasses:0)</code> to leave them out. MOSS-Image's prompt reader ignores weights by itself, so they're applied inside the picture model's attention (the method of ComfyUI's MOSS-Image Prompt Weight nodes). Only the prompt is weighted; brackets without a number stay as words.",
               "<b>🏠 Home no longer shows your latest pictures</b>: only the cards for each part of the app. Your pictures are in 📚 Library.",
               "<b>😀 Face swap no longer stalls on big photos</b>: faces are found on a copy of each picture no bigger than 1600 px (the picture and every likeness photo), then placed back at full size. On the full size a big photo made the face finder use several GB, and an 8 GB Mac sat on “step 0 of 1” for many minutes. The same goes for every other place that finds faces (Face detail, Restore faces…).",
@@ -5360,8 +5363,9 @@ const protoartApp = createApp({
         && (this.extras.tab === "cn" || !this.extras.family || x.family === this.extras.family)
         && !(this.hideNsfw && x.nsfw_auto)).slice(0, 400);
     },
-    createSession() {  // Create's pictures: Image to image's results stay in Image to image (and the Library)
-      return this.session.filter((r) => !isI2iRecord(r));
+    createSession() {  // Create's pictures: Image to image's results stay in Image to image (and the Library). Only the
+      // latest 20, so a long run doesn't fill the window with thumbnails and slow it down (every one is in the Library)
+      return this.session.filter((r) => !isI2iRecord(r)).slice(0, SESSION_SHOWN);
     },
     expandAdvice() {  // ↔ Expand: a warning when the request is the kind that tends to give seams or repeats
       const o = this.form.outpaint, d = this.initDims;
@@ -6117,6 +6121,7 @@ const protoartApp = createApp({
         // a picture made without a starting picture belongs to Create, whichever tab was open when it was started
         const madeFresh = m.record.kind === "generated" && !(m.record.settings || {}).init_image;
         if (!fromTools && startedIn !== "flow") this.session.unshift({ ...m.record, _tab: madeFresh ? "create" : startedIn === "i2i" ? "i2i" : startedIn === "create" ? "create" : undefined });
+        if (this.session.length > SESSION_KEEP) this.session.splice(SESSION_KEEP);  // (memory stays the same on long runs)
         if (m.record.model && m.record.kind === "generated") this.readyModel = m.record.model;
         if (m.record.nsfw && this.hideNsfw) this.status = "A new picture is covered by the NSFW filter (click it to look)";
         this.livePreview = null;
