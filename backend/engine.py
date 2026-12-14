@@ -8509,7 +8509,12 @@ class Engine:
             # ✂ Crop and stitch (like ComfyUI's Inpaint Crop & Stitch): a small painted area is edited on its own,
             # cut out with some picture around it, so it's worked on at full size (sharper hands, eyes, lettering),
             # then put back in its place. The rest of the picture is never touched.
-            box = crop_around(mask.getbbox(), image.size)
+            if args.get("recipe") in ("head_swap", "character_swap", "replace_subject"):
+                # 🧑 one person picked by a ▭ box or painting in a group photo: the crop is that person with a little room
+                # (even a big box), so the model sees only them and doesn't change someone else's head
+                box = crop_around(mask.getbbox(), image.size, context=0.12, min_side=256, most=0.92)
+            else:
+                box = crop_around(mask.getbbox(), image.size)
             if box:
                 stitch = (image, mask, box)
                 image, mask = image.crop(box), mask.crop(box)

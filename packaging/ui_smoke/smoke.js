@@ -548,6 +548,9 @@ const CHECK = `
       ["i2i-faceswap-own-model", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // the header names the swap model
                                            vm.setI2iMode("faceswap");
                                            setTimeout(() => { const t = document.querySelector(".slot-own"); if (!t || !/HyperSwap/.test(t.textContent)) window.__errors.push("i2i-faceswap-own-model: the header doesn't name the swap model"); }, 60); }],
+      ["i2i-headswap-pick", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // 🧑 pick the person with a box
+                                      vm.pickHeadSwap();
+                                      setTimeout(() => { const t = document.querySelector(".pick-person"); if (!t) window.__errors.push("i2i-headswap-pick: no 'pick the person' hint"); else t.scrollIntoView({ block: "center" }); }, 80); }],
       ["chain-wrap", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🌀 Wrap onto shape step
                                vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                vm.flowAdd("wrap"); const n = vm.flow.nodes[vm.flow.nodes.length - 1]; vm.flow.sel = n.id;

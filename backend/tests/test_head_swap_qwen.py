@@ -23,3 +23,16 @@ def test_chain_keeps_qwen_for_a_recipe_with_a_qwen_version():
     assert 'if (files.qwen21 && /^qwen21_/.test(n.model || "")) return files.qwen21;' in flow
     assert '!(r.files.qwen21 && /^qwen21_/.test(n.model || ""))' in flow  # (picking the recipe doesn't switch it to Klein)
     assert 'or Qwen-Image 2.1" : ""}: pick one' in flow
+
+
+def test_a_boxed_person_in_a_group_photo_is_edited_on_their_own():
+    """🧑 A ▭ box around one of three people (a third of the width, most of the height) is cropped to that person
+    with a little room, not the whole picture (the usual crop gave up above 45 % of the picture)."""
+    import engine
+    W, H = 1536, 1024
+    box = (1000, 80, 1480, 1000)  # the person on the right
+    assert engine.crop_around(box, (W, H)) is None  # (the usual rule: too big to crop)
+    c = engine.crop_around(box, (W, H), context=0.12, min_side=256, most=0.92)
+    assert c is not None and c[0] >= 880 and c[2] <= W and (c[2] - c[0]) < 0.45 * W
+    src = open("engine.py").read()
+    assert 'args.get("recipe") in ("head_swap", "character_swap", "replace_subject")' in src

@@ -2225,6 +2225,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🧑 Head swap: pick the person</b> in a group photo: in the painting tools below the recipe, choose ▭ Box and drag a box around that person (or their head) on picture 1. The model works on that part alone, so it can't change someone else's head, and everyone else stays exactly as they were. The same goes for Character swap and Replace subject.",
               "<b>🖼 Up to 100 pictures in one go</b> (the Images slider goes to 25; click the number under it to type up to 100), and Create shows only your latest 20 pictures, so the window stays quick on long runs; every picture is in the 📚 Library.",
               "<b>⚖️ Word weights for MOSS-Image</b>: write <code>(red jacket:1.4)</code> to make words stronger, <code>(hat:0.5)</code> weaker, <code>(glasses:0)</code> to leave them out. MOSS-Image's prompt reader ignores weights by itself, so they're applied inside the picture model's attention (the method of ComfyUI's MOSS-Image Prompt Weight nodes). Only the prompt is weighted; brackets without a number stay as words.",
               "<b>🏠 Home no longer shows your latest pictures</b>: only the cards for each part of the app. Your pictures are in 📚 Library.",

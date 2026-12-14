@@ -5331,6 +5331,11 @@
               <input ref="pairPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="pairPicked">
             </div>
             <div class="hint">{{ editRecipe().tip }} Keep the prompt's wording{{ editRecipe().files ? ' (the LoRA learned it)' : '' }} and add to it.</div>
+            <div v-if="['head_swap', 'character_swap', 'replace_subject'].includes(form.edit_recipe)" class="hint pick-person">
+              🧑 <b>More than one person in picture 1?</b> Pick the one to change: in the painting tools below, choose
+              <button class="link" @click="setMaskTool('rect')">▭ Box</button> and drag a box around that person (or their head).
+              Only they are changed: the model works on that part of the picture alone, and everyone else stays exactly as they are.
+              <span v-if="maskIsFor('i2i', form.init_image)">✓ a person is picked · <button class="link" @click="maskClear()">clear it</button></span></div>
             <div v-if="editRecipe().files" class="hint">LoRA: {{ editRecipe().by }} · {{ editRecipe().licence }}{{ recipeIs9b(editRecipe(), editRecipeFile()) ? ' · the 9B version' : '' }}</div>
             <div v-if="editRecipe().alt" class="row recipe-version"><span class="hint">Version</span>
               <div class="seg">
