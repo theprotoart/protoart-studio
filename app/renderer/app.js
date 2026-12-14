@@ -1755,7 +1755,7 @@ const HOME_CARDS = [
   { tab: "i2i", icon: "🖼", title: "Image to image", pic: "home/i2i_after.jpg", before: "home/i2i_before.jpg", pos: "50% 30%", text: "Start from a picture: edit it with words, change its style, grow it on a 🧱 Canvas, or print your design on a product (🛹 Mockup)." },
   { tab: "video", icon: "🎬", title: "Video", pic: "home/video_bear.jpg", video: "home/video_bear.mp4", pos: "50% 40%", text: "Make your photo move, with sound: start or end on your pictures, or a new clip of your character." },
   { tab: "tools", icon: "🧰", title: "Tools", pic: "home/tools_patchbay.jpg", pos: "50% 50%", text: "Enhance and upscale, restore faces, cut out, relight, film looks, vectorize." },
-  { tab: "flow", icon: "🔗", title: "Chain", pic: "home/chain.jpg", pos: "50% 40%", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
+  { tab: "flow", icon: "🔗", title: "Chain", pic: "home/chain.jpg", pos: "50% 50%", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
   { tab: "train", icon: "🎓", title: "Train", pic: "presets/tf_figurine_desk.jpg", text: "Teach a model a face, a character or a style from your own pictures (a LoRA)." },
   { tab: "library", icon: "📚", title: "Library", pic: "presets/tf_90s_film.jpg", text: "Every picture you've made, with its prompt and settings, to search and reuse." },
 ];
