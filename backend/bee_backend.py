@@ -1641,10 +1641,10 @@ def handle_quick(cmd, a):
             if step == "end":
                 r = mockup3d.finish(a.get("clip"))
                 look = a.get("look") if isinstance(a.get("look"), dict) else {}
-                settings = {"prompt": f"3D mockup ({look.get('motion') or 'turn'})", "model": "3d_mockup", "negative_prompt": "", "seed": 0,
-                            "width": r["width"], "height": r["height"], "video": r["video"], "fps": r["fps"], "frames": r["frames"],
-                            "clip_seconds": round(r["frames"] / r["fps"], 1), "mockup3d": look}
-                rec = library.add_image(r["poster"], settings, kind="video")
+                meta = {"prompt": f"3D mockup ({look.get('motion') or 'turn'})", "model": "3d_mockup", "negative_prompt": "", "seed": 0,
+                        "width": r["width"], "height": r["height"], "video": r["video"], "fps": r["fps"], "frames": r["frames"],
+                        "clip_seconds": round(r["frames"] / r["fps"], 1), "mockup3d": look}
+                rec = library.add_image(r["poster"], meta, kind="video")  # (not `settings`: that's the app's settings)
                 emit({"type": "image", "record": rec})
                 return rec
             raise ValueError("Unknown clip step.")

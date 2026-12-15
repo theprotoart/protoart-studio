@@ -6713,7 +6713,12 @@ class Engine:
                     res = rn.run(kind, np.asarray(out.convert("RGB")), amount, net=model, progress=prog, tile=192 if swin else None)
                     if kind == "lowlight" and args.get("then_denoise"):  # brightening shows the noise in the dark: clean it too
                         self.emit({"type": "status", "msg": "🔇 Removing the noise it showed…"})
-                        res = rn.run("denoise", res, 1.0, net=rn.load("denoise", download=True), progress=prog)
+                        if not rn.is_cached("denoise") and not net.strict:
+                            net.set_online(True)
+                        try:
+                            res = rn.run("denoise", res, 1.0, net=rn.load("denoise", download=not net.strict), progress=prog)
+                        finally:
+                            net.set_online(False)
                 finally:
                     if 0 < total_ram_gb() < 16:
                         rn.free()  # (8 GB Macs: not kept next to the image model)
@@ -6872,7 +6877,8 @@ class Engine:
                     out = restored
                 settings["face_restore"] = info
         kind = {"faces": "faces", "enhance": "enhanced", "both": "enhanced", "depth": "depth", "canny": "canny", "pose": "pose",
-                "colorize": "colorized", "lens_blur": "depthfx", "fog": "depthfx", "stereo": "depthfx", "normal": "normal"}[action]
+                "colorize": "colorized", "lens_blur": "depthfx", "fog": "depthfx", "stereo": "depthfx", "normal": "normal",
+                "repair": "repaired"}[action]
         if action == "stereo" and args.get("mode") in ("sbs", "magic"):
             alpha = None  # (side by side is twice as wide: the cut-out's transparency doesn't fit it)
         if kind not in ("depth", "canny", "normal", "pose"):  # (a depth map or an edge map: no transparency)
