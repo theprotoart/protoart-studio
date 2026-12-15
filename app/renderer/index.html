@@ -3126,6 +3126,23 @@
         <div v-else-if="tool.source && tool.working && opts.previews !== false && livePreview && toolPreviewMine()" class="tool-live" @click.stop>
           <img :src="livePreview.src" alt=""><span class="cmp-tag left">● live preview</span>
         </div>
+        <!-- 🌈 Gradient map's live preview: every change to its colour and sliders shows here at once (Split / Side by side
+             compare it with the original; 🌈 Recolour then makes the full-size picture) -->
+        <div v-else-if="tool.source && gmLive.on && !tool.working && !tool.healing && tool.view !== 'original'" class="cmp-stage gm-live" :class="'cmp-' + tool.view" @click.stop
+             @mousedown="tool.view === 'split' && cmpDrag($event)">
+          <template v-if="tool.view === 'side'">
+            <figure><img :src="fileUrl(tool.source.path)" alt=""><figcaption>Original</figcaption></figure>
+            <figure><canvas ref="gmLiveCanvas" class="cmp-canvas" @vue:mounted="$nextTick(() => gmapLiveDraw())"></canvas><figcaption>● Live preview</figcaption></figure>
+          </template>
+          <div v-else class="cmp-split" ref="cmpSplit">
+            <canvas ref="gmLiveCanvas" class="cmp-canvas" @vue:mounted="$nextTick(() => gmapLiveDraw())"></canvas>
+            <template v-if="tool.view === 'split'">
+              <i class="cmp-line" :style="{left: (tool.split * 100) + '%'}"><b></b></i>
+              <span class="cmp-tag left">Original</span><span class="cmp-tag right">● Live preview</span>
+            </template>
+            <span v-else class="cmp-tag right">● Live preview</span>
+          </div>
+        </div>
         <div v-else-if="tool.source && tool.latest && !tool.working && tool.view !== 'original'" class="cmp-stage" :class="'cmp-' + tool.view" @click.stop
              @mousedown="tool.view === 'split' && cmpDrag($event)">
           <template v-if="tool.view === 'side'">
@@ -3182,7 +3199,7 @@
         <span class="grow"></span>
         <button class="ghost small" @click="closeAdjust" title="Leave Adjust without saving (the picture stays as it was)">✕ Close Adjust</button>
       </div>
-      <div v-if="tool.source && tool.latest && !tool.working && !adj.open && !tool.healing" class="cmp-viewbar">
+      <div v-if="tool.source && (tool.latest || gmLive.on) && !tool.working && !adj.open && !tool.healing" class="cmp-viewbar">
         <span class="eng">View</span>
         <div class="seg">
           <button v-for="v in [['original', 'Original', 'Your picture as it was'], ['result', 'Result', 'The new picture'], ['split', 'Split', 'Original on the left, result on the right: drag on the picture to move the line'], ['side', 'Side by side', 'Both pictures next to each other']]"
@@ -3939,7 +3956,7 @@
           <p class="mod-desc" title="Each part's light and shade picks a colour along the gradient, so folds, shine and texture stay: a black dress becomes a red one">Change the colour of a person's clothes, hair or any object.</p>
           <ol class="mod-steps">
             <li><b>🖌 Select the part</b>: brush, lasso, 👤 subject or 🔍 words (nothing selected: the whole picture)</li>
-            <li>Pick a colour, then <b>🌈 Recolour</b></li>
+            <li>Pick a colour: the picture shows it live as you change it (Split to compare), then <b>🌈 Recolour</b></li>
           </ol>
           <div class="gmap-ctl">
             <label>Colour</label>
@@ -3961,6 +3978,7 @@
               <button :class="{on: post.gradmap.blend === 'colour'}" @click="post.gradmap.blend = 'colour'" title="Only the gradient's colour; the picture keeps its own light and shade (a gentler recolour)">Colour only</button>
             </div>
             <label class="check"><input type="checkbox" v-model="post.gradmap.reverse"> Reverse the gradient</label>
+            <label class="check" title="Show every change on the picture at once (a quick preview-sized copy; 🌈 Recolour makes the full-size picture)"><input type="checkbox" :checked="post.gradmap.live !== false" @change="post.gradmap.live = $event.target.checked; if (!$event.target.checked) gmLive.on = false"> 👁 Live preview</label>
           </div>
           <div class="mod-foot">
             <button v-if="!(tool.healing && tool.paintFor === 'gradmap')" class="ghost mod-go" :disabled="!tool.source" @click="toolPaintStart('gradmap')">🖌 {{ toolPaintFor('gradmap') ? 'Change the selection' : 'Select the part' }}</button>

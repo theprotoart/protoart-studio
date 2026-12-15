@@ -311,6 +311,24 @@ const CHECK = `
       ["create-speed", (vm) => { vm.tab = "create"; vm.setUiMode("advanced"); const m = vm.models.find((x) => x.family === "sdxl") || vm.models[0];
                                  vm.form.model = m.id; vm.form.fast = false; vm.setQualityTier("fast"); vm.$nextTick(() => { const e = document.querySelector(".speed-row"); if (e) e.scrollIntoView({ block: "center" }); }); }],
       ["flow-headswap", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false); }],
+      ["tools-gradmap-live", async (vm) => {  // 🌈 Gradient map: moving a slider recolours the picture at once (no engine job)
+        vm.error = ""; vm.queue = []; vm.tab = "tools"; vm.setToolsView("modules");
+        const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d");
+        const gr = g.createLinearGradient(0, 0, 400, 0); gr.addColorStop(0, "#000"); gr.addColorStop(1, "#fff"); g.fillStyle = gr; g.fillRect(0, 0, 400, 300);
+        const url = c.toDataURL(), oldUrl = vm.fileUrl; vm.fileUrl = (p) => (p === "/tmp/gm.png" ? url : oldUrl(p));  // (only this made-up path)
+        vm.tool.latest = null; vm.tool.source = { path: "/tmp/gm.png", label: "gm.png", width: 400, height: 300 };
+        await new Promise((r) => setTimeout(r, 100));
+        vm.tool.view = "result"; vm.post.gradmap.useColour = false; vm.post.gradmap.preset = "royal"; vm.post.gradmap.amount = 1;
+        await new Promise((r) => setTimeout(r, 400));
+        const cv = document.querySelector(".gm-live canvas");
+        if (!vm.gmLive.on || !cv) { window.__errors.push("tools-gradmap-live: no live preview shown"); return; }
+        const px = () => Array.from(cv.getContext("2d").getImageData(300, 150, 1, 1).data.slice(0, 3));
+        const a = px();
+        if (!(a[2] > a[0] + 40)) window.__errors.push("tools-gradmap-live: not recoloured blue " + a);
+        vm.post.gradmap.preset = "red"; await new Promise((r) => setTimeout(r, 300));
+        const b = px();
+        if (!(b[0] > b[2] + 40)) window.__errors.push("tools-gradmap-live: didn't follow the new colour " + b);
+        vm.tool.view = "split"; vm.tool.split = 0.5; await new Promise((r) => setTimeout(r, 300)); }],
       ["i2i-recolor", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickI2iMode("recolor"); vm.post.gradmap.useColour = true; vm.post.gradmap.colour = "#1f3fa8";  // 🌈 Gradient map
                                 if (vm.form.i2i_mode !== "recolor") window.__errors.push("i2i-recolor: not in Recolour mode");
                                 const a = vm.gmapArgs(); if (a.colour !== "#1f3fa8" || a.preset) window.__errors.push("i2i-recolor: wrong args " + JSON.stringify(a)); }],
@@ -341,6 +359,12 @@ const CHECK = `
                                      vm.tab = "tools"; if (!vm.gm3.open) await vm.gm3Open();
                                      const grid = document.createElement("div"); grid.id = "m3all";
                                      grid.style.cssText = "position:fixed;inset:0;z-index:99999;background:#222;display:grid;grid-template-columns:repeat(3,1fr);gap:4px";
+                                     const c = document.createElement("canvas"); c.width = 600; c.height = 600; const cg = c.getContext("2d");  // a print on each
+                                     cg.fillStyle = "#ff4081"; cg.beginPath(); cg.arc(300, 260, 200, 0, 7); cg.fill(); cg.fillStyle = "#111"; cg.font = "bold 120px sans-serif"; cg.textAlign = "center"; cg.fillText("PROTO", 300, 560);
+                                     const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+                                     const oldRead = window.bee.readImage; window.bee.readImage = async () => bytes;
+                                     await vm.gm3SetDesign("front", "/tmp/proto.png", true);
+                                     window.bee.readImage = oldRead;
                                      for (const g of window.Mockup3D.GARMENTS) {
                                        await vm.gm3Garment(g.id); vm.gm3Color(g.id === "cap" ? "#24324d" : g.id === "tote" ? "#e8dcc4" : "#c9b79c");
                                        vm.gm3Face("front"); await new Promise((r) => setTimeout(r, 150));
