@@ -270,6 +270,14 @@ def _nets():
 _cache = {}
 
 
+def _dev_of(net):
+    """The device the network's weights are on (the GPU once load() moved it; the CPU for a network made in a test)."""
+    try:
+        return next(net.parameters()).device
+    except (AttributeError, StopIteration):
+        return _device()
+
+
 def _device():
     import torch
     return torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
@@ -333,7 +341,7 @@ def _tiles(net, img, tile, overlap=32, progress=None):
     H, W = img.shape[:2]
     if max(H, W) <= tile:
         with torch.no_grad():
-            return net(_to_t(img).to(_device())).clamp(0, 1)[0].cpu().numpy().transpose(1, 2, 0)
+            return net(_to_t(img).to(_dev_of(net))).clamp(0, 1)[0].cpu().numpy().transpose(1, 2, 0)
     out = np.zeros_like(img)
     wsum = np.zeros((H, W, 1), np.float32)
     step = tile - overlap
@@ -345,7 +353,7 @@ def _tiles(net, img, tile, overlap=32, progress=None):
         for x in sorted(set(xs)):
             crop = img[y:y + tile, x:x + tile]
             with torch.no_grad():
-                r = net(_to_t(crop).to(_device())).clamp(0, 1)[0].cpu().numpy().transpose(1, 2, 0)
+                r = net(_to_t(crop).to(_dev_of(net))).clamp(0, 1)[0].cpu().numpy().transpose(1, 2, 0)
             h, w = crop.shape[:2]
             wy = np.minimum(ramp[:h], ramp[:h][::-1])[:, None]
             wx = np.minimum(ramp[:w], ramp[:w][::-1])[None, :]
@@ -369,7 +377,7 @@ def _lowlight(net, img):
     ph, pw = (8 - h % 8) % 8, (8 - w % 8) % 8
     pad = np.pad(small, ((0, ph), (0, pw), (0, 0)), mode="reflect")
     with torch.no_grad():
-        out = net(_to_t(pad).to(_device())).clamp(0, 1)[0].cpu().numpy().transpose(1, 2, 0)[:h, :w]
+        out = net(_to_t(pad).to(_dev_of(net))).clamp(0, 1)[0].cpu().numpy().transpose(1, 2, 0)[:h, :w]
     if k >= 1:
         return out
     # the brightening as a smooth per-pixel gain (luminance, plus a colour shift), applied at full size

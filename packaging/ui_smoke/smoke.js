@@ -337,7 +337,18 @@ const CHECK = `
       ["i2i-restore-folder", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.pickEditRecipe("tf_repair_colour"); vm.rf.folder = "/Users/test/Scans";
                                        setTimeout(() => document.querySelector(".restore-folder").scrollIntoView(), 150); }],
       ["create-klein-transparent", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.form.model = "klein"; vm.form.transparent = true; vm.form.prompt = "a glass butterfly"; }],
-      ["tools-adjust-masks", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "tools";  // 🎯 Adjust: ☁ Sky, ▭ Linear, ＋ Grow; found again on another picture
+      ["tools-mockup3d-all", async (vm) => {  // 🧥 every garment, side by side (a snapshot of each, laid out over the window)
+                                     vm.tab = "tools"; if (!vm.gm3.open) await vm.gm3Open();
+                                     const grid = document.createElement("div"); grid.id = "m3all";
+                                     grid.style.cssText = "position:fixed;inset:0;z-index:99999;background:#222;display:grid;grid-template-columns:repeat(3,1fr);gap:4px";
+                                     for (const g of window.Mockup3D.GARMENTS) {
+                                       await vm.gm3Garment(g.id); vm.gm3Color(g.id === "cap" ? "#24324d" : g.id === "tote" ? "#e8dcc4" : "#c9b79c");
+                                       vm.gm3Face("front"); await new Promise((r) => setTimeout(r, 150));
+                                       const im = new Image(); im.src = vm.gm3Snap(); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im);
+                                     }
+                                     document.body.appendChild(grid); await new Promise((r) => setTimeout(r, 300)); }],
+      ["tools-adjust-masks", async (vm) => { const g0 = document.getElementById("m3all"); if (g0) g0.remove(); if (vm.gm3.open) vm.gm3Close();
+                                             vm.queue = []; vm.error = ""; vm.tab = "tools";  // 🎯 Adjust: ☁ Sky, ▭ Linear, ＋ Grow; found again on another picture
                                              const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d");
                                              const gr = g.createLinearGradient(0, 0, 0, 220); gr.addColorStop(0, "#4a7fd0"); gr.addColorStop(1, "#cfe0f5"); g.fillStyle = gr; g.fillRect(0, 0, 600, 220);
                                              g.fillStyle = "#3d5a2a"; g.fillRect(0, 220, 600, 180);

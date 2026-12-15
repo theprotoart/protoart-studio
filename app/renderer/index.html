@@ -3977,13 +3977,13 @@
             <button :class="{on: post.repair.kind === 'denoise'}" @click="post.repair.kind = 'denoise'" title="Grainy, speckled phone or night photos: the noise goes, the detail stays (NAFNet, ~464 MB the first time)">🔇 Denoise</button>
             <button :class="{on: post.repair.kind === 'deblur'}" @click="post.repair.kind = 'deblur'" title="A shaky or slightly out-of-focus photo, and blocky JPEG edges: sharper and cleaner (NAFNet, ~272 MB the first time). Can't rescue a badly blurred photo">🫨 Fix blur</button>
             <button :class="{on: post.repair.kind === 'lowlight'}" @click="post.repair.kind = 'lowlight'" title="A photo taken in the dark: brightened with natural colour, not just lifted (Retinexformer, ~7 MB the first time)">🌙 Brighten</button>
-            <button :class="{on: post.repair.kind === 'jpeg'}" @click="post.repair.kind = 'jpeg'" title="Blocky squares, smudged edges and colour bleeding from a heavily compressed JPEG (a saved-again screenshot, a photo from a chat app): cleaned up (SwinIR, ~50 MB the first time)">🧱 Fix JPEG</button>
+            <button :class="{on: post.repair.kind === 'jpeg'}" @click="post.repair.kind = 'jpeg'" title="Blocky squares, smudged edges and colour bleeding from a heavily compressed JPEG (a saved-again screenshot, a photo from a chat app): cleaned up (SwinIR, ~100 MB the first time)">🧱 Fix JPEG</button>
           </div>
           <template v-if="post.repair.kind === 'denoise'">
             <label title="Two models for the same job">Model</label>
             <div class="seg mod-seg">
               <button :class="{on: (post.repair.engine || 'nafnet') === 'nafnet'}" @click="post.repair.engine = 'nafnet'" title="NAFNet: learned on real phone-camera noise; the best for real photos (~464 MB once)">NAFNet</button>
-              <button :class="{on: post.repair.engine === 'swinir'}" @click="post.repair.engine = 'swinir'" title="SwinIR: learned on even, film-like grain at a level you pick; good for scans, renders and evenly grainy pictures (~50 MB once per level)">SwinIR</button>
+              <button :class="{on: post.repair.engine === 'swinir'}" @click="post.repair.engine = 'swinir'" title="SwinIR: learned on even, film-like grain at a level you pick; good for scans, renders and evenly grainy pictures (~120 MB once per level)">SwinIR</button>
             </div>
             <template v-if="post.repair.engine === 'swinir'">
               <label>Noise</label>
@@ -4363,8 +4363,8 @@
 
         <div id="rack-mockup3d" class="card rack-module m3d-card" :class="{active: gm3.open}">
           <div class="mod-head"><i class="mod-lamp" :class="{on: gm3.open}"></i><span class="mod-icon">🧥</span>
-            <h3>3D Mockup</h3><span class="mod-sub">t-shirt · hoodie · no AI</span></div>
-          <p class="mod-desc" title="Your design printed on a 3D garment, exactly as it is (no AI redraw): it follows the folds as you turn it. Pick the colour, the fabric, the light, front and back prints, then save a picture or a video of it turning">Your design on a 3D t-shirt or hoodie you can turn, light and film.</p>
+            <h3>3D Mockup</h3><span class="mod-sub">tee · hoodie · pants · tote · cap · no AI</span></div>
+          <p class="mod-desc" title="Your design printed on a 3D garment, exactly as it is (no AI redraw): it follows the folds as you turn it. Pick the colour, the fabric, the light, front and back prints, then save a picture or a video of it turning">Your design on a 3D t-shirt, hoodie, pants, shorts, tote bag or cap you can turn, light and film.</p>
           <div class="hint">The picture in 1 · Picture (if there is one) goes on the front; change it and add a back print in the window.</div>
           <div class="mod-foot">
             <button class="primary mod-go" @click="gm3Open">🧥 Open 3D Mockup</button>
@@ -8574,7 +8574,7 @@
         </div>
         <div class="m3d-side">
           <label>Garment</label>
-          <div class="seg mod-seg">
+          <div class="seg mod-seg m3d-wrap">
             <button v-for="g in gm3Garments" :key="'m3g' + g.id" :class="{on: gm3.garment === g.id}" :disabled="gm3.busy" @click="gm3Garment(g.id)">{{ g.label }}</button>
           </div>
           <label>Colour</label>

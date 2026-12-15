@@ -68,23 +68,28 @@ class TestMockup3D(unittest.TestCase):
                 mockup3d.start(d, 24, 8000, 32)
 
     def test_garment_files(self):
-        """The starter garments: made by our own script, with print areas inside the texture's halves."""
+        """The garments: made by our own script, stored small (16-bit), print areas inside the texture's halves."""
         import json
         import re
         here = os.path.join(os.path.dirname(__file__), "..", "..", "app", "renderer", "assets", "garments")
-        for name in ("tee", "hoodie"):
-            txt = open(os.path.join(here, name + ".js")).read()
-            g = json.loads(re.search(r"= (\{.*\});\s*$", txt, re.S).group(1))
+        for name in ("tee", "hoodie", "pants", "shorts", "tote", "cap"):
+            f = os.path.join(here, name + ".js")
+            self.assertLess(os.path.getsize(f), 600_000)  # (small: the app ships them)
+            g = json.loads(re.search(r"= (\{.*\});\s*$", open(f).read(), re.S).group(1))
             self.assertEqual(g["name"], name)
             self.assertIn("Protoart Studio's own", g["made_by"])
-            n = len(base64.b64decode(g["positions"])) // 12
+            fm = g["format"]
+            self.assertEqual((fm["pos"], fm["uv"]), ("u16", "u16"))
+            n = len(base64.b64decode(g["positions"])) // 6
             self.assertEqual(n, g["vertices"])
-            self.assertEqual(len(base64.b64decode(g["uvs"])) // 8, n)
-            self.assertEqual(len(base64.b64decode(g["indices"])) // 12, g["triangles"])
+            self.assertEqual(len(base64.b64decode(g["uvs"])) // 4, n)
+            isz = 2 if fm["index"] == "u16" else 4
+            self.assertEqual(len(base64.b64decode(g["indices"])) // (3 * isz), g["triangles"])
+            if fm["index"] == "u16":
+                self.assertLess(n, 65536)
             fu0, fv0, fu1, fv1 = g["print_areas"]["front"]
             bu0, bv0, bu1, bv1 = g["print_areas"]["back"]
             self.assertTrue(0 <= fu0 < fu1 <= 0.5 and 0.5 <= bu0 < bu1 <= 1 and 0 <= fv0 < fv1 <= 1 and 0 <= bv0 < bv1 <= 1)
-
 
 if __name__ == "__main__":
     unittest.main()

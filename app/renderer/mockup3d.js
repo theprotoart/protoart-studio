@@ -229,9 +229,22 @@
       const T = this.T;
       const g = await loadGarment(name, url);
       const geo = new T.BufferGeometry();
-      geo.setAttribute("position", new T.BufferAttribute(b64(g.positions, Float32Array), 3));
-      geo.setAttribute("uv", new T.BufferAttribute(b64(g.uvs, Float32Array), 2));
-      geo.setIndex(new T.BufferAttribute(b64(g.indices, Uint32Array), 1));
+      const f = g.format || {};
+      let pos, uv;
+      if (f.pos === "u16") {  // stored small: 16-bit numbers within the garment's box
+        const q = b64(g.positions, Uint16Array), lo = f.pos_min, sp = f.pos_span;
+        pos = new Float32Array(q.length);
+        for (let i = 0; i < q.length; i++) pos[i] = lo[i % 3] + (q[i] / 65535) * sp[i % 3];
+        const qu = b64(g.uvs, Uint16Array);
+        uv = new Float32Array(qu.length);
+        for (let i = 0; i < qu.length; i++) uv[i] = qu[i] / 65535;
+      } else {
+        pos = b64(g.positions, Float32Array);
+        uv = b64(g.uvs, Float32Array);
+      }
+      geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new T.BufferAttribute(uv, 2));
+      geo.setIndex(new T.BufferAttribute(f.index === "u16" ? b64(g.indices, Uint16Array) : b64(g.indices, Uint32Array), 1));
       geo.computeVertexNormals();
       if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
       this.mesh = new T.Mesh(geo, this.material);
@@ -240,6 +253,12 @@
       this.scene.add(this.mesh);
       this.garment = g;
       this.state.garment = name;
+      geo.computeBoundingBox();  // the camera looks at the middle of whatever garment it is (a cap is small, shorts sit high)
+      const bb = geo.boundingBox, mid = (bb.min.y + bb.max.y) / 2, tall = Math.max(bb.max.y - bb.min.y, (bb.max.x - bb.min.x) * 0.8);
+      this.target.set(0, mid, 0);
+      this.key.target.position.set(0, mid, 0);
+      this.dist = Math.max(1.6, tall * 3.1);
+      if (name === "cap") { this.yaw = 0.55; this.pitch = 0.32; this.dist = 3.0; }  // 🧢 a cap reads best from a little above and aside
       this.paint();
     }
 
@@ -382,7 +401,11 @@
   Mockup3D.FABRICS = FABRICS;
   Mockup3D.WASHES = WASHES;
   Mockup3D.GARMENTS = [{ id: "tee", label: "T-shirt", file: "assets/garments/tee.js" },
-                       { id: "hoodie", label: "Hoodie", file: "assets/garments/hoodie.js" }];
+                       { id: "hoodie", label: "Hoodie", file: "assets/garments/hoodie.js" },
+                       { id: "pants", label: "Pants", file: "assets/garments/pants.js" },
+                       { id: "shorts", label: "Shorts", file: "assets/garments/shorts.js" },
+                       { id: "tote", label: "Tote bag", file: "assets/garments/tote.js" },
+                       { id: "cap", label: "Cap", file: "assets/garments/cap.js" }];
   window.Mockup3D = Mockup3D;
 })();
 
@@ -450,8 +473,9 @@
         if (!viewer) return;
         if (this.gm3.motion === "turn") this.gm3Motion("still");
         viewer.spin = 0;
-        viewer.yaw = side === "back" ? Math.PI : 0;
-        viewer.pitch = 0;
+        const cap = this.gm3.garment === "cap";  // 🧢 seen a little from above and aside, or its brim hides it
+        viewer.yaw = (side === "back" ? Math.PI : 0) + (cap ? 0.55 : 0);
+        viewer.pitch = cap ? 0.32 : 0;
       },
       gm3PickLib(side) {
         this.openLibPicker(side === "back" ? "Back print" : "Front print", (r) => this.gm3SetDesign(side, r.path));
@@ -532,6 +556,7 @@
         } finally { m.busy = false; m.clip = null; }
       },
       gm3Stop() { this.gm3.clip = null; },
+      gm3Snap() { return viewer ? viewer.snapshot(400, 400, "image/jpeg", 0.9) : ""; },  // (the UI check's pictures)
     },
   };
 })();

@@ -30,6 +30,15 @@ from .esrgan_model import UpscalerESRGAN
 
 _REL = "https://github.com/xinntao/Real-ESRGAN/releases/download/"
 _SWIN = "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/"
+_SWIN_SHA = {
+    "jpeg10": "0005b707e0e6f75b4d13c7447e2f184858ddbdcec95aa7eb8c07e8afa1d26bd9",
+    "jpeg20": "1b47fa32f358630e3de3430c91296535a0011b16f0518dacd5b847f123023d45",
+    "jpeg30": "3b906265f869a90793e91f4532f7b3aa4de8146195acd156464bbe9b473a482d",
+    "jpeg40": "265c18d8809aaca0cd97a6283bee0ed1883ab88395e456381264cac2bb7b5867",
+    "dn15": "917cd972f7ba80786871add249ad43e4477ce2db59b4ad63e2fa446f7221d013",
+    "dn25": "39e264322ba762682de5acee4705aaeda7077b947204b9ce1899519ebd540724",
+    "dn50": "096fcdda50704292ea3dd3ecc25ddaf5e3d17252fc76df955f9521e1339aea05",
+}
 MODELS = {
     "realesrgan_x2plus": {"label": "Real-ESRGAN x2plus", "kind": "rrdb", "blocks": 23, "scale": 2,
                           "file": "RealESRGAN_x2plus.pth", "url": _REL + "v0.2.1/RealESRGAN_x2plus.pth", "mb": 64,
@@ -64,17 +73,19 @@ MODELS = {
     "realesrgan_anime6b": {"label": "Real-ESRGAN x4plus Anime 6B", "kind": "rrdb", "blocks": 6,
                            "file": "RealESRGAN_x4plus_anime_6B.pth", "url": _REL + "v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
                            "mb": 18, "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"},
-    # SwinIR (JingyunLiang/SwinIR, Apache-2.0; the authors' release v0.0; no published checksums: loaded with
-    # weights_only and a strict key check). Real-world 4× (BSRGAN-trained GAN), and the 🧹 Photo repair models.
-    "swinir_real_m": {"label": "SwinIR real-world x4", "kind": "swinir", "cfg": "real_m", "mb": 70, "fp32": True,
+    # SwinIR (JingyunLiang/SwinIR, Apache-2.0; the authors' release v0.0; checksums of those release files, and
+    # loaded with weights_only and a strict key check). Real-world 4× (BSRGAN-trained GAN), and the 🧹 Photo repair models.
+    "swinir_real_m": {"label": "SwinIR real-world x4", "kind": "swinir", "cfg": "real_m", "mb": 67, "fp32": True,
+                      "sha256": "b9afb61e65e04eb7f8aba5095d070bbe9af28df76acd0c9405aeb33b814bcfc6",
                       "file": "003_realSR_BSRGAN_DFO_s64w8_SwinIR-M_x4_GAN.pth", "url": _SWIN + "003_realSR_BSRGAN_DFO_s64w8_SwinIR-M_x4_GAN.pth"},
-    "swinir_real_l": {"label": "SwinIR-L real-world x4", "kind": "swinir", "cfg": "real_l", "mb": 140, "fp32": True, "tile": 192,
+    "swinir_real_l": {"label": "SwinIR-L real-world x4", "kind": "swinir", "cfg": "real_l", "mb": 142, "fp32": True, "tile": 192,
+                      "sha256": "99adfa91350a84c99e946c1eb3d8fce34bc28f57d807b09dc8fe40a316328c0a",
                       "file": "003_realSR_BSRGAN_DFOWMFC_s64w8_SwinIR-L_x4_GAN.pth",
                       "url": _SWIN + "003_realSR_BSRGAN_DFOWMFC_s64w8_SwinIR-L_x4_GAN.pth"},
-    **{f"swinir_jpeg{q}": {"label": f"SwinIR JPEG fix (quality {q})", "kind": "swinir", "cfg": "jpeg", "mb": 50, "fp32": True,
+    **{f"swinir_jpeg{q}": {"label": f"SwinIR JPEG fix (quality {q})", "kind": "swinir", "cfg": "jpeg", "mb": 103, "fp32": True, "sha256": _SWIN_SHA[f"jpeg{q}"],
                            "file": f"006_colorCAR_DFWB_s126w7_SwinIR-M_jpeg{q}.pth", "url": _SWIN + f"006_colorCAR_DFWB_s126w7_SwinIR-M_jpeg{q}.pth"}
        for q in (10, 20, 30, 40)},
-    **{f"swinir_dn{n}": {"label": f"SwinIR denoise (level {n})", "kind": "swinir", "cfg": "dn", "mb": 50, "fp32": True,
+    **{f"swinir_dn{n}": {"label": f"SwinIR denoise (level {n})", "kind": "swinir", "cfg": "dn", "mb": 123, "fp32": True, "sha256": _SWIN_SHA[f"dn{n}"],
                          "file": f"005_colorDN_DFWB_s128w8_SwinIR-M_noise{n}.pth", "url": _SWIN + f"005_colorDN_DFWB_s128w8_SwinIR-M_noise{n}.pth"}
        for n in (15, 25, 50)},
     "realesr_animevideov3": {"label": "Real-ESRGAN AnimeVideo v3", "kind": "vgg", "convs": 16,
