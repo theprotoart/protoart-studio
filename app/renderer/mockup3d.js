@@ -245,7 +245,18 @@
       geo.setAttribute("position", new T.BufferAttribute(pos, 3));
       geo.setAttribute("uv", new T.BufferAttribute(uv, 2));
       geo.setIndex(new T.BufferAttribute(f.index === "u16" ? b64(g.indices, Uint16Array) : b64(g.indices, Uint32Array), 1));
-      geo.computeVertexNormals();
+      if (f.normal === "i8") {  // smooth normals kept from before the front and back were split (no line at the seams)
+        const qn = b64(g.normals, Int8Array), n = new Float32Array(qn.length);
+        for (let i = 0; i < qn.length; i++) n[i] = qn[i] / 127;
+        geo.setAttribute("normal", new T.BufferAttribute(n, 3));
+      } else geo.computeVertexNormals();
+      this.material.vertexColors = f.ao === "u8";
+      if (f.ao === "u8") {  // the soft shadow baked into the folds, as a vertex colour that darkens the cloth there
+        const qa = b64(g.ao, Uint8Array), c = new Float32Array(qa.length * 3);
+        for (let i = 0; i < qa.length; i++) { const a = 0.32 + 0.68 * Math.pow(qa[i] / 255, 1.3); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = a; }
+        geo.setAttribute("color", new T.BufferAttribute(c, 3));
+      }
+      this.material.needsUpdate = true;
       if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
       this.mesh = new T.Mesh(geo, this.material);
       this.mesh.castShadow = true;
@@ -257,8 +268,9 @@
       const bb = geo.boundingBox, mid = (bb.min.y + bb.max.y) / 2, tall = Math.max(bb.max.y - bb.min.y, (bb.max.x - bb.min.x) * 0.8);
       this.target.set(0, mid, 0);
       this.key.target.position.set(0, mid, 0);
-      this.dist = Math.max(1.6, tall * 3.1);
-      if (name === "cap") { this.yaw = 0.55; this.pitch = 0.32; this.dist = 3.0; }  // 🧢 a cap reads best from a little above and aside
+      this.dist = Math.max(0.9, tall * 3.1);
+      this.yaw = name === "cap" ? 0.55 : 0; this.pitch = name === "cap" ? 0.32 : 0;  // 🧢 a cap reads best from a little above and aside
+      this.setFabric(this.state.fabric);  // (the weave's size follows the garment's real size)
       this.paint();
     }
 
@@ -271,7 +283,8 @@
       this.state.fabric = kind;
       const nt = new T.CanvasTexture(normalMap(f.relief, f.strength));
       nt.wrapS = nt.wrapT = T.RepeatWrapping;
-      nt.repeat.set(f.repeat, f.repeat);
+      const hu = (this.garment && this.garment.half_units) || [0.5, 1];  // the same weave size on every garment: so
+      nt.repeat.set(f.repeat * 2 * hu[0], f.repeat * hu[1]);              // many repeats per unit, across a half and up
       if (this.material.normalMap) this.material.normalMap.dispose();
       this.material.normalMap = nt;
       this.material.normalScale = new T.Vector2(0.6, 0.6);
@@ -423,7 +436,8 @@
     data() {
       return { gm3: { open: false, ready: false, garment: "tee", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio",
                       backdrop: "", motion: "still", side: "front", shape: "square", big: false, seconds: 6, busy: false, msg: "", clip: null,
-                      designs: { front: null, back: null }, place: { front: place0(), back: place0() } } };
+                      designs: { front: null, back: null }, place: { front: place0(), back: place0() },
+                      credit: null } };  // (the garment model's author: CC BY asks for credit where it's shown)
     },
     computed: {
       gm3Colors() { return COLORS; },
@@ -460,7 +474,7 @@
       async gm3Garment(id) {
         const g = this.gm3Garments.find((x) => x.id === id) || this.gm3Garments[0];
         this.gm3.garment = g.id;
-        if (viewer) await viewer.setGarment(g.id, g.file);
+        if (viewer) { await viewer.setGarment(g.id, g.file); this.gm3.credit = (viewer.garment && viewer.garment.credit) || null; }
       },
       gm3Color(hex) { this.gm3.color = hex; if (viewer) viewer.setColor(hex); },
       gm3Fabric(k) { this.gm3.fabric = k; if (viewer) viewer.setFabric(k); },

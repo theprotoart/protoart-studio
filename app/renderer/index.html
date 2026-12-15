@@ -8595,6 +8595,7 @@
           <div class="seg mod-seg m3d-wrap">
             <button v-for="g in gm3Garments" :key="'m3g' + g.id" :class="{on: gm3.garment === g.id}" :disabled="gm3.busy" @click="gm3Garment(g.id)">{{ g.label }}</button>
           </div>
+          <p v-if="gm3.credit" class="hint m3d-credit" :title="gm3.credit.source">3D model: “{{ gm3.credit.title }}” by {{ String(gm3.credit.author).replace(/ \(https?:[^)]*\)/, '') }} · CC BY 4.0 (changed)</p>
           <label>Colour</label>
           <div class="m3d-swatches">
             <button v-for="c in gm3Colors" :key="'m3c' + c[0]" class="m3d-swatch" :class="{on: gm3.color === c[0]}" :style="{background: c[0]}" :title="c[1]" @click="gm3Color(c[0])"></button>

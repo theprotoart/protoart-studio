@@ -363,11 +363,27 @@ const CHECK = `
                                      cg.fillStyle = "#ff4081"; cg.beginPath(); cg.arc(300, 260, 200, 0, 7); cg.fill(); cg.fillStyle = "#111"; cg.font = "bold 120px sans-serif"; cg.textAlign = "center"; cg.fillText("PROTO", 300, 560);
                                      const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
                                      const oldRead = window.bee.readImage; window.bee.readImage = async () => bytes;
-                                     await vm.gm3SetDesign("front", "/tmp/proto.png", true);
+                                     await vm.gm3SetDesign("front", "/tmp/proto.png", true); await vm.gm3SetDesign("back", "/tmp/proto.png", true);
                                      window.bee.readImage = oldRead;
                                      for (const g of window.Mockup3D.GARMENTS) {
                                        await vm.gm3Garment(g.id); vm.gm3Color(g.id === "cap" ? "#24324d" : g.id === "tote" ? "#e8dcc4" : "#c9b79c");
-                                       vm.gm3Face("front"); await new Promise((r) => setTimeout(r, 150));
+                                       vm.gm3Face(window.__m3side || "front"); await new Promise((r) => setTimeout(r, 150));
+                                       const im = new Image(); im.src = vm.gm3Snap(); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im);
+                                     }
+                                     document.body.appendChild(grid); await new Promise((r) => setTimeout(r, 300)); }],
+      ["tools-mockup3d-back", async (vm) => { window.__m3side = "back"; const g0 = document.getElementById("m3all"); if (g0) g0.remove();  // 🧥 every garment, side by side (a snapshot of each, laid out over the window)
+                                     vm.tab = "tools"; if (!vm.gm3.open) await vm.gm3Open();
+                                     const grid = document.createElement("div"); grid.id = "m3all";
+                                     grid.style.cssText = "position:fixed;inset:0;z-index:99999;background:#222;display:grid;grid-template-columns:repeat(3,1fr);gap:4px";
+                                     const c = document.createElement("canvas"); c.width = 600; c.height = 600; const cg = c.getContext("2d");  // a print on each
+                                     cg.fillStyle = "#ff4081"; cg.beginPath(); cg.arc(300, 260, 200, 0, 7); cg.fill(); cg.fillStyle = "#111"; cg.font = "bold 120px sans-serif"; cg.textAlign = "center"; cg.fillText("PROTO", 300, 560);
+                                     const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+                                     const oldRead = window.bee.readImage; window.bee.readImage = async () => bytes;
+                                     await vm.gm3SetDesign("front", "/tmp/proto.png", true); await vm.gm3SetDesign("back", "/tmp/proto.png", true);
+                                     window.bee.readImage = oldRead;
+                                     for (const g of window.Mockup3D.GARMENTS) {
+                                       await vm.gm3Garment(g.id); vm.gm3Color(g.id === "cap" ? "#24324d" : g.id === "tote" ? "#e8dcc4" : "#c9b79c");
+                                       vm.gm3Face(window.__m3side || "front"); await new Promise((r) => setTimeout(r, 150));
                                        const im = new Image(); im.src = vm.gm3Snap(); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im);
                                      }
                                      document.body.appendChild(grid); await new Promise((r) => setTimeout(r, 300)); }],
@@ -396,7 +412,7 @@ const CHECK = `
                                                vm.adjGradMode("linear");
                                              } finally { window.call = old; }
                                              await new Promise((r) => setTimeout(r, 300)); }],
-      ["tools-mockup3d", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "tools"; vm.setToolsView("modules");  // 🧥 3D Mockup: the window, a front print
+      ["tools-mockup3d", async (vm) => { { const g0 = document.getElementById("m3all"); if (g0) g0.remove(); } vm.queue = []; vm.error = ""; vm.tab = "tools"; vm.setToolsView("modules");  // 🧥 3D Mockup: the window, a front print
                                          const c = document.createElement("canvas"); c.width = 600; c.height = 600; const g = c.getContext("2d");
                                          g.fillStyle = "#ff4081"; g.beginPath(); g.arc(300, 260, 200, 0, 7); g.fill(); g.fillStyle = "#111"; g.font = "bold 120px sans-serif"; g.textAlign = "center"; g.fillText("PROTO", 300, 560);
                                          const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
@@ -408,7 +424,7 @@ const CHECK = `
                                          if (!vm.gm3.designs.front) window.__errors.push("tools-mockup3d: 1 · Picture wasn't put on the front");
                                          vm.gm3Color("#24324d"); vm.gm3Light("blinds");
                                          await new Promise((r) => setTimeout(r, 400)); }],
-      ["tools-mockup3d-hoodie", async (vm) => { await vm.gm3Garment("hoodie"); vm.gm3Color("#c9b79c"); vm.gm3Fabric("fleece"); vm.gm3Light("palm");
+      ["tools-mockup3d-hoodie", async (vm) => { { const g0 = document.getElementById("m3all"); if (g0) g0.remove(); } await vm.gm3Garment("hoodie"); vm.gm3Color("#c9b79c"); vm.gm3Fabric("fleece"); vm.gm3Light("palm");
                                                 await vm.gm3SetDesign("back", "/tmp/design.png"); vm.gm3.place.back.scale = 1.1; vm.gm3Place("back");
                                                 vm.gm3.shape = "portrait";
                                                 const sent = []; const old = window.call; window.call = async (cmd, a) => { sent.push([cmd, a && a.step]); return cmd === "mockup3d_clip" && a.step === "start" ? { clip: "c1" } : {}; };

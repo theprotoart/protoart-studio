@@ -68,17 +68,22 @@ class TestMockup3D(unittest.TestCase):
                 mockup3d.start(d, 24, 8000, 32)
 
     def test_garment_files(self):
-        """The garments: made by our own script, stored small (16-bit), print areas inside the texture's halves."""
+        """The garments (CC BY 4.0 models, credited), stored small (16-bit), print areas inside the texture's halves."""
         import json
         import re
         here = os.path.join(os.path.dirname(__file__), "..", "..", "app", "renderer", "assets", "garments")
         for name in ("tee", "hoodie", "pants", "shorts", "tote", "cap"):
             f = os.path.join(here, name + ".js")
-            self.assertLess(os.path.getsize(f), 600_000)  # (small: the app ships them)
+            self.assertLess(os.path.getsize(f), 1_700_000)  # (small: the app ships them)
             g = json.loads(re.search(r"= (\{.*\});\s*$", open(f).read(), re.S).group(1))
             self.assertEqual(g["name"], name)
-            self.assertIn("Protoart Studio's own", g["made_by"])
+            self.assertEqual(g["credit"]["license"], "CC BY 4.0")  # (credited in the app and THIRD_PARTY_NOTICES.md)
+            self.assertTrue(g["credit"]["author"] and g["credit"]["source"].startswith("https://sketchfab.com/"))
+            self.assertIn(g["credit"]["source"], open(os.path.join(here, "..", "..", "..", "..", "THIRD_PARTY_NOTICES.md")).read())
+            self.assertEqual(len(base64.b64decode(g["normals"])), 3 * g["vertices"])
+            self.assertEqual(len(base64.b64decode(g["ao"])), g["vertices"])
             fm = g["format"]
+            self.assertEqual((fm["normal"], fm["ao"]), ("i8", "u8"))
             self.assertEqual((fm["pos"], fm["uv"]), ("u16", "u16"))
             n = len(base64.b64decode(g["positions"])) // 6
             self.assertEqual(n, g["vertices"])

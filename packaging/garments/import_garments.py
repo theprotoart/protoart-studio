@@ -1,0 +1,249 @@
+"""Turn the downloaded garment models (Sketchfab, CC BY 4.0; see THIRD_PARTY_NOTICES.md) into the 3D Mockup's small
+garment files (app/renderer/assets/garments/<name>.js).
+
+What it does to each model (the changes CC BY asks us to say we made):
+  * keeps only the garment (the shorts come on a body, which is dropped), turns it to face the camera, scales it to
+    its real size (1 unit = 0.72 m, as the app's own garments);
+  * simplifies the mesh (fast-simplification, quadric) to about `faces` triangles;
+  * bakes soft shadow in the folds (ambient occlusion, our ao_bake.c) and keeps the smooth normals;
+  * gives it new texture coordinates for the app's prints: the front and the back seen flat (a 2:1 picture, front half
+    and back half), with the vertices split at the side seams;
+  * stores it in 16-bit numbers (positions, texture coordinates), 8-bit normals and shadow.
+
+Run (with the six .glb files in a folder):  python3 packaging/garments/import_garments.py ~/Desktop
+Needs: numpy, trimesh, pygltflib, fast-simplification, gcc (for ao_bake.c).
+"""
+import base64
+import json
+import math
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+import trimesh
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "..", "app", "renderer", "assets", "garments")
+UNIT_M = 0.72  # metres per unit (the app's T-shirt is one unit tall)
+
+# file, the parts to keep (geometry names; None = all), turn about the up axis (degrees, so the front faces +z),
+# real height in metres, triangles to keep, print areas as fractions of the garment's box (x0, y0, x1, y1 seen from
+# that side), how front and back are told apart ("mid": in front of / behind the middle of the cloth at that place;
+# "centre": in front of / behind the garment's middle)
+GARMENTS = {
+    "tee": dict(cull=0.02, file="t_shirt.glb", label="T-shirt", keep=None, yaw=27.8, height=0.72, faces=70000,
+                front=(0.32, 0.30, 0.68, 0.80), back=(0.30, 0.30, 0.70, 0.85), split="mid"),
+    "hoodie": dict(file="hoodie.glb", label="Hoodie", keep=None, yaw=0, height=0.86, faces=60000,
+                   front=(0.30, 0.38, 0.70, 0.68), back=(0.28, 0.25, 0.72, 0.66), split="mid"),
+    "pants": dict(cull=0.02, file="sweatpants.glb", label="Pants", keep=None, yaw=0, height=1.04, faces=70000,
+                  front=(0.54, 0.56, 0.82, 0.84), back=(0.22, 0.70, 0.46, 0.90), split="mid"),
+    "shorts": dict(cull=0.02, file="male_tshirt_and_shorts_-_plain_texture.glb", label="Shorts", keep=["Object_4"], yaw=0,
+                   height=0.46, faces=40000, front=(0.58, 0.40, 0.80, 0.78), back=(0.22, 0.56, 0.44, 0.86), split="mid"),
+    "tote": dict(file="songket_denim_tote_bag.glb", label="Tote bag", keep=None, yaw=-90, height=0.66, faces=20000,
+                 front=(0.14, 0.06, 0.86, 0.56), back=(0.14, 0.06, 0.86, 0.56), split="mid"),
+    "cap": dict(file="baseball_cap.glb", label="Cap", keep=None, yaw=0, height=0.15, faces=50000,
+                front=(0.30, 0.32, 0.70, 0.86), back=(0.34, 0.66, 0.66, 0.92), split="centre"),
+}
+
+
+def load(path, keep):
+    s = trimesh.load(path, force="scene")
+    parts, credit = [], {}
+    for node in s.graph.nodes_geometry:
+        T, gname = s.graph[node]
+        if keep and gname not in keep:
+            continue
+        m = s.geometry[gname].copy()
+        m.apply_transform(T)
+        m.merge_vertices(merge_tex=True, merge_norm=True)
+        parts.append(trimesh.Trimesh(m.vertices, m.faces, process=False))
+    import pygltflib
+    g = pygltflib.GLTF2().load(path)
+    credit = (g.asset.extras or {}) if g.asset else {}
+    parts = drop_inner_copies(parts)
+    m = trimesh.util.concatenate(parts)
+    # weld across the pieces (an exporter's split meshes, a cloth's panels): simplifying a mesh in pieces opens gaps
+    span = float(np.linalg.norm(m.bounds[1] - m.bounds[0]))
+    m.merge_vertices(merge_tex=True, merge_norm=True, digits_vertex=max(3, int(-math.log10(span * 2e-5))))
+    m.update_faces(m.nondegenerate_faces())
+    m.remove_unreferenced_vertices()
+    return m, credit
+
+
+def drop_inner_copies(parts):
+    """A cloth exported with thickness has each panel twice (outside and inside, the same shape a hair apart): keep
+    the outer one (the farther from the garment's middle line)."""
+    allv = np.concatenate([p.vertices for p in parts])
+    axis = allv.mean(0)
+    far = lambda p: float(np.mean(np.linalg.norm((p.vertices - axis)[:, [0, 2]], axis=1)))  # noqa: E731
+    drop = set()
+    for i, a in enumerate(parts):
+        for j in range(i + 1, len(parts)):
+            b = parts[j]
+            if i in drop or j in drop or len(a.faces) != len(b.faces) or len(a.faces) < 500:
+                continue
+            ext = float(np.linalg.norm(a.bounds[1] - a.bounds[0]))
+            if np.abs(a.bounds - b.bounds).max() < 0.02 * ext:
+                drop.add(j if far(a) >= far(b) else i)
+    return [p for k, p in enumerate(parts) if k not in drop]
+
+
+def auto_yaw(m):
+    """The turn that makes the garment's widest direction run along x (a T-shirt turned on its stand)."""
+    xz = m.vertices[:, [0, 2]] - m.vertices[:, [0, 2]].mean(0)
+    w, v = np.linalg.eigh(xz.T @ xz)
+    ax = v[:, np.argmax(w)]
+    return -math.degrees(math.atan2(ax[1], ax[0]))
+
+
+def visibility(P, N, F, dirs=160, res=1024):
+    """Per vertex: the share of directions it is seen from (0 = never: an inner layer)."""
+    exe = os.path.join(tempfile.gettempdir(), "protoart_ao_bake")
+    if not os.path.exists(exe):
+        subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-o", exe, os.path.join(HERE, "ao_bake.c"), "-lm"], check=True)
+    span = float(np.linalg.norm(P.max(0) - P.min(0)))
+    inp = struct.pack("<ii", len(P), len(F)) + P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + F.astype("<i4").tobytes()
+    inp += struct.pack("<iif", dirs, res, span * 0.004)
+    out = subprocess.run([exe], input=inp, capture_output=True, check=True).stdout
+    return np.frombuffer(out, "<f4").astype(np.float32)
+
+
+def drop_hidden(m, keep_below=0.02):
+    """Drop the triangles no one can see (all three corners hidden from every direction: the inner layer of a
+    two-layer cloth), so simplifying the outer layer can't let the inner one show through it."""
+    P = m.vertices.astype(np.float32)
+    F = m.faces.astype(np.int64)
+    vis = visibility(P, m.vertex_normals.astype(np.float32), F, dirs=96, res=1536)
+    seen = (vis[F] > keep_below).any(1)
+    out = trimesh.Trimesh(m.vertices, m.faces[seen], process=False)
+    out.remove_unreferenced_vertices()
+    return out
+
+
+def bake_ao(P, N, F):
+    exe = os.path.join(tempfile.gettempdir(), "protoart_ao_bake")
+    if not os.path.exists(exe):
+        subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-o", exe, os.path.join(HERE, "ao_bake.c"), "-lm"], check=True)
+    span = float(np.linalg.norm(P.max(0) - P.min(0)))
+    inp = struct.pack("<ii", len(P), len(F)) + P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + F.astype("<i4").tobytes()
+    inp += struct.pack("<iif", 160, 1024, span * 0.004)
+    out = subprocess.run([exe], input=inp, capture_output=True, check=True).stdout
+    ao = np.frombuffer(out, "<f4").astype(np.float32)
+    ao = ao / max(1e-3, float(np.percentile(ao, 95)))  # the most open cloth is 1 (open sheets see both sides)
+    # a few passes of neighbour averaging: shadow in folds is soft, so lone dark vertices (specks) go
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    e = np.concatenate([e, e[:, ::-1]])
+    deg = np.bincount(e[:, 0], minlength=len(P)).astype(np.float32) + 1
+    for _ in range(4):
+        acc = ao.copy()
+        np.add.at(acc, e[:, 0], ao[e[:, 1]])
+        ao = 0.5 * ao + 0.5 * acc / deg
+    return np.clip(ao, 0, 1)
+
+
+def sides(P, F, how):
+    """True for front faces."""
+    c = P[F].mean(1)
+    if how == "centre":
+        return c[:, 2] > (P[:, 2].min() + P[:, 2].max()) / 2
+    # the middle of the cloth at each place: halfway between its nearest and farthest surface, on a coarse x/y grid
+    # (surface points: the vertices and the triangles' middles); a cell with one layer only takes its neighbours' middle
+    lo, hi = P.min(0), P.max(0)
+    n = 24
+    S = np.concatenate([P, c])
+    cell = lambda X: (np.clip(((X[:, 1] - lo[1]) / (hi[1] - lo[1] + 1e-9) * n).astype(int), 0, n - 1),  # noqa: E731
+                      np.clip(((X[:, 0] - lo[0]) / (hi[0] - lo[0] + 1e-9) * n).astype(int), 0, n - 1))
+    zmin = np.full((n, n), np.inf); zmax = np.full((n, n), -np.inf)
+    np.minimum.at(zmin, cell(S), S[:, 2]); np.maximum.at(zmax, cell(S), S[:, 2])
+    depth = hi[2] - lo[2]
+    ok = np.isfinite(zmin) & (zmax - zmin > 0.12 * depth)
+    mid = np.where(ok, (zmin + zmax) / 2, np.nan)
+    for _ in range(n):  # fill the one-layer cells from their neighbours
+        if not np.isnan(mid).any():
+            break
+        pad = np.pad(mid, 1, constant_values=np.nan)
+        nb = np.stack([pad[:-2, 1:-1], pad[2:, 1:-1], pad[1:-1, :-2], pad[1:-1, 2:]])
+        fill = np.nanmean(np.where(np.isnan(nb), np.nan, nb), 0) if (~np.isnan(nb)).any() else nb[0]
+        mid = np.where(np.isnan(mid), fill, mid)
+    mid = np.where(np.isnan(mid), (lo[2] + hi[2]) / 2, mid)
+    fy, fx = cell(c)
+    return c[:, 2] > mid[fy, fx]
+
+
+def build(name, spec, src):
+    m, credit = load(os.path.join(src, spec["file"]), spec["keep"])
+    yaw = auto_yaw(m) if spec["yaw"] is None else spec["yaw"]
+    m.apply_transform(trimesh.transformations.rotation_matrix(math.radians(yaw), [0, 1, 0]))
+    lo, hi = m.bounds
+    k = (spec["height"] / UNIT_M) / (hi[1] - lo[1])
+    m.apply_translation([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
+    m.apply_scale(k)
+    if spec.get("cull"):
+        n0 = len(m.faces)
+        m = drop_hidden(m, spec["cull"])
+        print(f"  {name}: {n0 - len(m.faces)} hidden triangles dropped of {n0}")
+    if len(m.faces) > spec["faces"]:
+        import fast_simplification
+        v, f = fast_simplification.simplify(m.vertices.astype(np.float32), m.faces.astype(np.int32),
+                                            target_reduction=1 - spec["faces"] / len(m.faces), agg=2.0, preserve_border=True)
+        m = trimesh.Trimesh(v, f, process=False)
+    m.remove_unreferenced_vertices()
+    P = m.vertices.astype(np.float32)
+    F = m.faces.astype(np.int64)
+    N = m.vertex_normals.astype(np.float32)
+    ao = bake_ao(P, N, F)
+    front = sides(P, F, spec["split"])
+    # split the vertices the front and the back share; each side gets its own texture coordinates
+    lo, hi = P.min(0), P.max(0)
+    W, H = float(hi[0] - lo[0]), float(hi[1] - lo[1])
+    ux = (P[:, 0] - lo[0]) / W
+    vy = (P[:, 1] - lo[1]) / H
+    keys = np.where(front[:, None], F, F + len(P))  # vertex i on the front = i, on the back = i + nv
+    used, inv = np.unique(keys.ravel(), return_inverse=True)
+    src_i = used % len(P)
+    is_back = used >= len(P)
+    U = np.where(is_back, 0.5 + 0.5 * (1 - ux[src_i]), 0.5 * ux[src_i])  # (the back is seen from behind: mirrored)
+    UV = np.stack([U, vy[src_i]], 1)
+    P2, N2, A2 = P[src_i], N[src_i], ao[src_i]
+    F2 = inv.reshape(-1, 3)
+
+    def area(r, back):
+        x0, y0, x1, y1 = r
+        return [round(0.5 + 0.5 * x0, 4) if back else round(0.5 * x0, 4), y0, round(0.5 + 0.5 * x1, 4) if back else round(0.5 * x1, 4), y1]
+    return pack(P2, UV, N2, A2, F2, {"front": area(spec["front"], False), "back": area(spec["back"], True)},
+                name, spec["label"], [round(W, 4), round(H, 4)], credit)
+
+
+def pack(P, UV, N, A, F, areas, name, label, half_units, credit):
+    b64 = lambda a: base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()  # noqa: E731
+    lo, hi = P.min(0), P.max(0)
+    span = np.maximum(hi - lo, 1e-6)
+    q = np.round((P - lo) / span * 65535).astype(np.uint16)
+    quv = np.round(np.clip(UV, 0, 1) * 65535).astype(np.uint16)
+    qn = np.round(np.clip(N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9), -1, 1) * 127).astype(np.int8)
+    qa = np.round(np.clip(A, 0, 1) * 255).astype(np.uint8)
+    big = len(P) > 65535
+    return {"name": name, "label": label, "positions": b64(q), "uvs": b64(quv), "normals": b64(qn), "ao": b64(qa),
+            "indices": b64(F.astype(np.uint32 if big else np.uint16)),
+            "format": {"pos": "u16", "pos_min": [round(float(v), 6) for v in lo], "pos_span": [round(float(v), 6) for v in span],
+                       "uv": "u16", "normal": "i8", "ao": "u8", "index": "u32" if big else "u16"},
+            "vertices": int(len(P)), "triangles": int(len(F)), "print_areas": areas, "texture": [2, 1], "half_units": half_units,
+            "made_by": f"\"{credit.get('title', '')}\" by {credit.get('author', '')}, {credit.get('license', 'CC-BY-4.0')}, "
+                       f"{credit.get('source', '')}; simplified, re-mapped and shaded by packaging/garments/import_garments.py",
+            "credit": {"title": credit.get("title", ""), "author": credit.get("author", ""), "source": credit.get("source", ""),
+                       "license": "CC BY 4.0"}}
+
+
+if __name__ == "__main__":
+    src = os.path.expanduser(sys.argv[1] if len(sys.argv) > 1 else "~/Desktop")
+    only = sys.argv[2:] or list(GARMENTS)
+    for name in only:
+        g = build(name, GARMENTS[name], src)
+        path = os.path.join(OUT, name + ".js")
+        with open(path, "w") as f:
+            f.write("// " + g["made_by"] + "\nwindow.PROTOART_GARMENTS = window.PROTOART_GARMENTS || {};\n"
+                    f"window.PROTOART_GARMENTS[{json.dumps(name)}] = " + json.dumps(g, separators=(",", ":")) + ";\n")
+        print(f"{name}: {g['vertices']} vertices, {g['triangles']} triangles, {os.path.getsize(path) / 1e6:.2f} MB")
