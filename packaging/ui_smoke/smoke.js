@@ -438,6 +438,22 @@ const CHECK = `
                                        const im = new Image(); im.src = vm.gm3Snap(); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im);
                                      }
                                      document.body.appendChild(grid); await new Promise((r) => setTimeout(r, 300)); }],
+      ["tools-mockup3d-tee-close", async (vm) => {  // 👕 a dark tee, prints both sides: front, ¾ front, side, ¾ back, from below
+        const g0 = document.getElementById("m3all"); if (g0) g0.remove();
+        vm.tab = "tools"; if (!vm.gm3.open) vm.gm3Open(); await new Promise((r) => setTimeout(r, 700));
+        await vm.gm3Garment("tee"); vm.gm3Color("#3a3a3a"); await new Promise((r) => setTimeout(r, 300));
+        const c = document.createElement("canvas"); c.width = 600; c.height = 600; const cg = c.getContext("2d");
+        const gr = cg.createLinearGradient(0, 0, 600, 600); gr.addColorStop(0, "#2040c0"); gr.addColorStop(1, "#f0b030"); cg.fillStyle = gr; cg.fillRect(0, 0, 600, 600);
+        const bytes = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+        const oldRead = window.bee.readImage; window.bee.readImage = async () => bytes;
+        await vm.gm3SetDesign("front", "/tmp/f.png", true); await vm.gm3SetDesign("back", "/tmp/b.png", true); window.bee.readImage = oldRead;
+        await new Promise((r) => setTimeout(r, 300));
+        const grid = document.createElement("div"); grid.id = "m3all";
+        grid.style.cssText = "position:fixed;inset:0;z-index:99999;background:#222;display:grid;grid-template-columns:repeat(3,1fr);gap:4px";
+        for (const [y, p] of [[0, 0], [0.6, 0], [1.5708, 0], [2.4, 0], [0.5, -0.55], [3.6, -0.5]]) {
+          const im = document.createElement("img"); im.src = vm.gm3Snap(y, p); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im);
+        }
+        document.body.appendChild(grid); await new Promise((r) => setTimeout(r, 300)); }],
       ["tools-adjust-masks", async (vm) => { const g0 = document.getElementById("m3all"); if (g0) g0.remove(); if (vm.gm3.open) vm.gm3Close();
                                              vm.queue = []; vm.error = ""; vm.tab = "tools";  // 🎯 Adjust: ☁ Sky, ▭ Linear, ＋ Grow; found again on another picture
                                              const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d");

@@ -34,7 +34,8 @@ UNIT_M = 0.72  # metres per unit (the app's T-shirt is one unit tall)
 # that side), how front and back are told apart ("mid": in front of / behind the middle of the cloth at that place;
 # "centre": in front of / behind the garment's middle)
 GARMENTS = {
-    "tee": dict(cull=0.02, file="t_shirt.glb", label="T-shirt", keep=None, yaw=27.8, height=0.72, faces=70000,
+    "tee": dict(panels={"front": ["Object_2", "Object_3"], "back": ["Object_5", "Object_6"]},
+                file="t_shirt.glb", label="T-shirt", keep=["Object_0", "Object_1", "Object_2", "Object_3", "Object_5", "Object_6", "Object_8", "Object_9"], yaw=27.8, height=0.72, faces=70000,
                 front=(0.32, 0.30, 0.68, 0.80), back=(0.30, 0.30, 0.70, 0.85), split="mid"),
     "hoodie": dict(file="hoodie.glb", label="Hoodie", keep=None, yaw=0, height=0.86, faces=60000,
                    front=(0.30, 0.38, 0.70, 0.68), back=(0.28, 0.25, 0.72, 0.66), split="mid"),
@@ -49,9 +50,12 @@ GARMENTS = {
 }
 
 
-def load(path, keep):
+def load(path, keep, panels=None):
+    """-> (mesh, credit, face labels or None). With panels ({"front": [names], "back": [names]}) each pattern piece is
+    simplified on its own, its edges kept, and the pieces welded after: the faces keep which panel they came from, so
+    front and back split at the garment's real side seams (a print ends there, as on a printed shirt)."""
     s = trimesh.load(path, force="scene")
-    parts, credit = [], {}
+    parts, names, credit = [], [], {}
     for node in s.graph.nodes_geometry:
         T, gname = s.graph[node]
         if keep and gname not in keep:
@@ -60,17 +64,29 @@ def load(path, keep):
         m.apply_transform(T)
         m.merge_vertices(merge_tex=True, merge_norm=True)
         parts.append(trimesh.Trimesh(m.vertices, m.faces, process=False))
+        names.append(gname)
     import pygltflib
     g = pygltflib.GLTF2().load(path)
     credit = (g.asset.extras or {}) if g.asset else {}
-    parts = drop_inner_copies(parts)
+    kept = drop_inner_copies(parts)
+    names = [names[i] for i, p in enumerate(parts) if any(p is k for k in kept)]
+    parts = kept
+    if panels:
+        return parts, names, credit
     m = trimesh.util.concatenate(parts)
     # weld across the pieces (an exporter's split meshes, a cloth's panels): simplifying a mesh in pieces opens gaps
+    weld(m)
+    return m, credit
+
+
+def weld(m, labels=None):
+    """Join the vertices that sit at the same place (a seam between two pieces), dropping flat triangles."""
     span = float(np.linalg.norm(m.bounds[1] - m.bounds[0]))
     m.merge_vertices(merge_tex=True, merge_norm=True, digits_vertex=max(3, int(-math.log10(span * 2e-5))))
-    m.update_faces(m.nondegenerate_faces())
+    keep = m.nondegenerate_faces()
+    m.update_faces(keep)
     m.remove_unreferenced_vertices()
-    return m, credit
+    return labels[keep] if labels is not None else None
 
 
 def drop_inner_copies(parts):
@@ -173,8 +189,53 @@ def sides(P, F, how):
     return c[:, 2] > mid[fy, fx]
 
 
+def outward(m):
+    """Every triangle's front to the outside. Pieces made by different tools (or a kept inside copy) wind their
+    triangles different ways: at a seam their smooth normals cancel (dark dashes along it), and the viewer can't tell
+    the cloth's outside from its inside. Wind each connected piece one way, then turn the whole piece so most of it
+    faces away from the garment's middle line (its outside)."""
+    trimesh.repair.fix_winding(m)
+    comp = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
+    c = m.triangles_center
+    lo, hi = m.bounds
+    mid = (lo + hi) / 2
+    flip = np.zeros(len(m.faces), bool)
+    for part in comp:
+        part = np.asarray(part)
+        d = c[part] - np.stack([np.full(len(part), mid[0]), c[part, 1], np.full(len(part), mid[2])], 1)
+        if float(np.sum(np.einsum("ij,ij->i", m.face_normals[part], d) * m.area_faces[part])) < 0:
+            flip[part] = True
+    if flip.any():
+        f = m.faces.copy()
+        f[flip] = f[flip][:, ::-1]
+        m.faces = f
+    return m
+
+
+def simplify(m, faces):
+    import fast_simplification
+    if len(m.faces) <= faces:
+        return m
+    v, f = fast_simplification.simplify(m.vertices.astype(np.float32), m.faces.astype(np.int32),
+                                        target_reduction=1 - faces / len(m.faces), agg=2.0, preserve_border=True)
+    return trimesh.Trimesh(v, f, process=False)
+
+
 def build(name, spec, src):
-    m, credit = load(os.path.join(src, spec["file"]), spec["keep"])
+    labels = None
+    if spec.get("panels"):  # pieces simplified one by one, edges kept, then welded: faces know their panel
+        parts, names, credit = load(os.path.join(src, spec["file"]), spec["keep"], spec["panels"])
+        total = sum(len(p.faces) for p in parts)
+        done, lab = [], []
+        for p, nm in zip(parts, names):
+            q = simplify(p, max(200, int(spec["faces"] * len(p.faces) / total)))
+            done.append(q)
+            lab.append(np.full(len(q.faces), 1 if nm in spec["panels"]["front"] else 2 if nm in spec["panels"]["back"] else 0, np.int8))
+        m, labels = trimesh.util.concatenate(done), np.concatenate(lab)
+        labels = weld(m, labels)
+        spec = dict(spec, faces=10 ** 9)  # (already simplified)
+    else:
+        m, credit = load(os.path.join(src, spec["file"]), spec["keep"])
     yaw = auto_yaw(m) if spec["yaw"] is None else spec["yaw"]
     m.apply_transform(trimesh.transformations.rotation_matrix(math.radians(yaw), [0, 1, 0]))
     lo, hi = m.bounds
@@ -185,17 +246,16 @@ def build(name, spec, src):
         n0 = len(m.faces)
         m = drop_hidden(m, spec["cull"])
         print(f"  {name}: {n0 - len(m.faces)} hidden triangles dropped of {n0}")
-    if len(m.faces) > spec["faces"]:
-        import fast_simplification
-        v, f = fast_simplification.simplify(m.vertices.astype(np.float32), m.faces.astype(np.int32),
-                                            target_reduction=1 - spec["faces"] / len(m.faces), agg=2.0, preserve_border=True)
-        m = trimesh.Trimesh(v, f, process=False)
+    m = simplify(m, spec["faces"])
     m.remove_unreferenced_vertices()
+    outward(m)
     P = m.vertices.astype(np.float32)
     F = m.faces.astype(np.int64)
     N = m.vertex_normals.astype(np.float32)
     ao = bake_ao(P, N, F)
     front = sides(P, F, spec["split"])
+    if labels is not None and len(labels) == len(F):  # the garment's own panels decide where they are
+        front = np.where(labels == 1, True, np.where(labels == 2, False, front))
     # split the vertices the front and the back share; each side gets its own texture coordinates
     lo, hi = P.min(0), P.max(0)
     W, H = float(hi[0] - lo[0]), float(hi[1] - lo[1])

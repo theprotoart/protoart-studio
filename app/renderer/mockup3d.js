@@ -158,8 +158,11 @@
       this.wind = { value: 0 };
       this.material = new T.MeshPhysicalMaterial({ map: this.colorTex, roughness: 0.92, sheen: 0.35, sheenRoughness: 0.8,
                                                    sheenColor: new T.Color(0xffffff), side: T.DoubleSide });
+      this.inside = { value: new T.Color(0x8a8884) };  // the cloth's inside: plain, a little darker, no print
       this.material.onBeforeCompile = (sh) => {  // 🌬 Wind: a ripple through the cloth, stronger towards the hem and sleeves
-        sh.uniforms.uTime = this.time; sh.uniforms.uWind = this.wind;
+        sh.uniforms.uTime = this.time; sh.uniforms.uWind = this.wind; sh.uniforms.uInside = this.inside;
+        sh.fragmentShader = "uniform vec3 uInside;\n" + sh.fragmentShader.replace("#include <map_fragment>",
+          "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = uInside;  // (seen through the hem, sleeves, neck)");
         sh.vertexShader = "uniform float uTime; uniform float uWind;\n" + sh.vertexShader.replace("#include <begin_vertex>",
           `#include <begin_vertex>
            float free = clamp((0.95 - position.y) * 1.1, 0.0, 1.0) * (0.35 + 0.65 * clamp(abs(position.x) * 2.2, 0.0, 1.0));
@@ -275,6 +278,7 @@
     }
 
     setColor(hex) { this.state.color = hex; this.paint(); }
+    insideColour() { this.inside.value.set(this.state.color || "#f2f0eb").multiplyScalar(0.62); }
     setWash(w) { this.state.wash = w; this.paint(); }
     setMotion(m) { this.state.motion = m; if (m !== "turn") this.spin = this.mesh ? this.mesh.rotation.y % (Math.PI * 2) : 0; }
 
@@ -323,6 +327,7 @@
     // the garment's picture: its colour, a wash, and each side's design in its print area (drawn in garment units,
     // so a circle stays round whatever the texture's pixels per unit across and up)
     paint() {
+      this.insideColour();
       const g = this.colorCanvas.getContext("2d"), W = TEX_W, H = TEX_H;
       g.globalAlpha = 1;
       g.fillStyle = this.state.color;
@@ -570,7 +575,11 @@
         } finally { m.busy = false; m.clip = null; }
       },
       gm3Stop() { this.gm3.clip = null; },
-      gm3Snap() { return viewer ? viewer.snapshot(400, 400, "image/jpeg", 0.9) : ""; },  // (the UI check's pictures)
+      gm3Snap(yaw, pitch) {  // (the UI check's pictures; yaw / pitch: a camera angle to look from)
+        if (!viewer) return "";
+        if (yaw != null) { viewer.yaw = yaw; viewer.pitch = pitch || 0; }
+        return viewer.snapshot(400, 400, "image/jpeg", 0.9);
+      },
     },
   };
 })();
