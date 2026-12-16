@@ -674,6 +674,38 @@ const CHECK = `
                                    const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";
                                    const pe = vm.flowAdd("peel", { x: 390, y: 40 }, false); vm.flow.links.push({ from: pic.id, to: pe.id }); pe.describe = "the bottle, the table";
                                    if (pe.peelOut !== "all" || pe.peelFinder !== "quick") window.__errors.push("chain-peel-all: a new Peel step isn't All into layers + Quick find: " + pe.peelOut + " " + pe.peelFinder); }],
+      ["chain-select-paint", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🖌 select by hand
+                                   vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                   const c = document.createElement("canvas"); c.width = 640; c.height = 480; const g = c.getContext("2d");  // a park, a dog
+                                   g.fillStyle = "#6f8f4a"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#9cc3e6"; g.fillRect(0, 0, 640, 200); g.fillStyle = "#c98a3c"; g.beginPath(); g.ellipse(300, 300, 110, 80, 0, 0, 7); g.fill(); g.beginPath(); g.arc(380, 220, 50, 0, 7); g.fill();
+                                   const url = c.toDataURL(), oldUrl = vm.fileUrl; if (!vm._spPatched) { vm.fileUrl = (p) => (p === "/tmp/sp.png" ? url : oldUrl(p)); vm._spPatched = true; }
+                                   const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/sp.png";
+                                   const se = vm.flowAdd("select", { x: 390, y: 40 }, false); vm.flow.links.push({ from: pic.id, to: se.id });
+                                   const ed = vm.flowAdd("edit", { x: 750, y: 40 }, false); vm.flow.links.push({ from: se.id, to: ed.id });
+                                   if (!window.FlowLogic.need || true) { const pr = vm.flowProblem(se); if (!pr) window.__errors.push("chain-select-paint: an empty Select had no problem"); }
+                                   vm.flowPaintOpen(se);
+                                   if (!vm.flowUi.paint || vm.maskTab() !== "flow" || vm.maskTarget() !== "/tmp/sp.png") window.__errors.push("chain-select-paint: the window isn't on the picture coming in: " + vm.maskTab() + " " + vm.maskTarget());
+                                   await new Promise((r) => setTimeout(r, 400));
+                                   const cv = document.querySelector(".flow-paintpick canvas");
+                                   if (!cv) return window.__errors.push("chain-select-paint: no painting canvas in the window");
+                                   const r = cv.getBoundingClientRect(), ev = (t, fx, fy) => new PointerEvent(t, { clientX: r.left + r.width * fx, clientY: r.top + r.height * fy, bubbles: true, pointerId: 1, button: 0 });
+                                   vm.setMaskTool("brush"); vm.mask.size = 60;
+                                   cv.dispatchEvent(ev("pointerdown", 0.3, 0.4)); cv.dispatchEvent(ev("pointermove", 0.5, 0.5)); cv.dispatchEvent(ev("pointermove", 0.6, 0.65)); cv.dispatchEvent(ev("pointerup", 0.6, 0.65));
+                                   await new Promise((r) => setTimeout(r, 120));
+                                   if (!vm.mask.data || vm.mask.tab !== "flow") return window.__errors.push("chain-select-paint: painting made no selection (" + vm.mask.tab + ")");
+                                   const keep = vm.mask.data;
+                                   vm.flowPaintSave();
+                                   if (!se.paint || se.paint.data !== keep) window.__errors.push("chain-select-paint: the Select step didn't keep the selection");
+                                   if (vm.flowProblem(se)) window.__errors.push("chain-select-paint: a painted Select still asks: " + vm.flowProblem(se));
+                                   if (vm.mask.data) window.__errors.push("chain-select-paint: the painting stayed on after the window closed");
+                                   const out = await vm.flowStep(se, { path: "/tmp/sp.png" });
+                                   if (!out || out.mask !== keep) window.__errors.push("chain-select-paint: running the Select didn't pass on the painted selection");
+                                   // on the Picture step too, and the window open again for the screenshot
+                                   vm.flowPaintOpen(pic);
+                                   await new Promise((r) => setTimeout(r, 400));
+                                   if (vm.maskTarget() !== "/tmp/sp.png") window.__errors.push("chain-select-paint: Picture step's window on " + vm.maskTarget());
+                                   const c2 = document.querySelector(".flow-paintpick canvas"), r2 = c2.getBoundingClientRect(), e2 = (t, fx, fy) => new PointerEvent(t, { clientX: r2.left + r2.width * fx, clientY: r2.top + r2.height * fy, bubbles: true, pointerId: 1, button: 0 });
+                                   c2.dispatchEvent(e2("pointerdown", 0.2, 0.3)); c2.dispatchEvent(e2("pointermove", 0.45, 0.6)); c2.dispatchEvent(e2("pointerup", 0.45, 0.6)); }],
       ["chain-faceback", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🙂
                                    vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                    const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";

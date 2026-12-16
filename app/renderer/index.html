@@ -1697,6 +1697,43 @@
         </div>
       </div>
     </div>
+    <!-- 🖌 Select by hand on a Chain step's picture: Image to image's selection tools, in a window -->
+    <div v-if="flowUi.paint" class="flow-boxpick flow-paintpick" @keydown.esc.stop="sel ? (sel = null, selDraw()) : flowPaintSave(true)">
+      <div class="flow-boxpick-card">
+        <b>🖌 Select what to change</b>
+        <div class="hint">👤 <b>Subject</b> picks the main thing in one click; 🖌 paint or ➰ draw round it to add, ＋/－ to add or take away. The next step (✏️ Edit with words, 🔄 Redraw…) changes only what's selected: to remove it, say so there, e.g. “remove the dog and fill in what was behind it”.</div>
+        <div class="flow-paint-stage">
+          <div class="mask-stage">
+            <img :src="fileUrl(flowUi.paint.path)" @load="flowPaintLoaded" ref="maskImg" draggable="false" :style="flowPaintImgStyle()">
+            <canvas ref="maskCanvas" @pointerdown="maskDown" @pointermove="maskMove($event); brushAt($event)" @pointerup="maskUp"
+                    @pointerleave="maskUp(); brush.show = false" :style="{cursor: ['brush', 'erase'].includes(mask.tool || 'brush') ? 'none' : 'crosshair'}" @dblclick="selFinishPoly"></canvas>
+            <canvas ref="selCanvas" class="sel-canvas"></canvas>
+            <span v-if="objFinding" class="stage-busy">Finding the outline…</span>
+            <i v-show="brush.show && ['brush', 'erase'].includes(mask.tool || 'brush')" class="brush-ring" :class="{erase: mask.erase}"
+               :style="{width: brushRingPx() + 'px', height: brushRingPx() + 'px'}"></i>
+          </div>
+        </div>
+        <div class="sel-tools" role="toolbar" aria-label="Selection tools">
+          <button v-for="t in SEL_TOOLS" :key="'fp' + t.id" class="sel-tool" :class="{on: (mask.tool || 'brush') === t.id}" @click="setMaskTool(t.id)" :title="t.tip"><span>{{ t.icon }}</span><small>{{ t.label }}</small></button>
+        </div>
+        <div class="sel-opts">
+          <div class="seg"><button :class="{on: !mask.subtract}" @click="mask.subtract = false" title="Add to the selection">＋ Add</button><button :class="{on: mask.subtract}" @click="mask.subtract = true" title="Take away from the selection (or hold ⌥ Option while you select)">－ Subtract</button></div>
+          <button class="ghost small" @click="maskInvert" title="Swap selected and not selected: after 👤 Subject, everything except the subject">⇄ Invert</button>
+          <button class="ghost small" @click="maskClear" title="Take away the whole selection">✕ Clear</button>
+          <template v-if="mask.tool === 'wand'"><span class="hint">tolerance</span><input type="range" min="2" max="120" step="1" v-model.number="mask.tolerance"></template>
+          <template v-else-if="mask.tool === 'words'"><input v-model="selWords" class="sel-words" placeholder="what to select, e.g. the dog" @keydown.enter.prevent="selByWords(mask.subtract)"><button class="ghost small" :disabled="objFinding || !selWords.trim()" @click="selByWords(mask.subtract)">{{ objFinding ? 'Looking…' : '🔍 Select' }}</button></template>
+          <span v-else-if="mask.tool === 'poly'" class="hint">click corners · click the first point or double-click to close</span>
+          <span v-else-if="mask.tool === 'lasso'" class="hint">draw around it; it fills when you let go</span>
+          <span v-else-if="mask.tool === 'object'" class="hint">drag a box around the object</span>
+          <template v-if="['brush', 'erase'].includes(mask.tool || 'brush')"><span class="hint">brush</span><input type="range" min="4" max="160" step="2" v-model.number="mask.size" @input="brushPreview"><span class="hint">{{ mask.size }}</span></template>
+        </div>
+        <div class="row">
+          <button class="primary small" :disabled="!mask.data" @click="flowPaintSave()">Use this selection</button>
+          <button class="ghost small" @click="flowPaintSave(true)">No selection</button>
+          <button class="ghost small" @click="flowUi.paint = null; mask.data = null; sel = null">Cancel</button>
+        </div>
+      </div>
+    </div>
     <div v-if="flowUi.depthLib" class="flow-depthlib">
       <div class="flow-depthlib-top">
         <b>📌 Depth map library</b>
@@ -1833,7 +1870,8 @@
           <span class="fn-port out" :class="'k-' + flowType(n.type).out" @pointerdown.stop.prevent="flowWireStart($event, n)" title="Out: drag a cable to another step's In, or onto the canvas to add the next step"><i>{{ flowType(n.type).out === 'text' ? 'words' : flowType(n.type).out === 'mask' ? 'selection' : 'picture' }}</i></span>
           <div class="fn-body">
             <template v-if="n.type === 'pic'">
-              <div v-if="n.path" class="fn-boxwrap"><img :src="fileUrl(n.path)" class="fn-thumb" alt=""><i v-if="n.box" class="fn-boxmark" :style="flowBoxStyle(n.box)"></i></div>
+              <div v-if="n.path" class="fn-boxwrap"><img :src="fileUrl(n.path)" class="fn-thumb" alt=""><img v-if="n.paint && n.paint.data" :src="n.paint.data" class="fn-paintmark" alt=""><i v-if="n.box" class="fn-boxmark" :style="flowBoxStyle(n.box)"></i></div>
+              <button v-if="n.path" class="ghost small fn-paint-btn" :class="{done: n.paint && n.paint.data}" @click="flowPaintOpen(n)" title="Select the part to change with Image to image's tools: 👤 Subject, 🖌 Brush, ➰ Lasso, 🪄 Wand, 🔍 Words… The next step (✏️ Edit with words, 🔄 Redraw…) changes only that part, e.g. to remove something">🖌 {{ n.paint && n.paint.data ? 'Change the selection' : 'Select what to change…' }}</button>
               <button v-if="n.path" class="ghost small" @click="flowBoxOpen(n)" title="Drag a box roughly around the face or the subject to change: 🔁 Face swap changes only the face in it; ✏️ Edit with words / 🔄 Redraw only that area">▭ {{ n.box ? 'Change the marked area' : 'Mark a face or area…' }}</button>
               <button class="ghost small" @click="flowPickPicture(n)" title="Or drag a picture from Finder onto this step">Choose a picture…</button>
               <button class="ghost small" @click="flowLibPick(n)" title="Pick one of your pictures from the Library (or drag one from the Library onto the Chain tab)">📚 From the Library…</button>
@@ -1846,7 +1884,10 @@
               <div class="hint">{{ (n.prompt || '').split('\n').filter((x) => x.trim()).length }} prompts · cable it into a ✨ Make step</div>
             </template>
             <template v-else-if="n.type === 'select'">
-              <input v-model="n.words" @change="flowSave" placeholder="What to select, e.g. the shirt, the sky" title="Florence-2 finds it in the picture; cable this step into Edit with words or Redraw: only that part changes">
+              <button class="ghost small fn-paint-btn" :class="{done: n.paint && n.paint.data}" @click="flowPaintOpen(n)" title="Select it yourself on the picture with Image to image's tools: 👤 Subject, 🖌 Brush, ➰ Lasso, 🪄 Wand, 🔍 Words… Quick, and no model runs when the chain does">🖌 {{ n.paint && n.paint.data ? 'Selected by hand: change it' : 'Select on the picture…' }}</button>
+              <div v-if="n.paint && n.paint.data" class="fn-boxwrap fn-sel-thumb"><img v-if="flowInPath(n)" :src="fileUrl(flowInPath(n))" class="fn-thumb" alt=""><img :src="n.paint.data" class="fn-paintmark" alt=""></div>
+              <input v-if="!(n.paint && n.paint.data)" v-model="n.words" @change="flowSave" placeholder="or say what to select, e.g. the dog, the sky" title="Florence-2 finds it in the picture when the chain runs; cable this step into Edit with words or Redraw: only that part changes">
+              <button v-else class="link small" @click="n.paint = null; flowSave()" title="Forget the hand-made selection (then say what to select in words)">✕ clear the selection</button>
               <div class="hint">Then ✏️ Edit with words or 🔄 Redraw changes only this part.</div>
             </template>
             <template v-else-if="n.type === 'peel'">

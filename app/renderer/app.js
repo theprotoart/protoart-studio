@@ -1747,7 +1747,7 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
-const APP_VERSION = "1.6.47";
+const APP_VERSION = "1.6.48";
 // 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
 // each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
 // Same list as engine.REGIONS_BY_PARTS.
@@ -2362,6 +2362,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🖌 Select by hand in Chain</b>, with the same tools as Image to image: on a <b>🖼 Picture</b> step press <b>🖌 Select what to change…</b>, or on a <b>🎯 Select</b> step <b>🖌 Select on the picture…</b>. Click <b>👤 Subject</b> to pick the main thing in one go, or paint, lasso, box, wand or 🔍 type it; ＋ / － add or take away, ⇄ Invert swaps. The next step (✏️ Edit with words, 🔄 Redraw, 🎨 Style, 🌈 Gradient map…) then changes only that part: to remove something, say so there, e.g. “remove the dog and fill in what was behind it”. A Select painted by hand needs no words and runs no model, so it's instant.",
+            ] },
             { h: "1.6.47: steadier on 8 GB Macs", items: [
               "<b>🧥 3D Mockup: all-over prints</b>: a new <b>All-over print</b> slot repeats a picture over the whole garment, front and back (a seamless pattern, a logo grid), with Tile size, Turn and Shift. Any picture in the Library has <b>🧥 On a 3D garment</b>: a 🔁 seamless pattern goes on all over, anything else as the front print. Prints can be made up to 300% (was 140%). The cap's print now follows the curve of the crown (no cut-off top, no smeared sides or wash), the T-shirt's front and back split at its own side seams, the seams are clean, and the inside shows plain fabric.",
               "<b>📷 Z-Photo styles</b> (Create → 🎞 Film → 📷 Z-Photo): the 18 photo styles of the “Amazing Z-Photo” workflow for Z-Image Turbo: Phone, Casual, Street documentary, Noir, Classic film, Warm portrait film, Flash 90s, Teal and orange, High-key fashion, Drone, Tilt shift / toy and more. Each puts your prompt inside a photographer's brief. <b>＋ Photo refiner</b> does the workflow's second pass: the picture made 1.5× bigger and lightly redrawn for photo detail.",
@@ -3477,6 +3480,7 @@ const protoartApp = createApp({
               "In Chain: a ✨ Make step with a FLUX.1 model → ▾ more options → 🖼 copy a picture's look, and cable the picture into its reference.",
             ] },
             { h: "🔗 Chain: one face of several, one step again, two workflows, ComfyUI workflows", items: [
+              "<b>Remove or change one thing</b> (the dog, a sign, a person in the back): on the 🖼 Picture step press <b>🖌 Select what to change…</b>, click <b>👤 Subject</b> (or paint over it with 🖌 Brush), <b>Use this selection</b>. Cable it into ✏️ Edit with words and say what to do, e.g. “remove the dog and fill in what was behind it”: only the selected part changes. A 🎯 Select step can be selected by hand the same way (🖌 Select on the picture…) instead of in words.",
               "<b>Repair or swap one face in a group photo</b>: on the 🖼 Picture step press <b>▭ Mark a face or area…</b>, drag a box around that face (roughly is fine), <b>Use this area</b>. The 🔁 Face swap and ✏️ Edit with words steps after it change only that face. <i>No area (whole picture)</i> takes it off.",
               "<b>Change one step and make only it again</b>: change its settings (the edge map's thresholds, the words), then press <b>▶</b> on its title (or right-click → ▶ Run this step only). The steps before it are re-used when nothing in them changed; the ones after it wait for ▶ Run chain.",
               "<b>Two workflows on one canvas</b>: right-click a step → <b>⏻ Turn this whole workflow off</b>; everything cabled to it is greyed and skipped, the rest runs. Add a saved one with ⭐ My chains → right-click → ＋ Add to the canvas, or a template with ＋ Keep the steps already on the canvas (tick 🔗 Start it from the last picture to join it to your chain).",
@@ -10833,7 +10837,7 @@ const protoartApp = createApp({
     brushAt(e) {  // the ring follows the pointer (in the painting area's own coordinates)
       const cv = this.$refs.maskCanvas;
       if (!cv) return;
-      const r = cv.getBoundingClientRect(), z = this.zoom[this.tab === "tools" ? "tools" : "i2iSrc"].z || 1;
+      const r = cv.getBoundingClientRect(), z = this.maskZoom();
       this._brushPtr = { x: e.clientX, y: e.clientY, t: Date.now() };
       clearTimeout(this._brushT);
       // the ring is moved directly (not through the page's data): following the pointer then never re-draws the
@@ -10850,7 +10854,7 @@ const protoartApp = createApp({
       }
     },
     brushRingPx() {  // the ring sits inside the zoomed picture: keep it the brush's size on screen
-      return this.mask.size / (this.zoom[this.tab === "tools" ? "tools" : "i2iSrc"].z || 1);
+      return this.mask.size / (this.maskZoom());
     },
     // -------------------------------------------------------------- 🔍 zoom (Tools, Image to image)
     zoomFrame(k) {
@@ -10942,7 +10946,7 @@ const protoartApp = createApp({
         const r = cv.getBoundingClientRect();
         if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) { this.brushAt({ clientX: p.x, clientY: p.y }); return; }
       }
-      const r = cv.getBoundingClientRect(), z = this.zoom[this.tab === "tools" ? "tools" : "i2iSrc"].z || 1;
+      const r = cv.getBoundingClientRect(), z = this.maskZoom();
       this.brush.x = r.width / 2 / z; this.brush.y = r.height / 2 / z;
       this.brush.show = true;
       this.$nextTick(() => this.placeBrushRing());
@@ -10975,14 +10979,19 @@ const protoartApp = createApp({
       return this.favFirst(out);
     },
     // a painted selection belongs to one tab and one picture: Image to image's isn't used in Tools (same picture or not)
+    maskZoom() {  // how far the painted picture is zoomed in (Chain's selection window doesn't zoom)
+      if (this.tab === "flow") return 1;
+      return this.zoom[this.tab === "tools" ? "tools" : "i2iSrc"].z || 1;
+    },
     maskTab() {
-      return this.tab === "tools" ? "tools" : "i2i";
+      return this.tab === "tools" ? "tools" : this.tab === "flow" && this.flowUi.paint ? "flow" : "i2i";
     },
     maskIsFor(tab, path) {
       return !!this.mask.data && !!path && this.mask.for === path && (this.mask.tab || "i2i") === tab;
     },
     maskTarget() {  // the picture being painted on: Tools' picture (or the one Puppet warp is bending), or Image to image's
       if (this.tab === "tools" && this.pw.selecting && this.pw.rec) return this.pw.rec.path;
+      if (this.tab === "flow" && this.flowUi.paint) return this.flowUi.paint.path;  // 🖌 Chain: a step's selection
       return this.tab === "tools" ? (this.tool.source?.path || "") : this.form.init_image;
     },
     // Tools → 🩹 Remove objects, right in Tools: paint on the picture on the left, then Remove

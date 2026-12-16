@@ -3682,3 +3682,11 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .gmap-area-head > .gmap-area-name { flex: 1 1 70px !important; width: auto !important; min-width: 60px; height: 24px; }
 .gmap-area-head > .grow { display: none; }
 .fn-peel-out > .fn-peel-all { grid-column: 1 / -1; }
+/* 🖌 Chain: select by hand on a step's picture (Image to image's selection tools in a window) */
+.flow-paintpick .flow-boxpick-card { width: min(92vw, 900px); }
+.flow-paint-stage { display: flex; justify-content: center; }
+.flow-paintpick .mask-stage img { max-width: min(86vw, 860px); max-height: 56vh; border-radius: 6px; }
+.flow-paintpick .sel-tools { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+.fn-paintmark { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; pointer-events: none; border-radius: inherit; }
+.fn-sel-thumb { margin: 4px 0; }
+.fn-paint-btn.done { border-color: #e0b54a; color: #f3d27a; }

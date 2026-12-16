@@ -591,7 +591,7 @@
       if (n.bypass) return null;
       if (n.type === "pic") return n.path ? null : "Choose a picture";
       if (n.type === "prompts") return (n.prompt || "").split("\n").some((x) => x.trim()) ? null : "Write one prompt per line";
-      if (n.type === "select") return (n.words || "").trim() ? null : "Say what to select (e.g. the shirt)";
+      if (n.type === "select") return (n.words || "").trim() || (n.paint && n.paint.data) ? null : "Say what to select (e.g. the shirt), or 🖌 paint it";
       if (n.type === "peel") {  // 🧅 what to lift: named here, or a 🎯 Select coming in
         if ((n.describe || "").trim()) return null;
         const l = links.find((x) => x.to === n.id && (x.port || "in") === "in");
@@ -719,7 +719,7 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
+        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -2511,6 +2511,47 @@
         }
         this.flowUi.box = null;
       },
+      // 🖌 Select by hand (Image to image's selection tools: brush, lasso, box, wand, 👤 subject, 🔍 words…) on a 🖼 Picture
+      // step's picture or the picture coming into a 🎯 Select: kept on the step (n.paint), so the next step (✏️ Edit with
+      // words, 🔄 Redraw, 🩹 remove…) changes only that part. A painted Select needs no words and runs no model.
+      flowPaintOpen(n) {
+        const path = n.type === "pic" ? n.path : this.flowInPath(n);
+        if (!path) { n.status = "🖌 First a picture: choose one on the 🖼 Picture step before this (or run the chain once)"; return; }
+        this._maskStash = this._maskStash || {};
+        if (this.mask.data && (this.mask.tab || "i2i") !== "flow") this._maskStash[this.mask.tab || "i2i"] = { data: this.mask.data, for: this.mask.for };
+        const kept = n.paint && n.paint.data ? n.paint.data : null;
+        Object.assign(this.mask, { data: kept, for: path, tab: "flow" });
+        if (!this.mask.tool || ["text", "faces", "subject"].includes(this.mask.tool)) this.mask.tool = "brush";
+        this.mask.erase = this.mask.tool === "erase";
+        if (n.type === "select" && (n.words || "").trim()) this.selWords = n.words.trim();
+        this.mask.subtract = false;
+        this.flowUi.paint = { id: n.id, path, kind: n.type };
+      },
+      flowPaintLoaded(e) {  // the picture's size, then the painting layer over it
+        const ui = this.flowUi.paint, im = e && e.target;
+        if (ui && im) Object.assign(ui, { w: im.naturalWidth, h: im.naturalHeight });
+        this.initMaskCanvas();
+      },
+      flowPaintImgStyle() {  // the picture as big as fits the window (a small one is shown bigger, to paint on)
+        const ui = this.flowUi.paint;
+        if (!ui || !ui.w || !ui.h) return {};
+        const vw = typeof window !== "undefined" ? window.innerWidth : 1440, vh = typeof window !== "undefined" ? window.innerHeight : 900;
+        const k = Math.min(Math.min(860, vw * 0.86) / ui.w, (vh * 0.56) / ui.h, 8);
+        return { width: Math.round(ui.w * k) + "px", height: Math.round(ui.h * k) + "px", maxWidth: "none", maxHeight: "none" };
+      },
+      flowPaintSave(clear = false) {
+        const ui = this.flowUi.paint, n = ui && this.flow.nodes.find((x) => x.id === ui.id);
+        if (n) {
+          const data = !clear && this.mask.tab === "flow" && this.mask.for === ui.path ? this.mask.data : null;
+          n.paint = data ? { data, for: ui.path, at: Date.now() } : null;
+          n.status = "";
+          this.flow.msg = data ? "🖌 Selection kept: the next step (✏️ Edit with words, 🔄 Redraw…) changes only that part." : "🖌 No selection on this step.";
+          this.flowSave();
+        }
+        this.flowUi.paint = null;
+        this.mask.data = null;
+        this.sel = null;
+      },
       flowLibPick(n) {  // 📚 a Picture step's picture from the Library
         this.openLibPicker("A picture for this Chain step", (r) => { n.path = r.path; this.flowSave(); });
       },
@@ -2596,7 +2637,7 @@
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
-          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "",
+          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
           n.type === "wrap" ? Logic.wrapPlace(n) : ""]);
       },
@@ -2681,7 +2722,7 @@
                 n.status = "♻ unchanged, re-used"; reused++; continue;
               }
               let out;
-              if (n.type === "pic") out = { path: n.path, box: n.box || null };
+              if (n.type === "pic") out = { path: n.path, box: n.box || null, mask: (n.paint && n.paint.data) || null };
               else if (n.override) { out = { path: n.override }; n.status = n.type === "tool" && n.tool === "depth" ? "📌 your adjusted map" : "✏️ your edited picture"; }
               else if (n.type === "prompts") out = { text: lines[li] };
               else {
@@ -2944,6 +2985,7 @@
           return run("chain_stack", { init_image: path, layers, psd: !!n.psd });
         }
         if (n.type === "select") {  // 🎯 a selection on the picture, carried to the next step
+          if (n.paint && n.paint.data) return { path, mask: n.paint.data };  // 🖌 painted or picked by hand: no model
           const dims = await this.flowDims(path);
           const r = await call("find_words", { path, words: n.words, width: dims[0], height: dims[1] });
           if (!r || !r.found) throw new Error(`🎯 Couldn't find “${n.words}” in the picture: try other words`);
