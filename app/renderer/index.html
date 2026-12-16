@@ -8612,6 +8612,7 @@
           <button @click="useAsShape(detail)" title="Turn this picture into a solid black shape (its outline if it's see-through, otherwise its dark parts) for Image to image → 🔤 Fill a shape">⬛ Use as a shape</button>
           <button @click="useForAngles(detail)" title="See this picture from other angles, make a turnaround or an expression sheet (FLUX.2 Klein)">📷 Other angles / sheets</button>
           <button @click="openInTools(detail)">🧰 Send to Tools</button>
+          <button v-if="detail.kind !== 'video'" @click="gm3OpenWith(detail.path, gm3IsPattern(detail) ? 'all' : 'front')" :title="gm3IsPattern(detail) ? 'This pattern all over a 3D T-shirt, hoodie, pants, shorts, tote or cap (🧥 3D Mockup)' : 'This picture printed on a 3D T-shirt, hoodie, pants, shorts, tote or cap (🧥 3D Mockup). A seamless pattern goes all over'">🧥 On a 3D garment</button>
           <button @click="openAdjust(detail)" title="Opens it in Tools with Lightroom-style light and colour sliders and Color Efex-style filters; saves an adjusted copy">🎚 Adjust</button>
           <button @click="editIn(detail)" :title="'Open in ' + editorName() + '; saved edits come back to the Library'">✏️ Edit in {{ editorName() }}</button>
           <button v-if="originalOf(detail)" @click="editWithOriginal(detail)" :title="'Open this picture and the picture it was made from together in ' + editorName() + ': copy what you need from the original (a face, a hand…) onto this one, save it (⌘S) and the edited version comes back to the Library'">✏️ Edit with its original</button>
@@ -8658,6 +8659,21 @@
           <div class="seg mod-seg">
             <button v-for="w in gm3Washes" :key="'m3w' + w[0]" :class="{on: gm3.wash === w[0]}" @click="gm3Wash(w[0])">{{ w[1] }}</button>
           </div>
+          <label title="A picture repeated over the whole garment, front and back: a seamless pattern, a logo grid, a texture">All-over print</label>
+          <div class="m3d-print" @dragover.prevent @drop.prevent="gm3Drop($event, 'all')">
+            <span class="m3d-file">{{ gm3.designs.all ? gm3.designs.all.name : 'none (drop a pattern here)' }}</span>
+            <button class="ghost small" @click="gm3PickLib('all')" title="A picture or seamless pattern from the Library">📚</button>
+            <label class="ghost small m3d-filebtn" title="A picture file">📁<input type="file" accept="image/*" hidden @change="gm3File($event, 'all')"></label>
+            <button v-if="gm3.designs.all" class="ghost small" @click="gm3Clear('all')" title="No all-over print">✕</button>
+          </div>
+          <div v-if="gm3.designs.all" class="m3d-place">
+            <label>Tile size <span class="mod-val">{{ Math.round(gm3.place.all.scale * 100) }}%</span>
+              <input type="range" min="0.15" max="3" step="0.01" v-model.number="gm3.place.all.scale" @input="gm3Place('all')" title="How big each repeat is: smaller, the pattern repeats more"></label>
+            <label>Turn <span class="mod-val">{{ gm3.place.all.rot }}°</span>
+              <input type="range" min="-45" max="45" step="1" v-model.number="gm3.place.all.rot" @input="gm3Place('all')"></label>
+            <label>Shift ↔ <input type="range" min="-1" max="1" step="0.01" v-model.number="gm3.place.all.x" @input="gm3Place('all')"></label>
+            <label>Shift ↕ <input type="range" min="-1" max="1" step="0.01" v-model.number="gm3.place.all.y" @input="gm3Place('all')"></label>
+          </div>
           <template v-for="side in ['front', 'back']" :key="'m3s' + side">
             <label>{{ side === 'front' ? 'Front print' : 'Back print' }}
               <button class="link small-link" @click="gm3Face(side)" :title="'Turn to the ' + side">👁 see it</button></label>
@@ -8669,7 +8685,7 @@
             </div>
             <div v-if="gm3.designs[side]" class="m3d-place">
               <label>Size <span class="mod-val">{{ Math.round(gm3.place[side].scale * 100) }}%</span>
-                <input type="range" min="0.1" max="1.4" step="0.01" v-model.number="gm3.place[side].scale" @input="gm3Place(side)"></label>
+                <input type="range" min="0.1" max="3" step="0.01" v-model.number="gm3.place[side].scale" @input="gm3Place(side)" title="100%: as big as fits the print area; more spreads it past the area, up to the garment's sides"></label>
               <label>Up / down <input type="range" min="-1" max="1" step="0.01" v-model.number="gm3.place[side].y" @input="gm3Place(side)"></label>
               <label>Left / right <input type="range" min="-1" max="1" step="0.01" v-model.number="gm3.place[side].x" @input="gm3Place(side)"></label>
               <label>Turn <span class="mod-val">{{ gm3.place[side].rot }}°</span>

@@ -171,7 +171,7 @@
            transformed.x += uWind * free * sin(uTime * 2.3 + position.y * 6.0) * 0.012;`);
       };
       this.state = { garment: "", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio", motion: "still",
-                     designs: { front: null, back: null } };
+                     designs: { front: null, back: null, all: null } };
       this.garment = null;
       this.mesh = null;
       this._images = {};
@@ -315,7 +315,7 @@
 
     // im: anything a canvas can draw (an ImageBitmap from the file's bytes, so the canvas stays readable for saving)
     setDesign(side, im, place) {
-      this.state.designs[side] = im ? { im, place: { x: 0, y: 0, scale: 0.8, rot: 0, ...(place || {}) } } : null;
+      this.state.designs[side] = im ? { im, place: { x: 0, y: 0, scale: side === "all" ? 1 : 0.8, rot: 0, ...(place || {}) } } : null;
       this.paint();
     }
 
@@ -332,9 +332,23 @@
       g.globalAlpha = 1;
       g.fillStyle = this.state.color;
       g.fillRect(0, 0, W, H);
-      if (this.state.wash !== "none") this._wash(g, W, H);
       const gm = this.garment || {}, areas = gm.print_areas || {}, hu = gm.half_units || [1, 1];
       const pxX = (W / 2) / hu[0], pxY = H / hu[1];  // texture pixels per garment unit
+      const all = this.state.designs.all;
+      if (all) {  // 🔁 all-over print: the picture repeated over the whole garment, front and back, in garment units
+        const p = all.place, tw = Math.max(0.03, 0.32 * Math.max(hu[0], hu[1] * 0.5) * p.scale);  // a tile's width in units
+        const th = tw * all.im.height / all.im.width;
+        g.save();
+        g.scale(pxX, pxY);
+        const Wu = W / pxX, Hu = H / pxY;
+        g.translate(Wu / 2, Hu / 2);
+        g.rotate((p.rot || 0) * Math.PI / 180);
+        const ox = (p.x || 0) * tw, oy = -(p.y || 0) * th, reach = Math.hypot(Wu, Hu) / 2 + Math.max(tw, th);
+        for (let y = -Math.ceil(reach / th) * th + oy; y < reach; y += th)
+          for (let x = -Math.ceil(reach / tw) * tw + ox; x < reach; x += tw) g.drawImage(all.im, x, y, tw * 1.002, th * 1.002);
+        g.restore();
+      }
+      if (this.state.wash !== "none") this._wash(g, W, H);
       for (const side of ["front", "back"]) {
         const d = this.state.designs[side], a = areas[side];
         if (!d || !a) continue;
@@ -441,7 +455,7 @@
     data() {
       return { gm3: { open: false, ready: false, garment: "tee", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio",
                       backdrop: "", motion: "still", side: "front", shape: "square", big: false, seconds: 6, busy: false, msg: "", clip: null,
-                      designs: { front: null, back: null }, place: { front: place0(), back: place0() },
+                      designs: { front: null, back: null, all: null }, place: { front: place0(), back: place0(), all: { ...place0(), scale: 1 } },
                       credit: null } };  // (the garment model's author: CC BY asks for credit where it's shown)
     },
     computed: {
@@ -461,10 +475,10 @@
           viewer = new window.Mockup3D(this.$refs.gm3Canvas);
           await this.gm3Garment(m.garment);
           viewer.setColor(m.color); viewer.setFabric(m.fabric); viewer.setWash(m.wash); viewer.setLight(m.light, m.backdrop || null); viewer.setMotion(m.motion);
-          for (const side of ["front", "back"]) if (m.designs[side]) await this.gm3SetDesign(side, m.designs[side].path, true);
+          for (const side of ["front", "back", "all"]) if (m.designs[side]) await this.gm3SetDesign(side, m.designs[side].path, true);
           // the picture already in Tools (1 · Picture) is the first design, if there isn't one yet
           const src = this.tool && this.tool.source;
-          if (!m.designs.front && src && src.path) await this.gm3SetDesign("front", src.path, true);
+          if (!m.designs.front && !m.designs.all && src && src.path) await this.gm3SetDesign("front", src.path, true);
           m.ready = true;
         } catch (e) {
           m.msg = "⚠ " + (e.message || e);
@@ -497,7 +511,21 @@
         viewer.pitch = cap ? 0.32 : 0;
       },
       gm3PickLib(side) {
-        this.openLibPicker(side === "back" ? "Back print" : "Front print", (r) => this.gm3SetDesign(side, r.path));
+        this.openLibPicker({ back: "Back print", all: "All-over print" }[side] || "Front print", (r) => this.gm3SetDesign(side, r.path));
+      },
+      gm3IsPattern(r) {  // 🔁 a seamless pattern (Image to image's 🔁 Seamless pattern, Create's 🧱 Seamless): all over, not one print
+        const st = (r && r.settings) || {};
+        return !!(st.seamless || st.tile || /pattern|seamless|tile/i.test(String(st.recipe || st.recipe_id || st.recipe_group || st.mode || "")));
+      },
+      async gm3OpenWith(path, side) {  // 🧥 from the Library (or a result): the 3D Mockup with this picture on it
+        side = side || "front";
+        const m = this.gm3;
+        if (side === "all") { m.designs.all = { path, name: path.split("/").pop() }; m.place.all = { ...place0(), scale: 1 }; }
+        else { m.designs[side] = { path, name: path.split("/").pop() }; m.place[side] = place0(); }
+        if (this.detail) this.detail = null;
+        this.tab = "tools";
+        if (m.open) await this.gm3SetDesign(side, path);
+        else await this.gm3Open();
       },
       async gm3File(e, side) {
         const file = e.target.files && e.target.files[0];
@@ -525,15 +553,16 @@
       },
       gm3Clear(side) {
         this.gm3.designs[side] = null;
-        this.gm3.place[side] = place0();
+        this.gm3.place[side] = side === "all" ? { ...place0(), scale: 1 } : place0();
         if (viewer) viewer.setDesign(side, null);
       },
       gm3Place(side) { if (viewer) viewer.placeDesign(side, { ...this.gm3.place[side] }); },
-      gm3PlaceReset(side) { this.gm3.place[side] = place0(); this.gm3Place(side); },
+      gm3PlaceReset(side) { this.gm3.place[side] = side === "all" ? { ...place0(), scale: 1 } : place0(); this.gm3Place(side); },
       gm3Look() {
         const m = this.gm3;
         return { garment: m.garment, color: m.color, fabric: m.fabric, wash: m.wash, light: m.light, backdrop: m.backdrop || null, motion: m.motion,
-                 front: m.designs.front && m.designs.front.name, back: m.designs.back && m.designs.back.name };
+                 front: m.designs.front && m.designs.front.name, back: m.designs.back && m.designs.back.name,
+                 all_over: m.designs.all && m.designs.all.name };
       },
       gm3Size(video) {
         const [w, h] = SHAPES[this.gm3.shape] || SHAPES.square;

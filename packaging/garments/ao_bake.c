@@ -2,7 +2,7 @@
 // For each direction d on a sphere: an orthographic z-buffer of every triangle seen along d; a vertex that is the
 // nearest surface there is lit from d, weighted |n·d| (cloth is thin, so both faces count).
 // Input (stdin, little-endian): int nv, int nf, float pos[nv*3], float nrm[nv*3], int tri[nf*3], int ndirs, int res,
-// float eps. Output (stdout): float ao[nv] in 0..1.
+// float eps (negative: only light reaching each surface's front side counts). Output (stdout): float ao[nv] in 0..1.
 // Build: gcc -O3 -march=native -ffast-math -o ao_bake ao_bake.c -lm
 #include <math.h>
 #include <stdio.h>
@@ -18,6 +18,8 @@ int main(void) {
   int *F = malloc(sizeof(int) * 3 * nf);
   rd(P, 12 * (size_t)nv); rd(N, 12 * (size_t)nv); rd(F, 12 * (size_t)nf);
   rd(&nd, 4); rd(&res, 4); rd(&eps, 4);
+  int one_side = eps < 0;  // (a negative allowance: count only light coming to the front of each surface)
+  eps = fabsf(eps);
   double *lit = calloc(nv, sizeof(double)), *tot = calloc(nv, sizeof(double));
   float *zb = malloc(sizeof(float) * res * res);
   float *U = malloc(sizeof(float) * nv), *V = malloc(sizeof(float) * nv), *Z = malloc(sizeof(float) * nv);
@@ -61,7 +63,8 @@ int main(void) {
       }
     }
     for (int i = 0; i < nv; i++) {
-      float w = fabsf(N[i * 3] * d[0] + N[i * 3 + 1] * d[1] + N[i * 3 + 2] * d[2]);
+      float nd = N[i * 3] * d[0] + N[i * 3 + 1] * d[1] + N[i * 3 + 2] * d[2];
+      float w = one_side ? fmaxf(0.f, nd) : fabsf(nd);
       if (w <= 0) continue;
       int px = (int)(U[i] + 0.5f), py = (int)(V[i] + 0.5f);
       if (px < 0) px = 0; if (py < 0) py = 0; if (px > res - 1) px = res - 1; if (py > res - 1) py = res - 1;

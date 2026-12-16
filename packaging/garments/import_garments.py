@@ -45,8 +45,8 @@ GARMENTS = {
                    height=0.46, faces=40000, front=(0.58, 0.40, 0.80, 0.78), back=(0.22, 0.56, 0.44, 0.86), split="mid"),
     "tote": dict(file="songket_denim_tote_bag.glb", label="Tote bag", keep=None, yaw=-90, height=0.66, faces=20000,
                  front=(0.14, 0.06, 0.86, 0.56), back=(0.14, 0.06, 0.86, 0.56), split="mid"),
-    "cap": dict(file="baseball_cap.glb", label="Cap", keep=None, yaw=0, height=0.15, faces=50000,
-                front=(0.30, 0.32, 0.70, 0.86), back=(0.34, 0.66, 0.66, 0.92), split="centre"),
+    "cap": dict(file="baseball_cap.glb", label="Cap", keep=None, yaw=0, height=0.15, faces=50000, map="dome",
+                front_deg=(-38, 6, 38, 62), back_deg=(-30, 30, 30, 62), split="centre"),
 }
 
 
@@ -115,14 +115,15 @@ def auto_yaw(m):
     return -math.degrees(math.atan2(ax[1], ax[0]))
 
 
-def visibility(P, N, F, dirs=160, res=1024):
-    """Per vertex: the share of directions it is seen from (0 = never: an inner layer)."""
+def visibility(P, N, F, dirs=160, res=1024, one_side=False):
+    """Per vertex: the share of directions it is seen from (0 = never: an inner layer); one_side: only from in front
+    of its normal (how much its front side is seen)."""
     exe = os.path.join(tempfile.gettempdir(), "protoart_ao_bake")
     if not os.path.exists(exe):
         subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-o", exe, os.path.join(HERE, "ao_bake.c"), "-lm"], check=True)
     span = float(np.linalg.norm(P.max(0) - P.min(0)))
     inp = struct.pack("<ii", len(P), len(F)) + P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + F.astype("<i4").tobytes()
-    inp += struct.pack("<iif", dirs, res, span * 0.004)
+    inp += struct.pack("<iif", dirs, res, -span * 0.004 if one_side else span * 0.004)
     out = subprocess.run([exe], input=inp, capture_output=True, check=True).stdout
     return np.frombuffer(out, "<f4").astype(np.float32)
 
@@ -192,19 +193,27 @@ def sides(P, F, how):
 def outward(m):
     """Every triangle's front to the outside. Pieces made by different tools (or a kept inside copy) wind their
     triangles different ways: at a seam their smooth normals cancel (dark dashes along it), and the viewer can't tell
-    the cloth's outside from its inside. Wind each connected piece one way, then turn the whole piece so most of it
-    faces away from the garment's middle line (its outside)."""
+    the cloth's outside from its inside. Wind each connected piece one way, then turn the whole piece to the side
+    that more light from outside reaches (an outside surface is seen from far more directions than its inside: a
+    pocket, a cuff or a sleeve too, which the middle line of the garment can't tell)."""
     trimesh.repair.fix_winding(m)
+    P = m.vertices.astype(np.float32)
+    F = m.faces.astype(np.int64)
+    N = m.vertex_normals.astype(np.float32)
+    front_lit = visibility(P, N, F, dirs=96, res=1024, one_side=True)
+    back_lit = visibility(P, -N, F, dirs=96, res=1024, one_side=True)
     comp = trimesh.graph.connected_components(m.face_adjacency, nodes=np.arange(len(m.faces)), min_len=1)
-    c = m.triangles_center
-    lo, hi = m.bounds
-    mid = (lo + hi) / 2
+    diff = (front_lit - back_lit)[F].mean(1)
+    score = diff * m.area_faces
     flip = np.zeros(len(m.faces), bool)
     for part in comp:
         part = np.asarray(part)
-        d = c[part] - np.stack([np.full(len(part), mid[0]), c[part, 1], np.full(len(part), mid[2])], 1)
-        if float(np.sum(np.einsum("ij,ij->i", m.face_normals[part], d) * m.area_faces[part])) < 0:
+        if float(score[part].sum()) < 0:
             flip[part] = True
+    # where the light test is clear, each triangle on its own (a pocket stitched on: the edges where pieces join
+    # leave the winding mixed); where it isn't (hidden folds), the piece's majority
+    clear = np.abs(diff) > 0.25
+    flip[clear] = diff[clear] < 0
     if flip.any():
         f = m.faces.copy()
         f[flip] = f[flip][:, ::-1]
@@ -253,19 +262,44 @@ def build(name, spec, src):
     F = m.faces.astype(np.int64)
     N = m.vertex_normals.astype(np.float32)
     ao = bake_ao(P, N, F)
-    front = sides(P, F, spec["split"])
-    if labels is not None and len(labels) == len(F):  # the garment's own panels decide where they are
-        front = np.where(labels == 1, True, np.where(labels == 2, False, front))
-    # split the vertices the front and the back share; each side gets its own texture coordinates
     lo, hi = P.min(0), P.max(0)
     W, H = float(hi[0] - lo[0]), float(hi[1] - lo[1])
-    ux = (P[:, 0] - lo[0]) / W
-    vy = (P[:, 1] - lo[1]) / H
+    if spec.get("map") == "dome":
+        # 🧢 a dome (a cap's crown): around it by angle, up it by elevation, so a print follows the curve with no
+        # smearing on the sides; front and back meet at the sides. ux/vy as for the flat way: 0..1 across a half, up
+        top = P[:, 1] > lo[1] + 0.7 * H
+        cx, cz = float(P[top, 0].mean()), float(P[top, 2].mean())
+        base = lo[1] + 0.12 * H
+        dx, dy, dz = P[:, 0] - cx, P[:, 1] - base, P[:, 2] - cz
+        r = np.hypot(dx, dz)
+        ang = np.arctan2(dx, dz)
+        phi = np.arctan2(dy, r)
+        c = P[F].mean(1)
+        front = np.abs(np.arctan2(c[:, 0] - cx, c[:, 2] - cz)) < np.pi / 2
+        beta = np.arctan2(-dx, -dz)  # (the back, seen from behind: its middle at 0)
+        lo_phi, hi_phi = float(phi.min()), float(np.radians(80))
+        vy = np.clip((phi - lo_phi) / (hi_phi - lo_phi), 0, 1)
+        R = float(np.percentile(r[(phi > 0) & (phi < 0.5)], 90)) if ((phi > 0) & (phi < 0.5)).any() else W / 2
+        ux_f = np.clip((ang + np.pi / 2) / np.pi, 0, 1)
+        ux_b = np.clip((beta + np.pi / 2) / np.pi, 0, 1)
+        W, H = np.pi * R, (hi_phi - lo_phi) * R  # (half_units: the texture's half in units, across and up)
+        to_v = lambda deg: round(float((np.radians(deg) - lo_phi) / (hi_phi - lo_phi)), 4)  # noqa: E731
+        fa, ba = spec["front_deg"], spec["back_deg"]
+        spec = dict(spec, front=((fa[0] + 90) / 180, to_v(fa[1]), (fa[2] + 90) / 180, to_v(fa[3])),
+                    back=((ba[0] + 90) / 180, to_v(ba[1]), (ba[2] + 90) / 180, to_v(ba[3])))
+    else:
+        front = sides(P, F, spec["split"])
+        if labels is not None and len(labels) == len(F):  # the garment's own panels decide where they are
+            front = np.where(labels == 1, True, np.where(labels == 2, False, front))
+        ux_f = (P[:, 0] - lo[0]) / W
+        ux_b = 1 - ux_f  # (the back is seen from behind: mirrored)
+        vy = (P[:, 1] - lo[1]) / H
+    # split the vertices the front and the back share; each side gets its own texture coordinates
     keys = np.where(front[:, None], F, F + len(P))  # vertex i on the front = i, on the back = i + nv
     used, inv = np.unique(keys.ravel(), return_inverse=True)
     src_i = used % len(P)
     is_back = used >= len(P)
-    U = np.where(is_back, 0.5 + 0.5 * (1 - ux[src_i]), 0.5 * ux[src_i])  # (the back is seen from behind: mirrored)
+    U = np.where(is_back, 0.5 + 0.5 * ux_b[src_i], 0.5 * ux_f[src_i])
     UV = np.stack([U, vy[src_i]], 1)
     P2, N2, A2 = P[src_i], N[src_i], ao[src_i]
     F2 = inv.reshape(-1, 3)

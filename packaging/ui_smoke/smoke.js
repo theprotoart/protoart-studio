@@ -454,6 +454,36 @@ const CHECK = `
           const im = document.createElement("img"); im.src = vm.gm3Snap(y, p); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im);
         }
         document.body.appendChild(grid); await new Promise((r) => setTimeout(r, 300)); }],
+      ["tools-mockup3d-allover", async (vm) => {  // 🔁 a pattern all over (hoodie, tee, cap), and a big print on the cap
+        const g0 = document.getElementById("m3all"); if (g0) g0.remove();
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        vm.tab = "tools"; if (!vm.gm3.open) vm.gm3Open(); await wait(700);
+        const c = document.createElement("canvas"); c.width = 200; c.height = 200; const cg = c.getContext("2d");
+        cg.fillStyle = "#f4e3c1"; cg.fillRect(0, 0, 200, 200); cg.fillStyle = "#c0392b"; cg.beginPath(); cg.arc(100, 100, 55, 0, 7); cg.fill();
+        cg.fillStyle = "#1f6f8b"; for (const [x, y] of [[0, 0], [200, 0], [0, 200], [200, 200]]) { cg.beginPath(); cg.arc(x, y, 30, 0, 7); cg.fill(); }
+        const pat = new Uint8Array(await (await new Promise((r) => c.toBlob(r, "image/png"))).arrayBuffer());
+        const c2 = document.createElement("canvas"); c2.width = 300; c2.height = 420; const g2 = c2.getContext("2d");
+        g2.fillStyle = "#eee"; g2.fillRect(0, 0, 300, 420); g2.fillStyle = "#333"; g2.font = "bold 90px sans-serif"; g2.textAlign = "center"; g2.fillText("CAP", 150, 240);
+        const big = new Uint8Array(await (await new Promise((r) => c2.toBlob(r, "image/png"))).arrayBuffer());
+        const oldRead = window.bee.readImage;
+        const grid = document.createElement("div"); grid.id = "m3all";
+        grid.style.cssText = "position:fixed;inset:0;z-index:99999;background:#222;display:grid;grid-template-columns:repeat(3,1fr);gap:4px";
+        const shot = (y, p) => { const im = document.createElement("img"); im.src = vm.gm3Snap(y, p); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im); };
+        try {
+          window.bee.readImage = async () => pat;
+          vm.gm3Clear("front"); vm.gm3Clear("back");
+          for (const gname of ["hoodie", "tee"]) {
+            await vm.gm3Garment(gname); await vm.gm3SetDesign("all", "/tmp/pat.png", true); vm.gm3.place.all.scale = 0.6; vm.gm3Place("all"); await wait(200);
+            shot(0.4, 0); shot(3.4, 0);
+          }
+          if (!vm.gm3.designs.all) window.__errors.push("tools-mockup3d-allover: no all-over design");
+          vm.gm3Clear("all");
+          window.bee.readImage = async () => big;
+          await vm.gm3Garment("cap"); vm.gm3Color("#555555"); vm.gm3Wash("vintage"); await vm.gm3SetDesign("front", "/tmp/cap.png", true);
+          vm.gm3.place.front.scale = 1.4; vm.gm3Place("front"); await wait(200);
+          shot(0.15, 0.2); shot(0.9, 0.25);
+        } finally { window.bee.readImage = oldRead; }
+        document.body.appendChild(grid); await wait(300); }],
       ["tools-adjust-masks", async (vm) => { const g0 = document.getElementById("m3all"); if (g0) g0.remove(); if (vm.gm3.open) vm.gm3Close();
                                              vm.queue = []; vm.error = ""; vm.tab = "tools";  // 🎯 Adjust: ☁ Sky, ▭ Linear, ＋ Grow; found again on another picture
                                              const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d");
