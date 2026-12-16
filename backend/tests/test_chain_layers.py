@@ -118,7 +118,9 @@ def test_peel_saves_both_parts(tmp_path):
     Image.new("RGBA", (32, 32), (9, 9, 9, 128)).save(lp)
     Image.new("RGB", (32, 32), (1, 2, 3)).save(rp)
     e, saved = _engine(tmp_path)
-    e.peel = lambda args, emit=None: {"layer": str(lp), "background": str(rp)}
+    asked = []
+    e.peel = lambda args, emit=None: asked.append(args) or {"layer": str(lp), "background": str(rp)}
+    e.find_words = lambda a: {"mask": "data:image/png;base64,QUJD", "found": True}  # (⚡ Quick find: Florence-2)
     old = engine.thumbs.make
     engine.thumbs.make = lambda *a, **k: None
     try:
@@ -128,3 +130,41 @@ def test_peel_saves_both_parts(tmp_path):
     assert set(got) == {"layer", "rest"} and got["layer"]["kind"] == "layer"
     assert Image.open(got["layer"]["path"]).mode == "RGBA"    # see-through kept
     assert not lp.exists() and not rp.exists()               # the working files go
+    assert asked[0].get("mask") and not asked[0].get("describe")  # found the quick way, not with AlphaAnything
+
+
+def test_peel_all_into_layers(tmp_path):
+    """🧅 All into layers: each named part peeled in turn from what's left, then one .psd (top first = the last peeled)."""
+    import engine
+    from PIL import Image
+    Image.new("RGB", (32, 32), (9, 9, 9)).save(tmp_path / "src.png")
+    e, _ = _engine(tmp_path)
+    peeled, found, saved_args = [], [], {}
+
+    def peel(args, emit=None):
+        i = len(peeled)
+        lp, bp = tmp_path / f"layer{i}.png", tmp_path / f"rest{i}.png"
+        Image.new("RGBA", (32, 32), (i, 0, 0, 255)).save(lp)
+        Image.new("RGB", (32, 32), (0, i, 0)).save(bp)
+        peeled.append(args)
+        return {"layer": str(lp), "background": str(bp)}
+
+    def peel_save(a, emit=None):
+        saved_args.update(a)
+        return {"records": [{"id": 0, "path": "bg"}, {"id": 1, "path": "l1"}, {"id": 2, "path": "l2"}], "psd": "x_layers.psd"}
+
+    e.peel, e.peel_save = peel, peel_save
+    e.find_words = lambda a: found.append((a["path"], a["words"])) or {"mask": "data:image/png;base64,QUJD", "found": True}
+    got = e.chain_peel_layers({"init_image": str(tmp_path / "src.png"), "describe": "the bottle, the table"})
+    assert [w for _, w in found] == ["the bottle", "the table"]
+    assert found[1][0].endswith("rest0.png")                           # the 2nd part is found in what's left
+    assert peeled[1]["init_image"].endswith("rest0.png")
+    assert saved_args["background"].endswith("rest1.png")
+    assert [l["name"] for l in saved_args["layers"]] == ["the table", "the bottle"]  # top first
+    assert got["psd"] == "x_layers.psd" and got["rest"]["id"] == 0 and len(got["layers"]) == 2
+    assert not (tmp_path / "layer0.png").exists()                     # working files tidied
+    try:
+        e.chain_peel_layers({"init_image": str(tmp_path / "src.png")})
+        raise AssertionError("nothing to peel should say so")
+    except engine.UserError:
+        pass

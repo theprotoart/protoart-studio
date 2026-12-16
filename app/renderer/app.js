@@ -254,7 +254,8 @@ function defaultPost() {  // Tools settings on a fresh install
     relight: { prompt: "", subject: "", direction: "none", model: "", size: 640, hires: true, speed: "standard", background: "keep", ref_on: false, ref: "",
                shadow: true, blend: true, full_size: true, warmth: 0, colour_on: false, colour: "#ffb066" },
     mesh3d: { steps: 30, octree: 380, faces: 40000 },
-    gradmap: { preset: "red", colour: "#b0151f", useColour: false, lift: 0.35, contrast: 0, amount: 1, blend: "map", reverse: false, live: true },  // 🌈 Gradient map
+    gradmap: { preset: "red", colour: "#b0151f", useColour: false, lift: 0.35, contrast: 0, amount: 1, blend: "map", reverse: false, live: true,
+               base_on: true, areas: [] },  // 🌈 Gradient map (Tools): 1 · the main recolour, 2 · colour areas painted on top
     repair: { kind: "denoise", amount: 1, then_denoise: false, engine: "nafnet", level: 25, jpeg: 20 },  // 🧹 Photo repair
   };
 }
@@ -1810,6 +1811,10 @@ const RECOMMENDED_MODELS = [
   { id: "krea2_turbo_mlx_q4", why: "Rich, detailed pictures", ram: 32 },
 ];
 
+// 🌈 Gradient map's blending modes (gradient_map.BLENDS), as a layer's in an image editor
+const GMAP_BLENDS = [["map", "Normal", "The gradient's colours as they are"], ["colour", "Colour", "Only its hue and saturation: the picture keeps its own light and shade"],
+                     ["multiply", "Multiply", "Darkens: like painting with see-through ink"], ["screen", "Screen", "Lightens: like shining coloured light on it"],
+                     ["overlay", "Overlay", "Stronger contrast: lights lighter, darks darker, tinted"], ["soft_light", "Soft light", "A gentle tint with a little more contrast"]];
 // 🌈 Gradient map's colours (backend/postprocess/gradient_map.py PRESETS: the same ids and stops)
 const GRADMAP_PRESETS = [
   { id: "red", label: "Red", stops: [[0, "#1a0004"], [0.45, "#8e0d18"], [0.8, "#d8323c"], [1, "#ffc2c2"]] },
@@ -2242,6 +2247,7 @@ const protoartApp = createApp({
       ],
       livePreview: null,
       gmLive: { on: false },  // 🌈 Gradient map's live preview on the Tools picture
+      gmI2i: { preset: "red", colour: "#b0151f", useColour: false, lift: 0.35, contrast: 0, amount: 1, blend: "map", reverse: false },  // (Image to image's own)
       // Adjust (sliders + filters after generating): {open, rec, p, before, busy, msg, error, openFilter, size}
       adj: { open: false, rec: null, p: null, before: false, busy: false, msg: "", error: "", openFilter: "", openLayer: "", size: null,
              // ◎ control points: the step they belong to ("base" = Light, Color & Presence, or a filter id), adding mode,
@@ -2336,6 +2342,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>🌈 Gradient map, in two stages</b> (Tools): <b>1 · Main colour</b> recolours the part you select (or the whole picture); <b>2 · Colour areas</b> lets you paint other colours on top, such as the eyes, lips, nails or a logo, each with its own colour, <b>Opacity</b> and <b>Blending</b> (Normal, Colour, Multiply, Screen, Overlay, Soft light), like layers in an image editor. Every change shows on the picture at once, even while you paint the selection (the paint turns faint so you can see the colour under it). Image to image's 🌈 Recolour now keeps its own settings and shows its colour live too.",
+              "<b>🧅 Peel in Chain, as simple as Image to image</b>: a new Peel step is <b>🧅 All into layers</b>. Name the parts (“the bottle”, or several: “the person, the dog”) or cable in a 🎯 Select, run it, and each part goes onto its own layer with what was behind it filled in: one layered Photoshop file (.psd) plus each layer in the Library, from one step. Parts named in words are found the <b>⚡ Quick</b> way (Florence-2, a few seconds, fine on 8 GB Macs); <b>✂️ Smart</b> (AlphaAnything) still gives the finest see-through edges but is slow. The Layer / Rest choices are still there for changing one part on its own.",
+              "<b>🧥 3D Mockup</b> pictures and clips stay in Tools and the Library: they no longer show up in Create's “This session” strip.",
               "<b>🌈 Gradient map</b> (Tools, Image to image → 🎨 Restyle → 🌈 Recolour, and Chain): select clothes, hair or anything with the brush, ➰ lasso, 👤 subject or 🔍 words (“the dress”) and give it a new colour: its light and shade pick the colours along a gradient, so folds, shine and sequins stay (a black dress → a red one). 12 ready colours or your own, Lift, Contrast, Amount, Colour only. In Tools you see every change on the picture <b>live</b> as you make it (use Split to compare with the original), then 🌈 Recolour makes the full-size picture. No AI. Chain has a <b>🌈 Recolour clothes</b> template.",
               "<b>SwinIR</b>: 🧹 Photo repair has <b>🧱 Fix JPEG</b> (blocky, smudged, over-compressed pictures) and a second Denoise model to choose (SwinIR, next to NAFNet), and ✨ Enhance → ⏩ Instant has <b>SwinIR</b> and <b>SwinIR-L</b> upscalers for real photos.",
               "<b>🧹 Photo repair</b> (Tools → 🎛 All modules): <b>🔇 Denoise</b> grainy phone and night photos, <b>🫨 Fix blur</b> from a shaky hand or soft focus (and blocky JPEG edges), <b>🌙 Brighten</b> a photo taken in the dark with natural colour. Each model downloads the first time it's used.",
@@ -3385,7 +3394,7 @@ const protoartApp = createApp({
         { id: "flow", go: "flow", icon: "🔗", title: "Chain", summary: "Send a picture from one model or tool to the next",
           sections: [
             { h: "🧅 Layers in a chain: peel, change each, stack back", items: [
-              "<b>🧅 Peel layer</b> (＋ Add a step → Change): say what to lift off (“the person”, “the car”), or cable a 🎯 Select into it. Pick its Out: <b>🧅 The layer</b> (the part, see-through around it) or <b>🏞 The rest</b> (the picture without it, with what was behind it filled in by LaMa). Two Peel steps with the same words only peel once.",
+              "<b>🧅 Peel layer</b> (＋ Add a step → Change): say what to lift off (“the person”, or several: “the bottle, the table”), or cable a 🎯 Select into it. <b>🧅 All into layers</b> (the usual): one step peels every part onto its own layer, fills in what was behind and saves a layered .psd plus each layer in the Library, as Image to image's Peel layers does. Or pick <b>The layer</b> (the part, see-through around it) or <b>The rest</b> (the picture without it, filled in) to change one part on its own and put it back with 🧩 Stack layers; two Peel steps with the same words only peel once. <b>⚡ Quick</b> finds what you name in a few seconds; <b>✂️ Smart</b> gives finer see-through edges (hair, glass) but is slow and made for 16 GB Macs.",
               "Change each on its own: cable a layer into any step (✏️ Edit with words, 🔄 Redraw, 🎚 Adjust, ⬆ Upscale…). A layer keeps the picture's colours under its see-through parts, so the step still sees what's around it.",
               "<b>🧩 Stack layers</b>: the picture cabled into In is the bottom (often 🏞 the rest, changed or not); layer 1 goes on it, then layer 2… (＋ / － for up to 6). A layer that came from a 🧅 Peel layer gets its outline back, even after an edit made it solid. Per layer: 👁 see-through, ↔ ↕ move, ⤢ size, reset. Tick <b>Also a layered .psd</b> for a Photoshop file with each layer on its own.",
               "Both parts of each peel and the stacked picture are saved in the Library. To start: 📚 Templates → 🧅 Layers (change the person and the background apart; or peel something off, restyle it and move it)." ] },
@@ -3560,6 +3569,9 @@ const protoartApp = createApp({
               "No AI is used and nothing is downloaded. The garments are free 3D models made by 3D clothing artists in cloth-simulation software and shared under CC BY 4.0 (free to use, commercially too, with credit): the T-shirt by funlab117, the hoodie by Virtual Pandora, the pants by andrei.ilie, the shorts by kanesk06, the tote bag by eeelabvisual and the cap by jomalon, all from Sketchfab. The app shows the credit under the garment buttons; the pictures you make are yours. The 3D drawing uses three.js (MIT).",
             ] },
             { h: "🌈 Gradient map: recolour clothes, hair or anything", items: [
+              "<b>Two stages</b> (Tools): <b>1 · Main colour</b> (tick it on or off) → 🖌 Select the part, pick its colour; <b>2 · Colour areas</b> → <b>＋ Add a colour area</b>, paint where it goes (the eyes, lips, a logo), ✓ Done, then give it its own colour, <b>Opacity</b> and <b>Blending</b>. Add up to 12; untick one to hide it, ✕ to remove it, 🖌 Paint to change where it goes. They go on in order, over the main colour.",
+              "<b>Blending</b> (as a layer's blending mode): <b>Normal</b> the gradient's colours as they are; <b>Colour</b> only the hue and saturation, the picture keeps its own light and shade (best for eyes and clothes); <b>Multiply</b> darkens, like see-through ink; <b>Screen</b> lightens, like coloured light; <b>Overlay</b> more contrast, tinted; <b>Soft light</b> a gentle tint.",
+              "<b>Live</b>: every change shows on the picture at once, also while you paint (the paint goes faint so you see the colour under it). The live view is a quick preview-sized copy; <b>🌈 Recolour</b> makes the full-size picture. Image to image's 🌈 Recolour has its own settings, separate from Tools'.",
               "In <b>Tools</b>: the <b>🌈 Gradient map</b> module → <b>🖌 Select the part</b>, select it on the picture (🖌 brush, ➰ lasso, ⬠ polygon, 👤 subject, 🔍 words such as “the dress”), pick a colour and set it with the sliders: the picture shows each change at once (<b>● Live preview</b>; <b>Split</b> or <b>Side by side</b> under the picture compare it with the original; untick 👁 Live preview to turn it off), then <b>🌈 Recolour</b> makes the full-size picture. In <b>Image to image</b>: 🎨 Restyle → <b>🌈 Recolour</b>, the same tools on the picture. Nothing selected: the whole picture (a duotone, sepia).",
               "How it works: each part's brightness picks a colour along the gradient (shadows the left end, highlights the right), like a Gradient Map layer, so folds, shine and sequins stay. <b>Lift</b> brightens the part first (a black dress needs it, like Levels' middle slider); <b>Contrast</b>; <b>Amount</b>; <b>Colour only</b> keeps the picture's own light and changes just the colour; <b>Reverse</b>. The bar shows the gradient.",
               "In <b>Chain</b>: 🧰 Tools → Colour &amp; look → <b>🌈 Gradient map</b>, after a 🎯 Select (or a ▭ area on the Picture step); or 📚 Templates → <b>🌈 Recolour clothes</b>. Its colour is in the step's ⚙ settings.",
@@ -5961,7 +5973,11 @@ const protoartApp = createApp({
     },
     "tool.view"() { this.$nextTick(() => this.cmpDraw()); },
     "post.gradmap": { deep: true, handler() { this.gmapLiveOn(); } },  // 🌈 every change shows at once
-    "tool.healing"(v) { if (!v && this.gmLive.on) this.$nextTick(() => this.gmapLiveDraw()); },  // (a new selection)
+    gmI2i: { deep: true, handler() { this.gmapLiveOn(); } },
+    "tool.healing"(v) {  // (🌈 a selection started or finished: the colour shows live, under the paint or in the views)
+      const gm = this.tool.paintFor === "gradmap" || String(this.tool.paintFor).startsWith("gmArea:");
+      if (gm) this.$nextTick(() => this.gmapLiveOn());
+    },
     "tx.layers": { deep: true, handler() { this.txRedraw(); } },
     "tx.scale"() { this.txRedraw(); },
     "tx.open"(v) { if (v) this.$nextTick(() => { this.txRedraw(); document.fonts && document.fonts.ready.then(() => this.txRedraw()); }); },
@@ -6063,7 +6079,7 @@ const protoartApp = createApp({
       },
     },
     "tool.source"() {
-      this.gmLive.on = false; this._gmBase = null;  // (🌈 a new picture: no live recolour on it yet)
+      this.gmLive.on = false;  // (🌈 a new picture: no live recolour on it yet)
       this.filmPrev = ""; if (this.filmLive) this.filmPreview();  // 🎞 the film preview follows the picture
       this.fxPrev = "";
       if (this.txIn("tools")) this.txClose();  // its text was placed on the picture that was here before
@@ -6278,7 +6294,8 @@ const protoartApp = createApp({
         const cmd = sent ? sent.cmd : fromJob ? fromJob.cmd : null;
         const startedIn = jobTab.get(m.job);
         const fromTools = startedIn === "tools" || (cmd ? (toolCmds.includes(cmd) || !!(sent && sent.args.from_tools))
-          : toolKinds.includes(m.record.kind));
+          : toolKinds.includes(m.record.kind))
+          || m.record.model === "3d_mockup" || !!(m.record.settings || {}).mockup3d;  // (🧥 3D Mockup pictures and clips: no job, Tools' own)
         // a picture made without a starting picture belongs to Create, whichever tab was open when it was started
         const madeFresh = m.record.kind === "generated" && !(m.record.settings || {}).init_image;
         if (!fromTools && startedIn !== "flow") this.session.unshift({ ...m.record, _tab: madeFresh ? "create" : startedIn === "i2i" ? "i2i" : startedIn === "create" ? "create" : undefined });
@@ -10713,6 +10730,7 @@ const protoartApp = createApp({
       this.mask.data = any ? cv.toDataURL("image/png") : null;
       this.mask.for = this.maskTarget();
       this.mask.tab = this.maskTab();
+      if (this.gmPainting()) this.gmapLiveOn();  // (🌈 the new painting's colour, live)
       this.antsMake(px, cv.width, cv.height);
       this.selDraw();
     },
@@ -10990,7 +11008,7 @@ const protoartApp = createApp({
       this.tool.protecting = kind === "protect" || kind === "enhProtect";
       this.tool.protectWhich = kind === "enhProtect" ? "enhance" : "all";
       this.tool.healing = true;
-      this.status = "Paint " + this.TOOL_PAINT_LABELS()[kind] + " on the picture" + (this.tool.protecting ? ", then press ✓ Done" : "");
+      this.status = "Paint " + this.toolPaintLabel(kind) + " on the picture" + (this.tool.protecting ? ", then press ✓ Done" : "");
     },
     toolPaintStop(keep = true) {
       if (keep) this.toolPaintKeep();
@@ -14200,7 +14218,7 @@ const protoartApp = createApp({
       if (f.i2i_mode === "recolor") {  // 🌈 Gradient map: the selected part (or the whole picture), no model
         this.error = "";
         const mask = this.maskIsFor("i2i", f.init_image) ? this.mask.data : null;
-        await this.runJob("gradient_map", { init_image: f.init_image, ...(mask ? { mask } : {}), ...this.gmapArgs() });
+        await this.runJob("gradient_map", { init_image: f.init_image, ...(mask ? { mask } : {}), ...this.gmapArgs(this.gmI2i) });
         return;
       }
       if (f.i2i_mode === "remove") {  // 🩹 spot healing: no model or prompt involved
@@ -16028,7 +16046,7 @@ const protoartApp = createApp({
     gmapArgs(o) {  // 🌈 the job's settings
       o = o || this.post.gradmap;
       return { ...(o.useColour ? { colour: o.colour } : { preset: o.preset }), lift: +o.lift || 0, contrast: +o.contrast || 0,
-               amount: o.amount ?? 1, blend: o.blend === "colour" ? "colour" : "map", reverse: !!o.reverse };
+               amount: o.amount ?? 1, blend: GMAP_BLENDS.some((b) => b[0] === o.blend) ? o.blend : "map", reverse: !!o.reverse };
     },
     // 🌈 Live preview: as the colour and sliders change, the picture shows it at once (like a Gradient Map layer).
     // Each pixel's new colour depends only on its brightness, so the whole recolour is a 256-colour table, worked out
@@ -16072,79 +16090,149 @@ const protoartApp = createApp({
       }
       return T;
     },
-    gmapLiveOn() {  // a change in the module: show it on the picture
+    GMAP_BLENDS() { return GMAP_BLENDS; },
+    gmPainting() {  // painting a Gradient map selection now (the live colour shows under the paint)
+      if (this.tab === "tools") return !!(this.tool.healing && (this.tool.paintFor === "gradmap" || String(this.tool.paintFor).startsWith("gmArea:")));
+      return this.tab === "i2i" && this.form.i2i_mode === "recolor" && this.i2iView !== "canvas";
+    },
+    gmapLayers() {  // what the live preview draws: [{o, mask}], in order (as the engine does them)
+      if (this.tab === "i2i") return [{ o: this.gmI2i, mask: this.maskIsFor("i2i", this.form.init_image) ? this.mask.data : null }];
+      const g = this.post.gradmap, out = [];
+      if (g.base_on !== false) out.push({ o: g, mask: this.toolPaintFor("gradmap") });
+      for (const a of g.areas || []) {
+        const m = a.on === false ? null : this.toolPaintFor("gmArea:" + a.id);
+        if (m) out.push({ o: a, mask: m });
+      }
+      return out;
+    },
+    gmapLiveOn() {  // a change in the module (or the painting): show it on the picture
+      if (this.tab === "i2i") {
+        if (this.gmPainting()) { cancelAnimationFrame(this._gmF); this._gmF = requestAnimationFrame(() => this.gmapPaintDraw()); }
+        return;
+      }
       if (!this.tool.source || this.tool.working || this.post.gradmap.live === false) return;
-      if (!this.gmLive.on) { this.gmLive.on = true; if (this.tool.view === "original") this.tool.view = "split"; }
       cancelAnimationFrame(this._gmF);
+      if (this.gmPainting()) { this._gmF = requestAnimationFrame(() => this.gmapPaintDraw()); return; }
+      if (!this.gmLive.on) { this.gmLive.on = true; if (this.tool.view === "original") this.tool.view = "split"; }
       this._gmF = requestAnimationFrame(() => this.gmapLiveDraw());
     },
-    async gmapLiveBase() {  // the picture (≤1600 px) and the selection at that size, kept until either changes
-      const s = this.tool.source, mask = this.toolPaintFor("gradmap") || null, key = s.path + "|" + (mask ? mask.length + mask.slice(-64) : "");
-      if (this._gmBase && this._gmBase.key === key) return this._gmBase;
-      const loadImg = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
-      const im = await loadImg(this.fileUrl(s.path));
+    async gmapPic(path) {  // the picture at ≤1600 px, kept while it's the same
+      if (this._gmPic && this._gmPic.path === path) return this._gmPic;
+      const im = await new Promise((ok) => { const x = new Image(); x.onload = () => ok(x); x.onerror = () => ok(null); x.src = this.fileUrl(path); });
       if (!im) return null;
       const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
       const W = Math.max(1, Math.round(im.naturalWidth * k)), H = Math.max(1, Math.round(im.naturalHeight * k));
       const c = document.createElement("canvas"); c.width = W; c.height = H;
       const g = c.getContext("2d", { willReadFrequently: true });
       g.drawImage(im, 0, 0, W, H);
-      const src = g.getImageData(0, 0, W, H);
-      let w = null;
-      if (mask) {  // as detailer.decode_mask: painted = opaque (or white); hard-edged, then softened a little
-        const mi = await loadImg(mask);
-        if (mi) {
-          const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
-          const mg = mc.getContext("2d", { willReadFrequently: true });
-          mg.drawImage(mi, 0, 0, W, H);
-          const md = mg.getImageData(0, 0, W, H).data;
-          let minA = 255;
-          for (let i = 3; i < md.length; i += 4) if (md[i] < minA) minA = md[i];
-          const useA = minA < 250, bin = mg.createImageData(W, H);
-          for (let i = 0; i < md.length; i += 4) {
-            const v = useA ? md[i + 3] : (md[i] * 299 + md[i + 1] * 587 + md[i + 2] * 114) / 1000;
-            bin.data[i] = bin.data[i + 1] = bin.data[i + 2] = v > 32 ? 255 : 0; bin.data[i + 3] = 255;
+      this._gmPic = { path, im, W, H, k, src: g.getImageData(0, 0, W, H), masks: new Map() };
+      return this._gmPic;
+    },
+    async gmapMaskArr(pic, data) {  // a painting at the picture's preview size, as detailer.decode_mask + the engine's softening
+      const key = data.length + ":" + data.slice(-96);
+      if (pic.masks.has(key)) return pic.masks.get(key);
+      const mi = await new Promise((ok) => { const x = new Image(); x.onload = () => ok(x); x.onerror = () => ok(null); x.src = data; });
+      if (!mi) return null;
+      const { W, H } = pic;
+      const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
+      const mg = mc.getContext("2d", { willReadFrequently: true });
+      mg.drawImage(mi, 0, 0, W, H);
+      const md = mg.getImageData(0, 0, W, H).data;
+      let minA = 255;
+      for (let i = 3; i < md.length; i += 4) if (md[i] < minA) minA = md[i];
+      const useA = minA < 250, bin = mg.createImageData(W, H);
+      for (let i = 0; i < md.length; i += 4) {
+        const v = useA ? md[i + 3] : (md[i] * 299 + md[i + 1] * 587 + md[i + 2] * 114) / 1000;
+        bin.data[i] = bin.data[i + 1] = bin.data[i + 2] = v > 32 ? 255 : 0; bin.data[i + 3] = 255;
+      }
+      mg.putImageData(bin, 0, 0);
+      const bc = document.createElement("canvas"); bc.width = W; bc.height = H;
+      const bg = bc.getContext("2d", { willReadFrequently: true });
+      bg.filter = `blur(${Math.max(0.5, Math.max(1, Math.floor(Math.min(pic.im.naturalWidth, pic.im.naturalHeight) / 500)) * pic.k)}px)`;
+      bg.drawImage(mc, 0, 0);
+      const bd = bg.getImageData(0, 0, W, H).data, w = new Float32Array(W * H);
+      for (let i = 0; i < w.length; i++) w[i] = bd[i * 4] / 255;
+      if (pic.masks.size > 12) pic.masks.delete(pic.masks.keys().next().value);
+      pic.masks.set(key, w);
+      return w;
+    },
+    async gmapRender(path) {  // every layer, one after the other on the result so far (as the engine): -> a canvas
+      const pic = await this.gmapPic(path);
+      if (!pic) return null;
+      const layers = this.gmapLayers(), N = pic.W * pic.H;
+      const cur = new Uint8ClampedArray(pic.src.data);
+      for (const L of layers) {
+        const w = L.mask ? await this.gmapMaskArr(pic, L.mask) : null;
+        if (L.mask && !w) continue;
+        const T = this.gmapTable(L.o), a = Math.max(0, Math.min(1, L.o.amount ?? 1)), mode = L.o.blend;
+        const mix = ["multiply", "screen", "overlay", "soft_light"].includes(mode);
+        for (let j = 0, i = 0; j < N; j++, i += 4) {
+          const k = w ? w[j] * a : a;
+          if (k <= 0) continue;
+          const l = Math.min(255, Math.floor(cur[i] * 0.2126 + cur[i + 1] * 0.7152 + cur[i + 2] * 0.0722 + 0.5)) * 3;
+          for (let c = 0; c < 3; c++) {
+            const b = cur[i + c] / 255;
+            let v = T[l + c] / 255;
+            if (mix) {
+              if (mode === "multiply") v = b * v;
+              else if (mode === "screen") v = b + v - b * v;
+              else if (mode === "overlay") v = b <= 0.5 ? 2 * b * v : 1 - 2 * (1 - b) * (1 - v);
+              else { const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b); v = v <= 0.5 ? b - (1 - 2 * v) * b * (1 - b) : b + (2 * v - 1) * (d - b); }
+            }
+            cur[i + c] = (b + (v - b) * k) * 255 + 0.5;
           }
-          mg.putImageData(bin, 0, 0);
-          const bc = document.createElement("canvas"); bc.width = W; bc.height = H;
-          const bg = bc.getContext("2d", { willReadFrequently: true });
-          const sigma = Math.max(1, Math.floor(Math.min(s.width || im.naturalWidth, s.height || im.naturalHeight) / 500)) * k;
-          bg.filter = `blur(${Math.max(0.5, sigma)}px)`;
-          bg.drawImage(mc, 0, 0);
-          const bd = bg.getImageData(0, 0, W, H).data;
-          w = new Float32Array(W * H);
-          for (let i = 0; i < w.length; i++) w[i] = bd[i * 4] / 255;
         }
       }
-      // each pixel's brightness, as the backend (Rec. 709 weights)
-      const d = src.data, lum = new Uint8Array(W * H);
-      for (let i = 0, j = 0; j < lum.length; i += 4, j++) lum[j] = Math.min(255, Math.floor((d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722) + 0.5));
-      this._gmBase = { key, W, H, src, lum, w, im };
-      return this._gmBase;
+      if (!this._gmOut || this._gmOut.width !== pic.W || this._gmOut.height !== pic.H) {
+        this._gmOut = document.createElement("canvas"); this._gmOut.width = pic.W; this._gmOut.height = pic.H;
+      }
+      this._gmOut.getContext("2d").putImageData(new ImageData(cur, pic.W, pic.H), 0, 0);
+      return { out: this._gmOut, pic };
     },
-    async gmapLiveDraw() {
+    async gmapLiveDraw() {  // Tools: the live preview in the Original / Result / Split / Side by side views
       if (!this.gmLive.on || !this.tool.source) return;
-      const b = await this.gmapLiveBase();
+      const r = await this.gmapRender(this.tool.source.path);
       const cv = this.$refs.gmLiveCanvas;
-      if (!b || !cv) return;
-      if (!this._gmOut || this._gmOut.width !== b.W || this._gmOut.height !== b.H) {
-        this._gmOut = document.createElement("canvas"); this._gmOut.width = b.W; this._gmOut.height = b.H;
-      }
-      const T = this.gmapTable(), a = Math.max(0, Math.min(1, this.post.gradmap.amount ?? 1));
-      const og = this._gmOut.getContext("2d"), out = og.createImageData(b.W, b.H), d = b.src.data, o = out.data, w = b.w, L = b.lum;
-      for (let j = 0, i = 0; j < L.length; j++, i += 4) {
-        const t = L[j] * 3, k = w ? w[j] * a : a;
-        o[i] = d[i] + (T[t] - d[i]) * k; o[i + 1] = d[i + 1] + (T[t + 1] - d[i + 1]) * k; o[i + 2] = d[i + 2] + (T[t + 2] - d[i + 2]) * k; o[i + 3] = d[i + 3];
-      }
-      og.putImageData(out, 0, 0);
-      if (cv.width !== b.W || cv.height !== b.H) { cv.width = b.W; cv.height = b.H; }
+      if (!r || !cv) return;
+      const { W, H, im } = r.pic;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       const ctx = cv.getContext("2d");
-      ctx.clearRect(0, 0, b.W, b.H);
-      ctx.drawImage(this._gmOut, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(r.out, 0, 0);
       if (this.tool.view === "split") {  // the original left of the line
-        const x = Math.round(b.W * this.tool.split);
-        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, x, b.H); ctx.clip(); ctx.drawImage(b.im, 0, 0, b.W, b.H); ctx.restore();
+        const x = Math.round(W * this.tool.split);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, x, H); ctx.clip(); ctx.drawImage(im, 0, 0, W, H); ctx.restore();
       }
+    },
+    async gmapPaintDraw() {  // while painting a selection: the colour, live, under the (faint) paint
+      if (!this.gmPainting()) return;
+      const path = this.tab === "i2i" ? this.form.init_image : this.tool.source && this.tool.source.path;
+      if (!path) return;
+      const r = await this.gmapRender(path);
+      const cv = this.$refs.gmPaintLive;
+      if (!r || !cv) return;
+      if (cv.width !== r.pic.W || cv.height !== r.pic.H) { cv.width = r.pic.W; cv.height = r.pic.H; }
+      cv.getContext("2d").drawImage(r.out, 0, 0);
+    },
+    gmapAddArea() {  // 🎨 a new colour area (eyes, lips, a logo…): its own painting, colour, opacity and blending mode
+      const g = this.post.gradmap, id = Date.now().toString(36);
+      const n = (g.areas || []).length + 1;
+      g.areas = [...(g.areas || []), { id, name: "Area " + n, preset: "royal", colour: ["#2f6fe0", "#2fa860", "#c02a8a", "#d4a020", "#7a3fd0"][(n - 1) % 5],
+                                        useColour: true, lift: 0, contrast: 0, amount: 0.8, blend: "colour", reverse: false, on: true }];
+      this.toolPaintStart("gmArea:" + id);
+    },
+    gmapRemoveArea(a) {
+      const g = this.post.gradmap;
+      if (this.tool.healing && this.tool.paintFor === "gmArea:" + a.id) this.toolPaintStop(false);
+      g.areas = g.areas.filter((x) => x.id !== a.id);
+      const m = { ...this.toolMasks }; delete m["gmArea:" + a.id]; this.toolMasks = m;
+    },
+    toolPaintLabel(kind) {
+      if (String(kind).startsWith("gmArea:")) {
+        const a = (this.post.gradmap.areas || []).find((x) => "gmArea:" + x.id === kind);
+        return "🎨 " + (a ? a.name : "a colour area") + " (the part that takes its colour)";
+      }
+      return this.TOOL_PAINT_LABELS()[kind];
     },
     async toolGradmap() {  // 🌈 Gradient map in Tools: the selected part (or the whole picture)
       const s = this.tool.source;
@@ -16154,10 +16242,17 @@ const protoartApp = createApp({
       this.tool.working = { label: "Recolouring", started: Date.now() };
       this.tool.latest = null;
       try {
-        const mask = this.toolPaintFor("gradmap");
-        const rec = await this.runJob("gradient_map", { ...this.toolArgs(), ...(mask ? { mask } : {}), ...this.gmapArgs(), from_tools: true });
+        const g = this.post.gradmap, mask = g.base_on !== false ? this.toolPaintFor("gradmap") : null;
+        const areas = (g.areas || []).filter((a) => a.on !== false && this.toolPaintFor("gmArea:" + a.id))
+          .map((a) => ({ ...this.gmapArgs(a), mask: this.toolPaintFor("gmArea:" + a.id) }));
+        if (g.base_on === false && !areas.length) { this.error = "Turn on 1 · Main colour, or paint a colour area first."; return; }
+        const rec = await this.runJob("gradient_map", { ...this.toolArgs(), ...(mask ? { mask } : {}), ...this.gmapArgs(g), base_on: g.base_on !== false,
+                                                        ...(areas.length ? { areas } : {}), from_tools: true });
         if (rec) { this.gmLive.on = false; this.tool.latest = rec; this.afterPost(rec); }
-      } finally { this.tool.working = null; }
+      } finally {
+        this.tool.working = null;
+        if (!this.tool.latest) this.$nextTick(() => this.gmapLiveOn());  // (it didn't finish: keep showing the live colour)
+      }
     },
     async toolRepair() {  // 🧹 Photo repair: 🔇 denoise · 🫨 fix blur (NAFNet) · 🌙 brighten (Retinexformer)
       const r = this.post.repair || { kind: "denoise", amount: 1 };

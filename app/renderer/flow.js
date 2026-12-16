@@ -15,7 +15,7 @@
     { id: "hires", icon: "🔍", label: "Hi-res fix", in: true, out: "picture", group: "change", tip: "Bigger with real new detail: the picture is enlarged (×1.5 or ×2) and a model redraws it lightly at the new size (the classic hires fix)" },
     { id: "edit", icon: "✏️", label: "Edit with words", in: true, out: "picture", group: "change", tip: "Change the picture coming in by telling a model what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3). After 🎯 Select, only the selected part changes" },
     { id: "select", icon: "🎯", label: "Select", in: true, out: "mask", group: "change", tip: "Selects what you name (“the shirt”, “the sky”); the next Edit with words or Redraw changes only that part (inpainting)" },
-    { id: "peel", icon: "🧅", label: "Peel layer", in: true, out: "picture", group: "change", tip: "Lifts off the part you name (“the person”, “the car”) as its own layer, and fills in what was behind it. Out: the layer, or the rest (pick in the step). Change each on its own (edit, redraw, adjust…), then put them back together with 🧩 Stack layers" },
+    { id: "peel", icon: "🧅", label: "Peel layer", in: true, out: "picture", group: "change", tip: "Lifts off the parts you name (“the bottle”, or several: “the person, the dog”) onto their own layers and fills in what was behind them. 🧅 All into layers (as Image to image's Peel layers): one step, a layered Photoshop file and each layer in the Library. Or one part: Out the layer or the rest, to change each on its own and put them back with 🧩 Stack layers" },
     { id: "stack", icon: "🧩", label: "Stack layers", in: true, out: "picture", group: "change", tip: "Puts layers back together: the picture into In is the bottom, then each layer cabled in on top (from a 🧅 Peel layer, or a step after one: its outline is kept). Move, size and see-through for each; a layered .psd too if you like" },
     { id: "faceswap", icon: "🔁", label: "Face swap", in: true, out: "picture", group: "change", tip: "Puts the face from the picture cabled into Face onto the people in the picture coming in (Image to image → Face swap's settings). Only faces you have permission to use" },
     { id: "style", icon: "🎨", label: "Style transfer", in: true, out: "picture", group: "change", tip: "Redraws the picture coming in in the style of the picture cabled into Style, keeping what's in it (FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3)" },
@@ -417,7 +417,7 @@
       let cur = nodes.find((x) => x.id === id);
       while (cur && !seen.has(cur.id)) {
         seen.add(cur.id);
-        if (cur.type === "peel") return cur.peelOut === "rest" ? null : cur;
+        if (cur.type === "peel") return cur.peelOut === "rest" || cur.peelOut === "all" ? null : cur;
         const l = links.find((x) => x.to === cur.id && (x.port || "in") === "in");
         cur = l ? nodes.find((x) => x.id === l.from) : null;
       }
@@ -2597,7 +2597,7 @@
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "",
-          n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
+          n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
           n.type === "wrap" ? Logic.wrapPlace(n) : ""]);
       },
       flowLink(from, to, port = "in") {
@@ -2907,13 +2907,22 @@
           const pads = exact || (n.sides === "tall" ? { top: a, bottom: a } : n.sides === "all" ? { left: a, right: a, top: a, bottom: a } : { left: a, right: a });
           return run("edit_words", { init_image: path, prompt: words || "", seed: this.form.seed, outpaint: { left: 0, right: 0, top: 0, bottom: 0, ...pads } });
         }
+        if (n.type === "peel" && n.peelOut === "all") {  // 🧅 All into layers: every part named (or selected) peeled in turn,
+          // a layered .psd and each layer in the Library, as Image to image's Peel layers; the filled-in background goes on
+          const got = await run("chain_peel_layers", { init_image: path, describe: (n.describe || "").trim(),
+                                                       mask: (!(n.describe || "").trim() && src && src.mask) || null,
+                                                       fill: n.peelFill === false ? "none" : "lama", finder: n.peelFinder === "smart" ? "smart" : "quick" });
+          if (!got || !got.rest) return null;
+          n.peelPsd = got.psd || "";
+          return got.rest;
+        }
         if (n.type === "peel") {  // 🧅 the part lifted off as a layer, or the rest with it filled in (both saved; one goes on)
-          const key = JSON.stringify([path, (n.describe || "").trim(), src && src.mask ? String(src.mask).slice(0, 200) : "", n.peelFill !== false]);
+          const key = JSON.stringify([path, (n.describe || "").trim(), src && src.mask ? String(src.mask).slice(0, 200) : "", n.peelFill !== false, n.peelFinder || "quick"]);
           this._flowPeels = this._flowPeels || new Map();
           let got = this._flowPeels.get(key);
           if (!got) {
             got = await run("chain_peel", { init_image: path, describe: (n.describe || "").trim(), mask: (!(n.describe || "").trim() && src && src.mask) || null,
-                                            fill: n.peelFill === false ? "none" : "lama" });
+                                            fill: n.peelFill === false ? "none" : "lama", finder: n.peelFinder === "smart" ? "smart" : "quick" });
             if (!got || !got.layer) return null;
             this._flowPeels.set(key, got);
             if (this._flowPeels.size > 12) this._flowPeels.delete(this._flowPeels.keys().next().value);
@@ -3087,7 +3096,7 @@
   // a new step's settings (and what an older saved chain's steps get when they lack one)
   Mixin.nodeDefaults = () => ({ color: "", before: "", adv: false, swapModel: "", vae: "", model: "", prompt: "", recipe: "", faceRefs: true, which: "all", facePics: 0, persons: [1, 1], opts: {}, showOpts: false, styleAmount: "balanced", dl: false, strength: 0.35, tool: "enhance", path: "", scale: 1.5, loras: [], words: "",
                                 guideOn: false, guideType: "openpose", guideScale: 0.8, refOn: false, refScale: 0.6, sides: "wide", amount: 256,
-                                describe: "", peelOut: "layer", peelFill: true, layerCount: 2, layerOpts: {}, psd: false, handOriginal: true, handWaiting: false, thenHand: false });
+                                describe: "", peelOut: "all", peelFinder: "quick", peelFill: true, layerCount: 2, layerOpts: {}, psd: false, handOriginal: true, handWaiting: false, thenHand: false });
   if (typeof window !== "undefined") window.FlowMixin = Mixin;
   if (typeof globalThis !== "undefined") globalThis.FlowMixin = Mixin;
 })();

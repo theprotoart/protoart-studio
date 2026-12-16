@@ -1846,13 +1846,19 @@
               <div class="hint">Then ✏️ Edit with words or 🔄 Redraw changes only this part.</div>
             </template>
             <template v-else-if="n.type === 'peel'">
-              <input v-model="n.describe" @change="flowSave" placeholder="What to peel off, e.g. the person, the car" title="AlphaAnything lifts off what you name, with see-through edges (hair, glass…). Leave it empty to peel what a 🎯 Select cabled into it found">
+              <input v-model="n.describe" @change="flowSave" :placeholder="(n.peelOut || 'layer') === 'all' ? 'What to peel off, e.g. the bottle (or several: the person, the dog)' : 'What to peel off, e.g. the person, the car'" title="Found in the picture by its words. Leave it empty to peel what a 🎯 Select (or the area marked on the Picture step) gives it">
               <div class="seg fn-peel-out">
-                <button :class="{on: n.peelOut !== 'rest'}" @click="n.peelOut = 'layer'; flowSave()" title="Out: the part lifted off, as a see-through layer (it keeps the picture's colours under its see-through parts, so a step after it still sees what's around it)">🧅 The layer</button>
-                <button :class="{on: n.peelOut === 'rest'}" @click="n.peelOut = 'rest'; flowSave()" title="Out: the picture without that part, with what was behind it filled in">🏞 The rest</button>
+                <button class="fn-peel-all" :class="{on: (n.peelOut || 'layer') === 'all'}" @click="n.peelOut = 'all'; flowSave()" title="Like Image to image's Peel layers: every part named (comma-separated) goes onto its own layer, what was behind is filled in, and you get a layered Photoshop file (.psd) plus each layer in the Library. One step. Out: the filled-in background">🧅 All into layers</button>
+                <button :class="{on: (n.peelOut || 'layer') === 'layer'}" @click="n.peelOut = 'layer'; flowSave()" title="Out: the part lifted off, as a see-through layer, to change on its own (then 🧩 Stack layers)">The layer</button>
+                <button :class="{on: n.peelOut === 'rest'}" @click="n.peelOut = 'rest'; flowSave()" title="Out: the picture without that part, with what was behind it filled in">The rest</button>
+              </div>
+              <div class="seg fn-peel-out" title="How the part you name is found">
+                <button :class="{on: n.peelFinder !== 'smart'}" @click="n.peelFinder = 'quick'; flowSave()" title="Florence-2, as 🔍 Words in the selection tools: a few seconds, works on 8 GB Macs">⚡ Quick</button>
+                <button :class="{on: n.peelFinder === 'smart'}" @click="n.peelFinder = 'smart'; flowSave()" title="AlphaAnything: the finest see-through edges (hair, glass), but slow, and made for 16 GB Macs (it runs on FLUX.2 Klein 9B)">✂️ Smart (slow)</button>
               </div>
               <label class="check small" title="Fill in what was behind the part (LaMa, ~208 MB the first time). Off: the rest keeps the part in it"><input type="checkbox" :checked="n.peelFill !== false" @change="n.peelFill = $event.target.checked; flowSave()"> Fill in behind it</label>
-              <div class="hint">Two Peel steps with the same words peel once: one for 🧅 the layer, one for 🏞 the rest. Change each on its own, then 🧩 Stack layers.</div>
+              <div v-if="(n.peelOut || 'layer') === 'all'" class="hint">One step: each part on its own layer, saved as a layered .psd and in the Library.<span v-if="n.peelPsd"> Last: {{ String(n.peelPsd).split('/').pop() }}</span></div>
+              <div v-else class="hint">Two Peel steps with the same words peel once: one for the layer, one for the rest. Change each on its own, then 🧩 Stack layers.</div>
             </template>
             <template v-else-if="n.type === 'wrap'">
               <div class="fn-scale"><span>Bend by</span>
@@ -3105,7 +3111,8 @@
         </div>
         <div v-else-if="tool.source && tool.healing" class="mask-stage tool-mask" @click.stop @dragover.stop>
           <img :src="fileUrl(maskTarget())" @load="initMaskCanvas" ref="maskImg" draggable="false">
-          <canvas ref="maskCanvas" @pointerdown="maskDown" @pointermove="maskMove($event); brushAt($event)" @pointerup="maskUp"
+          <canvas v-if="gmPainting()" ref="gmPaintLive" class="gm-paint-live" @vue:mounted="$nextTick(() => gmapLiveOn())"></canvas>
+          <canvas ref="maskCanvas" :class="{'gm-faint': gmPainting()}" @pointerdown="maskDown" @pointermove="maskMove($event); brushAt($event)" @pointerup="maskUp"
                   @pointerleave="maskUp(); brush.show = false" :style="{cursor: ['brush', 'erase'].includes(mask.tool || 'brush') ? 'none' : 'crosshair'}" @dblclick="selFinishPoly"></canvas>
           <canvas ref="selCanvas" class="sel-canvas"></canvas>
           <span v-if="objFinding" class="stage-busy">Finding the outline…</span>
@@ -3167,7 +3174,7 @@
       <input ref="toolPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="toolPicked">
       <!-- 🖌 Tools' painting tools, under the picture, for whatever is being painted now (each painting is kept apart) -->
       <div v-if="tool.source && tool.healing && !pw.selecting" class="card tool-paintbar">
-        <div class="tpb-head"><span class="tpb-what">🖌 Painting <b>{{ TOOL_PAINT_LABELS()[tool.paintFor] }}</b></span><span class="grow"></span>
+        <div class="tpb-head"><span class="tpb-what">🖌 Painting <b>{{ toolPaintLabel(tool.paintFor) }}</b></span><span class="grow"></span>
           <button v-if="tool.paintFor !== 'remove'" class="primary small" @click="tool.protecting ? patchProtect(false) : toolPaintStop()" title="Keep this painting and stop painting">✓ Done</button>
           <button class="link small" @click="maskClear" title="Take away everything painted here">clear paint</button>
           <button class="link small" @click="maskClear(); toolPaintStop()" title="Stop painting and forget this painting">cancel</button></div>
@@ -3955,33 +3962,73 @@
             <h3>Gradient map</h3><button class="mod-reset" @click.stop="resetToolPart('gradmap')" title="This module's settings back to the start">↺</button><span class="mod-sub">recolour · no AI</span></div>
           <p class="mod-desc" title="Each part's light and shade picks a colour along the gradient, so folds, shine and texture stay: a black dress becomes a red one">Change the colour of a person's clothes, hair or any object.</p>
           <ol class="mod-steps">
-            <li><b>🖌 Select the part</b>: brush, lasso, 👤 subject or 🔍 words (nothing selected: the whole picture)</li>
-            <li>Pick a colour: the picture shows it live as you change it (Split to compare), then <b>🌈 Recolour</b></li>
+            <li><b>1 · Main colour</b>: 🖌 select a part (or nothing: the whole picture), pick a colour</li>
+            <li><b>2 · Colour areas</b>: paint the eyes, lips or a logo in other colours</li>
+            <li>It shows live, even while you paint; then <b>🌈 Recolour</b></li>
           </ol>
+          <div class="gmap-sec">
+            <div class="gmap-sec-head"><label class="check"><input type="checkbox" :checked="post.gradmap.base_on !== false" @change="post.gradmap.base_on = $event.target.checked"> <b>1 · Main colour</b></label>
+              <span class="grow"></span>
+              <button v-if="!(tool.healing && tool.paintFor === 'gradmap')" class="ghost small" :disabled="!tool.source" @click="toolPaintStart('gradmap')">🖌 {{ toolPaintFor('gradmap') ? 'Change the selection' : 'Select the part' }}</button>
+              <button v-else class="primary small" @click="toolPaintStop()">✓ Done</button></div>
+            <template v-if="post.gradmap.base_on !== false">
           <div class="gmap-ctl">
-            <label>Colour</label>
             <div class="gmap-swatches">
               <button v-for="g in GRADMAP_PRESETS()" :key="'gm' + g.id" class="gmap-sw" :class="{on: !post.gradmap.useColour && post.gradmap.preset === g.id}"
                       :style="{background: gmapCss(g.stops)}" :title="g.label" @click="post.gradmap.preset = g.id; post.gradmap.useColour = false"></button>
               <label class="gmap-own" :class="{on: post.gradmap.useColour}" title="Any colour: its shadows and highlights are made from it">
                 <input type="color" :value="post.gradmap.colour" @input="post.gradmap.colour = $event.target.value; post.gradmap.useColour = true"> own</label>
             </div>
-            <div class="gmap-bar" :style="{background: gmapCss(gmapStops())}" :title="'Dark parts take the left colour, light parts the right' + (post.gradmap.reverse ? ' (reversed)' : '')"></div>
+            <div class="gmap-bar" :style="{background: gmapCss(gmapStops(post.gradmap))}" :title="'Dark parts take the left colour, light parts the right' + (post.gradmap.reverse ? ' (reversed)' : '')"></div>
+            <label title="How the new colour goes onto the picture, like a layer's blending mode in an image editor">Blending
+              <select class="gmap-blend" v-model="post.gradmap.blend"><option v-for="b in GMAP_BLENDS()" :key="'gmb' + b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></label>
+            <label title="How strong the new colour is (0: the picture as it was)">Opacity <span class="mod-val">{{ Math.round((post.gradmap.amount ?? 1) * 100) }}%</span></label>
+            <input type="range" min="0" max="1" step="0.01" v-model.number="post.gradmap.amount" @dblclick="post.gradmap.amount = 1">
             <label title="Brighten the part first (Levels' middle slider): a black dress needs it for the colour to show">Lift <span class="mod-val">{{ Math.round(post.gradmap.lift * 100) }}</span></label>
-            <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.lift" @dblclick="post.gradmap.lift = 0.35">
+            <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.lift" @dblclick="post.gradmap.lift = 0">
             <label title="More or less difference between its dark and light parts">Contrast <span class="mod-val">{{ Math.round(post.gradmap.contrast * 100) }}</span></label>
             <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.contrast" @dblclick="post.gradmap.contrast = 0">
-            <label title="How much of the new colour">Amount <span class="mod-val">{{ Math.round(post.gradmap.amount * 100) }}%</span></label>
-            <input type="range" min="0" max="1" step="0.05" v-model.number="post.gradmap.amount" @dblclick="post.gradmap.amount = 1">
-            <div class="seg mod-seg">
-              <button :class="{on: post.gradmap.blend !== 'colour'}" @click="post.gradmap.blend = 'map'" title="The gradient's colours as they are (Photoshop's Gradient Map)">Gradient map</button>
-              <button :class="{on: post.gradmap.blend === 'colour'}" @click="post.gradmap.blend = 'colour'" title="Only the gradient's colour; the picture keeps its own light and shade (a gentler recolour)">Colour only</button>
-            </div>
             <label class="check"><input type="checkbox" v-model="post.gradmap.reverse"> Reverse the gradient</label>
             <label class="check" title="Show every change on the picture at once (a quick preview-sized copy; 🌈 Recolour makes the full-size picture)"><input type="checkbox" :checked="post.gradmap.live !== false" @change="post.gradmap.live = $event.target.checked; if (!$event.target.checked) gmLive.on = false"> 👁 Live preview</label>
           </div>
+            </template>
+          </div>
+          <div class="gmap-sec">
+            <div class="gmap-sec-head"><b>2 · Colour areas</b><span class="grow"></span>
+              <button class="ghost small" :disabled="!tool.source || (post.gradmap.areas || []).length >= 12" @click="gmapAddArea" title="A new colour on a part you paint (eyes, lips, a logo): its own colour, opacity and blending mode">＋ Add a colour area</button></div>
+            <p v-if="!(post.gradmap.areas || []).length" class="hint">Paint other colours over small parts on top of the main colour: the eyes, lips, nails, a logo.</p>
+            <div v-for="(a, ai) in post.gradmap.areas" :key="'gma' + a.id" class="gmap-area" :class="{off: a.on === false, painting: tool.healing && tool.paintFor === 'gmArea:' + a.id}">
+              <div class="gmap-area-head">
+                <input type="checkbox" :checked="a.on !== false" @change="a.on = $event.target.checked" title="Use this colour area">
+                <input class="gmap-area-name" v-model="a.name" title="Its name">
+                <span class="gmap-area-dot" :style="{background: gmapCss(gmapStops(a))}"></span>
+                <span class="grow"></span>
+                <button v-if="!(tool.healing && tool.paintFor === 'gmArea:' + a.id)" class="ghost small" @click="toolPaintStart('gmArea:' + a.id)" :title="toolPaintFor('gmArea:' + a.id) ? 'Paint more of it, or take some away' : 'Paint where this colour goes'">🖌 {{ toolPaintFor('gmArea:' + a.id) ? 'Paint' : 'Paint it' }}</button>
+                <button v-else class="primary small" @click="toolPaintStop()">✓ Done</button>
+                <button class="ghost small" @click="gmapRemoveArea(a)" title="Take this colour area away">✕</button>
+              </div>
+              <p v-if="!toolPaintFor('gmArea:' + a.id) && !(tool.healing && tool.paintFor === 'gmArea:' + a.id)" class="hint">🖌 Paint it on the picture first.</p>
+          <div class="gmap-ctl">
+            <div class="gmap-swatches">
+              <button v-for="g in GRADMAP_PRESETS()" :key="'gma' + a.id + '' + g.id" class="gmap-sw" :class="{on: !a.useColour && a.preset === g.id}"
+                      :style="{background: gmapCss(g.stops)}" :title="g.label" @click="a.preset = g.id; a.useColour = false"></button>
+              <label class="gmap-own" :class="{on: a.useColour}" title="Any colour: its shadows and highlights are made from it">
+                <input type="color" :value="a.colour" @input="a.colour = $event.target.value; a.useColour = true"> own</label>
+            </div>
+            <div class="gmap-bar" :style="{background: gmapCss(gmapStops(a))}" :title="'Dark parts take the left colour, light parts the right' + (a.reverse ? ' (reversed)' : '')"></div>
+            <label title="How the new colour goes onto the picture, like a layer's blending mode in an image editor">Blending
+              <select class="gmap-blend" v-model="a.blend"><option v-for="b in GMAP_BLENDS()" :key="'gma' + a.id + 'b' + b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></label>
+            <label title="How strong the new colour is (0: the picture as it was)">Opacity <span class="mod-val">{{ Math.round((a.amount ?? 1) * 100) }}%</span></label>
+            <input type="range" min="0" max="1" step="0.01" v-model.number="a.amount" @dblclick="a.amount = 1">
+            <label title="Brighten the part first (Levels' middle slider): a black dress needs it for the colour to show">Lift <span class="mod-val">{{ Math.round(a.lift * 100) }}</span></label>
+            <input type="range" min="-1" max="1" step="0.05" v-model.number="a.lift" @dblclick="a.lift = 0">
+            <label title="More or less difference between its dark and light parts">Contrast <span class="mod-val">{{ Math.round(a.contrast * 100) }}</span></label>
+            <input type="range" min="-1" max="1" step="0.05" v-model.number="a.contrast" @dblclick="a.contrast = 0">
+            <label class="check"><input type="checkbox" v-model="a.reverse"> Reverse the gradient</label>
+          </div>
+            </div>
+          </div>
           <div class="mod-foot">
-            <button v-if="!(tool.healing && tool.paintFor === 'gradmap')" class="ghost mod-go" :disabled="!tool.source" @click="toolPaintStart('gradmap')">🖌 {{ toolPaintFor('gradmap') ? 'Change the selection' : 'Select the part' }}</button>
             <button class="primary mod-go" :disabled="!tool.source || !!tool.working" @click="toolGradmap">🌈 Recolour</button>
             <span class="mod-plate">Colour unit · GM-1</span>
           </div>
@@ -5061,7 +5108,8 @@
           <div class="zoom-layer" :style="zoomStyle('i2iSrc')">
           <div class="mask-stage" :class="{'no-paint': form.i2i_mode === 'combine'}">
             <img :src="fileUrl(form.init_image)" @load="initMaskCanvas" ref="maskImg" draggable="false">
-            <canvas ref="maskCanvas" @pointerdown="maskDown" @pointermove="maskMove($event); brushAt($event)" @pointerup="maskUp"
+            <canvas v-if="gmPainting()" ref="gmPaintLive" class="gm-paint-live" @vue:mounted="$nextTick(() => gmapLiveOn())"></canvas>
+            <canvas ref="maskCanvas" :class="{'gm-faint': gmPainting()}" @pointerdown="maskDown" @pointermove="maskMove($event); brushAt($event)" @pointerup="maskUp"
                     @pointerleave="maskUp(); brush.show = false" :style="{cursor: ['brush', 'erase'].includes(mask.tool || 'brush') ? 'none' : 'crosshair'}" @dblclick="selFinishPoly"></canvas>
           <canvas ref="selCanvas" class="sel-canvas"></canvas>
           <span v-if="objFinding" class="stage-busy">Finding the outline…</span>
@@ -6353,7 +6401,7 @@
           <button v-if="txIn('i2i')" class="primary" :disabled="tx.busy || !tx.layers.length" @click="txSave">{{ tx.busy ? 'Saving…' : '💾 Save the picture with the text' }}</button>
         </template>
         <template v-else-if="form.i2i_mode === 'recolor'">
-          <div class="hint">🌈 <b>Gradient map</b>: select the part to recolour on the picture (🖌 brush, ➰ lasso, 👤 subject, 🔍 words: “the dress”), pick a colour, then press <b>🌈 Recolour</b>. Its light and shade pick the new colours, so folds, shine and sequins stay. Nothing selected: the whole picture. No AI.</div>
+          <div class="hint">🌈 <b>Gradient map</b>: select the part to recolour on the picture (🖌 brush, ➰ lasso, 👤 subject, 🔍 words: “the dress”), pick a colour: the picture shows it live as you change it or paint. Then press <b>🌈 Recolour</b>. Its light and shade pick the new colours, so folds, shine and sequins stay. Nothing selected: the whole picture. No AI. (Its settings are its own: Tools' Gradient map keeps others.)</div>
           <div class="mask-tools">
             <div class="sel-tools" role="toolbar" aria-label="Painting and selection tools">
               <button v-for="t in SEL_TOOLS" :key="t.id" class="sel-tool" :class="{on: (mask.tool || 'brush') === t.id}" @click="setMaskTool(t.id)" :title="t.tip"><span>{{ t.icon }}</span><small>{{ t.label }}</small></button>
@@ -6372,26 +6420,23 @@
             <span class="brush-well" :title="'Brush size: ' + mask.size + ' px across on the picture (the ring on the picture shows it at full size)'"><i :class="{erase: mask.erase}" :style="{width: brushWellPx + 'px', height: brushWellPx + 'px'}"></i></span>
             <span class="hint">{{ mask.size }}</span>
           </div>
-<div class="gmap-ctl">
-          <label>Colour</label>
-          <div class="gmap-swatches">
-            <button v-for="g in GRADMAP_PRESETS()" :key="'gm' + g.id" class="gmap-sw" :class="{on: !post.gradmap.useColour && post.gradmap.preset === g.id}"
-                    :style="{background: gmapCss(g.stops)}" :title="g.label" @click="post.gradmap.preset = g.id; post.gradmap.useColour = false"></button>
-            <label class="gmap-own" :class="{on: post.gradmap.useColour}" title="Any colour: its shadows and highlights are made from it">
-              <input type="color" :value="post.gradmap.colour" @input="post.gradmap.colour = $event.target.value; post.gradmap.useColour = true"> own</label>
-          </div>
-          <div class="gmap-bar" :style="{background: gmapCss(gmapStops())}" :title="'Dark parts take the left colour, light parts the right' + (post.gradmap.reverse ? ' (reversed)' : '')"></div>
-          <label title="Brighten the part first (Levels' middle slider): a black dress needs it for the colour to show">Lift <span class="mod-val">{{ Math.round(post.gradmap.lift * 100) }}</span></label>
-          <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.lift" @dblclick="post.gradmap.lift = 0.35">
-          <label title="More or less difference between its dark and light parts">Contrast <span class="mod-val">{{ Math.round(post.gradmap.contrast * 100) }}</span></label>
-          <input type="range" min="-1" max="1" step="0.05" v-model.number="post.gradmap.contrast" @dblclick="post.gradmap.contrast = 0">
-          <label title="How much of the new colour">Amount <span class="mod-val">{{ Math.round(post.gradmap.amount * 100) }}%</span></label>
-          <input type="range" min="0" max="1" step="0.05" v-model.number="post.gradmap.amount" @dblclick="post.gradmap.amount = 1">
-          <div class="seg mod-seg">
-            <button :class="{on: post.gradmap.blend !== 'colour'}" @click="post.gradmap.blend = 'map'" title="The gradient's colours as they are (Photoshop's Gradient Map)">Gradient map</button>
-            <button :class="{on: post.gradmap.blend === 'colour'}" @click="post.gradmap.blend = 'colour'" title="Only the gradient's colour; the picture keeps its own light and shade (a gentler recolour)">Colour only</button>
-          </div>
-          <label class="check"><input type="checkbox" v-model="post.gradmap.reverse"> Reverse the gradient</label>
+          <div class="gmap-ctl">
+            <div class="gmap-swatches">
+              <button v-for="g in GRADMAP_PRESETS()" :key="'gmi' + g.id" class="gmap-sw" :class="{on: !gmI2i.useColour && gmI2i.preset === g.id}"
+                      :style="{background: gmapCss(g.stops)}" :title="g.label" @click="gmI2i.preset = g.id; gmI2i.useColour = false"></button>
+              <label class="gmap-own" :class="{on: gmI2i.useColour}" title="Any colour: its shadows and highlights are made from it">
+                <input type="color" :value="gmI2i.colour" @input="gmI2i.colour = $event.target.value; gmI2i.useColour = true"> own</label>
+            </div>
+            <div class="gmap-bar" :style="{background: gmapCss(gmapStops(gmI2i))}" :title="'Dark parts take the left colour, light parts the right' + (gmI2i.reverse ? ' (reversed)' : '')"></div>
+            <label title="How the new colour goes onto the picture, like a layer's blending mode in an image editor">Blending
+              <select class="gmap-blend" v-model="gmI2i.blend"><option v-for="b in GMAP_BLENDS()" :key="'gmib' + b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></label>
+            <label title="How strong the new colour is (0: the picture as it was)">Opacity <span class="mod-val">{{ Math.round((gmI2i.amount ?? 1) * 100) }}%</span></label>
+            <input type="range" min="0" max="1" step="0.01" v-model.number="gmI2i.amount" @dblclick="gmI2i.amount = 1">
+            <label title="Brighten the part first (Levels' middle slider): a black dress needs it for the colour to show">Lift <span class="mod-val">{{ Math.round(gmI2i.lift * 100) }}</span></label>
+            <input type="range" min="-1" max="1" step="0.05" v-model.number="gmI2i.lift" @dblclick="gmI2i.lift = 0">
+            <label title="More or less difference between its dark and light parts">Contrast <span class="mod-val">{{ Math.round(gmI2i.contrast * 100) }}</span></label>
+            <input type="range" min="-1" max="1" step="0.05" v-model.number="gmI2i.contrast" @dblclick="gmI2i.contrast = 0">
+            <label class="check"><input type="checkbox" v-model="gmI2i.reverse"> Reverse the gradient</label>
           </div>
         </template>
         <template v-else-if="form.i2i_mode === 'remove'">

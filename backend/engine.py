@@ -7449,18 +7449,41 @@ class Engine:
             opts = gm.opts_of(args)
         except ValueError as e:
             raise UserError(str(e))
+        def soft_mask(data, what):
+            try:
+                m = detailer.decode_mask(data, image.size)
+            except Exception:
+                raise UserError(f"Couldn't read {what}.")
+            if not m.getbbox():
+                return None
+            return np.asarray(m.convert("L").filter(ImageFilter.GaussianBlur(max(1, min(image.size) // 500))), np.float32) / 255
         mask = None
         if args.get("mask"):
-            try:
-                m = detailer.decode_mask(args.get("mask"), image.size)
-            except Exception:
-                raise UserError("Couldn't read the selected area.")
-            if not m.getbbox():
+            mask = soft_mask(args.get("mask"), "the selected area")
+            if mask is None:
                 raise UserError("Select or paint the part to recolour first (or clear the painting to recolour the whole picture).")
-            mask = np.asarray(m.convert("L").filter(ImageFilter.GaussianBlur(max(1, min(image.size) // 500))), np.float32) / 255
+        # 🎨 colour areas on top (eyes, lips, a logo…): each its own painting, colour, opacity and blending mode
+        areas = []
+        for i, a in enumerate((args.get("areas") or [])[:12]):
+            if not isinstance(a, dict) or not a.get("mask") or a.get("on") is False:
+                continue
+            am = soft_mask(a.get("mask"), f"colour area {i + 1}")
+            if am is None:
+                continue
+            try:
+                areas.append((am, gm.opts_of(a)))
+            except ValueError as e:
+                raise UserError(f"Colour area {i + 1}: {e}")
+        base_on = args.get("base_on") is not False
+        if not base_on and not areas:
+            raise UserError("Turn on the main recolour, or paint a colour area first.")
         emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 1})
         rgba = image.convert("RGBA")
-        res = gm.apply(np.asarray(rgba.convert("RGB")), mask, **opts)
+        res = np.asarray(rgba.convert("RGB"))
+        if base_on:
+            res = gm.apply(res, mask, **opts)
+        for am, ao in areas:
+            res = gm.apply(res, am, **ao)
         out = Image.fromarray(res)
         if image.mode in ("RGBA", "LA") or "transparency" in image.info:
             out.putalpha(rgba.getchannel("A"))
@@ -7470,7 +7493,8 @@ class Engine:
         settings["loras"] = src.get("loras") or []
         settings.update(width=out.width, height=out.height, seconds=round(time.time() - started, 1),
                         gradient_map={**{k: v for k, v in opts.items() if k != "stops"}, **({"stops": opts["stops"]} if "stops" in opts else {}),
-                                      "selected": mask is not None})
+                                      "selected": mask is not None, "main": base_on,
+                                      **({"areas": [{k: v for k, v in ao.items()} for _, ao in areas]} if areas else {})})
         path = self._save(out, settings, suffix="recolour")
         record = self.library.add_image(path, settings, parent_id=src.get("id"), kind="recolour")
         record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
@@ -9181,6 +9205,7 @@ class Engine:
         from PIL import Image
         emit = emit or self.emit
         src, _ = self._source_picture(args)
+        args = self._peel_quick_find(args, src["path"], emit)
         got = self.peel(args, emit)
         layer, rest = Image.open(got["layer"]), Image.open(got["background"])
         base = dict(src.get("settings") or {})
@@ -9200,6 +9225,50 @@ class Engine:
             except OSError:
                 pass
         return out
+
+    def _peel_quick_find(self, args, path, emit):
+        """A part named in words, found the quick way (🔍 Words' Florence-2 outline, a few seconds) instead of ✂️ Smart
+        (AlphaAnything on FLUX.2 Klein 9B: best edges, but slow, and made for 16 GB Macs). finder "smart" keeps it."""
+        what = str(args.get("describe") or "").strip()
+        if not what or args.get("finder") == "smart":
+            return args
+        emit({"type": "status", "msg": f"Finding “{what[:40]}”…"})
+        got = self.find_words({"path": path, "words": what})
+        if not got.get("found"):
+            raise UserError(f"🧅 Nothing like “{what[:60]}” was found: say it another way (“the bottle”, “the woman on the left”), "
+                            "cable in a 🎯 Select, or try ✂️ Smart in the step.")
+        return {**args, "describe": "", "mask": got["mask"]}
+
+    def chain_peel_layers(self, args, emit=None):
+        """🔗🧅 Chain's Peel step, All into layers: each part named (comma-separated: "the bottle, the table"), or the
+        selection coming in, lifted off in turn from what's left (as Image to image's 🧅 Peel layers does), then one
+        layered .psd and every layer in the Library. -> {"records", "psd", "rest": the filled-in background record}"""
+        emit = emit or self.emit
+        src, _ = self._source_picture(args)
+        parts = [p.strip() for p in str(args.get("describe") or "").replace("\n", ",").split(",") if p.strip()][:8]
+        cur, peeled, work = src["path"], [], []
+        try:
+            jobs = [(p, None) for p in parts] if parts else [("selected part", args.get("mask"))]
+            if not parts and not args.get("mask"):
+                raise UserError("Say what to peel off (“the bottle”, or several: “the person, the dog”), or cable a 🎯 Select into it.")
+            for i, (what, mask) in enumerate(jobs):
+                emit({"type": "status", "msg": f"🧅 Peeling {what[:40]} ({i + 1} of {len(jobs)})…"})
+                a = {"init_image": cur, "fill": args.get("fill") or "lama", "finder": args.get("finder")}
+                a.update({"describe": what} if mask is None else {"mask": mask})
+                a = self._peel_quick_find(a, cur, emit)
+                got = self.peel(a, emit)
+                peeled.append({"path": got["layer"], "name": what[:120]})
+                work += [got["layer"], got["background"]]
+                cur = got["background"]
+            saved = self.peel_save({"original": src["path"], "background": cur, "layers": list(reversed(peeled))}, emit)
+        finally:
+            for f in work:
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
+        recs = saved["records"]
+        return {"records": recs, "psd": saved["psd"], "rest": recs[0], "layers": recs[1:]}
 
     def chain_stack(self, args, emit=None):
         """🔗🧩 Chain's Stack layers step: layers put back over a bottom picture, top last. Each layer is cut out by its

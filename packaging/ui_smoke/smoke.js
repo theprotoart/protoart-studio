@@ -329,9 +329,60 @@ const CHECK = `
         const b = px();
         if (!(b[0] > b[2] + 40)) window.__errors.push("tools-gradmap-live: didn't follow the new colour " + b);
         vm.tool.view = "split"; vm.tool.split = 0.5; await new Promise((r) => setTimeout(r, 300)); }],
-      ["i2i-recolor", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickI2iMode("recolor"); vm.post.gradmap.useColour = true; vm.post.gradmap.colour = "#1f3fa8";  // 🌈 Gradient map
+      ["tools-gradmap-areas", async (vm) => {  // 🌈 a colour area: painted, its colour shows live under the paint, then in the views
+        const c = document.createElement("canvas"); c.width = 400; c.height = 300; const cg = c.getContext("2d"); cg.fillStyle = "#808080"; cg.fillRect(0, 0, 400, 300);
+        const url = c.toDataURL(), oldUrl = vm.fileUrl; vm.fileUrl = (p) => (p === "/tmp/ga.png" ? url : oldUrl(p));
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        vm.tab = "tools"; vm.setToolsView("modules"); vm.tool.latest = null; vm.tool.source = { path: "/tmp/ga.png", label: "ga.png", width: 400, height: 300 };
+        vm.post.gradmap.base_on = false; vm.post.gradmap.areas = []; await wait(150);
+        vm.gmapAddArea(); await wait(400);
+        const a = vm.post.gradmap.areas[0]; a.colour = "#00c000"; a.blend = "map"; a.amount = 1;
+        const cv = vm.$refs.maskCanvas; if (!cv) { window.__errors.push("tools-gradmap-areas: not painting"); return; }
+        const g = cv.getContext("2d"); g.fillStyle = "#f06"; g.fillRect(cv.width / 2, 0, cv.width / 2, cv.height); vm.maskSave(); await wait(500);
+        const live = vm.$refs.gmPaintLive; if (!live) { window.__errors.push("tools-gradmap-areas: no live colour under the paint"); return; }
+        const px = (x) => Array.from(live.getContext("2d").getImageData(Math.round(live.width * x), Math.round(live.height / 2), 1, 1).data.slice(0, 3));
+        const inside = px(0.8), outside = px(0.2);
+        if (!(inside[1] > inside[0] + 30)) window.__errors.push("tools-gradmap-areas: the area isn't green while painting " + inside);
+        if (Math.abs(outside[1] - outside[0]) > 6) window.__errors.push("tools-gradmap-areas: outside the area changed " + outside);
+        a.colour = "#c00000"; await wait(300);
+        const red = px(0.8); if (!(red[0] > red[1] + 30)) window.__errors.push("tools-gradmap-areas: colour change didn't show live while painting " + red);
+        vm.toolPaintStop(); await wait(400);
+        if (!vm.gmLive.on) window.__errors.push("tools-gradmap-areas: no live view after painting");
+        const sent = []; const old = vm.runJob; vm.runJob = async (cmd, args) => { sent.push([cmd, args]); return null; };
+        try { await vm.toolGradmap(); } finally { vm.runJob = old; }
+        const args = sent[0] && sent[0][1];
+        if (!args || args.base_on !== false || !args.areas || args.areas.length !== 1 || !args.areas[0].mask) window.__errors.push("tools-gradmap-areas: wrong job " + JSON.stringify(args && { base_on: args.base_on, n: (args.areas || []).length }));
+        vm.post.gradmap.base_on = true; await wait(100); const m = document.querySelector(".gmap-area") || document.querySelector("#rack-gradmap"); if (m) m.scrollIntoView({ block: "center" });
+        await wait(500); }],
+      ["i2i-recolor-live", async (vm) => {  // 🌈 Image to image: the colour shows live on the picture (its own settings)
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/ga.png"; vm.pickI2iMode("recolor"); vm.gmI2i.useColour = true; vm.gmI2i.colour = "#0000d0"; vm.gmI2i.amount = 1; vm.gmI2i.blend = "map";
+        await wait(700);
+        const live = vm.$refs.gmPaintLive; if (!live) { window.__errors.push("i2i-recolor-live: no live colour"); return; }
+        const p = Array.from(live.getContext("2d").getImageData(live.width / 2, live.height / 2, 1, 1).data.slice(0, 3));
+        if (!(p[2] > p[0] + 30)) window.__errors.push("i2i-recolor-live: not blue " + p); }],
+      ["mask-tabs-apart", async (vm) => {  // a selection painted in Tools must not show up in Image to image (same picture)
+        const c = document.createElement("canvas"); c.width = 400; c.height = 300; c.getContext("2d").fillStyle = "#888"; c.getContext("2d").fillRect(0, 0, 400, 300);
+        const url = c.toDataURL(), oldUrl = vm.fileUrl; if (!vm._mtPatched) { vm.fileUrl = (p) => (p === "/tmp/mt.png" ? url : oldUrl(p)); vm._mtPatched = true; }
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        vm.tab = "tools"; vm.tool.latest = null; vm.tool.source = { path: "/tmp/mt.png", label: "mt.png", width: 400, height: 300 };
+        await wait(150); vm.toolPaintStart("gradmap"); await wait(400);
+        const cv = vm.$refs.maskCanvas; if (!cv) { window.__errors.push("mask-tabs-apart: no Tools painting area"); return; }
+        const g = cv.getContext("2d"); g.fillStyle = "rgba(255,60,120,1)"; g.fillRect(0, 0, cv.width / 2, cv.height); vm.maskSave();
+        const toolsMask = vm.mask.data;
+        vm.form.init_image = "/tmp/mt.png"; vm.tab = "i2i"; vm.pickI2iMode("recolor"); await wait(500);
+        const icv = vm.$refs.maskCanvas;
+        const painted = icv ? Array.from(icv.getContext("2d").getImageData(0, 0, icv.width, icv.height).data).some((v, i) => i % 4 === 3 && v > 32) : false;
+        const usedMask = vm.maskIsFor("i2i", vm.form.init_image) ? vm.mask.data : null;
+        window.__mt = { painted, usedMask: !!usedMask, same: usedMask === toolsMask };
+        if (painted || usedMask) window.__errors.push("mask-tabs-apart: the Tools selection showed in Image to image " + JSON.stringify(window.__mt));
+        vm.tab = "tools"; await wait(300);
+        const back = vm.toolPaintFor("gradmap");
+        if (!back) window.__errors.push("mask-tabs-apart: the Tools selection was lost after visiting Image to image"); }],
+      ["i2i-recolor", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.pickI2iMode("recolor"); vm.gmI2i.useColour = true; vm.gmI2i.colour = "#1f3fa8";  // 🌈 Gradient map (its own settings)
                                 if (vm.form.i2i_mode !== "recolor") window.__errors.push("i2i-recolor: not in Recolour mode");
-                                const a = vm.gmapArgs(); if (a.colour !== "#1f3fa8" || a.preset) window.__errors.push("i2i-recolor: wrong args " + JSON.stringify(a)); }],
+                                const a = vm.gmapArgs(vm.gmI2i); if (a.colour !== "#1f3fa8" || a.preset) window.__errors.push("i2i-recolor: wrong args " + JSON.stringify(a));
+                                if (vm.post.gradmap.colour === "#1f3fa8" && vm.post.gradmap.useColour) window.__errors.push("i2i-recolor: changed Tools' Gradient map too"); }],
       ["i2i-torn", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.mockKind(true); vm.mock.design = "/tmp/p2.png";  // 📜 Torn paper
                              if (!vm.mock.torn || vm.form.i2i_mode !== "mockup") window.__errors.push("i2i-torn: not in torn paper mode"); }],
       ["i2i-remove-painted", (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.pickEditRecipe("tf_remove_painted");  // 🖌 Remove what you paint
@@ -564,6 +615,11 @@ const CHECK = `
                                             await new Promise((r2) => setTimeout(r2, 100));
                                             if (Math.abs(a.x + vm.flowNodeW(a) - r1) > 2 || vm.flowNodeW(a) < 330) window.__errors.push("chain-resize-drag: left edge " + a.x + " " + vm.flowNodeW(a));
                                             a.x = 40; a.w = 520; a.h = 700; b.x = 40 + 520 + 110; }],
+      ["chain-peel-all", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🧅 one step, all into layers
+                                   vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                   const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";
+                                   const pe = vm.flowAdd("peel", { x: 390, y: 40 }, false); vm.flow.links.push({ from: pic.id, to: pe.id }); pe.describe = "the bottle, the table";
+                                   if (pe.peelOut !== "all" || pe.peelFinder !== "quick") window.__errors.push("chain-peel-all: a new Peel step isn't All into layers + Quick find: " + pe.peelOut + " " + pe.peelFinder); }],
       ["chain-faceback", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🙂
                                    vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                    const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";

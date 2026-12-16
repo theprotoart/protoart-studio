@@ -3657,3 +3657,28 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .gmap-own.on { border-color: #ff4081; }
 .gmap-own input[type=color] { width: 22px; height: 18px; padding: 0; border: none; background: none; }
 .gmap-bar { height: 10px; border-radius: 5px; border: 1px solid #444; margin: 2px 0 4px; }
+
+/* 🌈 Gradient map: two stages, colour areas, the live colour under the paint */
+.gmap-sec { border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.gmap-sec-head { display: flex; align-items: center; gap: 6px; }
+.gmap-area { border: 1px solid rgba(255,255,255,.1); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.gmap-area.off { opacity: .55; }
+.gmap-area.painting { border-color: #e7b54a; }
+.gmap-area-head { display: flex; align-items: center; gap: 6px; }
+.gmap-area-name { width: 90px; background: transparent; border: 1px solid rgba(255,255,255,.15); color: inherit; border-radius: 4px; padding: 2px 4px; font-size: 12px; }
+.gmap-area-dot { width: 34px; height: 12px; border-radius: 6px; flex: none; }
+.gmap-blend { margin-left: 6px; }
+.mask-stage canvas.gm-paint-live { opacity: 1; pointer-events: none; }
+.mask-stage canvas.gm-faint { opacity: .22; }
+.gmap-sec-head > label.check, .gmap-sec-head > b { flex: 1 1 auto; display: flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 0; margin: 0;
+  border: 0; background: none; padding: 0; box-shadow: none; font-size: 12.5px; width: auto; height: auto; }
+.gmap-sec-head > label.check input { flex: none; }
+.gmap-sec-head > button { flex: none; }
+.gmap-sec-head > .grow { display: none; }
+.gmap-sec-head { flex-wrap: wrap; }
+.gmap-sec-head > label.check, .gmap-sec-head > b { flex: 1 1 100%; }
+.gmap-sec-head > button { flex: 1 1 100%; }
+.gmap-area-head { flex-wrap: wrap; }
+.gmap-area-head > .gmap-area-name { flex: 1 1 70px !important; width: auto !important; min-width: 60px; height: 24px; }
+.gmap-area-head > .grow { display: none; }
+.fn-peel-out > .fn-peel-all { grid-column: 1 / -1; }

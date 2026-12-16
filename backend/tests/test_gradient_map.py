@@ -43,6 +43,19 @@ class TestGradientMap(unittest.TestCase):
         lum_in = a[35, 30].astype(float).mean()
         self.assertLess(abs(out[35, 30].astype(float).mean() - lum_in), 25)
 
+    def test_blending_modes(self):
+        b = np.float32([0.2, 0.5, 0.8]); c = np.float32([0.6, 0.6, 0.6])
+        self.assertTrue(np.allclose(gm.blend_with(b, c, "multiply"), b * c))
+        self.assertTrue(np.allclose(gm.blend_with(b, c, "screen"), 1 - (1 - b) * (1 - c)))
+        self.assertTrue(np.allclose(gm.blend_with(b, np.float32([0.5] * 3), "soft_light"), b))  # 50% grey: no change
+        a, m = _dress()
+        light = gm.apply(a, m, colour="#ff0000", blend="screen", lift=0)
+        dark = gm.apply(a, m, colour="#ff0000", blend="multiply", lift=0)
+        self.assertGreaterEqual(int(light[35, 40].astype(int).sum()), int(a[35, 40].astype(int).sum()))  # screen lightens
+        self.assertLessEqual(int(dark[35, 40].astype(int).sum()), int(a[35, 40].astype(int).sum()))  # multiply darkens
+        self.assertEqual(gm.opts_of({"blend": "overlay"})["blend"], "overlay")
+        self.assertEqual(gm.opts_of({"blend": "nonsense"})["blend"], "map")
+
     def test_opts(self):
         o = gm.opts_of({"preset": "gold", "lift": 5, "amount": -1})
         self.assertEqual((o["preset"], o["lift"], o["amount"]), ("gold", 1, 0))
