@@ -615,6 +615,14 @@ const CHECK = `
                                             await new Promise((r2) => setTimeout(r2, 100));
                                             if (Math.abs(a.x + vm.flowNodeW(a) - r1) > 2 || vm.flowNodeW(a) < 330) window.__errors.push("chain-resize-drag: left edge " + a.x + " " + vm.flowNodeW(a));
                                             a.x = 40; a.w = 520; a.h = 700; b.x = 40 + 520 + 110; }],
+      ["create-zphoto", (vm) => {  // 📷 Z-Photo styles: the prompt goes into the brief, comes back out; the photo refiner is Hi-res fix
+        vm.tab = "create"; vm.ptool = "film"; vm.form.prompt = "a woman reading on a train"; vm.form.negative_prompt = "";
+        vm.applyFilmLook("zp_phone");
+        if (!vm.form.prompt.startsWith("YOUR CONTEXT:") || !vm.form.prompt.includes("a woman reading on a train")) window.__errors.push("create-zphoto: not wrapped: " + vm.form.prompt.slice(0, 80));
+        vm.applyFilmLook("zp_phone");
+        if (vm.form.prompt !== "a woman reading on a train") window.__errors.push("create-zphoto: didn't come off: " + vm.form.prompt.slice(0, 80));
+        vm.zPhotoRefiner(true); if (!vm.form.hires.on || vm.form.hires.scale !== 1.5 || !vm.zPhotoRefinerOn()) window.__errors.push("create-zphoto: refiner not set");
+        vm.zPhotoRefiner(false); vm.applyFilmLook("zp_noir"); }],
       ["chain-peel-all", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🧅 one step, all into layers
                                    vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                    const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";

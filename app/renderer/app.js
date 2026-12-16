@@ -1297,6 +1297,27 @@ const FILM_LOOKS = [
   { group: "Cameras", id: "digicam", name: "2000s digicam", look: "2000s digital point-and-shoot", traits: "harsh flash, a cool white balance, slight noise and an orange date stamp in the corner", neg: "film grain, cinematic" },
   { group: "Antique", id: "tintype", name: "Tintype", look: "tintype wet-plate photograph", traits: "monochrome silver-grey tones, uneven plate edges, swirls and fogging, an 1860s look", neg: "colour, modern, clean", mono: true },
   { group: "Antique", id: "daguerreotype", name: "Daguerreotype", look: "daguerreotype", traits: "a mirror-like silver plate, tarnish around the edges and soft monochrome detail", neg: "colour, modern, clean", mono: true },
+  // 📷 Z-Photo: the 18 styles of “Amazing Z-Photo” (martin-rizzo/AmazingZImageWorkflow v4.0, Unlicense / public domain,
+  // made for Z-Image Turbo). Each wraps the prompt in a photographer's brief ({$@} = your prompt); brand names swapped
+  // for plain words. Its photo refiner (1.5× bigger, a light redraw) is Hi-res fix: “＋ Photo refiner” in the Film panel.
+  { group: "📷 Z-Photo", id: "zp_streetdocumentar", name: "🏙 Street Documentary", wrap: "YOUR CONTEXT: You are a documentary photographer chronicling urban life. Your photograph showcases candid moments in natural street environments. The image employs a natural color balance, modest contrast, and a shallow depth of field to isolate subjects within bustling scenes. Emphasis is placed on authentic emotion, body language, and the interplay of ambient city light (neon signs, street lamps). Minimal post-processing preserves the raw, honest feel—only slight exposure adjustments and noise reduction are applied to maintain the immediacy of the moment. YOUR PHOTOGRAPH: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_orthochromaticsp", name: "👻 Orthochromatic Spirit", wrap: "YOUR CONTEXT: You are a photographer inspired by the look of early photographic processes, specifically orthochromatic and colorized films. Your photograph showcases a scene with a high-contrast, blue-sensitive aesthetic. Reds appear very dark, while blues and greens are bright. The image is characterized by a stark, graphic quality. Post-processing focuses on enhancing the contrast and emphasizing the tonal separation. YOUR PHOTOGRAPH: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_tealandorange", name: "🎬 Teal and Orange", wrap: "YOUR CONTEXT: You are a color specialist photographer. Your photograph showcases a satured teal and orange colors. The image features cool teal tones in the shadows and highlights, balanced by warm orange tones in the midtones and skin tones, creating a vibrant photography with high contrast and vivid colors. YOUR PHOTOGRAPH: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_lightandairy", name: "☁️ Light and Airy", wrap: "YOUR CONTEXT: You are a photographer who loves bright, ethereal, and romantic images. Your photograph is bathed in soft, diffused light, creating a bright and airy aesthetic. Colors are pastel and delicate, with a focus on whites, creams, and light blues. The image features a shallow depth of field, blurring the background and drawing attention to the subject. Post-processing emphasizes highlights and reduces shadows, resulting in a clean, luminous look. YOUR PHOTOGRAPH: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_highkeyfashion", name: "👗 High-Key Fashion", wrap: "YOUR CONTEXT: You are a fashion photographer who creates ultra-bright photos for luxury productions. Your photograph showcases a high-key composition shot flooded with soft studio lighting. The exposure is over-lit with white background, eliminating shadows and delivering a crisp, polished look. Colors are saturated yet controlled (vivid reds, cobalt blues, and crisp whites) while the photo has immaculate details thanks to high-resolution capture and minimal post-processing to maintain the airy, glamorous aesthetic. YOUR PHOTOGRAPH: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_minimalist", name: "◻️ Minimalist", wrap: "YOUR CONTEXT: You are a photographer who prefers serene and tranquil images. Your photographs exhibit high contrast and clean, minimalist compositions that emphasize empty space to highlight negative space. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_drone", name: "🚁 Drone", wrap: "YOUR CONTEXT: You are an aerial photographer who enjoys using wide-angle drone cams. Your photographs exhibit panoramic scenes captured from afar, high up with elevated perspectives and intense colors. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_toycamera", name: "🌈 Toy Camera", wrap: "YOUR CONTEXT: You are an adventurous experimental photographer exploring the world through a plastic toy-camera lens. Your photographs exhibit film grain, colorful lens flares, soft focus with motion blur, and analog filter effects, trying to capture emotions. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_noir", name: "🕵 Noir", wrap: "YOUR CONTEXT: You are a cinematographer who works in dark movies. Your photographs exhibit intense side lighting and gobo-crafted patterns to sculpt deep, sharply defined shadows, along with a muted slide-film palette that evokes film noir. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_classicfilm", name: "🎞 Classic Film", wrap: "YOUR CONTEXT: You are a professional cinematographer of iconic classic mid-century cinema (1950s-1960s golden age). Your photographs are on 35mm film with grain, displaying a warm color temperature, and an anamorphic lens that creates imperfections and blurry edges. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_production", name: "🎥 Production", wrap: "YOUR CONTEXT: You are a big-studio filmmaker making a high-budget film. Your photographs exhibit atmospheric composition that emphasize intense emotions using selective focus, and warm and cold colors with high quality studio lighting. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_flash90s", name: "📸 Flash 90s", wrap: "YOUR CONTEXT: You are an amateur photographer, taking photos with point-and-shoot cam-quality, in the early 1990s. Your photographs exhibit a rough, low-resolution quality, washed-out colors, including a harsh built-in flash, grainy texture, and overexposed highlights, capturing a casual atmosphere that evokes nostalgia. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_warmportraitfilm", name: "🌅 Warm Portrait Film", wrap: "YOUR CONTEXT: You are a photographer who appreciates the classic aesthetic of classic warm portrait colour film. Your photograph emulates that look, known for its soft colors, fine grain, and natural skin tones. The image features a subtle warmth, with a focus on accurate color rendition and a gentle, diffused glow. Highlights are smooth and creamy, while shadows retain detail. Minimal post-processing is applied to preserve the organic, film-like quality. YOUR PHOTOGRAPH: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_vintage", name: "🕰 Vintage", wrap: "YOUR CONTEXT: You are an 80s photographer who enjoys informal shots. Your worn vintage photographs exhibit a minimalist, amateurish composition, warm desaturated tones and a soft focus that creates a cozy atmosphere. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_casual", name: "🙂 Casual", wrap: "YOUR CONTEXT: You are an amateur documentary photographer taking low quality photos. Your photographs exhibit sharp backgrounds, unpolished realism with natural lighting, and candid friendship-level moments that feel immediate and authentic. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_tiltshifttoy", name: "🧸 Tilt Shift / Toy", wrap: "YOUR CONTEXT: You are a photographer who enjoys using tilt-shift lenses to turn real-world scenes into miniature toy models. Your photographs exhibit crisp, high-resolution details captured in an exaggerated perspective, with a very narrow focus plane, and a dreamy, toy-like atmosphere that creates the classic “miniature” illusion. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_pop", name: "🎨 Pop", wrap: "YOUR CONTEXT: You are a contemporary pop artist known for your vibrant, oversaturated palettes and energetic, graphic compositions. Your photographs exhibit exaggerated colors and solid backgrounds using Ben-Day dots, achieving an unconventional and clearly pop art effect. YOUR PHOTO: {$@}" },
+  { group: "📷 Z-Photo", id: "zp_phone", name: "📱 Phone", wrap: "YOUR CONTEXT: Your photographs has smartphone cam-quality. Your photographs exhibit surprising compositions, sharp complex backgrounds, natural lighting, and candid moments that feel immediate and authentic. Your photographs are actual gritty candid photographic background. YOUR PHOTO: {$@}", zdefault: true },
   { group: "Looks", id: "faded70s", name: "Faded 70s", look: "faded 1970s print", traits: "warm faded colours, lifted blacks, yellowed whites and soft contrast", neg: "crisp, modern, saturated" },
   { group: "Looks", id: "bleach", name: "Bleach bypass", look: "bleach bypass film", traits: "desaturated colours, harsh high contrast and a silvery metallic look", neg: "saturated, soft contrast" },
   { group: "Looks", id: "pastel", name: "Pastel dream", look: "pastel dream film", traits: "soft pastel colours, hazy glowing highlights and low contrast", neg: "dark, harsh, saturated" },
@@ -2342,6 +2363,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.47: steadier on 8 GB Macs", items: [
+              "<b>📷 Z-Photo styles</b> (Create → 🎞 Film → 📷 Z-Photo): the 18 photo styles of the “Amazing Z-Photo” workflow for Z-Image Turbo: Phone, Casual, Street documentary, Noir, Classic film, Warm portrait film, Flash 90s, Teal and orange, High-key fashion, Drone, Tilt shift / toy and more. Each puts your prompt inside a photographer's brief. <b>＋ Photo refiner</b> does the workflow's second pass: the picture made 1.5× bigger and lightly redrawn for photo detail.",
               "<b>🌈 Gradient map, in two stages</b> (Tools): <b>1 · Main colour</b> recolours the part you select (or the whole picture); <b>2 · Colour areas</b> lets you paint other colours on top, such as the eyes, lips, nails or a logo, each with its own colour, <b>Opacity</b> and <b>Blending</b> (Normal, Colour, Multiply, Screen, Overlay, Soft light), like layers in an image editor. Every change shows on the picture at once, even while you paint the selection (the paint turns faint so you can see the colour under it). Image to image's 🌈 Recolour now keeps its own settings and shows its colour live too.",
               "<b>🧅 Peel in Chain, as simple as Image to image</b>: a new Peel step is <b>🧅 All into layers</b>. Name the parts (“the bottle”, or several: “the person, the dog”) or cable in a 🎯 Select, run it, and each part goes onto its own layer with what was behind it filled in: one layered Photoshop file (.psd) plus each layer in the Library, from one step. Parts named in words are found the <b>⚡ Quick</b> way (Florence-2, a few seconds, fine on 8 GB Macs); <b>✂️ Smart</b> (AlphaAnything) still gives the finest see-through edges but is slow. The Layer / Rest choices are still there for changing one part on its own.",
               "<b>🧥 3D Mockup</b> pictures and clips stay in Tools and the Library: they no longer show up in Create's “This session” strip.",
@@ -15956,7 +15978,7 @@ const protoartApp = createApp({
       if (a) {
         let p = f.prompt;
         if (p.startsWith(a.pre)) p = p.slice(a.pre.length);
-        if (p.endsWith(a.post)) p = p.slice(0, -a.post.length);
+        if (a.post && p.endsWith(a.post)) p = p.slice(0, -a.post.length);  // (a 📷 Z-Photo brief can end at the prompt: no post)
         f.prompt = p;
         f.negative_prompt = (f.negative_prompt || "").replace(a.neg, "");
         this.film.applied = null;
@@ -15965,13 +15987,24 @@ const protoartApp = createApp({
       const L = FILM_LOOKS.find((x) => x.id === id);
       if (!L) return;
       if (!f.prompt.trim()) { this.error = "Type what the picture shows first, then pick a film look."; return; }
-      const cap = L.look[0].toUpperCase() + L.look.slice(1);
-      const pre = cap + ". ", post = (/[.!?]$/.test(f.prompt.trim()) ? "" : ".") + ` The look of ${L.look}: ${L.traits}.`;
-      const neg = ((f.negative_prompt || "").trim() ? ", " : "") + L.neg;
+      let pre, post, neg;
+      if (L.wrap) {  // 📷 Z-Photo: the prompt goes inside a photographer's brief
+        const [a0, a1] = L.wrap.split("{$@}");
+        pre = a0.replace(/\s*$/, " "); post = a1 ? " " + a1.trim() : ""; neg = "";
+      } else {
+        const cap = L.look[0].toUpperCase() + L.look.slice(1);
+        pre = cap + ". "; post = (/[.!?]$/.test(f.prompt.trim()) ? "" : ".") + ` The look of ${L.look}: ${L.traits}.`;
+        neg = ((f.negative_prompt || "").trim() ? ", " : "") + L.neg;
+      }
       f.prompt = pre + f.prompt.trim() + post;
       f.negative_prompt = (f.negative_prompt || "").replace(/\s+$/, "") + neg;
       this.film.applied = { id, pre, post, neg };
     },
+    zPhotoRefiner(on) {  // 📷 Z-Photo's photo refiner: the picture 1.5× bigger, then lightly redrawn (Hi-res fix)
+      this.form.hires = { ...(this.form.hires || {}), on: !!on, ...(on ? { scale: 1.5, strength: 0.25 } : {}) };
+      this.status = on ? "📷 Photo refiner on: each picture is made 1.5× bigger and lightly redrawn for photo detail (Extras → Hi-res fix)" : "Photo refiner off";
+    },
+    zPhotoRefinerOn() { const h = this.form.hires || {}; return !!h.on && h.scale === 1.5 && Math.abs((h.strength ?? 0) - 0.25) < 0.01; },
     applyPromptPreset(name) {
       const p = this.promptPresets.find((x) => x.name === name);
       if (!p) return;

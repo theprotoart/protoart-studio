@@ -535,7 +535,11 @@
           <div v-for="g in FILM_GROUPS" :key="g" class="film-group">
             <span class="hint">{{ g }}</span>
             <button v-for="L in FILM_LOOKS.filter((x) => x.group === g)" :key="L.id" class="chip trig" :class="{on: film.applied && film.applied.id === L.id}"
-                    @click="applyFilmLook(L.id)" :title="L.look + ': ' + L.traits + (L.mono ? ' (take colour words out of your prompt for this one)' : '')">{{ L.name }}</button>
+                    @click="applyFilmLook(L.id)" :title="L.wrap ? L.wrap.replace('{$@}', '(your prompt)') : L.look + ': ' + L.traits + (L.mono ? ' (take colour words out of your prompt for this one)' : '')">{{ L.name }}</button>
+            <template v-if="g === '📷 Z-Photo'">
+              <button class="chip trig" :class="{on: zPhotoRefinerOn()}" @click="zPhotoRefiner(!zPhotoRefinerOn())" title="The workflow's photo refiner: each picture made 1.5× bigger, then lightly redrawn for photo detail (Extras → Hi-res fix, 1.5×, strength 0.25). Takes about twice as long">＋ Photo refiner</button>
+              <span class="hint">The styles of “Amazing Z-Photo” (made for Z-Image Turbo): your prompt goes into a photographer's brief.</span>
+            </template>
           </div>
           <div class="hint">Wraps your prompt in the look and adds its opposite to the negative prompt; click another to swap, the same one again to take it off.
             Best with models that read sentences (FLUX, FLUX.2 Klein, Z-Image, Qwen-Image, ERNIE). The negative prompt only counts when Guidance is above 1.

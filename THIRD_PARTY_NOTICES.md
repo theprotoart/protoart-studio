@@ -146,3 +146,5 @@ when you first use them, and each comes with its own licence that you accept by 
 | Models and LoRAs you download from Civitai or add yourself | whatever their authors chose: check the model's page |
 
 Always check the model's own page for the current terms before using results commercially.
+
+| Create → 🎞 Film → 📷 Z-Photo styles (`app/renderer/app.js`, FILM_LOOKS) | The style texts of “Amazing Z-Photo” v4.0 by Martin Rizzo, https://github.com/martin-rizzo/AmazingZImageWorkflow (commit c1c271df5898df313731b936e9bc861e88d11d5c); brand names replaced | Unlicense (public domain) |
