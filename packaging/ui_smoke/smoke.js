@@ -706,6 +706,40 @@ const CHECK = `
                                    if (vm.maskTarget() !== "/tmp/sp.png") window.__errors.push("chain-select-paint: Picture step's window on " + vm.maskTarget());
                                    const c2 = document.querySelector(".flow-paintpick canvas"), r2 = c2.getBoundingClientRect(), e2 = (t, fx, fy) => new PointerEvent(t, { clientX: r2.left + r2.width * fx, clientY: r2.top + r2.height * fy, bubbles: true, pointerId: 1, button: 0 });
                                    c2.dispatchEvent(e2("pointerdown", 0.2, 0.3)); c2.dispatchEvent(e2("pointermove", 0.45, 0.6)); c2.dispatchEvent(e2("pointerup", 0.45, 0.6)); }],
+      ["sel-modify-heal", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // ⊕ ⊖ ◌ and 🩹
+                                   vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
+                                   const c = document.createElement("canvas"); c.width = 640; c.height = 480; const g = c.getContext("2d");
+                                   g.fillStyle = "#6f8f4a"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#c98a3c"; g.beginPath(); g.arc(320, 240, 90, 0, 7); g.fill();
+                                   const url = c.toDataURL(), oldUrl = vm.fileUrl; if (!vm._smPatched) { vm.fileUrl = (p) => (p === "/tmp/sm.png" || p === "/tmp/sm2.png" ? url : oldUrl(p)); vm._smPatched = true; }
+                                   const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/sm.png";
+                                   vm.flowPaintOpen(pic);
+                                   await new Promise((r) => setTimeout(r, 400));
+                                   if (!vm.selToolsHeal().some((t) => t.id === "heal")) window.__errors.push("sel-modify-heal: no 🩹 Spot heal on a Picture step");
+                                   const cv = document.querySelector(".flow-paintpick canvas"), ctx = cv.getContext("2d");
+                                   ctx.fillStyle = "rgba(255,64,129,1)"; ctx.fillRect(cv.width * 0.4, cv.height * 0.4, cv.width * 0.2, cv.height * 0.2); vm.maskSave();
+                                   const count = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let on = 0, soft = 0; for (let i = 3; i < d.length; i += 4) { if (d[i] > 127) on++; if (d[i] > 10 && d[i] < 245) soft++; } return { on, soft }; };
+                                   const a = count(); vm.selMod = 20; vm.maskModify("expand"); const b = count(); vm.maskModify("contract"); vm.maskModify("contract"); const cc = count();
+                                   if (!(b.on > a.on * 1.3)) window.__errors.push("sel-modify-heal: Expand didn't grow it " + a.on + " → " + b.on);
+                                   if (!(cc.on < a.on * 0.8)) window.__errors.push("sel-modify-heal: Contract didn't shrink it " + a.on + " → " + cc.on);
+                                   vm.maskModify("feather"); const f = count();
+                                   if (!(f.soft > 50)) window.__errors.push("sel-modify-heal: Feather left a hard edge (" + f.soft + " soft pixels)");
+                                   // 🩹 a spot-heal stroke: the job is stubbed, the healed picture takes the window's place, ↶ Undo goes back
+                                   const job = vm.runJob; let asked = null; vm.runJob = async (cmd, args) => { asked = { cmd, args }; return { path: "/tmp/sm2.png" }; };
+                                   vm.setMaskTool("heal");
+                                   const r = cv.getBoundingClientRect(), ev = (t, fx, fy) => new PointerEvent(t, { clientX: r.left + r.width * fx, clientY: r.top + r.height * fy, bubbles: true, pointerId: 1, button: 0 });
+                                   cv.dispatchEvent(ev("pointerdown", 0.1, 0.1)); cv.dispatchEvent(ev("pointermove", 0.2, 0.15)); cv.dispatchEvent(ev("pointerup", 0.2, 0.15));
+                                   await new Promise((r) => setTimeout(r, 150));
+                                   vm.runJob = job;
+                                   if (!asked || asked.cmd !== "heal" || asked.args.init_image !== "/tmp/sm.png" || !asked.args.mask) window.__errors.push("sel-modify-heal: the stroke didn't ask for a heal of the picture: " + JSON.stringify(asked && { cmd: asked.cmd, init: asked.args.init_image }));
+                                   if (vm.flowUi.paint.path !== "/tmp/sm2.png") window.__errors.push("sel-modify-heal: the healed picture isn't in the window: " + vm.flowUi.paint.path);
+                                   if (!vm.mask.data) window.__errors.push("sel-modify-heal: the selection was lost by the heal");
+                                   vm.healUndo();
+                                   if (vm.flowUi.paint.path !== "/tmp/sm.png") window.__errors.push("sel-modify-heal: ↶ Undo heal didn't go back");
+                                   vm.heal.undo.push({ from: "/tmp/sm.png", to: "/tmp/sm.png" }); vm.healSetPicture("/tmp/sm2.png"); vm.heal.undo = [{ from: "/tmp/sm.png", to: "/tmp/sm2.png" }];
+                                   vm.flowPaintSave();
+                                   if (pic.path !== "/tmp/sm2.png") window.__errors.push("sel-modify-heal: the Picture step didn't take the healed picture");
+                                   vm.flowPaintOpen(pic); vm.setMaskTool("heal");
+                                   await new Promise((r) => setTimeout(r, 400)); }],
       ["chain-faceback", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🙂
                                    vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                    const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";

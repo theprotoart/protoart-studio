@@ -1747,6 +1747,39 @@ const REGION_TEMPLATES = [
     main: "product photography, soft natural light, shallow depth of field",
     prompts: ["a bright kitchen with plants, blurred", "a bottle of olive oil on a wooden table with fresh tomatoes and basil"] },
 ];
+// ⊕ / ⊖ the selection's edge: the exact squared distance transform (Felzenszwalb & Huttenlocher, 2012), pure, so the
+// tests can run it in Node. edt(on, W, H, target): for each pixel, the squared distance to the nearest pixel whose
+// value is target (Infinity-like when there is none)
+const MaskMod = {
+  edt(on, W, H, target) {
+    const INF = 1e20, f = new Float64Array(Math.max(W, H)), out = new Float64Array(W * H);
+    const d1 = (n) => {  // 1-D squared distance of f[0..n) into g
+      const g = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let q = 1; q < n; q++) {
+        let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+        while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+        k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+      }
+      k = 0;
+      for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; g[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+      return g;
+    };
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) f[y] = on[y * W + x] === target ? 0 : INF;
+      const g = d1(H);
+      for (let y = 0; y < H; y++) out[y * W + x] = g[y];
+    }
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) f[x] = out[y * W + x];
+      const g = d1(W);
+      for (let x = 0; x < W; x++) out[y * W + x] = g[x];
+    }
+    return out;
+  },
+};
+if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
+
 const APP_VERSION = "1.6.48";
 // 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
 // each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
@@ -2076,6 +2109,9 @@ const protoartApp = createApp({
       objFinding: false,   // object selection is working out the outline
       selFaces: null,      // 🙂 Faces: {for: picture, boxes: [[x0,y0,x1,y1] as 0..1]} found in the picture being painted
       selWords: "",        // 🔍 Select by words: what to select
+      selMod: 8,           // ⊕ Expand / ⊖ Contract / ◌ Feather the selection by this many pixels (of the picture)
+      HEAL_TOOL: { id: "heal", icon: "🩹", label: "Heal", tip: "Spot healing brush: paint over a spot, a blemish, a wire or a small thing; when you let go it's filled in from around it (a few seconds). Your selection stays as it is. ↶ Undo heal takes it back (H)" },
+      heal: { busy: false, undo: [] },  // 🩹 spot heal: working, and the pictures before each heal (to undo)
       soundsOn: window.ProtoSound ? window.ProtoSound.enabled : true,
       TAG_DICT: window.TAG_DICT || {}, ideas: { cat: Object.keys(window.TAG_DICT || {})[0] || "", q: "" },
       FAMILY_LABEL, TYPE_FLAVORS, LICENCES, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, REAL_FIXES, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
@@ -2363,6 +2399,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🩹 Spot heal</b> brush (Image to image, and a Chain 🖼 Picture step's 🖌 window): paint over a spot, a blemish, a wire or a small thing, and when you let go it's filled in from around it, in a few seconds. The healed picture becomes the one you're working on, your selection stays, and <b>↶ Undo heal</b> takes a heal back. Keyboard: H.",
+              "<b>⊕ Expand, ⊖ Contract and ◌ Feather</b> a selection, like Select → Modify in an image editor: type how many pixels, then grow the selection outwards (rounded), shrink it inwards, or soften its edge so a change blends in. In every selection toolbar: Image to image, Tools and Chain.",
               "<b>🖌 Select by hand in Chain</b>, with the same tools as Image to image: on a <b>🖼 Picture</b> step press <b>🖌 Select what to change…</b>, or on a <b>🎯 Select</b> step <b>🖌 Select on the picture…</b>. Click <b>👤 Subject</b> to pick the main thing in one go, or paint, lasso, box, wand or 🔍 type it; ＋ / － add or take away, ⇄ Invert swaps. The next step (✏️ Edit with words, 🔄 Redraw, 🎨 Style, 🌈 Gradient map…) then changes only that part: to remove something, say so there, e.g. “remove the dog and fill in what was behind it”. A Select painted by hand needs no words and runs no model, so it's instant.",
             ] },
             { h: "1.6.47: steadier on 8 GB Macs", items: [
@@ -3480,6 +3518,8 @@ const protoartApp = createApp({
               "In Chain: a ✨ Make step with a FLUX.1 model → ▾ more options → 🖼 copy a picture's look, and cable the picture into its reference.",
             ] },
             { h: "🔗 Chain: one face of several, one step again, two workflows, ComfyUI workflows", items: [
+              "<b>Heal small spots before the chain runs</b>: on the 🖼 Picture step press <b>🖌 Select what to change…</b>, pick <b>🩹 Heal</b> and paint over each spot (dust, a blemish, a wire); each is filled in when you let go. <b>Use this selection</b> (or <i>Keep the healed picture, no selection</i>) and the healed picture is the step's picture.",
+              "<b>Tidy a selection's edge</b>: in any selection toolbar, type a number of pixels and press <b>⊕ Expand</b> (a little extra round the subject, so no outline is left after removing it), <b>⊖ Contract</b> (pull it in off the background) or <b>◌ Feather</b> (a soft edge, so a recolour or edit blends in).",
               "<b>Remove or change one thing</b> (the dog, a sign, a person in the back): on the 🖼 Picture step press <b>🖌 Select what to change…</b>, click <b>👤 Subject</b> (or paint over it with 🖌 Brush), <b>Use this selection</b>. Cable it into ✏️ Edit with words and say what to do, e.g. “remove the dog and fill in what was behind it”: only the selected part changes. A 🎯 Select step can be selected by hand the same way (🖌 Select on the picture…) instead of in words.",
               "<b>Repair or swap one face in a group photo</b>: on the 🖼 Picture step press <b>▭ Mark a face or area…</b>, drag a box around that face (roughly is fine), <b>Use this area</b>. The 🔁 Face swap and ✏️ Edit with words steps after it change only that face. <i>No area (whole picture)</i> takes it off.",
               "<b>Change one step and make only it again</b>: change its settings (the edge map's thresholds, the words), then press <b>▶</b> on its title (or right-click → ▶ Run this step only). The steps before it are re-used when nothing in them changed; the ones after it wait for ▶ Run chain.",
@@ -10182,7 +10222,17 @@ const protoartApp = createApp({
       const tool = this.mask.tool || "brush";
       const sub = this.mask.subtract || e.altKey;
       const p = this.maskPoint(e);
-      if (tool === "brush" || tool === "erase") {
+      if (tool === "heal") {  // 🩹 spot heal: the stroke on its own (the selection put aside till you let go)
+        if (this.heal.busy || !this.healAllowed()) return;
+        const ctx = this.$refs.maskCanvas.getContext("2d"), cv = this.$refs.maskCanvas;
+        this._healSel = ctx.getImageData(0, 0, cv.width, cv.height);
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        e.target.setPointerCapture?.(e.pointerId);
+        this.mask.painting = true;
+        this.mask.erase = false;
+        this.mask.last = p;
+        this.maskDraw(p, p);
+      } else if (tool === "brush" || tool === "erase") {
         e.target.setPointerCapture?.(e.pointerId);
         this.mask.painting = true;
         this.mask.erase = tool === "erase" || sub;
@@ -10210,7 +10260,7 @@ const protoartApp = createApp({
     },
     maskMove(e) {
       const tool = this.mask.tool || "brush";
-      if (this.mask.painting && (tool === "brush" || tool === "erase")) {
+      if (this.mask.painting && (tool === "brush" || tool === "erase" || tool === "heal")) {
         const p = this.maskPoint(e);
         this.maskDraw(this.mask.last, p);
         this.mask.last = p;
@@ -10224,6 +10274,7 @@ const protoartApp = createApp({
       this.selDraw();
     },
     maskUp() {
+      if (this.mask.painting && (this.mask.tool || "brush") === "heal") return this.spotHealEnd();
       if (this.mask.painting) {
         this.mask.painting = false;
         this.mask.erase = (this.mask.tool || "brush") === "erase";
@@ -10269,6 +10320,94 @@ const protoartApp = createApp({
         ? "▭ Drag a box around the head to swap on the picture (just the head, with a little room around it), then press Generate"
         : "▭ Drag a box around the person to change on the picture, then press Generate";
     },
+    // 🩹 Spot healing brush (Image to image, and a Chain 🖼 Picture step's window): the stroke is filled in from around
+    // it (🩹 Remove's fill: LaMa, or the quick / fast one set there) and the picture becomes the healed one; the
+    // selection stays. ↶ Undo heal goes back a picture.
+    healAllowed() {
+      if (this.tab === "i2i") return !!this.form.init_image;
+      return this.tab === "flow" && !!this.flowUi.paint && this.flowUi.paint.kind === "pic";
+    },
+    spotHealEnd() {
+      const cv = this.$refs.maskCanvas;
+      this.mask.painting = false;
+      if (!cv) return;
+      const ctx = cv.getContext("2d"), px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      let any = false;
+      for (let i = 3; i < px.length; i += 16) if (px[i] > 32) { any = true; break; }
+      const stroke = any ? cv.toDataURL("image/png") : null;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      if (this._healSel) ctx.putImageData(this._healSel, 0, 0);
+      this._healSel = null;
+      this.maskSave();
+      if (stroke) this.spotHeal(stroke);
+    },
+    healSetPicture(path) {  // the healed picture in the painting's place, the selection carried over to it
+      const keep = this.mask.data;
+      if (this.tab === "flow" && this.flowUi.paint) Object.assign(this.flowUi.paint, { path, healed: true });
+      else this.form.init_image = path;
+      Object.assign(this.mask, { data: keep, for: path, tab: this.maskTab() });
+    },
+    async spotHeal(stroke) {
+      const from = this.maskTarget();
+      if (!from || this.heal.busy) return;
+      this.heal.busy = true;
+      this.status = "🩹 Healing the spot…";
+      try {
+        const extra = this.tab === "flow" ? { from_chain: true } : {};
+        const rec = await this.runJob("heal", { init_image: from, mask: stroke, method: this.form.heal_method || "lama", grow: 2, ...extra });
+        if (!rec || !rec.path) throw new Error(this.error || "it didn't finish");
+        if (this.maskTarget() !== from) return;  // (the picture was changed meanwhile)
+        this.heal.undo.push({ from, to: rec.path });
+        if (this.heal.undo.length > 30) this.heal.undo.shift();
+        this.healSetPicture(rec.path);
+        this.status = "🩹 Healed. Paint the next spot, or ↶ Undo heal";
+      } catch (e) {
+        this.error = "🩹 Spot heal: " + (e.message || e);
+      } finally {
+        this.heal.busy = false;
+      }
+    },
+    healUndo() {
+      const last = this.heal.undo[this.heal.undo.length - 1];
+      if (!last || last.to !== this.maskTarget()) { this.heal.undo = []; return; }  // (another picture now)
+      this.heal.undo.pop();
+      this.healSetPicture(last.from);
+      this.status = "↶ Heal undone";
+    },
+    healCanUndo() { const l = this.heal.undo[this.heal.undo.length - 1]; return !!l && l.to === this.maskTarget(); },
+    selToolsHeal() { return this.healAllowed() ? [...this.SEL_TOOLS, this.HEAL_TOOL] : this.SEL_TOOLS; },
+    // ⊕ Expand / ⊖ Contract / ◌ Feather the selection by selMod pixels of the picture (as Select → Modify does):
+    // expand and contract measure the true distance to the selection's edge (a rounded grow, not a square one);
+    // feather softens the edge (a Gaussian blur of the selection)
+    maskModify(op) {
+      const cv = this.$refs.maskCanvas;
+      if (!cv || !this.mask.data) return;
+      const img = this.$refs.maskImg, nat = (img && img.naturalWidth) || cv.width;
+      const r = Math.max(0.5, (Math.max(1, Math.min(200, +this.selMod || 8)) * cv.width) / nat);
+      const ctx = cv.getContext("2d", { willReadFrequently: true }), W = cv.width, H = cv.height;
+      if (op === "feather") {
+        const t = document.createElement("canvas");
+        t.width = W; t.height = H;
+        const tc = t.getContext("2d");
+        tc.filter = `blur(${(r / 2).toFixed(2)}px)`;
+        tc.drawImage(cv, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(t, 0, 0);
+      } else {
+        const im = ctx.getImageData(0, 0, W, H), d = im.data, on = new Uint8Array(W * H);
+        for (let i = 0; i < on.length; i++) on[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+        const grow = op === "expand";
+        // squared distance from every pixel to the nearest pixel of the other kind (Felzenszwalb & Huttenlocher)
+        const dist = MaskMod.edt(on, W, H, grow ? 1 : 0), r2 = r * r;
+        for (let i = 0; i < on.length; i++) {
+          const sel = grow ? on[i] || dist[i] <= r2 : on[i] && dist[i] > r2;
+          d[i * 4] = 255; d[i * 4 + 1] = 64; d[i * 4 + 2] = 129; d[i * 4 + 3] = sel ? 255 : 0;
+        }
+        ctx.putImageData(im, 0, 0);
+      }
+      this.maskSave();
+      this.status = { expand: "⊕ Selection expanded", contract: "⊖ Selection contracted", feather: "◌ Selection feathered" }[op] + ` by ${this.selMod} px`;
+    },
     setMaskTool(id) {
       if (id === "subject") return this.selAutoSubject(this.mask.subtract);  // a one-click action, not a brush
       if (id === "text") return this.selAutoText(this.mask.subtract);
@@ -10312,8 +10451,9 @@ const protoartApp = createApp({
         this.status = `Brush size ${this.mask.size}`;
         return;
       }
-      const map = { b: "brush", e: "erase", l: "lasso", r: "rect", p: "poly", w: "wand", o: "object", s: "subject", t: "text", f: "faces" };
+      const map = { b: "brush", e: "erase", l: "lasso", r: "rect", p: "poly", w: "wand", o: "object", s: "subject", t: "text", f: "faces", h: "heal" };
       const id = map[(e.key || "").toLowerCase()];
+      if (id === "heal" && !this.healAllowed()) return;
       if (id) this.setMaskTool(id);
     },
     selDraw() {  // the dashed outline of a selection being drawn (on its own see-through layer)

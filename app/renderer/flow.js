@@ -2543,9 +2543,10 @@
         const ui = this.flowUi.paint, n = ui && this.flow.nodes.find((x) => x.id === ui.id);
         if (n) {
           const data = !clear && this.mask.tab === "flow" && this.mask.for === ui.path ? this.mask.data : null;
+          if (ui.healed && n.type === "pic") n.path = ui.path;  // 🩹 spot-healed: the healed picture is the step's picture now
           n.paint = data ? { data, for: ui.path, at: Date.now() } : null;
           n.status = "";
-          this.flow.msg = data ? "🖌 Selection kept: the next step (✏️ Edit with words, 🔄 Redraw…) changes only that part." : "🖌 No selection on this step.";
+          this.flow.msg = (ui.healed && n.type === "pic" ? "🩹 Healed picture kept. " : "") + (data ? "🖌 Selection kept: the next step (✏️ Edit with words, 🔄 Redraw…) changes only that part." : "🖌 No selection on this step.");
           this.flowSave();
         }
         this.flowUi.paint = null;
