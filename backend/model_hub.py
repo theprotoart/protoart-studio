@@ -54,6 +54,16 @@ def fast_alias(repo):
     return None
 
 
+def _looks_mflux(repo, files):
+    """A fast-engine (mflux) copy: its parts are numbered files (transformer/0.safetensors…) or it says mflux. Other
+    repos with the same model's name (a ComfyUI file, GGUF files, a diffusers folder of a fine-tune, like
+    Qwen-Image-2.1-Uncensored-Omni-Quantized) aren't: their files are listed one by one, and a Qwen-Image 2.1 or
+    FLUX.2 Klein picture model among them becomes your own file (made into a 4-bit copy on first use)."""
+    if "mflux" in repo.lower():
+        return True
+    return any(re.search(r"(^|/)\d+\.safetensors$", n) for n in files)
+
+
 def fast_file_models(path):
     """Your own list of fast-engine models (a JSON file you write; nothing is downloaded until you pick one):
     [{"repo": "owner/some-model-mflux-q4", "mlx_base": "<mflux model name>", "label": "…", "min_ram_gb": 16,
@@ -135,8 +145,8 @@ def _family_from_keys(keys):
     joined = "\n".join(keys)
     if "conditioner.embedders.1" in joined:
         return "sdxl"
-    if "model.diffusion_model." in joined:
-        return "sd15"
+    if "model.diffusion_model.input_blocks." in joined or ("model.diffusion_model." in joined and "input_blocks." in joined):
+        return "sd15"  # (SD's own UNet layers: ComfyUI's Klein and Qwen-Image files use "model.diffusion_model." too)
     return None
 
 
@@ -172,7 +182,7 @@ def inspect(text):
         size = files[filename]
         class_name = None
         variant = None
-    elif "model_index.json" not in files and fast_alias(repo) and any(n.endswith(".safetensors") for n in files):
+    elif "model_index.json" not in files and fast_alias(repo) and _looks_mflux(repo, files):
         import sys, platform
         alias, family, steps, cfg = fast_alias(repo)
         size = sum(sz for n, sz in files.items() if n.endswith(".safetensors"))
@@ -347,13 +357,25 @@ def inspect_local(path):
             raise ValueError(f"{p.name} is a LoRA, not a base model. Add its folder under LoRA folders instead.")
         family = _family_from_keys(keys)
         klein = None
+        qwen = None
         if family is None:
             import klein_ckpt  # 🧩 a FLUX.2 Klein 4B / 9B checkpoint: made into a fast-engine 4-bit copy on first use
             klein = klein_ckpt.detect_file(p)
             family = "flux2" if klein else None
         if family is None:
-            raise ValueError(f"{p.name}: only SD 1.5, SDXL, MOSS-Image and FLUX.2 Klein single-file checkpoints can be "
-                             "added as files. For other model types, add the model's folder (the one with model_index.json).")
+            import qwen21_ckpt  # 🧩 a Qwen-Image 2.1 picture model (a fine-tune): the same, from Qwen-Image 2.1's copy
+            qwen = qwen21_ckpt.detect_path(p)
+            if qwen and qwen.get("unreadable"):
+                raise ValueError(f"{p.name}: a Qwen-Image 2.1 model, but {qwen['unreadable']}.")
+            family = "qwen21" if qwen else None
+        if family is None:
+            raise ValueError(f"{p.name}: only SD 1.5, SDXL, MOSS-Image, FLUX.2 Klein and Qwen-Image 2.1 single-file "
+                             "checkpoints can be added as files. For other model types, add the model's folder (the one "
+                             "with model_index.json).")
+    elif suffix == ".gguf":
+        import qwen21_ckpt
+        raise ValueError(qwen21_ckpt.gguf_note(p) or f"{p.name}: GGUF picture models can't be read here; use a "
+                         ".safetensors checkpoint.")
     elif suffix == ".ckpt":
         family = "sdxl" if p.stat().st_size > 5e9 else "sd15"
         notes.append("Older .ckpt format: guessed the type from its size. .safetensors files are safer and load faster.")
@@ -364,6 +386,9 @@ def inspect_local(path):
            "label": p.stem.replace("_", " "), "download_gb": round(p.stat().st_size / 1e9, 1), "notes": notes}
     if suffix == ".safetensors" and family == "flux2" and klein:
         out.update(klein=klein["size"], klein_dtype=klein["dtype"])
+        return out
+    if suffix == ".safetensors" and family == "qwen21" and qwen:
+        out.update(qwen21_own=True, qwen21_dtype=qwen["dtype"])
         return out
     if suffix == ".safetensors" and is_inpaint_file(p):
         out["inpaint"] = True
@@ -517,7 +542,10 @@ def _klein_in_lora_dirs(seen):
                 key = ("klein", str(f), st.st_mtime, st.st_size)
                 if key not in _scan_cache:
                     import klein_ckpt
-                    _scan_cache[key] = inspect_local(f) if klein_ckpt.detect_file(f) else None
+                    import qwen21_ckpt
+                    q = None if klein_ckpt.detect_file(f) else qwen21_ckpt.detect_path(f)
+                    own = klein_ckpt.detect_file(f) or (q and not q.get("unreadable") and not re.search(r"-0000[2-9]-of-", f.name))
+                    _scan_cache[key] = inspect_local(f) if own else None
                 if _scan_cache[key]:
                     out.append(dict(_scan_cache[key], source_dir=str(root)))
             except (OSError, ValueError):
@@ -527,6 +555,14 @@ def _klein_in_lora_dirs(seen):
 
 def local_to_spec(m):
     family = m["family"]
+    if m.get("kind") == "file" and str(m.get("path", "")).endswith(".safetensors"):  # (entries saved before these were kept)
+        if family == "qwen21" and not m.get("qwen21_own"):
+            m = dict(m, qwen21_own=True)
+        elif family == "flux2" and not m.get("klein"):
+            import klein_ckpt
+            info = klein_ckpt.detect_file(m["path"])
+            if info:
+                m = dict(m, klein=info["size"])
     spec = {
         "label": f"{m.get('label') or m['path']} ({'your inpainting file' if m.get('inpaint') else 'your file'})",
         "family": family, "download_gb": 0, **({"inpaint": True} if m.get("inpaint") else {}),
@@ -569,6 +605,17 @@ def local_to_spec(m):
                     quant="Q4 MLX", download_gb=0, engine_gb=1.5, license="as its maker says (FLUX.2 Klein: non-commercial)",
                     min_ram_gb=16 if size == "9b" else 8, low_memory_min_ram_gb=8 if size == "9b" else None,
                     defaults={"width": 1024, "height": 1024, "steps": 28 if base else 4, "cfg": 3.5 if base else 1.0})
+        return spec
+    if m.get("qwen21_own") and m.get("kind") != "folder":
+        # 🧩 your Qwen-Image 2.1 model: on the fast engine, from its 4-bit copy (made once, qwen21_ckpt.py), with the
+        # ready-made Qwen-Image 2.1's text reader and picture decoder
+        import qwen21_ckpt
+        turbo = qwen21_ckpt.looks_turbo(m["path"])
+        spec.update(label=f"{m.get('label') or m['path']} (your Qwen-Image 2.1 file)", engine="mlx",
+                    qwen21_file=m["path"], mlx_base="qwen-image-2.1", mlx_repo="",
+                    quant="Q4 MLX", download_gb=0, engine_gb=1.5, license="as its maker says (Qwen-Image 2.1: Qwen Research, non-commercial)",
+                    min_ram_gb=24, low_memory_min_ram_gb=8,  # (as the ready-made copy: 8-16 GB Macs read the prompt on its own)
+                    defaults={"width": 1024, "height": 1024, "steps": 8 if turbo else 40, "cfg": 1.0})
         return spec
     if m.get("kind") == "folder":
         spec["local_dir"] = m["path"]

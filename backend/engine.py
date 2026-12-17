@@ -1221,7 +1221,7 @@ class Engine:
              "kept_from": v.get("kept_from"),
              # 🧩 🔤 your own Klein file or text reader: it edits pictures like the ready-made Klein (Chain's ✏️ step too)
              "klein": v.get("klein_size") or ({"flux2-klein-4b": "4b", "flux2-klein-9b": "9b"}.get(v.get("mlx_base") or "")),
-             "own_file": str(v.get("klein_file") or v.get("klein_te") or "") or None,
+             "own_file": str(v.get("klein_file") or v.get("qwen21_file") or v.get("klein_te") or "") or None,
              "can_keep": bool(":" in k and k.startswith("local:") and str(v.get("file") or "").lower().endswith(".safetensors")
                               and str(os.path.realpath(str(v.get("file")))).startswith("/Volumes/"))}
             for k, v in all_models().items() if not v.get("kept_as")
@@ -1468,6 +1468,8 @@ class Engine:
             return anima.is_cached(bool(spec.get("anima_turbo")))
         if spec.get("klein_file"):  # 🧩 your Klein checkpoint: its 4-bit copy is made on first use
             return os.path.exists(spec["klein_file"])
+        if spec.get("qwen21_file"):  # 🧩 your Qwen-Image 2.1 model: the same
+            return os.path.exists(spec["qwen21_file"])
         if spec.get("klein_te"):  # 🔤 your Klein text reader: its copy is made on first use
             return os.path.exists(spec["klein_te"])
         if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy, made by Download (in the folder chosen for it)
@@ -3512,6 +3514,8 @@ class Engine:
         fam_name = FAMILY_NAMES.get(fam, fam)
         if spec.get("klein_file"):  # 🧩 your FLUX.2 Klein checkpoint: its 4-bit copy (made once)
             spec = dict(spec, mlx_repo=str(self._klein_prepare(spec)), mlx_revision=None)
+        if spec.get("qwen21_file"):  # 🧩 your Qwen-Image 2.1 model: its 4-bit copy (made once)
+            spec = dict(spec, mlx_repo=str(self._qwen21_prepare(spec)), mlx_revision=None)
         if spec.get("klein_te"):  # 🔤 the ready-made Klein with your own text reader (made once)
             spec = dict(spec, mlx_repo=str(self._klein_reader_prepare(spec)), mlx_revision=None)
         if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy: made by Download in 📦 Models (36 GB, one time)
@@ -3704,6 +3708,43 @@ class Engine:
         result = self._fast_convert("klein_ckpt.py", [src, str(ref), str(out)], f"🧩 Making a 4-bit copy of {name}",
                                     f"{name} couldn't be made into a fast-engine copy")
         print(f"[timing] 🧩 Klein checkpoint copy: {result}", flush=True)
+        return out
+
+    def _qwen21_prepare(self, spec):
+        """🧩 Your Qwen-Image 2.1 model -> the folder of its 4-bit copy, made once (qwen21_ckpt.py, in the fast engine's
+        Python, layer by layer). Needs the ready-made Qwen-Image 2.1 copy (its text reader and picture decoder are
+        used): downloaded first when it isn't on this Mac (~10.6 GB, one time)."""
+        import qwen21_ckpt
+        import net
+        src = spec["qwen21_file"]
+        hub = _hub_dir()
+        if qwen21_ckpt.ready(src, hub):
+            return qwen21_ckpt.out_dir(src, hub)
+        if not os.path.exists(src):
+            raise UserError(f"{os.path.basename(src)} isn't there any more (is its drive connected?).")
+        ref = qwen21_ckpt.reference_dir(hub)
+        if ref is None:
+            repo, rev = qwen21_ckpt.REF_REPO
+            if not net.is_online():
+                raise UserError("Your Qwen-Image 2.1 file uses the ready-made Qwen-Image 2.1's text reader and decoder: "
+                                "connect to the internet once so it can download (~10.6 GB).")
+            self.emit({"type": "status", "msg": "Downloading Qwen-Image 2.1 (its parts are used with your file; one time)…"})
+            from huggingface_hub import snapshot_download
+            snapshot_download(repo, revision=rev)
+            ref = qwen21_ckpt.reference_dir(hub)
+            if ref is None:
+                raise UserError("Qwen-Image 2.1 didn't download completely: try again.")
+        out = qwen21_ckpt.out_dir(src, hub)
+        need = 6.0
+        if free_disk_gb(out.parent if out.parent.exists() else paths.HOME) < need + 2:
+            out = Path(hub) / "protoart-mlx" / out.name
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if free_disk_gb(out.parent) < need + 1:
+            raise UserError(f"Making the 4-bit copy of your Qwen-Image 2.1 file needs about {need:.0f} GB free.")
+        name = os.path.basename(src)
+        result = self._fast_convert("qwen21_ckpt.py", [src, str(ref), str(out)], f"🧩 Making a 4-bit copy of {name}",
+                                    f"{name} couldn't be made into a fast-engine copy")
+        print(f"[timing] 🧩 Qwen-Image 2.1 file copy: {result}", flush=True)
         return out
 
     def _klein_reference(self, size, hub, who):
@@ -3924,6 +3965,10 @@ class Engine:
         if spec.get("klein_file"):
             import klein_ckpt
             if not klein_ckpt.ready(spec["klein_file"], _hub_dir()):
+                return {"skipped": "its 4-bit copy is made when you first make a picture with it"}
+        if spec.get("qwen21_file"):
+            import qwen21_ckpt
+            if not qwen21_ckpt.ready(spec["qwen21_file"], _hub_dir()):
                 return {"skipped": "its 4-bit copy is made when you first make a picture with it"}
         if spec.get("klein_te"):
             import klein_te

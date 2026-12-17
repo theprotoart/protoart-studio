@@ -270,13 +270,15 @@ class Reader:
 
 
 # ------------------------------------------------------------------------------------------ the conversion (fast engine's Python)
-def convert(src, ref, out, say=print):
-    """Write the 4-bit copy of `src` into `out`, laid out as the ready-made copy `ref` (both folders)."""
+def convert(src, ref, out, say=print, *, rd=None, info=None, source_fn=None, what="Klein"):
+    """Write the 4-bit copy of `src` into `out`, laid out as the ready-made copy `ref` (both folders). Other models'
+    converters (qwen21_ckpt.py) pass their own reader, file info and layer-name map."""
     import mlx.core as mx
     import numpy as np
     ref, out = Path(ref), Path(out)
-    rd = Reader(src)
-    info = detect({**rd.header})
+    rd = rd or Reader(src)
+    info = info or detect({**rd.header})
+    source_of = source_fn or globals()["source_of"]
     if not info:
         raise ValueError("this isn't a FLUX.2 Klein picture model")
     idx = json.loads((ref / "transformer" / "model.safetensors.index.json").read_text())
@@ -323,7 +325,7 @@ def convert(src, ref, out, say=print):
                 group = w.shape[1] // sshape[1]
                 bits = shape[1] * 32 // w.shape[1]
                 if group <= 0 or bits not in (2, 3, 4, 6, 8) or w.shape[0] != shape[0]:
-                    raise ValueError(f"{src_name} is {w.shape[0]}×{w.shape[1]}; the fast engine's Klein needs "
+                    raise ValueError(f"{src_name} is {w.shape[0]}×{w.shape[1]}; the fast engine's {what} needs "
                                      f"{shape[0]}×{sshape[1] * max(group, 1)}: this file is for another model size")
                 q, s, b = mx.quantize(mx.array(w).astype(mx.bfloat16), group_size=group, bits=bits)
                 if list(q.shape) != list(shape) or list(s.shape) != list(sshape):
@@ -347,7 +349,7 @@ def convert(src, ref, out, say=print):
         mx.clear_cache()
     rd.close()
     shutil.copyfile(ref / "transformer" / "model.safetensors.index.json", part / "transformer" / "model.safetensors.index.json")
-    for item in ref.iterdir():  # the text reader, picture decoder and tokenizer: the ready-made Klein's (linked)
+    for item in ref.iterdir():  # the text reader, picture decoder and tokenizer: the ready-made copy's (linked)
         if item.name in ("transformer", ".protoart-done") or item.name.startswith("."):
             continue
         os.symlink(item.resolve(), part / item.name)

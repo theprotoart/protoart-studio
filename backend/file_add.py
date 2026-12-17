@@ -58,7 +58,15 @@ def classify(header, name="", size=0):
         import klein_te
         fam = model_hub._family_from_keys(keys)
         klein = None if fam else klein_ckpt.detect(header)
-        if fam or klein:
+        import qwen21_ckpt
+        qwen = None if (fam or klein) else qwen21_ckpt.detect(header)
+        if qwen and qwen.get("unreadable"):
+            out.update(kind="model", store=None, family="qwen21", note=f"A Qwen-Image 2.1 model, but {qwen['unreadable']}.")
+        elif qwen:
+            out.update(kind="model", store="models", family="qwen21",
+                       note="A Qwen-Image 2.1 picture model: a 4-bit copy for the fast engine is made the first time you "
+                            "use it (it uses the ready-made Qwen-Image 2.1's text reader and decoder).")
+        elif fam or klein:
             out.update(kind="model", store="models", family=fam or "flux2")
             dtypes = {str((v or {}).get("dtype")) for k, v in header.items() if k != "__metadata__"}
             if fam == "moss" and "I8" in dtypes:
@@ -89,7 +97,7 @@ def classify(header, name="", size=0):
                                f"A text reader {info['hidden']} wide: it fits neither Klein 4B (2560) nor 9B (4096).")
             elif re.search(r"double_blocks|single_blocks|transformer_blocks|joint_blocks|diffusion_model", low):
                 out["note"] = ("A picture model of a kind this app can't load from one file (it knows SD 1.5, SDXL, "
-                               "MOSS-Image and FLUX.2 Klein ones).")
+                               "MOSS-Image, FLUX.2 Klein and Qwen-Image 2.1 ones).")
     fam = out.get("family")
     out["label"] = KIND_LABEL[out["kind"]] + (f" · {_family_label(fam)}" if fam and out["kind"] != "embedding" else "")
     return out

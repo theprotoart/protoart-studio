@@ -1481,7 +1481,7 @@ def handle_quick(cmd, a):
             errors = [e for e in errors if "LoRA" not in e and "DiffusionBee" not in e]
         return {"found": out, "errors": errors, "lora_folders": lora_folders}
     if cmd == "model_local_add":
-        keep_keys = ("id", "path", "kind", "family", "class_name", "label", "download_gb", "bits")
+        keep_keys = ("id", "path", "kind", "family", "class_name", "label", "download_gb", "bits", "klein", "qwen21_own")
         for m in a.get("models") or []:
             entry = {k: m.get(k) for k in keep_keys}
             if not entry["id"] or not entry["path"] or entry["family"] not in model_hub.DEFAULTS:
@@ -1506,7 +1506,7 @@ def handle_quick(cmd, a):
             for k in ("bits",):
                 if old.get(k):
                     entry[k] = old[k]
-        keep_keys = ("id", "path", "kind", "family", "class_name", "label", "download_gb", "bits")
+        keep_keys = ("id", "path", "kind", "family", "class_name", "label", "download_gb", "bits", "klein", "qwen21_own")
         entry = {k: entry.get(k) for k in keep_keys}
         model_hub.LOCAL_MODELS[:] = [x for x in model_hub.LOCAL_MODELS if x.get("id") not in (old_id, entry["id"])] + [entry]
         library.set_setting("local_models", model_hub.LOCAL_MODELS)
