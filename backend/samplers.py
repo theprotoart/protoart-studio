@@ -89,7 +89,8 @@ def table_for(family):
     if family == "ernie":
         return FLOW_SAMPLERS
     if family == "moss":  # MOSS-Image: its Euler, or 🎛 er_sde (flow_samplers.py; what Civitai's generator uses)
-        return {"flow_euler": FLOW_SAMPLERS["flow_euler"], "er_sde": ("ER-SDE (as Civitai)", None, {}, None)}
+        return {"flow_euler": FLOW_SAMPLERS["flow_euler"], "er_sde": ("ER-SDE (as Civitai)", None, {}, None),
+                "dpmpp_sde": ("DPM++ SDE (2 model calls a step: about twice as slow)", None, {}, None)}
     if family in ONE_FLOW:
         return {"flow_euler": FLOW_SAMPLERS["flow_euler"]}  # these use their own flow sampler
     if family in ("sd15", "sdxl"):
@@ -97,7 +98,11 @@ def table_for(family):
     return OTHER_SAMPLERS
 
 
-def list_for(family):
+def list_for(family, engine=""):
+    """The samplers a model can really use: a fast-engine (MLX) ERNIE runs its own flow Euler only (the scheduler
+    table is for the standard engine), so it isn't offered samplers that would be ignored."""
+    if engine == "mlx" and family == "ernie":
+        return [{"id": "flow_euler", "label": FLOW_SAMPLERS["flow_euler"][0], "default": True, "steps": None}]
     return [
         {"id": k, "label": v[0], "default": k == DEFAULTS.get(family),
          "steps": list(RECOMMENDED_STEPS[k]) if k in RECOMMENDED_STEPS else None}

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.6.48 (not released yet)
+- 🎛 MOSS-Image: DPM++ SDE (`flow_samplers.DpmppSde`, written from k-diffusion's `sample_dpmpp_sde` as ComfyUI runs it on flow models: λ = log((1-σ)/σ), midpoint r = ½, η = 1, fresh Gaussian noise instead of ComfyUI's Brownian tree), wired through `moss_worker._flow_sample` (now shared with er_sde, whose timesteps and noise are unchanged). Two model calls a step. Tests: it lands on the data and has the schedule's noise part way. "AYS" (Align Your Steps) schedules are published for SD 1.5 / SDXL / SVD only, not for flow models, so none was added for MOSS.
+- Samplers: `list_samplers` takes the model's engine; the fast-engine ERNIE offers only flow Euler (the scheduler table is the standard engine's, so its other three were ignored).
 - ■ Stop per tab: Chain's `flowStop` cancels only the chain's jobs (`jobIsChain`), running or waiting, not whatever runs now (it stopped a Create picture when the chain's step was waiting behind it). Create's and Image to image's ■ Stop / Stop all use `runningHere` / `stopHere` (that tab's `queueHere` jobs, waiting ones first; the engine's `cancel_all` only when nothing else is queued). UI smoke `stop-per-tab`.
 - 🎬 Video: ■ Cancel (`vidJobs` / `vidCancel`: its `make_video` jobs). 📐 Queue rows show the size and shape (`jobSize`: "832×1216 · 2:3", the nearest common ratio within 3 %); the queue snapshot carries width/height for `make_video` and `edit_words` too. UI smoke `queue-size-video-cancel`.
 - Create: while a Create picture is being made and no live preview has come yet, a frame the picture's shape (`createRunningHere`, `createRunAspect`) holds the preview's place with the step count, so the preview's spot doesn't come and go. UI smoke `create-preview-wait`.

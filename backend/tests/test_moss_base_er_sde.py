@@ -55,7 +55,7 @@ def test_er_sde_lands_on_the_data():
 def test_moss_samplers_and_base_model():
     import engine
     import samplers
-    assert [s["id"] for s in samplers.list_for("moss")] == ["flow_euler", "er_sde"]
+    assert [s["id"] for s in samplers.list_for("moss")] == ["flow_euler", "er_sde", "dpmpp_sde"]
     assert [s["id"] for s in samplers.list_for("zimage")] == ["flow_euler"]
     b = engine.MODELS["moss_base_mlx"]
     assert b["moss_base"] and b["defaults"]["sampler"] == "er_sde" and b["license"] == "Apache-2.0"
@@ -84,3 +84,31 @@ def test_downloaded_parts_are_not_listed_as_your_models(tmp_path, monkeypatch=No
     finally:
         model_hub.MODEL_DIRS, model_hub.inspect_local, model_hub._klein_in_lora_dirs, model_hub.klein_readers = saved
     assert seen == [str(mine)], seen
+
+
+def test_dpmpp_sde_lands_on_the_data_with_the_right_noise():
+    """🎛 DPM++ SDE for flow models: a perfect picture guess lands on the picture (with or without its noise), and part
+    way the noise is the schedule's σ and the picture (1 - σ) of itself."""
+    import numpy as np
+    import flow_samplers
+    rng = np.random.default_rng(0)
+    x0 = rng.normal(size=(4,))
+    sig = np.concatenate([np.linspace(1, 0, 11)[:-1], [0.0]])
+    for eta in (0.0, 1.0):
+        s = flow_samplers.DpmppSde(sig, eta=eta)
+        x = 1e-4 * x0 + 0.9999 * rng.normal(size=(4,))
+        for i in range(len(sig) - 1):
+            x = s.step(i, x, x0, lambda xx, ss: x0, lambda: rng.normal(size=(4,)))
+        assert np.abs(x - x0).max() < 1e-9
+    s = flow_samplers.DpmppSde(sig)
+    X = 1e-4 * x0[None] + 0.9999 * rng.normal(size=(40000, 4))
+    for i in range(5):
+        X = s.step(i, X, np.broadcast_to(x0, X.shape), lambda xx, ss: np.broadcast_to(x0, xx.shape), lambda: rng.normal(size=X.shape))
+    assert np.allclose(X.std(0), sig[5], atol=0.02) and np.allclose(X.mean(0), (1 - sig[5]) * x0, atol=0.02)
+    assert all(0 < m < 1 for m in s.midpoints() if m is not None)
+
+
+def test_fast_engine_ernie_offers_only_what_it_runs():
+    import samplers
+    assert [s["id"] for s in samplers.list_for("ernie", "mlx")] == ["flow_euler"]
+    assert len(samplers.list_for("ernie")) == 4  # (the standard engine's ERNIE: all four flow samplers)

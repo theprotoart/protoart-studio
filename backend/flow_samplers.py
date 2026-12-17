@@ -76,3 +76,76 @@ class ErSde:
             out = out + (p["noise"] * self.s_noise) * noise
         self.old = denoised
         return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# DPM++ SDE (Lu et al., DPM-Solver++; k-diffusion's sample_dpmpp_sde, as ComfyUI runs it on flow models): two model
+# calls a step (a midpoint at r = ½ in half-log-SNR), each sub-step an ancestral step with fresh noise (η = 1). For a
+# flow model α = 1 - σ, so λ = log(α / σ) and σ(λ) = 1 / (1 + e^λ). Written from the k-diffusion update; ComfyUI
+# draws its noise from a Brownian tree, here it's fresh Gaussian noise from the seed (the same distribution).
+
+def _lam(s):
+    return math.log((1.0 - s) / s)
+
+
+def _sig(lam):
+    return 1.0 / (1.0 + math.exp(lam))
+
+
+def _ancestral(sigma_from, sigma_to, eta):
+    """k-diffusion's get_ancestral_step on e^(-λ) values: (σ_down, σ_up)."""
+    if not eta:
+        return sigma_to, 0.0
+    up = min(sigma_to, eta * math.sqrt(max(0.0, sigma_to ** 2 * (sigma_from ** 2 - sigma_to ** 2) / sigma_from ** 2)))
+    return math.sqrt(max(0.0, sigma_to ** 2 - up ** 2)), up
+
+
+def dpmpp_sde_plan(sigmas, eta=1.0, r=0.5):
+    """Per step the scalars of its two sub-steps (plain floats). sigmas: decreasing flow σ, ending at 0."""
+    s = [float(v) for v in sigmas]
+    if s[0] >= 1.0:
+        s[0] = 1.0 - 1e-4  # (λ is -∞ at σ = 1, as for er_sde)
+    plan = []
+    for i in range(len(s) - 1):
+        if s[i + 1] <= 0:
+            plan.append({"last": True})
+            continue
+        ls, lt = _lam(s[i]), _lam(s[i + 1])
+        h = lt - ls
+        ls1 = ls + r * h
+        s1 = _sig(ls1)
+        a_s, a_s1, a_t = 1.0 - s[i], 1.0 - s1, 1.0 - s[i + 1]
+        d1, u1 = _ancestral(math.exp(-ls), math.exp(-ls1), eta)
+        h1 = -math.log(d1) - ls
+        d2, u2 = _ancestral(math.exp(-ls), math.exp(-lt), eta)
+        h2 = -math.log(d2) - ls
+        plan.append({"last": False, "sigma_mid": s1, "fac": 1.0 / (2.0 * r),
+                     "x1": (a_s1 / a_s) * math.exp(-h1), "d1": -a_s1 * math.expm1(-h1), "n1": a_s1 * u1,
+                     "x2": (a_t / a_s) * math.exp(-h2), "d2": -a_t * math.expm1(-h2), "n2": a_t * u2})
+    return plan
+
+
+class DpmppSde:
+    """step(i, x, denoised, predict, noise): predict(x, σ) gives the model's picture guess at σ (the midpoint call);
+    noise() gives fresh unit noise shaped like x."""
+
+    def __init__(self, sigmas, eta=1.0, s_noise=1.0, r=0.5):
+        self.plan = dpmpp_sde_plan(sigmas, eta, r)
+        self.s_noise = float(s_noise)
+
+    def midpoints(self):
+        return [p.get("sigma_mid") for p in self.plan]
+
+    def step(self, i, x, denoised, predict, noise=None):
+        p = self.plan[i]
+        if p["last"]:
+            return denoised
+        x2 = p["x1"] * x + p["d1"] * denoised
+        if noise is not None and self.s_noise > 0 and p["n1"]:
+            x2 = x2 + (p["n1"] * self.s_noise) * noise()
+        den2 = predict(x2, p["sigma_mid"])
+        dd = (1.0 - p["fac"]) * denoised + p["fac"] * den2
+        out = p["x2"] * x + p["d2"] * dd
+        if noise is not None and self.s_noise > 0 and p["n2"]:
+            out = out + (p["n2"] * self.s_noise) * noise()
+        return out

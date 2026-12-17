@@ -3264,7 +3264,7 @@ class Engine:
             raise UserError("MOSS-Image makes new pictures from a prompt only: for Image to image, pick an SD 1.5 / SDXL "
                             "model or FLUX.2 Klein (Edit with words).")
         user_loras = self._family_loras(args, "moss", "MOSS")  # LoRA or LoKr files (moss_lora.py), attached at load
-        moss_er = args.get("sampler") == "er_sde" and not spec.get("moss_turbo") and not args.get("moss_refs")
+        moss_er = args.get("sampler") in ("er_sde", "dpmpp_sde") and not spec.get("moss_turbo") and not args.get("moss_refs")
         if args.get("moss_edit_lora"):  # ✏️ the edit LoRA goes on first
             user_loras = [[args["moss_edit_lora"], 1.0]] + list(user_loras)
         need = spec.get("min_ram_gb") or 16
@@ -3403,7 +3403,7 @@ class Engine:
                            "height": draw_h, "steps": steps, "cfg": cfg, "seed": img_seed, "out": str(out),
                            "preview": self.previews,
                            # 🎛 er_sde (Civitai's sampler) instead of Euler; the turbo schedule keeps its own
-                           "sampler": "er_sde" if moss_er else "flow_euler"}
+                           "sampler": args.get("sampler") if moss_er else "flow_euler"}
                     if steppe_file:  # 📐 half the size, then 🌾 Steppe doubles it before the decoder
                         req["steppe"] = {"file": steppe_file, "seed": img_seed}
                     if args.get("moss_refs"):  # ✏️ the pictures to edit from (moss_edit.py)

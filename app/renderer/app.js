@@ -353,7 +353,7 @@ const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for ea
   qwen21: { fast: ["flow_euler"], quality: [] },
   krea2: { fast: ["flow_euler"], quality: [] },
   fibo2: { fast: ["flow_euler"], quality: [] },
-  moss: { fast: ["flow_euler"], quality: ["er_sde"] },  // (er_sde: what Civitai's generator uses for MOSS-Image)
+  moss: { fast: ["flow_euler"], quality: ["er_sde", "dpmpp_sde"] },  // (er_sde: what Civitai's generator uses for MOSS-Image; DPM++ SDE: two model calls a step)
   h3: { fast: ["flow_euler"], quality: [] },
 };
 // 🎚 Denoise in Create works with the model types that can start from a picture
@@ -2400,6 +2400,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🎛 DPM++ SDE for MOSS-Image</b> (Create → Sampler, with MOSS-Image or MOSS-Image Base), next to ER-SDE: the SDE sampler as ComfyUI runs it on flow models. It calls the model twice a step, so a picture takes about twice as long; try it at 15–20 steps.",
+              "<b>Only samplers that work are offered</b>: the fast-engine ERNIE-Image runs its own sampler, so the list no longer shows four others it would have ignored.",
               "<b>■ Stop is for its own tab</b>: Chain's ■ Stop and ■ Stop all stop only the chain's jobs (even one waiting behind a Create picture), and Create's and Image to image's Stop / Stop all stop only that tab's jobs; the others carry on.",
               "<b>🎬 Video: ■ Cancel</b> next to Make video stops the clip being made (and takes waiting clips out of the queue).",
               "<b>📐 The queue shows each job's size and shape</b> (e.g. 832×1216 · 2:3), for pictures, edits and clips.",
@@ -7336,7 +7338,7 @@ const protoartApp = createApp({
       }
     },
     async loadSamplers(resetToDefault) {
-      this.samplers = await call("list_samplers", { family: this.family });
+      this.samplers = await call("list_samplers", { family: this.family, engine: (this.currentModel && this.currentModel.engine) || "" });
       if (resetToDefault || !this.samplers.some((s) => s.id === this.form.sampler)) {
         // the model's own sampler when it names one (🧬 MOSS-Image Base: er_sde), else the family's default
         const own = this.currentModel && this.currentModel.defaults && this.currentModel.defaults.sampler;

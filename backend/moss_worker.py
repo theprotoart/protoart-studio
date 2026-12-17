@@ -363,11 +363,11 @@ class Worker:
                 send({"type": "status", "msg": "🌾 Making it twice as big (Steppe)…"})
                 return decode(steppe_double(latents, st), keep=keep)
             self.pipe.decode = decode_bigger
-        er = a.get("sampler") == "er_sde" and not turbo
-        if er:  # 🎛 the er_sde sampler (Civitai's / ComfyUI's), in place of Euler for this picture
+        er = a.get("sampler") in ("er_sde", "dpmpp_sde") and not turbo
+        if er:  # 🎛 the er_sde or DPM++ SDE sampler (as ComfyUI / Civitai run them), in place of Euler for this picture
             import moss_image_mlx.pipeline as _P
             _euler = _P._sample
-            _P._sample = _er_sde_sample
+            _P._sample = _dpmpp_sde_sample if a.get("sampler") == "dpmpp_sde" else _er_sde_sample
         if weighted:
             try:
                 tok = getattr(self, "_tok", None)
@@ -411,6 +411,14 @@ class Worker:
 
 
 def _er_sde_sample(model, req, positive, negative, latents, on_step):
+    return _flow_sample(model, req, positive, negative, latents, on_step, "er_sde")
+
+
+def _dpmpp_sde_sample(model, req, positive, negative, latents, on_step):
+    return _flow_sample(model, req, positive, negative, latents, on_step, "dpmpp_sde")
+
+
+def _flow_sample(model, req, positive, negative, latents, on_step, kind):
     """moss_image_mlx.pipeline._sample with the er_sde sampler (flow_samplers.ErSde) in place of Euler: the same
     model calls, CFG, skipped layers and schedule; each step's picture guess (latents - σ·velocity) goes to ER-SDE,
     with fresh noise from the seed. (The turbo schedule keeps its own sampler.)"""
@@ -424,29 +432,40 @@ def _er_sde_sample(model, req, positive, negative, latents, on_step):
     sigmas = np.array(req.sigmas, dtype=np.float32) if req.sigmas else P.sigmas_for(req.steps, req.shift)
     timesteps = P.timesteps_for(sigmas)
     n = len(timesteps)
-    solver = flow_samplers.ErSde(sigmas)
-    key = mx.random.key((int(req.seed) * 7919 + 17) % 2**31)
-    for i, t in enumerate(timesteps):
+    solver = flow_samplers.DpmppSde(sigmas) if kind == "dpmpp_sde" else flow_samplers.ErSde(sigmas)
+    key = [mx.random.key((int(req.seed) * 7919 + 17) % 2**31)]
+
+    def fresh(shape):
+        key[0], sub = mx.random.split(key[0])
+        return mx.random.normal(shape, key=sub)
+
+    def guess(lat, sigma, i, t=None):  # the model's picture guess at σ (CFG and skipped layers as the pipeline does them)
+        t = float(sigma) * 1000.0 if t is None else float(t)  # (moss_image_mlx.scheduler.timesteps_for)
         skip_active = req.slg_start <= i / n < req.slg_stop
         guidance = req.step_guidance[i] if req.step_guidance else req.guidance
         do_cfg = guidance != 1.0 and negative is not None
-        if req.step_lora:
-            P.set_strength(model, req.step_lora[i], "default")
-        cond = model(latents, float(t), positive).astype(mx.float32)
+        cond = model(lat, t, positive).astype(mx.float32)
         prediction = cond
         if do_cfg:
             skip = req.uncond_skip_layers if (req.uncond_skip_layers and skip_active) else ()
-            uncond = model(latents, float(t), negative, skip).astype(mx.float32)
+            uncond = model(lat, t, negative, skip).astype(mx.float32)
             prediction = uncond + guidance * (cond - uncond)
         if req.slg_layers and req.slg_scale > 0 and skip_active:
-            skipped = model(latents, float(t), positive, req.slg_layers).astype(mx.float32)
+            skipped = model(lat, t, positive, req.slg_layers).astype(mx.float32)
             if not do_cfg:
                 prediction = skipped
             prediction = prediction + req.slg_scale * (cond - skipped)
+        return lat.astype(mx.float32) - float(sigma) * prediction
+
+    for i in range(n):
+        if req.step_lora:
+            P.set_strength(model, req.step_lora[i], "default")
         x = latents.astype(mx.float32)
-        denoised = x - float(sigmas[i]) * prediction
-        key, sub = mx.random.split(key)
-        latents = solver.step(i, x, denoised, mx.random.normal(x.shape, key=sub))
+        denoised = guess(x, sigmas[i], i, timesteps[i])  # (the step's own timestep, as before)
+        if kind == "dpmpp_sde":  # (a second model call at the step's midpoint)
+            latents = solver.step(i, x, denoised, lambda lat, s: guess(lat, s, i), lambda: fresh(x.shape))
+        else:
+            latents = solver.step(i, x, denoised, fresh(x.shape))
         mx.eval(latents)
         if on_step:
             on_step(i, n)

@@ -605,7 +605,7 @@ def handle_quick(cmd, a):
             r["nsfw"] = content.effective(r.get("nsfw_auto"), r["nsfw_mark"])
         return rows
     if cmd == "list_samplers":
-        return samplers.list_for(a.get("family", "sd15"))
+        return samplers.list_for(a.get("family", "sd15"), a.get("engine") or "")
     if cmd == "list_loras":
         all_marks = content.load_marks()
         marks, people = all_marks["loras"], all_marks["people_loras"]
