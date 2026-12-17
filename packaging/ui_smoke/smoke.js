@@ -302,6 +302,20 @@ const CHECK = `
       ["flow-preset-del", (vm) => { vm.tab = "flow"; vm.flowTemplate("swapanything", false);
                                     vm.editPresets = [{ name: "Cartoon to real", settings: {} }, { name: "A very long preset name that has to be cut short", settings: {} }];
                                     const e = vm.flow.nodes.find((x) => x.type === "edit"); vm.flowUi.editDel = e.id; vm.flowUi.editDelAsk = "Cartoon to real"; }],
+      ["i2i-own-klein", async (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.setI2iMode("edit");  // 🧩 your Klein file edits
+                                   if (!vm.models.some((m) => m.id === "file:/x/flux-2-klein-9b-dare-merged-int8mixedrow.safetensors"))
+                                     vm.models.push({ id: "file:/x/flux-2-klein-9b-dare-merged-int8mixedrow.safetensors", engine: "mlx", family: "flux2", klein: "9b",
+                                                      label: "flux-2-klein-9b-dare-merged-int8mixedrow · your FLUX.2 Klein 9B file", min_ram_gb: 0 });
+                                   const id = "file:/x/flux-2-klein-9b-dare-merged-int8mixedrow.safetensors";
+                                   if (!vm.editModelsOwnKlein().some((m) => m.id === id)) window.__errors.push("i2i-own-klein: your Klein file isn't an edit model");
+                                   vm.pickI2iModel("edit:" + id);
+                                   if (vm.form.i2i_mode !== "edit" || vm.editModelId() !== id) window.__errors.push("i2i-own-klein: picking it didn't make it the edit model: " + vm.editModelId());
+                                   if (vm.kleinSize(id) !== "9b") window.__errors.push("i2i-own-klein: its size isn't 9B");
+                                   await new Promise((r) => setTimeout(r, 400));
+                                   if (!vm.models.some((m) => m.id === id)) return;  // (the model list was reloaded meanwhile: nothing to check)
+                                   const opt = [...document.querySelectorAll('select[title^="The model Image to image uses"] option')].find((o) => o.value === "edit:" + id);
+                                   if (!opt) window.__errors.push("i2i-own-klein: not in the model list (" + document.querySelectorAll('select[title^="The model Image to image uses"]').length + " lists, mode " + vm.form.i2i_mode + ", 4B " + !!vm.editModel() + ", tab " + vm.tab + ")"); else if (!/Edit with words/.test(opt.textContent)) window.__errors.push("i2i-own-klein: option says " + opt.textContent);
+                                   const sel = opt && opt.closest("select"); if (sel && sel.value !== "edit:" + id) window.__errors.push("i2i-own-klein: the list shows " + sel.value); }],
       ["i2i-edit-presets", (vm) => { vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit";
                                      vm.editPresets = [{ name: "Keep my face", settings: { edit_model: "flux2_klein_mlx_q4", loras: [] } }];
                                      vm.editPresetOpen = true; vm.form.edit_loras = [{ name: "skin detail", weight: 0.7 }];

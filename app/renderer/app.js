@@ -520,6 +520,7 @@ const ZI_REAL_TAGS = [
 const ZI_REAL_SKIN = [...ZI_REAL_TAGS[0].tags, ...ZI_REAL_TAGS[1].tags];
 // ✏️ Krea 2 editing: conradlocke's edit LoRAs (V2: personal / non-commercial use, and the Krea 2 Community License)
 const KREA2_EDIT_IDS = ["krea2_turbo_mlx_mixed", "krea2_turbo_mlx_q4"];
+const KLEIN_EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"];  // the ready-made Kleins (your own Klein files edit too)
 const KREA2_EDIT_REPO = "conradlocke/krea2-identity-edit";
 const KREA2_EDIT_LORAS = { identity: "krea2_identity_edit_v2_r64.safetensors", general: "krea2_general_edit_v2_r64.safetensors" };
 const EDIT_RECIPES = [
@@ -2399,6 +2400,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🧩 Your own FLUX.2 Klein files edit in Image to image too</b> (a Klein 4B / 9B fine-tune or merge, e.g. a “dare merged int8” file): they're in Image to image's model list under <b>Your FLUX.2 Klein files · ✨ Edit with words</b>, as they already were in Chain. Klein looks and LoRA recipes use the 9B version for a 9B file.",
               "<b>🩹 Spot heal</b> brush (Image to image, and a Chain 🖼 Picture step's 🖌 window): paint over a spot, a blemish, a wire or a small thing, and when you let go it's filled in from around it, in a few seconds. The healed picture becomes the one you're working on, your selection stays, and <b>↶ Undo heal</b> takes a heal back. Keyboard: H.",
               "<b>⊕ Expand, ⊖ Contract and ◌ Feather</b> a selection, like Select → Modify in an image editor: type how many pixels, then grow the selection outwards (rounded), shrink it inwards, or soften its edge so a change blends in. In every selection toolbar: Image to image, Tools and Chain.",
               "<b>🖌 Select by hand in Chain</b>, with the same tools as Image to image: on a <b>🖼 Picture</b> step press <b>🖌 Select what to change…</b>, or on a <b>🎯 Select</b> step <b>🖌 Select on the picture…</b>. Click <b>👤 Subject</b> to pick the main thing in one go, or paint, lasso, box, wand or 🔍 type it; ＋ / － add or take away, ⇄ Invert swaps. The next step (✏️ Edit with words, 🔄 Redraw, 🎨 Style, 🌈 Gradient map…) then changes only that part: to remove something, say so there, e.g. “remove the dog and fill in what was behind it”. A Select painted by hand needs no words and runs no model, so it's instant.",
@@ -12690,7 +12692,7 @@ const protoartApp = createApp({
       const files = this.recipeFiles(r);
       if (files.h3) return files.h3;  // 🕺 a MiniMax-H3 recipe
       if (files.qwen21 && /^qwen21_/.test(this.form.edit_model || "") && this.editModelQwen()) return files.qwen21;  // 🌀 its Qwen 2.1 version
-      return (this.editModelId() === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"] || files["9b"];  // 🌀 9B only
+      return (this.kleinSize(this.editModelId()) === "9b" && files["9b"]) || files["4b"] || files["9b"];  // 🌀 9B only (or your 9B file)
     },
     recipeFiles(r) {  // 🔀 a recipe's LoRA files: its own, or its alternative version's when you picked that
       return (r && r.alt && (this.recipeAlt || {})[r.id] && r.alt.files) || (r && r.files) || {};
@@ -12722,7 +12724,7 @@ const protoartApp = createApp({
       // a few looks take their own settings (🔬 Ultra-detail: keep faces and colours), only while they're picked
       if (this._recipeSaved) { Object.assign(f, this._recipeSaved); this._recipeSaved = null; }
       if (r && r.set) { this._recipeSaved = Object.fromEntries(Object.keys(r.set).map((k) => [k, f[k]])); Object.assign(f, r.set); }
-      if (r && r.klein && !String(this.editModelId()).startsWith("flux2_klein")) {  // 🔬 Ultra-detail: Klein only
+      if (r && r.klein && !this.isKleinEdit(this.editModelId())) {  // 🔬 Ultra-detail: Klein only (your own Klein file counts)
         const nine = this.editModel9();
         this._recipeSaved = Object.assign(this._recipeSaved || {}, { edit_model: f.edit_model });  // back when you leave it
         f.edit_model = nine && !this.ramBlocked(nine) && !nine.auto_low_memory ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4";  // 8 GB Macs: 9B only when picked
@@ -14619,11 +14621,17 @@ const protoartApp = createApp({
       }
     },
     i2iModelValue() {  // what the Image to image model list shows as picked
-      if (this.i2iUsesKlein) return this.form.i2i_mode === "outpaint" ? "flux2_klein_mlx_q4" : this.editModelId();
+      if (this.i2iUsesKlein) {
+        if (this.form.i2i_mode === "outpaint") return "flux2_klein_mlx_q4";
+        const e = this.editModelId();
+        return KLEIN_EDIT_IDS.includes(e) || !this.isKleinEdit(e) ? e : "edit:" + e;  // (your Klein file: its ✨ Edit with words entry)
+      }
       if (this.i2iInpaintOnly) return (this.inpaintModel || {}).id || "";
       return this.form.model;
     },
     pickI2iModel(id) {  // Image to image's model list: FLUX.2 Klein means ✨ Edit with words (or Expand with its LoRA)
+      const ownEdit = String(id).startsWith("edit:");  // 🧩 your Klein file's ✨ Edit with words entry (its plain entry = 🔄 Change it)
+      if (ownEdit) id = id.slice(5);
       const m = this.models.find((x) => x.id === id);
       if (id === "flux_fill_mlx") {  // 🖌 FLUX.1 Fill: Edit with words on a painted area (or ↔ Expand, below the picture)
         if (m && !m.cached) return (this.error = "FLUX.1 Fill is made once from Black Forest Labs' files: press Download on its card in 📦 Models first (about 33.5 GB, gated: agree to its licence on Hugging Face).");
@@ -14670,7 +14678,7 @@ const protoartApp = createApp({
         if (!["edit", "camera", "combine"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
         return;
       }
-      if (id === "flux2_klein_mlx_q4" || id === "flux2_klein9b_mlx_q4") {
+      if (KLEIN_EDIT_IDS.includes(id) || ownEdit) {  // (the ready-made Kleins, and your own Klein file's edit entry)
         if (this.form.i2i_mode === "outpaint") { this.form.outpaint_engine = "klein"; return; }  // (the outpaint LoRA is for 4B)
         this.form.edit_model = id;
         return this.setI2iMode("edit");
@@ -14692,7 +14700,7 @@ const protoartApp = createApp({
     i2iModeWhy(mode) {
       const editIds = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "fibo2_turbo_mlx_q4", "h3_image", "moss_mlx"];
       if (["edit", "camera", "combine", "tryon", "mix", "headswap"].includes(mode)) {
-        const have = this.models.some((m) => editIds.includes(m.id) && this.isInstalled(m) && !(m.id === "moss_mlx" && mode !== "edit"));
+        const have = this.models.some((m) => editIds.includes(m.id) && this.isInstalled(m) && !(m.id === "moss_mlx" && mode !== "edit")) || this.editModelsOwnKlein().length > 0;
         return have ? "" : "Needs an edit model on this Mac: download FLUX.2 Klein 4B (Models tab; about 4 GB, fine on 8 GB Macs)";
       }
       const m = this.currentModel;
@@ -14709,6 +14717,16 @@ const protoartApp = createApp({
     },
     editModel() {  // the model Edit with words uses
       return this.models.find((m) => m.id === "flux2_klein_mlx_q4") || null;
+    },
+    editModelsOwnKlein() {  // 🧩 your own FLUX.2 Klein 4B / 9B files (a fine-tune or merge, e.g. a “dare merged int8”): edit like Klein
+      return this.models.filter((m) => m.engine === "mlx" && m.family === "flux2" && m.klein && !KLEIN_EDIT_IDS.includes(m.id) && this.isInstalled(m));
+    },
+    isKleinEdit(id) { return KLEIN_EDIT_IDS.includes(id) || this.editModelsOwnKlein().some((m) => m.id === id); },
+    kleinSize(id) {  // "4b" / "9b" for a Klein edit model
+      if (id === "flux2_klein9b_mlx_q4") return "9b";
+      if (id === "flux2_klein_mlx_q4") return "4b";
+      const m = this.models.find((x) => x.id === id);
+      return (m && m.klein) || "4b";
     },
     editModel9() {  // FLUX.2 Klein 9B, for Edit with words on Macs with 16 GB or more
       return this.models.find((m) => m.id === "flux2_klein9b_mlx_q4") || null;
@@ -14781,6 +14799,8 @@ const protoartApp = createApp({
       }
       if (this.form.edit_model === "fibo2_turbo_mlx_q4" && this.editModelFibo() && !this.ramBlocked(this.editModelFibo())
           && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "fibo2_turbo_mlx_q4";
+      const own = this.editModelsOwnKlein().find((m) => m.id === this.form.edit_model);  // 🧩 your own Klein file
+      if (own && !this.ramBlocked(own) && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return own.id;
       const nine = this.editModel9();
       return this.form.edit_model === "flux2_klein9b_mlx_q4" && nine && !this.ramBlocked(nine) ? nine.id : "flux2_klein_mlx_q4";
     },
@@ -15009,7 +15029,7 @@ const protoartApp = createApp({
       saveJSON("protoart.tfstars", this.tfStars);
     },
     batchLooks(which = this.lookBatch.which) {  // 🎭 the looks a batch runs: all, or ★ starred
-      const klein = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"].includes(this.editModelId());
+      const klein = this.isKleinEdit(this.editModelId());
       return EDIT_RECIPES.filter((r) => r.slots && r.group === "transform" && r.id !== "tf_ultra_detail" && !r.sec  // (an upscale, and 🛠 repairs, aren't looks)
         && (!r.files || this.editRecipeLora(r)) && (!r.klein || klein)
         && (which === "star" ? this.tfStars.includes(r.id) : true));
