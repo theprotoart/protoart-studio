@@ -149,3 +149,126 @@ class DpmppSde:
         if noise is not None and self.s_noise > 0 and p["n2"]:
             out = out + (p["n2"] * self.s_noise) * noise()
         return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# One-call-a-step samplers for flow models, the set Draw Things offers on them (Euler A, DPM++ 2M, UniPC; DDIM there
+# is plain Euler on a flow model): written from the maths, in data-prediction form with α = 1 - σ and
+# λ = log(α / σ). Each takes the step's picture guess (denoised = x - σ·velocity) and keeps the history it needs, so
+# MOSS's loop, mflux's scheduler hook and anything else can drive them. UniPC follows diffusers' UniPCMultistep
+# (bh2, order 2 with the corrector, lower order on the last step; Apache-2.0) and is checked against it in the tests.
+
+FLOW_KINDS = ("euler", "euler_a", "dpmpp_2m", "unipc")
+
+
+def _lam_flow(s):
+    if s <= 0:
+        return math.inf
+    s = min(s, 1.0 - 1e-4)  # (λ is -∞ at σ = 1)
+    return math.log((1.0 - s) / s)
+
+
+def substep_sigmas(steps):
+    """Draw Things' "Substep" schedule: for under 10 steps, fixed nodes 999, 899, 799… (÷1000) then 0, the spacing
+    distilled few-step models (Lightning, Hyper) were made with; None for 10 or more (the model's own schedule)."""
+    if not 1 <= int(steps) <= 9:
+        return None
+    return [(999 - 100 * k) / 1000.0 for k in range(int(steps))] + [0.0]
+
+
+class FlowMultistep:
+    """step(i, x, denoised, noise=None) → the sample at sigmas[i + 1]. noise: a function giving fresh unit noise shaped
+    like x (Euler A only). Steps can start past 0 (picture-to-picture); they must then go in order."""
+
+    def __init__(self, sigmas, kind="dpmpp_2m", eta=1.0):
+        if kind not in FLOW_KINDS:
+            raise ValueError(f"unknown flow sampler {kind!r}")
+        self.s = [float(v) for v in sigmas]
+        self.kind, self.eta = kind, float(eta)
+        self.n = len(self.s) - 1
+        self.hist = []  # [(step index, picture guess)]
+        self.last_x, self.last_order = None, 0
+
+    # -- the samplers ------------------------------------------------------------------------------------------------
+    def step(self, i, x, denoised, noise=None):
+        s, t = self.s[i], self.s[i + 1]
+        if self.kind == "euler":
+            return denoised if t <= 0 else (t / s) * x + (1.0 - t / s) * denoised
+        if self.kind == "euler_a":
+            return self._euler_a(s, t, x, denoised, noise)
+        if self.kind == "dpmpp_2m":
+            return self._dpmpp_2m(i, x, denoised)
+        return self._unipc(i, x, denoised)
+
+    def _euler_a(self, s, t, x, den, noise):
+        if t <= 0:
+            return den
+        down = t * (1.0 + (t / s - 1.0) * self.eta)  # σ_down (η = 1: t² / s)
+        a_t, a_d = 1.0 - t, 1.0 - down
+        x = (down / s) * x + (1.0 - down / s) * den  # Euler down to σ_down…
+        renoise = math.sqrt(max(0.0, t * t - (down * a_t / a_d) ** 2))
+        x = (a_t / a_d) * x  # …then rescaled to σ_t's signal level, with fresh noise for the rest
+        return x + renoise * noise() if (noise is not None and renoise > 0) else x
+
+    def _dpmpp_2m(self, i, x, den):
+        s, t = self.s[i], self.s[i + 1]
+        prev = self.hist[-1] if self.hist and self.hist[-1][0] == i - 1 else None
+        self.hist = [(i, den)]
+        if t <= 0:
+            return den
+        ls, lt = _lam_flow(s), _lam_flow(t)
+        h = lt - ls
+        d = den
+        if prev is not None:
+            r = (ls - _lam_flow(self.s[i - 1])) / h
+            d = (1.0 + 1.0 / (2.0 * r)) * den - (1.0 / (2.0 * r)) * prev[1]
+        return (t / s) * x - (1.0 - t) * math.expm1(-h) * d
+
+    # UniPC (predictor UniP and corrector UniC, bh2)
+    def _coeffs(self, h):
+        hh = -h
+        h_phi_1 = math.expm1(hh)
+        return hh, h_phi_1, h_phi_1  # (B(h) = e^hh - 1 for bh2)
+
+    def _unipc(self, i, x, den):
+        if self.last_x is not None and self.hist and self.hist[-1][0] == i - 1:
+            x = self._unic(i, x, den)
+        elif self.hist and self.hist[-1][0] != i - 1:
+            self.hist = []
+        self.hist = (self.hist + [(i, den)])[-2:]
+        order = min(2, len(self.hist), self.n - i)
+        self.last_x, self.last_order = x, order
+        return self._unip(i, x, order)
+
+    def _unip(self, i, x, order):
+        s0, t = self.s[i], self.s[i + 1]
+        m0 = self.hist[-1][1]
+        ls0, lt = _lam_flow(s0), _lam_flow(t)
+        h = lt - ls0
+        hh, h_phi_1, b_h = self._coeffs(h)
+        out = (t / s0) * x - (1.0 - t) * h_phi_1 * m0
+        if order == 2:
+            j, m1 = self.hist[-2]
+            rk = (_lam_flow(self.s[j]) - ls0) / h
+            out = out - (1.0 - t) * b_h * 0.5 * ((m1 - m0) / rk)
+        return out
+
+    def _unic(self, i, x_t, model_t):
+        s0, t = self.s[i - 1], self.s[i]
+        m0 = self.hist[-1][1]
+        ls0, lt = _lam_flow(s0), _lam_flow(t)
+        h = lt - ls0
+        hh, h_phi_1, b_h = self._coeffs(h)
+        order = self.last_order
+        out = (t / s0) * self.last_x - (1.0 - t) * h_phi_1 * m0
+        if order == 2 and len(self.hist) >= 2:
+            j, m1 = self.hist[-2]
+            rk = (_lam_flow(self.s[j]) - ls0) / h
+            hpk = h_phi_1 / hh - 1.0
+            b1 = hpk / b_h
+            hpk = hpk / hh - 0.5
+            b2 = hpk * 2.0 / b_h
+            det = 1.0 - rk  # R = [[1, 1], [rk, 1]]
+            rho0, rho1 = (b1 - b2) / det, (b2 - rk * b1) / det
+            return out - (1.0 - t) * b_h * (rho0 * ((m1 - m0) / rk) + rho1 * (model_t - m0))
+        return out - (1.0 - t) * b_h * (0.5 * (model_t - m0))

@@ -363,11 +363,12 @@ class Worker:
                 send({"type": "status", "msg": "🌾 Making it twice as big (Steppe)…"})
                 return decode(steppe_double(latents, st), keep=keep)
             self.pipe.decode = decode_bigger
-        er = a.get("sampler") in ("er_sde", "dpmpp_sde") and not turbo
-        if er:  # 🎛 the er_sde or DPM++ SDE sampler (as ComfyUI / Civitai run them), in place of Euler for this picture
+        samp = str(a.get("sampler") or "")
+        er = samp in MOSS_KINDS and not turbo
+        if er:  # 🎛 er_sde / DPM++ SDE (as ComfyUI and Civitai run them) or Draw Things' flow set, in place of Euler for this picture
             import moss_image_mlx.pipeline as _P
             _euler = _P._sample
-            _P._sample = _dpmpp_sde_sample if a.get("sampler") == "dpmpp_sde" else _er_sde_sample
+            _P._sample = (lambda *x, _k=samp: _flow_sample(*x, _k))
         if weighted:
             try:
                 tok = getattr(self, "_tok", None)
@@ -418,6 +419,22 @@ def _dpmpp_sde_sample(model, req, positive, negative, latents, on_step):
     return _flow_sample(model, req, positive, negative, latents, on_step, "dpmpp_sde")
 
 
+# the samplers this loop runs besides MOSS's own Euler: er_sde, DPM++ SDE, and Draw Things' flow set
+# (flow_samplers.FlowMultistep: Euler A, DPM++ 2M, UniPC; "_substep" = its 999, 899… steps for under 10 steps)
+MOSS_KINDS = ("er_sde", "dpmpp_sde", "euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep")
+
+
+def _moss_substep(steps, shift):
+    """Draw Things' Substep nodes shifted as MOSS shifts its own (σ' = shift·σ / (1 + (shift - 1)·σ)), on the
+    1000-step grid; None for 10 or more steps."""
+    import flow_samplers
+    raw = flow_samplers.substep_sigmas(steps)
+    if raw is None:
+        return None
+    sh = float(shift or 1.0)
+    return [round(sh * v / (1.0 + (sh - 1.0) * v) * 1000.0) / 1000.0 if v > 0 else 0.0 for v in raw]
+
+
 def _flow_sample(model, req, positive, negative, latents, on_step, kind):
     """moss_image_mlx.pipeline._sample with the er_sde sampler (flow_samplers.ErSde) in place of Euler: the same
     model calls, CFG, skipped layers and schedule; each step's picture guess (latents - σ·velocity) goes to ER-SDE,
@@ -430,9 +447,19 @@ def _flow_sample(model, req, positive, negative, latents, on_step, kind):
     if latents is None:
         latents = mx.array(P.randn((1, model.config["latent_channels"], req.height // 16, req.width // 16), req.seed))
     sigmas = np.array(req.sigmas, dtype=np.float32) if req.sigmas else P.sigmas_for(req.steps, req.shift)
+    if kind.endswith("_substep") and not req.sigmas:
+        sub = _moss_substep(req.steps, req.shift)
+        if sub is not None:
+            sigmas = np.array(sub, dtype=np.float32)
+        kind = kind[: -len("_substep")]
     timesteps = P.timesteps_for(sigmas)
     n = len(timesteps)
-    solver = flow_samplers.DpmppSde(sigmas) if kind == "dpmpp_sde" else flow_samplers.ErSde(sigmas)
+    if kind == "dpmpp_sde":
+        solver = flow_samplers.DpmppSde(sigmas)
+    elif kind == "er_sde":
+        solver = flow_samplers.ErSde(sigmas)
+    else:
+        solver = flow_samplers.FlowMultistep([float(v) for v in sigmas], kind)
     key = [mx.random.key((int(req.seed) * 7919 + 17) % 2**31)]
 
     def fresh(shape):
@@ -464,8 +491,10 @@ def _flow_sample(model, req, positive, negative, latents, on_step, kind):
         denoised = guess(x, sigmas[i], i, timesteps[i])  # (the step's own timestep, as before)
         if kind == "dpmpp_sde":  # (a second model call at the step's midpoint)
             latents = solver.step(i, x, denoised, lambda lat, s: guess(lat, s, i), lambda: fresh(x.shape))
-        else:
+        elif kind == "er_sde":
             latents = solver.step(i, x, denoised, fresh(x.shape))
+        else:
+            latents = solver.step(i, x, denoised, lambda: fresh(x.shape))
         mx.eval(latents)
         if on_step:
             on_step(i, n)

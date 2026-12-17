@@ -40,6 +40,10 @@ class Cancelled(Exception):
 FLUX_BASES = ("schnell", "dev", "krea-dev")
 FLUX2_BASES = ("flux2-klein-4b", "flux2-klein-9b", "flux2-klein-9b-kv", "flux2-klein-base-4b", "flux2-klein-base-9b")
 
+# The models whose generate_image takes a scheduler, so they get the flow samplers in samplers.MFLUX_FLOW (Krea 2,
+# FLUX 3, Ideogram 4 and FIBO 2 sample their own way)
+MFLUX_SAMPLER_FAMILIES = frozenset({"flux", "flux2", "zimage", "qwen", "qwen21", "ernie", "fibo"})
+
 # Every other model mflux can run is built and used the same way: its class, made with the model's config (found by
 # its mflux name, e.g. "z-image-turbo"), a folder of weights and LoRAs, then generate_image(...). So a newer model is
 # a catalog entry (its mflux name and, if mflux names its class differently, "module:Class"), not new code here.
@@ -1437,6 +1441,15 @@ class Worker:
                             "started": time.time(), "width": int(a["width"]), "height": int(a["height"])}
         kw = dict(seed=int(a["seed"]), prompt=a["prompt"], num_inference_steps=int(a["steps"]),
                   width=int(a["width"]), height=int(a["height"]), guidance=cfg)
+        samp = str(a.get("sampler") or "")
+        if samp not in ("", "flow_euler", "default") and self.family in MFLUX_SAMPLER_FAMILIES:
+            # 🎛 Draw Things' samplers (Euler A, DPM++ 2M, UniPC, Substep) on the model's own schedule (mflux_samplers)
+            import inspect
+            if "scheduler" in inspect.signature(m.generate_image).parameters:
+                import mflux_samplers
+                nm = mflux_samplers.scheduler_for(m, samp)
+                if nm:
+                    kw["scheduler"] = nm
         if self.family == "ernie":
             kw["negative_prompt"] = neg
         elif self.cls_path:

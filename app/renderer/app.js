@@ -340,20 +340,21 @@ const QUALITY_NEG = {
 // Recommended samplers per model type: quickest to a clean picture first (fewest model runs), then best quality.
 // (Pony / Illustrious / NoobAI were trained and tuned with Euler a, so it leads their quality list.)
 const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for each model type (no sampler in both)
-  sd15: { fast: ["unipc", "dpmpp_2m_karras", "dpmpp_2m_lu"], quality: ["dpmpp_sde_karras", "dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp"] },
-  sdxl: { fast: ["dpmpp_2m_karras", "unipc", "dpmpp_2m_lu"], quality: ["dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp", "euler_a"] },
+  sd15: { fast: ["unipc", "dpmpp_2m_karras", "dpmpp_2m_ays"], quality: ["dpmpp_sde_karras", "dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp"] },
+  sdxl: { fast: ["dpmpp_2m_karras", "dpmpp_2m_ays", "unipc"], quality: ["dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp", "euler_a"] },
   anime_xl: { fast: ["euler_a", "dpmpp_2m_karras", "unipc"], quality: ["dpmpp_2m_sde_karras", "dpmpp_2m_sde_exp", "euler_beta"] },
-  ernie: { fast: ["flow_euler"], quality: ["flow_euler_beta", "flow_euler_karras", "flow_euler_stochastic"] },
-  flux: { fast: ["flow_euler"], quality: ["flow_euler_beta", "flow_euler_karras"] },
-  flux2: { fast: ["flow_euler"], quality: [] },
+  ernie: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "flow_euler_beta"] },
+  // 🎛 the fast engine's flow models: their own Euler, and Draw Things' flow set (Euler A, DPM++ 2M, UniPC, Substep)
+  flux: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  flux2: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
   flux3: { fast: ["flow_euler"], quality: [] },
   ideogram4: { fast: ["flow_euler"], quality: [] },
-  // these run one flow sampler (Euler, the way each model was made); MiniMax-H3 always uses its own 6-step schedule
-  zimage: { fast: ["flow_euler"], quality: [] },
-  qwen21: { fast: ["flow_euler"], quality: [] },
+  zimage: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  qwen21: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  // these run their own sampler (the way each model was made); MiniMax-H3 always uses its own 6-step schedule
   krea2: { fast: ["flow_euler"], quality: [] },
   fibo2: { fast: ["flow_euler"], quality: [] },
-  moss: { fast: ["flow_euler"], quality: ["er_sde", "dpmpp_sde"] },  // (er_sde: what Civitai's generator uses for MOSS-Image; DPM++ SDE: two model calls a step)
+  moss: { fast: ["flow_euler", "dpmpp_2m"], quality: ["er_sde", "dpmpp_sde", "unipc"] },  // (er_sde: what Civitai's generator uses for MOSS-Image; DPM++ SDE: two model calls a step)
   h3: { fast: ["flow_euler"], quality: [] },
 };
 // 🎚 Denoise in Create works with the model types that can start from a picture
@@ -2401,6 +2402,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🎛 Draw Things' samplers, for every model they work on</b>: SD 1.5 / SDXL get the whole set (Euler A, DPM++ 2M, DPM++ SDE, UniPC, DDIM, PLMS, LCM, TCD, each with Trailing, AYS and Substep where Draw Things has them). FLUX.1, FLUX.2 Klein, Qwen-Image, Z-Image, ERNIE and MOSS-Image get Euler A, DPM++ 2M, UniPC and Substep (Trailing and AYS are these models' own spacing already). Krea 2, FLUX 3, Ideogram 4 and MiniMax-H3 keep their own samplers",
               "<b>📁 My looks in Chain</b>: your own menu of prompts in categories you make (Fashion › Streetwear, Art › Realism, Caricature…). Click a look to put its words in the step you've selected, or to add an ✏️ Edit with words step with them", "<b>Your own weights in Compare</b>: double-click or right-click a weight (or any number) to change it, e.g. 0.6 → 0.65, or press ＋ to add one", "<b>☕ Buy me a coffee</b>: Protoart Studio is free; if it helps you, there's a ☕ coffee button and a 💙 PayPal button in How to → Community &amp; support and in the Help menu",
               "<b>🧪 Test a LoRA</b> (Create → 🔬 Compare settings, now the simple way first): pick the LoRA to test and its weights (one picture each, left to right); your other LoRAs (a character LoRA, say) stay on as they are. Optional: a second LoRA's weights, one row each, e.g. a detail LoRA across and your character LoRA down. CFG, steps, samplers and seeds are under <i>More ways to compare</i>.",
               "<b>Compare settings works again</b>: its settings were being overwritten by the Library's side-by-side compare (they shared a name).",

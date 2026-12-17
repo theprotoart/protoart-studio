@@ -419,7 +419,7 @@ class SamplerTests(unittest.TestCase):
         ernie_ids = {s["id"] for s in samplers.list_for("ernie")}
         self.assertTrue(all(i.startswith("flow_") for i in ernie_ids))
         self.assertIn("dpmpp_2m_karras", {s["id"] for s in samplers.list_for("sdxl")})
-        self.assertEqual([x["id"] for x in samplers.list_for("flux")], ["flow_euler"])
+        self.assertEqual([x["id"] for x in samplers.list_for("flux")], ["flow_euler"] + ["euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep"])
         self.assertEqual(samplers.recommended_steps("flux", "flow_euler", 4)[0], 4)
 
     def test_sdxl_flavors(self):

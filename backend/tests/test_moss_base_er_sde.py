@@ -55,8 +55,9 @@ def test_er_sde_lands_on_the_data():
 def test_moss_samplers_and_base_model():
     import engine
     import samplers
-    assert [s["id"] for s in samplers.list_for("moss")] == ["flow_euler", "er_sde", "dpmpp_sde"]
-    assert [s["id"] for s in samplers.list_for("zimage")] == ["flow_euler"]
+    assert [s["id"] for s in samplers.list_for("moss")] == ["flow_euler", "er_sde", "dpmpp_sde"] + ["euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep"]
+    assert [s["id"] for s in samplers.list_for("zimage")] == ["flow_euler"] + ["euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep"]  # (Draw Things' flow set)
+    assert [s["id"] for s in samplers.list_for("krea2")] == ["flow_euler"]  # (its own sampler)
     b = engine.MODELS["moss_base_mlx"]
     assert b["moss_base"] and b["defaults"]["sampler"] == "er_sde" and b["license"] == "Apache-2.0"
 
@@ -110,5 +111,5 @@ def test_dpmpp_sde_lands_on_the_data_with_the_right_noise():
 
 def test_fast_engine_ernie_offers_only_what_it_runs():
     import samplers
-    assert [s["id"] for s in samplers.list_for("ernie", "mlx")] == ["flow_euler"]
+    assert [s["id"] for s in samplers.list_for("ernie", "mlx")] == ["flow_euler"] + ["euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep"]  # (mflux_samplers)
     assert len(samplers.list_for("ernie")) == 4  # (the standard engine's ERNIE: all four flow samplers)
