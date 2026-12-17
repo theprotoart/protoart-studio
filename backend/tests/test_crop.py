@@ -2,14 +2,20 @@
 from PIL import Image
 
 
-def test_crop_save(tmp_path, monkeypatch):
+def test_crop_save(tmp_path):
     import bee_backend
     import paths
     import library as L
-    monkeypatch.setattr(paths, "HOME", tmp_path)
-    monkeypatch.setattr(paths, "IMAGES_DIR", tmp_path / "images")
-    lib = L.Library(tmp_path / "lib.db")
-    monkeypatch.setattr(bee_backend, "library", lib)
+    saved = (paths.HOME, paths.IMAGES_DIR, bee_backend.library)
+    try:
+        paths.HOME, paths.IMAGES_DIR = tmp_path, tmp_path / "images"
+        bee_backend.library = L.Library(tmp_path / "lib.db")
+        _run(tmp_path, bee_backend.library, bee_backend)
+    finally:
+        paths.HOME, paths.IMAGES_DIR, bee_backend.library = saved
+
+
+def _run(tmp_path, lib, bee_backend):
     im = Image.new("RGB", (100, 60), (0, 0, 0))
     for x in range(100):
         for y in range(60):
