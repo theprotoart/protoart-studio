@@ -371,6 +371,91 @@ class Worker:
         self.reuse = {"skip": frozenset(), "next": 0, "prev": None, "reused": 0, "ratio": 0.0}
 
     SEEDVR2_REPO = "AbstractFramework/seedvr2-3b-4bit"  # SeedVR2 3B (ByteDance, Apache-2.0), 4-bit, mflux's layout
+    # 🌱 SeedVR2 7B for Macs with 32 GB or more: 8-bit (4-bit hurts the 7B badly, as its makers note), ~8 GB once
+    SEEDVR2_7B_REPO = "AbstractFramework/seedvr2-7b-8bit"
+    SEEDVR2_7B_MIN_RAM = 32
+
+    def _seedvr2_path(self, a, big):
+        from huggingface_hub import snapshot_download
+        repo = self.SEEDVR2_7B_REPO if big else self.SEEDVR2_REPO
+        try:
+            return snapshot_download(repo, local_files_only=True)
+        except Exception:
+            if not a.get("allow_download"):
+                raise RuntimeError(f"offline: SeedVR2 {'7B' if big else '3B'} isn't downloaded yet")
+            import huggingface_hub.constants as hc
+            hc.HF_HUB_OFFLINE = False
+            os.environ["HF_HUB_OFFLINE"] = "0"
+            send({"type": "status", "msg": f"🌱 Downloading SeedVR2 {'7B (first time only, ~8 GB)' if big else '3B (first time only, ~2 GB)'}…"})
+            try:
+                return snapshot_download(repo)
+            finally:
+                hc.HF_HUB_OFFLINE = True
+                os.environ["HF_HUB_OFFLINE"] = "1"
+
+    def seedvr2_frames(self, a):
+        """🎞 SeedVR2 on every frame of a video (frames_dir/*.png -> out_dir, same names), one seed for all, so a still
+        part stays the same from frame to frame. The model is loaded once and kept on 16 GB+ Macs; on smaller ones it's
+        loaded again for each frame (its transformer is let go before each decode, as for one picture)."""
+        import mlx.core as mx
+        from mflux.models.common.config import ModelConfig
+        from mflux.models.common.vae.tiling_config import TilingConfig
+        from mflux.models.seedvr2 import SeedVR2
+        import mflux.models.seedvr2.variants.upscale.seedvr2 as sv
+        from mflux.utils.scale_factor import ScaleFactor
+        big = a.get("size") == "7b"
+        if big and 0 < total_ram_gb() < self.SEEDVR2_7B_MIN_RAM:
+            raise RuntimeError(f"SeedVR2 7B needs a Mac with {self.SEEDVR2_7B_MIN_RAM} GB or more: use 3B")
+        self.model, self.key = None, None
+        gc.collect()
+        mx.clear_cache()
+        path = self._seedvr2_path(a, big)
+        cfg = ModelConfig.seedvr2_7b() if big else ModelConfig.seedvr2_3b()
+        keep = total_ram_gb() >= 16
+        frames = sorted(Path(a["frames_dir"]).glob("*.png"))
+        out_dir = Path(a["out_dir"])
+        out_dir.mkdir(parents=True, exist_ok=True)
+        factor = float(a.get("factor") or 2)
+        res = ScaleFactor(int(factor) if factor.is_integer() else factor)
+        seed = int(a.get("seed") or 42)
+        orig = sv.VAEUtil.decode
+        m = None
+        started = time.time()
+
+        def build():
+            mm = SeedVR2(model_path=path, model_config=cfg)
+            mm.tiling_config = TilingConfig(vae_decode_tile_size=256 if not keep else 512, vae_encode_tile_size=256,
+                                            vae_encode_tile_overlap=32)
+            return mm
+
+        def decode(*args, **kw):  # (small Macs: the transformer goes before decoding, as for one picture)
+            if not keep and m is not None:
+                m.transformer = None
+                gc.collect()
+                mx.clear_cache()
+            return orig(*args, **kw)
+        sv.VAEUtil.decode = decode
+        try:
+            for i, f in enumerate(frames):
+                if (out_dir / f.name).exists():
+                    continue  # (a run picked up again)
+                if m is None or (not keep):
+                    m = None
+                    gc.collect()
+                    mx.clear_cache()
+                    m = build()
+                img = m.generate_image(seed=seed, image_path=str(f), resolution=res, softness=float(a.get("softness") or 0.0))
+                img.save(str(out_dir / f.name))
+                each = (time.time() - started) / (i + 1)
+                send({"type": "progress", "step": i + 1, "steps": len(frames)})
+                send({"type": "status", "msg": f"🌱 SeedVR2 {'7B' if big else '3B'}: frame {i + 1} of {len(frames)} · about "
+                                               f"{max(1, round(each * (len(frames) - i - 1) / 60))} min to go"})
+        finally:
+            sv.VAEUtil.decode = orig
+            m = None
+            gc.collect()
+            mx.clear_cache()
+        return str(out_dir)
 
     def seedvr2(self, a):
         """🌱 SeedVR2 (ByteDance, Apache-2.0): a one-step diffusion upscaler that makes up real detail (skin, hair,
@@ -387,22 +472,12 @@ class Worker:
         gc.collect()
         mx.clear_cache()
         mx.set_cache_limit(1 << 30)
-        try:
-            path = snapshot_download(self.SEEDVR2_REPO, local_files_only=True)
-        except Exception:
-            if not a.get("allow_download"):
-                raise RuntimeError("offline: SeedVR2 isn't downloaded yet")
-            import huggingface_hub.constants as hc
-            hc.HF_HUB_OFFLINE = False
-            os.environ["HF_HUB_OFFLINE"] = "0"
-            send({"type": "status", "msg": "🌱 Downloading SeedVR2 (first time only, ~2 GB)…"})
-            try:
-                path = snapshot_download(self.SEEDVR2_REPO)
-            finally:
-                hc.HF_HUB_OFFLINE = True
-                os.environ["HF_HUB_OFFLINE"] = "1"
-        send({"type": "status", "msg": "🌱 SeedVR2 is adding detail…"})
-        m = SeedVR2(model_path=path, model_config=ModelConfig.seedvr2_3b())
+        big = a.get("size") == "7b"  # 🌱 SeedVR2 7B (32 GB+ Macs)
+        if big and 0 < total_ram_gb() < self.SEEDVR2_7B_MIN_RAM:
+            raise RuntimeError(f"SeedVR2 7B needs a Mac with {self.SEEDVR2_7B_MIN_RAM} GB or more: use 3B")
+        path = self._seedvr2_path(a, big)
+        send({"type": "status", "msg": f"🌱 SeedVR2 {'7B ' if big else ''}is adding detail…"})
+        m = SeedVR2(model_path=path, model_config=ModelConfig.seedvr2_7b() if big else ModelConfig.seedvr2_3b())
         m.tiling_config = TilingConfig(vae_decode_tile_size=256, vae_encode_tile_size=256, vae_encode_tile_overlap=32)
         orig = sv.VAEUtil.decode
 
@@ -1733,6 +1808,10 @@ def main():
             elif cmd == "seedvr2":  # 🌱 SeedVR2 3B (4-bit) upscale, nothing else kept loaded
                 _peak_gb(reset=True)
                 out = worker.seedvr2(msg)
+                send({"type": "done", "path": out, "peak_gb": _peak_gb()})
+            elif cmd == "seedvr2_frames":  # 🎞 SeedVR2 on a video's frames (loaded once where memory allows)
+                _peak_gb(reset=True)
+                out = worker.seedvr2_frames(msg)
                 send({"type": "done", "path": out, "peak_gb": _peak_gb()})
             elif cmd == "fibo_caption":  # ✍️ FIBO-vlm writes a FIBO 2.0 caption (nothing else is kept loaded)
                 send({"type": "done", "caption": worker.fibo_caption(msg)})

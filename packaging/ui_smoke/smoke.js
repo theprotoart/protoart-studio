@@ -963,10 +963,15 @@ const CHECK = `
                                     setTimeout(() => { vm.mock.prev = { data: "/tmp/p1.png", width: 600, height: 400, scale: 1, box: [0, 0, 600, 400], corners: [], turn: 0, found: true }; vm.mock.err = "";
                                                        const b = document.querySelector(".mock-blendif"); if (!b) window.__errors.push("i2i-mockup-blendif: no Blend If box"); else b.scrollIntoView({ block: "center" }); }, 60); }],
       ["chain-recolour", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = [];  // 🎨 Recolour template
-                                    vm.flowTemplate("recolour", false);
+                                    vm.flowTemplate("colourlayer", false);
                                     const w = vm.flow.nodes.find((n) => n.type === "wrap");
                                     if (!w || !w.wrapColourOn) { window.__errors.push("chain-recolour: no Wrap step with the colour on (template applied?)"); return; }
                                     vm.flow.sel = w.id; }],
+      ["video-upscale", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video";  // 🔍 Make a video bigger
+                                   vm.vidUp.video = "/tmp/clip.mp4"; vm.vidUp.how = "seedvr2";
+                                   setTimeout(() => { const c = document.querySelector(".vid-up"); if (!c) window.__errors.push("video-upscale: no panel"); else c.scrollIntoView({ block: "center" });
+                                                      const o = [...document.querySelectorAll(".vid-up option")].find((x) => x.value === "seedvr2_7b");
+                                                      if (!o) window.__errors.push("video-upscale: no 7B choice"); }, 60); }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");

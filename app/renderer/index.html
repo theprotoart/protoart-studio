@@ -2504,6 +2504,25 @@
         <span v-if="vid.msg" class="hint">{{ vid.msg }}</span>
       </div>
     </section>
+    <section class="card vid-up">
+      <h3 class="vid-head">🔍 Make a video bigger <span class="hint">any clip: yours, or one made here</span></h3>
+      <div class="vid-row"><span class="vid-label">Video</span>
+        <button class="ghost small" @click="vidUpPickFile" title="An .mp4 or .mov on this Mac">📂 Choose a video…</button>
+        <select v-if="vid.recent.length" @change="vidUp.video = $event.target.value" aria-label="Or one of your clips">
+          <option value="">or one of your clips…</option>
+          <option v-for="r in vid.recent.slice(0, 20)" :key="'vu' + r.id" :value="r.settings && r.settings.video">{{ (r.prompt || '').slice(0, 50) }} · {{ r.width }}×{{ r.height }}</option></select>
+        <span v-if="vidUp.video" class="hint" :title="vidUp.video">{{ vidUp.video.split('/').pop() }}</span>
+        <input ref="vidUpFile" type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" hidden @change="vidUpFile"></div>
+      <div class="vid-row"><span class="vid-label">With</span>
+        <select v-model="vidUp.how" aria-label="Upscaler">
+          <option value="seedvr2">🌱 SeedVR2 3B · real detail made up (slow: minutes a frame on 8 GB)</option>
+          <option value="seedvr2_7b" :disabled="(sys.ram_gb || 0) > 0 && sys.ram_gb < 32">🌱 SeedVR2 7B · the most detail ({{ (sys.ram_gb || 0) > 0 && sys.ram_gb < 32 ? 'needs a 32 GB Mac' : '32 GB+ Macs, ~8 GB once' }})</option>
+          <option v-for="u in UPSCALERS.filter((x) => /^real/.test(x.id))" :key="'vuu' + u.id" :value="u.id">{{ u.label }} · sharpens what's there (fast)</option>
+        </select>
+        <div class="seg"><button v-for="f in [2, 4]" :key="'vuf' + f" :class="{on: vidUp.factor === f}" :disabled="f === 4 && /^seedvr2/.test(vidUp.how)" @click="vidUp.factor = f">{{ f }}×</button></div></div>
+      <p class="hint">🌱 SeedVR2 goes frame by frame with one seed, so still parts stay put; a short clip (a few seconds) is best. Up to 720 frames at a time. The sound is kept. Real-ESRGAN takes seconds a frame and invents nothing.</p>
+      <div class="vid-go"><button class="primary" :disabled="!vidUp.video" @click="vidUpRun">🔍 Make it bigger</button></div>
+    </section>
     <section v-if="vid.recent.length" class="vid-list">
       <h3 class="vid-head">Your clips
         <button v-if="vidShown().length" class="ghost small" @click="vidClearAll" title="Take the clips off this screen (the videos stay in the Library and in their folder)">✕ Clear clips</button>
@@ -3947,7 +3966,7 @@
             <div class="up-pick">
               <select v-model="post.enh.upscaler" :title="upscaler().tip" :class="{'rec-sampler': !!upscaler().pick}">
                 <optgroup v-for="g in UPSCALER_GROUPS" :key="g.id" :label="g.label">
-                  <option v-for="u in upscalersIn(g.id)" :key="u.id" :value="u.id">{{ u.pick === 'fast' ? '⚡ ' : u.pick === 'quality' ? '★ ' : '' }}{{ u.label }} · {{ UPSCALER_SPEED[u.speed] }}</option>
+                  <option v-for="u in upscalersIn(g.id)" :key="u.id" :value="u.id" :disabled="!!u.min_ram && (sys.ram_gb || 0) > 0 && sys.ram_gb < u.min_ram">{{ u.pick === 'fast' ? '⚡ ' : u.pick === 'quality' ? '★ ' : '' }}{{ u.label }} · {{ UPSCALER_SPEED[u.speed] }}</option>
                 </optgroup>
               </select>
               <div class="sampler-picks">

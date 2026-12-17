@@ -3708,3 +3708,6 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .cmp-keys input.cmp-key-edit { width: 100%; min-width: 0; padding: 4px 6px; text-align: center; font-size: 12px; border: 1px solid var(--accent, #7aa2ff); border-radius: 6px; }
 button.cmp-key.own { font-style: italic; }
 button.cmp-key.add { opacity: .75; }
+/* 🔍 Video → Make a video bigger */
+.vid-up { display: flex; flex-direction: column; gap: 10px; }
+.vid-up select { max-width: 520px; }

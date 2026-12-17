@@ -90,6 +90,7 @@
       const s = load(KEY) || {};
       return {
         VideoLogic: Logic,
+        vidUp: { video: "", how: "seedvr2", factor: 2 },  // 🔍 Make a video bigger
         vid: { st: null, prompt: s.prompt || "", size: s.size || "480x480", seconds: s.seconds || 5, seed: "",
                recent: [], busy: false, msg: "", k: s.k || 0,
                quality: s.quality || "best", enlarge: s.enlarge === undefined ? true : !!s.enlarge,  // (the best setup on a small Mac: small, then enlarged)
@@ -101,6 +102,23 @@
       };
     },
     methods: {
+      // 🔍 Make a video bigger (any clip): 🌱 SeedVR2 3B / 7B frame by frame, or a Real-ESRGAN upscaler
+      vidUpPickFile() { this.$refs.vidUpFile && this.$refs.vidUpFile.click(); },
+      vidUpFile(e) {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (f) this.vidUp.video = window.bee.pathForFile(f);
+      },
+      async vidUpRun() {
+        const u = this.vidUp;
+        if (!u.video) return;
+        const factor = /^seedvr2/.test(u.how) ? 2 : u.factor;
+        try {
+          const rec = await this.runJob("video_upscale", { video: u.video, upscaler: u.how, factor });
+          if (rec && rec.id) this.vid.recent = [rec, ...(this.vid.recent || [])];
+          this.status = "🔍 The bigger video is in the Library (Videos)";
+        } catch (e) { this.error = e.message; }
+      },
       async openVideo() {
         this.tab = "video";
         await this.vidRefresh();

@@ -61,7 +61,7 @@ def test_seedvr2_upscaler():
     assert 'elif cmd == "seedvr2":' in worker and "AbstractFramework/seedvr2-3b-4bit" in worker
     assert "m.transformer = None" in worker and "vae_decode_tile_size=256" in worker
     eng = (ROOT / "backend" / "engine.py").read_text()
-    assert 'get("upscaler") == "seedvr2"' in eng and "def seedvr2_upscale(self, image, factor=2.0):" in eng
+    assert 'get("upscaler") in ("seedvr2", "seedvr2_7b")' in eng and "def seedvr2_upscale(self, image, factor=2.0, size=\"3b\"):" in eng
     assert '{ id: "seedvr2", group: "all"' in (ROOT / "app" / "renderer" / "app.js").read_text()
 
 

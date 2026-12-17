@@ -171,7 +171,7 @@
       steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "pic", at: [0, 1], name: "the logo or number" },
               { type: "select", at: [1, 0], words: "the shirt" }, { type: "wrap", at: [2, 0] }],
       links: [[0, 2], [2, 3], [1, 3, "design"]] },
-    { id: "recolour", cat: "style", icon: "🎨", label: "Recolour clothing or an object (colour layer, Multiply)", tip: "🎯 Select finds the shirt, then 🌀 Wrap's 🎨 Colour lays a flat colour on it in Multiply, like a Photoshop colour fill layer clipped to the selection: it keeps the folds and shading (no AI, so nothing else changes). Pick the colour on the Wrap step; 🎚 shadows keeps the darkest seams. Best on light clothes (Multiply only darkens)",
+    { id: "colourlayer", cat: "style", icon: "🎨", label: "Recolour clothing or an object (colour layer, Multiply)", tip: "🎯 Select finds the shirt, then 🌀 Wrap's 🎨 Colour lays a flat colour on it in Multiply, like a Photoshop colour fill layer clipped to the selection: it keeps the folds and shading (no AI, so nothing else changes). Pick the colour on the Wrap step; 🎚 shadows keeps the darkest seams. Best on light clothes (Multiply only darkens)",
       steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "select", at: [1, 0], words: "the shirt" },
               { type: "wrap", at: [2, 0], wrapColourOn: true, wrapColour: "#c0392b", wrapMap: "off" }],
       links: [[0, 1], [1, 2]] },

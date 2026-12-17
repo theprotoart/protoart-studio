@@ -35,7 +35,7 @@ def test_the_wrap_step_takes_a_design_and_sends_mockups_settings():
 def test_its_template_and_the_pages_controls():
     flow = (R / "flow.js").read_text()
     assert 'id: "wrapshirt"' in flow and '[1, 3, "design"]' in flow
-    assert 'design: from("design")' in flow and 'call("mockup_save", { product: path, design, place, area: mask || null })' in flow
+    assert 'design: from("design")' in flow and 'call("mockup_save", { product: path, design: design || "", place, area: mask || null })' in flow
     html = (R / "index.html").read_text()
     assert "n.type === 'wrap'" in html and "mockWrap(o[0])" in html and "mock-paint" in html
     assert "'combine', 'mockup', 'recolor'].includes(form.i2i_mode)" in html  # 🖌 the print area is painted on the picture

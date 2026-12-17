@@ -331,6 +331,26 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
             "timings": timings, "guards": guards, "prompt_used": prompt}
 
 
+def UPSCALER_RUN(python, work, factor, upscaler, on_progress, cancel_event=None):
+    """h3_video_upscale.py on work/video.mp4 (any Real-ESRGAN upscaler, any factor) -> work/video_<factor>x….mp4;
+    on_progress({"step", "steps"}). (🔍 Video → Make a video bigger.)"""
+    import re
+    import subprocess
+    p = subprocess.Popen([str(python), str(HERE / "h3_video_upscale.py"), str(work), f"{float(factor):g}", upscaler],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(HERE))
+    tail = []
+    for line in p.stdout:
+        tail = (tail + [line.rstrip()])[-12:]
+        if cancel_event is not None and cancel_event.is_set():
+            p.kill()
+            raise h3_engine.Cancelled()
+        m = re.search(r"frame (\d+)/(\d+)", line)
+        if m:
+            on_progress({"step": int(m.group(1)), "steps": int(m.group(2))})
+    if p.wait() != 0:
+        raise VideoError("Making the video bigger failed:\n" + "\n".join(tail[-6:]))
+
+
 def _enlarge(python, work, on_event, cancel_event=None):
     """🔍 Every frame of work/video.mp4 2× (h3_video_upscale.py, in the fast engine's Python, which has PyTorch);
     the bigger clip and poster replace the small ones."""

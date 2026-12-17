@@ -2793,6 +2793,123 @@ class Engine:
         self.emit({"type": "image", "record": rec})
         return rec
 
+    VIDEO_UPSCALE_MAX_FRAMES = {"seedvr2": 720, "seedvr2_7b": 720}  # (SeedVR2: minutes a frame on small Macs)
+
+    def video_upscale(self, args):
+        """🔍 A video made bigger: every frame through 🌱 SeedVR2 (3B, or 7B on 32 GB+ Macs; real detail made up, one
+        seed for all frames so still parts stay put; minutes a frame on an 8 GB Mac) or a Real-ESRGAN upscaler (fast,
+        sharpens what's there), the sound kept, saved to the Library as a new video."""
+        import cv2
+        import shutil
+        import tempfile
+        import faceswap_video as fv
+        import mlx_engine
+        import net
+        from PIL import Image
+        src = str(args.get("video") or "")
+        if not src or not os.path.exists(src):
+            raise UserError("Pick the video to make bigger first.")
+        how = str(args.get("upscaler") or "seedvr2")
+        factor = float(args.get("factor") or 2)
+        info = fv.probe(src)
+        n_frames = info["frames"] or int(info["seconds"] * info["fps"])
+        seed_kind = how in ("seedvr2", "seedvr2_7b")
+        if seed_kind and n_frames > self.VIDEO_UPSCALE_MAX_FRAMES[how]:
+            raise UserError(f"That clip has {n_frames} frames: SeedVR2 takes up to {self.VIDEO_UPSCALE_MAX_FRAMES[how]} at a "
+                            "time (about 30 seconds at 24 fps). Trim it first, or use a Real-ESRGAN upscaler.")
+        if how == "seedvr2_7b" and 0 < total_ram_gb() < 32:
+            raise UserError("SeedVR2 7B needs a Mac with 32 GB or more: pick SeedVR2 3B.")
+        tmp = Path(tempfile.mkdtemp(prefix="vidup_", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").is_dir() else None))
+        started = time.time()
+        try:
+            frames_dir, out_dir = tmp / "in", tmp / "out"
+            frames_dir.mkdir()
+            cap = cv2.VideoCapture(src)
+            k = 0
+            while True:
+                ok, bgr = cap.read()
+                if not ok:
+                    break
+                if bgr.shape[1] % 2 or bgr.shape[0] % 2:
+                    bgr = bgr[: bgr.shape[0] // 2 * 2, : bgr.shape[1] // 2 * 2]
+                cv2.imwrite(str(frames_dir / f"{k:05d}.png"), bgr)
+                k += 1
+            cap.release()
+            if not k:
+                raise UserError(f"Couldn't read any frames from {os.path.basename(src)}.")
+            self.unload()
+            self.loaded_key = None
+            if self.mlx is None:
+                self.mlx = mlx_engine.MlxEngine(self.emit, self.cancel_event, self.pause_event)
+            self.mlx.install()
+            if seed_kind:
+                self.emit({"type": "status", "msg": f"🌱 SeedVR2: {k} frames to do…"})
+                try:
+                    self.mlx.request({"cmd": "seedvr2_frames", "frames_dir": str(frames_dir), "out_dir": str(out_dir),
+                                      "factor": factor, "size": "7b" if how == "seedvr2_7b" else "3b",
+                                      "seed": int(args.get("seed") or 42), "allow_download": net.is_online()},
+                                     on_event=lambda ev: ev.get("type") in ("status", "progress") and self.emit(
+                                         ev if ev.get("type") == "status" else {"type": "progress", "image": 1, "images": 1,
+                                                                                "step": ev["step"], "steps": ev["steps"]}),
+                                     finish=("done",))
+                except mlx_engine.CancelledError:
+                    raise Cancelled()
+                except mlx_engine.EngineError as e:
+                    raise UserError(f"SeedVR2 didn't finish: {e}")
+                finally:
+                    self.mlx.stop()
+            else:  # a Real-ESRGAN upscaler, frame by frame (h3_video_upscale.py, in the fast engine's Python)
+                import h3_video_engine as hve
+                (tmp / "video.mp4").unlink(missing_ok=True)
+                shutil.copyfile(src, tmp / "video.mp4")
+                hve.UPSCALER_RUN(mlx_engine.PY, tmp, factor, how, lambda ev: self.emit(
+                    {"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]}), self.cancel_event)
+                big = next(iter(tmp.glob(f"video_{factor:g}x*.mp4")), None)
+                if big is None:
+                    raise UserError("The upscaler didn't write the bigger video.")
+                cap = cv2.VideoCapture(str(big))
+                out_dir.mkdir()
+                j = 0
+                while True:
+                    ok, bgr = cap.read()
+                    if not ok:
+                        break
+                    cv2.imwrite(str(out_dir / f"{j:05d}.png"), bgr)
+                    j += 1
+                cap.release()
+            outs = sorted(out_dir.glob("*.png"))
+            if not outs:
+                raise UserError("No frames came back.")
+            first = cv2.imread(str(outs[0]))
+            size = (first.shape[1] // 2 * 2, first.shape[0] // 2 * 2)
+            day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
+            day.mkdir(parents=True, exist_ok=True)
+            stem = f"{datetime.now().strftime('%H%M%S')}_{Path(src).stem[:40]}_{factor:g}x_video"
+            dst, poster, wav = day / f"{stem}.mp4", day / f"{stem}.png", day / f"{stem}.wav"
+            vw = fv.open_writer(dst, info["fps"], size)
+            try:
+                for f in outs:
+                    bgr = cv2.imread(str(f))
+                    if (bgr.shape[1], bgr.shape[0]) != size:
+                        bgr = cv2.resize(bgr, size, interpolation=cv2.INTER_LANCZOS4)
+                    vw.write(bgr)
+            finally:
+                vw.release()
+            Image.open(outs[0]).convert("RGB").save(poster)
+            has_sound = fv.extract_audio(src, wav)
+            label = {"seedvr2": "SeedVR2 3B", "seedvr2_7b": "SeedVR2 7B"}.get(how, how)
+            settings = {"prompt": f"🔍 {os.path.basename(src)} {factor:g}× bigger ({label})", "model": label, "negative_prompt": "",
+                        "seed": int(args.get("seed") or 42) if seed_kind else 0, "width": size[0], "height": size[1],
+                        "video": str(dst), "fps": info["fps"], "frames": len(outs), "clip_seconds": round(len(outs) / info["fps"], 1),
+                        "seconds": round(time.time() - started, 1), **({"audio": str(wav)} if has_sound else {}),
+                        "video_upscale": {"from": src, "factor": factor, "upscaler": how}}
+            rec = self.library.add_image(str(poster), settings, kind="video")
+            self.emit({"type": "image", "record": rec})
+            print(f"[timing] 🔍 video {factor:g}x with {label}: {len(outs)} frames in {time.time() - started:.0f}s", flush=True)
+            return rec
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def _check_clip(self, video, every_s=1.0):
         """🎬 A clip made with an adult LoRA from a picture of someone: a frame every second is checked as a swapped
         picture is (_swap_safeguard); an explicit one stops it (UserError: the clip isn't saved)."""
@@ -4595,7 +4712,7 @@ class Engine:
         print(f"[timing] 🎨 Kandinsky ImageSR: {time.time() - started:.0f}s {info}", flush=True)
         return out
 
-    def seedvr2_upscale(self, image, factor=2.0):
+    def seedvr2_upscale(self, image, factor=2.0, size="3b"):
         """🌱 SeedVR2 3B (ByteDance, Apache-2.0) in the fast engine: factor× bigger with real detail made up (a few
         minutes on 8 GB). Everything else is let go first; the worker lets SeedVR2 go after."""
         import mlx_engine
@@ -4610,7 +4727,7 @@ class Engine:
         self.mlx.install()
         started = time.time()
         try:
-            self.mlx.request({"cmd": "seedvr2", "image": str(tin), "out": str(tout), "factor": float(factor),
+            self.mlx.request({"cmd": "seedvr2", "image": str(tin), "out": str(tout), "factor": float(factor), "size": size,
                               "allow_download": net.is_online()},
                              on_event=lambda ev: ev.get("type") == "status" and self.emit(ev), finish=("done",))
             out = Image.open(tout).convert("RGB")
@@ -6814,7 +6931,7 @@ class Engine:
                 settings["canny"] = {"low": low, "high": high}
                 continue
             if step == "enhance" and (args.get("options") or {}).get("instant") \
-                    and (args.get("options") or {}).get("upscaler") == "seedvr2":
+                    and (args.get("options") or {}).get("upscaler") in ("seedvr2", "seedvr2_7b"):
                 o = args.get("options") or {}
                 factor = float(o.get("upscale_factor") or 2)
                 if o.get("short_side"):  # (ComfyUI's SeedVR2 node: a short side to reach, and a cap on the long side)
@@ -6822,8 +6939,11 @@ class Engine:
                     if o.get("max_side"):
                         factor = min(factor, float(o["max_side"]) / max(1, max(out.size)))
                     factor = max(1.0, min(4.0, factor))
-                out = self.seedvr2_upscale(out, factor)
-                settings["enhance"] = {"instant": True, "upscaler": "SeedVR2 3B (4-bit)", "upscale_factor": factor}
+                big = o.get("upscaler") == "seedvr2_7b"  # 🌱 7B: 32 GB+ Macs
+                if big and 0 < total_ram_gb() < 32:
+                    raise UserError("SeedVR2 7B needs a Mac with 32 GB or more: pick SeedVR2 (3B).")
+                out = self.seedvr2_upscale(out, factor, size="7b" if big else "3b")
+                settings["enhance"] = {"instant": True, "upscaler": "SeedVR2 7B (8-bit)" if big else "SeedVR2 3B (4-bit)", "upscale_factor": factor}
                 continue
             if step == "enhance" and (args.get("options") or {}).get("instant") \
                     and (args.get("options") or {}).get("upscaler") == "kandinsky":
