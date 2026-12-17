@@ -956,6 +956,17 @@ const CHECK = `
                                     setTimeout(() => { vm.mock.prev = { data: "/tmp/p1.png", width: 600, height: 400, scale: 1, box: [0, 0, 600, 400], corners: [], turn: 0, found: true }; vm.mock.err = "";
                                                        const t = document.querySelector(".mockup-card"); if (!t) window.__errors.push("i2i-mockup-wrap: no mockup card");
                                                        const mp = document.querySelector(".mock-paint"); if (!mp) window.__errors.push("i2i-mockup-wrap: no print-area tools"); else mp.scrollIntoView({ block: "center" }); }, 60); }],
+      ["i2i-mockup-blendif", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // 🎚 Blend If + 🎨 colour layer
+                                    vm.setI2iMode("mockup"); vm.mock.design = ""; vm.mock.colourOn = true; vm.mockUnder(1, 60); vm.mockUnder(0, 90);
+                                    const pl = vm.mockPlace();
+                                    if (!pl.color || !pl.under || pl.under[0] !== 90 || pl.under[1] !== 90) window.__errors.push("i2i-mockup-blendif: place is " + JSON.stringify(pl));
+                                    setTimeout(() => { vm.mock.prev = { data: "/tmp/p1.png", width: 600, height: 400, scale: 1, box: [0, 0, 600, 400], corners: [], turn: 0, found: true }; vm.mock.err = "";
+                                                       const b = document.querySelector(".mock-blendif"); if (!b) window.__errors.push("i2i-mockup-blendif: no Blend If box"); else b.scrollIntoView({ block: "center" }); }, 60); }],
+      ["chain-recolour", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = [];  // 🎨 Recolour template
+                                    vm.flowTemplate("recolour", false);
+                                    const w = vm.flow.nodes.find((n) => n.type === "wrap");
+                                    if (!w || !w.wrapColourOn) { window.__errors.push("chain-recolour: no Wrap step with the colour on (template applied?)"); return; }
+                                    vm.flow.sel = w.id; }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");

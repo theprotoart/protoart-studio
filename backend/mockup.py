@@ -200,9 +200,18 @@ def compose(product, design, o, area=None, depth=None):
     h, w = mask.shape
     box = area_box(mask) if found else (0, 0, w, h)
     turn = o.get("turn", "auto")
+    if design is None:  # 🎨 a colour layer only
+        if _hex(o.get("color")) is None:
+            raise MockupError("Add your design (the picture to print on it), or pick a 🎨 colour.")
+        design, turn = np.zeros((2, 2, 4), np.uint8), 0
     turn = auto_turn(design.shape, box) if turn in (None, "auto") else int(turn)
     corners = o.get("corners")
-    if corners:
+    colour = _hex(o.get("color"))
+    if colour is not None:  # 🎨 a colour layer, clipped to the area (Photoshop's fill layer with a clipping mask)
+        layer = np.zeros((h, w, 4), np.uint8)
+        layer[..., :3], layer[..., 3] = colour, 255
+        area = mask
+    elif corners:
         layer = _pin(design, corners, (w, h), turn)
         quad = np.zeros((h, w), np.uint8)
         cv2.fillConvexPoly(quad, np.int32(np.round(corners)), 1)
@@ -213,7 +222,7 @@ def compose(product, design, o, area=None, depth=None):
                        float(o.get("dx", 0) or 0), float(o.get("dy", 0) or 0), float(o.get("angle", 0) or 0), turn)
         area = mask
     wx, wy = float(o.get("wrap_x") or 0), float(o.get("wrap_y") or 0)
-    if wx > 0 or wy > 0:  # 🌀 bent to follow the shape under it
+    if (wx > 0 or wy > 0) and colour is None:  # 🌀 bent to follow the shape under it
         use_depth = o.get("wrap_map") == "depth" and depth is not None
         layer = wrap(layer, wrap_map(product, depth if use_depth else None), area, wx, wy)
     base = product[..., :3].astype(np.float32)
@@ -225,12 +234,37 @@ def compose(product, design, o, area=None, depth=None):
                 float(np.clip(o.get("print", 0.85), 0, 1)))
     opacity = float(np.clip(o.get("opacity", 1.0) if o.get("opacity") is not None else 1.0, 0, 1))
     a = (layer[..., 3:4].astype(np.float32) / 255) * area[..., None] * opacity
+    if o.get("under"):  # 🎚 Blend If · Underlying layer: hidden over the product's darkest / lightest parts
+        a = a * blend_if(lum, o["under"])[..., None]
     out = base * (1 - a) + np.clip(ink, 0, 255) * a
     res = np.dstack([out.round().astype(np.uint8), product[..., 3]])
     return res, {"box": list(box), "found": bool(found), "corners": corners or default_corners(box), "turn": turn}
 
 
 BLENDS = ("multiply", "softlight", "overlay", "normal", "torn")
+
+
+def _hex(c):
+    """"#rrggbb" -> [r, g, b] (uint8), else None."""
+    import re
+    if isinstance(c, str) and re.fullmatch(r"#?[0-9a-fA-F]{6}", c.strip()):
+        c = c.strip().lstrip("#")
+        return np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], np.uint8)
+    return None
+
+
+def blend_if(lum, under):
+    """Photoshop's Blend If, Underlying Layer: [black, black_split, white_split, white] (0-255). Where the product
+    under it is darker than `black` the layer is hidden, fading in up to `black_split` (Alt-dragging the triangle
+    apart); the same at the light end, between `white_split` and `white`. -> 0..1 at the picture's size."""
+    b0, b1, w0, w1 = [float(v) for v in (list(under) + [0, 0, 255, 255])[:4]]
+    b1, w0 = max(b0, b1), min(w0, w1)
+    vis = np.ones_like(lum, np.float32)
+    if b1 > 0:
+        vis *= np.clip((lum - b0) / max(b1 - b0, 1.0), 0, 1) if b1 > b0 else (lum >= b0).astype(np.float32)
+    if w0 < 255:
+        vis *= np.clip((w1 - lum) / max(w1 - w0, 1.0), 0, 1) if w1 > w0 else (lum <= w1).astype(np.float32)
+    return vis
 
 
 def _noise(h, w, cell, rng):
@@ -325,7 +359,7 @@ def _depth(path):
 def preview(product_path, design_path, o, side=MAX_PREVIEW, area=None):
     """area: a painted print area (any size). -> (RGBA small, info with box/corners in the FULL picture's pixels, scale)"""
     prod, k = _shrink(_load(product_path), side)
-    des, _k = _shrink(_load(design_path), side * 2)
+    des = _shrink(_load(design_path), side * 2)[0] if design_path else None  # (none for a 🎨 colour layer)
     res, info = compose(prod, des, scaled(o, k), _sized(area, prod.shape), _sized(_depth(o.get("depth")), prod.shape))
     info["box"] = [round(v / k) for v in info["box"]]
     info["corners"] = [[round(x / k), round(y / k)] for x, y in info["corners"]]
@@ -335,4 +369,5 @@ def preview(product_path, design_path, o, side=MAX_PREVIEW, area=None):
 
 def full(product_path, design_path, o, area=None):
     prod = _load(product_path)
-    return compose(prod, _load(design_path), o, _sized(area, prod.shape), _sized(_depth(o.get("depth")), prod.shape))
+    return compose(prod, _load(design_path) if design_path else None, o, _sized(area, prod.shape),
+                   _sized(_depth(o.get("depth")), prod.shape))

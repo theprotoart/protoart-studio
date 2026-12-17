@@ -1975,7 +1975,11 @@
               <label class="fn-range" title="The design's size in the area (100% = as big as fits)">⤢ <input type="range" min="0.2" max="1.5" step="0.05" :value="n.wrapScale ?? 0.8" @input="n.wrapScale = +$event.target.value" @change="flowSave()"> {{ Math.round((n.wrapScale ?? 0.8) * 100) }}%</label>
               <div class="fn-scale"><span>Look</span>
                 <div class="seg mod-seg"><button v-for="o in [['multiply', 'Printed', 'Ink on it: the folds\' light and shade show through'], ['softlight', 'Dyed', 'The design tints it, its texture stays'], ['normal', 'Sticker', 'The design as it is']]" :key="o[0]" :class="{on: (n.wrapBlend || 'multiply') === o[0]}" :title="o[2]" @click="n.wrapBlend = o[0]; flowSave()">{{ o[1] }}</button></div></div>
-              <div class="hint">Cable the logo or number into <b>design</b>. After a 🎯 Select (“the shirt”) it goes only there, else on the product's outline (or the whole picture). Image to image → 🛹 Mockup shows it live.</div>
+              <div class="fn-scale" title="🎨 A flat colour instead of a design, only in the selected area, in Multiply: recolours a light shirt or object and keeps its folds"><span>🎨 Colour</span>
+                <button class="ghost small" :class="{on: n.wrapColourOn}" @click="n.wrapColourOn = !n.wrapColourOn; if (!n.wrapColour) n.wrapColour = '#c0392b'; flowSave()">{{ n.wrapColourOn ? 'on' : 'off' }}</button>
+                <input v-if="n.wrapColourOn" type="color" :value="n.wrapColour || '#c0392b'" @input="n.wrapColour = $event.target.value" @change="flowSave()" aria-label="Colour"></div>
+              <label class="fn-range" title="🎚 Blend if · underlying layer: left off over the darkest parts under it (shadows, seams), fading in a little above this">🎚 shadows <input type="range" min="0" max="160" step="1" :value="n.wrapShadows ?? 0" @input="n.wrapShadows = +$event.target.value" @change="flowSave()"> {{ n.wrapShadows ?? 0 }}</label>
+              <div class="hint">Cable the logo or number into <b>design</b> (or turn on 🎨 Colour: no design needed). After a 🎯 Select (“the shirt”) it goes only there, else on the product's outline (or the whole picture). Image to image → 🛹 Mockup shows it live.</div>
             </template>
             <template v-else-if="n.type === 'stack'">
               <div class="fn-scale"><span>Layers</span>
@@ -5921,6 +5925,18 @@
           <div class="row mock-row" title="Photoshop's Displace filter: the design bends with the folds of a shirt or the curve of a mug, by a map of the picture">🌀 Wrap
             <div class="seg"><button v-for="o in [['off', 'Flat', 'Printed flat (as before)'], ['light', 'Light & shade', 'Bent by the picture’s own light and shade: folds, creases and wrinkles (Photoshop’s usual displacement map)'], ['depth', 'Depth', 'Bent by how near each part is (Depth Anything, read once per picture): round things like a chest, a mug, a ball']]" :key="o[0]" :class="{on: mock.wrap === o[0]}" :disabled="mock.depthBusy" @click="mockWrap(o[0])" :title="o[2]">{{ o[1] }}</button></div>
             <span v-if="mock.depthBusy" class="hint">reading the depth…</span>
+          </div>
+          <div class="row mock-row" title="🎨 A flat colour instead of the design, only in the print area (a fill layer with a clipping mask): with Multiply, a light shirt or object takes the colour and keeps its folds and shading">🎨 Colour layer
+            <button class="ghost small" :class="{on: mock.colourOn}" @click="mockSet('colourOn', !mock.colourOn)">{{ mock.colourOn ? 'on' : 'off' }}</button>
+            <input v-if="mock.colourOn" type="color" :value="mock.colour" @input="mockSet('colour', $event.target.value)" aria-label="Colour">
+            <span v-if="mock.colourOn" class="hint">Multiply darkens: works on light clothes and objects</span>
+          </div>
+          <div class="mock-blendif" title="Photoshop's Blending Options → Blend If → Underlying Layer: where the product under it is very dark or very light, the design (or colour) is left off, so shadows, seams and shine come through. Each end has two handles: apart, it fades in between">
+            <div class="row mock-row">🎚 Blend if · underlying layer <button v-if="mockUnderOn()" class="link small" @click="mockSet('under', [0, 0, 255, 255])">reset</button></div>
+            <label class="mock-slider">Shadows from <input type="range" min="0" max="255" step="1" :value="mock.under[0]" @input="mockUnder(0, +$event.target.value)"> {{ mock.under[0] }}</label>
+            <label class="mock-slider">… fully on at <input type="range" min="0" max="255" step="1" :value="mock.under[1]" @input="mockUnder(1, +$event.target.value)"> {{ mock.under[1] }}</label>
+            <label class="mock-slider">Highlights fade from <input type="range" min="0" max="255" step="1" :value="mock.under[2]" @input="mockUnder(2, +$event.target.value)"> {{ mock.under[2] }}</label>
+            <label class="mock-slider">… gone at <input type="range" min="0" max="255" step="1" :value="mock.under[3]" @input="mockUnder(3, +$event.target.value)"> {{ mock.under[3] }}</label>
           </div>
           <template v-if="mock.wrap !== 'off'">
             <label class="mock-slider" title="How far the design moves left / right with the shape (Photoshop's Horizontal scale)">↔ Horizontal <input type="range" min="0" max="2" step="0.05" :value="mock.wrapX" @input="mockSet('wrapX', +$event.target.value)"> {{ Math.round(mock.wrapX * 100) }}%</label>

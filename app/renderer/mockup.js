@@ -13,7 +13,9 @@
                 // 🌀 Wrap (Photoshop's Displace): off, or bent by the product's light and shade, or by its depth
                 wrap: "off", wrapX: 0.6, wrapY: 0.6, depth: "", depthFor: "", depthBusy: false,
                 // 📜 Torn paper: the design (a second picture) shows through a torn hole where you paint
-                torn: false, edge: 0.5, seed: 0 },
+                torn: false, edge: 0.5, seed: 0,
+                // 🎚 Blend If (Underlying layer): [shadows from, fully on at, highlights fade from, gone at]; 🎨 a colour layer
+                under: [0, 0, 255, 255], colourOn: false, colour: "#c0392b" },
       };
     },
     watch: {
@@ -36,6 +38,7 @@
         const m = this.mock;
         if (m.torn) return { blend: "torn", edge: m.edge, seed: m.seed, scale: m.scale, dx: m.dx, dy: m.dy, angle: m.angle };
         const look = { print: m.print, blend: m.blend, opacity: m.opacity,
+                       ...(this.mockUnderOn() ? { under: [...m.under] } : {}), ...(m.colourOn ? { color: m.colour } : {}),
                        ...(m.wrap !== "off" ? { wrap_x: m.wrapX, wrap_y: m.wrapY, wrap_map: m.wrap,
                                                 ...(m.wrap === "depth" && m.depthFor === this.form.init_image && m.depth ? { depth: m.depth } : {}) } : {}) };
         return m.pins && m.corners ? { corners: m.corners, turn: m.turn, ...look }
@@ -43,7 +46,7 @@
       },
       mockPreview() {  // (a quick redraw at up to 900 pixels, at most one at a time: the latest settings win)
         const m = this.mock;
-        if (!this.form.init_image || !m.design) { m.prev = null; return; }
+        if (!this.form.init_image || !(m.design || (m.colourOn && !m.torn))) { m.prev = null; return; }
         if (m.busy) { m._again = true; return; }
         m.busy = true;
         m._again = false;
@@ -66,6 +69,16 @@
           } catch (e) { m.err = e.message; } finally { m.depthBusy = false; }
         }
         this.mockPreview();
+      },
+      mockUnderOn() { const u = this.mock.under; return !!u && (u[0] > 0 || u[1] > 0 || u[2] < 255 || u[3] < 255); },
+      mockUnder(i, v) {  // the handles keep their order (shadows from ≤ fully on at; highlights fade from ≤ gone at)
+        const u = [...this.mock.under];
+        u[i] = v;
+        if (i === 0 && u[1] < v) u[1] = v;
+        if (i === 1 && u[0] > v) u[0] = v;
+        if (i === 2 && u[3] < v) u[3] = v;
+        if (i === 3 && u[2] > v) u[2] = v;
+        this.mockSet("under", u);
       },
       mockSet(k, v) {
         this.mock[k] = v;
@@ -135,7 +148,7 @@
       async mockSave() {
         const m = this.mock;
         if (!this.form.init_image) return (this.error = m.torn ? "Add the picture to tear first (1 · Picture)." : "Add the blank product first (1 · Picture): a skateboard deck, a t-shirt, a mug…");
-        if (!m.design) return (this.error = m.torn ? "Add the picture that shows through the tear." : "Add your design (the picture to print on it).");
+        if (!m.design && !(m.colourOn && !m.torn)) return (this.error = m.torn ? "Add the picture that shows through the tear." : "Add your design (the picture to print on it).");
         if (m.torn && !this.mockArea()) return (this.error = "🖌 Paint where the paper is torn on the picture (around the eyes, a face, an object).");
         this.error = "";
         try {

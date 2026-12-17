@@ -171,6 +171,10 @@
       steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "pic", at: [0, 1], name: "the logo or number" },
               { type: "select", at: [1, 0], words: "the shirt" }, { type: "wrap", at: [2, 0] }],
       links: [[0, 2], [2, 3], [1, 3, "design"]] },
+    { id: "recolour", cat: "style", icon: "🎨", label: "Recolour clothing or an object (colour layer, Multiply)", tip: "🎯 Select finds the shirt, then 🌀 Wrap's 🎨 Colour lays a flat colour on it in Multiply, like a Photoshop colour fill layer clipped to the selection: it keeps the folds and shading (no AI, so nothing else changes). Pick the colour on the Wrap step; 🎚 shadows keeps the darkest seams. Best on light clothes (Multiply only darkens)",
+      steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "select", at: [1, 0], words: "the shirt" },
+              { type: "wrap", at: [2, 0], wrapColourOn: true, wrapColour: "#c0392b", wrapMap: "off" }],
+      links: [[0, 1], [1, 2]] },
     { id: "portraitmode", cat: "depth", icon: "🔭", label: "Portrait mode (lens blur)", tip: "The subject in front stays sharp, the background blurs like a real lens, then a light film look",
       steps: [{ type: "pic" }, { type: "tool", tool: "lens_blur" }, { type: "tool", tool: "film" }], links: [[0, 1], [1, 2]] },
     { id: "newbackground", cat: "depth", icon: "🎯", label: "New background, same subject (near / far)", tip: "The background is picked by distance (no words needed) and only it is redrawn: the person or thing in front stays exactly as it is",
@@ -363,7 +367,9 @@
       return { fit: ["fill", "fit", "stretch"].includes(n.wrapFit) ? n.wrapFit : "fit", scale: num(n.wrapScale, 0.8, 0.1, 3), dx: 0, dy: 0, angle: 0, turn: 0,
                blend: ["multiply", "softlight", "overlay", "normal"].includes(n.wrapBlend) ? n.wrapBlend : "multiply",
                print: num(n.wrapTexture, 0.85, 0, 1), opacity: num(n.wrapOpacity, 1, 0, 1),
-               ...(how !== "off" ? { wrap_x: num(n.wrapX, 0.6, 0, 2), wrap_y: num(n.wrapY, 0.6, 0, 2), wrap_map: how } : {}) };
+               ...(how !== "off" && !n.wrapColourOn ? { wrap_x: num(n.wrapX, 0.6, 0, 2), wrap_y: num(n.wrapY, 0.6, 0, 2), wrap_map: how } : {}),
+               ...(n.wrapColourOn && /^#[0-9a-f]{6}$/i.test(n.wrapColour || "") ? { color: n.wrapColour } : {}),  // 🎨 a colour layer, clipped
+               ...(num(n.wrapShadows, 0, 0, 255) > 0 ? { under: [num(n.wrapShadows, 0, 0, 255) * 0.6, num(n.wrapShadows, 0, 0, 255), 255, 255] } : {}) };  // 🎚 Blend If
     },
     isSD(m) { return !!m && ["sd15", "sdxl", "anima"].includes(m.family) && m.engine !== "mlx" && !m.inpaint; },
     // 🎭 Face detail on a newer model: the fast-engine kinds that start from a picture (each face cut out, redrawn, put back)
@@ -395,7 +401,7 @@
         for (let i = 2; i < 2 + Math.min(4, Number(n.facePics) || 0); i++) out.push({ key: "f" + i, kind: "picture", label: "same face " + i });
       }
       if (n.type === "style") out.push({ key: "style", kind: "picture", label: "style" });  // 🎨 the look to take
-      if (n.type === "wrap") out.push({ key: "design", kind: "picture", label: "design" });  // 🌀 what's printed on it
+      if (n.type === "wrap" && !n.wrapColourOn) out.push({ key: "design", kind: "picture", label: "design" });  // 🌀 what's printed on it (none with 🎨 Colour)
       if (n.type === "stack")  // 🧩 the layers, bottom to top (the picture into In is under them all)
         for (let i = 1; i <= Logic.layerCount(n); i++) out.push({ key: "l" + i, kind: "picture", label: "layer " + i, optional: i > 1 });
       if (n.type === "edit")
@@ -2952,14 +2958,14 @@
                                      refs: [ins.style && ins.style.path].filter(Boolean) });
         if (n.type === "wrap") {  // 🌀 the design printed on the picture and bent with its shape (Mockup's wrap; no AI)
           const design = ins.design && ins.design.path;
-          if (!design) throw new Error("🌀 Cable the logo, number or pattern into Wrap onto shape's Design");
+          if (!design && !place.color) throw new Error("🌀 Cable the logo, number or pattern into Wrap onto shape's Design (or turn on 🎨 Colour)");
           const how = Logic.wrapMap(n), place = Logic.wrapPlace(n);
           if (how === "depth") {
             const r = await run("mockup_depth", { path });
             if (!r || !r.depth) throw new Error("🌀 Couldn't read the picture's depth: try Light & shade");
             place.depth = r.depth;
           }
-          return call("mockup_save", { product: path, design, place, area: mask || null });
+          return call("mockup_save", { product: path, design: design || "", place, area: mask || null });
         }
         if (n.type === "hand") return this.flowHandWait(n, path, ins.original && ins.original.path);
         if (n.type === "faceswap") {  // 🔁 Image to image → Face swap's settings (no model, no prompt)

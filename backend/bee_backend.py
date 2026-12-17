@@ -1603,9 +1603,9 @@ def handle_quick(cmd, a):
     if cmd in ("mockup_preview", "mockup_save"):  # 🛹 Mockup: a design printed on a blank product (no AI: exact)
         import mockup
         prod, des = str(a.get("product") or ""), str(a.get("design") or "")
-        if not prod or not des:
-            raise ValueError("Add the blank product (1 · Picture) and your design first.")
         o = a.get("place") if isinstance(a.get("place"), dict) else {}
+        if not prod or not (des or mockup._hex(o.get("color")) is not None):  # (🎨 a colour layer needs no design)
+            raise ValueError("Add the blank product (1 · Picture) and your design first.")
         area = None
         if a.get("area"):  # 🖌 a painted print area (or a 🎯 Select's mask in Chain): that is the outline
             import detailer
