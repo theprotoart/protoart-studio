@@ -1,0 +1,1 @@
+https://github.com/TensorForger/ComfyUI-Steppe @ 42e290d3c7d11fe8fec4f3a74e5493027f5e7542 (steppe/ package, unchanged; MIT). The newer Steppe with the MiniMax-H3 video upscaler (h3_video_transformer.py), used by h3_video_worker.py's "steppe" stage in the fast engine's Python (PyTorch). vendor/steppe stays the older copy that steppe_mlx.py was ported from.

@@ -1024,6 +1024,10 @@ const CHECK = `
                                       { file: "/x/cool_lora_f16.ckpt", name: "Cool style", kind: "lora", family: "flux2", family_name: "FLUX.2 Klein", size_gb: 0.1, action: "export", note: "Export it." }] } : old(cmd, a);
                                     await vm.dtScan(); window.call = old;
                                     await vm.$nextTick(); if (document.querySelectorAll(".dt-item").length !== 3) window.__errors.push("models-drawthings: items not listed"); }],
+      ["video-steppe", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video";  // 🌾 Enlarge with Steppe
+                                    vm.vid.enlarge = true; vm.vid.quality = "best"; vm.vid.enlargeHow = "steppe";
+                                    await vm.$nextTick(); const c = document.querySelector(".vid-enlarge-how"); if (!c) window.__errors.push("video-steppe: no choice"); else c.scrollIntoView({ block: "center" });
+                                    if (vm.vidCanContinue({ settings: { latents: "/x", enlarge_how: "steppe" } })) window.__errors.push("video-steppe: a Steppe clip offered ➕ Continue"); }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");

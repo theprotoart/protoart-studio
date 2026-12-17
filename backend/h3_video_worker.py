@@ -73,8 +73,30 @@ def stage(name, work):
         np.savez(work / "latents.npz", video=video, audio=audio)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), peak_gb=round(mx.get_peak_memory() / 1e9, 2),
             lora_layers=hv.LORA_HITS.get("layers"))
-    elif name == "vae":
+    elif name == "steppe":  # 🌾 Steppe-H3-Video (TensorForger; MIT code, MiniMax H3 licence weights): the video latents
+        # made twice as big by a small generative upscaler, before the decoder (vendor/steppe_h3, PyTorch on the GPU)
+        import torch
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
+        from steppe_h3 import UpscaleSettings, load_upscaler_file
         z = np.load(work / "latents.npz")
+        dev = "mps" if torch.backends.mps.is_available() else "cpu"
+        up = load_upscaler_file(req["steppe"]["file"], dtype=torch.bfloat16 if dev == "mps" else torch.float32)
+        up.model.to(dev)
+        lat = torch.from_numpy(np.ascontiguousarray(z["video"], np.float32))[None]
+        n = [0]
+
+        def tick():
+            n[0] += 1
+            out(type="progress", stage="steppe", step=n[0], steps=int(req["steppe"].get("steps") or 4))
+        big = up.upscale(lat, UpscaleSettings(spatial=True, temporal=bool(req["steppe"].get("fps2")), seed=int(req.get("seed") or 0)),
+                         device=dev, on_pass=tick)[0].numpy()
+        np.savez(work / "latents_big.npz", video=big, audio=z["audio"])
+        del up
+        if dev == "mps":
+            torch.mps.empty_cache()
+        out(type="done", stage=name, seconds=round(time.time() - t, 1), size=list(big.shape))
+    elif name == "vae":
+        z = np.load(work / ("latents_big.npz" if (work / "latents_big.npz").exists() else "latents.npz"))
         frames = hv.decode_video(p["vae"], z["video"],
                                  progress=lambda d, n: out(type="progress", stage="vae", step=d, steps=n))
         hold = req.get("hold")

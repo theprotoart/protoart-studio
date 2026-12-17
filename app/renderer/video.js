@@ -94,6 +94,7 @@
         vid: { st: null, prompt: s.prompt || "", size: s.size || "480x480", seconds: s.seconds || 5, seed: "",
                recent: [], busy: false, msg: "", k: s.k || 0,
                quality: s.quality || "best", enlarge: s.enlarge === undefined ? true : !!s.enlarge,  // (the best setup on a small Mac: small, then enlarged)
+               enlargeHow: s.enlargeHow === "steppe" ? "steppe" : "esrgan",  // 🔍 Real-ESRGAN after, or 🌾 Steppe-H3-Video before the decoder
                star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "",
                cont: null,  // ➕ the clip this one continues (its Library record)
                loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "",
@@ -133,7 +134,7 @@
       },
       vidSave() {
         const v = this.vid;
-        save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge,
+        save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge, enlargeHow: v.enlargeHow,
                     star: v.star, first: v.first, last: v.last, loras: v.loras, hideUpTo: v.hideUpTo, hidden: v.hidden.slice(-300) });
       },
       // Your clips: ✕ Clear clips / ✕ on one clip take them off this screen (like Create's ✕ Clear results); the files
@@ -221,7 +222,7 @@
       },
       vidSetupReady() { const st = this.vid.st; return !!(st && st.accepted && st.reader_ready); },
       // ➕ Continue a clip: the next part starts where it ends (its last ~0.9 s of motion and sound carry on), at its size
-      vidCanContinue(r) { return !!(r.settings && r.settings.latents); },
+      vidCanContinue(r) { return !!(r.settings && r.settings.latents && r.settings.enlarge_how !== "steppe"); },
       vidContinue(r) {
         const s = r.settings || {};
         this.vid.cont = r;
@@ -254,7 +255,7 @@
         try {
           const v = this.vid;
           const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
-            seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, enlarge: v.enlarge,
+            seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, enlarge: v.enlarge, enlarge_how: v.enlarge && v.enlargeHow === "steppe" && !v.cont ? "steppe" : undefined,
             refs: v.star ? [v.star] : [], first: v.cont ? null : (v.first || null), last: v.last || null,
             loras: v.quality === "fast" ? [] : v.loras.map((l) => ({ name: l.name, weight: +l.weight })),
             continue: v.cont ? { ...v.cont.settings, width: v.cont.settings.made_width || v.cont.width,

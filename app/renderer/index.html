@@ -2499,7 +2499,10 @@
         </div></div>
       <div class="vid-row"><span class="vid-label">Enlarge</span>
         <label class="check" title="Every frame is made twice as big after (Real-ESRGAN x2plus, a minute or two). Pick a small size and enlarge it: about half the time of making it big, with a little less fine detail"><input type="checkbox" v-model="vid.enlarge" @change="vidSave()">
-          🔍 Enlarge 2× after<span class="hint" v-if="vid.enlarge"> · the clip comes out at {{ vidWH().w * 2 }}×{{ vidWH().h * 2 }}</span></label></div>
+          🔍 Enlarge 2× after<span class="hint" v-if="vid.enlarge"> · the clip comes out at {{ vidWH().w * 2 }}×{{ vidWH().h * 2 }}</span></label>
+        <div v-if="vid.enlarge && !vid.quality.startsWith('fast')" class="seg vid-enlarge-how" title="How the clip is made bigger">
+          <button :class="{on: vid.enlargeHow !== 'steppe'}" @click="vid.enlargeHow = 'esrgan'; vidSave()" title="Real-ESRGAN on every finished frame: sharpens what's there, ➕ Continue still works">Real-ESRGAN</button>
+          <button :class="{on: vid.enlargeHow === 'steppe'}" @click="vid.enlargeHow = 'steppe'; vidSave()" title="🌾 Steppe-H3-Video (TensorForger; MiniMax H3 licence): a small model made for H3 doubles the clip before it's turned into video, so the decoder draws the bigger frames itself: finer, steadier detail. ~0.5 GB once. ➕ Continue doesn't work on these clips">🌾 Steppe (sharper)</button></div></div>
       <div class="vid-row vid-loras"><span class="vid-label">LoRAs</span>
         <div class="vid-lora-list">
           <div v-for="(l, i) in vid.loras" :key="'vl' + l.name" class="vid-lora">

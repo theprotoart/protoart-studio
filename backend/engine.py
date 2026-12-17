@@ -2533,6 +2533,7 @@ class Engine:
         fast = args.get("quality") == "fast"  # ⚡ Fast draft (H3-Tiny) or 🎯 Best motion (the original model)
         quick3 = args.get("quality") == "fast3"  # ⚡ 3 steps: the original model with the 3-step adapter
         enlarge = bool(args.get("enlarge"))  # 🔍 every frame 2× after (Real-ESRGAN x2plus)
+        steppe = enlarge and args.get("enlarge_how") == "steppe" and not args.get("continue")  # 🌾 or the latents, by Steppe-H3-Video
         refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Reference
         first = args.get("first") or None  # 🖼 Start from this picture
         last = args.get("last") or None  # 🏁 End on this picture
@@ -2540,6 +2541,9 @@ class Engine:
         if cont:
             if not isinstance(cont, dict) or not cont.get("latents"):
                 raise UserError("🎬 Video: that clip can't be continued (it was made before ➕ Continue existed).")
+            if cont.get("enlarge_how") == "steppe":
+                raise UserError("🎬 Video: a clip enlarged with 🌾 Steppe can't be continued (it has no copy at its made "
+                                "size): make it again with Real-ESRGAN enlarging, or without enlarging, to continue it.")
             width, height = int(cont.get("width") or width), int(cont.get("height") or height)
             cont = {"latents": cont["latents"], "video": cont.get("base_video") or cont.get("video"),
                     "audio": cont.get("audio"), "parts": int(cont.get("parts") or 1)}
@@ -2584,6 +2588,10 @@ class Engine:
                                                     + (f", about {round(left)} min to go" if left else "")})
             elif ev.get("type") == "progress" and ev.get("stage") == "vae":
                 self.emit({"type": "status", "msg": f"🎬 Video: turning it into video ({ev['step']} of {ev['steps']})…"})
+            elif ev.get("type") == "progress" and ev.get("stage") == "steppe":
+                self.emit({"type": "status", "msg": f"🌾 Video: Steppe doubling the size ({ev['step']} of {ev['steps']})…"})
+            elif ev.get("type") == "stage" and ev.get("stage") == "steppe_get":
+                self.emit({"type": "status", "msg": "🌾 Getting Steppe-H3-Video (about 0.5 GB, first time only)…"})
             elif ev.get("type") == "progress" and ev.get("stage") == "enlarge":
                 self.emit({"type": "status", "msg": f"🎬 Video: enlarging frame {ev['step']} of {ev['steps']}…"})
 
@@ -2628,7 +2636,7 @@ class Engine:
                 finally:
                     net.set_online(False)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
-                           refs=refs, first=first, fast=fast, enlarge=enlarge, last=last, quick3=quick3, cont=cont,
+                           refs=refs, first=first, fast=fast, enlarge="steppe" if steppe else enlarge, last=last, quick3=quick3, cont=cont,
                            loras=vloras, speed_lora=speed_lora)
         except h3_engine.Cancelled:
             raise Cancelled()
@@ -2664,6 +2672,7 @@ class Engine:
         settings = {"model": "h3_tiny_video" if fast else "h3_video", "prompt": prompt, "negative_prompt": "",
                     "width": out_w, "height": out_h, "made_width": width, "made_height": height,
                     "quality": "fast" if fast else "fast3" if quick3 else "best", "enlarge": enlarge, "refs": refs,
+                    **({"enlarge_how": "steppe"} if steppe else {}),
                     "first": first, "last": last, "guards": res.get("guards") or [],
                     "steps": 6 if fast else hve.FAST3["steps"] if quick3 else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
                     "video": str(dst["video"]), "audio": str(dst["audio"]),

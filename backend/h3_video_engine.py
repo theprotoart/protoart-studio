@@ -256,7 +256,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     first frame); last: 🏁 End on this picture (its last frame; with first: the motion from one to the other).
     References and start / end pictures can go together (e.g. the start picture, and a close-up of the person in it).
     cont: ➕ continue a clip ({"latents", "video", "audio"} of the clip so far, at this size, not enlarged): its last
-    ~0.9 s is held at the start of this part, and the result is the whole clip with this part joined on. fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after.
+    ~0.9 s is held at the start of this part, and the result is the whole clip with this part joined on. fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after (True), or "steppe": the latents doubled by Steppe-H3-Video before the decoder.
     loras: 🎚 your LoRAs on top [(file, strength)]; speed_lora: your ⚡ turbo LoRA in place of the app's own (8 steps).
     The prompt gets its guards first (h3_guards: no sung lines, no invented rings, no "…" in spoken words)."""
     import h3_guards
@@ -307,7 +307,15 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
         "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
                   "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}
-    stages = ["text"] + (["refs"] if refs or first or last else []) + ["dit", "vae"]
+    steppe = enlarge == "steppe"  # 🌾 the latents doubled before the decoder, in place of Real-ESRGAN after it
+    if steppe:
+        on_event({"type": "stage", "stage": "steppe_get"})
+        sf = steppe_file(download=True)
+        req = json.loads((work / "request.json").read_text())
+        req["steppe"] = {"file": str(sf), "steps": STEPPE["steps"]}
+        (work / "request.json").write_text(json.dumps(req))
+        enlarge = False
+    stages = ["text"] + (["refs"] if refs or first or last else []) + ["dit"] + (["steppe"] if steppe else []) + ["vae"]
     try:
         for s in stages:
             on_event({"type": "stage", "stage": s})
@@ -329,6 +337,28 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     return {"dir": str(work), "video": str(work / "video.mp4"), "audio": str(work / "audio.wav"),
             "poster": str(work / "poster.png"), "latents": str(work / "latents.npz"), "base": str(work / "video_base.mp4"),
             "timings": timings, "guards": guards, "prompt_used": prompt}
+
+
+# 🌾 Steppe-H3-Video (TensorForger): a 260M latent upscaler for H3 video, before the decoder; the weights are under the
+# MiniMax H3 Community License (the code, vendor/steppe_h3, is MIT): fetched on this Mac when asked, never shipped
+STEPPE = {"repo": "TensorForger/Steppe-H3-Video", "file": "steppe_h3_video_259M_4step.safetensors", "steps": 4}
+
+
+def steppe_file(download=False):
+    """The Steppe-H3-Video file here (downloaded first when asked), or None."""
+    from huggingface_hub import hf_hub_download
+    try:
+        return hf_hub_download(STEPPE["repo"], STEPPE["file"], local_files_only=True)
+    except Exception:
+        if not download:
+            return None
+    import net
+    was = net.is_online()
+    net.set_online(True)
+    try:
+        return hf_hub_download(STEPPE["repo"], STEPPE["file"])
+    finally:
+        net.set_online(was)
 
 
 def UPSCALER_RUN(python, work, factor, upscaler, on_progress, cancel_event=None):
