@@ -1602,6 +1602,48 @@ def handle_quick(cmd, a):
         out = tmp / f"{str(a.get('name') or 'drawing')[:20]}_{os.getpid()}_{int(_t.time() * 1000)}.png"
         im.save(out)
         return {"path": str(out), "width": im.width, "height": im.height}
+    if cmd == "moodboard_make":  # 🧩 Moodboard: several pictures on one board (preview: a small one as data; else into the Library)
+        import moodboard
+        import pictures
+        from PIL import Image, ImageOps
+        files = [str(p) for p in (a.get("paths") or []) if isinstance(p, str) and p and os.path.exists(p)][:moodboard.MAX_PICTURES]
+        if len(files) < 2:
+            raise ValueError("Pick at least two pictures for the moodboard.")
+        o = a.get("options") if isinstance(a.get("options"), dict) else {}
+        preview = bool(a.get("preview"))
+        ims = []
+        for f in files:
+            with Image.open(pictures.prepare(f)) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                im.thumbnail((700, 700) if preview else (2400, 2400))
+                ims.append(im.copy())
+        try:
+            board = moodboard.compose(ims, {**o, "size": 900 if preview else int(o.get("size") or 2048)})
+        except moodboard.MoodboardError as e:
+            raise ValueError(str(e))
+        if preview:
+            import base64
+            import io
+            buf = io.BytesIO()
+            board.save(buf, "JPEG", quality=85)
+            return {"data": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode(), "width": board.width, "height": board.height}
+        import uuid
+        import edits
+        tmp_dir = os.path.realpath(str(paths.HOME / "adjust"))
+        os.makedirs(tmp_dir, exist_ok=True)
+        f = os.path.join(tmp_dir, f"moodboard_{uuid.uuid4().hex[:8]}.png")
+        board.save(f)
+        info_ = {"source_id": None, "source_path": files[0], "editor": "Moodboard",
+                 "settings": {"prompt": str(o.get("title") or "Moodboard"), "width": board.width, "height": board.height}}
+        try:
+            return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info_, emit,
+                                             extra={"moodboard": {"pictures": files, **{k: o.get(k) for k in ("layout", "ratio", "title", "palette", "bg")}}},
+                                             suffix="moodboard")
+        finally:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
     if cmd in ("mockup_preview", "mockup_save"):  # 🛹 Mockup: a design printed on a blank product (no AI: exact)
         import mockup
         prod, des = str(a.get("product") or ""), str(a.get("design") or "")

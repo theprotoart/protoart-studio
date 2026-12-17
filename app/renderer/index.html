@@ -1981,6 +1981,18 @@
               <label class="fn-range" title="🎚 Blend if · underlying layer: left off over the darkest parts under it (shadows, seams), fading in a little above this">🎚 shadows <input type="range" min="0" max="160" step="1" :value="n.wrapShadows ?? 0" @input="n.wrapShadows = +$event.target.value" @change="flowSave()"> {{ n.wrapShadows ?? 0 }}</label>
               <div class="hint">Cable the logo or number into <b>design</b> (or turn on 🎨 Colour: no design needed). After a 🎯 Select (“the shirt”) it goes only there, else on the product's outline (or the whole picture). Image to image → 🛹 Mockup shows it live.</div>
             </template>
+            <template v-else-if="n.type === 'moodboard'">
+              <div class="fn-scale"><span>Pictures</span>
+                <button class="ghost small" :disabled="flowMoodCount(n) <= 2" @click="flowSetMood(n, -1)" title="One picture input fewer">－</button>
+                <b>{{ flowMoodCount(n) }}</b>
+                <button class="ghost small" :disabled="flowMoodCount(n) >= 6" @click="flowSetMood(n, 1)" title="One more picture input">＋</button></div>
+              <div class="fn-scale"><span>Layout</span>
+                <div class="seg mod-seg"><button v-for="o in [['masonry', 'Columns'], ['grid', 'Grid'], ['hero', 'One big']]" :key="o[0]" :class="{on: (n.moodLayout || 'masonry') === o[0]}" @click="n.moodLayout = o[0]; flowSave()">{{ o[1] }}</button></div></div>
+              <div class="fn-scale"><span>Shape</span>
+                <div class="seg mod-seg"><button v-for="o in [['landscape', '16:9'], ['square', '1:1'], ['portrait', '4:5']]" :key="o[0]" :class="{on: (n.moodRatio || 'landscape') === o[0]}" @click="n.moodRatio = o[0]; flowSave()">{{ o[1] }}</button></div></div>
+              <label class="check"><input type="checkbox" :checked="n.moodPalette !== false" @change="n.moodPalette = $event.target.checked; flowSave()"> 🎨 Colour strip</label>
+              <div class="hint">No AI: the pictures on one board. Cable it into ✏️ Edit with words with what the new picture shows: it takes the board's colours, light and mood.</div>
+            </template>
             <template v-else-if="n.type === 'stack'">
               <div class="fn-scale"><span>Layers</span>
                 <button class="ghost small" :disabled="flowLayerCount(n) <= 1" @click="flowSetLayers(n, -1)" title="One layer input fewer">－</button>
@@ -2641,6 +2653,7 @@
       <button class="ghost" :disabled="!selected.length" @click="exportSelected('txt')" title="The selected pictures' prompts (and negative prompts) in one text file">⤓ Prompts .txt</button>
       <button class="ghost" :disabled="!selected.length" @click="exportSelected('json')" title="The selected pictures' full settings in one .json file (📥 Settings in Create loads them back)">⤓ Settings .json</button>
       <button class="ghost" :disabled="!selected.length" @click="openBatch(null, bxBuiltins()[0])" title="Make smaller copies that look the same (Press)">🗜 Compress</button>
+      <button class="ghost" :disabled="selected.length < 2" @click="mbOpen(selected.slice())" title="🧩 Put the selected pictures (2 to 12) on one moodboard: a grid, columns or one big one, with a title and their colours">🧩 Moodboard</button>
       <span class="color-swatches" role="group" aria-label="Colour tag the selected pictures" title="🏷 Colour-tag the selected pictures">
         <button v-for="c in LIB_COLORS" :key="'cs' + c" class="swatch" :class="'c-' + c" :disabled="!selected.length" :aria-label="'Tag selected ' + c" @click="setColor(selected.slice(), c)"></button>
         <button class="swatch none" :disabled="!selected.length" aria-label="Take the colour tag off" title="Take the colour tag off" @click="setColor(selected.slice(), '')">✕</button></span>
@@ -8544,6 +8557,41 @@
     </div>
   </div>
   <!-- ✂ Crop window -->
+  <div v-if="mb.open" class="crop-backdrop" @click.self="mb.open = false" @keydown.esc="mb.open = false">
+    <div class="crop-card mb-win" role="dialog" aria-label="Moodboard">
+      <div class="mb-head"><b>🧩 Moodboard</b> <span class="hint">{{ mb.paths.length }} pictures · no AI: the board is a picture to keep, share, or give a model as the look to follow</span>
+        <span class="spacer"></span><button class="ghost small" @click="mb.open = false" aria-label="Close">✕</button></div>
+      <div class="mb-body">
+        <div class="mb-prev">
+          <img v-if="mb.prev" :src="mb.prev.data" alt="Moodboard preview">
+          <div v-else class="hint">{{ mb.busy ? 'Putting it together…' : '' }}</div>
+          <p v-if="mb.err" class="hint warn">{{ mb.err }}</p>
+        </div>
+        <div class="mb-side">
+          <label>Layout</label>
+          <div class="seg"><button v-for="o in [['masonry', 'Columns', 'Each picture at its own shape, in columns'], ['grid', 'Grid', 'Even cells'], ['hero', 'One big', 'The first picture big, the rest beside it']]" :key="o[0]" :class="{on: mb.layout === o[0]}" :title="o[2]" @click="mbSet('layout', o[0])">{{ o[1] }}</button></div>
+          <label>Shape</label>
+          <div class="seg"><button v-for="o in [['landscape', '16:9'], ['square', '1:1'], ['portrait', '4:5'], ['story', '9:16']]" :key="o[0]" :class="{on: mb.ratio === o[0]}" @click="mbSet('ratio', o[0])">{{ o[1] }}</button></div>
+          <label>Title <span class="hint">optional</span></label>
+          <input v-model="mb.title" placeholder="e.g. Spring drop · streetwear" @change="mbPreview">
+          <label class="mock-slider">Gap <input type="range" min="0" max="0.05" step="0.002" :value="mb.gap" @input="mbSet('gap', +$event.target.value)"></label>
+          <label class="mock-slider">Corners <input type="range" min="0" max="0.2" step="0.01" :value="mb.radius" @input="mbSet('radius', +$event.target.value)"></label>
+          <div class="row"><label>Background</label> <input type="color" :value="mb.bg" @input="mbSet('bg', $event.target.value)" aria-label="Background colour">
+            <label class="check"><input type="checkbox" :checked="mb.palette" @change="mbSet('palette', $event.target.checked)"> 🎨 Colour strip</label></div>
+          <label>Order <span class="hint">the first is the big one in “One big”</span></label>
+          <div class="mb-order">
+            <div v-for="(p, i) in mb.paths" :key="'mbp' + p" class="mb-thumb"><img :src="fileUrl(p)" alt="">
+              <span><button class="link small" :disabled="i === 0" @click="mbMove(i, -1)" aria-label="Earlier">◀</button><button class="link small" :disabled="i === mb.paths.length - 1" @click="mbMove(i, 1)" aria-label="Later">▶</button><button class="link small" :disabled="mb.paths.length <= 2" @click="mbRemove(i)" aria-label="Take it off">✕</button></span></div>
+          </div>
+          <div class="row mb-go">
+            <button class="primary" @click="mbSave">💾 Save to the Library</button>
+            <button class="ghost" @click="mbMakeFrom" title="Opens Chain's “Moodboard → a new picture in its look”: an edit model (FLUX.2 Klein, Qwen-Image 2.1…) makes a new picture with the board's colours, light and mood">✨ Make a picture in its look</button>
+          </div>
+          <p v-if="mb.saved" class="hint">✓ Saved in the Library.</p>
+        </div>
+      </div>
+    </div>
+  </div>
   <div v-if="pcrop" class="crop-backdrop" @keydown.esc="pcrop = null" @pointermove="pcropMove" @pointerup="pcropUp">
     <div class="crop-card" role="dialog" aria-label="Crop the picture">
       <div class="crop-head"><b>✂ Crop</b><span class="hint">drag the box to move it, its corners to size it · saved as a new picture (the original stays)</span></div>
@@ -8951,6 +8999,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="mockup3d.js"></script>
 <script src="crop.js"></script>
+<script src="moodboard.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

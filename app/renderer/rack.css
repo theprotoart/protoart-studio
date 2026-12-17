@@ -3711,3 +3711,13 @@ button.cmp-key.add { opacity: .75; }
 /* 🔍 Video → Make a video bigger */
 .vid-up { display: flex; flex-direction: column; gap: 10px; }
 .vid-up select { max-width: 520px; }
+/* 🧩 Moodboard window */
+.mb-win { width: min(1180px, 96vw); max-height: 92vh; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto; }
+.mb-head { display: flex; align-items: center; gap: 10px; }
+.mb-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.mb-prev img { width: 100%; height: auto; border-radius: 6px; box-shadow: 0 2px 14px rgba(0,0,0,.4); }
+.mb-side { display: flex; flex-direction: column; gap: 8px; }
+.mb-order { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mb-thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mb-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.mb-go { flex-wrap: wrap; gap: 8px; }

@@ -16,6 +16,7 @@
     { id: "edit", icon: "✏️", label: "Edit with words", in: true, out: "picture", group: "change", tip: "Change the picture coming in by telling a model what to change (FLUX.2 Klein, FLUX 3 Klein, MiniMax-H3). After 🎯 Select, only the selected part changes" },
     { id: "select", icon: "🎯", label: "Select", in: true, out: "mask", group: "change", tip: "Selects what you name (“the shirt”, “the sky”); the next Edit with words or Redraw changes only that part (inpainting)" },
     { id: "peel", icon: "🧅", label: "Peel layer", in: true, out: "picture", group: "change", tip: "Lifts off the parts you name (“the bottle”, or several: “the person, the dog”) onto their own layers and fills in what was behind them. 🧅 All into layers (as Image to image's Peel layers): one step, a layered Photoshop file and each layer in the Library. Or one part: Out the layer or the rest, to change each on its own and put them back with 🧩 Stack layers" },
+    { id: "moodboard", icon: "🧩", label: "Moodboard", in: true, out: "picture", group: "change", tip: "Puts the pictures cabled in (2 to 6) on one board: columns, a grid or one big one, with their main colours in a strip. No AI: give the board to ✏️ Edit with words as the look to follow (📚 Moodboard → a new picture in its look)" },
     { id: "stack", icon: "🧩", label: "Stack layers", in: true, out: "picture", group: "change", tip: "Puts layers back together: the picture into In is the bottom, then each layer cabled in on top (from a 🧅 Peel layer, or a step after one: its outline is kept). Move, size and see-through for each; a layered .psd too if you like" },
     { id: "faceswap", icon: "🔁", label: "Face swap", in: true, out: "picture", group: "change", tip: "Puts the face from the picture cabled into Face onto the people in the picture coming in (Image to image → Face swap's settings). Only faces you have permission to use" },
     { id: "style", icon: "🎨", label: "Style transfer", in: true, out: "picture", group: "change", tip: "Redraws the picture coming in in the style of the picture cabled into Style, keeping what's in it (FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3)" },
@@ -175,6 +176,15 @@
       steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "select", at: [1, 0], words: "the shirt" },
               { type: "wrap", at: [2, 0], wrapColourOn: true, wrapColour: "#c0392b", wrapMap: "off" }],
       links: [[0, 1], [1, 2]] },
+    { id: "moodlook", cat: "style", icon: "🧩", label: "Moodboard → a new picture in its look", tip: "Picture 1 is a moodboard (🧩 Moodboard in the Library makes one from your pictures, or cable 2-6 pictures into a 🧩 Moodboard step first). ✏️ Edit with words makes a new picture with its colours, light, textures and mood, not a copy of any picture on it: say what the new picture shows in the step's words",
+      steps: [{ type: "pic", at: [0, 0], name: "the moodboard" },
+              { type: "edit", at: [1, 0], prompt: "A new photograph of [WHAT IT SHOWS], in the look of this moodboard: its colour palette, lighting, textures, styling and mood. A new scene and composition, not a copy or collage of the pictures on the board. No text, no borders, no grid." }],
+      links: [[0, 1]] },
+    { id: "moodmake", cat: "style", icon: "🧩", label: "Pictures → moodboard → a new picture in its look", tip: "Pictures 1-3 go on a 🧩 Moodboard (no AI), then ✏️ Edit with words makes a new picture in its look. Add more pictures with ＋ on the Moodboard step (up to 6); say what the new picture shows in the edit step's words",
+      steps: [{ type: "pic", at: [0, 0], name: "picture 1" }, { type: "pic", at: [0, 1], name: "picture 2" }, { type: "pic", at: [0, 2], name: "picture 3" },
+              { type: "moodboard", at: [1, 0], moodCount: 3 },
+              { type: "edit", at: [2, 0], prompt: "A new photograph of [WHAT IT SHOWS], in the look of this moodboard: its colour palette, lighting, textures, styling and mood. A new scene and composition, not a copy or collage of the pictures on the board. No text, no borders, no grid." }],
+      links: [[0, 3], [1, 3, "m2"], [2, 3, "m3"], [3, 4]] },
     { id: "portraitmode", cat: "depth", icon: "🔭", label: "Portrait mode (lens blur)", tip: "The subject in front stays sharp, the background blurs like a real lens, then a light film look",
       steps: [{ type: "pic" }, { type: "tool", tool: "lens_blur" }, { type: "tool", tool: "film" }], links: [[0, 1], [1, 2]] },
     { id: "newbackground", cat: "depth", icon: "🎯", label: "New background, same subject (near / far)", tip: "The background is picked by distance (no words needed) and only it is redrawn: the person or thing in front stays exactly as it is",
@@ -402,6 +412,8 @@
       }
       if (n.type === "style") out.push({ key: "style", kind: "picture", label: "style" });  // 🎨 the look to take
       if (n.type === "wrap" && !n.wrapColourOn) out.push({ key: "design", kind: "picture", label: "design" });  // 🌀 what's printed on it (none with 🎨 Colour)
+      if (n.type === "moodboard")  // 🧩 the board's other pictures (In is the first)
+        for (let i = 2; i <= Logic.moodCount(n); i++) out.push({ key: "m" + i, kind: "picture", label: "picture " + i, optional: i > 2 });
       if (n.type === "stack")  // 🧩 the layers, bottom to top (the picture into In is under them all)
         for (let i = 1; i <= Logic.layerCount(n); i++) out.push({ key: "l" + i, kind: "picture", label: "layer " + i, optional: i > 1 });
       if (n.type === "edit")
@@ -416,6 +428,7 @@
       for (const k of ["left", "top", "right", "bottom"]) out[k] = Math.max(0, Math.min(2048, Math.round(Number(p[k]) || 0)));
       return Object.values(out).some((v) => v > 0) ? out : null;
     },
+    moodCount(n) { return Math.max(2, Math.min(6, Number(n.moodCount) || 3)); },  // 🧩 Moodboard's picture inputs (In + these)
     layerCount(n) { return Math.max(1, Math.min(6, Number(n.layerCount) || 2)); },  // 🧩 Stack layers' layer inputs
     // 🧩 the outline a layer cabled into Stack keeps: the 🧅 Peel layer (Out: the layer) it came from, through any steps
     peelOf(nodes, links, id) {
@@ -1631,6 +1644,13 @@
       flowPorts(n) { return Logic.ports(n); },
       // 🧩 Stack layers: how many layer inputs, and each layer's see-through / move / size
       flowLayerCount(n) { return Logic.layerCount(n); },
+      flowMoodCount(n) { return Logic.moodCount(n); },
+      flowSetMood(n, d) {
+        const before = Logic.moodCount(n), now = Math.max(2, Math.min(6, before + d));
+        n.moodCount = now;
+        if (now < before) this.flow.links = this.flow.links.filter((l) => !(l.to === n.id && l.port === "m" + before));
+        this.flowSave();
+      },
       flowSetLayers(n, d) {
         const before = Logic.layerCount(n), now = Math.max(1, Math.min(6, before + d));
         n.layerCount = now;
@@ -3021,6 +3041,12 @@
             if (this._flowPeels.size > 12) this._flowPeels.delete(this._flowPeels.keys().next().value);
           }
           return n.peelOut === "rest" ? got.rest : got.layer;
+        }
+        if (n.type === "moodboard") {  // 🧩 In and the other pictures on one board (no AI)
+          const paths = [path];
+          for (let i = 2; i <= Logic.moodCount(n); i++) if (ins["m" + i] && ins["m" + i].path) paths.push(ins["m" + i].path);
+          if (paths.length < 2) throw new Error("🧩 Cable at least one more picture into Moodboard");
+          return call("moodboard_make", { paths, options: { layout: n.moodLayout || "masonry", ratio: n.moodRatio || "landscape", palette: n.moodPalette !== false, title: n.moodTitle || "" } });
         }
         if (n.type === "stack") {  // 🧩 the layers back over the bottom picture, each with its outline, moved / sized / faded
           const layers = [];

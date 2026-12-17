@@ -972,6 +972,18 @@ const CHECK = `
                                    setTimeout(() => { const c = document.querySelector(".vid-up"); if (!c) window.__errors.push("video-upscale: no panel"); else c.scrollIntoView({ block: "center" });
                                                       const o = [...document.querySelectorAll(".vid-up option")].find((x) => x.value === "seedvr2_7b");
                                                       if (!o) window.__errors.push("video-upscale: no 7B choice"); }, 60); }],
+      ["lib-moodboard", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "library";  // 🧩 Moodboard window
+                                   await new Promise((r) => setTimeout(r, 200));
+                                   if (!vm.lib.results.length) await vm.queryLibrary();
+                                   const ids = (vm.libShown || []).slice(0, 4).map((r) => r.id);
+                                   vm.mbOpen(ids);
+                                   if (!vm.mb.open || vm.mb.paths.length < 2) { window.__errors.push("lib-moodboard: didn't open with " + ids.length + " pictures"); return; }
+                                   vm.mb.prev = { data: vm.fileUrl(vm.mb.paths[0]), width: 900, height: 506 }; vm.mb.busy = false; }],
+      ["chain-moodboard", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.mb.open = false; vm.flow.nodes = []; vm.flow.links = [];  // 🧩 Pictures → moodboard → new picture
+                                   vm.flowTemplate("moodmake", false);
+                                   const m = vm.flow.nodes.find((n) => n.type === "moodboard");
+                                   if (!m || vm.flow.links.filter((l) => l.to === m.id).length !== 3) window.__errors.push("chain-moodboard: the Moodboard step isn't cabled to 3 pictures");
+                                   else vm.flow.sel = m.id; }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");
