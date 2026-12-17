@@ -2248,6 +2248,7 @@ const protoartApp = createApp({
       lastReport: null,   // ⏱ the last finished job's report (Create's line under Generate)
       selectMode: false,
       selected: [],
+      langChoice: (window.ProtoI18n && window.ProtoI18n.choice) || "auto", LANG_NAMES: (window.ProtoI18n && window.ProtoI18n.LANGS) || { en: "English" },  // 🌐
       i2iAreas: [],  // 🗺 Image to image → Edit with words → Areas: [{mask, words, thumb}] (a different change in each part)
       confirmDel: null,   // {ids, count, versions, include_versions}
       imagesDir: { path: "", default: "" },
@@ -2404,6 +2405,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🌐 Languages</b>: Español, Français, Deutsch, Português, Italiano, 日本語, 中文, 한국어 as well as English. By default the app follows your Mac's language (English when it isn't one of these); change it in the 🌐 menu in the top row. The tabs, top bar, main buttons and the Create panel are translated first; the rest stays in English until it is translated, and your prompts are never touched",
               "<b>🗺 Areas in Image to image</b> (Edit with words → 🗺 Areas): region prompting on your own picture. Select a part with any tool, write what changes there, ＋ Add the selection as an area; repeat; ▶ changes each area in turn, only inside it (with whichever edit model is picked). FLUX 3 and MOSS-Image already take Create's 🗺 Regions (they place things from the areas you draw)",
               "<b>🧩 Moodboards</b>: in the Library, ☑ Select 2 to 12 pictures → 🧩 Moodboard: columns, a grid or one big one, any shape (16:9, 1:1, 4:5, 9:16), a title, rounded corners, a background and a strip of their main colours, with a live preview; 💾 Save puts it in the Library. ✨ Make a picture in its look opens the new Chain template that gives the board to ✏️ Edit with words. In Chain: a 🧩 Moodboard step (2-6 pictures) and two templates (Moodboard → a new picture in its look; Pictures → moodboard → a new picture)",
               "<b>🔍 Make a video bigger</b> (Video tab): any clip (yours or one made here), 2× with 🌱 SeedVR2 frame by frame (one seed, so still parts stay put; minutes a frame on an 8 GB Mac, up to 720 frames), or a Real-ESRGAN upscaler (fast, 2× or 4×). The sound is kept; the result goes to the Library. <b>🌱 SeedVR2 7B</b> for Macs with 32 GB or more, here and in Tools → Enhance & upscale (8-bit, ~8 GB once: the most real detail)",
@@ -19096,6 +19098,14 @@ const protoartApp = createApp({
       const url = LINKS[key];
       if (url) window.bee.openExternal?.(url);
       this.status = "Opened in your web browser";
+    },
+    setLang(code) {  // 🌐 the app's language ("auto": the Mac's own)
+      if (window.ProtoI18n) window.ProtoI18n.set(code);
+      this.langChoice = code;
+    },
+    langAutoLabel() {
+      const i = window.ProtoI18n;
+      return "Auto · " + (i ? (i.LANGS[i.systemLang()] || "English") : "English");
     },
     setSounds(on) {
       window.ProtoSound?.setEnabled(on);

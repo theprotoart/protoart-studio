@@ -249,6 +249,10 @@
         </div>
         <button class="ghost tips-btn" :class="{on: opts.tooltips !== false}" @click="setTooltips(opts.tooltips === false)"
                 title="Show a short explanation when you point at a button or control (switch off once you know your way around)">💬<span class="lbl"> Tips {{ opts.tooltips === false ? 'off' : 'on' }}</span></button>
+        <select class="lang-pick no-translate" :value="langChoice" @change="setLang($event.target.value)" title="🌐 The app's language: your Mac's own by default (English when it isn't one of these). Labels not translated yet stay in English" aria-label="Language">
+          <option value="auto">🌐 {{ langAutoLabel() }}</option>
+          <option v-for="(name, code) in LANG_NAMES" :key="'lg' + code" :value="code">{{ name }}</option>
+        </select>
         <button class="ghost tips-btn" :class="{on: soundsOn}" @click="setSounds(!soundsOn)"
                 title="Play a short chime when pictures are finished or training is done (and a low tone if something fails)">🔔<span class="lbl"> Sounds {{ soundsOn ? 'on' : 'off' }}</span></button>
         <button class="ghost tips-btn sfw-btn" :class="{on: opts.sfw_mode}" @click="setSfwMode(!opts.sfw_mode)"
@@ -9012,6 +9016,7 @@
 <script src="mockup.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="mockup3d.js"></script>
+<script src="i18n.js"></script>
 <script src="crop.js"></script>
 <script src="moodboard.js"></script>
 <script src="app.js"></script>

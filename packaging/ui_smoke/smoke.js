@@ -957,7 +957,7 @@ const CHECK = `
                                                        const t = document.querySelector(".mockup-card"); if (!t) window.__errors.push("i2i-mockup-wrap: no mockup card");
                                                        const mp = document.querySelector(".mock-paint"); if (!mp) window.__errors.push("i2i-mockup-wrap: no print-area tools"); else mp.scrollIntoView({ block: "center" }); }, 60); }],
       ["i2i-mockup-blendif", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // 🎚 Blend If + 🎨 colour layer
-                                    vm.setI2iMode("mockup"); vm.mock.design = ""; vm.mock.colourOn = true; vm.mockUnder(1, 60); vm.mockUnder(0, 90);
+                                    vm.setI2iMode("mockup"); vm.mock.torn = false; vm.mock.design = ""; vm.mock.colourOn = true; vm.mockUnder(1, 60); vm.mockUnder(0, 90);
                                     const pl = vm.mockPlace();
                                     if (!pl.color || !pl.under || pl.under[0] !== 90 || pl.under[1] !== 90) window.__errors.push("i2i-mockup-blendif: place is " + JSON.stringify(pl));
                                     setTimeout(() => { vm.mock.prev = { data: "/tmp/p1.png", width: 600, height: 400, scale: 1, box: [0, 0, 600, 400], corners: [], turn: 0, found: true }; vm.mock.err = "";
@@ -984,13 +984,24 @@ const CHECK = `
                                    const m = vm.flow.nodes.find((n) => n.type === "moodboard");
                                    if (!m || vm.flow.links.filter((l) => l.to === m.id).length !== 3) window.__errors.push("chain-moodboard: the Moodboard step isn't cabled to 3 pictures");
                                    else vm.flow.sel = m.id; }],
-      ["i2i-areas", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.setI2iMode("edit"); vm.form.edit_recipe = "";  // 🗺 Areas
+      ["i2i-areas", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.setI2iMode("edit"); vm.i2iMix = false; vm.form.edit_recipe = "";  // 🗺 Areas
                                    const jobs = []; const old = vm.runJob; vm.runJob = async (cmd, a) => { jobs.push([cmd, a]); return { path: "/tmp/out" + jobs.length + ".png" }; };
                                    vm.i2iAreas = [{ mask: "data:image/png;base64,AAA", words: "a red leather jacket", thumb: "" }, { mask: "data:image/png;base64,BBB", words: "a blue sky", thumb: "" }];
                                    await vm.i2iAreasRun(); vm.runJob = old;
                                    if (jobs.length !== 2 || jobs[1][1].init_image !== "/tmp/out1.png" || jobs[0][1].mask !== "data:image/png;base64,AAA" || jobs[1][1].prompt !== "a blue sky")
                                      window.__errors.push("i2i-areas: jobs were " + JSON.stringify(jobs.map((j) => [j[0], j[1].init_image, j[1].prompt])));
                                    await vm.$nextTick(); const c = document.querySelector(".i2i-areas"); if (!c) window.__errors.push("i2i-areas: no card (mode " + vm.form.i2i_mode + ", mix " + vm.i2iMix + ", tryon " + vm.isTryOn() + ", edit card " + !!document.querySelector(".edit-model-card") + ")"); else c.scrollIntoView({ block: "center" }); }],
+      ["lang-es", async (vm) => { vm.error = ""; vm.tab = "create";  // 🌐 Spanish, then back to English
+                                   vm.setLang("es"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 80));
+                                   const nav = [...document.querySelectorAll("button")].map((b) => b.textContent.trim());
+                                   if (!nav.some((t) => /Crear$/.test(t)) || !nav.some((t) => /Imagen a imagen$/.test(t))) window.__errors.push("lang-es: the tabs aren't in Spanish: " + nav.slice(0, 12).join(" | "));
+                                   vm.tab = "flow"; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 80));
+                                   const fb = [...document.querySelectorAll(".flow-bar button, button")].map((b) => b.textContent.trim());
+                                   if (!fb.some((t) => /Plantillas/.test(t))) window.__errors.push("lang-es: Chain's Templates isn't in Spanish (new content)");
+                                   vm.setLang("en"); await new Promise((r) => setTimeout(r, 50));
+                                   const back = [...document.querySelectorAll("button")].map((b) => b.textContent.trim());
+                                   if (back.some((t) => /Plantillas|Imagen a imagen$/.test(t))) window.__errors.push("lang-es: didn't go back to English");
+                                   vm.setLang("auto"); vm.tab = "create"; }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");

@@ -3726,3 +3726,5 @@ button.cmp-key.add { opacity: .75; }
 .i2i-area input { flex: 1; }
 .i2i-area-n { width: 20px; text-align: center; font-weight: 700; color: var(--accent, #ffae2b); }
 .i2i-area-thumb { width: 40px; height: 40px; object-fit: contain; background: #111; border-radius: 4px; }
+/* 🌐 language menu in the settings row */
+.lang-pick { max-width: 150px; font-size: 12px; }
