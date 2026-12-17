@@ -3728,3 +3728,8 @@ button.cmp-key.add { opacity: .75; }
 .i2i-area-thumb { width: 40px; height: 40px; object-fit: contain; background: #111; border-radius: 4px; }
 /* 🌐 language menu in the settings row */
 .lang-pick { max-width: 150px; font-size: 12px; }
+/* 🎨 From Draw Things */
+.dt-win { width: min(760px, 94vw); }
+.dt-list { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; }
+.dt-item { border: 1px solid rgba(255,255,255,.08); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.dt-item.helper { opacity: .7; }

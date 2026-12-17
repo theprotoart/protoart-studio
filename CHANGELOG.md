@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.48 (not released yet)
+- 🎨 From Draw Things (`drawthings_import.py`, command `drawthings_scan`): reads Draw Things' Models folder (its sandbox, or one you pick), `custom.json` / `custom_lora.json` and its catalogue file names; each file → this app's download of the same model (`CATALOGUE`), "add your original file" (imported models, by Draw Things' `version` → `VERSION_FAMILY`), "Export from Draw Things" (LoRAs) or a helper. Window `dt` in Models (`dtScan`, `dtGet`). Test `test_drawthings_import`; UI smoke `models-drawthings`.
 - 🧪 Kromoss (`kromoss_mlx`: `moss_file_hf` = lodestones/Kromoss `diffusion_models/kromoss_bf16_OPD-priming.safetensors`, downloaded by `engine._moss_hf_file`, converted once by `_moss_converted`, MOSS-Image SFT's reader / decoder); its 8-step DMD LoRA in `RECIPE_HF_LORAS`; Create's Full / Mix / Turbo (`kromossMode`, `kromossSet`). UI smoke `create-kromoss`.
 - 🎓 Training: Krea 2 (`mlx_train.KINDS["krea2"]`, `_krea2_targets` (blocks.N.attn.wq/wk/wv/wo; full adds attn.gate and mlp), 32 GB+ (`KREA2_MIN_RAM`), not the mixed copy); `mlx_train.model_dir` trains on your own Klein file's 4-bit copy or a folder of yours. Test `test_train_krea2`.
 - 🎯 CFG-Zero* for MOSS-Image (`flow_samplers.cfg_zero_star`, `ZERO_INIT_STEPS`; `moss_worker._flow_sample(cfg_zero=)`, Euler runs through the app's loop when it's on; `form.cfg_zero`, sent only with guidance > 1 and not on Turbo). Tests `test_cfg_zero_star`, UI smoke `create-cfg-zero`.

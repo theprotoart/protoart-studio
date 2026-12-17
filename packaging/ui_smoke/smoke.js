@@ -1017,6 +1017,13 @@ const CHECK = `
                                     await vm.kromossSet("full");
                                     if (vm.form.loras.length || vm.form.steps !== 50 || vm.kromossMode() !== "full") window.__errors.push("create-kromoss: Full not set");
                                     await vm.$nextTick(); const c = document.querySelector(".kromoss-modes"); if (!c) window.__errors.push("create-kromoss: no buttons"); else c.scrollIntoView({ block: "center" }); }],
+      ["models-drawthings", async (vm) => { vm.error = ""; vm.tab = "models";  // 🎨 From Draw Things
+                                    const old = window.call; window.call = async (cmd, a) => cmd === "drawthings_scan" ? { folders: ["/x"], denied: [], items: [
+                                      { file: "/x/flux_2_klein_4b_q8p.ckpt", name: "FLUX.2 [klein] 4B", kind: "model", family: "flux2", family_name: "FLUX.2 Klein", size_gb: 4.1, action: "download", app_model: "flux2_klein_mlx_q4", note: "The same model is in this app." },
+                                      { file: "/x/my_merge.ckpt", name: "My Merge", kind: "model", family: "sdxl", family_name: "SDXL", size_gb: 3.2, action: "original", note: "Add the original." },
+                                      { file: "/x/cool_lora_f16.ckpt", name: "Cool style", kind: "lora", family: "flux2", family_name: "FLUX.2 Klein", size_gb: 0.1, action: "export", note: "Export it." }] } : old(cmd, a);
+                                    await vm.dtScan(); window.call = old;
+                                    await vm.$nextTick(); if (document.querySelectorAll(".dt-item").length !== 3) window.__errors.push("models-drawthings: items not listed"); }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");

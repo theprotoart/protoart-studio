@@ -228,6 +228,7 @@
             <option value="hub">From Hugging Face…</option>
             <option value="civitai">From Civitai…</option>
             <option value="mac">From your Mac (.safetensors, .ckpt, folders)…</option>
+            <option value="drawthings">From Draw Things…</option>
           </select>
         </div>
       </div>
@@ -8582,6 +8583,29 @@
     </div>
   </div>
   <!-- ✂ Crop window -->
+  <div v-if="dt.open" class="crop-backdrop" @click.self="dt.open = false" @keydown.esc="dt.open = false">
+    <div class="crop-card dt-win" role="dialog" aria-label="From Draw Things">
+      <div class="mb-head"><b>🎨 From Draw Things</b> <span class="hint">what's in Draw Things' models folder, and how to have the same here</span>
+        <span class="spacer"></span><button class="ghost small" @click="dt.open = false" aria-label="Close">✕</button></div>
+      <p class="hint">Draw Things keeps models in its own format, which other apps can't read. For each one: this app's own download of the same model, the original file you imported into Draw Things, or (LoRAs) Draw Things' own Export to .safetensors. Nothing in Draw Things is changed.</p>
+      <div v-if="dt.busy" class="hint">Looking in Draw Things' folder…</div>
+      <p v-else-if="dt.res && dt.res.denied.length" class="hint warn">macOS didn't let the app read Draw Things' folder: allow it when macOS asks (or in System Settings → Privacy &amp; Security → Files and Folders / App Management), then ↻ look again.</p>
+      <p v-else-if="dt.res && !dt.res.items.length" class="hint">No Draw Things models found{{ dt.res.folders.length ? '' : ' (Draw Things isn\'t on this Mac, or its models are in another folder)' }}. <button class="link" @click="dtPickFolder">Pick its models folder…</button></p>
+      <div v-if="dt.res && dt.res.items.length" class="dt-list">
+        <div v-for="it in dtShown()" :key="it.file" class="dt-item" :class="it.kind">
+          <div class="dt-name"><b>{{ it.name }}</b> <span class="hint">{{ it.family_name || (it.kind === 'helper' ? 'helper' : '') }} · {{ it.size_gb }} GB</span></div>
+          <div class="hint">{{ it.note }}</div>
+          <div class="row">
+            <button v-if="it.action === 'download' && it.app_model" class="primary small" @click="dtGet(it)">⬇ Get it here</button>
+            <button v-if="it.action === 'original'" class="ghost small" @click="addLocalModels()">＋ Add its original file…</button>
+            <button class="link small" @click="showInFolder(it.file)">📂</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" v-model="dt.helpers"> Show helpers too ({{ dt.res.items.filter((x) => x.kind === 'helper').length }})</label>
+      </div>
+      <div class="row"><button class="ghost small" @click="dtScan()">↻ Look again</button><button class="link small" @click="dtPickFolder">Another folder…</button></div>
+    </div>
+  </div>
   <div v-if="mb.open" class="crop-backdrop" @click.self="mb.open = false" @keydown.esc="mb.open = false">
     <div class="crop-card mb-win" role="dialog" aria-label="Moodboard">
       <div class="mb-head"><b>🧩 Moodboard</b> <span class="hint">{{ mb.paths.length }} pictures · no AI: the board is a picture to keep, share, or give a model as the look to follow</span>

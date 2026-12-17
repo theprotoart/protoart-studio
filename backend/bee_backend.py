@@ -1602,6 +1602,11 @@ def handle_quick(cmd, a):
         out = tmp / f"{str(a.get('name') or 'drawing')[:20]}_{os.getpid()}_{int(_t.time() * 1000)}.png"
         im.save(out)
         return {"path": str(out), "width": im.width, "height": im.height}
+    if cmd == "drawthings_scan":  # 🎨 From Draw Things: what's in its models folder and how to have each here
+        import drawthings_import
+        from engine import all_models
+        extra = [a["folder"]] if isinstance(a.get("folder"), str) and a["folder"] else []
+        return drawthings_import.scan(extra, {k: v.get("label") for k, v in all_models().items()})
     if cmd == "moodboard_make":  # 🧩 Moodboard: several pictures on one board (preview: a small one as data; else into the Library)
         import moodboard
         import pictures

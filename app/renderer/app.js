@@ -2250,6 +2250,7 @@ const protoartApp = createApp({
       lastReport: null,   // ⏱ the last finished job's report (Create's line under Generate)
       selectMode: false,
       selected: [],
+      dt: { open: false, busy: false, res: null, helpers: false },  // 🎨 From Draw Things
       langChoice: (window.ProtoI18n && window.ProtoI18n.choice) || "auto", LANG_NAMES: (window.ProtoI18n && window.ProtoI18n.LANGS) || { en: "English" },  // 🌐
       i2iAreas: [],  // 🗺 Image to image → Edit with words → Areas: [{mask, words, thumb}] (a different change in each part)
       confirmDel: null,   // {ids, count, versions, include_versions}
@@ -2407,6 +2408,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🎨 From Draw Things</b> (📦 Models → + Add a model → From Draw Things…): lists what's in Draw Things' models folder and how to have each here. Its own catalogue models: ⬇ Get it here (this app's download of the same model). Models you imported into Draw Things: add the original .safetensors. LoRAs: Export them from Draw Things' LoRA manager and drop the .safetensors in. Draw Things' own files use its private format, so they aren't read directly; nothing in Draw Things is changed",
               "<b>🎓 Train Krea 2 LoRAs</b> (Macs with 32 GB or more: the 4-bit Krea 2 Turbo; the 8 GB mixed copy can't learn) and <b>LoRAs on your own FLUX.2 Klein files</b> (after its 4-bit copy is made by its first picture). Anime models (Illustrious, NoobAI, Pony, Animagine) already train with tag captions by default. MOSS-Image and Qwen-Image 2.1 have no LoRA trainer on a Mac yet",
               "<b>🧪 Kromoss</b> (📦 Models → MOSS-Image): lodestones' full fine-tune of MOSS-Image Base (704k pictures, 1024 px, Apache-2.0). In Create: ★ Full (50 steps, guidance 3, as its maker says), 🎛 Mix (the community recipe: ER-SDE, 18 steps, guidance 2, its turbo LoRA at 0.35) or ⚡ Turbo (its 8-step LoRA, guidance 1). The picture model downloads once (~10 GB) and is converted once",
               "<b>🎯 CFG-Zero* for MOSS-Image</b> (Create, under the model when guidance is above 1): guidance fitted at each step and no move on the first one, as in Draw Things and ComfyUI. Steadier colours and fewer over-cooked details at the same guidance, at the same speed. Works with every MOSS sampler",
@@ -7288,7 +7290,30 @@ const protoartApp = createApp({
       if (!t || !own.includes(t)) return true;
       return t === here || !own.includes(here);
     },
+    // 🎨 From Draw Things (📦 Models → Add a model): its models folder read, each with how to have it here
+    async dtScan(folder) {
+      this.dt.open = true; this.dt.busy = true;
+      try { this.dt.res = await call("drawthings_scan", { folder: folder || "" }); }
+      catch (e) { this.error = "Couldn't read Draw Things' folder: " + (e.message || e); }
+      finally { this.dt.busy = false; }
+    },
+    async dtPickFolder() {
+      const d = await window.bee.pickFolder?.({ title: "Choose Draw Things' models folder", button: "Look here" });
+      if (d) this.dtScan(d);
+    },
+    dtShown() {
+      const order = { download: 0, original: 1, export: 2, none: 3 };
+      return (this.dt.res?.items || []).filter((x) => this.dt.helpers || x.kind !== "helper")
+        .sort((a, b) => (order[a.action] ?? 4) - (order[b.action] ?? 4));
+    },
+    dtGet(it) {
+      const m = this.models.find((x) => x.id === it.app_model);
+      if (!m) return (this.error = "That model isn't in this version's list.");
+      this.dt.open = false;
+      this.downloadModel(m);
+    },
     addModelFrom(where) {
+      if (where === "drawthings") return this.dtScan();
       if (where === "mac") this.addLocalModels();
       else if (where === "hub" || where === "civitai") this.openModelSettings(where);
     },
