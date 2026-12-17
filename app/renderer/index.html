@@ -6795,6 +6795,20 @@
         <div class="hint">{{ familyLabel }} · the sampler, steps and guidance are shared with Create.</div>
       </div>
 
+      <div v-if="form.i2i_mode === 'edit' && !i2iMix && !isTryOn()" class="card i2i-areas">
+        <h3>🗺 Areas <span class="hint">· a different change in each part of the picture (region prompting)</span></h3>
+        <p class="hint">Select a part with any tool (🖌 brush, 🎯 object, 🔍 words…), write what changes there in the prompt box, then <b>＋ Add as an area</b>. Repeat for each part; ▶ changes them one after another, each only inside its own area.</p>
+        <div class="row"><button class="ghost" @click="i2iAreaAdd">＋ Add the selection as an area</button>
+          <span v-if="i2iAreas.length" class="hint">{{ i2iAreas.length }} area{{ i2iAreas.length === 1 ? '' : 's' }}</span></div>
+        <div v-for="(ar, i) in i2iAreas" :key="'ar' + i" class="i2i-area">
+          <span class="i2i-area-n">{{ i + 1 }}</span>
+          <img :src="ar.thumb" alt="" class="i2i-area-thumb">
+          <input v-model="ar.words" :placeholder="'What changes in area ' + (i + 1) + ', e.g. a red leather jacket'" :aria-label="'Words for area ' + (i + 1)">
+          <button class="link small" @click="i2iAreaRemove(i)" :aria-label="'Remove area ' + (i + 1)">✕</button>
+        </div>
+        <div v-if="i2iAreas.length" class="row"><button class="primary" :disabled="!form.init_image" @click="i2iAreasRun">▶ Change each area ({{ i2iAreas.length }})</button>
+          <button class="link small" @click="i2iAreas = []">clear all</button></div>
+      </div>
       <div v-if="form.i2i_mode === 'edit' && i2iUsesKlein" class="card edit-presets-card" data-nofold>
         <h3>💾 Edit presets &amp; LoRAs <span class="hint">· save this edit's model, recipe, words and LoRAs, like Create's presets</span></h3>
         <div class="row small edit-presets-row">

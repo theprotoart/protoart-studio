@@ -3721,3 +3721,8 @@ button.cmp-key.add { opacity: .75; }
 .mb-thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .mb-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
 .mb-go { flex-wrap: wrap; gap: 8px; }
+/* 🗺 Image to image → Areas */
+.i2i-area { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.i2i-area input { flex: 1; }
+.i2i-area-n { width: 20px; text-align: center; font-weight: 700; color: var(--accent, #ffae2b); }
+.i2i-area-thumb { width: 40px; height: 40px; object-fit: contain; background: #111; border-radius: 4px; }

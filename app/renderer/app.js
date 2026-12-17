@@ -2248,6 +2248,7 @@ const protoartApp = createApp({
       lastReport: null,   // ⏱ the last finished job's report (Create's line under Generate)
       selectMode: false,
       selected: [],
+      i2iAreas: [],  // 🗺 Image to image → Edit with words → Areas: [{mask, words, thumb}] (a different change in each part)
       confirmDel: null,   // {ids, count, versions, include_versions}
       imagesDir: { path: "", default: "" },
       moveExisting: true,
@@ -2403,6 +2404,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🗺 Areas in Image to image</b> (Edit with words → 🗺 Areas): region prompting on your own picture. Select a part with any tool, write what changes there, ＋ Add the selection as an area; repeat; ▶ changes each area in turn, only inside it (with whichever edit model is picked). FLUX 3 and MOSS-Image already take Create's 🗺 Regions (they place things from the areas you draw)",
               "<b>🧩 Moodboards</b>: in the Library, ☑ Select 2 to 12 pictures → 🧩 Moodboard: columns, a grid or one big one, any shape (16:9, 1:1, 4:5, 9:16), a title, rounded corners, a background and a strip of their main colours, with a live preview; 💾 Save puts it in the Library. ✨ Make a picture in its look opens the new Chain template that gives the board to ✏️ Edit with words. In Chain: a 🧩 Moodboard step (2-6 pictures) and two templates (Moodboard → a new picture in its look; Pictures → moodboard → a new picture)",
               "<b>🔍 Make a video bigger</b> (Video tab): any clip (yours or one made here), 2× with 🌱 SeedVR2 frame by frame (one seed, so still parts stay put; minutes a frame on an 8 GB Mac, up to 720 frames), or a Real-ESRGAN upscaler (fast, 2× or 4×). The sound is kept; the result goes to the Library. <b>🌱 SeedVR2 7B</b> for Macs with 32 GB or more, here and in Tools → Enhance & upscale (8-bit, ~8 GB once: the most real detail)",
               "<b>🎚 Blend If and 🎨 colour layers in Mockup</b> (Image to image → 🛹 Mockup; Chain's 🌀 Wrap step too): Blend if · underlying layer leaves the design off over the product's darkest or lightest parts (two handles each end, apart to fade), as in Photoshop's Blending Options. 🎨 Colour layer puts a flat colour in the print area in Multiply (a fill layer with a clipping mask): recolour a shirt and keep its folds. New Chain template: 🎨 Recolour clothing or an object. Multiply stays the default blend",
@@ -11923,6 +11925,36 @@ const protoartApp = createApp({
       } finally {
         this.tool.working = null;
       }
+    },
+    // 🗺 Areas (Edit with words): each a selection on the picture and its own words; ▶ runs a masked edit for each in
+    // turn (crop and stitch, as one painted edit), each on the result of the one before
+    i2iAreaAdd() {
+      const m = this.maskIsFor && this.maskIsFor("i2i", this.form.init_image) ? this.mask.data : null;
+      if (!m) return (this.error = "🗺 Select or paint the part first (any selection tool), then add it as an area.");
+      const words = (this.form.prompt || "").trim();
+      this.i2iAreas.push({ mask: m, words, thumb: m });
+      if (words) this.form.prompt = "";
+      this.maskClear();
+      this.status = `🗺 Area ${this.i2iAreas.length} added: say what changes there, then select the next part`;
+    },
+    i2iAreaRemove(i) { this.i2iAreas.splice(i, 1); },
+    async i2iAreasRun() {
+      const areas = this.i2iAreas.filter((x) => x.mask && (x.words || "").trim());
+      if (!this.form.init_image) return (this.error = "Add the picture first (1 · Picture).");
+      if (!areas.length) return (this.error = "🗺 Give each area its words (what changes there).");
+      const f = this.form;
+      const base = { edit_model: this.editModelId(), ...this.h3EditArgs(), seed: f.seed, refs: [], keep_faces: f.keep_faces, match_colors: f.match_colors };
+      let cur = f.init_image, last = null;
+      for (let i = 0; i < areas.length; i++) {
+        this.status = `🗺 Area ${i + 1} of ${areas.length}: ${areas[i].words.slice(0, 60)}…`;
+        const rec = await this.runJob("edit_words", { ...base, init_image: cur, mask: areas[i].mask, crop_stitch: true, prompt: areas[i].words.trim(),
+                                                      recipe_opts: { "Area": `${i + 1} of ${areas.length}` } });
+        if (!rec || !rec.path) return;
+        cur = rec.path;
+        last = rec;
+      }
+      if (last) this.status = `🗺 All ${areas.length} areas changed: the last picture has them all (the steps between are in the Library too)`;
+      return last;
     },
     maskClear() {
       const cv = this.$refs.maskCanvas;

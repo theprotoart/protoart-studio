@@ -984,6 +984,13 @@ const CHECK = `
                                    const m = vm.flow.nodes.find((n) => n.type === "moodboard");
                                    if (!m || vm.flow.links.filter((l) => l.to === m.id).length !== 3) window.__errors.push("chain-moodboard: the Moodboard step isn't cabled to 3 pictures");
                                    else vm.flow.sel = m.id; }],
+      ["i2i-areas", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.setI2iMode("edit"); vm.form.edit_recipe = "";  // 🗺 Areas
+                                   const jobs = []; const old = vm.runJob; vm.runJob = async (cmd, a) => { jobs.push([cmd, a]); return { path: "/tmp/out" + jobs.length + ".png" }; };
+                                   vm.i2iAreas = [{ mask: "data:image/png;base64,AAA", words: "a red leather jacket", thumb: "" }, { mask: "data:image/png;base64,BBB", words: "a blue sky", thumb: "" }];
+                                   await vm.i2iAreasRun(); vm.runJob = old;
+                                   if (jobs.length !== 2 || jobs[1][1].init_image !== "/tmp/out1.png" || jobs[0][1].mask !== "data:image/png;base64,AAA" || jobs[1][1].prompt !== "a blue sky")
+                                     window.__errors.push("i2i-areas: jobs were " + JSON.stringify(jobs.map((j) => [j[0], j[1].init_image, j[1].prompt])));
+                                   await vm.$nextTick(); const c = document.querySelector(".i2i-areas"); if (!c) window.__errors.push("i2i-areas: no card (mode " + vm.form.i2i_mode + ", mix " + vm.i2iMix + ", tryon " + vm.isTryOn() + ", edit card " + !!document.querySelector(".edit-model-card") + ")"); else c.scrollIntoView({ block: "center" }); }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");
