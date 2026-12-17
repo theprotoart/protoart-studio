@@ -30,6 +30,7 @@ const MOCK = `
       { id: "flux_schnell_mlx_q4", label: "FLUX.1 Schnell · 4-bit · ⚡ fast engine", family: "flux", engine: "mlx", downloaded: true, installed: true },
       { id: "krea2_turbo_mlx_mixed", label: "Krea 2 Turbo · mixed 2/4-bit · ⚡ fast engine (8 GB Macs, experimental)", family: "krea2", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
       { id: "moss_base_mlx", label: "MOSS-Image · Base (for LoRAs trained on Base)", family: "moss", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true, defaults: { width: 1024, height: 1024, steps: 25, cfg: 2.5, sampler: "er_sde" } },
+      { id: "kromoss_mlx", label: "Kromoss · MOSS-Image fine-tune by lodestones", family: "moss", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true, defaults: { width: 1024, height: 1024, steps: 50, cfg: 3, sampler: "flow_euler" } },
       { id: "qwen21_turbo_mlx_q4", label: "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "qwen21", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
       { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true, cached: true,
         use: { use: "nc", label: "🚫 Personal only", note: "Personal and research use only.", licence: "CC BY-NC 4.0 (Bria)" } },
@@ -1006,6 +1007,16 @@ const CHECK = `
                                     vm.form.model = "moss_base_mlx"; vm.form.cfg = 2.5; vm.form.cfg_zero = true;
                                     setTimeout(() => { const c = document.querySelector(".cfg-zero"); if (!c) window.__errors.push("create-cfg-zero: no switch (family " + vm.family + ")"); else c.scrollIntoView({ block: "center" });
                                                        if (!vm.createArgs().cfg_zero) window.__errors.push("create-cfg-zero: not sent"); }, 80); }],
+      ["create-kromoss", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 🧪 Kromoss: Full / Mix / Turbo
+                                    vm.form.model = "kromoss_mlx"; vm.form.loras = [];
+                                    vm.loras = [...(vm.loras || []).filter((l) => l.name !== "opd-priming-8-steps-dmd-lora_cfg-static_46000"), { name: "opd-priming-8-steps-dmd-lora_cfg-static_46000", family: "moss" }];
+                                    await vm.kromossSet("turbo");
+                                    if (vm.form.steps !== 8 || vm.form.cfg !== 1 || vm.kromossMode() !== "turbo") window.__errors.push("create-kromoss: Turbo didn't set 8 steps / guidance 1");
+                                    await vm.kromossSet("mix");
+                                    if (vm.form.sampler !== "er_sde" || vm.form.loras.find((l) => l.name.startsWith("opd")).weight !== 0.35 || vm.kromossMode() !== "mix") window.__errors.push("create-kromoss: Mix not set");
+                                    await vm.kromossSet("full");
+                                    if (vm.form.loras.length || vm.form.steps !== 50 || vm.kromossMode() !== "full") window.__errors.push("create-kromoss: Full not set");
+                                    await vm.$nextTick(); const c = document.querySelector(".kromoss-modes"); if (!c) window.__errors.push("create-kromoss: no buttons"); else c.scrollIntoView({ block: "center" }); }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");

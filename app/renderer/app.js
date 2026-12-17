@@ -340,6 +340,7 @@ const QUALITY_NEG = {
 };
 // Recommended samplers per model type: quickest to a clean picture first (fewest model runs), then best quality.
 // (Pony / Illustrious / NoobAI were trained and tuned with Euler a, so it leads their quality list.)
+const KROMOSS_TURBO = "opd-priming-8-steps-dmd-lora_cfg-static_46000";  // 🧪 Kromoss's 8-step LoRA (lodestones, Apache-2.0)
 const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for each model type (no sampler in both)
   sd15: { fast: ["unipc", "dpmpp_2m_karras", "dpmpp_2m_ays"], quality: ["dpmpp_sde_karras", "dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp"] },
   sdxl: { fast: ["dpmpp_2m_karras", "dpmpp_2m_ays", "unipc"], quality: ["dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp", "euler_a"] },
@@ -2406,6 +2407,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🎓 Train Krea 2 LoRAs</b> (Macs with 32 GB or more: the 4-bit Krea 2 Turbo; the 8 GB mixed copy can't learn) and <b>LoRAs on your own FLUX.2 Klein files</b> (after its 4-bit copy is made by its first picture). Anime models (Illustrious, NoobAI, Pony, Animagine) already train with tag captions by default. MOSS-Image and Qwen-Image 2.1 have no LoRA trainer on a Mac yet",
+              "<b>🧪 Kromoss</b> (📦 Models → MOSS-Image): lodestones' full fine-tune of MOSS-Image Base (704k pictures, 1024 px, Apache-2.0). In Create: ★ Full (50 steps, guidance 3, as its maker says), 🎛 Mix (the community recipe: ER-SDE, 18 steps, guidance 2, its turbo LoRA at 0.35) or ⚡ Turbo (its 8-step LoRA, guidance 1). The picture model downloads once (~10 GB) and is converted once",
               "<b>🎯 CFG-Zero* for MOSS-Image</b> (Create, under the model when guidance is above 1): guidance fitted at each step and no move on the first one, as in Draw Things and ComfyUI. Steadier colours and fewer over-cooked details at the same guidance, at the same speed. Works with every MOSS sampler",
               "<b>🌐 Languages</b>: Español, Français, Deutsch, Português, Italiano, 日本語, 中文, 한국어 as well as English. By default the app follows your Mac's language (English when it isn't one of these); change it in the 🌐 menu in the top row. The tabs, top bar, main buttons and the Create panel are translated first; the rest stays in English until it is translated, and your prompts are never touched",
               "<b>🗺 Areas in Image to image</b> (Edit with words → 🗺 Areas): region prompting on your own picture. Select a part with any tool, write what changes there, ＋ Add the selection as an area; repeat; ▶ changes each area in turn, only inside it (with whichever edit model is picked). FLUX 3 and MOSS-Image already take Create's 🗺 Regions (they place things from the areas you draw)",
@@ -5003,9 +5006,10 @@ const protoartApp = createApp({
         { name: "SDXL", models: by((m) => m.family === "sdxl" && sdKind(m) === "SDXL") },
         { name: "FLUX.2 Klein · ⚡ fast engine", models: by((m) => m.family === "flux2" && m.engine === "mlx") },
         { name: "Z-Image Turbo · ⚡ fast engine", models: by((m) => m.family === "zimage" && m.engine === "mlx") },
+        { name: "Krea 2 · ⚡ fast engine (32 GB+)", models: by((m) => m.family === "krea2" && m.engine === "mlx" && !m.krea2_mixed) },
         { name: "ERNIE · ⚡ fast engine (4-bit: trains on smaller Macs)", models: by((m) => m.family === "ernie" && m.engine === "mlx") },
         { name: "ERNIE (full precision: 32 GB+)", models: by((m) => m.family === "ernie" && m.engine !== "mlx") },
-        { name: "Other", models: by((m) => !["sd15", "sdxl", "ernie", "flux2", "zimage"].includes(m.family)) },
+        { name: "Other", models: by((m) => !["sd15", "sdxl", "ernie", "flux2", "zimage", "krea2"].includes(m.family)) },
       ].filter((g) => g.models.length);
     },
     trainKinds() {
@@ -5061,9 +5065,9 @@ const protoartApp = createApp({
     },
     trainFastErnie() {
       const m = this.models.find((x) => x.id === this.train.model);
-      return !!(m && ["ernie", "flux2", "zimage"].includes(m.family) && m.engine === "mlx");  // any fast-engine training
+      return !!(m && ["ernie", "flux2", "zimage", "krea2"].includes(m.family) && m.engine === "mlx" && !m.krea2_mixed);  // any fast-engine training
     },
-    trainFastName() { return { ernie: "ERNIE", flux2: "FLUX.2 Klein", zimage: "Z-Image Turbo" }[this.trainFamily] || "this model"; },
+    trainFastName() { return { ernie: "ERNIE", flux2: "FLUX.2 Klein", zimage: "Z-Image Turbo", krea2: "Krea 2" }[this.trainFamily] || "this model"; },
     trainFamily() {
       return this.models.find((m) => m.id === this.train.model)?.family || "sd15";
     },
@@ -5164,6 +5168,8 @@ const protoartApp = createApp({
           return "";
         }
         // fast engine: trains on the 4-bit model (mflux's trainer)
+        if (m.family === "krea2" && m.engine === "mlx") return m.krea2_mixed ? "the 8 GB mixed copy can't learn: use Krea 2 · 4-bit (32 GB+)" : "";
+        if (m.own_file && m.family === "qwen21") return "Qwen-Image 2.1 has no LoRA trainer on a Mac yet";
         if (["ernie", "flux2", "zimage"].includes(m.family) && m.engine === "mlx") return "";
         if (m.family === "ernie" && m.quant) return "compressed build can't be trained; use the ⚡ fast engine one";
         if (m.family === "flux") return "FLUX.1 can't be trained on a Mac yet: use FLUX.2 Klein";
@@ -5178,7 +5184,7 @@ const protoartApp = createApp({
     trainRamWarn() {  // a model this Mac may be too small to train: allowed, with a warning (it may run out of memory)
       const m = this.models.find((x) => x.id === this.train.model), ram = this.sys.ram_gb || 0;
       if (!m || !ram) return "";
-      const need = m.family === "ernie" && m.engine !== "mlx" ? 32 : m.family === "zimage" ? 16
+      const need = m.family === "ernie" && m.engine !== "mlx" ? 32 : m.family === "krea2" ? 32 : m.family === "zimage" ? 16
         : m.family === "flux2" ? (/9b/i.test(m.id) ? 24 : 12) : m.family === "sdxl" ? 16 : m.family === "ernie" ? 12 : 8;
       return ram < need ? `This kind of model usually needs ${need} GB+ to train; this Mac has ${ram} GB, so it may be very slow or run out of memory. You can still try (or train it on a bigger Mac).` : "";
     },
@@ -8037,6 +8043,45 @@ const protoartApp = createApp({
       this.form.steps = k === "fast" ? 16 : 25;
       this.form.sampler = "er_sde";
       this.status = k === "fast" ? "⚡ MOSS-Image Base: 16 steps of ER-SDE, about a third less time." : "★ MOSS-Image Base: 25 steps of ER-SDE, as Civitai.";
+    },
+    // 🧪 Kromoss (lodestones): ★ Full as its maker says (50 steps, guidance 3, Euler), ⚡ Turbo (its 8-step DMD LoRA at 1,
+    // guidance 1), or 🎛 the community mix (ER-SDE, 18 steps, guidance 2, the turbo LoRA at 0.35: detail of the full model
+    // in a third of the time)
+    kromossMode() {
+      const f = this.form, on = (f.loras || []).find((l) => l.name === KROMOSS_TURBO);
+      if (on && +f.steps <= 8) return "turbo";
+      if (on && f.sampler === "er_sde") return "mix";
+      if (!on && +f.steps >= 40) return "full";
+      return "";
+    },
+    async kromossSet(k) {
+      const f = this.form;
+      f.loras = (f.loras || []).filter((l) => l.name !== KROMOSS_TURBO);
+      if (k === "full") {
+        Object.assign(f, { steps: 50, cfg: 3, sampler: "flow_euler" });
+        this.status = "★ Kromoss: 50 steps, guidance 3 (its maker's settings)";
+        return;
+      }
+      if (!this.loras.some((l) => l.name === KROMOSS_TURBO)) {
+        if (this.recLoraBusy) return;
+        this.recLoraBusy = true;
+        try {
+          await call("lora_hf_download", { repo: "lodestones/Kromoss", file: "experimental/" + KROMOSS_TURBO + ".safetensors" });
+          await this.refreshLoras();
+        } catch (e) {
+          if (!e.cancelled) this.error = "Couldn't download Kromoss's turbo LoRA: " + (e.message || e);
+          return;
+        } finally { this.recLoraBusy = false; }
+      }
+      if (k === "turbo") {
+        f.loras.push({ name: KROMOSS_TURBO, weight: 1 });
+        Object.assign(f, { steps: 8, cfg: 1, sampler: "flow_euler" });
+        this.status = "⚡ Kromoss Turbo: its 8-step LoRA at 1, guidance 1 (4 steps works too)";
+      } else {
+        f.loras.push({ name: KROMOSS_TURBO, weight: 0.35 });
+        Object.assign(f, { steps: 18, cfg: 2, sampler: "er_sde" });
+        this.status = "🎛 Kromoss mix: ER-SDE, 18 steps, guidance 2, its turbo LoRA at 0.35 (try 15–20 steps, 0.25–0.5)";
+      }
     },
     ziRealSkinOn() { return ZI_REAL_SKIN.every((t) => this.promptHasTag(t)); },
     ziRealSkin(on) {  // 🧴 Real skin: the snapshot and skin tags, all in or all out

@@ -1,4 +1,5 @@
-"""LoRA training on the fast engine (MLX, via mflux's trainer): ERNIE, FLUX.2 Klein (4B / 9B) and Z-Image Turbo.
+"""LoRA training on the fast engine (MLX, via mflux's trainer): ERNIE, FLUX.2 Klein (4B / 9B, and your own Klein files),
+Z-Image Turbo and Krea 2 (32 GB+).
 
 The PyTorch trainer needs the full-precision ERNIE model and 32 GB+. mflux can train a LoRA on top of the
 4-bit fast-engine model instead (QLoRA-style: the base stays compressed, only the small LoRA is learned),
@@ -52,6 +53,16 @@ def _zimage_targets(full):
     return rows
 
 
+def _krea2_targets(full):  # Krea 2: one stream of 28 blocks (mflux's Krea2 transformer: blocks.N.attn.wq…, mlp.gate/up/down)
+    rows = [(f"blocks.{{block}}.attn.{n}", 28) for n in ("wq", "wk", "wv", "wo")]
+    if full:
+        rows += [(f"blocks.{{block}}.attn.gate", 28)] + [(f"blocks.{{block}}.mlp.{n}", 28) for n in ("gate", "up", "down")]
+    return rows
+
+
+KREA2_MIN_RAM = 32  # (a ~12B model learning over its 4-bit copy, gradient checkpointing always on)
+
+
 # what each fast-engine model trains with (mflux's own example settings, LoRA targets from its examples / READMEs)
 KINDS = {
     "ernie": {"name": "ERNIE", "model": lambda s: "ernie-image-turbo", "steps": 8, "guidance": 1.0, "t": (1, 8),
@@ -61,6 +72,9 @@ KINDS = {
     "flux2": {"name": "FLUX.2 Klein", "model": lambda s: s.get("mlx_base") or "flux2-klein-4b", "steps": 4, "guidance": 1.0,
               "t": (1, 4), "targets": None,  # set per size below
               "meta": {"ss_base_model_version": "flux2_klein", "modelspec.architecture": "flux-2-klein/lora"}},
+    "krea2": {"name": "Krea 2", "model": lambda s: "krea-2", "steps": 8, "guidance": 1.0, "t": (1, 8),
+              "targets": _krea2_targets,
+              "meta": {"ss_base_model_version": "krea_2", "modelspec.architecture": "krea-2/lora"}},
     "zimage": {"name": "Z-Image Turbo", "model": lambda s: "z-image-turbo", "steps": 9, "guidance": 0.0, "t": (4, 9),
                "targets": _zimage_targets,
                "meta": {"ss_base_model_version": "z_image_turbo", "modelspec.architecture": "z-image/lora"}},
@@ -70,7 +84,28 @@ ZIMAGE_ADAPTER = ("ostris/zimage_turbo_training_adapter", "zimage_turbo_training
 
 
 def kind_of(spec):
+    if spec.get("family") == "krea2" and spec.get("krea2_mixed"):
+        return None  # (the 8 GB mixed 2/3/4-bit copy can't learn: the 4-bit Krea 2 can)
     return spec.get("family") if spec.get("engine") == "mlx" and spec.get("family") in KINDS else None
+
+
+def model_dir(spec):
+    """The fast-engine model's folder to train on: 🧩 your own Klein file's 4-bit copy, a folder of yours, or the
+    download (the exact version the app downloads). None when it isn't on this Mac yet."""
+    import os
+    if spec.get("klein_file"):
+        import klein_ckpt
+        from paths import hub_cache
+        return str(klein_ckpt.out_dir(spec["klein_file"], hub_cache())) if klein_ckpt.ready(spec["klein_file"], hub_cache()) else None
+    repo = str(spec.get("mlx_repo") or "")
+    if repo and os.path.isdir(repo):
+        return repo
+    try:
+        from huggingface_hub import snapshot_download
+        return snapshot_download(repo, revision=spec.get("mlx_revision"), allow_patterns=spec.get("mlx_patterns"),
+                                 local_files_only=True)
+    except Exception:
+        return None
 
 
 def lora_rows(spec, targets):
@@ -244,16 +279,16 @@ def _fast_copy(path):
 def train(*, spec, items, caption_for, args, name, final_path, work_dir, emit, cancel_event, ram_gb, pause_event=None):
     import mlx_engine
     from PIL import Image, ImageOps
+    if spec["family"] == "krea2" and 0 < ram_gb < KREA2_MIN_RAM:
+        raise TrainError(f"Training Krea 2 needs a Mac with {KREA2_MIN_RAM} GB or more (this one has {ram_gb:g} GB): "
+                         "FLUX.2 Klein 4B or Z-Image Turbo train on smaller Macs.")
     if not mlx_engine.installed():
         raise TrainError(f"The fast engine isn't installed yet: make one picture with {spec['label']} first.")
     kind = KINDS[spec["family"]]
-    try:
-        from huggingface_hub import snapshot_download
-        # the exact version the app downloads (a pinned revision isn't found by the plain name)
-        model_path = snapshot_download(spec["mlx_repo"], revision=spec.get("mlx_revision"),
-                                       allow_patterns=spec.get("mlx_patterns"), local_files_only=True)
-    except Exception:
-        raise TrainError(f"{spec['label']} isn't downloaded yet: download it in the Models tab (or make one picture with it) first.")
+    model_path = model_dir(spec)
+    if not model_path:
+        raise TrainError(f"{spec['label']} isn't ready yet: " + ("make one picture with it first (its 4-bit copy is made "
+                         "then)." if spec.get("klein_file") else "download it in the Models tab (or make one picture with it) first."))
     model_path = _fast_copy(model_path)
 
     trigger = (args.get("trigger") or "").strip()

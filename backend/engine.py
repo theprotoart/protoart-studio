@@ -111,6 +111,17 @@ MODELS = {
         "download_gb": 22.5, "engine_gb": 1.0, "min_ram_gb": 8, "license": "Apache-2.0",
         "defaults": {"width": 1024, "height": 1024, "steps": 25, "cfg": 2.5, "sampler": "er_sde"},
     },
+    "kromoss_mlx": {  # 🧪 Kromoss (lodestones, Apache-2.0): a full fine-tune of MOSS-Image Base at 1024 px on 704k pictures;
+        # its picture model is one file (ComfyUI's layout), converted once like your own MOSS files (moss_ckpt); the reader and
+        # decoder are MOSS-Image's. 50 steps, guidance 3 as its maker says; ⚡ Kromoss Turbo (its 8-step LoRA, guidance 1) in Create
+        "label": "Kromoss · MOSS-Image fine-tune by lodestones (50 steps, or ⚡ 8 with its turbo LoRA)", "family": "moss", "quant": "8-bit MLX",
+        "engine": "mlx", "moss": True, "moss_file_hf": ["lodestones/Kromoss", "diffusion_models/kromoss_bf16_OPD-priming.safetensors"],
+        "mlx_repo": "VisualInference/MOSS-Image-SFT-MLX-compact", "mlx_revision": "310ab44798e3711eb134c1b7d30a73083c91af58",
+        "mlx_patterns": ["*.json", "*.jinja", "LICENSE", "NOTICE", "scheduler/*", "text_encoder/*", "tokenizer/*",
+                         "transformer/*", "vae/*"],
+        "download_gb": 22.5, "engine_gb": 1.0, "min_ram_gb": 8, "license": "Apache-2.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 50, "cfg": 3.0, "sampler": "flow_euler"},
+    },
     "ernie_turbo_int4": {
         "label": "ERNIE-Image Turbo · 4-bit (smallest)", "family": "ernie", "quant": "int4",
         "repo": "OzzyGT/ERNIE_Image_Turbo_sdnq_dynamic_int4",
@@ -1334,6 +1345,8 @@ class Engine:
                 jobs.append(lambda: moss_engine.turbo_files(download=True))
             if spec.get("moss_base"):  # 🧬 MOSS-Image Base's own picture model (~10 GB, Apache-2.0)
                 jobs.append(lambda: snapshot_download(spec["moss_base_repo"], allow_patterns=["transformer/*", "LICENSE*", "README.md"]))
+            if spec.get("moss_file_hf"):  # 🧪 Kromoss's picture model: one file (~10 GB)
+                jobs.append(lambda: hf_hub_download(*spec["moss_file_hf"]))
         elif spec.get("gguf_file"):
             jobs.append(lambda: hf_hub_download(spec["gguf_repo"], spec["gguf_file"]))
             jobs.append(lambda: snapshot_download(spec["repo"], ignore_patterns=["transformer/*", "pe/*", "pe_tokenizer/*"]))
@@ -1490,6 +1503,8 @@ class Engine:
             here = bool(moss_engine.weights_dir() or moss_engine.small_ready() or moss_engine.small_ready_made())
             if here and spec.get("moss_base"):
                 return self._moss_base_dir() is not None
+            if here and spec.get("moss_file_hf"):
+                return self._moss_hf_file(spec, download=False) is not None
             return here and (not spec.get("moss_turbo") or bool(moss_engine.turbo_files()))
         if spec.get("engine") == "mlx":
             if spec.get("mlx_patterns"):
@@ -3283,6 +3298,20 @@ class Engine:
         except Exception:  # noqa: BLE001
             return None
 
+    def _moss_hf_file(self, spec, download=False):
+        """🧪 A MOSS-Image fine-tune's single file on Hugging Face (Kromoss): its path here, downloaded first if asked."""
+        from huggingface_hub import hf_hub_download
+        repo, name = spec["moss_file_hf"]
+        try:
+            return hf_hub_download(repo, name, local_files_only=True)
+        except Exception:
+            if not download:
+                return None
+        self.emit({"type": "status", "msg": f"Downloading {spec['label'].split(' · ')[0]}'s picture model (~10 GB, first time only)…"})
+        out = []
+        self._download_once(spec["label"].split(" · ")[0], lambda: out.append(hf_hub_download(repo, name)))
+        return out[0] if out else self._moss_hf_file(spec)
+
     def _moss_converted(self, file, base, name=None):
         """🧩 A single-file MOSS-Image checkpoint in the app's format, made once next to the other MOSS-Image copies
         (stored exactly like `base`, the MOSS-Image copy this Mac uses: moss_worker.convert)."""
@@ -3359,7 +3388,7 @@ class Engine:
         height = max(256, int(image.height * scale) // 16 * 16)
         seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)) % 2**31
         base = {k: v for k, v in all_models().items() if v.get("moss") and not v.get("moss_turbo") and not v.get("moss_file")
-                and not v.get("moss_base")}
+                and not v.get("moss_base") and not v.get("moss_file_hf")}
         full_id = next(iter(base), model_id)
         available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
         mine = [r for r in args.get("loras") or [] if isinstance(r, dict) and (available.get(r.get("name")) or {}).get("family") == "moss"]
@@ -3467,7 +3496,12 @@ class Engine:
                                         f"{free} GB is free.")
                     moss_engine.localize(small_dir, lambda m: self.emit({"type": "status", "msg": m}))
                 weights = str(small_dir)
-            if spec.get("moss_file"):  # 🧩 your MOSS-Image checkpoint, stored like the copy above (once)
+            if spec.get("moss_file_hf"):  # 🧪 Kromoss: its one file, downloaded once, then converted once
+                f = self._moss_hf_file(spec, download=True)
+                if f is None:
+                    raise UserError(f"{spec['label']}'s picture model couldn't be downloaded: try again (📦 Models).")
+                weights = self._moss_converted(f, weights, name=Path(spec["moss_file_hf"][1]).stem)
+            elif spec.get("moss_file"):  # 🧩 your MOSS-Image checkpoint, stored like the copy above (once)
                 weights = self._moss_converted(spec["moss_file"], weights)
             elif spec.get("moss_base"):  # 🧬 MOSS-Image Base, stored like the copy above (once)
                 base_dir = self._moss_base_dir()

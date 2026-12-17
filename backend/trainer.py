@@ -495,8 +495,10 @@ def train(engine, args, emit, cancel_event, lora_dir):
                              "Train on FLUX.2 Klein instead.")
         if spec and spec["family"] == "moss":
             raise TrainError("MOSS Image has no LoRA trainer yet (on any Mac).")
-        raise TrainError("LoRA training works with SD 1.5, SDXL (Pony, Illustrious, NoobAI), ERNIE, FLUX.2 Klein and "
-                         "Z-Image Turbo models.")
+        if spec and spec.get("krea2_mixed"):
+            raise TrainError("The 8 GB mixed copy of Krea 2 can't be trained: train on Krea 2 Turbo · 4-bit (32 GB+ Macs).")
+        raise TrainError("LoRA training works with SD 1.5, SDXL (Pony, Illustrious, NoobAI) and your own SD 1.5 / SDXL "
+                         "checkpoints, ERNIE, FLUX.2 Klein (and your own Klein files), Z-Image Turbo and Krea 2 models.")
     family = spec["family"]
     if family == "ernie":
         return train_ernie(engine, spec, args, items, cfg, name, fmt, precision, trigger, res, rank, alpha, steps, lr,

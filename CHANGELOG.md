@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.6.48 (not released yet)
+- 🧪 Kromoss (`kromoss_mlx`: `moss_file_hf` = lodestones/Kromoss `diffusion_models/kromoss_bf16_OPD-priming.safetensors`, downloaded by `engine._moss_hf_file`, converted once by `_moss_converted`, MOSS-Image SFT's reader / decoder); its 8-step DMD LoRA in `RECIPE_HF_LORAS`; Create's Full / Mix / Turbo (`kromossMode`, `kromossSet`). UI smoke `create-kromoss`.
+- 🎓 Training: Krea 2 (`mlx_train.KINDS["krea2"]`, `_krea2_targets` (blocks.N.attn.wq/wk/wv/wo; full adds attn.gate and mlp), 32 GB+ (`KREA2_MIN_RAM`), not the mixed copy); `mlx_train.model_dir` trains on your own Klein file's 4-bit copy or a folder of yours. Test `test_train_krea2`.
 - 🎯 CFG-Zero* for MOSS-Image (`flow_samplers.cfg_zero_star`, `ZERO_INIT_STEPS`; `moss_worker._flow_sample(cfg_zero=)`, Euler runs through the app's loop when it's on; `form.cfg_zero`, sent only with guidance > 1 and not on Turbo). Tests `test_cfg_zero_star`, UI smoke `create-cfg-zero`.
 - 🌐 Languages (`i18n.js`, `window.ProtoI18n`): es, fr, de, pt, it, ja, zh, ko; "auto" follows `navigator.language`, kept in localStorage `protoart.lang`. A MutationObserver swaps known labels in text nodes and `placeholder` / `title` / `aria-label` (the words between leading symbols and trailing non-letters; " · " parts one by one; never inside inputs, textareas, prompts or `.no-translate`), and puts English back when switched. Menu in the settings row (`setLang`, `langAutoLabel`). UI smoke `lang-es`.
 - 🗺 Image to image → Edit with words → Areas (`i2iAreas`, `i2iAreaAdd`, `i2iAreasRun`): a list of {selection, words}; each runs as a masked, crop-and-stitch `edit_words` job on the previous result. UI smoke `i2i-areas`.

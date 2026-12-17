@@ -2771,6 +2771,8 @@ RECIPE_HF_LORAS = {
     # Community License): fetched on this Mac when asked, never shipped with the app
     ("conradlocke/krea2-identity-edit", "krea2_identity_edit_v2_r64.safetensors"): "krea2",
     ("conradlocke/krea2-identity-edit", "krea2_general_edit_v2_r64.safetensors"): "krea2",
+    # ⚡ Kromoss Turbo: lodestones' 8-step DMD LoRA for Kromoss (OPD-priming), guidance 1 (Apache-2.0)
+    ("lodestones/Kromoss", "experimental/opd-priming-8-steps-dmd-lora_cfg-static_46000.safetensors"): "moss",
 }
 
 
