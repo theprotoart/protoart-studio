@@ -1336,13 +1336,13 @@
               <label>1 · The LoRA to test <span class="hint">(left to right)</span></label>
               <select v-model="cmp.lora" @change="cmpSimpleSet" title="This LoRA's weight changes from picture to picture">
                 <option v-for="l in form.loras" :key="'cs' + l.name" :value="l.name">{{ l.name }}</option></select>
-              <label>2 · Its weights <span class="hint">click to pick · {{ cmpList('xv').length }} picked</span></label>
-              <div class="cmp-keys"><button v-for="o in cmpOptions('lora_weight')" :key="'csx' + o.v" class="cmp-key" :class="{on: cmpHas('xv', o.v)}" @click="cmpToggle('xv', o.v, 'x')">{{ o.label }}</button></div>
+              <label>2 · Its weights <span class="hint">click to pick · double-click or right-click to change one · ＋ your own · {{ cmpList('xv').length }} picked</span></label>
+              <div class="cmp-keys"><template v-for="o in cmpKeys('xv', 'lora_weight')" :key="'csx' + o.v"><input v-if="cmp.edit && cmp.edit.which === 'xv' && cmp.edit.v === o.v" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" aria-label="Change this value" @keydown.enter.prevent="cmpEditDone('lora_weight')" @keydown.esc.prevent="cmpEditDone('lora_weight', false)" @blur="cmpEditDone('lora_weight')"><button v-else class="cmp-key" :class="{on: cmpHas('xv', o.v), own: o.own}" @click="cmpToggle('xv', o.v, 'x')" @dblclick.prevent="cmpNumeric('lora_weight') && cmpEditStart('xv', o.v)" @contextmenu.prevent="cmpNumeric('lora_weight') && cmpEditStart('xv', o.v)" :title="(o.title ? o.title + ' · ' : '') + (cmpNumeric('lora_weight') ? 'double-click or right-click to change the value' : '')">{{ o.label }}</button></template><input v-if="cmp.edit && cmp.edit.which === 'xv' && cmp.edit.v === ''" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" placeholder="e.g. 0.75" aria-label="Your own value" @keydown.enter.prevent="cmpEditDone('lora_weight')" @keydown.esc.prevent="cmpEditDone('lora_weight', false)" @blur="cmpEditDone('lora_weight')"><button v-else-if="cmpNumeric('lora_weight')" class="cmp-key add" @click="cmpEditStart('xv', '')" title="Add your own value (or double-click / right-click a key to change it)">＋</button></div>
               <label>3 · And another LoRA's weights? <span class="hint">optional · one row each (top to bottom)</span></label>
               <select v-model="cmp.y_lora" @change="cmpSimpleSet" title="Optional: a second LoRA whose weight changes from row to row (e.g. your character LoRA)">
                 <option value="">— no, one row —</option>
                 <option v-for="l in form.loras.filter((x) => x.name !== cmp.lora)" :key="'cy' + l.name" :value="l.name">{{ l.name }}</option></select>
-              <div v-if="cmp.y_lora" class="cmp-keys"><button v-for="o in cmpOptions('lora_weight')" :key="'csy' + o.v" class="cmp-key" :class="{on: cmpHas('yv', o.v)}" @click="cmpToggle('yv', o.v, 'y')">{{ o.label }}</button></div>
+              <div v-if="cmp.y_lora" class="cmp-keys"><template v-for="o in cmpKeys('yv', 'lora_weight')" :key="'csy' + o.v"><input v-if="cmp.edit && cmp.edit.which === 'yv' && cmp.edit.v === o.v" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" aria-label="Change this value" @keydown.enter.prevent="cmpEditDone('lora_weight')" @keydown.esc.prevent="cmpEditDone('lora_weight', false)" @blur="cmpEditDone('lora_weight')"><button v-else class="cmp-key" :class="{on: cmpHas('yv', o.v), own: o.own}" @click="cmpToggle('yv', o.v, 'y')" @dblclick.prevent="cmpNumeric('lora_weight') && cmpEditStart('yv', o.v)" @contextmenu.prevent="cmpNumeric('lora_weight') && cmpEditStart('yv', o.v)" :title="(o.title ? o.title + ' · ' : '') + (cmpNumeric('lora_weight') ? 'double-click or right-click to change the value' : '')">{{ o.label }}</button></template><input v-if="cmp.edit && cmp.edit.which === 'yv' && cmp.edit.v === ''" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" placeholder="e.g. 0.75" aria-label="Your own value" @keydown.enter.prevent="cmpEditDone('lora_weight')" @keydown.esc.prevent="cmpEditDone('lora_weight', false)" @blur="cmpEditDone('lora_weight')"><button v-else-if="cmpNumeric('lora_weight')" class="cmp-key add" @click="cmpEditStart('yv', '')" title="Add your own value (or double-click / right-click a key to change it)">＋</button></div>
             </template>
             <p v-else class="hint warn">Add the LoRA(s) to test under LoRAs above first (your character LoRA too, if you use one).</p>
           </div>
@@ -1353,13 +1353,13 @@
               <select title="What changes from row to row (— = one row only)" v-model="cmp.y" @change="cmpDefaults('y')"><option value="">—</option><option v-for="(lbl, k) in cmpAxes" :key="k" :value="k" :disabled="k === cmp.x">{{ lbl }}</option></select></div>
             <div class="span2"><label>Values across <span class="hint">click to pick · {{ cmpList('xv').length }} picked</span></label>
               <div class="cmp-keys">
-                <button v-for="o in cmpOptions(cmp.x)" :key="o.v" class="cmp-key" :class="{on: cmpHas('xv', o.v)}" @click="cmpToggle('xv', o.v, cmp.x)" :title="o.title || ''">{{ o.label }}</button>
+                <template v-for="o in cmpKeys('xv', cmp.x)" :key="'cx' + o.v"><input v-if="cmp.edit && cmp.edit.which === 'xv' && cmp.edit.v === o.v" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" aria-label="Change this value" @keydown.enter.prevent="cmpEditDone(cmp.x)" @keydown.esc.prevent="cmpEditDone(cmp.x, false)" @blur="cmpEditDone(cmp.x)"><button v-else class="cmp-key" :class="{on: cmpHas('xv', o.v), own: o.own}" @click="cmpToggle('xv', o.v, 'x')" @dblclick.prevent="cmpNumeric(cmp.x) && cmpEditStart('xv', o.v)" @contextmenu.prevent="cmpNumeric(cmp.x) && cmpEditStart('xv', o.v)" :title="(o.title ? o.title + ' · ' : '') + (cmpNumeric(cmp.x) ? 'double-click or right-click to change the value' : '')">{{ o.label }}</button></template><input v-if="cmp.edit && cmp.edit.which === 'xv' && cmp.edit.v === ''" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" placeholder="e.g. 0.75" aria-label="Your own value" @keydown.enter.prevent="cmpEditDone(cmp.x)" @keydown.esc.prevent="cmpEditDone(cmp.x, false)" @blur="cmpEditDone(cmp.x)"><button v-else-if="cmpNumeric(cmp.x)" class="cmp-key add" @click="cmpEditStart('xv', '')" title="Add your own value (or double-click / right-click a key to change it)">＋</button>
               </div>
               <details class="cmp-own"><summary class="hint">or type your own</summary>
               <input v-model="cmp.xv" :placeholder="cmpPlaceholder(cmp.x)"><span class="hint">{{ cmpHelp(cmp.x) }}</span></details></div>
             <div v-if="cmp.y" class="span2"><label>Values down <span class="hint">click to pick · {{ cmpList('yv').length }} picked</span></label>
               <div class="cmp-keys">
-                <button v-for="o in cmpOptions(cmp.y)" :key="o.v" class="cmp-key" :class="{on: cmpHas('yv', o.v)}" @click="cmpToggle('yv', o.v, cmp.y)" :title="o.title || ''">{{ o.label }}</button>
+                <template v-for="o in cmpKeys('yv', cmp.y)" :key="'cy' + o.v"><input v-if="cmp.edit && cmp.edit.which === 'yv' && cmp.edit.v === o.v" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" aria-label="Change this value" @keydown.enter.prevent="cmpEditDone(cmp.y)" @keydown.esc.prevent="cmpEditDone(cmp.y, false)" @blur="cmpEditDone(cmp.y)"><button v-else class="cmp-key" :class="{on: cmpHas('yv', o.v), own: o.own}" @click="cmpToggle('yv', o.v, 'y')" @dblclick.prevent="cmpNumeric(cmp.y) && cmpEditStart('yv', o.v)" @contextmenu.prevent="cmpNumeric(cmp.y) && cmpEditStart('yv', o.v)" :title="(o.title ? o.title + ' · ' : '') + (cmpNumeric(cmp.y) ? 'double-click or right-click to change the value' : '')">{{ o.label }}</button></template><input v-if="cmp.edit && cmp.edit.which === 'yv' && cmp.edit.v === ''" class="cmp-key-edit" v-model="cmp.edit.val" inputmode="decimal" placeholder="e.g. 0.75" aria-label="Your own value" @keydown.enter.prevent="cmpEditDone(cmp.y)" @keydown.esc.prevent="cmpEditDone(cmp.y, false)" @blur="cmpEditDone(cmp.y)"><button v-else-if="cmpNumeric(cmp.y)" class="cmp-key add" @click="cmpEditStart('yv', '')" title="Add your own value (or double-click / right-click a key to change it)">＋</button>
               </div>
               <details class="cmp-own"><summary class="hint">or type your own</summary>
               <input v-model="cmp.yv" :placeholder="cmpPlaceholder(cmp.y)"><span class="hint">{{ cmpHelp(cmp.y) }}</span></details></div>
@@ -1567,6 +1567,31 @@
     <div class="flow-bar">
       <button class="ghost" :class="{on: flow.tpl}" :disabled="flow.running" @click="flow.tpl = !flow.tpl; flowUi.add = false; flow.tpl && flowMineLoad()" title="Ready-made chains by goal, like the ComfyUI layouts people start from: face swap, fix hands and faces, pose, style, upscale…">📚 {{ flow.tpl ? 'Hide templates ▴' : 'Templates ▾' }}</button>
       <button class="ghost" :class="{on: flowUi.add}" :disabled="flow.running" @click="flowUi.add = !flowUi.add; flow.tpl = false" title="Every kind of step (or double-click the canvas)">＋ Add a step ▾</button>
+      <span class="flow-more-wrap">
+        <button class="ghost" :class="{on: flowUi.looks}" @click="flowUi.looks = !flowUi.looks; flowUi.add = false; flow.tpl = false; if (!flowUi.lookCat) flowUi.lookCat = (flowLooks[0] || {}).name || ''" title="📁 Your own menu: categories you make (Fashion, Art…) with your saved prompts in each (Streetwear, Realism…). Click one to put its words in the selected step">📁 My looks ▾</button>
+        <div v-if="flowUi.looks" class="flow-more-menu flow-looks" @click.self="flowUi.looks = false">
+          <div class="flow-looks-cats" role="tablist" aria-label="Your categories">
+            <button v-for="c in flowLooks" :key="'lc' + c.name" role="tab" class="chip" :class="{on: flowUi.lookCat === c.name}" :aria-selected="flowUi.lookCat === c.name ? 'true' : 'false'" @click="flowUi.lookCat = c.name">📁 {{ c.name }} <small>{{ c.items.length }}</small></button>
+            <span class="flow-looks-new"><input v-model="flowUi.lookNew" placeholder="New category, e.g. Fashion" @keydown.enter.prevent="flowLookCatAdd" aria-label="New category name"><button class="ghost small" :disabled="!flowUi.lookNew.trim()" @click="flowLookCatAdd">＋ Category</button></span>
+          </div>
+          <p v-if="!flowLooks.length" class="hint">Make a category (Fashion, Art, Product…), then save looks in it: a name and the words, e.g. <i>Streetwear</i> → “dress them in oversized streetwear: a hoodie, cargo pants and chunky sneakers”. Clicking a look puts its words in the step you've selected, or adds an ✏️ Edit with words step with them.</p>
+          <template v-for="c in flowLooks" :key="'lcb' + c.name">
+            <div v-if="flowUi.lookCat === c.name" class="flow-looks-body">
+              <div class="flow-looks-items">
+                <span v-for="(it, k) in c.items" :key="'li' + k" class="flow-look">
+                  <button class="ghost small" @click="flowLookUse(it)" :title="it.prompt">{{ it.name }}</button><button class="link small" @click="flowLookRemove(c, it)" :aria-label="'Delete ' + it.name" title="Delete this look">✕</button></span>
+                <span v-if="!c.items.length" class="hint">No looks in {{ c.name }} yet: add one below.</span>
+              </div>
+              <div class="flow-looks-add">
+                <input v-model="flowUi.lookName" placeholder="Look's name, e.g. Streetwear" aria-label="Look name">
+                <textarea v-model="flowUi.lookPrompt" rows="2" placeholder="Its words (leave empty to use the selected step's words)" aria-label="Look words"></textarea>
+                <div class="row"><button class="primary small" @click="flowLookAdd(c)">＋ Save this look in {{ c.name }}</button><span class="grow"></span>
+                  <button class="link small" @click="flowLookCatRename(c)">rename category</button><button class="link small" @click="flowLookCatRemove(c)">delete category</button></div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </span>
       <span class="flow-more-wrap">
         <button class="ghost" :class="{on: flowUi.more}" @click="flowUi.more = !flowUi.more" title="Save, open, clear, zoom, re-use">⋯</button>
         <div v-if="flowUi.more" class="flow-more-menu" @click.self="flowUi.more = false">
@@ -7727,6 +7752,8 @@
         <button @click="openLink('discord')" title="The quickest way to reach us: post in the #help channel">✉️ Contact us</button>
         <button @click="openLink('issues')" title="Tell us what went wrong: what you did, what happened, and a screenshot (Settings → Show the log file helps too)">🐞 Report a problem</button>
         <button @click="openLink('repo')" title="Source code, new versions and release notes">⬇ Updates &amp; source</button>
+        <button @click="openLink('youtube')" title="Tutorials and news">▶ YouTube</button>
+        <button class="donate" @click="openLink('donate')" title="Protoart Studio is free. If it helps you, a coffee keeps it going (buymeacoffee.com/theprotoarb)">☕ Buy me a coffee</button>
       </div>
       <p class="hint">When reporting a problem, say what you did, what happened, and add a screenshot. Never share your Civitai key or Hugging Face token.</p>
     </div>

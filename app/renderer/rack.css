@@ -3695,3 +3695,16 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .sel-mod .sel-mod-px { width: 52px; padding: 2px 4px; font-size: 12px; }
 .sel-mod small { opacity: .7; margin-right: 2px; }
 .sel-mod button { padding: 3px 7px; font-size: 11.5px; }
+/* 📁 Chain → My looks: your categories and saved prompts */
+.flow-looks { width: min(560px, 92vw); display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.flow-looks-cats { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.flow-looks-new { display: inline-flex; gap: 4px; align-items: center; }
+.flow-looks-new input { width: 170px; }
+.flow-looks-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.flow-look { display: inline-flex; align-items: center; gap: 2px; }
+.flow-looks-add { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
+.flow-looks-add textarea { resize: vertical; }
+/* 🔬 Compare: your own values (double-click / right-click a key, or ＋) */
+.cmp-keys input.cmp-key-edit { width: 100%; min-width: 0; padding: 4px 6px; text-align: center; font-size: 12px; border: 1px solid var(--accent, #7aa2ff); border-radius: 6px; }
+button.cmp-key.own { font-style: italic; }
+button.cmp-key.add { opacity: .75; }

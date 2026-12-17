@@ -851,6 +851,31 @@ const CHECK = `
                                    if (pic.path !== "/tmp/sm2.png") window.__errors.push("sel-modify-heal: the Picture step didn't take the healed picture");
                                    vm.flowPaintOpen(pic); vm.setMaskTool("heal");
                                    await new Promise((r) => setTimeout(r, 400)); }],
+      ["create-cmp-own-weight", async (vm) => { vm.tab = "create"; vm.queue = []; vm.form.loras = [{ name: "detail", weight: 1 }]; vm.cmp.open = true; vm.cmp.simple = true; vm.cmpSimpleSet();
+                                   await vm.$nextTick();
+                                   const key = [...document.querySelectorAll(".cmp-simple .cmp-key")].find((b) => b.textContent.trim() === "0.6");
+                                   if (!key) { window.__errors.push("create-cmp-own-weight: no 0.6 key"); return; }
+                                   key.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); await vm.$nextTick();
+                                   const inp = document.querySelector(".cmp-key-edit");
+                                   if (!inp) { window.__errors.push("create-cmp-own-weight: right-click didn't open the value box"); return; }
+                                   vm.cmp.edit.val = "0.65"; vm.cmpEditDone("lora_weight");
+                                   if (vm.cmp.xv !== "0.2, 0.4, 0.65, 0.8, 1") window.__errors.push("create-cmp-own-weight: weights are " + vm.cmp.xv);
+                                   vm.cmpEditStart("xv", ""); vm.cmp.edit.val = "1,1"; vm.cmpEditDone("lora_weight");
+                                   if (vm.cmp.xv !== "0.2, 0.4, 0.65, 0.8, 1, 1.1") window.__errors.push("create-cmp-own-weight: ＋ gave " + vm.cmp.xv);
+                                   await vm.$nextTick(); vm.cmpEditStart("xv", "0.65"); }],
+      ["chain-my-looks", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false;  // 📁 your categories and looks
+                                   vm.flow.nodes = []; vm.flow.links = []; vm.flowLooks = [];
+                                   const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";
+                                   vm.flowUi.looks = true; vm.flowUi.lookNew = "Fashion"; vm.flowLookCatAdd(); vm.flowUi.lookNew = "Art"; vm.flowLookCatAdd();
+                                   const fashion = vm.flowLooks.find((c) => c.name === "Fashion");
+                                   vm.flowUi.lookCat = "Fashion"; vm.flowUi.lookName = "Streetwear"; vm.flowUi.lookPrompt = "dress them in oversized streetwear"; vm.flowLookAdd(fashion);
+                                   if (fashion.items.length !== 1) window.__errors.push("chain-my-looks: the look wasn't saved");
+                                   vm.flow.sel = pic.id; vm.flowLookUse(fashion.items[0]);
+                                   const ed = vm.flow.nodes.find((x) => x.type === "edit");
+                                   if (!ed || ed.prompt !== "dress them in oversized streetwear" || !vm.flow.links.some((l) => l.from === pic.id && l.to === ed.id)) window.__errors.push("chain-my-looks: no Edit step with the look's words after the picture");
+                                   vm.flowUi.lookPrompt = "darker"; vm.flowUi.lookName = ""; vm.flow.sel = ed.id; vm.flowLookUse({ name: "x", prompt: "make it night" });
+                                   if (ed.prompt !== "make it night" || vm.flow.nodes.filter((x) => x.type === "edit").length !== 1) window.__errors.push("chain-my-looks: the selected step didn't take the words");
+                                   vm.flowUi.looks = true; vm.flowUi.lookCat = "Fashion"; }],
       ["chain-faceback", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false; vm.flowUi.cmp = null;  // 🙂
                                    vm.flow.nodes = []; vm.flow.links = []; vm.flow.full = false; vm.flow.zoom = 1;
                                    const pic = vm.flowAdd("pic", { x: 30, y: 40 }, false); pic.path = "/tmp/p1.png";

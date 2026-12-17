@@ -719,7 +719,8 @@
     data() {
       const saved = load();
       return {
-        flowUi: { allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
+        flowLooks: (() => { try { const v = JSON.parse(localStorage.getItem("protoart.flowLooks") || "null"); return Array.isArray(v) ? v : []; } catch { return []; } })(),
+        flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -1078,6 +1079,50 @@
       flowSave() {
         const nodes = this.flow.nodes.map(({ rec, status, enhancing, _enhTo, ...n }) => n);
         try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse, full: this.flow.full })); } catch { /* full */ }
+      },
+      // 📁 My looks: your own menu of saved prompts, in categories you make (Fashion › Streetwear, Art › Realism…).
+      // Picking one puts its words in the step you've selected (an ✏️ Edit, ✨ Make, 🔄 Redraw…), or adds an ✏️ Edit with
+      // words step after the last one. Kept on this Mac (flow.looks: [{name, items: [{name, prompt}]}]).
+      flowLooksSave() { try { localStorage.setItem("protoart.flowLooks", JSON.stringify(this.flowLooks)); } catch { /* (full or off) */ } },
+      flowLookCatAdd() {
+        const name = (this.flowUi.lookNew || "").trim();
+        if (!name) return;
+        if (!this.flowLooks.some((c) => c.name.toLowerCase() === name.toLowerCase())) this.flowLooks.push({ name, items: [] });
+        this.flowUi.lookCat = name;
+        this.flowUi.lookNew = "";
+        this.flowLooksSave();
+      },
+      flowLookCatRename(c) {
+        const name = (window.prompt ? window.prompt("New name for this category", c.name) : c.name) || "";
+        if (name.trim()) { c.name = name.trim(); this.flowUi.lookCat = c.name; this.flowLooksSave(); }
+      },
+      flowLookCatRemove(c) {
+        if (c.items.length && window.confirm && !window.confirm(`Delete “${c.name}” and its ${c.items.length} look${c.items.length === 1 ? "" : "s"}?`)) return;
+        this.flowLooks = this.flowLooks.filter((x) => x !== c);
+        this.flowUi.lookCat = (this.flowLooks[0] || {}).name || "";
+        this.flowLooksSave();
+      },
+      flowLookAdd(c) {  // ＋ a look: its name and words (the selected step's words, if you leave the words empty)
+        const ui = this.flowUi, sel = this.flow.nodes.find((x) => x.id === this.flow.sel);
+        const prompt = (ui.lookPrompt || "").trim() || ((sel && sel.prompt) || "").trim();
+        const name = (ui.lookName || "").trim() || prompt.split(/[,.\n]/)[0].slice(0, 32);
+        if (!prompt) { this.flow.msg = "📁 Write the look's words (or select a step with words in it) first."; return; }
+        c.items.push({ name, prompt });
+        ui.lookName = ""; ui.lookPrompt = "";
+        this.flowLooksSave();
+        this.flow.msg = `📁 “${name}” saved in ${c.name}.`;
+      },
+      flowLookRemove(c, it) { c.items = c.items.filter((x) => x !== it); this.flowLooksSave(); },
+      flowLookUse(it) {
+        const sel = this.flow.nodes.find((x) => x.id === this.flow.sel);
+        const takes = (n) => n && ["make", "redraw", "edit", "style", "hires", "relight"].includes(n.type);
+        let n = takes(sel) ? sel : null;
+        if (!n) n = this.flowAdd("edit");  // (after the last step, cabled to it)
+        n.prompt = it.prompt;
+        this.flow.sel = n.id;
+        this.flowUi.looks = false;
+        this.flowSave();
+        this.flow.msg = `📁 “${it.name}” is now the words of the ${this.flowTitle(n)} step.`;
       },
       flowAdd(type, at, autoLink = true) {
         if (type === "hand" && !at && autoLink) return this.flowAddTouchUp();  // ✋ after the last picture, the original attached

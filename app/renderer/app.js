@@ -359,7 +359,7 @@ const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for ea
 // 🎚 Denoise in Create works with the model types that can start from a picture
 const DENOISE_FAMILIES = ["sd15", "sdxl", "anima", "zimage", "ernie", "flux", "qwen21", "krea2"];
 const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "H3 Character Sheet Designer (prompt builder, by ukr8b3g-cmyk)", "licence": "MIT", "note": "code only; its artwork is not included"}, {"model": "Inkling 2 Mini (bigger picture reader, 16 GB+ Macs; Thinking Machines, MLX builds by VisualInference)", "licence": "Apache-2.0", "note": "also follow Thinking Machines' acceptable use policy"}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "AlphaFace (Face swap)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial; only faces you have permission to use"}, {"model": "GhostFace v1 / v2 / v3 (Face swap, ai-forever)", "licence": "Apache-2.0", "note": "only faces you have permission to use"}, {"model": "XSeg 1 / 2 / 3 (Face swap: keep what's in front)", "licence": "DeepFaceLab: GPL-3.0 (model files, downloaded on first use)", "note": ""}, {"model": "GPEN-BFR 512 / 1024 (face restore)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial"}, {"model": "DDColor (🎨 Colourise)", "licence": "Apache-2.0", "note": ""}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "MiniMax-H3-Image (MiniMax; INT8 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "MiniMax-H3 video (MiniMax; INT8 files and turbo LoRA by Comfy-Org)", "licence": "MiniMax H3 Community License", "note": "Powered by MiniMax H3; read the licence for where and how it may be used. Runs with h3-image-mlx and PipeNetwork/minimax-h3-mlx's decoders (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}];
-const LINKS = { discord: "https://discord.gg/zRC6zrufYE", issues: "https://github.com/theprotoart/protoart-studio/issues/new", repo: "https://github.com/theprotoart/protoart-studio", notices: "https://github.com/theprotoart/protoart-studio/blob/main/THIRD_PARTY_NOTICES.md", civitai: "https://civitai.com/user/theprotoartent677", zpower: "https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes", ernie_gallery: "https://ernieimageprompt.com",
+const LINKS = { discord: "https://discord.gg/zRC6zrufYE", donate: "https://www.buymeacoffee.com/theprotoarb", youtube: "https://www.youtube.com/@theprotoart", issues: "https://github.com/theprotoart/protoart-studio/issues/new", repo: "https://github.com/theprotoart/protoart-studio", notices: "https://github.com/theprotoart/protoart-studio/blob/main/THIRD_PARTY_NOTICES.md", civitai: "https://civitai.com/user/theprotoartent677", zpower: "https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes", ernie_gallery: "https://ernieimageprompt.com",
   youtube: "https://www.youtube.com/@theprotoart", tut_create: "https://www.youtube.com/watch?v=rqVMhQy5Jf4",
   tut_i2i: "https://www.youtube.com/watch?v=nylugZEY3oM", tut_tools: "https://www.youtube.com/watch?v=7hDtAgGweO4" };
 // 📷 Camera angle: the words for each direction (the same 8 × 4 × 3 grid multi-angle tools use)
@@ -2126,7 +2126,7 @@ const protoartApp = createApp({
       resetUndo: null,       // Create settings before "Reset to defaults", for one undo
       quitAsk: false,        // Tools -> Force quit: waiting for confirmation
       engineExits: [],       // when the engine stopped unexpectedly (to avoid restart loops)
-      cmp: { open: false, x: "lora_weight", xv: "0.2, 0.4, 0.6, 0.8, 1", y: "", yv: "", lora: "", simple: true, y_lora: "" },
+      cmp: { open: false, x: "lora_weight", xv: "0.2, 0.4, 0.6, 0.8, 1", y: "", yv: "", lora: "", simple: true, y_lora: "", edit: null },
       cmpAxes: { cfg: "Guidance (CFG)", steps: "Steps", sampler: "Sampler", seed: "Seed", clip_skip: "CLIP skip",
                  lora_weight: "LoRA weight", lora: "Which LoRA", strength: "How much to change (Image to image)" },
       form: (() => {
@@ -2401,6 +2401,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>📁 My looks in Chain</b>: your own menu of prompts in categories you make (Fashion › Streetwear, Art › Realism, Caricature…). Click a look to put its words in the step you've selected, or to add an ✏️ Edit with words step with them", "<b>Your own weights in Compare</b>: double-click or right-click a weight (or any number) to change it, e.g. 0.6 → 0.65, or press ＋ to add one", "<b>☕ Buy me a coffee</b>: Protoart Studio is free; if it helps you, there's a coffee button in How to → Community &amp; support and in the Help menu",
               "<b>🧪 Test a LoRA</b> (Create → 🔬 Compare settings, now the simple way first): pick the LoRA to test and its weights (one picture each, left to right); your other LoRAs (a character LoRA, say) stay on as they are. Optional: a second LoRA's weights, one row each, e.g. a detail LoRA across and your character LoRA down. CFG, steps, samplers and seeds are under <i>More ways to compare</i>.",
               "<b>Compare settings works again</b>: its settings were being overwritten by the Library's side-by-side compare (they shared a name).",
               "<b>🧩 Your own 3D models in the 3D Mockup</b> (Tools → 🧥 3D Mockup → <b>＋ Your 3D model…</b>): a GLB / glTF, OBJ, STL, PLY or 3MF file, the formats Nomad Sculpt, Shapr3D, uMake and Blender export (for USDZ, export one of these instead). It's made into a garment you can colour and print on, front and back, in a second or two; a very dense sculpt is thinned. Lying down? <b>⤒ Stand it up</b>. Wrong side to the front? <b>⟳ Turn it</b>. Your file isn't changed.",
@@ -3405,6 +3406,7 @@ const protoartApp = createApp({
               "<b>🙂 Face detailer</b> (like ADetailer) finds each face, redraws it at full detail with your model and prompt, and blends it back: faces stay in the picture's style. Add a face prompt (e.g. <i>detailed eyes, smile</i>) if you like.",
               "Both add time: Hi-res fix about as much as the picture itself; the face detailer a few seconds per face." ] },
             { h: "🔬 Compare settings", items: [
+              "<b>Your own values</b>: double-click or right-click any number key (a weight, CFG, steps…) to type a different value, e.g. 0.65; ＋ adds a new one. Esc cancels",
               "Pick the values with the <b>blue keys</b>: every key you light up adds a column (Across) or a row (Down), and the button counts the pictures (36 at most). Each setting has its own keys (CFG, steps, samplers, seeds, CLIP skip, LoRA weights, which LoRA, change strength); <i>or type your own</i> is underneath. The blue follows your look.",
               "Makes the same picture with different settings, side by side in one labelled grid: CFG, steps, sampler, seed, CLIP skip, a LoRA's weight, which LoRA, or change strength.",
               "Pick <b>Across</b> and (optionally) <b>Down</b>, type values separated by commas, or a range like <i>3-12 (+3)</i>. Everything else (prompt, model, LoRAs, size) comes from the Create tab, with one seed for every picture.",
@@ -3535,6 +3537,7 @@ const protoartApp = createApp({
               "In Chain: a ✨ Make step with a FLUX.1 model → ▾ more options → 🖼 copy a picture's look, and cable the picture into its reference.",
             ] },
             { h: "🔗 Chain: one face of several, one step again, two workflows, ComfyUI workflows", items: [
+              "<b>📁 My looks</b> (Chain bar): make a category (Fashion), then save looks in it, each a name and its words (Streetwear → “dress them in oversized streetwear…”). Leave the words empty to save the selected step's words. Clicking a look puts its words in the selected step (Make, Edit, Redraw, Style…), or adds an ✏️ Edit with words step after the last one. Rename or delete a category at the bottom of the menu",
               "<b>Heal small spots before the chain runs</b>: on the 🖼 Picture step press <b>🖌 Select what to change…</b>, pick <b>🩹 Heal</b> and paint over each spot (dust, a blemish, a wire); each is filled in when you let go. <b>Use this selection</b> (or <i>Keep the healed picture, no selection</i>) and the healed picture is the step's picture.",
               "<b>Tidy a selection's edge</b>: in any selection toolbar, type a number of pixels and press <b>⊕ Expand</b> (a little extra round the subject, so no outline is left after removing it), <b>⊖ Contract</b> (pull it in off the background) or <b>◌ Feather</b> (a soft edge, so a recolour or edit blends in).",
               "<b>Crop a picture to a shape</b> (a 4:5 post, a 16:9 thumbnail): open it in the Library (or right-click it) → <b>✂ Crop</b>, pick the shape, drag the box over the part to keep, <b>✂ Save the cropped copy</b>. In Image to image press ✂ crop under the picture and the cropped one is used there.",
@@ -11973,8 +11976,38 @@ const protoartApp = createApp({
       let list = this.cmpList(which);
       if (this.cmpHas(which, v)) list = list.filter((x) => !(x === v || (!isNaN(Number(x)) && Number(x) === Number(v))));
       else list.push(v);
-      list.sort((a, b) => { const i = order.indexOf(a), j = order.indexOf(b); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
+      if (this.cmpNumeric(axis)) list.sort((a, b) => Number(a) - Number(b));
+      else list.sort((a, b) => { const i = order.indexOf(a), j = order.indexOf(b); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
       this.cmp[which] = list.join(", ");
+    },
+    // The keys to click: the usual values plus any of your own already picked (typed, or set by double-/right-click)
+    cmpKeys(which, axis) {
+      const opts = this.cmpOptions(axis);
+      const own = this.cmpList(which).filter((x) => !opts.some((o) => o.v === x || (!isNaN(Number(x)) && Number(o.v) === Number(x))));
+      return [...opts, ...own.map((x) => ({ v: x, label: x, own: true, title: "your own value" }))]
+        .sort((a, b) => (this.cmpNumeric(axis) ? Number(a.v) - Number(b.v) : 0));
+    },
+    cmpNumeric(axis) { return ["cfg", "steps", "seed", "clip_skip", "lora_weight", "strength"].includes(axis); },
+    // ✎ Double-click or right-click a key to change its value (0.75, 1.1…); "＋" adds your own
+    cmpEditStart(which, v) {
+      this.cmp.edit = { which, v, val: v };
+      this.$nextTick(() => { const el = document.querySelector(".cmp-key-edit"); if (el) { el.focus(); el.select(); } });
+    },
+    cmpEditDone(axis, keep = true) {
+      const e = this.cmp.edit;
+      this.cmp.edit = null;
+      if (!e || !keep) return;
+      let val = String(e.val || "").trim();
+      if (this.cmpNumeric(axis)) {
+        const n = Number(val.replace(",", "."));
+        if (val === "" || !isFinite(n)) return;
+        val = String(axis === "steps" || axis === "seed" || axis === "clip_skip" ? Math.max(axis === "seed" ? 0 : 1, Math.round(n)) : Math.round(n * 1000) / 1000);
+      }
+      if (!val) return;
+      let list = this.cmpList(e.which).filter((x) => !(e.v !== "" && (x === e.v || (!isNaN(Number(x)) && Number(x) === Number(e.v)))));
+      if (!list.some((x) => x === val || (!isNaN(Number(x)) && Number(x) === Number(val)))) list.push(val);
+      if (this.cmpNumeric(axis)) list.sort((a, b) => Number(a) - Number(b));
+      this.cmp[e.which] = list.join(", ");
     },
     cmpHelp(axis) {
       return { cfg: "e.g. 4, 6, 8, 10  or  3-12 (+3)", steps: "e.g. 15, 25, 35", sampler: "sampler names, e.g. " + this.samplers.slice(0, 3).map((x) => x.id).join(", "),

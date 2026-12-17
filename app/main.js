@@ -775,7 +775,9 @@ function setAppMenu() {
       { type: "separator" },
       { label: "Protoart on YouTube", click: () => shell.openExternal("https://www.youtube.com/@theprotoart") },
       { label: "Join the Discord", click: () => send("menu:action", "discord") },
-      { label: "Report a Problem", click: () => send("menu:action", "issues") }] },
+      { label: "Report a Problem", click: () => send("menu:action", "issues") },
+      { type: "separator" },
+      { label: "☕ Buy Me a Coffee…", click: () => shell.openExternal("https://www.buymeacoffee.com/theprotoarb") }] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
