@@ -1328,7 +1328,25 @@
         <details :open="cmp.open" @toggle="cmp.open = $event.target.open">
           <summary><span class="sum-toggle" :class="{on: cmp.open}" aria-hidden="true"></span><b>🔬 Compare settings</b>
             <span class="hint">{{ cmp.open ? 'on · click here to turn it off' : 'off · same picture, different settings, side by side' }}</span></summary>
-          <div class="grid2">
+          <!-- 🧪 the simple way: one LoRA at several weights (left to right), your other LoRAs on as they are; optionally a
+               second LoRA's weights down (e.g. a character LoRA × a detail LoRA) -->
+          <div v-if="cmp.simple !== false" class="cmp-simple">
+            <p class="hint">🧪 <b>Test a LoRA</b>: the same picture with one LoRA at different weights, side by side. Your other LoRAs (a character LoRA, say) stay on as they are.</p>
+            <template v-if="form.loras.length">
+              <label>1 · The LoRA to test <span class="hint">(left to right)</span></label>
+              <select v-model="cmp.lora" @change="cmpSimpleSet" title="This LoRA's weight changes from picture to picture">
+                <option v-for="l in form.loras" :key="'cs' + l.name" :value="l.name">{{ l.name }}</option></select>
+              <label>2 · Its weights <span class="hint">click to pick · {{ cmpList('xv').length }} picked</span></label>
+              <div class="cmp-keys"><button v-for="o in cmpOptions('lora_weight')" :key="'csx' + o.v" class="cmp-key" :class="{on: cmpHas('xv', o.v)}" @click="cmpToggle('xv', o.v, 'x')">{{ o.label }}</button></div>
+              <label>3 · And another LoRA's weights? <span class="hint">optional · one row each (top to bottom)</span></label>
+              <select v-model="cmp.y_lora" @change="cmpSimpleSet" title="Optional: a second LoRA whose weight changes from row to row (e.g. your character LoRA)">
+                <option value="">— no, one row —</option>
+                <option v-for="l in form.loras.filter((x) => x.name !== cmp.lora)" :key="'cy' + l.name" :value="l.name">{{ l.name }}</option></select>
+              <div v-if="cmp.y_lora" class="cmp-keys"><button v-for="o in cmpOptions('lora_weight')" :key="'csy' + o.v" class="cmp-key" :class="{on: cmpHas('yv', o.v)}" @click="cmpToggle('yv', o.v, 'y')">{{ o.label }}</button></div>
+            </template>
+            <p v-else class="hint warn">Add the LoRA(s) to test under LoRAs above first (your character LoRA too, if you use one).</p>
+          </div>
+          <div v-else class="grid2">
             <div><label>Across</label>
               <select title="What changes from column to column in the comparison grid" v-model="cmp.x" @change="cmpDefaults('x')"><option v-for="(lbl, k) in cmpAxes" :key="k" :value="k">{{ lbl }}</option></select></div>
             <div><label>Down <span class="hint">optional</span></label>
@@ -1350,8 +1368,9 @@
               <select title="Which LoRA's weight the grid changes" v-model="cmp.lora"><option value="">{{ form.loras.length ? 'all active LoRAs' : '(add a LoRA above)' }}</option>
                 <option v-for="l in form.loras" :key="l.name" :value="l.name">{{ l.name }}</option></select></div>
           </div>
+          <div class="row cmp-mode"><button class="link small" @click="cmp.simple = cmp.simple === false; cmpSimpleSet()">{{ cmp.simple !== false ? 'More ways to compare (CFG, steps, samplers, seeds…) ▸' : '◂ Back to 🧪 Test a LoRA' }}</button></div>
           <div class="row">
-            <button class="primary" @click="runCompare" :disabled="!cmpCount || cmpCount > 36">Make comparison grid ({{ cmpCount }} picture{{ cmpCount === 1 ? '' : 's' }})</button>
+            <button class="primary" @click="runCompare" :disabled="!cmpCount || cmpCount > 36 || (cmp.simple !== false && !form.loras.length)">Make comparison grid ({{ cmpCount }} picture{{ cmpCount === 1 ? '' : 's' }})</button>
             <span class="hint" v-if="cmpCount > 36">36 at most</span>
             <span class="hint" v-else>uses everything above, with one seed for all</span>
             <span class="spacer"></span>
@@ -8528,43 +8547,43 @@
   <!-- ============================ DETAIL ============================ -->
   <div v-if="compareView" class="modal compare-modal" @click.self="compareView = null">
     <div class="compare-tools">
-      <button class="ghost small" @click="cmpZoomBy(1 / 1.5)" :disabled="cmp.z <= 1" title="Zoom out">－</button>
-      <span class="cmp-pct" title="Zoom (mouse wheel or pinch over a picture)">{{ Math.round(cmp.z * 100) }}%</span>
-      <button class="ghost small" @click="cmpZoomBy(1.5)" :disabled="cmp.z >= 16" title="Zoom in">＋</button>
-      <button class="ghost small" @click="cmpReset" :disabled="cmp.z === 1" title="Fit the whole picture">Fit</button>
+      <button class="ghost small" @click="cmpZoomBy(1 / 1.5)" :disabled="cmpv.z <= 1" title="Zoom out">－</button>
+      <span class="cmp-pct" title="Zoom (mouse wheel or pinch over a picture)">{{ Math.round(cmpv.z * 100) }}%</span>
+      <button class="ghost small" @click="cmpZoomBy(1.5)" :disabled="cmpv.z >= 16" title="Zoom in">＋</button>
+      <button class="ghost small" @click="cmpReset" :disabled="cmpv.z === 1" title="Fit the whole picture">Fit</button>
       <button class="ghost small" @click="cmpZoomTo(cmpOneToOne())" title="Actual pixels">1:1</button>
       <div class="seg cmp-mode">
-        <button :class="{on: cmp.mode === 'side'}" @click="cmpSetMode('side')" title="The pictures next to each other">Side by side</button>
-        <button :class="{on: cmp.mode === 'split'}" @click="cmpSetMode('split')" title="One picture over the other: drag the line across to see the difference (like Tools' Split view)">↔ Split</button>
+        <button :class="{on: cmpv.mode === 'side'}" @click="cmpSetMode('side')" title="The pictures next to each other">Side by side</button>
+        <button :class="{on: cmpv.mode === 'split'}" @click="cmpSetMode('split')" title="One picture over the other: drag the line across to see the difference (like Tools' Split view)">↔ Split</button>
       </div>
-      <template v-if="cmp.mode === 'split' && compareView.length > 2">
-        <select v-model.number="cmp.a" title="The picture on the left of the line"><option v-for="(r, i) in compareView" :key="'ca' + i" :value="i" :disabled="i === cmp.b">left: {{ i + 1 }} · seed {{ r.seed }}</option></select>
-        <select v-model.number="cmp.b" title="The picture on the right of the line"><option v-for="(r, i) in compareView" :key="'cb' + i" :value="i" :disabled="i === cmp.a">right: {{ i + 1 }} · seed {{ r.seed }}</option></select>
+      <template v-if="cmpv.mode === 'split' && compareView.length > 2">
+        <select v-model.number="cmpv.a" title="The picture on the left of the line"><option v-for="(r, i) in compareView" :key="'ca' + i" :value="i" :disabled="i === cmpv.b">left: {{ i + 1 }} · seed {{ r.seed }}</option></select>
+        <select v-model.number="cmpv.b" title="The picture on the right of the line"><option v-for="(r, i) in compareView" :key="'cb' + i" :value="i" :disabled="i === cmpv.a">right: {{ i + 1 }} · seed {{ r.seed }}</option></select>
       </template>
-      <span class="hint">{{ cmp.mode === 'split' ? 'Drag the line across to see the difference · scroll or pinch to zoom' : 'Scroll or pinch over a picture to zoom, drag to look around · all pictures move together' }}</span>
+      <span class="hint">{{ cmpv.mode === 'split' ? 'Drag the line across to see the difference · scroll or pinch to zoom' : 'Scroll or pinch over a picture to zoom, drag to look around · all pictures move together' }}</span>
       <span class="spacer"></span>
       <button class="compare-close" @click="compareView = null">✕ Close</button>
     </div>
-    <div v-if="cmp.mode === 'split' && compareView[cmp.a] && compareView[cmp.b]" class="compare-view cmp-split-view">
+    <div v-if="cmpv.mode === 'split' && compareView[cmpv.a] && compareView[cmpv.b]" class="compare-view cmp-split-view">
       <figure>
-        <div class="cmp-frame cmp-split-frame" :class="{zoomed: cmp.z > 1, panning: !!cmp.drag}" @wheel.prevent="cmpWheel" @pointerdown="cmpSplitDown"
-             @dblclick="cmp.z > 1 ? cmpReset() : cmpZoomBy(2.5, $event)">
-          <img :src="fileUrl(compareView[cmp.b].path)" draggable="false" :style="{transform: 'translate(' + cmp.x + 'px,' + cmp.y + 'px) scale(' + cmp.z + ')'}">
-          <div class="cmp-top" :style="{clipPath: 'inset(0 ' + ((1 - cmp.split) * 100) + '% 0 0)'}">
-            <img :src="fileUrl(compareView[cmp.a].path)" draggable="false" :style="{transform: 'translate(' + cmp.x + 'px,' + cmp.y + 'px) scale(' + cmp.z + ')'}">
+        <div class="cmp-frame cmp-split-frame" :class="{zoomed: cmpv.z > 1, panning: !!cmpv.drag}" @wheel.prevent="cmpWheel" @pointerdown="cmpSplitDown"
+             @dblclick="cmpv.z > 1 ? cmpReset() : cmpZoomBy(2.5, $event)">
+          <img :src="fileUrl(compareView[cmpv.b].path)" draggable="false" :style="{transform: 'translate(' + cmpv.x + 'px,' + cmpv.y + 'px) scale(' + cmpv.z + ')'}">
+          <div class="cmp-top" :style="{clipPath: 'inset(0 ' + ((1 - cmpv.split) * 100) + '% 0 0)'}">
+            <img :src="fileUrl(compareView[cmpv.a].path)" draggable="false" :style="{transform: 'translate(' + cmpv.x + 'px,' + cmpv.y + 'px) scale(' + cmpv.z + ')'}">
           </div>
-          <i class="cmp-line" :style="{left: (cmp.split * 100) + '%'}"><b></b></i>
-          <span class="cmp-tag left">{{ cmp.a + 1 }} · seed {{ compareView[cmp.a].seed }}</span>
-          <span class="cmp-tag right">{{ cmp.b + 1 }} · seed {{ compareView[cmp.b].seed }}</span>
+          <i class="cmp-line" :style="{left: (cmpv.split * 100) + '%'}"><b></b></i>
+          <span class="cmp-tag left">{{ cmpv.a + 1 }} · seed {{ compareView[cmpv.a].seed }}</span>
+          <span class="cmp-tag right">{{ cmpv.b + 1 }} · seed {{ compareView[cmpv.b].seed }}</span>
         </div>
-        <figcaption><b>Left:</b> {{ modelLabel(compareView[cmp.a].model) }} · {{ compareView[cmp.a].width }}×{{ compareView[cmp.a].height }}<template v-if="compareView[cmp.a].steps"> · {{ compareView[cmp.a].steps }} steps</template>
-          · <b>Right:</b> {{ modelLabel(compareView[cmp.b].model) }} · {{ compareView[cmp.b].width }}×{{ compareView[cmp.b].height }}<template v-if="compareView[cmp.b].steps"> · {{ compareView[cmp.b].steps }} steps</template></figcaption>
+        <figcaption><b>Left:</b> {{ modelLabel(compareView[cmpv.a].model) }} · {{ compareView[cmpv.a].width }}×{{ compareView[cmpv.a].height }}<template v-if="compareView[cmpv.a].steps"> · {{ compareView[cmpv.a].steps }} steps</template>
+          · <b>Right:</b> {{ modelLabel(compareView[cmpv.b].model) }} · {{ compareView[cmpv.b].width }}×{{ compareView[cmpv.b].height }}<template v-if="compareView[cmpv.b].steps"> · {{ compareView[cmpv.b].steps }} steps</template></figcaption>
       </figure>
     </div>
     <div v-else class="compare-view" :style="{gridTemplateColumns: 'repeat(' + Math.min(compareView.length, compareView.length > 4 ? 3 : compareView.length) + ', minmax(0, 1fr))'}">
       <figure v-for="r in compareView" :key="r.id">
-        <div class="cmp-frame" :class="{zoomed: cmp.z > 1, panning: !!cmp.drag}" @wheel.prevent="cmpWheel" @pointerdown="cmpDown" @dblclick="cmp.z > 1 ? cmpReset() : cmpZoomBy(2.5, $event)">
-          <img :src="fileUrl(r.path)" draggable="false" :style="{transform: 'translate(' + cmp.x + 'px,' + cmp.y + 'px) scale(' + cmp.z + ')'}">
+        <div class="cmp-frame" :class="{zoomed: cmpv.z > 1, panning: !!cmpv.drag}" @wheel.prevent="cmpWheel" @pointerdown="cmpDown" @dblclick="cmpv.z > 1 ? cmpReset() : cmpZoomBy(2.5, $event)">
+          <img :src="fileUrl(r.path)" draggable="false" :style="{transform: 'translate(' + cmpv.x + 'px,' + cmpv.y + 'px) scale(' + cmpv.z + ')'}">
         </div>
         <figcaption><b>{{ modelLabel(r.model) }}</b> · seed {{ r.seed }} · {{ r.width }}×{{ r.height }}<template v-if="r.steps"> · {{ r.steps }} steps</template>
           <button class="link small-link" @click="compareView = null; openDetail(r)">details</button>

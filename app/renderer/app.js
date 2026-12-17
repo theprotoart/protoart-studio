@@ -2126,7 +2126,7 @@ const protoartApp = createApp({
       resetUndo: null,       // Create settings before "Reset to defaults", for one undo
       quitAsk: false,        // Tools -> Force quit: waiting for confirmation
       engineExits: [],       // when the engine stopped unexpectedly (to avoid restart loops)
-      cmp: { open: false, x: "cfg", xv: "4, 6, 8, 10", y: "", yv: "", lora: "" },
+      cmp: { open: false, x: "lora_weight", xv: "0.2, 0.4, 0.6, 0.8, 1", y: "", yv: "", lora: "", simple: true, y_lora: "" },
       cmpAxes: { cfg: "Guidance (CFG)", steps: "Steps", sampler: "Sampler", seed: "Seed", clip_skip: "CLIP skip",
                  lora_weight: "LoRA weight", lora: "Which LoRA", strength: "How much to change (Image to image)" },
       form: (() => {
@@ -2347,7 +2347,7 @@ const protoartApp = createApp({
       helpOpen: "",
       helpQ: "",
       compareView: null,
-      cmp: { z: 1, x: 0, y: 0, drag: null, mode: "side", split: 0.5, a: 0, b: 1 },  // mode: side by side, or ↔ split (a over b)  // ⇆ Compare: one zoom and position for every picture  // Library → ⇆ Compare side by side: the selected pictures  // How to → search the manual
+      cmpv: { z: 1, x: 0, y: 0, drag: null, mode: "side", split: 0.5, a: 0, b: 1 },  // mode: side by side, or ↔ split (a over b)  // ⇆ Compare: one zoom and position for every picture  // Library → ⇆ Compare side by side: the selected pictures  // How to → search the manual
       preloading: "",     // model being loaded in the background (kept out of the visible queue)
       readyModel: "",     // model known to be loaded and waiting
       content: { checker_installed: false, checker_mb: 340, total: 0, nsfw: 0, unchecked: 0, faces_unchecked: 0, scanning: false, msg: "" },
@@ -2401,6 +2401,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🧪 Test a LoRA</b> (Create → 🔬 Compare settings, now the simple way first): pick the LoRA to test and its weights (one picture each, left to right); your other LoRAs (a character LoRA, say) stay on as they are. Optional: a second LoRA's weights, one row each, e.g. a detail LoRA across and your character LoRA down. CFG, steps, samplers and seeds are under <i>More ways to compare</i>.",
+              "<b>Compare settings works again</b>: its settings were being overwritten by the Library's side-by-side compare (they shared a name).",
               "<b>🧩 Your own 3D models in the 3D Mockup</b> (Tools → 🧥 3D Mockup → <b>＋ Your 3D model…</b>): a GLB / glTF, OBJ, STL, PLY or 3MF file, the formats Nomad Sculpt, Shapr3D, uMake and Blender export (for USDZ, export one of these instead). It's made into a garment you can colour and print on, front and back, in a second or two; a very dense sculpt is thinned. Lying down? <b>⤒ Stand it up</b>. Wrong side to the front? <b>⟳ Turn it</b>. Your file isn't changed.",
               "<b>🧥 Two more mockups</b>: a <b>Tracksuit</b> (jacket and pants, chest and back prints) and <b>Sneakers</b> (a print on each shoe's side). Both are CC BY 4.0 models (credited in the window).",
               "<b>✂ Crop</b>: in Image to image (✂ crop under the picture), Tools (✂ Crop under the picture), a Library picture's details and its right-click menu. Drag the box and its corners, or pick a shape: Free, Original, 1:1, 4:5, 3:4, 2:3, 9:16, 5:4, 4:3, 3:2, 16:9. The cut is made from the picture's own pixels and saved as a new picture (the original stays); in Image to image the cropped one is used straight away.",
@@ -9554,13 +9556,13 @@ const protoartApp = createApp({
     },
     cmpClamp() {  // don't let the picture slide out of its frame
       const f = document.querySelector(".cmp-frame");
-      if (!f || this.cmp.z <= 1) { Object.assign(this.cmp, { x: 0, y: 0 }); return; }
-      const mx = (f.clientWidth * (this.cmp.z - 1)) / 2, my = (f.clientHeight * (this.cmp.z - 1)) / 2;
-      this.cmp.x = Math.max(-mx, Math.min(mx, this.cmp.x));
-      this.cmp.y = Math.max(-my, Math.min(my, this.cmp.y));
+      if (!f || this.cmpv.z <= 1) { Object.assign(this.cmpv, { x: 0, y: 0 }); return; }
+      const mx = (f.clientWidth * (this.cmpv.z - 1)) / 2, my = (f.clientHeight * (this.cmpv.z - 1)) / 2;
+      this.cmpv.x = Math.max(-mx, Math.min(mx, this.cmpv.x));
+      this.cmpv.y = Math.max(-my, Math.min(my, this.cmpv.y));
     },
     cmpZoomTo(z, px = 0, py = 0) {  // px, py: the point to keep still, from the frame's centre
-      const c = this.cmp, nz = Math.max(1, Math.min(16, z));
+      const c = this.cmpv, nz = Math.max(1, Math.min(16, z));
       c.x = px - ((px - c.x) * nz) / c.z;
       c.y = py - ((py - c.y) * nz) / c.z;
       c.z = nz;
@@ -9569,17 +9571,17 @@ const protoartApp = createApp({
     cmpZoomBy(f, e) {
       let px = 0, py = 0;
       if (e && e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); px = e.clientX - r.left - r.width / 2; py = e.clientY - r.top - r.height / 2; }
-      this.cmpZoomTo(this.cmp.z * f, px, py);
+      this.cmpZoomTo(this.cmpv.z * f, px, py);
     },
     cmpWheel(e) {  // mouse wheel / trackpad pinch over any picture zooms all of them around the pointer
       const r = e.currentTarget.getBoundingClientRect();
       const k = e.ctrlKey ? 0.01 : 0.0018;  // a pinch arrives as small ctrl+wheel steps
-      this.cmpZoomTo(this.cmp.z * Math.exp(-e.deltaY * k), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+      this.cmpZoomTo(this.cmpv.z * Math.exp(-e.deltaY * k), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
     },
     cmpDown(e) {
-      if (this.cmp.z <= 1 || e.button !== 0) return;
+      if (this.cmpv.z <= 1 || e.button !== 0) return;
       e.preventDefault();
-      const c = this.cmp, sx = e.clientX - c.x, sy = e.clientY - c.y;
+      const c = this.cmpv, sx = e.clientX - c.x, sy = e.clientY - c.y;
       c.drag = true;
       const move = (ev) => { c.x = ev.clientX - sx; c.y = ev.clientY - sy; this.cmpClamp(); };
       const up = () => { c.drag = null; removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
@@ -9593,11 +9595,11 @@ const protoartApp = createApp({
       return Math.max(1, 1 / (shown || 1));
     },
     cmpReset() {
-      Object.assign(this.cmp, { z: 1, x: 0, y: 0 });
+      Object.assign(this.cmpv, { z: 1, x: 0, y: 0 });
     },
     // ↔ Split: one picture over the other, a line you drag across (like Tools' Split view)
     cmpSplitDown(e) {
-      const f = e.currentTarget, r = f.getBoundingClientRect(), c = this.cmp;
+      const f = e.currentTarget, r = f.getBoundingClientRect(), c = this.cmpv;
       const lineX = r.left + c.split * r.width;
       if (c.z > 1 && Math.abs(e.clientX - lineX) > 28) return this.cmpDown(e);  // zoomed: drag away from the line moves around
       e.preventDefault();
@@ -9608,8 +9610,8 @@ const protoartApp = createApp({
       addEventListener("pointerup", up);
     },
     cmpSetMode(m) {
-      this.cmp.mode = m;
-      if (m === "split") Object.assign(this.cmp, { split: 0.5, a: 0, b: Math.min(1, (this.compareView || []).length - 1) });
+      this.cmpv.mode = m;
+      if (m === "split") Object.assign(this.cmpv, { split: 0.5, a: 0, b: Math.min(1, (this.compareView || []).length - 1) });
       this.$nextTick(() => this.cmpClamp());
     },
     openCompareView() {
@@ -9617,7 +9619,7 @@ const protoartApp = createApp({
       const ids = this.selected.slice(0, 6);
       const byId = new Map(this.libShown.map((r) => [r.id, r]));
       this.compareView = ids.map((id) => byId.get(id)).filter(Boolean);
-      Object.assign(this.cmp, { mode: this.compareView.length === 2 ? this.cmp.mode : "side", a: 0, b: 1, split: 0.5 });
+      Object.assign(this.cmpv, { mode: this.compareView.length === 2 ? this.cmpv.mode : "side", a: 0, b: 1, split: 0.5 });
       if (this.selected.length > 6) this.status = "Showing the first 6 selected pictures";
     },
     openHelpAt(h) {  // a search result → open its section and scroll to it
@@ -11984,6 +11986,14 @@ const protoartApp = createApp({
                clip_skip: "1, 2", lora_weight: "0.4, 0.7, 1.0", lora: "none, " + this.compatibleLoras.slice(0, 2).map((l) => l.name).join(", "),
                strength: "0.3, 0.5, 0.7" }[axis] || "";
     },
+    cmpSimpleSet() {  // 🧪 Test a LoRA: weights across for the LoRA picked (and down for a second one)
+      const c = this.cmp;
+      if (c.simple === false) return;
+      if (!this.form.loras.some((l) => l.name === c.lora)) c.lora = (this.form.loras[0] || {}).name || "";
+      if (c.y_lora === c.lora || !this.form.loras.some((l) => l.name === c.y_lora)) c.y_lora = "";
+      if (c.x !== "lora_weight") { c.x = "lora_weight"; c.xv = "0.2, 0.4, 0.6, 0.8, 1"; }
+      if (c.y_lora) { if (c.y !== "lora_weight") { c.y = "lora_weight"; c.yv = "0.6, 0.8, 1"; } } else { c.y = ""; c.yv = ""; }
+    },
     cmpDefaults(which) {
       const axis = which === "x" ? this.cmp.x : this.cmp.y;
       if (which === "y" && this.cmp.y === this.cmp.x) this.cmp.y = "";
@@ -11997,9 +12007,11 @@ const protoartApp = createApp({
         base.init_image = this.form.init_image;
         base.strength = this.form.strength;
       }
+      if (this.cmp.simple !== false) this.cmpSimpleSet();
+      const simple = this.cmp.simple !== false;
       const res = await this.runJob("compare", {
         base, x_axis: this.cmp.x, x_values: this.cmp.xv, y_axis: this.cmp.y || null, y_values: this.cmp.yv,
-        lora: this.cmp.lora || null, model: base.model,
+        lora: this.cmp.lora || null, y_lora: simple && this.cmp.y_lora ? this.cmp.y_lora : null, model: base.model,
       });
       if (res && res.grid) this.status = `Comparison grid ready (${res.images.length} pictures) · it's in the Library too`;
     },

@@ -6325,6 +6325,7 @@ class Engine:
         if seed in (None, "", -1) or (str(seed).lstrip("-").isdigit() and int(seed) < 0):
             base["seed"] = random.randint(0, 2**32 - 1)  # one seed for every cell, so only the setting changes
         lora_name = args.get("lora")
+        y_lora = args.get("y_lora") or lora_name  # (🧪 LoRA test: down can change another LoRA, e.g. your character's)
         images, records = {}, []
         total = len(xs) * len(ys)
         k = 0
@@ -6335,7 +6336,7 @@ class Engine:
                 k += 1
                 cell = grid.apply(base, xa, x, lora_name)
                 if ya:
-                    cell = grid.apply(cell, ya, y, lora_name)
+                    cell = grid.apply(cell, ya, y, y_lora)
                 cell["grid_cell"] = {"x": grid.label(xa, x), **({"y": grid.label(ya, y)} if ya else {})}
                 self.emit({"type": "status", "msg": f"Comparison {k} of {total}: {grid.label(xa, x)}"
                                                    + (f", {grid.label(ya, y)}" if ya else "") + "…"})

@@ -347,6 +347,16 @@ const CHECK = `
                                    if (!sent || sent.box.w !== 400 || sent.box.h !== 400) window.__errors.push("crop-window: sent " + JSON.stringify(sent));
                                    if (vm.form.init_image !== "/tmp/cr2.png" || vm.pcrop) window.__errors.push("crop-window: the cropped picture isn't Image to image's now");
                                    vm.pcropOpen("/tmp/cr.png"); await new Promise((r) => setTimeout(r, 300)); vm.pcropSetRatio("16:9"); }],
+      ["create-lora-test", async (vm) => { vm.error = ""; vm.tab = "create"; vm.setUiMode("advanced");  // 🧪 Test a LoRA: one LoRA's weights across, another's down
+                                   vm.form.loras = [{ name: "detail", weight: 1 }, { name: "character", weight: 0.9 }];
+                                   vm.cmp.open = true; vm.cmp.simple = true; vm.cmp.lora = "detail"; vm.cmp.y_lora = "character"; vm.cmpSimpleSet();
+                                   if (vm.cmp.x !== "lora_weight" || vm.cmp.y !== "lora_weight" || vm.cmpCount !== 15) window.__errors.push("create-lora-test: grid " + vm.cmp.x + " × " + vm.cmp.y + " = " + vm.cmpCount);
+                                   const old = window.call; let sent = null;
+                                   window.call = async (cmd, a) => { if (cmd === "compare") { sent = a; return { grid: "/g.png", images: [] }; } return old(cmd, a); };
+                                   await vm.runCompare(); window.call = old;
+                                   if (!sent || sent.lora !== "detail" || sent.y_lora !== "character" || sent.x_axis !== "lora_weight") window.__errors.push("create-lora-test: sent " + JSON.stringify(sent && { lora: sent.lora, y: sent.y_lora, x: sent.x_axis }));
+                                   if (typeof vm.cmpv !== "object" || vm.cmp.z !== undefined) window.__errors.push("create-lora-test: the side-by-side compare and the grid still share their settings");
+                                   await new Promise((r) => setTimeout(r, 100)); document.querySelector(".cmp-simple") && document.querySelector(".cmp-simple").scrollIntoView(); }],
       ["create-redux", (vm) => { vm.tab = "create"; const m = vm.models.find((x) => x.family === "flux"); if (m) vm.form.model = m.id;
                                  vm.form.redux = { images: ["/tmp/p1.png", "/tmp/p1.png"], strength: 0.7 };
                                  vm.$nextTick(() => { const e = document.querySelector(".redux"); if (e) e.scrollIntoView({ block: "center" }); }); }],
