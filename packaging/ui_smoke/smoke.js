@@ -1002,6 +1002,10 @@ const CHECK = `
                                    const back = [...document.querySelectorAll("button")].map((b) => b.textContent.trim());
                                    if (back.some((t) => /Plantillas|Imagen a imagen$/.test(t))) window.__errors.push("lang-es: didn't go back to English");
                                    vm.setLang("auto"); vm.tab = "create"; }],
+      ["create-cfg-zero", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 🎯 CFG-Zero* for MOSS
+                                    vm.form.model = "moss_base_mlx"; vm.form.cfg = 2.5; vm.form.cfg_zero = true;
+                                    setTimeout(() => { const c = document.querySelector(".cfg-zero"); if (!c) window.__errors.push("create-cfg-zero: no switch (family " + vm.family + ")"); else c.scrollIntoView({ block: "center" });
+                                                       if (!vm.createArgs().cfg_zero) window.__errors.push("create-cfg-zero: not sent"); }, 80); }],
       ["create-moss-speed", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ⏱ MOSS-Image Base Best / Faster
                                       vm.form.model = "moss_base_mlx"; vm.mossBaseSet("fast");
                                       if (vm.form.steps !== 16 || vm.mossBaseSpeed() !== "fast") window.__errors.push("create-moss-speed: Faster didn't set 16 steps");

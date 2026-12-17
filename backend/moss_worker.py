@@ -364,11 +364,13 @@ class Worker:
                 return decode(steppe_double(latents, st), keep=keep)
             self.pipe.decode = decode_bigger
         samp = str(a.get("sampler") or "")
-        er = samp in MOSS_KINDS and not turbo
+        czs = bool(a.get("cfg_zero")) and not turbo  # 🎯 CFG-Zero* (only with guidance on: turbo has none)
+        er = (samp in MOSS_KINDS or czs) and not turbo
         if er:  # 🎛 er_sde / DPM++ SDE (as ComfyUI and Civitai run them) or Draw Things' flow set, in place of Euler for this picture
             import moss_image_mlx.pipeline as _P
             _euler = _P._sample
-            _P._sample = (lambda *x, _k=samp: _flow_sample(*x, _k))
+            kind = samp if samp in MOSS_KINDS else "euler"
+            _P._sample = (lambda *x, _k=kind, _z=czs: _flow_sample(*x, _k, cfg_zero=_z))
         if weighted:
             try:
                 tok = getattr(self, "_tok", None)
@@ -421,7 +423,7 @@ def _dpmpp_sde_sample(model, req, positive, negative, latents, on_step):
 
 # the samplers this loop runs besides MOSS's own Euler: er_sde, DPM++ SDE, and Draw Things' flow set
 # (flow_samplers.FlowMultistep: Euler A, DPM++ 2M, UniPC; "_substep" = its 999, 899… steps for under 10 steps)
-MOSS_KINDS = ("er_sde", "dpmpp_sde", "euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep")
+MOSS_KINDS = ("er_sde", "dpmpp_sde", "euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep", "euler")
 
 
 def _moss_substep(steps, shift):
@@ -435,7 +437,7 @@ def _moss_substep(steps, shift):
     return [round(sh * v / (1.0 + (sh - 1.0) * v) * 1000.0) / 1000.0 if v > 0 else 0.0 for v in raw]
 
 
-def _flow_sample(model, req, positive, negative, latents, on_step, kind):
+def _flow_sample(model, req, positive, negative, latents, on_step, kind, cfg_zero=False):
     """moss_image_mlx.pipeline._sample with the er_sde sampler (flow_samplers.ErSde) in place of Euler: the same
     model calls, CFG, skipped layers and schedule; each step's picture guess (latents - σ·velocity) goes to ER-SDE,
     with fresh noise from the seed. (The turbo schedule keeps its own sampler.)"""
@@ -476,12 +478,17 @@ def _flow_sample(model, req, positive, negative, latents, on_step, kind):
         if do_cfg:
             skip = req.uncond_skip_layers if (req.uncond_skip_layers and skip_active) else ()
             uncond = model(lat, t, negative, skip).astype(mx.float32)
-            prediction = uncond + guidance * (cond - uncond)
+            if cfg_zero:  # 🎯 CFG-Zero*: the unconditioned guess scaled to fit before mixing (flow_samplers.cfg_zero_star)
+                prediction = flow_samplers.cfg_zero_star(cond, uncond, guidance)
+            else:
+                prediction = uncond + guidance * (cond - uncond)
         if req.slg_layers and req.slg_scale > 0 and skip_active:
             skipped = model(lat, t, positive, req.slg_layers).astype(mx.float32)
             if not do_cfg:
                 prediction = skipped
             prediction = prediction + req.slg_scale * (cond - skipped)
+        if cfg_zero and i < flow_samplers.ZERO_INIT_STEPS:  # (CFG-Zero*'s zero start: no move on the first step)
+            return lat.astype(mx.float32)
         return lat.astype(mx.float32) - float(sigma) * prediction
 
     for i in range(n):

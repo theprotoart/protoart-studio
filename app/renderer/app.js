@@ -288,6 +288,7 @@ function defaultForm() {
             occlusion: true, region: false, strength: 0.5, expression: 0,
             each: false, people: {} },  // 🔁 Face swap (Image to image); 👥 each: a different face (and photos) per picked face
     vae: "",
+    cfg_zero: false,  // 🎯 CFG-Zero* (MOSS-Image with guidance)
     restore_faces: false, face_strength: 0.8, face_model: "codeformer", face_fidelity: 0.5, enhance_prompt: false, clip_skip: 1, quality_tags: true,
     init_image: "", strength: 0.6, use_init_size: false, size_link: false, size_ratio: 1,
     fast: false, fast_prev: null, i2i_use_init: true, control_image: "",
@@ -2405,6 +2406,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🎯 CFG-Zero* for MOSS-Image</b> (Create, under the model when guidance is above 1): guidance fitted at each step and no move on the first one, as in Draw Things and ComfyUI. Steadier colours and fewer over-cooked details at the same guidance, at the same speed. Works with every MOSS sampler",
               "<b>🌐 Languages</b>: Español, Français, Deutsch, Português, Italiano, 日本語, 中文, 한국어 as well as English. By default the app follows your Mac's language (English when it isn't one of these); change it in the 🌐 menu in the top row. The tabs, top bar, main buttons and the Create panel are translated first; the rest stays in English until it is translated, and your prompts are never touched",
               "<b>🗺 Areas in Image to image</b> (Edit with words → 🗺 Areas): region prompting on your own picture. Select a part with any tool, write what changes there, ＋ Add the selection as an area; repeat; ▶ changes each area in turn, only inside it (with whichever edit model is picked). FLUX 3 and MOSS-Image already take Create's 🗺 Regions (they place things from the areas you draw)",
               "<b>🧩 Moodboards</b>: in the Library, ☑ Select 2 to 12 pictures → 🧩 Moodboard: columns, a grid or one big one, any shape (16:9, 1:1, 4:5, 9:16), a title, rounded corners, a background and a strip of their main colours, with a live preview; 💾 Save puts it in the Library. ✨ Make a picture in its look opens the new Chain template that gives the board to ✏️ Edit with words. In Chain: a 🧩 Moodboard step (2-6 pictures) and two templates (Moodboard → a new picture in its look; Pictures → moodboard → a new picture)",

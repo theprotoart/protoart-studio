@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.48 (not released yet)
+- 🎯 CFG-Zero* for MOSS-Image (`flow_samplers.cfg_zero_star`, `ZERO_INIT_STEPS`; `moss_worker._flow_sample(cfg_zero=)`, Euler runs through the app's loop when it's on; `form.cfg_zero`, sent only with guidance > 1 and not on Turbo). Tests `test_cfg_zero_star`, UI smoke `create-cfg-zero`.
 - 🌐 Languages (`i18n.js`, `window.ProtoI18n`): es, fr, de, pt, it, ja, zh, ko; "auto" follows `navigator.language`, kept in localStorage `protoart.lang`. A MutationObserver swaps known labels in text nodes and `placeholder` / `title` / `aria-label` (the words between leading symbols and trailing non-letters; " · " parts one by one; never inside inputs, textareas, prompts or `.no-translate`), and puts English back when switched. Menu in the settings row (`setLang`, `langAutoLabel`). UI smoke `lang-es`.
 - 🗺 Image to image → Edit with words → Areas (`i2iAreas`, `i2iAreaAdd`, `i2iAreasRun`): a list of {selection, words}; each runs as a masked, crop-and-stitch `edit_words` job on the previous result. UI smoke `i2i-areas`.
 - 🧩 Moodboards (`backend/moodboard.py`: grid / masonry / hero layouts with no overlaps, shapes, gap, rounded corners, title, a k-means colour strip with a farthest-point start; command `moodboard_make`, preview as data or into the Library). Library select bar → 🧩 Moodboard window (`moodboard.js`, `MoodboardMixin`); Chain step `moodboard` (In + `m2`…`m6`, `Logic.moodCount`, `flowSetMood`) and templates `moodlook`, `moodmake`. Tests `test_moodboard`; UI smokes `lib-moodboard`, `chain-moodboard`.

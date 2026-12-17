@@ -272,3 +272,20 @@ class FlowMultistep:
             rho0, rho1 = (b1 - b2) / det, (b2 - rk * b1) / det
             return out - (1.0 - t) * b_h * (rho0 * ((m1 - m0) / rk) + rho1 * (model_t - m0))
         return out - (1.0 - t) * b_h * (0.5 * (model_t - m0))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# CFG-Zero* (Fan et al., "CFG-Zero*: Improved Classifier-Free Guidance for Flow Matching Models", 2025; as Draw Things
+# and ComfyUI's CFGZeroStar offer it): the unconditioned guess is scaled by s* = <cond, uncond> / |uncond|² before the
+# usual mix, and the first step's velocity is zero (its guess is still too poor to follow). Arrays: MLX or numpy.
+
+ZERO_INIT_STEPS = 1
+
+
+def cfg_zero_star(cond, uncond, guidance):
+    """The guided velocity: uncond·s* + guidance·(cond - uncond·s*), s* per picture in the batch."""
+    n = cond.shape[0]
+    c, u = cond.reshape(n, -1), uncond.reshape(n, -1)
+    s = (c * u).sum(axis=1) / ((u * u).sum(axis=1) + 1e-8)
+    s = s.reshape((n,) + (1,) * (cond.ndim - 1))
+    return uncond * s + guidance * (cond - uncond * s)

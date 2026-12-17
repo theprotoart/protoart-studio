@@ -488,6 +488,8 @@
             <span class="seg"><button :class="{on: mossBaseSpeed() === 'best'}" @click="mossBaseSet('best')" title="Civitai's own settings: 25 steps of ER-SDE">★ Best (25 steps)</button><button :class="{on: mossBaseSpeed() === 'fast'}" @click="mossBaseSet('fast')" title="16 steps of ER-SDE: about a third less time, nearly the same picture">⚡ Faster (16 steps)</button></span></span>
           <span>{{ (sys.ram_gb || 8) < 16 ? '⚡ Faster is recommended on this Mac: Base fills its memory, so every step is slow (about 20 s at 944×624 on 8 GB). ' : '' }}Guidance 2.5 runs the model twice a step; keep the negative prompt short, and don't put what you're making in it (“person” in the negative of a portrait).</span>
         </div>
+        <label v-if="family === 'moss' && form.model !== 'moss_turbo_mlx' && form.cfg > 1" class="check cfg-zero" title="🎯 CFG-Zero*: guidance fitted to each step (the unguided guess is scaled to match before mixing) and no move on the very first step. Steadier colours and fewer over-cooked details at the same guidance; costs nothing extra. As in Draw Things and ComfyUI">
+          <input type="checkbox" v-model="form.cfg_zero"> 🎯 CFG-Zero* <span class="hint">steadier guidance, same speed</span></label>
         <div v-if="family === 'zimage'" class="hint zi-tips">
           <span class="zi-tips-head">
             <button class="link small" @click="ziTipsOpen = !ziTipsOpen" :title="ziTipsOpen ? 'Hide the tips' : 'Tags that make Z-Image Turbo look like a real photo, as buttons'">💡 <b>Z-Image Turbo tips</b> {{ ziTipsOpen ? '▾' : '▸' }}</button>

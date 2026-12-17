@@ -3529,6 +3529,8 @@ class Engine:
                            "preview": self.previews,
                            # 🎛 er_sde (Civitai's sampler) instead of Euler; the turbo schedule keeps its own
                            "sampler": args.get("sampler") if moss_er else "flow_euler"}
+                    if args.get("cfg_zero") and not spec.get("moss_turbo") and cfg > 1.0:  # 🎯 CFG-Zero*
+                        req["cfg_zero"] = True
                     if steppe_file:  # 📐 half the size, then 🌾 Steppe doubles it before the decoder
                         req["steppe"] = {"file": steppe_file, "seed": img_seed}
                     if args.get("moss_refs"):  # ✏️ the pictures to edit from (moss_edit.py)
@@ -3554,6 +3556,7 @@ class Engine:
                 settings = {"model": model_id, "prompt": p_i, "negative_prompt": n_i, "width": image.width,
                             "height": image.height, "steps": 15 if spec.get("moss_turbo") else steps, "cfg": cfg,
                             "sampler": args.get("sampler") if moss_er else "flow_euler" + (" · turbo" if spec.get("moss_turbo") else ""), "seed": img_seed,
+                            **({"cfg_zero": True} if args.get("cfg_zero") and not spec.get("moss_turbo") and cfg > 1.0 else {}),
                             "engine": "moss", "seconds": round(secs, 1),
                             "loras": [{"name": l["name"], "weight": float(l.get("weight", 1.0))}
                                       for l in args.get("loras") or [] if isinstance(l, dict) and l.get("name")]}

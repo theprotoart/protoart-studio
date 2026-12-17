@@ -78,3 +78,17 @@ def test_match_diffusers():
                           algorithm_type="dpmsolver++", final_sigmas_type="zero")
     mine = _run("dpmpp_2m", sig, x0.copy())
     assert np.abs(mine - ref).max() < 1e-4, np.abs(mine - ref).max()
+
+
+def test_cfg_zero_star():
+    """🎯 CFG-Zero*: s* = <cond, uncond> / |uncond|² per picture; with s* = 1 it is plain CFG."""
+    rng = np.random.default_rng(5)
+    u = rng.standard_normal((2, 3, 4, 4))
+    c = 1.6 * u + 0.05 * rng.standard_normal(u.shape)
+    out = F.cfg_zero_star(c, u, 4.0)
+    s = (c.reshape(2, -1) * u.reshape(2, -1)).sum(1) / (u.reshape(2, -1) ** 2).sum(1)
+    want = u * s[:, None, None, None] + 4.0 * (c - u * s[:, None, None, None])
+    assert np.allclose(out, want) and abs(s[0] - 1.6) < 0.05
+    plain = F.cfg_zero_star(u, u, 3.0)
+    assert np.allclose(plain, u)  # (cond = uncond: s* = 1, the result is the guess itself)
+    assert F.ZERO_INIT_STEPS == 1
