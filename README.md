@@ -80,7 +80,7 @@ The app's **How to** tab is the full manual, including Troubleshooting and a Dis
 - **Discord:** [discord.gg/zRC6zrufYE](https://discord.gg/zRC6zrufYE) (news, help, and #ideas-and-feedback)
 - **Civitai:** [theprotoartent677](https://civitai.com/user/theprotoartent677)
 - **YouTube:** [@theprotoart](https://www.youtube.com/@theprotoart)
-- **Support the project:** Protoart Studio is free. If it helps you, you can [☕ buy me a coffee](https://www.buymeacoffee.com/theprotoarb).
+- **Support the project:** Protoart Studio is free. If it helps you, you can [☕ buy me a coffee](https://www.buymeacoffee.com/theprotoarb) or [💙 donate with PayPal](https://www.paypal.com/qrcodes/p2pqrc/UUTNQRKN2MEU8).
 - **Bugs and ideas:** #ideas-and-feedback on Discord, or [GitHub Issues](https://github.com/theprotoart/protoart-studio/issues)
 
 ## Supported Macs
