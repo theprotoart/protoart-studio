@@ -2021,7 +2021,7 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
-  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
+  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
@@ -2171,7 +2171,8 @@ const protoartApp = createApp({
       i2iSuggesting: false,  // Image to image → 💡 suggest from the picture     // Tools → Detail with a LoRA: search box      // the job that stopped for a missing first-time download (⬇ Download it now)
       dlBusy: false,
       session: [],
-      lib: { text: "", seed: "", model: "", kind: "", starred: false, loras: [], results: [] },
+      lib: { text: "", seed: "", model: "", kind: "", starred: false, color: "", loras: [], results: [] },
+      LIB_COLORS: ["red", "orange", "yellow", "green", "blue", "purple", "grey"],  // 🏷 colour tags
       dragOver: false,
       stopping: {},          // job id -> time Stop was pressed
       strictOffline: false,  // Settings → Privacy → Strict offline (never go online)
@@ -2400,6 +2401,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>✂ Crop</b>: in Image to image (✂ crop under the picture), Tools (✂ Crop under the picture), a Library picture's details and its right-click menu. Drag the box and its corners, or pick a shape: Free, Original, 1:1, 4:5, 3:4, 2:3, 9:16, 5:4, 4:3, 3:2, 16:9. The cut is made from the picture's own pixels and saved as a new picture (the original stays); in Image to image the cropped one is used straight away.",
+              "<b>🏷 Colour tags in the Library</b>: tag pictures red, orange, yellow, green, blue, purple or grey (right-click a picture, in its details, or several at once in Select), see the colour dot on each tile, and show one colour with the dots next to ★ Starred only.",
+              "<b>🔒 Lock the aspect ratio</b> (Create, between Width and Height, now labelled): change the width and the height follows, and the other way round.",
               "<b>🎛 DPM++ SDE for MOSS-Image</b> (Create → Sampler, with MOSS-Image or MOSS-Image Base), next to ER-SDE: the SDE sampler as ComfyUI runs it on flow models. It calls the model twice a step, so a picture takes about twice as long; try it at 15–20 steps.",
               "<b>Only samplers that work are offered</b>: the fast-engine ERNIE-Image runs its own sampler, so the list no longer shows four others it would have ignored.",
               "<b>■ Stop is for its own tab</b>: Chain's ■ Stop and ■ Stop all stop only the chain's jobs (even one waiting behind a Create picture), and Create's and Image to image's Stop / Stop all stop only that tab's jobs; the others carry on.",
@@ -3529,6 +3533,8 @@ const protoartApp = createApp({
             { h: "🔗 Chain: one face of several, one step again, two workflows, ComfyUI workflows", items: [
               "<b>Heal small spots before the chain runs</b>: on the 🖼 Picture step press <b>🖌 Select what to change…</b>, pick <b>🩹 Heal</b> and paint over each spot (dust, a blemish, a wire); each is filled in when you let go. <b>Use this selection</b> (or <i>Keep the healed picture, no selection</i>) and the healed picture is the step's picture.",
               "<b>Tidy a selection's edge</b>: in any selection toolbar, type a number of pixels and press <b>⊕ Expand</b> (a little extra round the subject, so no outline is left after removing it), <b>⊖ Contract</b> (pull it in off the background) or <b>◌ Feather</b> (a soft edge, so a recolour or edit blends in).",
+              "<b>Crop a picture to a shape</b> (a 4:5 post, a 16:9 thumbnail): open it in the Library (or right-click it) → <b>✂ Crop</b>, pick the shape, drag the box over the part to keep, <b>✂ Save the cropped copy</b>. In Image to image press ✂ crop under the picture and the cropped one is used there.",
+              "<b>Find favourites fast</b>: right-click pictures → 🏷 Colour (e.g. green = keepers, red = to redo); the colour dots at the top of the Library show only that colour.",
               "<b>Remove or change one thing</b> (the dog, a sign, a person in the back): on the 🖼 Picture step press <b>🖌 Select what to change…</b>, click <b>👤 Subject</b> (or paint over it with 🖌 Brush), <b>Use this selection</b>. Cable it into ✏️ Edit with words and say what to do, e.g. “remove the dog and fill in what was behind it”: only the selected part changes. A 🎯 Select step can be selected by hand the same way (🖌 Select on the picture…) instead of in words.",
               "<b>Repair or swap one face in a group photo</b>: on the 🖼 Picture step press <b>▭ Mark a face or area…</b>, drag a box around that face (roughly is fine), <b>Use this area</b>. The 🔁 Face swap and ✏️ Edit with words steps after it change only that face. <i>No area (whole picture)</i> takes it off.",
               "<b>Change one step and make only it again</b>: change its settings (the edge map's thresholds, the words), then press <b>▶</b> on its title (or right-click → ▶ Run this step only). The steps before it are re-used when nothing in them changed; the ones after it wait for ▶ Run chain.",
@@ -16589,7 +16595,7 @@ const protoartApp = createApp({
         hide_nsfw: this.hideNsfw, hide_people: !!this.opts.hide_people,
         text: this.lib.text || null, seed: String(this.lib.seed ?? "").trim() || null,
         model: this.lib.model || null, kind: this.lib.kind || null,
-        starred_only: this.lib.starred, loras: this.lib.loras, limit: PAGE,
+        starred_only: this.lib.starred, loras: this.lib.loras, limit: PAGE, color: this.lib.color || null,
         offset: more === true ? this.lib.results.length : 0,
       });
       this.lib.results = more === true ? this.lib.results.concat(rows) : rows;
@@ -16611,6 +16617,15 @@ const protoartApp = createApp({
       if (i >= 0) this.lib.loras.splice(i, 1);
       else this.lib.loras.push(name);
       this.queryLibrary();
+    },
+    async setColor(ids, color) {  // 🏷 colour-tag pictures ('' takes the tag off)
+      if (!ids || !ids.length) return;
+      const rows = await call("library_color", { ids, color });
+      const by = new Map((rows || []).map((x) => [x.id, x.color || ""]));
+      for (const list of [this.session, this.lib.results]) for (const item of list) if (by.has(item.id)) item.color = by.get(item.id);
+      if (this.detail && by.has(this.detail.id)) this.detail.color = by.get(this.detail.id);
+      this.status = color ? `🏷 Tagged ${ids.length} picture${ids.length === 1 ? "" : "s"} ${color}` : "🏷 Colour tag taken off";
+      if (this.tab === "library" && this.lib.color && color !== this.lib.color) this.queryLibrary();
     },
     async toggleStar(r) {
       const updated = await call("library_star", { id: r.id, starred: !r.starred });

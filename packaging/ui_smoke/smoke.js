@@ -318,6 +318,35 @@ const CHECK = `
                                    vm.vidCancel();
                                    if (done.join() !== "8102") window.__errors.push("video-cancel: cancelled " + done.join());
                                    vm.cancelJob = cj; vm.queue = []; }],
+      ["lib-colors", async (vm) => { vm.error = ""; vm.tab = "library";  // 🏷 colour tags: tag, see the dot, filter
+                                   await new Promise((r) => setTimeout(r, 200));
+                                   const asked = []; const old = window.call;
+                                   window.call = async (cmd, a) => { asked.push([cmd, a]); if (cmd === "library_color") return a.ids.map((id) => ({ id, color: a.color })); return old(cmd, a); };
+                                   if (!vm.lib.results.length) await vm.queryLibrary();
+                                   const r0 = vm.lib.results[0]; if (!r0) return window.__errors.push("lib-colors: no pictures");
+                                   await vm.setColor([r0.id], "green");
+                                   if (r0.color !== "green") window.__errors.push("lib-colors: the picture didn't take the tag");
+                                   await new Promise((r) => setTimeout(r, 80));
+                                   if (!document.querySelector(".gallery .color-dot.c-green")) window.__errors.push("lib-colors: no colour dot on the tile");
+                                   vm.lib.color = "green"; await vm.queryLibrary();
+                                   const q = asked.filter((x) => x[0] === "library_query").pop();
+                                   if (!q || q[1].color !== "green") window.__errors.push("lib-colors: the filter wasn't sent: " + JSON.stringify(q && q[1].color));
+                                   window.call = old; vm.lib.color = ""; }],
+      ["crop-window", async (vm) => { vm.error = ""; vm.tab = "i2i";  // ✂ Crop: a box, a fixed shape, saved and used in Image to image
+                                   const c = document.createElement("canvas"); c.width = 640; c.height = 400; const g = c.getContext("2d"); g.fillStyle = "#4a7"; g.fillRect(0, 0, 640, 400); g.fillStyle = "#c83"; g.fillRect(200, 100, 240, 200);
+                                   const url = c.toDataURL(), oldUrl = vm.fileUrl; if (!vm._crPatched) { vm.fileUrl = (p) => (p === "/tmp/cr.png" ? url : oldUrl(p)); vm._crPatched = true; }
+                                   vm.form.init_image = "/tmp/cr.png";
+                                   vm.pcropOpen("/tmp/cr.png", true);
+                                   await new Promise((r) => setTimeout(r, 400));
+                                   if (!vm.pcrop || vm.pcrop.W !== 640 || !vm.pcrop.box) return window.__errors.push("crop-window: the picture didn't load into the window");
+                                   vm.pcropSetRatio("1:1");
+                                   if (Math.abs(vm.pcrop.box.w - vm.pcrop.box.h) > 0.5 || Math.round(vm.pcrop.box.h) !== 400) window.__errors.push("crop-window: 1:1 isn't the biggest square: " + JSON.stringify(vm.pcrop.box));
+                                   const old = window.call; let sent = null;
+                                   window.call = async (cmd, a) => { if (cmd === "crop_save") { sent = a; return { id: 999, path: "/tmp/cr2.png", width: 400, height: 400 }; } return old(cmd, a); };
+                                   await vm.pcropSave(); window.call = old;
+                                   if (!sent || sent.box.w !== 400 || sent.box.h !== 400) window.__errors.push("crop-window: sent " + JSON.stringify(sent));
+                                   if (vm.form.init_image !== "/tmp/cr2.png" || vm.pcrop) window.__errors.push("crop-window: the cropped picture isn't Image to image's now");
+                                   vm.pcropOpen("/tmp/cr.png"); await new Promise((r) => setTimeout(r, 300)); vm.pcropSetRatio("16:9"); }],
       ["create-redux", (vm) => { vm.tab = "create"; const m = vm.models.find((x) => x.family === "flux"); if (m) vm.form.model = m.id;
                                  vm.form.redux = { images: ["/tmp/p1.png", "/tmp/p1.png"], strength: 0.7 };
                                  vm.$nextTick(() => { const e = document.querySelector(".redux"); if (e) e.scrollIntoView({ block: "center" }); }); }],

@@ -801,6 +801,42 @@ def handle_quick(cmd, a):
             except OSError:
                 pass
         return rec
+    if cmd == "crop_save":  # ✂ Crop: the picture's own pixels cut to a box (no resampling), saved as a new Library picture
+        import uuid
+        import edits
+        from PIL import Image as _Img
+        src_id = a.get("image_id")
+        src_path = a.get("path")
+        if src_id is not None:
+            src = library.get_image(int(src_id))
+            if src:
+                src_path = src["path"]
+        if not src_path or not os.path.isfile(src_path):
+            raise ValueError("That picture wasn't found.")
+        b = a.get("box") or {}
+        with _Img.open(src_path) as im:
+            im.load()
+            W, H = im.size
+            x0 = max(0, min(W - 1, int(round(float(b.get("x", 0))))))
+            y0 = max(0, min(H - 1, int(round(float(b.get("y", 0))))))
+            x1 = max(x0 + 1, min(W, int(round(float(b.get("x", 0)) + float(b.get("w", W))))))
+            y1 = max(y0 + 1, min(H, int(round(float(b.get("y", 0)) + float(b.get("h", H))))))
+            out = im.crop((x0, y0, x1, y1))
+            if out.mode not in ("RGB", "RGBA"):
+                out = out.convert("RGBA" if "A" in out.getbands() else "RGB")
+        tmp_dir = os.path.realpath(str(paths.HOME / "adjust"))
+        os.makedirs(tmp_dir, exist_ok=True)
+        f = os.path.join(tmp_dir, f"crop_{uuid.uuid4().hex[:8]}.png")
+        out.save(f)
+        info = {"source_id": src_id, "source_path": src_path, "editor": "Crop", "settings": {}}
+        try:
+            return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit,
+                                             extra={"crop": {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}}, suffix="cropped")
+        finally:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
     if cmd == "edit_check":
         import edits
         recs = edits.check(lambda f, info: edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit))
@@ -1783,9 +1819,11 @@ def handle_quick(cmd, a):
         rows = library.query(text=a.get("text"), loras=a.get("loras"), starred_only=a.get("starred_only", False),
                              model=a.get("model"), kind=a.get("kind"), limit=a.get("limit", 200),
                              offset=a.get("offset", 0), seed=a.get("seed"), hide_nsfw=bool(a.get("hide_nsfw")),
-                             hide_people=bool(a.get("hide_people")))
+                             hide_people=bool(a.get("hide_people")), color=a.get("color") or None)
         thumbs.ensure(rows)
         return rows
+    if cmd == "library_color":  # 🏷 colour-tag one or several pictures
+        return library.set_color(a.get("ids") or [a.get("id")], a.get("color") or "")
     if cmd == "library_star":
         return library.set_starred(int(a["id"]), bool(a["starred"]))
     if cmd == "library_loras":

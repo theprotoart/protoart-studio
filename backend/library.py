@@ -77,6 +77,8 @@ class Library:
             self._db.execute("ALTER TABLE images ADD COLUMN parent_id INTEGER")
         if "kind" not in cols:
             self._db.execute("ALTER TABLE images ADD COLUMN kind TEXT NOT NULL DEFAULT 'generated'")
+        if "color" not in cols:  # 🏷 a colour tag ('' = none): red, orange, yellow, green, blue, purple, grey
+            self._db.execute("ALTER TABLE images ADD COLUMN color TEXT NOT NULL DEFAULT ''")
         # content filter: checker score (NULL = not checked yet), prompt words, and your own mark (NULL = auto)
         if "nsfw_score" not in cols:
             self._db.execute("ALTER TABLE images ADD COLUMN nsfw_score REAL")
@@ -133,6 +135,17 @@ class Library:
                 return None
             return self._row_to_dict(row)
 
+    COLORS = ("red", "orange", "yellow", "green", "blue", "purple", "grey")
+
+    def set_color(self, image_ids, color):
+        """🏷 Colour-tag pictures ('' or None takes the tag off). → the pictures as they are now."""
+        color = color if color in self.COLORS else ""
+        ids = [int(i) for i in (image_ids if isinstance(image_ids, (list, tuple)) else [image_ids])]
+        with self._lock:
+            self._db.executemany("UPDATE images SET color=? WHERE id=?", [(color, i) for i in ids])
+            self._db.commit()
+        return [r for r in (self.get_image(i) for i in ids) if r]
+
     def set_starred(self, image_id, starred):
         with self._lock:
             self._db.execute("UPDATE images SET starred=? WHERE id=?", (1 if starred else 0, image_id))
@@ -188,7 +201,7 @@ class Library:
             return {"total": r[0] or 0, "nsfw": r[1] or 0, "unchecked": r[2] or 0}
 
     def query(self, text=None, loras=None, starred_only=False, model=None, kind=None, limit=200, offset=0, seed=None,
-              hide_nsfw=False, hide_people=False):
+              hide_nsfw=False, hide_people=False, color=None):
         """Search images.
 
         loras: list of LoRA names; an image matches only if it used ALL of them.
@@ -208,6 +221,11 @@ class Library:
             params.append(seed)
         if starred_only:
             where.append("i.starred = 1")
+        if color in self.COLORS:  # 🏷 only pictures with this colour tag ("any": with any tag)
+            where.append("i.color = ?")
+            params.append(color)
+        elif color == "any":
+            where.append("i.color != ''")
         if hide_nsfw:
             where.append(self.NSFW_SQL + " = 0")
         if hide_people:

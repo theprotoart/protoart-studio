@@ -197,6 +197,9 @@
         </div>
         <div class="slot-line">
           <label class="check"><input type="checkbox" v-model="lib.starred" @change="queryLibrary()"> ★ Starred only</label>
+          <span class="color-swatches lib-color-filter" role="group" aria-label="Show pictures with a colour tag" title="🏷 Show only pictures with this colour tag (right-click a picture, or open it, to tag it)">
+            <button v-for="c in LIB_COLORS" :key="'cf' + c" class="swatch" :class="['c-' + c, {on: lib.color === c}]" :aria-label="'Only ' + c" :aria-pressed="lib.color === c ? 'true' : 'false'" @click="lib.color = lib.color === c ? '' : c; queryLibrary()"></button>
+            <button v-if="lib.color" class="link small" @click="lib.color = ''; queryLibrary()" title="Show every picture">all</button></span>
           <label v-if="!opts.privacy_mode" class="check nsfw-switch" :class="{on: hideNsfw, locked: opts.sfw_mode}" :title="opts.sfw_mode ? 'Safe-for-work mode is on: NSFW stays hidden (Settings → Content filter)' : 'Hide NSFW (not safe for work) pictures, models and LoRAs. Same switch in Create, Library and Settings.'"><input type="checkbox" :checked="hideNsfw" :disabled="opts.sfw_mode" @change="setHideNsfw($event.target.checked)"> {{ opts.sfw_mode ? '🛡 SFW' : 'Hide NSFW' }}</label>
           <label v-if="!opts.privacy_mode" class="check" :class="{on: opts.hide_people}" title="Hide pictures of people (the prompt describes a person, or faces are found in the picture) and pictures made with models or LoRAs you tagged ● People. Same switch in Create and Settings."><input type="checkbox" :checked="opts.hide_people" @change="setHidePeople($event.target.checked)"> Hide People</label>
           <span class="hint">{{ libShown.length }} image{{ libShown.length===1?'':'s' }}</span>
@@ -1120,9 +1123,9 @@
           <div><label>Width</label>
             <input title="Width in pixels" type="number" list="dims-list" min="256" :max="family === 'h3' ? 5632 : 2048" step="8" :value="form.width"
                    @input="setSide('width', $event.target.value, false)" @change="setSide('width', $event.target.value, true)"></div>
-          <button class="ghost link-btn" :class="{on: form.size_link}" @click="toggleSizeLink"
-                  :title="form.size_link ? 'Width and height are linked (keeps the shape). Click to unlink.' : 'Link width and height to keep the shape'">
-            🔗</button>
+          <button class="ghost link-btn lock-ratio" :class="{on: form.size_link}" @click="toggleSizeLink" :aria-pressed="form.size_link ? 'true' : 'false'"
+                  :title="form.size_link ? 'Aspect ratio locked: change the width and the height follows (and the other way round). Click to unlock.' : 'Lock the aspect ratio: change the width and the height follows'">
+            {{ form.size_link ? '🔒' : '🔓' }}<small>{{ form.size_link ? 'locked' : 'lock ratio' }}</small></button>
           <div><label>Height</label>
             <input title="Height in pixels" type="number" list="dims-list" min="256" :max="family === 'h3' ? 5632 : 2048" step="8" :value="form.height"
                    @input="setSide('height', $event.target.value, false)" @change="setSide('height', $event.target.value, true)"></div>
@@ -1507,6 +1510,7 @@
           <span v-if="r.kind && r.kind!=='generated'" class="badge">{{ kindLabel(r.kind) }}</span>
           <button class="close-x" @click.stop="hideFromSession(r)" title="Close: take it off this screen (it stays in the Library)">✕</button>
           <button class="star" :class="{on: r.starred}" @click.stop="toggleStar(r)" title="Star">★</button>
+        <span v-if="r.color" class="color-dot" :class="'c-' + r.color" :title="'🏷 ' + r.color"></span>
           <span v-if="r.model" class="model-cap" :title="modelLabel(r.model)">{{ modelLabel(r.model) }}</span>
           <button v-if="r.prompt" class="to-i2i" @click.stop="reusePrompt(r)" title="Put this picture's prompt back in the prompt box (keeps your current model and settings)">↺ Prompt</button>
           <button v-if="r.prompt" class="to-i2i to-tools" @click.stop="reuse(r)" title="Load everything that made this picture: prompt, model, LoRAs, size, steps, sampler and seed">⚙ All settings</button>
@@ -2570,6 +2574,9 @@
       <button class="ghost" :disabled="!selected.length" @click="exportSelected('txt')" title="The selected pictures' prompts (and negative prompts) in one text file">⤓ Prompts .txt</button>
       <button class="ghost" :disabled="!selected.length" @click="exportSelected('json')" title="The selected pictures' full settings in one .json file (📥 Settings in Create loads them back)">⤓ Settings .json</button>
       <button class="ghost" :disabled="!selected.length" @click="openBatch(null, bxBuiltins()[0])" title="Make smaller copies that look the same (Press)">🗜 Compress</button>
+      <span class="color-swatches" role="group" aria-label="Colour tag the selected pictures" title="🏷 Colour-tag the selected pictures">
+        <button v-for="c in LIB_COLORS" :key="'cs' + c" class="swatch" :class="'c-' + c" :disabled="!selected.length" :aria-label="'Tag selected ' + c" @click="setColor(selected.slice(), c)"></button>
+        <button class="swatch none" :disabled="!selected.length" aria-label="Take the colour tag off" title="Take the colour tag off" @click="setColor(selected.slice(), '')">✕</button></span>
       <button class="ghost" :disabled="!selected.length" @click="markPictures(selected.slice(), true)" title="The NSFW filter hides these">Mark NSFW</button>
       <button class="ghost" :disabled="!selected.length" @click="markPictures(selected.slice(), false)" title="The NSFW filter always shows these">Mark safe</button>
       <button class="danger" :disabled="!selected.length" @click="askDelete(selected.slice())">Delete selected</button>
@@ -2589,6 +2596,7 @@
         <span v-else-if="r.nsfw && !hideNsfw" class="badge nsfw-badge" :title="nsfwReason(r)">18+</span>
         <span v-if="r.kind && r.kind!=='generated'" class="badge">{{ kindLabel(r.kind) }}</span>
         <button class="star" :class="{on: r.starred}" @click.stop="toggleStar(r)" title="Star">★</button>
+        <span v-if="r.color" class="color-dot" :class="'c-' + r.color" :title="'🏷 ' + r.color"></span>
         <button v-if="!selectMode" class="to-i2i card-trash" @click.stop="askDelete([r.id])" title="Delete this picture (asks first)">🗑</button>
         <div v-if="!selectMode" class="tile-acts">
           <button class="to-i2i" @click.stop="useAsStart(r)" title="Send to Image to image">🖼 Img2img</button>
@@ -3277,6 +3285,7 @@
           <span class="tool-caption-size">{{ tool.source.width }} × {{ tool.source.height }} px</span>
           <button class="ghost small" @click="editIn(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path})"
                   :title="'Open the picture in ' + editorName()">✏️ Edit in {{ editorName() }}</button>
+          <button class="ghost small" @click="pcropOpen(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : tool.source.path)" title="✂ Crop it: the cropped copy is saved in the Library">✂ Crop</button>
           <button class="ghost small" @click="closeAdjust(); closePuppet(); tool.source=null; tool.latest=null; tool.healing=false"
                   title="Take this picture out of Tools (the file itself isn't deleted)">✕ Remove picture</button>
         </div>
@@ -5123,6 +5132,7 @@
             <img :src="thumbUrl(r)" loading="lazy" decoding="async"><span v-if="covered(r)" class="nsfw-cover">NSFW · hidden</span>
             <span class="badge">{{ kindLabel(r.kind) }}</span>
             <button class="star" :class="{on: r.starred}" @click.stop="toggleStar(r)" title="Star">★</button>
+        <span v-if="r.color" class="color-dot" :class="'c-' + r.color" :title="'🏷 ' + r.color"></span>
           </figure>
         </div>
       </div>
@@ -5184,11 +5194,13 @@
           </div>
           </div>
           </div>
-          <button class="link" @click="form.init_image = ''; controlMap = null">remove</button>
+          <span class="i2i-src-links"><button class="link" @click="pcropOpen(form.init_image, true)" title="✂ Crop the picture (free, or a shape such as 1:1 or 16:9): the cropped copy is saved in the Library and used here">✂ crop</button>
+          <button class="link" @click="form.init_image = ''; controlMap = null">remove</button></span>
         </div>
         <div v-else class="i2i-src" :class="{over: startDragOver}" @dragover.prevent="startDragOver=true" @dragleave="startDragOver=false" @drop.prevent="onStartDrop" title="Drop another picture here to replace this one">
           <img :src="fileUrl(form.init_image)" @load="onInitLoad">
-          <button class="link" @click="form.init_image = ''; controlMap = null">remove</button>
+          <span class="i2i-src-links"><button class="link" @click="pcropOpen(form.init_image, true)" title="✂ Crop the picture (free, or a shape such as 1:1 or 16:9): the cropped copy is saved in the Library and used here">✂ crop</button>
+          <button class="link" @click="form.init_image = ''; controlMap = null">remove</button></span>
         </div>
         <input ref="startPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="onStartPicked">
         <div class="i2i-groups" role="tablist" aria-label="What to do with the picture">
@@ -7151,6 +7163,7 @@
           <button class="close-x" @click.stop="hideFromSession(r)" title="Close: take it off this screen (it stays in the Library)">✕</button>
           <span v-if="r.settings && r.settings.control" class="badge">{{ r.settings.control.type }}</span>
           <button class="star" :class="{on: r.starred}" @click.stop="toggleStar(r)" title="Star">★</button>
+        <span v-if="r.color" class="color-dot" :class="'c-' + r.color" :title="'🏷 ' + r.color"></span>
           <button v-if="r.prompt" class="to-i2i" @click.stop="reusePrompt(r)" title="Put this picture's prompt back in the prompt box (keeps your current model and settings)">↺ Prompt</button>
           <button v-if="r.prompt" class="to-i2i to-tools" @click.stop="reuse(r)" title="Load everything that made this picture: prompt, model, LoRAs, size, steps, sampler and seed">⚙ All settings</button>
         </figure>
@@ -8448,13 +8461,38 @@
       </template>
     </div>
   </div>
+  <!-- ✂ Crop window -->
+  <div v-if="pcrop" class="crop-backdrop" @keydown.esc="pcrop = null" @pointermove="pcropMove" @pointerup="pcropUp">
+    <div class="crop-card" role="dialog" aria-label="Crop the picture">
+      <div class="crop-head"><b>✂ Crop</b><span class="hint">drag the box to move it, its corners to size it · saved as a new picture (the original stays)</span></div>
+      <div class="crop-ratios seg" role="group" aria-label="Shape">
+        <button v-for="q in pcropRatios" :key="q.id" :class="{on: pcrop.ratio === q.id}" @click="pcropSetRatio(q.id)" :title="q.id === 'free' ? 'Any shape' : q.id === 'orig' ? 'The picture\'s own shape' : 'Keep the box ' + q.id">{{ q.label || q.id }}</button>
+      </div>
+      <div class="crop-stage-wrap">
+        <div class="crop-stage" ref="pcropStage">
+          <img :src="fileUrl(pcrop.path)" @load="pcropLoaded" draggable="false" alt="">
+          <div class="crop-box" :style="pcropBoxStyle()" @pointerdown.prevent="pcropDown($event, 'move')">
+            <i v-for="k in ['nw', 'ne', 'sw', 'se']" :key="k" class="crop-h" :class="k" @pointerdown.prevent.stop="pcropDown($event, k)"></i>
+            <span class="crop-thirds" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+      <div class="row crop-foot"><span class="hint">{{ pcropSizeText() }}<template v-if="pcrop.W"> of {{ pcrop.W }} × {{ pcrop.H }}</template></span><span class="grow"></span>
+        <button class="primary" :disabled="!pcrop.box || pcrop.busy" @click="pcropSave">{{ pcrop.busy ? 'Saving…' : '✂ Save the cropped copy' }}</button>
+        <button class="ghost" :disabled="pcrop.busy" @click="pcrop = null">Cancel</button></div>
+    </div>
+  </div>
   <div v-if="ctx" class="ctx-backdrop" @click="ctx = null" @contextmenu.prevent="ctx = null">
     <div class="ctx-menu" :style="{left: ctx.x + 'px', top: ctx.y + 'px'}" @click.stop>
       <div class="ctx-title">{{ ctx.ids.length > 1 ? ctx.ids.length + ' pictures' : 'Picture #' + ctx.r.id }}</div>
       <button v-if="ctx.ids.length === 1 && !ctx.inDetail" @click="openDetail(ctx.r); ctx = null">Open details</button>
       <button v-if="ctx.ids.length === 1" @click="savePictureAs(ctx.r); ctx = null">💾 Save picture as…</button>
       <button v-if="ctx.ids.length === 1" @click="copyPicture(ctx.r); ctx = null">⧉ Copy picture</button>
+      <button v-if="ctx.ids.length === 1" @click="pcropOpen(ctx.r); ctx = null">✂ Crop…</button>
       <button v-if="ctx.ids.length === 1" @click="toggleStar(ctx.r); ctx = null">{{ ctx.r.starred ? '★ Unstar' : '☆ Star' }}</button>
+      <div class="ctx-colors"><span class="hint">🏷 Colour</span><span class="color-swatches" role="group" aria-label="Colour tag">
+        <button v-for="c in LIB_COLORS" :key="'cx' + c" class="swatch" :class="['c-' + c, {on: ctx.ids.length === 1 && ctx.r.color === c}]" :title="c" :aria-label="'Tag ' + c" @click="setColor(ctx.ids, c); ctx = null"></button>
+        <button class="swatch none" title="No colour tag" aria-label="No colour tag" @click="setColor(ctx.ids, ''); ctx = null">✕</button></span></div>
       <button v-if="ctx.ids.length === 1" @click="useAsStart(ctx.r); ctx = null">🖼 Send to Image to image</button>
       <button v-if="ctx.ids.length === 1" @click="sendToChain(ctx.r); ctx = null">🔗 Send to Chain</button>
       <button v-if="ctx.ids.length === 1" @click="openInTools(ctx.r); ctx = null">🧰 Send to Tools</button>
@@ -8659,6 +8697,8 @@
 
         <div class="row">
           <button @click="toggleStar(detail)">{{ detail.starred ? '★ Starred' : '☆ Star' }}</button>
+          <span class="color-swatches" role="group" aria-label="Colour tag" title="🏷 Colour tag: to find it again (Library → 🏷 colour filter)">
+            <button v-for="c in LIB_COLORS" :key="'cd' + c" class="swatch" :class="['c-' + c, {on: detail.color === c}]" :title="c" :aria-label="'Tag ' + c" @click="setColor([detail.id], detail.color === c ? '' : c)"></button></span>
           <button v-if="detail.prompt" @click="reusePrompt(detail)" title="Put this prompt back in the prompt box; your current model and settings stay">↺ Reuse prompt</button>
           <button v-if="detailOriginalPrompt" @click="reusePrompt(detail, true)" title="The prompt as you typed it, before Enhance prompt or wildcards changed it">↺ Original prompt</button>
           <button @click="reuse(detail)" :title="['word_edit', 'combined', 'camera_angle'].includes(detail.kind) ? 'Put everything that made this picture back in Image to image: the picture it started from, the recipe and its card (Fill a shape, Seamless pattern, a look), the edit model, speed and seed' : 'Load everything that made this picture: prompt, model, LoRAs, size, steps, sampler and seed'">Use these settings</button>
@@ -8670,6 +8710,7 @@
           <button v-if="detail.kind !== 'video'" @click="gm3OpenWith(detail.path, gm3IsPattern(detail) ? 'all' : 'front')" :title="gm3IsPattern(detail) ? 'This pattern all over a 3D T-shirt, hoodie, pants, shorts, tote or cap (🧥 3D Mockup)' : 'This picture printed on a 3D T-shirt, hoodie, pants, shorts, tote or cap (🧥 3D Mockup). A seamless pattern goes all over'">🧥 On a 3D garment</button>
           <button @click="openAdjust(detail)" title="Opens it in Tools with Lightroom-style light and colour sliders and Color Efex-style filters; saves an adjusted copy">🎚 Adjust</button>
           <button @click="editIn(detail)" :title="'Open in ' + editorName() + '; saved edits come back to the Library'">✏️ Edit in {{ editorName() }}</button>
+          <button @click="pcropOpen(detail)" title="✂ Crop: free, or a shape such as 1:1, 4:5 or 16:9. The cropped copy is saved as a new picture">✂ Crop</button>
           <button v-if="originalOf(detail)" @click="editWithOriginal(detail)" :title="'Open this picture and the picture it was made from together in ' + editorName() + ': copy what you need from the original (a face, a hand…) onto this one, save it (⌘S) and the edited version comes back to the Library'">✏️ Edit with its original</button>
           <button @click="compressOne(detail)" title="Export a smaller copy that looks the same, or resize / convert it (Library → Batch edit &amp; export)">🗜 Compress / export…</button>
           <button @click="savePictureAs(detail)" title="Save a copy of the picture where you choose (it also stays in the Library)">💾 Save as…</button>
@@ -8820,6 +8861,7 @@
 <script src="mockup.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="mockup3d.js"></script>
+<script src="crop.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
