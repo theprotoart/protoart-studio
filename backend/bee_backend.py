@@ -801,6 +801,20 @@ def handle_quick(cmd, a):
             except OSError:
                 pass
         return rec
+    if cmd in ("mockup3d_import", "mockup3d_models", "mockup3d_model_get", "mockup3d_model_redo", "mockup3d_model_remove"):
+        import model3d_import as m3
+        try:
+            if cmd == "mockup3d_import":
+                return m3.import_file(a.get("path") or "", a.get("label"), a.get("up"), int(a.get("turn") or 0))
+            if cmd == "mockup3d_models":
+                return m3.listing()
+            if cmd == "mockup3d_model_get":
+                return m3.get(a.get("id"))
+            if cmd == "mockup3d_model_redo":
+                return m3.redo(a.get("id"), a.get("up"), int(a.get("turn") or 0))
+            return m3.remove(a.get("id"))
+        except m3.ImportError3D as e:
+            raise ValueError(str(e))
     if cmd == "crop_save":  # ✂ Crop: the picture's own pixels cut to a box (no resampling), saved as a new Library picture
         import uuid
         import edits

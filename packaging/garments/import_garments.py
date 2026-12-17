@@ -45,6 +45,12 @@ GARMENTS = {
                    height=0.46, faces=40000, front=(0.58, 0.40, 0.80, 0.78), back=(0.22, 0.56, 0.44, 0.86), split="mid"),
     "tote": dict(file="songket_denim_tote_bag.glb", label="Tote bag", keep=None, yaw=-90, height=0.66, faces=20000,
                  front=(0.14, 0.06, 0.86, 0.56), back=(0.14, 0.06, 0.86, 0.56), split="mid"),
+    # (the tracksuit's Sketchfab title names a brand: the app calls it "Tracksuit"; the credit keeps the title, as CC BY asks)
+    "tracksuit": dict(file="tracksuit.glb", label="Tracksuit", keep=None, yaw=0, height=1.48, faces=30000,
+                      front=(0.36, 0.74, 0.64, 0.92), back=(0.32, 0.72, 0.68, 0.95), split="mid"),
+    # (a pair, turned a quarter from its widest side so the outer side of each shoe faces the camera: front and back prints)
+    "shoe": dict(file="shoe.glb", label="Sneakers", keep=None, yaw="auto+90", height=0.12, faces=20000,
+                 front=(0.12, 0.18, 0.88, 0.78), back=(0.12, 0.18, 0.88, 0.78), split="centre"),
     "cap": dict(file="baseball_cap.glb", label="Cap", keep=None, yaw=0, height=0.15, faces=50000, map="dome",
                 front_deg=(-38, 6, 38, 62), back_deg=(-30, 30, 30, 62), split="centre"),
 }
@@ -245,7 +251,7 @@ def build(name, spec, src):
         spec = dict(spec, faces=10 ** 9)  # (already simplified)
     else:
         m, credit = load(os.path.join(src, spec["file"]), spec["keep"])
-    yaw = auto_yaw(m) if spec["yaw"] is None else spec["yaw"]
+    yaw = auto_yaw(m) if spec["yaw"] is None else auto_yaw(m) + 90 if spec["yaw"] == "auto+90" else spec["yaw"]
     m.apply_transform(trimesh.transformations.rotation_matrix(math.radians(yaw), [0, 1, 0]))
     lo, hi = m.bounds
     k = (spec["height"] / UNIT_M) / (hi[1] - lo[1])

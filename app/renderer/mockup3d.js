@@ -437,7 +437,9 @@
                        { id: "pants", label: "Pants", file: "assets/garments/pants.js" },
                        { id: "shorts", label: "Shorts", file: "assets/garments/shorts.js" },
                        { id: "tote", label: "Tote bag", file: "assets/garments/tote.js" },
-                       { id: "cap", label: "Cap", file: "assets/garments/cap.js" }];
+                       { id: "cap", label: "Cap", file: "assets/garments/cap.js" },
+                       { id: "tracksuit", label: "Tracksuit", file: "assets/garments/tracksuit.js" },
+                       { id: "shoe", label: "Sneakers", file: "assets/garments/shoe.js" }];
   window.Mockup3D = Mockup3D;
 })();
 
@@ -456,12 +458,17 @@
       return { gm3: { open: false, ready: false, garment: "tee", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio",
                       backdrop: "", motion: "still", side: "front", shape: "square", big: false, seconds: 6, busy: false, msg: "", clip: null,
                       designs: { front: null, back: null, all: null }, place: { front: place0(), back: place0(), all: { ...place0(), scale: 1 } },
-                      credit: null } };  // (the garment model's author: CC BY asks for credit where it's shown)
+                      credit: null, own: [], importing: false } };  // (credit: the garment model's author: CC BY asks for credit where it's shown;
+      // own: 🧩 your own 3D models, made into garments by the backend's model3d_import.py)
     },
     computed: {
       gm3Colors() { return COLORS; },
       gm3Shapes() { return SHAPES; },
-      gm3Garments() { return window.Mockup3D ? window.Mockup3D.GARMENTS : []; },
+      gm3Garments() {
+        const own = (this.gm3.own || []).map((o) => ({ id: o.id, label: "🧩 " + o.label, own: true, file: null }));
+        return (window.Mockup3D ? window.Mockup3D.GARMENTS : []).concat(own);
+      },
+      gm3OwnNow() { return (this.gm3.own || []).find((o) => o.id === this.gm3.garment) || null; },
       gm3Lights() { return window.Mockup3D ? Object.entries(window.Mockup3D.LIGHTS).map(([k, v]) => [k, v.label]) : []; },
       gm3Fabrics() { return window.Mockup3D ? Object.entries(window.Mockup3D.FABRICS).map(([k, v]) => [k, v.label]) : []; },
       gm3Washes() { return window.Mockup3D ? Object.entries(window.Mockup3D.WASHES) : []; },
@@ -470,6 +477,8 @@
       async gm3Open() {
         const m = this.gm3;
         Object.assign(m, { open: true, ready: false, msg: "", busy: false });
+        try { const r = await call("mockup3d_models", {}); m.own = Array.isArray(r) ? r : []; } catch { m.own = []; }
+        if (!this.gm3Garments.some((g) => g.id === m.garment)) m.garment = "tee";
         await this.$nextTick();
         try {
           viewer = new window.Mockup3D(this.$refs.gm3Canvas);
@@ -490,10 +499,59 @@
         this.gm3.ready = false;
         if (viewer) { viewer.dispose(); viewer = null; }
       },
-      async gm3Garment(id) {
+      async gm3Garment(id, fresh = false) {
         const g = this.gm3Garments.find((x) => x.id === id) || this.gm3Garments[0];
         this.gm3.garment = g.id;
+        if (g.own) {  // 🧩 your model: its garment data from the backend (stored as the app's own garments are)
+          window.PROTOART_GARMENTS = window.PROTOART_GARMENTS || {};
+          if (fresh || !window.PROTOART_GARMENTS[g.id]) window.PROTOART_GARMENTS[g.id] = await call("mockup3d_model_get", { id: g.id });
+        }
         if (viewer) { await viewer.setGarment(g.id, g.file); this.gm3.credit = (viewer.garment && viewer.garment.credit) || null; }
+      },
+      // 🧩 your own 3D model (GLB / glTF, OBJ, STL, PLY, 3MF: what Nomad Sculpt, Shapr3D, uMake, Blender export)
+      gm3PickModel() { if (this.$refs.gm3ModelPick) this.$refs.gm3ModelPick.click(); },
+      async gm3ModelPicked(e) {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!f) return;
+        const path = window.bee && window.bee.pathForFile ? window.bee.pathForFile(f) : f.path;
+        this.gm3.importing = true;
+        this.gm3.msg = "🧩 Reading " + f.name + "…";
+        try {
+          const s = await call("mockup3d_import", { path, label: f.name.replace(/\.[^.]+$/, "") });
+          this.gm3.own = [...(this.gm3.own || []), s];
+          await this.gm3Garment(s.id, true);
+          this.gm3.msg = `🧩 ${s.label}: ${s.triangles.toLocaleString()} triangles. Lying down or facing the wrong way? ⤒ Stand it up / ⟳ Turn it.`;
+        } catch (err) {
+          this.gm3.msg = "⚠ " + (err.message || err);
+        } finally {
+          this.gm3.importing = false;
+        }
+      },
+      async gm3ModelRedo(change) {  // ⟳ turn a quarter, or ⤒ stand it up the other way (y-up ⇄ z-up)
+        const o = this.gm3OwnNow;
+        if (!o) return;
+        const up = change === "up" ? (o.up === "z" ? "y" : o.up === "y" ? "z" : "z") : o.up;
+        const turn = change === "turn" ? ((o.turn || 0) + 90) % 360 : o.turn || 0;
+        this.gm3.importing = true;
+        try {
+          const s = await call("mockup3d_model_redo", { id: o.id, up, turn });
+          this.gm3.own = this.gm3.own.map((x) => (x.id === s.id ? s : x));
+          await this.gm3Garment(s.id, true);
+        } catch (err) {
+          this.gm3.msg = "⚠ " + (err.message || err);
+        } finally {
+          this.gm3.importing = false;
+        }
+      },
+      async gm3ModelRemove() {
+        const o = this.gm3OwnNow;
+        if (!o) return;
+        await call("mockup3d_model_remove", { id: o.id });
+        this.gm3.own = this.gm3.own.filter((x) => x.id !== o.id);
+        if (window.PROTOART_GARMENTS) delete window.PROTOART_GARMENTS[o.id];
+        await this.gm3Garment("tee");
+        this.gm3.msg = `🧩 ${o.label} taken off the list (your own file is untouched).`;
       },
       gm3Color(hex) { this.gm3.color = hex; if (viewer) viewer.setColor(hex); },
       gm3Fabric(k) { this.gm3.fabric = k; if (viewer) viewer.setFabric(k); },

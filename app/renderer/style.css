@@ -821,3 +821,5 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .crop-h.ne { right: -3px; top: -3px; cursor: nesw-resize; } .crop-h.sw { left: -3px; bottom: -3px; cursor: nesw-resize; }
 .crop-foot { align-items: center; gap: 8px; }
 .crop-stage { overflow: hidden; }
+.m3d-add { border-style: dashed !important; }
+.m3d-own { gap: 6px; flex-wrap: wrap; margin-top: 4px; }

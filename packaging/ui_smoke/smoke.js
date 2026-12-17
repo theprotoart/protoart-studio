@@ -531,6 +531,30 @@ const CHECK = `
           const im = document.createElement("img"); im.src = vm.gm3Snap(y, p); im.style.cssText = "width:100%;height:100%;object-fit:contain"; grid.appendChild(im);
         }
         document.body.appendChild(grid); await new Promise((r) => setTimeout(r, 300)); }],
+      ["tools-mockup3d-own", async (vm) => {  // 🧩 the tracksuit and sneaker, and your own 3D model in the list
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        for (const id of ["m3all", "m3tee", "m3grid"]) { const g0 = document.getElementById(id); if (g0) g0.remove(); }
+        vm.tab = "tools"; if (!vm.gm3.open) vm.gm3Open(); await wait(700);
+        for (const id of ["tracksuit", "shoe"]) {
+          await vm.gm3Garment(id); await wait(150);
+          if (!window.PROTOART_GARMENTS || !window.PROTOART_GARMENTS[id]) window.__errors.push("mockup3d-own: the " + id + " didn't load");
+        }
+        const old = window.call, oldPath = window.bee.pathForFile;
+        window.bee.pathForFile = () => "/tmp/box.glb";
+        window.call = async (cmd, a) => {
+          if (cmd === "mockup3d_import") return { id: "own_0123456789", label: a.label, triangles: 2204, up: null, turn: 0 };
+          if (cmd === "mockup3d_model_get") return JSON.parse(JSON.stringify(window.PROTOART_GARMENTS.shoe));
+          if (cmd === "mockup3d_model_redo") return { id: a.id, label: "box", triangles: 2204, up: a.up, turn: a.turn };
+          return old(cmd, a);
+        };
+        await vm.gm3ModelPicked({ target: { files: [{ name: "box.glb" }], value: "" } });
+        if (vm.gm3.garment !== "own_0123456789" || !vm.gm3OwnNow) window.__errors.push("mockup3d-own: your model isn't the one shown: " + vm.gm3.garment + " " + vm.gm3.msg);
+        await vm.gm3ModelRedo("turn");
+        if (!vm.gm3OwnNow || vm.gm3OwnNow.turn !== 90) window.__errors.push("mockup3d-own: ⟳ Turn it didn't turn it");
+        await wait(100);
+        if (!document.querySelector(".m3d-own")) window.__errors.push("mockup3d-own: no Stand it up / Turn it buttons");
+        window.call = old; window.bee.pathForFile = oldPath;
+        await vm.gm3Garment("shoe"); await wait(300); }],
       ["tools-mockup3d-allover", async (vm) => {  // 🔁 a pattern all over (hoodie, tee, cap), and a big print on the cap
         const g0 = document.getElementById("m3all"); if (g0) g0.remove();
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));

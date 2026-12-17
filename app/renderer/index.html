@@ -8740,8 +8740,15 @@
           <label>Garment</label>
           <div class="seg mod-seg m3d-wrap">
             <button v-for="g in gm3Garments" :key="'m3g' + g.id" :class="{on: gm3.garment === g.id}" :disabled="gm3.busy" @click="gm3Garment(g.id)">{{ g.label }}</button>
+            <button class="m3d-add" :disabled="gm3.busy || gm3.importing" @click="gm3PickModel" title="Your own 3D model: a GLB / glTF, OBJ, STL, PLY or 3MF file (Nomad Sculpt, Shapr3D, uMake, Blender… can export these; for USDZ, export GLB, OBJ or STL instead). It's made into a garment you can print on; your file isn't changed">{{ gm3.importing ? '🧩 Reading…' : '＋ Your 3D model…' }}</button>
+            <input ref="gm3ModelPick" type="file" accept=".glb,.gltf,.obj,.stl,.ply,.3mf" hidden @change="gm3ModelPicked">
           </div>
-          <p v-if="gm3.credit" class="hint m3d-credit" :title="gm3.credit.source">3D model: “{{ gm3.credit.title }}” by {{ String(gm3.credit.author).replace(/ \(https?:[^)]*\)/, '') }} · CC BY 4.0 (changed)</p>
+          <div v-if="gm3OwnNow" class="row m3d-own">
+            <button class="ghost small" :disabled="gm3.importing" @click="gm3ModelRedo('up')" title="Lying down? Stand it up the other way (files from CAD apps often have z as up)">⤒ Stand it up</button>
+            <button class="ghost small" :disabled="gm3.importing" @click="gm3ModelRedo('turn')" title="Turn it a quarter round, to choose which side is the front">⟳ Turn it</button>
+            <button class="ghost small" :disabled="gm3.importing" @click="gm3ModelRemove" title="Take it off this list (your own file is untouched)">✕ Remove</button>
+          </div>
+          <p v-if="gm3.credit" class="hint m3d-credit" :title="gm3.credit.source">3D model: “{{ gm3.credit.title }}” by {{ String(gm3.credit.author).replace(/ \(https?:[^)]*\)/, '') }} · {{ gm3.credit.license && !/CC.?BY/i.test(gm3.credit.license) ? gm3.credit.license : 'CC BY 4.0' }}{{ gm3OwnNow ? '' : ' (changed)' }}</p>
           <label>Colour</label>
           <div class="m3d-swatches">
             <button v-for="c in gm3Colors" :key="'m3c' + c[0]" class="m3d-swatch" :class="{on: gm3.color === c[0]}" :style="{background: c[0]}" :title="c[1]" @click="gm3Color(c[0])"></button>
