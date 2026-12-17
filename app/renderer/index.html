@@ -558,6 +558,7 @@
               <button class="chip trig" :class="{on: zPhotoRefinerOn()}" @click="zPhotoRefiner(!zPhotoRefinerOn())" title="The workflow's photo refiner: each picture made 1.5× bigger, then lightly redrawn for photo detail (Extras → Hi-res fix, 1.5×, strength 0.25). Takes about twice as long">＋ Photo refiner</button>
               <span class="hint">The styles of “Amazing Z-Photo” (made for Z-Image Turbo): your prompt goes into a photographer's brief.</span>
             </template>
+            <span v-if="g === '💥 Z-Comics'" class="hint">The styles of “Amazing Z-Comics” (made for Z-Image Turbo): comic, manga, anime, pop-art and illustration briefs around your prompt.</span>
           </div>
           <div class="hint">Wraps your prompt in the look and adds its opposite to the negative prompt; click another to swap, the same one again to take it off.
             Best with models that read sentences (FLUX, FLUX.2 Klein, Z-Image, Qwen-Image, ERNIE). The negative prompt only counts when Guidance is above 1.

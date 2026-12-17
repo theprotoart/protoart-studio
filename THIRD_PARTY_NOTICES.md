@@ -152,4 +152,4 @@ when you first use them, and each comes with its own licence that you accept by 
 
 Always check the model's own page for the current terms before using results commercially.
 
-| Create → 🎞 Film → 📷 Z-Photo styles (`app/renderer/app.js`, FILM_LOOKS) | The style texts of “Amazing Z-Photo” v4.0 by Martin Rizzo, https://github.com/martin-rizzo/AmazingZImageWorkflow (commit c1c271df5898df313731b936e9bc861e88d11d5c); brand names replaced | Unlicense (public domain) |
+| Create → 🎞 Film → 📷 Z-Photo and 💥 Z-Comics styles (`app/renderer/app.js`, FILM_LOOKS) | The style texts of “Amazing Z-Photo” v4.0 and “Amazing Z-Comics” (`src/z-comics.txt`) by Martin Rizzo, https://github.com/martin-rizzo/AmazingZImageWorkflow (commit c1c271df5898df313731b936e9bc861e88d11d5c); brand names replaced | Unlicense (public domain) |
