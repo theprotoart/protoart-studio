@@ -788,3 +788,7 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .extra-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line, #3a3d44); }
 .extra-row .extra-what { flex: 1; min-width: 0; }
 .extra-row button { flex: none; }
+/* Create: the live preview's place while the picture is being made but no preview has come yet */
+.live-wait-box { width: min(100%, 512px); max-height: 60vh; min-height: 160px; border-radius: 10px; background: rgba(0, 0, 0, .28);
+  border: 1px dashed rgba(255, 255, 255, .14); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: var(--dim, #a9a49a); font-size: 13px; text-align: center; padding: 12px; box-sizing: border-box; }

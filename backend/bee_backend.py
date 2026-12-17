@@ -431,6 +431,8 @@ class JobQueue:
             info["recipe"] = str(a["recipe"])
         if j["cmd"] == "edit_words" and a.get("edit_model"):  # ⏱ its time is learned per edit model (MiniMax-H3 ≫ Klein)
             info["edit_model"] = str(a["edit_model"])
+        if j["cmd"] in ("make_video", "edit_words") and a.get("width") and a.get("height"):  # 📐 its size, shown in the queue
+            info.update(width=a.get("width"), height=a.get("height"))
         if a.get("h3_speed") in ("fast", "balanced"):  # ⚡ MiniMax-H3 in 2 / 3 steps: its time estimate is shorter
             info["h3_speed"] = a["h3_speed"]
         if j["cmd"] in ("edit_words", "heal", "peel", "gradient_map") and a.get("init_image") and not a.get("from_tools"):

@@ -2400,6 +2400,11 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>■ Stop is for its own tab</b>: Chain's ■ Stop and ■ Stop all stop only the chain's jobs (even one waiting behind a Create picture), and Create's and Image to image's Stop / Stop all stop only that tab's jobs; the others carry on.",
+              "<b>🎬 Video: ■ Cancel</b> next to Make video stops the clip being made (and takes waiting clips out of the queue).",
+              "<b>📐 The queue shows each job's size and shape</b> (e.g. 832×1216 · 2:3), for pictures, edits and clips.",
+              "<b>Create's live preview has its place</b> while a picture is being made: a frame the picture's shape with the step count until the first preview comes (some models and engines send it only after a few steps).",
+              "<b>A trigger word you turn on stays in the prompt</b>: 🎲 New random mix every time I press Generate no longer takes out a LoRA's trigger word you clicked on yourself.",
               "<b>🧩 Your own FLUX.2 Klein files edit in Image to image too</b> (a Klein 4B / 9B fine-tune or merge, e.g. a “dare merged int8” file): they're in Image to image's model list under <b>Your FLUX.2 Klein files · ✨ Edit with words</b>, as they already were in Chain. Klein looks and LoRA recipes use the 9B version for a 9B file.",
               "<b>🩹 Spot heal</b> brush (Image to image, and a Chain 🖼 Picture step's 🖌 window): paint over a spot, a blemish, a wire or a small thing, and when you let go it's filled in from around it, in a few seconds. The healed picture becomes the one you're working on, your selection stays, and <b>↶ Undo heal</b> takes a heal back. Keyboard: H.",
               "<b>⊕ Expand, ⊖ Contract and ◌ Feather</b> a selection, like Select → Modify in an image editor: type how many pixels, then grow the selection outwards (rounded), shrink it inwards, or soften its edge so a change blends in. In every selection toolbar: Image to image, Tools and Chain.",
@@ -5785,6 +5790,15 @@ const protoartApp = createApp({
         return { label, p, w: p.w, h: p.h, on: this.form.width === p.w && this.form.height === p.h };
       });
     },
+    createRunningHere() {  // a Create picture is being made now
+      const j = this.runningJob;
+      return !!(j && jobTabOf(j) === "create" && ["generate", "edit_words"].includes(j.cmd));
+    },
+    createRunAspect() {  // its shape, for the waiting frame
+      const j = this.runningJob || {}, a = j.args || {};
+      const w = +j.width || +a.width || +this.form.width || 1, h = +j.height || +a.height || +this.form.height || 1;
+      return `${w} / ${h}`;
+    },
     livePreviewShown() {
       const lp = this.livePreview;
       // Create tab: only for jobs started there (Image to image and Tools jobs preview in their own tab)
@@ -7627,7 +7641,11 @@ const protoartApp = createApp({
     },
     togglePromptWord(w) {
       if (this.inPrompt(w)) this.form.prompt = this.removeWord(this.form.prompt, w);
-      else this.addPromptWords([w]);
+      else {
+        this.addPromptWords([w]);
+        // a trigger word you turned on yourself stays in the prompt: 🎲 a new random LoRA mix no longer takes it out
+        this.loraRand.words = (this.loraRand.words || []).filter((x) => x !== w);
+      }
     },
     toggleNegativeWord(w) {
       if (this.inNegative(w)) this.form.negative_prompt = this.removeWord(this.form.negative_prompt, w);
@@ -9726,6 +9744,7 @@ const protoartApp = createApp({
       // a new mix replaces every LoRA in the list (the ones added by hand or by a preset too: before, only the
       // randomizer's own picks changed, so the first LoRA never did); the trigger words it added go too
       this.form.loras = [];
+      // (only the words the mix itself added and you left as they were: one you turned on by hand stays)
       for (const w of r.words) if (this.inPrompt(w)) this.form.prompt = this.removeWord(this.form.prompt, w);
       r.picked = [];
       r.words = [];
@@ -13070,6 +13089,27 @@ const protoartApp = createApp({
         this.sentBack = rest;
         call(job.cmd, job.args).catch(() => {});  // its pictures arrive like any other job's
       }
+    },
+    jobSize(j) {  // 📐 "832×1216 · 2:3" for a queue row (when the job has a size)
+      const w = +j.width, h = +j.height;
+      if (!w || !h) return "";
+      const r = w / h, names = [[1, 1], [4, 3], [3, 4], [3, 2], [2, 3], [16, 9], [9, 16], [21, 9], [9, 21], [5, 4], [4, 5], [2, 1], [1, 2]];
+      const near = names.find(([a, b]) => Math.abs(r / (a / b) - 1) < 0.03);
+      const g = (x, y) => (y ? g(y, x % y) : x), d = g(w, h);
+      return `${w}×${h} · ${near ? near[0] + ":" + near[1] : w / d + ":" + h / d}`;
+    },
+    runningHere() {  // the job running now, if it was started in this tab (Create or Image to image)
+      return this.queueHere.find((j) => j.state === "running") || null;
+    },
+    stopHere() {  // Stop all, in Create or Image to image: only this tab's jobs (a Chain, Tools or the other tab's carry on)
+      const mine = this.queueHere;
+      if (!mine.length) return;
+      if (mine.length === this.queue.length) return this.stopAll();  // (nothing else waiting: the engine's own stop-all)
+      this.stopAllAt = Date.now();
+      const ids = new Set(mine.map((j) => j.id));
+      this.sentBack = Object.fromEntries(Object.entries(this.sentBack).filter(([id]) => !ids.has(Number(id))));
+      for (const j of [...mine].sort((a, b) => (a.state === "running" ? 1 : 0) - (b.state === "running" ? 1 : 0))) this.cancelJob(j.id);  // (waiting ones first)
+      this.status = "Stopping this tab's jobs…";
     },
     stopAll() {
       this.stopAllAt = Date.now();

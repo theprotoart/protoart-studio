@@ -3128,11 +3128,10 @@
         n.status = "⏭ skipped: carried on without a change";
         h.resolve({ path: h.path });
       },
-      flowStop() {
+      flowStop() {  // ■ Stop: the chain's own job (running, or waiting its turn behind another tab's): Create's, Image to image's and Tools' jobs carry on
         if (this._flowHand) { const h = this._flowHand; this._flowHand = null; h.resolve(null); }
         this.flow.stopped = true;
-        const j = this.runningJob;
-        if (j) this.cancelJob(j.id);
+        for (const j of (this.queue || []).filter((x) => this.jobIsChain(x))) this.cancelJob(j.id);
       },
     },
   };

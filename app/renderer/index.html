@@ -1374,9 +1374,9 @@
                   :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
           <button v-if="canSkipImage" class="ghost" @click="skipImage"
                   title="Stop just the image being made now; the rest of this job's images carry on">⏭ Skip image</button>
-          <button v-if="runningJob" class="danger" @click="cancelJob(runningJob.id)"
-                  :title="queue.length > 1 ? 'Stop the current job; the other ' + (queue.length - 1) + ' in the queue carry on' : 'Stop the current job'">■ Stop</button>
-          <button v-if="queue.length > 1" class="ghost" @click="stopAll" title="Stop the current job and clear the queue">Stop all ({{ queue.length }})</button>
+          <button v-if="runningHere" class="danger" @click="cancelJob(runningHere.id)"
+                  :title="queueHere.length > 1 ? 'Stop the current job; the other ' + (queueHere.length - 1) + ' in the queue carry on' : 'Stop the current job'">■ Stop</button>
+          <button v-if="queueHere.length > 1" class="ghost" @click="stopHere" title="Stop this tab's job and clear this tab's queue (Chain, Image to image and Tools jobs carry on)">Stop all ({{ queueHere.length }})</button>
         </div>
       </div>
     </aside>
@@ -1393,7 +1393,7 @@
             <button v-if="runningJob && queue.length > 1 && canSendBack(runningJob)" class="ghost small-btn" @click="sendBack(runningJob.id)"
                     :disabled="!!stopping[runningJob.id]"
                     title="Put the job that's running now at the back of the queue, so the others run first. Pictures it already finished are kept; the one it was making starts again when its turn comes.">⤵ Run the others first</button>
-            <button class="ghost small-btn" @click="stopAll" title="Stop the current job and clear the queue">Stop all</button>
+            <button class="ghost small-btn" @click="stopHere" title="Stop this tab's jobs: the one running and the ones waiting here (another tab's jobs carry on)">Stop all</button>
             <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
           </span>
         </div>
@@ -1407,6 +1407,7 @@
                   @click="j.prompt && (jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]})">{{ jobTitle(j) }}</span>
             <button v-if="j.prompt" class="ghost job-more" @click="jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]}" :title="jobOpen[j.id] ? 'Hide the prompt' : 'Show the whole prompt'">{{ jobOpen[j.id] ? '▴' : '▾' }}</button>
             <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
+            <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
           </div>
           <div v-if="j.prompt && jobOpen[j.id]" class="job-prompt">{{ j.prompt }}
             <button class="link" @click="copyText(j.prompt)" title="Copy this prompt">📋 copy</button></div>
@@ -1484,6 +1485,14 @@
           · image {{ progress.image }}/{{ progress.images }} · step {{ progress.step }}/{{ progress.steps }}</template>
           <template v-if="(status || '').startsWith('Regions (fast engine)')"> · {{ status.split('·').slice(1).join('·').trim() }} (just that part of the picture)</template>
         </div>
+      </div>
+      <!-- a Create picture is being made but no live preview has come yet (the first steps, a model or engine that sends
+           none, or previews switched off): a frame the picture's shape, so the preview's place is always there -->
+      <div v-else-if="createRunningHere" class="live-preview live-wait">
+        <div class="live-wait-box" :style="{aspectRatio: createRunAspect}"><div class="spinner"></div>
+          <span>{{ !opts.previews ? 'Live preview is off (⚙ Settings → Show a live preview while an image is being made)' : 'The live preview shows here after the first steps…' }}</span></div>
+        <div class="live-caption"><span class="live-dot"></span> Making it<template v-if="progress && progress.job === runningJob.id && progress.steps">
+          · image {{ progress.image }}/{{ progress.images }} · step {{ progress.step }}/{{ progress.steps }}</template></div>
       </div>
       <div v-if="!createSession.length && !busy" class="empty">
         <img src="assets/logo-round-512.png" class="empty-logo" alt="">
@@ -2439,6 +2448,7 @@
         {{ vid.quality === 'fast' ? VideoLogic.FAST_STEPS + ' steps (⚡ Fast draft)' : vid.quality === 'fast3' ? VideoLogic.FAST3_STEPS + ' steps (🚀)' : VideoLogic.STEPS + ' steps (turbo)' }}{{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
       <div class="vid-go">
         <button class="primary" @click="makeVideo" :disabled="!vid.prompt.trim() || !vidSetupReady() || vid.busy">{{ vid.cont ? '🎬 Make the next part' : '🎬 Make video' }}</button>
+        <button v-if="vidJobs().length" class="danger" @click="vidCancel" :title="vidJobs().length > 1 ? 'Stop the clip being made and take the other ' + (vidJobs().length - 1) + ' waiting clip(s) out of the queue (other tabs\' jobs carry on)' : 'Stop making this clip (other tabs\' jobs carry on)'">■ Cancel{{ vidJobs().length > 1 ? ' all ' + vidJobs().length : '' }}</button>
         <span v-if="vid.msg" class="hint">{{ vid.msg }}</span>
       </div>
     </section>
@@ -6903,8 +6913,8 @@
           <button v-if="runningJob || queue.length" class="ghost pause-btn" :class="{on: paused}" @click="togglePause"
                   :title="paused ? 'Carry on from exactly where it stopped' : 'Pause: the image being made waits at its next step and the queue holds; nothing is lost'">{{ paused ? '▶ Resume' : '❚❚ Pause' }}</button>
           <button v-if="canSkipImage" class="ghost" @click="skipImage">⏭ Skip image</button>
-          <button v-if="runningJob" class="danger" @click="cancelJob(runningJob.id)">■ Stop</button>
-          <button v-if="queue.length > 1" class="ghost" @click="stopAll">Stop all ({{ queue.length }})</button>
+          <button v-if="runningHere" class="danger" @click="cancelJob(runningHere.id)" title="Stop this tab's job that's running now">■ Stop</button>
+          <button v-if="queueHere.length > 1" class="ghost" @click="stopHere" title="Stop this tab's job and clear this tab's queue (Create, Chain and Tools jobs carry on)">Stop all ({{ queueHere.length }})</button>
         </div>
       </div>
     </section>
@@ -7014,7 +7024,7 @@
             <button v-if="runningJob && queue.length > 1 && canSendBack(runningJob)" class="ghost small-btn" @click="sendBack(runningJob.id)"
                     :disabled="!!stopping[runningJob.id]"
                     title="Put the job that's running now at the back of the queue, so the others run first. Pictures it already finished are kept; the one it was making starts again when its turn comes.">⤵ Run the others first</button>
-            <button class="ghost small-btn" @click="stopAll" title="Stop the current job and clear the queue">Stop all</button>
+            <button class="ghost small-btn" @click="stopHere" title="Stop this tab's jobs: the one running and the ones waiting here (another tab's jobs carry on)">Stop all</button>
             <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
           </span>
         </div>
@@ -7028,6 +7038,7 @@
                   @click="j.prompt && (jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]})">{{ jobTitle(j) }}</span>
             <button v-if="j.prompt" class="ghost job-more" @click="jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]}" :title="jobOpen[j.id] ? 'Hide the prompt' : 'Show the whole prompt'">{{ jobOpen[j.id] ? '▴' : '▾' }}</button>
             <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
+            <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
           </div>
           <div v-if="j.prompt && jobOpen[j.id]" class="job-prompt">{{ j.prompt }}
             <button class="link" @click="copyText(j.prompt)" title="Copy this prompt">📋 copy</button></div>

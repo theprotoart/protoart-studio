@@ -284,6 +284,40 @@ const CHECK = `
       ["flow-mine-ctx", (vm) => { vm.tab = "flow"; document.documentElement.dataset.theme = "dark"; vm.flow.tpl = true; vm.flow.tplCat = "mine";
                                   vm.flow.mine = [{ name: "Night city", steps: 4, saved: 1700000000, source: "" }, { name: "Long name of a ComfyUI workflow that was opened", steps: 9, saved: 1700000000, source: "ComfyUI workflow" }];
                                   vm.flowUi.mineCtx = { c: vm.flow.mine[0], x: 120, y: 160 }; vm.flowUi.mineRename = { name: vm.flow.mine[1].name, value: "Better name" }; }],
+      ["create-preview-wait", async (vm) => { vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.livePreview = null;  // the preview's place while making
+                                   vm.queue = [{ id: 9101, cmd: "generate", state: "running", args: { width: 832, height: 1216, prompt: "a cat" } }];
+                                   vm.progress = { job: 9101, image: 1, images: 1, step: 3, steps: 9 };
+                                   await new Promise((r) => setTimeout(r, 150));
+                                   if (!vm.createRunningHere) window.__errors.push("create-preview-wait: a running Create job isn't seen as running here");
+                                   if (!document.querySelector(".live-wait")) window.__errors.push("create-preview-wait: no waiting frame where the preview goes");
+                                   vm.livePreview = { job: 9101, image: 1, src: "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" };
+                                   await new Promise((r) => setTimeout(r, 100));
+                                   if (document.querySelector(".live-wait") || !document.querySelector(".live-preview img")) window.__errors.push("create-preview-wait: the preview didn't take the frame's place");
+                                   vm.livePreview = null; }],
+      ["create-trigger-stays", async (vm) => { vm.error = ""; vm.tab = "create";  // a trigger word you turn on stays through a 🎲 new mix
+                                   vm.form.prompt = "a portrait"; vm.loraRand.words = ["dennette_"]; vm.form.prompt += ", dennette_";
+                                   vm.togglePromptWord("dennette_"); vm.togglePromptWord("dennette_");  // off, then on by hand
+                                   await vm.randomLoras(true);
+                                   if (!vm.inPrompt("dennette_")) window.__errors.push("create-trigger-stays: the word you turned on was taken out by a new mix: " + vm.form.prompt);
+                                   vm.form.prompt = ""; vm.form.loras = []; vm.loraRand.words = []; }],
+      ["stop-per-tab", async (vm) => { vm.error = ""; vm.tab = "flow";  // ■ Chain's stop leaves Create's job alone, and Create's leaves the Chain's
+                                   const cj = vm.cancelJob, done = []; vm.cancelJob = (id) => done.push(id);
+                                   window.__jobTab && window.__jobTab.set(7001, "create"); window.__jobTab && window.__jobTab.set(7002, "flow");
+                                   vm.queue = [{ id: 7001, cmd: "generate", state: "running", args: {} }, { id: 7002, cmd: "edit_words", state: "queued", args: {} }];
+                                   const isChain = vm.jobIsChain; vm.jobIsChain = (j) => j.id === 7002;
+                                   vm.flowStop();
+                                   if (done.includes(7001) || !done.includes(7002)) window.__errors.push("stop-per-tab: Chain's Stop cancelled " + JSON.stringify(done));
+                                   vm.jobIsChain = isChain; vm.cancelJob = cj; vm.queue = []; vm.flow.stopped = false; }],
+      ["queue-size-video-cancel", async (vm) => { vm.error = ""; vm.tab = "create";  // 📐 sizes in the queue; 🎬 Video's Cancel
+                                   const t = (j, want) => { const got = vm.jobSize(j); if (got !== want) window.__errors.push("queue-size: " + JSON.stringify(j) + " → " + got + " (want " + want + ")"); };
+                                   t({ width: 832, height: 1216 }, "832×1216 · 2:3"); t({ width: 1024, height: 1024 }, "1024×1024 · 1:1"); t({ width: 1344, height: 768 }, "1344×768 · 16:9"); t({}, "");
+                                   vm.queue = [{ id: 8101, cmd: "generate", state: "running", width: 832, height: 1216, model: "x" }, { id: 8102, cmd: "make_video", state: "queued", width: 480, height: 864 }];
+                                   await new Promise((r) => setTimeout(r, 120));
+                                   if (!document.querySelector(".job-size")) window.__errors.push("queue-size: no size shown in the queue");
+                                   const cj = vm.cancelJob, done = []; vm.cancelJob = (id) => done.push(id);
+                                   vm.vidCancel();
+                                   if (done.join() !== "8102") window.__errors.push("video-cancel: cancelled " + done.join());
+                                   vm.cancelJob = cj; vm.queue = []; }],
       ["create-redux", (vm) => { vm.tab = "create"; const m = vm.models.find((x) => x.family === "flux"); if (m) vm.form.model = m.id;
                                  vm.form.redux = { images: ["/tmp/p1.png", "/tmp/p1.png"], strength: 0.7 };
                                  vm.$nextTick(() => { const e = document.querySelector(".redux"); if (e) e.scrollIntoView({ block: "center" }); }); }],

@@ -215,6 +215,14 @@
         this.$nextTick(() => { const t = document.getElementById("vid-prompt"); if (t) { t.scrollIntoView({ block: "center" }); t.focus(); } });
       },
       vidContinueOff() { this.vid.cont = null; },
+      vidJobs() {  // 🎬 the clips being made or waiting (Video's own jobs)
+        return this.queue.filter((j) => j.cmd === "make_video" && !this.jobIsChain(j));
+      },
+      vidCancel() {  // ■ Cancel: the clip being made and the ones waiting (waiting ones first, so the next doesn't start)
+        const jobs = this.vidJobs();
+        for (const j of [...jobs].sort((a, b) => (a.state === "running" ? 1 : 0) - (b.state === "running" ? 1 : 0))) this.cancelJob(j.id);
+        this.vid.msg = jobs.length ? "■ Stopping…" : "";
+      },
       async makeVideo() {
         const { w, h } = this.vidWH();
         if (!this.vid.prompt.trim()) return;
