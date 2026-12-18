@@ -1045,6 +1045,11 @@ FAST_I2I_FAMILIES = ("zimage", "ernie", "flux", "qwen21", "krea2")  # fast-engin
 REGIONS_BY_PARTS = ("flux", "ernie", "flux2") + tuple(f for f in FAST_I2I_FAMILIES if f not in ("flux", "ernie"))
 
 
+# 🎛 Edit with words on the fast engine (FLUX.2 Klein, Qwen-Image 2.1 edit…): Draw Things' flow samplers, as in Create
+# (mflux_samplers.py; the worker uses them only for the models that can, MFLUX_SAMPLER_FAMILIES)
+EDIT_FLOW_SAMPLERS = frozenset(samplers.FLOW_DT)
+
+
 def all_models():
     m = dict(MODELS)
     m.update(_custom_models())
@@ -9062,6 +9067,7 @@ class Engine:
                     self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": ew,
                                       "height": eh, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
                                       "preview": self.previews, "image_paths": ref_files,
+                                      **({"sampler": args["sampler"]} if args.get("sampler") in EDIT_FLOW_SAMPLERS else {}),
                                       "step_reuse": step_reuse(args, steps), **k2req}, on_event=on_event)
                     result = Image.open(out).convert("RGB")
                     cam = args.get("camera") if isinstance(args.get("camera"), dict) else None

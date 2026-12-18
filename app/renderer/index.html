@@ -2334,6 +2334,10 @@
                 <input v-if="n.model !== 'h3_image'" type="number" min="1" max="12" class="fn-steps" :value="flowEditStepsShown(n, flowModels(n.type).find((x) => x.id === n.model))"
                        @change="n.steps = Math.max(1, Math.min(12, Math.round(+$event.target.value) || 0)); n.speed = ''; flowSave()" :disabled="flow.running" title="Exactly this many steps (1–12)">
               </div>
+              <div v-if="['make', 'redraw', 'hires', 'edit', 'style'].includes(n.type) && flowSamplers(n).length > 1" class="fn-scale fn-sampler" @pointerdown.stop><span>Sampler</span>
+                <select :value="n.sampler || ''" @change="n.sampler = $event.target.value; flowSave()" :disabled="flow.running" title="🎛 How the picture is worked out step by step: the model's own, or another one (as in Create)">
+                  <option value="">The model's own</option>
+                  <option v-for="sm in flowSamplers(n).filter((x) => !x.default)" :key="sm.id" :value="sm.id">{{ sm.label }}</option></select></div>
               <div v-if="n.type === 'edit'" class="fn-sub fn-editpreset" @pointerdown.stop>
                 <select :value="''" @change="flowEditPresetApply(n, $event.target.value); $event.target.value = ''" :disabled="flow.running" title="💾 Load one of your edit presets into this step (model, recipe, words, LoRAs): the same list as Image to image's">
                   <option value="">💾 Edit preset…</option>

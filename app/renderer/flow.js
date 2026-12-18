@@ -742,7 +742,8 @@
         flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
-        flowThumbs: {},  // 🖼 path → its Library thumbnail (null: asked, none yet)
+        flowThumbs: {},
+        flowSamplerCache: {},  // 🎛 "family|engine" → the samplers list_samplers gave  // 🖼 path → its Library thumbnail (null: asked, none yet)
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
                 zoom: (saved && saved.zoom) || 1, menu: null, offer: "", offerName: "", offerSource: "", reuse: !(saved && saved.reuse === false), 
@@ -1120,6 +1121,21 @@
             for (const p of want) this.flowThumbs[p] = (got && got[p]) || null;
           } catch { /* (the full-size file stays) */ }
         }, 50);
+      },
+      // 🎛 the samplers a step's model offers (list_samplers, kept per model type): a Make, Redraw or Edit step can
+      // use another sampler, as Create can. Empty: the model's own.
+      flowSamplers(n) {
+        const m = this.flowModels(n.type).find((x) => x.id === n.model) || (n.type === "edit" ? null : this.currentModel);
+        if (!m || m.id === "h3_image") return [];
+        const key = `${m.family || ""}|${m.engine || ""}`;
+        const got = this.flowSamplerCache[key];
+        if (got === undefined && !(this._samplerAsk = this._samplerAsk || new Set()).has(key)) {
+          this._samplerAsk.add(key);
+          call("list_samplers", { family: m.family || "", engine: m.engine || "" })
+            .then((list) => { this.flowSamplerCache[key] = Array.isArray(list) ? list : []; })
+            .catch(() => { this.flowSamplerCache[key] = []; });
+        }
+        return got || [];
       },
       flowSave() {
         const nodes = this.flow.nodes.map(({ rec, status, enhancing, _enhTo, ...n }) => n);
@@ -2733,7 +2749,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
@@ -2971,7 +2987,7 @@
         const fromPicture = (over) => {
           const args = this.createArgs({ model: m.id, init_image: path, i2i_mode: "change", i2i_use_init: true, use_init_size: true,
                                          strength: Number(n.strength) || 0.35, steps: d.steps || this.form.steps, cfg: d.cfg ?? this.form.cfg,
-                                         sampler: "", num_images: 1, fast: false, enhance_prompt: false, var_strength: 0,
+                                         sampler: n.sampler || "", num_images: 1, fast: false, enhance_prompt: false, var_strength: 0,
                                          prompt: words || this.form.prompt, loras: [], ...over });
           delete args.regions; delete args.pose_image; delete args.control; delete args.control_image;
           if (mask) args.mask = mask;  // 🎯 after Select: only the selected part is redrawn
@@ -2980,7 +2996,7 @@
         if (n.type === "make") {
           // Create's LoRAs only go with a model of the same type (a Z-Image LoRA can't go on ERNIE)
           const args = this.createArgs({ model: m.id, prompt: words || this.form.prompt, steps: d.steps || this.form.steps,
-                                         cfg: d.cfg ?? this.form.cfg, sampler: "", num_images: 1, init_image: "",
+                                         cfg: d.cfg ?? this.form.cfg, sampler: n.sampler || "", num_images: 1, init_image: "",
                                          loras: m.family === this.family ? this.form.loras : [] });
           if (n.guideOn) { delete args.pose_image; args.use_init_size = false; }
           return run("generate", extras(args));
@@ -3006,7 +3022,7 @@
           if (r && r.files && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step`);
           const loras = [...(lora ? [{ name: lora.name, weight: r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
-          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
+          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
@@ -3014,7 +3030,7 @@
                                      face_refs: n.faceRefs !== false && refs.length > 0 });
         }
         if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)
-          return run("edit_words", { edit_model: m.id, ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
+          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });

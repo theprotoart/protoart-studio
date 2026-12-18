@@ -40,3 +40,10 @@ def test_queue_sampler():
     assert samplers.label("") == "" and samplers.label("er_sde") == "ER-SDE"
     src = (Path(__file__).resolve().parents[1] / "bee_backend.py").read_text()
     assert src.count('sampler=samplers.label(') == 2
+
+
+def test_edit_sampler_passed():
+    import engine
+    assert {"euler_a", "dpmpp_2m", "unipc"} <= engine.EDIT_FLOW_SAMPLERS
+    src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    assert '**({"sampler": args["sampler"]} if args.get("sampler") in EDIT_FLOW_SAMPLERS else {})' in src

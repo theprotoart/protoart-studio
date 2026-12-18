@@ -1068,6 +1068,15 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["chain-sampler", (vm) => { vm.tab = "flow"; vm.flow.tpl = false;
+                                  const m = vm.flowModels("make")[0];
+                                  if (!m) { window.__errors.push("chain-sampler: no Make model"); return; }
+                                  vm.flowSamplerCache[`${m.family || ""}|${m.engine || ""}`] = [{ id: "flow_euler", label: "Flow Euler (default)", default: true }, { id: "euler_a", label: "Euler A" }, { id: "unipc", label: "UniPC" }];
+                                  vm.flow.nodes = [{ ...vm.flow.nodes[0] || {}, id: 1, type: "make", model: m.id, prompt: "a cat", result: "", status: "", x: 40, y: 40, sampler: "" }];
+                                  vm.flow.links = [];
+                                  setTimeout(() => { const sel = document.querySelector(".fn-sampler select");
+                                    if (!sel || sel.options.length !== 3) window.__errors.push("chain-sampler: " + (sel ? sel.options.length : "no menu"));
+                                    else { sel.value = "unipc"; sel.dispatchEvent(new Event("change")); if (vm.flow.nodes[0].sampler !== "unipc") window.__errors.push("chain-sampler: not kept"); } }, 150); }],
       ["queue-sampler", (vm) => { const j = { id: 9901, cmd: "generate", state: "queued", label: "x", model: "", steps: 7, cfg: 1, sampler: "Euler A", width: 1024, height: 1024 };
                                   if (vm.jobSampler(j) !== "Euler A · 7 steps · CFG 1") window.__errors.push("queue-sampler: " + vm.jobSampler(j));
                                   if (vm.jobSampler({ cmd: "generate", steps: 20 }) !== "default sampler · 20 steps") window.__errors.push("queue-sampler: default");
