@@ -5853,6 +5853,12 @@
             </div>
             <label class="check" title="More pictures go in at 512 (a quarter of the work of 1024 each: enough for a face, an outfit or a style). Tick this for 768 when small details matter (lettering on a label, a pattern), about twice as long per picture"><input type="checkbox" v-model="form.h3_ref_detail"> More pictures in more detail <span class="hint">(slower)</span></label>
           </template>
+          <template v-if="editModelId() !== 'h3_image' && i2iSamplers().length > 1">  <!-- 🎛 the fast engine's flow samplers for the edit model -->
+            <label title="How the picture is worked out step by step: the model's own, or another one (Draw Things' samplers, as in Create)">🎛 Sampler</label>
+            <select class="i2i-sampler" :value="form.edit_sampler || ''" @change="form.edit_sampler = $event.target.value">
+              <option value="">The model's own</option>
+              <option v-for="sm in i2iSamplers().filter((x) => !x.default)" :key="sm.id" :value="sm.id">{{ sm.label }}</option></select>
+          </template>
           <template v-if="!['tf_shape', 'tf_illusion', 'tf_pattern'].includes(form.edit_recipe)">  <!-- 🔤 Fill a shape has its own simple card: none of this -->
           <label v-if="editModelId() !== 'h3_image' && !editModelId().startsWith('krea2_')" class="check" title="After the edit, each face (up to 3) is edited again on its own, close up, with the original face beside it, and blended in: the person stays recognisable (restoring or colouring old photos, changing clothes or the background). Adds about one more edit per face. Not used when you paint an area (the rest stays exactly the same then)">
             <input type="checkbox" :checked="form.keep_faces !== false" @change="form.keep_faces = $event.target.checked"> 🙂 Keep faces close to the original <span class="hint">(+1 full edit per face: switch it off when only the background changes)</span></label>

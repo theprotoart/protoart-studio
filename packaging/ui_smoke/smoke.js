@@ -1068,6 +1068,13 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["i2i-sampler", (vm) => { const id = vm.editModelId(); const m = vm.models.find((x) => x.id === id) || { family: "flux2", engine: "mlx" };
+                                vm.flowSamplerCache[`${m.family || ""}|${m.engine || ""}`] = [{ id: "flow_euler", label: "Flow Euler (default)", default: true }, { id: "euler_a", label: "Euler A" }];
+                                if (vm.i2iSamplers().length !== 2) window.__errors.push("i2i-sampler: menu for " + id + " has " + vm.i2iSamplers().length);
+                                vm.form.edit_sampler = "euler_a";
+                                const a = vm.h3EditArgs();
+                                if (a.sampler !== "euler_a") window.__errors.push("i2i-sampler: not sent (" + a.sampler + ")");
+                                vm.form.edit_sampler = ""; }],
       ["chain-sampler", (vm) => { vm.tab = "flow"; vm.flow.tpl = false;
                                   const m = vm.flowModels("make")[0];
                                   if (!m) { window.__errors.push("chain-sampler: no Make model"); return; }

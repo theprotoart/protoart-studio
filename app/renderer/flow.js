@@ -1125,7 +1125,11 @@
       // 🎛 the samplers a step's model offers (list_samplers, kept per model type): a Make, Redraw or Edit step can
       // use another sampler, as Create can. Empty: the model's own.
       flowSamplers(n) {
-        const m = this.flowModels(n.type).find((x) => x.id === n.model) || (n.type === "edit" ? null : this.currentModel);
+        const guess = (id) => {  // (an edit model not in the list yet: its type from its id)
+          const f = /^flux2_/.test(id) ? "flux2" : /^qwen21_/.test(id) ? "qwen21" : /^zimage/.test(id) ? "zimage" : "";
+          return f ? { id, family: f, engine: "mlx" } : null;
+        };
+        const m = (this.models || []).find((x) => x.id === n.model) || (["edit", "style"].includes(n.type) ? guess(n.model || "") : this.currentModel);
         if (!m || m.id === "h3_image") return [];
         const key = `${m.family || ""}|${m.engine || ""}`;
         const got = this.flowSamplerCache[key];

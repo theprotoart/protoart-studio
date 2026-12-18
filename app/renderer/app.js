@@ -305,6 +305,7 @@ function defaultForm() {
     cfg_rescale: 0,  // 🎚 CFG rescale (SD 1.5 / SDXL)
     heal_method: "lama",
     edit_recipe: "",    // ✨ Edit with words: a two-picture recipe (EDIT_RECIPES), or "" for none
+    edit_sampler: "",   // 🎛 Edit with words on the fast engine: a sampler, or "" for the model's own
     edit_loras: [],     // 🎚 ✨ Edit with words: your own LoRAs for the edit model ({name, weight}; Klein, MiniMax-H3, MOSS…)
     tf: { pics: {}, words: {} },  // 🎭 Transform a person: each box's picture and words (by the recipe's slot id)
     edit_refs: [],      // ✨ Edit with words: extra pictures to take a style, object or outfit from (🧩 Combine: what to add)
@@ -2432,7 +2433,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
-              "<b>🎛 Samplers in Chain</b>: Make, Redraw, Hi-res, Edit with words and Style steps have a Sampler menu (when their model offers more than its own): the same choices as Create, Draw Things' samplers included. Edit with words on the fast engine (FLUX.2 Klein and the like) can use them too",
+              "<b>🎛 Samplers in Chain and Image to image</b>: Make, Redraw, Hi-res, Edit with words and Style steps have a Sampler menu (when their model offers more than its own), and so does Image to image's edit (under the edit model's settings): the same choices as Create, Draw Things' samplers included",
               "<b>🖼 A live preview for every fast-engine model</b>: Z-Image, Qwen-Image 2.1, Krea 2, FLUX 3, Ideogram 4 and FIBO 2 now show the picture forming while it's made, and so will any model the fast engine adds later. For a model the app has no colour table for, the first picture's preview shows the shapes in made-up colours; the app learns the model's real colours from that finished picture, so from the next one on the preview has them (and keeps improving)",
               "<b>🔍 Library search finds what you typed</b>: whole words in the prompt, not parts of words or the negative prompt (\"car\" found cartoon, scarf, mascara, carved and every picture whose negative prompt said cartoon: 192 pictures, where 20 had a car). A word also finds its plural; every word must be there; put \"a phrase\" in quotes; car* finds words that start with car; a number also finds that seed. <b>🎛 The queue shows each job's sampler</b>, steps and CFG",
               "<b>🔬 Compare with Z-Image, FLUX, MOSS…</b>: a comparison with a fast-engine model made every picture, then stopped with \"no images\" instead of the grid; fixed. Create also answers quicker when you change the size or model (it re-read your model folders on the external drive each time)",
@@ -12714,11 +12715,16 @@ const protoartApp = createApp({
       const m = this.currentModel;
       return m && m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached !== false ? m : null;
     },
+    i2iSamplers() {  // 🎛 the samplers Image to image's edit model offers (as a Chain step's: flowSamplers)
+      return this.flowSamplers ? this.flowSamplers({ type: "edit", model: this.editModelId() }) : [];
+    },
     h3EditArgs() {  // MiniMax-H3-Image's edit size (768 / 896 / 1024) and how big the extra pictures go in
       // on a Mac under 16 GB an edit has no ⚡ speed (it needs a 2048 work size, which runs out of memory there)
       return { h3_side: this.form.h3_side || "", h3_ref_detail: !!this.form.h3_ref_detail, h3_speed: this.h3SpeedEdit() ? this.form.h3_speed || "" : "",
                h3_sampler: this.form.h3_sampler || "", krea2_kind: this.form.krea2_kind === "identity" ? "identity" : "general",
-               krea2_speed: this.form.krea2_speed === "fast" ? "fast" : "best" };
+               krea2_speed: this.form.krea2_speed === "fast" ? "fast" : "best",
+               // 🎛 the chosen sampler for the fast engine's edit models (every edit goes through here)
+               ...(this.form.edit_sampler && this.editModelId() !== "h3_image" ? { sampler: this.form.edit_sampler } : {}) };
     },
     h3RoleOf(i) {  // 🧩 the role of picture i (0 = your picture, 1… = More pictures)
       const r = this.form.h3_roles || [];
