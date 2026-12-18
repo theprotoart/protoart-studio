@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.48
+- 🔗 Chain's live preview: a job is Chain's only when a Chain step sends it (`from_chain`); one sent while the Chain tab is open (Create's queued jobs re-sent at start-up) is Create's, so its preview no longer shows in a waiting Chain step.
 - 🎛 Image to image: a Sampler menu for the edit model (`form.edit_sampler`, `i2iSamplers`, sent by `h3EditArgs` with every edit). Chain's sampler menu now finds the edit model by id even before it's downloaded (`flowSamplers` uses the whole model list). UI smoke i2i-sampler.
 - 🎛 Chain: a Sampler menu on Make, Redraw, Hi-res, Edit with words and Style steps (`flowSamplers`, `flowSamplerCache` from `list_samplers`; `n.sampler` in the request and the step's signature). `edit_words` on the fast engine passes Draw Things' flow samplers (`EDIT_FLOW_SAMPLERS`). UI smoke chain-sampler; test in test_library_search_words.py.
 - 🖼 A live preview for every fast-engine model (Qwen-Image 2.1, Krea 2, FLUX 3, Ideogram 4, FIBO 2, and any added later through fast_models.json): `preview.to_grid` (latents of any layout → channels × grid), `preview.learn` (after each finished picture, the least-squares channel → colour mix, kept per model in `preview_colours.json`), `_pca_rgb` before that; Krea 2's own `denoised` guess when given (`call_in_loop(..., denoised=None)`), else the flow x0 guess. FIBO 2 too (its loop is in `fibo2_core._generate`, which calls `in_loop`; latents (1, 32, h/8, w/8)). Test: test_any_model_preview.py.

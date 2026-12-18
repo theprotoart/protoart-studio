@@ -47,3 +47,10 @@ def test_edit_sampler_passed():
     assert {"euler_a", "dpmpp_2m", "unipc"} <= engine.EDIT_FLOW_SAMPLERS
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     assert '**({"sampler": args["sampler"]} if args.get("sampler") in EDIT_FLOW_SAMPLERS else {})' in src
+
+
+def test_chain_tab_jobs_are_create_unless_chain_sent():
+    js = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
+    assert ': currentTab === "flow" ? "create" : currentTab));' in js
+    flow = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "flow.js").read_text()
+    assert "{ ...args, from_chain: true }" in flow and "this.jobIsChain && this.jobIsChain(j)" in flow

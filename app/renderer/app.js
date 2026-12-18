@@ -193,7 +193,10 @@ function call(cmd, args = {}) {
   // job_tab: a run that keeps queuing jobs (🐶 style previews, 🎨 Run styles) says whose they are, wherever you are by then
   const forced = plainArgs.job_tab;
   delete plainArgs.job_tab;
-  jobTab.set(id, forced || (plainArgs.from_chain ? "flow" : edit ? (plainArgs.from_tools ? "tools" : "i2i") : currentTab));
+  // (only a job a Chain step sends is Chain's: one sent while the Chain tab is open, such as Create's queued jobs sent
+  // again when the app opens on Chain, is Create's; before, its live preview showed in the waiting Chain step)
+  jobTab.set(id, forced || (plainArgs.from_chain ? "flow" : edit ? (plainArgs.from_tools ? "tools" : "i2i")
+                                                             : currentTab === "flow" ? "create" : currentTab));
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
     window.bee.send({ id, cmd, args: plainArgs }).then(
@@ -2433,6 +2436,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>Chain shows only its own live preview</b>: a Create picture made while the Chain tab was open (for example Create's queued pictures sent again when the app opens on Chain) showed its live preview in the Chain step that was waiting, such as Edit with words",
               "<b>🎛 Samplers in Chain and Image to image</b>: Make, Redraw, Hi-res, Edit with words and Style steps have a Sampler menu (when their model offers more than its own), and so does Image to image's edit (under the edit model's settings): the same choices as Create, Draw Things' samplers included",
               "<b>🖼 A live preview for every fast-engine model</b>: Z-Image, Qwen-Image 2.1, Krea 2, FLUX 3, Ideogram 4 and FIBO 2 now show the picture forming while it's made, and so will any model the fast engine adds later. For a model the app has no colour table for, the first picture's preview shows the shapes in made-up colours; the app learns the model's real colours from that finished picture, so from the next one on the preview has them (and keeps improving)",
               "<b>🔍 Library search finds what you typed</b>: whole words in the prompt, not parts of words or the negative prompt (\"car\" found cartoon, scarf, mascara, carved and every picture whose negative prompt said cartoon: 192 pictures, where 20 had a car). A word also finds its plural; every word must be there; put \"a phrase\" in quotes; car* finds words that start with car; a number also finds that seed. <b>🎛 The queue shows each job's sampler</b>, steps and CFG",
