@@ -75,6 +75,10 @@ def _family(base, cls=None):
     return "ernie"
 
 
+# 🖼 the generic-class models with a live preview: Z-Image (FLUX.1's autoencoder; it showed "the live preview shows
+# here after the first steps…" all the way to the end). Qwen-Image 2.1, Krea 2, FIBO 2 and Ideogram 4: not yet.
+PREVIEW_GENERIC = ("zimage",)
+
 FAMILY_NAME = {"flux": "FLUX", "flux2": "FLUX.2", "flux3": "FLUX 3", "ernie": "ERNIE", "zimage": "Z-Image", "qwen21": "Qwen-Image 2.1",
                "krea2": "Krea 2", "fibo2": "FIBO 2", "ideogram4": "Ideogram 4", "generic": "the model"}
 
@@ -1604,7 +1608,11 @@ def _keep_latents(st, latents):
     try:
         import numpy as np
         import mlx.core as mx
-        st["prev"] = np.array(latents[0].astype(mx.float32))
+        if st.get("zimage"):  # (Z-Image: (16, 1, h, w), kept as (16, h, w) like the preview's own)
+            import preview
+            st["prev"] = preview.zimage_latents(np.array(latents.astype(mx.float32)))
+        else:
+            st["prev"] = np.array(latents[0].astype(mx.float32))
     except Exception:  # noqa: BLE001
         st["prev"] = None
 
@@ -1677,16 +1685,23 @@ class _Hooks:
         done = (t - first) + 1
         send({"type": "progress", "step": min(done, steps), "steps": steps})
         now = time.time()
-        if st.get("preview") and done < steps and now - st.get("last", 0) > 1.5 and not getattr(self.w, "cls_path", None) \
-                and getattr(self.w, "family", "") != "flux3":  # no live preview for FLUX 3 yet
+        fam_ = getattr(self.w, "family", "")
+        if st.get("preview") and done < steps and now - st.get("last", 0) > 1.5 \
+                and (not getattr(self.w, "cls_path", None) or fam_ in PREVIEW_GENERIC) \
+                and fam_ != "flux3":  # no live preview for FLUX 3 yet
             try:
                 import numpy as np
                 import mlx.core as mx
                 import preview
-                lat = np.array(latents[0].astype(mx.float32))
-                fam = getattr(self.w, "family", "ernie")
+                fam = fam_ or "ernie"
+                if fam == "zimage":  # 🖼 Z-Image's latents are (16, 1, h, w): the FLUX.1 autoencoder's 16 channels
+                    st["zimage"] = True
+                    lat = preview.zimage_latents(np.array(latents.astype(mx.float32)))
+                    fam = "flux"
+                else:
+                    lat = np.array(latents[0].astype(mx.float32))
                 lat = _finished_guess(st, lat, config, t, fam)
-                if fam == "flux":
+                if fam == "flux" and lat.ndim != 3:  # (FLUX.1's packed tokens; Z-Image's are already a picture's grid)
                     lat = preview.unpack_flux_tokens(lat, st.get("height", 1024), st.get("width", 1024))
                 elif fam == "flux2":
                     lat = preview.unpack_flux2_tokens(lat, st.get("height", 1024), st.get("width", 1024))

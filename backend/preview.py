@@ -47,6 +47,18 @@ def _unpack_128(lat):
     return lat.reshape(c // 4, h * 2, w * 2)
 
 
+def zimage_latents(lat):
+    """Z-Image's (mflux) latents, (16, 1, h, w) or (1, 16, 1, h, w) or (16, h, w), as (16, h, w)."""
+    lat = np.asarray(lat, dtype=np.float32)
+    while lat.ndim > 3 and lat.shape[0] == 1 and lat.shape[1] != 1:
+        lat = lat[0]
+    if lat.ndim == 4:
+        lat = lat[:, 0]
+    if lat.ndim != 3 or lat.shape[0] != 16:
+        raise ValueError(f"unexpected Z-Image latents {lat.shape}")
+    return lat
+
+
 def latent_to_rgb(lat, family):
     """lat: numpy array (C, H, W) for one image. Returns uint8 (H, W, 3)."""
     lat = np.asarray(lat, dtype=np.float32)
