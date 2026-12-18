@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.48 (not released yet)
+- ⚡ Quicker start on Macs under 12 GB: the start-up model preload waits 20 s (was 1.5 s). 🖼 Chain's step pictures use the Library's 384-px thumbnails (`thumbs_for_paths`, `Library.ids_for_paths`, `flowPic`) instead of full-size files. Tests: test_chain_thumbs.py, UI smoke chain-thumbs.
 - 🔬 VisionPsy2 picture readers (`vlm.SMALL`: qvac/VisionPsy2-850M, qvac/VisionPsy2-490M, BF16, revision main, not pinned yet): run by the Qwen reader's venv (mlx-vlm 0.7.4 reads qwen3_5 HF checkpoints, `sanitize`), `template_kw` enable_thinking False; `reader_set` visionpsy2 / visionpsy2_490. Tests: test_vlm_visionpsy2.py, UI smoke reader-visionpsy2.
 - ✂ BiRefNet-V2 finders in `postprocess/cutout.py` (`V2`, `v2_file`): ZhengPeng7/BiRefNet-V2-{DIS5K, _lite-DIS5K, HRSOD, COD} official ONNX exports (`onnx/model.onnx`; `model_quantized.onnx` for the full-size ones under 16 GB), same pre/post-processing as v1 (logits → sigmoid). Weights MIT + DINOv3 License, downloaded on first use.
 - 🎲 Chain × variations (`flow.vars` 1-20, `flow.varHow` next / random): the whole chain once per seed (seed, +1, +2… or random), crossed with a 📋 prompt list; tool steps with the same signature are re-used between variations; Create's seed is put back afterwards. UI smoke chain-variations.

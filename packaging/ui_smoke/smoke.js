@@ -1068,6 +1068,11 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["chain-thumbs", (vm) => { vm.tab = "flow"; vm.flow.tpl = false; vm.flowThumbs["/big/result.png"] = "/thumbs/7.jpg";
+                                 vm.flow.nodes = [{ ...vm.flow.nodes[0] || {}, id: 1, type: "make", prompt: "a cat", result: "/big/result.png", status: "", x: 40, y: 40 }];
+                                 vm.flow.links = [];
+                                 setTimeout(() => { const img = document.querySelector(".fn-thumb.result");
+                                   if (!img || !/thumbs\/7\.jpg/.test(img.getAttribute("src"))) window.__errors.push("chain-thumbs: " + (img && img.getAttribute("src"))); }, 150); }],
       ["reader-visionpsy2", (vm) => { vm.tab = "settings";
                                       vm.reader = { choice: "visionpsy2", qwen: { label: "Qwen3.5 4B", gb: 3.1, ready: true },
                                                     inkling: { label: "Inkling 2 Mini", min_ram: 16, enough_ram: false, gb: 10.4, ready: false },

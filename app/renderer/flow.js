@@ -742,9 +742,10 @@
         flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
+        flowThumbs: {},  // 🖼 path → its Library thumbnail (null: asked, none yet)
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", offerName: "", offerSource: "", reuse: !(saved && saved.reuse === false),
+                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", offerName: "", offerSource: "", reuse: !(saved && saved.reuse === false), 
                 vars: Math.max(1, Math.min(20, +(saved && saved.vars) || 1)), varHow: (saved && saved.varHow) === "random" ? "random" : "next",  // 🎲 × variations
                 menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
                 // 🧭 Simple view (the default): the steps people use most in ＋ Add a step, and each step's extras (LoRAs, guide,
@@ -1096,6 +1097,29 @@
         n.tool = tool;
         this.flowSave();
         return n;
+      },
+      // 🖼 a step's picture on the canvas: its 384-px Library thumbnail when there is one (a full-size 1536 px picture
+      // per step made the canvas slow to open on 8 GB Macs), else the file; click still opens it full size
+      flowPic(path) {
+        if (!path) return "";
+        const t = this.flowThumbs[path];
+        if (t === undefined) this.flowThumbAsk(path);
+        return this.fileUrl(t || path);
+      },
+      flowThumbAsk(path) {  // (no state change while drawing: asked once, answered together a moment later)
+        this._thumbAsked = this._thumbAsked || new Set();
+        if (this._thumbAsked.has(path)) return;
+        this._thumbAsked.add(path);
+        (this._thumbWant = this._thumbWant || new Set()).add(path);
+        clearTimeout(this._thumbTimer);
+        this._thumbTimer = setTimeout(async () => {
+          const want = [...this._thumbWant];
+          this._thumbWant.clear();
+          try {
+            const got = await call("thumbs_for_paths", { paths: want });
+            for (const p of want) this.flowThumbs[p] = (got && got[p]) || null;
+          } catch { /* (the full-size file stays) */ }
+        }, 50);
       },
       flowSave() {
         const nodes = this.flow.nodes.map(({ rec, status, enhancing, _enhTo, ...n }) => n);

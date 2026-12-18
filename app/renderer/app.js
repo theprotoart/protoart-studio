@@ -2430,6 +2430,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>⚡ Quicker start on 8 GB Macs</b>: the app no longer loads your last model the moment it opens; it waits 20 seconds (or until you press Generate), so the window, the Library and the Chain canvas open first. Chain's steps show small thumbnails instead of full-size pictures, so a canvas with many big pictures opens quickly (click one to see it full size)",
               "<b>🔬 VisionPsy2 picture readers</b> (Settings → Options → 🧠 Pictures are read by): Tether AI Research's tiny vision models, built on Qwen3.5 0.8B for on-device use: <b>VisionPsy2 850M</b> (~1.8 GB once) and the pruned, quickest <b>490M</b> (~1 GB). Much lighter than Qwen3.5 4B on an 8 GB Mac, good at text in pictures, documents and scenes; their descriptions are shorter. They use the reader already set up (no llama.cpp, nothing extra to install). Licence: Apache 2.0, which its makers describe as “for research and educational purposes”",
               "<b>✂ BiRefNet V2 in Cut out</b> (Tools → ✂ Cut out, and every step that uses it): four new finders from the new BiRefNet: <b>V2 finest edges</b> (hair, wires, nets, glass), <b>V2 lite</b> (about twice as quick), <b>V2 big subject</b> (one main subject in a large photo) and <b>V2 hidden things</b> (animals or things that blend in). Each downloads once (144-354 MB; Macs with 16 GB or more get the full-precision file). <b>🎲 × variations in Chain</b>: beside the seed, run the whole chain 2-20 times with another seed each time, seed +1, +2… or random seeds, like DiffusionBee's number of images; tools before the first picture run once",
               "<b>🧬 RefMods in Video</b> (Video → 🧬 RefMods): MiniMax-H3 RefMods are small ready-made files (1-2 MB) that hold a person or a thing, already read by the video model, so it doesn't have to look at a picture. Add up to 8, call them &lt;Subject 1&gt;, &lt;Subject 2&gt;… in the description (✚ in the words puts the tag in), and set each one's strength (below 1 keeps the overall look and lets go of the detail) and copies (2-3 for a stronger likeness). They work beside a ⭐ Reference or a 🖼 start picture, with 🎯 Best motion or 🚀 3 steps. Use only people who agreed to it",
@@ -6540,7 +6541,10 @@ const protoartApp = createApp({
         await this.loadFolders(true); // warn if one of your folders has gone (moved, or drive not connected)
         // Speed: load a model now, while you're still writing the prompt
         const start = this.opts.preload_start === "last" ? this.form.model : this.opts.preload_start;
-        if (start && !this.requeue.length) setTimeout(() => this.preloadModel(start), 1500);
+        // (Macs under 12 GB: not in the first 20 s. Loading a 4-6 GB model straight away pushed the window, the Library's
+        // thumbnails and the Chain canvas into swap as they opened, so the app looked stuck for a minute or more)
+        const small = (this.sys.ram_gb || 0) > 0 && this.sys.ram_gb < 12;
+        if (start && !this.requeue.length) setTimeout(() => this.preloadModel(start), small ? 20000 : 1500);
         if (this.requeue.length) {
           const jobs = this.requeue;
           this.requeue = [];

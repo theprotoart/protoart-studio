@@ -1953,7 +1953,7 @@
           <span class="fn-port out" :class="'k-' + flowType(n.type).out" @pointerdown.stop.prevent="flowWireStart($event, n)" title="Out: drag a cable to another step's In, or onto the canvas to add the next step"><i>{{ flowType(n.type).out === 'text' ? 'words' : flowType(n.type).out === 'mask' ? 'selection' : 'picture' }}</i></span>
           <div class="fn-body">
             <template v-if="n.type === 'pic'">
-              <div v-if="n.path" class="fn-boxwrap"><img :src="fileUrl(n.path)" class="fn-thumb" alt=""><img v-if="n.paint && n.paint.data" :src="n.paint.data" class="fn-paintmark" alt=""><i v-if="n.box" class="fn-boxmark" :style="flowBoxStyle(n.box)"></i></div>
+              <div v-if="n.path" class="fn-boxwrap"><img :src="flowPic(n.path)" class="fn-thumb" alt="" decoding="async"><img v-if="n.paint && n.paint.data" :src="n.paint.data" class="fn-paintmark" alt=""><i v-if="n.box" class="fn-boxmark" :style="flowBoxStyle(n.box)"></i></div>
               <button v-if="n.path" class="ghost small fn-paint-btn" :class="{done: n.paint && n.paint.data}" @click="flowPaintOpen(n)" title="Select the part to change with Image to image's tools: 👤 Subject, 🖌 Brush, ➰ Lasso, 🪄 Wand, 🔍 Words… The next step (✏️ Edit with words, 🔄 Redraw…) changes only that part, e.g. to remove something">🖌 {{ n.paint && n.paint.data ? 'Change the selection' : 'Select what to change…' }}</button>
               <button v-if="n.path" class="ghost small" @click="flowBoxOpen(n)" title="Drag a box roughly around the face or the subject to change: 🔁 Face swap changes only the face in it; ✏️ Edit with words / 🔄 Redraw only that area">▭ {{ n.box ? 'Change the marked area' : 'Mark a face or area…' }}</button>
               <button class="ghost small" @click="flowPickPicture(n)" title="Or drag a picture from Finder onto this step">Choose a picture…</button>
@@ -2395,7 +2395,7 @@
             <div v-for="(t, ti) in flowNotes(n)" :key="'nt' + ti" class="fn-note">ⓘ {{ t }}</div>
             <div v-if="flowLive(n)" class="fn-live"><img :src="flowLive(n)" class="fn-thumb" alt="live preview">
               <span class="hint"><span class="live-dot"></span> live preview<template v-if="progress && progress.steps"> · step {{ progress.step }}/{{ progress.steps }}</template></span></div>
-            <img v-else-if="n.result && n.type !== 'pic'" :src="fileUrl(n.result)" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
+            <img v-else-if="n.result && n.type !== 'pic'" :src="flowPic(n.result)" decoding="async" class="fn-thumb result" @click="flowOpen(n)" title="Click to see it big" alt="">
             <div v-if="n.override && !(n.type === 'tool' && n.tool === 'depth')" class="hint fn-override" @pointerdown.stop>✏️ using your edited picture · <button class="link small" @click="n.override = ''; n.result = ''; n.lastSig = ''; flowSave()" title="Go back to what this step makes (on the next run)">↺ use the made one</button></div>
             <button v-if="n.result && n.type !== 'pic' && !n.min" class="link small fn-textedit" @click="flowTextEdit(n)" title="Change the words written in this picture (a title, a sign, a caption): Image to image → 🔤 Text &amp; balloons finds them, clears them and you type the new ones in a real font. Picture models can't spell, so this is the way to get the words right">🔤 Change its text</button>
             <button v-if="n.result && n.type !== 'pic' && !n.min" class="ghost small fn-touchup" @pointerdown.stop @click="flowEditOut(n, true)" :disabled="flow.running"

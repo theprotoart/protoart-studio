@@ -1908,6 +1908,11 @@ def handle_quick(cmd, a):
                              hide_people=bool(a.get("hide_people")), color=a.get("color") or None)
         thumbs.ensure(rows)
         return rows
+    if cmd == "thumbs_for_paths":  # 🔗 Chain's step pictures: the Library's 384-px thumbnails instead of full-size files
+        ids = library.ids_for_paths(a.get("paths") or [])
+        rows = [{"id": i, "path": p} for p, i in ids.items()]
+        thumbs.ensure(rows)
+        return {r["path"]: r["thumb"] for r in rows if r.get("thumb")}
     if cmd == "library_color":  # 🏷 colour-tag one or several pictures
         return library.set_color(a.get("ids") or [a.get("id")], a.get("color") or "")
     if cmd == "library_star":

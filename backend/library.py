@@ -335,6 +335,19 @@ class Library:
             self._db.commit()
         return {"moved": moved, "failed": failed}
 
+    def ids_for_paths(self, paths):
+        """{path: id} of the Library's pictures among `paths` (Chain's step pictures → their small thumbnails)."""
+        paths = [str(p) for p in paths if p][:500]
+        if not paths:
+            return {}
+        out = {}
+        with self._lock:
+            for i in range(0, len(paths), 200):
+                part = paths[i:i + 200]
+                q = "SELECT path, id FROM images WHERE path IN (%s)" % ",".join("?" * len(part))
+                out.update({p: i_ for p, i_ in self._db.execute(q, part).fetchall()})
+        return out
+
     def rewrite_path_prefix(self, old_prefix, new_prefix):
         """Point stored image paths (and the saved image folder) at a moved data folder."""
         old_prefix, new_prefix = old_prefix.rstrip("/") + "/", new_prefix.rstrip("/") + "/"
