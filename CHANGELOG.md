@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.48 (not released yet)
+## 1.6.48
 - 🎛 Chain: a Sampler menu on Make, Redraw, Hi-res, Edit with words and Style steps (`flowSamplers`, `flowSamplerCache` from `list_samplers`; `n.sampler` in the request and the step's signature). `edit_words` on the fast engine passes Draw Things' flow samplers (`EDIT_FLOW_SAMPLERS`). UI smoke chain-sampler; test in test_library_search_words.py.
 - 🖼 A live preview for every fast-engine model (Qwen-Image 2.1, Krea 2, FLUX 3, Ideogram 4, FIBO 2, and any added later through fast_models.json): `preview.to_grid` (latents of any layout → channels × grid), `preview.learn` (after each finished picture, the least-squares channel → colour mix, kept per model in `preview_colours.json`), `_pca_rgb` before that; Krea 2's own `denoised` guess when given (`call_in_loop(..., denoised=None)`), else the flow x0 guess. FIBO 2 too (its loop is in `fibo2_core._generate`, which calls `in_loop`; latents (1, 32, h/8, w/8)). Test: test_any_model_preview.py.
 - 🖼 Live preview for Z-Image on the fast engine (`mlx_worker.PREVIEW_GENERIC`, `preview.zimage_latents`: its (16, 1, h, w) latents, FLUX.1's autoencoder colours, the finished-picture guess); the generic-class models were left out, so it said "the live preview shows here after the first steps…" to the end. Test: test_zimage_preview.py.
