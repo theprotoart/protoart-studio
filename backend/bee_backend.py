@@ -590,6 +590,22 @@ def handle_quick(cmd, a):
         return engine().system_info()
     if cmd == "h3_licence":  # MiniMax-H3-Image's licence card: state, or accept / withdraw
         return engine().h3_licence(a)
+    if cmd == "refmod_list":  # 🎬 Video → 🧬 RefMods: the files in ~/.protoartstudio/refmods
+        import h3_refmod
+        return {"mods": h3_refmod.listing(), "folder": str(h3_refmod.folder())}
+    if cmd == "refmod_add":  # 🧬 copy RefMod files into the RefMods folder (a RefMod is 1-2 MB)
+        import h3_refmod
+        added, bad = [], []
+        for f in a.get("paths") or []:
+            d = h3_refmod.describe(f)
+            if not d["ok"]:
+                bad.append(f"{d['name']}: {d['why']}")
+                continue
+            dst = h3_refmod.folder() / Path(f).name
+            if Path(f).resolve() != dst.resolve():
+                shutil.copy2(f, dst)
+            added.append(d["name"])
+        return {"added": added, "bad": bad, "mods": h3_refmod.listing()}
     if cmd == "video_status":  # 🎬 Video tab: what's on this Mac, the licence (accept / withdraw with "accept")
         import h3_video_engine
         if "accept" in a:

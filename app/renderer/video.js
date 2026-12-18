@@ -97,6 +97,8 @@
                enlargeHow: s.enlargeHow === "steppe" ? "steppe" : "esrgan",  // 🔍 Real-ESRGAN after, or 🌾 Steppe-H3-Video before the decoder
                star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "",
                cont: null,  // ➕ the clip this one continues (its Library record)
+               mods: Array.isArray(s.mods) ? s.mods : [],  // 🧬 RefMods in this clip: [{path, name, strength, copies}]
+               modList: null, modMsg: "",  // 🧬 the RefMods folder's files (refmod_list)
                loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "",
                // ✕ clips taken off this screen (they stay in the Library): all up to this Library id, and single ones
                hideUpTo: +s.hideUpTo || 0, hidden: Array.isArray(s.hidden) ? s.hidden : [] },  // 🎚 your MiniMax-H3 LoRAs [{name, weight}]
@@ -135,7 +137,7 @@
       vidSave() {
         const v = this.vid;
         save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge, enlargeHow: v.enlargeHow,
-                    star: v.star, first: v.first, last: v.last, loras: v.loras, hideUpTo: v.hideUpTo, hidden: v.hidden.slice(-300) });
+                    star: v.star, first: v.first, last: v.last, loras: v.loras, mods: v.mods, hideUpTo: v.hideUpTo, hidden: v.hidden.slice(-300) });
       },
       // Your clips: ✕ Clear clips / ✕ on one clip take them off this screen (like Create's ✕ Clear results); the files
       // and their Library entries stay. A clip made afterwards shows again; ↺ Show all brings the cleared ones back.
@@ -174,6 +176,42 @@
       vidQuality(q) { this.vid.quality = q; this.vidSave(); },
       // ⭐ Reference, or 🖼 Start from / 🏁 End on this picture (one or both): the model takes a reference or frames
       vidPickPic(slot) { this.vid.picFor = slot; this.$refs.vidPic && this.$refs.vidPic.click(); },
+      // 🧬 RefMods: a person or a thing as a small ready-made file (MiniMax-H3 RefMods, .safetensors), named
+      // <Subject 1>, <Subject 2>… in the description, in the order they're listed
+      async vidModsLoad() {
+        try { this.vid.modList = (await call("refmod_list")).mods; } catch (e) { this.vid.modMsg = e.message; }
+      },
+      vidModName(path) {
+        const row = (this.vid.modList || []).find((m) => m.path === path);
+        return row ? row.name : String(path || "").split("/").pop().replace(/\.safetensors$/i, "").replace(/^minimaxh3_/, "").replace(/_v\d+_refmod$|_refmod$/, "");
+      },
+      vidModPick() { this.$refs.vidMod && this.$refs.vidMod.click(); },
+      async vidModPicked(e) {
+        const files = [...((e.target && e.target.files) || (e.dataTransfer && e.dataTransfer.files) || [])];
+        if (e.target && e.target.value !== undefined) e.target.value = "";
+        if (!files.length) return;
+        try {
+          const r = await call("refmod_add", { paths: files.map((f) => window.bee.pathForFile(f)) });
+          this.vid.modList = r.mods;
+          this.vid.modMsg = (r.added.length ? `🧬 Added ${r.added.join(", ")}.` : "") + (r.bad.length ? ` ⚠ Not added: ${r.bad.join("; ")}.` : "");
+          for (const name of r.added) {
+            const row = r.mods.find((m) => m.name === name);
+            if (row && !this.vid.mods.some((m) => m.path === row.path) && this.vid.mods.length < 8) this.vidModUse(row);
+          }
+        } catch (err) { this.vid.modMsg = "⚠ " + err.message; }
+      },
+      vidModUse(row) {
+        if (!row || !row.ok || this.vid.mods.some((m) => m.path === row.path) || this.vid.mods.length >= 8) return;
+        const cfg = row.config && typeof row.config === "string" ? (() => { try { return JSON.parse(row.config); } catch { return {}; } })() : (row.config || {});
+        this.vid.mods.push({ path: row.path, name: row.name, strength: Number(cfg.retention) > 0 ? Math.min(1, +cfg.retention) : 1, copies: 1 });
+        this.vidSave();
+      },
+      vidModRemove(i) { this.vid.mods.splice(i, 1); this.vidSave(); },
+      vidModTag(i) {  // ✚ put <Subject N> in the description
+        const tag = `<Subject ${i + 1}>`;
+        if (!this.vid.prompt.includes(tag)) this.vid.prompt = (this.vid.prompt.trim() + " " + tag).trim();
+        this.vidSave();
+      },
       vidPicPicked(e) {
         const file = e.target.files && e.target.files[0];
         e.target.value = "";
@@ -257,6 +295,7 @@
           const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
             seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, enlarge: v.enlarge, enlarge_how: v.enlarge && v.enlargeHow === "steppe" && !v.cont ? "steppe" : undefined,
             refs: v.star ? [v.star] : [], first: v.cont ? null : (v.first || null), last: v.last || null,
+            refmods: v.quality === "fast" ? [] : v.mods.map((m) => ({ path: m.path, strength: +m.strength, copies: +m.copies })),
             loras: v.quality === "fast" ? [] : v.loras.map((l) => ({ name: l.name, weight: +l.weight })),
             continue: v.cont ? { ...v.cont.settings, width: v.cont.settings.made_width || v.cont.width,
                                  height: v.cont.settings.made_height || v.cont.height } : null });
@@ -289,6 +328,7 @@
         v.quality = s.quality || "best";
         v.enlarge = !!s.enlarge;
         v.star = (s.refs && s.refs[0]) || "";
+        v.mods = Array.isArray(s.refmods) ? s.refmods.map((m) => ({ ...m, name: this.vidModName(m.path) })) : [];
         v.first = s.first || "";
         v.last = s.last || "";
         this.vidSave();

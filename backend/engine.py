@@ -2552,6 +2552,13 @@ class Engine:
         enlarge = bool(args.get("enlarge"))  # 🔍 every frame 2× after (Real-ESRGAN x2plus)
         steppe = enlarge and args.get("enlarge_how") == "steppe" and not args.get("continue")  # 🌾 or the latents, by Steppe-H3-Video
         refs = [r for r in (args.get("refs") or []) if r][:1]  # ⭐ Reference
+        try:  # 🧬 RefMods: people / things as ready-made reference latents (<Subject 1>… in the words)
+            import h3_refmod
+            refmods = h3_refmod.check(args.get("refmods"))
+        except ValueError as e:
+            raise UserError(f"🎬 Video: {e}")
+        if refmods and fast:
+            raise UserError("🎬 Video: 🧬 RefMods need the full video model (🎯 Best motion or ⚡ 3 steps), not ⚡ Fast draft.")
         first = args.get("first") or None  # 🖼 Start from this picture
         last = args.get("last") or None  # 🏁 End on this picture
         cont = args.get("continue") or None  # ➕ continue this clip (its settings: latents, base video, audio, size)
@@ -2566,7 +2573,8 @@ class Engine:
                     "audio": cont.get("audio"), "parts": int(cont.get("parts") or 1)}
         self._video_check = False
         vloras, speed_lora, lora_info = self._video_loras(args, fast=fast, quick3=quick3,
-                                                          pictures=bool(refs or first or last or (args.get("continue") or {}).get("refs")
+                                                          pictures=bool(refs or refmods or first or last or (args.get("continue") or {}).get("refs")
+                                                                        or (args.get("continue") or {}).get("refmods")
                                                                         or (args.get("continue") or {}).get("first")))
         if not hve.licence_accepted():
             raise UserError(f"🎬 Video: accept the {hve.LICENCE_NAME} first (the card at the top of the Video tab).")
@@ -2654,7 +2662,7 @@ class Engine:
                     net.set_online(False)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
                            refs=refs, first=first, fast=fast, enlarge="steppe" if steppe else enlarge, last=last, quick3=quick3, cont=cont,
-                           loras=vloras, speed_lora=speed_lora)
+                           loras=vloras, speed_lora=speed_lora, refmods=refmods)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -2691,6 +2699,7 @@ class Engine:
                     "quality": "fast" if fast else "fast3" if quick3 else "best", "enlarge": enlarge, "refs": refs,
                     **({"enlarge_how": "steppe"} if steppe else {}),
                     "first": first, "last": last, "guards": res.get("guards") or [],
+                    **({"refmods": refmods} if refmods else {}),
                     "steps": 6 if fast else hve.FAST3["steps"] if quick3 else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
                     "video": str(dst["video"]), "audio": str(dst["audio"]),
                     "clip_seconds": round(res["timings"]["frames"] / 24, 1) if cont and res["timings"].get("frames") else seconds,

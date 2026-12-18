@@ -249,7 +249,8 @@ def star_prompt(prompt, refs):
 
 
 def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
-         refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False, cont=None, loras=(), speed_lora=None):
+         refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False, cont=None, loras=(), speed_lora=None,
+         refmods=()):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
     refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
@@ -258,6 +259,8 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     cont: ➕ continue a clip ({"latents", "video", "audio"} of the clip so far, at this size, not enlarged): its last
     ~0.9 s is held at the start of this part, and the result is the whole clip with this part joined on. fast: ⚡ Fast draft with H3-Tiny (6 steps, no LoRA). quick3: ⚡ 3 steps (the full model with the 3-step adapter). enlarge: every frame 2× with Real-ESRGAN after (True), or "steppe": the latents doubled by Steppe-H3-Video before the decoder.
     loras: 🎚 your LoRAs on top [(file, strength)]; speed_lora: your ⚡ turbo LoRA in place of the app's own (8 steps).
+    refmods: 🧬 RefMods [{path, strength, copies}] (h3_refmod): people / things as ready-made reference latents,
+    named <Subject 1>… in the prompt.
     The prompt gets its guards first (h3_guards: no sung lines, no invented rings, no "…" in spoken words)."""
     import h3_guards
     prompt, guards = h3_guards.apply(prompt)
@@ -303,7 +306,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     (work / "request.json").write_text(json.dumps({
         "prompt": star_prompt(prompt, refs), "width": int(width), "height": int(height), "seconds": float(seconds),
         "seed": int(seed) % 2**31, "steps": int(steps), "schedule": sched, "refs": refs, "first": first or None, "last": last or None,
-        "hold": cont or None, "loras": [[str(p), float(w)] for p, w in (loras or [])] if not fast else [],
+        "refmods": list(refmods or []), "hold": cont or None, "loras": [[str(p), float(w)] for p, w in (loras or [])] if not fast else [],
         "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
                   "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}
@@ -315,7 +318,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
         req["steppe"] = {"file": str(sf), "steps": STEPPE["steps"]}
         (work / "request.json").write_text(json.dumps(req))
         enlarge = False
-    stages = ["text"] + (["refs"] if refs or first or last else []) + ["dit"] + (["steppe"] if steppe else []) + ["vae"]
+    stages = ["text"] + (["refs"] if refs or first or last or refmods else []) + ["dit"] + (["steppe"] if steppe else []) + ["vae"]
     try:
         for s in stages:
             on_event({"type": "stage", "stage": s})

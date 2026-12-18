@@ -37,6 +37,11 @@ def stage(name, work):
     exact = [False] * len(refs) + [True] * len(keys)
     if keys:
         refs = refs + [str(hv.fit_keyframe(f, req["width"], req["height"], work / f"keyframe_{a}.png")) for a, f in keys]
+    # 🧬 RefMods (h3_refmod): ready-made reference latents after the pictures and keyframes, with no vision block in
+    # the prompt (<Subject 1>… in the words); each copy is its own reference
+    mods = list(req.get("refmods") or [])
+    if mods and anchors is not None:
+        anchors = None  # (filled in by the refs / dit stages once the copies are counted)
     if name == "text":
         if refs:  # 🐱 reference pictures (Ref2VA): "<Picture i>: " + each one's vision block, then the prompt
             e, tags = hv.encode_prompt_refs(p["text"], p["tokenizer"], req["prompt"], refs)
@@ -46,7 +51,10 @@ def stage(name, work):
             mx.save_safetensors(str(work / "embedding.safetensors"), {"embedding": e})
         out(type="done", stage=name, seconds=round(time.time() - t, 1), tokens=int(e.shape[0]))
     elif name == "refs":
-        zs = hv.encode_references(p["vae"], refs, exact=exact)
+        zs = hv.encode_references(p["vae"], refs, exact=exact) if refs else []
+        if mods:
+            import h3_refmod
+            zs = zs + h3_refmod.blocks(mods, lambda f: np.asarray(mx.load(f)["latent"].astype(mx.float32)))
         np.savez(work / "references.npz", *zs)
         out(type="done", stage=name, seconds=round(time.time() - t, 1), sizes=[list(z.shape) for z in zs],
             peak_gb=round(mx.get_peak_memory() / 1e9, 2))
@@ -54,9 +62,11 @@ def stage(name, work):
         loaded = mx.load(str(work / "embedding.safetensors"))
         e, tags = loaded["embedding"], loaded.get("tags")
         zs = []
-        if refs:
+        if refs or mods:
             f = np.load(work / "references.npz")
-            zs = [f[f"arr_{i}"] for i in range(len(refs))]
+            zs = [f[f"arr_{i}"] for i in range(len(f.files))]
+        if mods and keys:  # references (pictures), the keyframes, then the RefMods' copies (plain references)
+            anchors = [None] * (len(refs) - len(keys)) + [a for a, _ in keys] + [None] * (len(zs) - len(refs))
         hold = None
         if req.get("hold"):  # ➕ continue a clip: its end is held at the start of this one
             z = np.load(req["hold"]["latents"])

@@ -92,7 +92,7 @@ def test_adult_lora_with_a_picture_is_checked_not_refused():
     eng = (ROOT / "backend" / "engine.py").read_text()
     assert "if pictures and vl.is_adult(row, marks):\n                self._video_check = True" in eng
     assert "self._check_clip(res[\"video\"])" in eng and 'self._swap_safeguard(Image.fromarray(' in eng
-    assert 'pictures=bool(refs or first or last or (args.get("continue") or {}).get("refs")' in eng
+    assert 'pictures=bool(refs or refmods or first or last or (args.get("continue") or {}).get("refs")' in eng  # (🧬 RefMods count too)
 
 
 def test_several_loras_sum_with_strengths():

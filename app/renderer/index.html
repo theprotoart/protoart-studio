@@ -2491,6 +2491,28 @@
           <div v-if="vid.first && vid.last" class="hint">The clip moves from the start picture to the end picture: describe what happens in between.</div>
           <div class="hint vid-pics-note">They go together: a 🖼 start picture and a ⭐ Reference of the person in it (a close-up) keeps their face the same as they move. Each picture adds a little time.</div>
         </div></div>
+      <div class="vid-row vid-mods-row"><span class="vid-label">🧬 RefMods <span class="hint">(optional)</span></span>
+        <div class="vid-mods" @dragover.prevent @drop.prevent="vidModPicked($event)">
+          <div class="hint">A person or a thing as a small ready-made file (MiniMax-H3 RefMods, 1-2 MB .safetensors) instead of a picture. Call them <b>&lt;Subject 1&gt;</b>, <b>&lt;Subject 2&gt;</b>… in the description, in this order. Use only people who agreed to it.</div>
+          <div v-for="(m, i) in vid.mods" :key="m.path" class="vid-mod">
+            <b>&lt;Subject {{ i + 1 }}&gt;</b> <span>{{ m.name }}</span>
+            <label title="How much of the RefMod to use: below 1 keeps the overall look and lets go of the detail">strength <input type="number" min="0.05" max="1" step="0.05" v-model.number="m.strength" @change="vidSave"></label>
+            <label title="The same reference more than once: a stronger likeness (2-3 is plenty; each copy adds a little time)">copies <input type="number" min="1" max="10" step="1" v-model.number="m.copies" @change="vidSave"></label>
+            <button class="link small" @click="vidModTag(i)" title="Put &lt;Subject N&gt; at the end of the description">✚ in the words</button>
+            <button class="link small" @click="vidModRemove(i)">remove</button>
+          </div>
+          <div class="row">
+            <button class="ghost small" @click="vidModPick">＋ Add RefMod files…</button>
+            <select v-if="vid.modList && vid.modList.some((r) => r.ok && !vid.mods.some((m) => m.path === r.path))" @change="vidModUse(vid.modList.find((r) => r.path === $event.target.value)); $event.target.value = ''" title="RefMods already added to this app">
+              <option value="">Use one you've added…</option>
+              <option v-for="r in vid.modList.filter((r) => r.ok && !vid.mods.some((m) => m.path === r.path))" :key="r.path" :value="r.path">{{ r.name }}{{ r.concept && r.concept !== 'generic' ? ' · ' + r.concept : '' }}</option>
+            </select>
+            <button v-else-if="!vid.modList" class="link small" @click="vidModsLoad">show the ones you've added</button>
+          </div>
+          <input ref="vidMod" type="file" accept=".safetensors" multiple style="display:none" @change="vidModPicked">
+          <div v-if="vid.mods.length && vid.quality === 'fast'" class="hint">⚡ Fast draft can't use RefMods: pick 🎯 Best motion or 🚀 3 steps.</div>
+          <div v-if="vid.modMsg" class="hint">{{ vid.modMsg }}</div>
+        </div></div>
       <div class="vid-row"><span class="vid-label">Size</span>
         <div class="vid-sizes">
           <div v-for="g in ['Square', 'Wide', 'Tall', 'Photo']" :key="g" class="seg mod-seg">

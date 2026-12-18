@@ -1068,6 +1068,17 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["video-refmods", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video"; vm.vid.quality = "best"; vm.vid.cont = null;
+                                  vm.vid.st = { accepted: true, ready: true, reader_ready: true, download_gb: 0, four: true, sizes: [], lengths: [], steps: 8,
+                                                fast: { ready: true }, fast3: { ready: true, steps: 3 } };
+                                  vm.vid.modList = [{ path: "/r/minimaxh3_cat_v1_refmod.safetensors", name: "cat", ok: true, concept: "identity", config: null },
+                                                    { path: "/r/dog.safetensors", name: "dog", ok: true, concept: "generic", config: '{"retention": 0.7}' }];
+                                  vm.vid.mods = []; vm.vidModUse(vm.vid.modList[0]); vm.vidModUse(vm.vid.modList[1]); vm.vid.prompt = "A walk";
+                                  vm.vidModTag(1);
+                                  setTimeout(() => { const rows = document.querySelectorAll(".vid-mod");
+                                    if (rows.length !== 2 || !/Subject 2/.test(rows[1].textContent)) window.__errors.push("video-refmods: rows " + rows.length);
+                                    if (vm.vid.mods[1].strength !== 0.7) window.__errors.push("video-refmods: retention not used");
+                                    if (!vm.vid.prompt.includes("<Subject 2>")) window.__errors.push("video-refmods: tag not added"); }, 150); }],
       ["disk-low", (vm) => { vm.queue = []; vm.tab = "create"; vm.diskLow = { free: 3.9 }; vm.diskLowShown = true;
                              setTimeout(() => { const el = document.querySelector(".disk-low");
                                if (!el || !/3\.9 GB free/.test(el.textContent) || !el.querySelector("button.link")) window.__errors.push("disk-low: note or its button missing");
