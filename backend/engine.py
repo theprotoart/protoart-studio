@@ -5382,6 +5382,22 @@ class Engine:
                     except OSError:
                         pass
 
+    @staticmethod
+    def _keep_from(keep, recs):
+        """🔬 Compare: the pictures the fast engine, MOSS, H3 and Anima saved, into `keep` (those paths return records
+        only; with nothing kept every Compare with Z-Image, FLUX… ended in "no images")."""
+        if keep is not None:
+            from PIL import Image
+            for r in recs or []:
+                p = r.get("path") if isinstance(r, dict) else None
+                if p and os.path.exists(p) and not str(p).lower().endswith((".mp4", ".mov", ".gif")):
+                    try:
+                        with Image.open(p) as im:
+                            keep.append(im.convert("RGB").copy())
+                    except OSError:
+                        pass
+        return recs
+
     def generate(self, args, force=False, low_memory=False, keep=None):
         """Make images. Modes: text to image (Create), image to image, ControlNet, inpaint (mask), outpaint
         (expand the canvas). Extras: Hi-res fix, face detailer, image prompt (IP-Adapter), wildcards,
@@ -5635,16 +5651,17 @@ class Engine:
             raise Cancelled()
 
         if spec.get("h3"):
-            return self._generate_h3(args, model_id, spec, prompts, width, height, n, seed, originals, force=force)
+            return self._keep_from(keep, self._generate_h3(args, model_id, spec, prompts, width, height, n, seed,
+                                                           originals, force=force))
         if spec.get("moss"):
-            return self._generate_moss(args, model_id, spec, prompts, negatives, width, height, steps, cfg, n, seed,
-                                       originals, force=force)
+            return self._keep_from(keep, self._generate_moss(args, model_id, spec, prompts, negatives, width, height,
+                                                             steps, cfg, n, seed, originals, force=force))
         if spec.get("engine") == "mlx":
-            return self._generate_mlx(args, model_id, spec, prompts, negatives, width, height, steps, cfg, n, seed,
-                                      originals, force=force)
+            return self._keep_from(keep, self._generate_mlx(args, model_id, spec, prompts, negatives, width, height,
+                                                            steps, cfg, n, seed, originals, force=force))
         if family == "anima":
-            return self._generate_anima(args, model_id, spec, prompts, negatives, originals, width, height, steps, cfg,
-                                        seeds, init_image, strength, force=force)
+            return self._keep_from(keep, self._generate_anima(args, model_id, spec, prompts, negatives, originals, width,
+                                                              height, steps, cfg, seeds, init_image, strength, force=force))
 
         if family in ("sd15", "sdxl") and is_sd and not args.get("_raw"):
             # ⚡ SDXL / Pony and SD 1.5 on the Apple GPU (MLX), like DiffusionBee: Create and Change it. Whatever it can't do yet,

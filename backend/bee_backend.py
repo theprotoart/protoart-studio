@@ -3134,7 +3134,8 @@ NET_QUICK = ("style_preview_save", "select_object", "film_preview", "fx_preview"
 # 🖼 The Library's own reads: they only read library.sqlite (its lock, check_same_thread=False) and its thumbnails, so
 # they run in their own thread. At start-up they waited in line behind the models, LoRAs, embeddings and DiffusionBee
 # folders being listed (folders on external drives): the Library showed "0 images" for about a minute.
-LIB_QUICK = {"library_query", "library_get", "library_loras", "thumbs_for_paths", "content_status"}
+LIB_QUICK = {"library_query", "library_get", "library_loras", "thumbs_for_paths", "content_status",
+             "estimate"}  # (⏱ estimate: asked on every size / model change, reads only; it waited 3-6 s on a folder scan)
 # 📂 Commands that list folders (models, LoRAs, embeddings… often on an external drive, which can take tens of seconds
 # to wake up): one after another in their own thread, so the commands behind them (the Library, the queue, buttons)
 # don't wait. Before, they ran in the thread that reads the app's messages, so nothing else was even read meanwhile.

@@ -436,15 +436,36 @@ def inspect_any(path):
     return found, notes
 
 
+import threading as _threading
+_scan_lock = _threading.Lock()
+STALE_OK_S = 600  # 📂 a scan up to 10 minutes old is given at once (and redone in the background)
+
+
 def scan_model_dirs():
     """Checkpoints (.safetensors over 1.5 GB that aren't LoRAs) and diffusers folders inside MODEL_DIRS.
     The model list is asked for often, so a scan is reused for 10 seconds (walking big folders is slow)."""
+    import threading
     import time
     key = tuple(MODEL_DIRS)
-    if _dirs_result["key"] == key and time.time() - _dirs_result["at"] < 10:
+    age = time.time() - _dirs_result["at"]
+    if _dirs_result["key"] == key and age < 10:
         return list(_dirs_result["found"])
-    found = _scan_dirs()
-    _dirs_result.update(key=key, at=time.time(), found=found)
+    if _dirs_result["key"] == key and age < STALE_OK_S:
+        # (an older scan, given now, while a new one runs in the background: a folder on an external drive took 3-6 s
+        # to walk, and every size / model change in Create (estimate) waited for it)
+        if _scan_lock.acquire(blocking=False):
+            def again():
+                try:
+                    _dirs_result.update(key=key, at=time.time(), found=_scan_dirs())
+                finally:
+                    _scan_lock.release()
+            threading.Thread(target=again, daemon=True).start()
+        return list(_dirs_result["found"])
+    with _scan_lock:
+        if _dirs_result["key"] == key and time.time() - _dirs_result["at"] < 10:
+            return list(_dirs_result["found"])
+        found = _scan_dirs()
+        _dirs_result.update(key=key, at=time.time(), found=found)
     return list(found)
 
 
