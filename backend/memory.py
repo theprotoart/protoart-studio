@@ -105,6 +105,35 @@ def _speed_lines():
     return out
 
 
+def fit_size(width, height, fit, ram=None):
+    """📐 (w, h) to draw a picture at so it has at most `fit` pixels (same shape, multiples of 16), on a Mac under
+    24 GB; None when it already fits, or on a bigger Mac."""
+    ram = _total_gb() if ram is None else ram
+    if not (0 < ram < BIG_MAC_GB) or not fit or width * height <= fit:
+        return None
+    k = (fit / float(width * height)) ** 0.5
+    return max(256, int(width * k) // 16 * 16), max(256, int(height * k) // 16 * 16)
+
+
+DISK_LOW_GB = 8.0
+
+
+def disk_low(free_gb=None, ram=None):
+    """💽 The startup disk's free space in GB when it's too little for macOS to move memory to it (on a Mac under
+    24 GB, where big pictures do that), else None. Seen on an 8 GB Mac: a chain of big Z-Image / MOSS pictures wrote
+    30-200 GB of swap and the disk's free space fell from 11 GB to 1 GB."""
+    ram = _total_gb() if ram is None else ram
+    if not (0 < ram < BIG_MAC_GB):
+        return None
+    if free_gb is None:
+        try:
+            import shutil
+            free_gb = shutil.disk_usage("/").free / 2**30
+        except OSError:
+            return None
+    return round(free_gb, 1) if 0 <= free_gb < DISK_LOW_GB else None
+
+
 KEEP_FIT_LINES = 2000
 SWAPPED_MB = 500
 

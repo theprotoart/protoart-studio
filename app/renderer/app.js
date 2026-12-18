@@ -281,7 +281,7 @@ function defaultForm() {
     sampler: "", seed: -1, num_images: 1, loras: [],
     var_seed: -1, var_strength: 0,  // 🎲 Small change (variation seed): 0 = off
     seamless: false,  // 🧱 Seamless: the picture tiles
-    fit_draw: true,  // 📐 big pictures: draw at half the size, 🌾 Steppe doubles it (FLUX.2 Klein, FLUX 3, MOSS-Image)
+    fit_draw: true,  // 📐 big pictures: draw at half the size, 🌾 Steppe doubles it (FLUX.2 Klein, FLUX 3, MOSS-Image); Z-Image, ERNIE, FLUX.1… on Macs under 24 GB: drawn at what fits, then enlarged
     moss_light: false,  // ⚡ MOSS-Image: read the prompt with Qwen3.5-2B through a Plato's Key (quicker, approximate)
     regions: { on: false, layout: "cols", ratios: "1,1", prompts: ["", ""], base: 0.2, add_main: false, refine: 0.5, boxes: [] },  // 🗺 Regional prompts (boxes: 📦 drawn areas)
     swap: { face: "", more: [], files: [], which: "all", picks: [], marks: [], boost: 1, restore: true, consent: false, model: "hyperswap",
@@ -2087,6 +2087,8 @@ const protoartApp = createApp({
       sentBack: {},          // job id -> {cmd, args}: moved to the back of the queue (re-sent once it has stopped)
       memLow: null,          // other apps have the memory: shown above the pictures until closed
       memLowShown: false,
+      diskLow: null,         // 💽 the startup disk is almost full (macOS swaps memory to it)
+      diskLowShown: false,
       presets: [],
       selectedPreset: "",
       newPresetName: "",
@@ -2428,6 +2430,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>📐 Big pictures that fit an 8 GB Mac, for every fast model</b>: Z-Image, ERNIE, FLUX.1 and the others now do what FLUX.2 Klein already did. A picture bigger than this Mac draws without running out of memory (Z-Image at 1536×1536 on 8 GB took about 2 minutes a step and wrote ~30 GB to the disk) is drawn at the size that fits, then enlarged to the size you picked. Untick 📐 Quick big picture under the size to draw it full size. <b>💽 Disk almost full</b>: when the startup disk has under 8 GB free, a note says so (macOS moves memory it runs out of to that disk, so a full disk makes every step crawl), with a button to the model copies this app keeps on the Mac",
               "<b>💥 Z-Comics styles</b> (Create → 🎞 Film → 💥 Z-Comics): the 18 styles of the “Amazing Z-Comics” workflow for Z-Image Turbo, beside Z-Photo: comic covers, European ligne claire, pop-art, 1950s comics, pulp covers, manga, anime, cyberpunk, ink frenzy, watercolour, pixel art and more. Each puts your prompt inside an illustrator's brief",
               "<b>🌾 Steppe for H3 video</b> (Video → 🔍 Enlarge 2× → 🌾 Steppe): TensorForger's Steppe-H3-Video, a small model made for H3, doubles the clip before it's turned into video, so the decoder draws the bigger frames itself: finer, steadier detail than enlarging the finished frames. About 0.5 GB once (MiniMax H3 licence). Clips enlarged this way can't be ➕ continued; Real-ESRGAN stays the other choice",
               "<b>🎨 From Draw Things</b> (📦 Models → + Add a model → From Draw Things…): lists what's in Draw Things' models folder and how to have each here. Its own catalogue models: ⬇ Get it here (this app's download of the same model). Models you imported into Draw Things: add the original .safetensors. LoRAs: Export them from Draw Things' LoRA manager and drop the .safetensors in. Draw Things' own files use its private format, so they aren't read directly; nothing in Draw Things is changed",
@@ -4385,6 +4388,7 @@ const protoartApp = createApp({
               "Look for <b>❚❚ paused</b> at the top of the queue: press <b>▶ Resume</b>. While paused, the picture being made waits and no new job starts (Stop all also ends a pause).",
               "Paused pictures keep their memory. On an 8 GB Mac, if other apps feel slow while paused, <b>■ Stop</b> instead frees it." ] },
             { h: "Generating is very slow", items: [
+              "<b>Your Mac's free space keeps falling while pictures are made</b>: macOS moves memory it runs out of to the startup disk, so a big picture on an 8 GB Mac can write tens of GB there. Keep 📐 Quick big picture ticked (it draws at what fits, then enlarges), keep at least 15-20 GB free, and see Settings → ⚡ Models kept on this Mac: those are copies of models from an external drive, and removing one frees its space (the drive's files stay).",
               "The first picture after opening the app is slower (the model loads into memory); the next ones are faster.",
               "<b>“Your Mac is short of memory”</b> above the pictures: other apps (a browser with many tabs, Discord, other image apps) are holding the memory, so the Mac moves the model to the disk and every step waits for it. Quitting them makes SDXL several times faster (on an 8 GB Mac, about 30–100 s a step with browsers open, a handful without). The note's ✕ hides it.",
               "<b>Inpaint or Camera angle takes 10+ minutes</b> (the preview says 40–70 s a step): the Mac is out of memory (the engine's log showed 0.3 GB free and the disk in use). Inpaint at 768 px normally takes well under a minute on an 8 GB M1, and 📷 Camera angle a minute or two. Quit other apps (web browsers, video and chat apps), don't mix many jobs with different models in the queue (each switch reloads a model), and use a smaller picture.",
@@ -4648,6 +4652,10 @@ const protoartApp = createApp({
     },
     family() {
       return this.currentModel?.family || "sdxl";
+    },
+    fastFitFamily() {  // 📐 a fast-engine model whose big pictures are drawn at what fits, then enlarged (Z-Image, ERNIE…)
+      const m = this.currentModel;
+      return !!(m && m.engine === "mlx" && !["sdxl", "sd15", "h3", "flux2", "flux3", "moss"].includes(m.family));
     },
     loraTypeChoices() {
       const out = [{ id: "", label: "Auto" }, ...LORA_FAMILIES.map((id) => ({ id, label: LORA_TYPE_LABEL[id] || FAMILY_LABEL[id] || id }))];
@@ -6405,6 +6413,10 @@ const protoartApp = createApp({
         if (Object.keys(this.sentBack).length) this.resendSentBack();
       }
       if (m.type === "skipped") this.livePreview = null;
+      if (m.type === "disk_low") {  // 💽 the startup disk is almost full: macOS has nowhere to put memory it runs out of
+        this.diskLow = { free: m.free_gb };
+        this.diskLowShown = true;
+      }
       if (m.type === "memory_low") {
         this.memLow = { free: m.free_gb, swap: m.swap_gb, sdxl: m.family === "sdxl" };
         this.memLowShown = true;
@@ -6585,6 +6597,15 @@ const protoartApp = createApp({
     },
     toggleModelsPanel(which) {
       this.mpanels[which] = !this.mpanels[which];
+    },
+    openKeptCopies() {  // 💽 disk almost full: Settings → ⚡ Models kept on this Mac (app-made copies, removable)
+      this.tab = "settings";
+      this.$nextTick(() => {
+        const el = document.getElementById("kept-section");
+        this.settingsUnfold(el);
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+        this.loadKept();
+      });
     },
     openModelFolders() {
       this.tab = "settings";

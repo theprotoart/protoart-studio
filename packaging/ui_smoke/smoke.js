@@ -1068,6 +1068,10 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["disk-low", (vm) => { vm.queue = []; vm.tab = "create"; vm.diskLow = { free: 3.9 }; vm.diskLowShown = true;
+                             setTimeout(() => { const el = document.querySelector(".disk-low");
+                               if (!el || !/3\.9 GB free/.test(el.textContent) || !el.querySelector("button.link")) window.__errors.push("disk-low: note or its button missing");
+                               vm.diskLowShown = false; }, 150); }],
       ["settings-search", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "offline"; vm.settingsSearch(); }, 100); }],
       ["train-live", (vm) => { vm.tab = "train"; vm.train.mode = "lora"; vm.train.kind = "character";
                                vm.queue = [{ id: 77, cmd: "train_lora", state: "running", label: "cat", model: vm.train.model }];

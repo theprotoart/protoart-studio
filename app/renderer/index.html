@@ -1165,9 +1165,9 @@
           <label class="check"><input type="checkbox" :checked="form.fast" @change="toggleFast($event.target.checked)">
             ⚡ Fast mode <span class="hint">about 4× quicker, slightly softer detail</span></label>
         </div>
-        <div v-if="['flux2', 'flux3', 'moss'].includes(family) && (createFit || form.fit_draw === false)" class="span2 fast-row" :class="{on: form.fit_draw !== false}">
+        <div v-if="(['flux2', 'flux3', 'moss'].includes(family) || (createFit && createFit.how === 'esrgan') || fastFitFamily) && (createFit || form.fit_draw === false)" class="span2 fast-row" :class="{on: form.fit_draw !== false}">
           <label class="check" title="This size takes your Mac a long time (or more memory than it has), so the picture is drawn at half the width and height, then 🌾 Steppe, a small model, makes it twice as big in a few seconds. You get the size you picked, in a fraction of the time. Untick to draw it at full size."><input type="checkbox" :checked="form.fit_draw !== false" @change="form.fit_draw = $event.target.checked">
-            📐 Quick big picture <span class="hint" v-if="createFit && form.fit_draw !== false">drawn at {{ createFit.width }}×{{ createFit.height }}, then 🌾 Steppe makes it {{ form.width }}×{{ form.height }}<template v-if="!createFit.steppe_here"> (downloads Steppe, 0.45 GB, once)</template></span><span class="hint" v-else>off: drawn at full size (slower)</span></label>
+            📐 Quick big picture <span class="hint" v-if="createFit && createFit.how === 'esrgan' && form.fit_draw !== false">drawn at {{ createFit.width }}×{{ createFit.height }} (what fits in this Mac's memory), then enlarged to {{ form.width }}×{{ form.height }}: at full size macOS would move memory to the disk for every step</span><span class="hint" v-else-if="createFit && form.fit_draw !== false">drawn at {{ createFit.width }}×{{ createFit.height }}, then 🌾 Steppe makes it {{ form.width }}×{{ form.height }}<template v-if="!createFit.steppe_here"> (downloads Steppe, 0.45 GB, once)</template></span><span class="hint" v-else>off: drawn at full size (slower)</span></label>
         </div>
         <div v-if="family === 'moss'" class="span2 fast-row" :class="{on: form.moss_light}">
           <label class="check" title="MOSS-Image reads the prompt with a 9-billion-parameter model (about 7 GB; on 8 GB Macs it's read in pieces from the disk, once per new prompt). This reads it with the 2-billion one (Qwen3.5-2B, about 1.2 GB) and turns its answer into the 9B's with a Plato's Key: much quicker, close but not the same picture. Downloads Qwen3.5-2B (4.6 GB) and the key (17 MB) the first time"><input type="checkbox" v-model="form.moss_light">
@@ -1468,6 +1468,12 @@
                   :title="j.state==='running' ? 'Stop this job (the rest of the queue continues)' : 'Remove from queue'">✕</button>
         </div>
       </div>
+      <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
+        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
+        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
+        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
+        <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
         only {{ memLow.free }} GB is free and {{ memLow.swap }} GB has been moved to the disk. Quit apps you aren't using
         (browsers with many tabs, Discord, other image apps) and pictures get several times faster.<template v-if="memLow.sdxl"> On an 8 GB Mac, SD 1.5 models or ⚡ fast mode are also much quicker than SDXL.</template></span>
@@ -5214,6 +5220,12 @@
 
 
       <div v-if="busy" class="hint">{{ progressText }}{{ queue.length > 1 ? ' · ' + queue.length + ' jobs in queue' : '' }}</div>
+      <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
+        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
+        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
+        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
+        <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
         only {{ memLow.free }} GB is free and {{ memLow.swap }} GB has been moved to the disk. Quit apps you aren't using
         (browsers with many tabs, Discord, other image apps) and pictures get several times faster.<template v-if="memLow.sdxl"> On an 8 GB Mac, SD 1.5 models or ⚡ fast mode are also much quicker than SDXL.</template></span>
@@ -7054,6 +7066,12 @@
     </section>
 
     <section class="i2i-right">
+      <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
+        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
+        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
+        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
+        <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
         only {{ memLow.free }} GB is free and {{ memLow.swap }} GB has been moved to the disk. Quit apps you aren't using
         (browsers with many tabs, Discord, other image apps) and pictures get several times faster.<template v-if="memLow.sdxl"> On an 8 GB Mac, SD 1.5 models or ⚡ fast mode are also much quicker than SDXL.</template></span>
@@ -8045,7 +8063,7 @@
       <button class="link" @click="measureDownloads">how much space do they use?</button>
     </div>
     <label class="check"><input type="checkbox" v-model="dl.move"> Move the models already downloaded to the new folder</label>
-    <h3 class="sub">⚡ Models kept on this Mac <span class="hint">· load in seconds instead of a minute or more from an external drive</span></h3>
+    <h3 class="sub" id="kept-section">⚡ Models kept on this Mac <span class="hint">· load in seconds instead of a minute or more from an external drive</span></h3>
     <p class="hint">Models in a folder on an external drive load from it every time, and a slow drive can take a minute or more.
       Keep a copy of the ones you use most on this Mac's own drive and they load from here in seconds. The drive's files aren't
       changed; removing a copy deletes only the app's copy (it loads from the drive again). Most used first.</p>
@@ -8871,7 +8889,13 @@
             <span class="hint">opens the Finegrain enhancer in Tools</span>
           </div>
           <div v-if="busy" class="hint">{{ progressText }}{{ queue.length > 1 ? ' · ' + queue.length + ' jobs in queue' : '' }}</div>
-          <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
+          <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
+        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
+        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
+        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
+        <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
+      <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
         only {{ memLow.free }} GB is free and {{ memLow.swap }} GB has been moved to the disk. Quit apps you aren't using
         (browsers with many tabs, Discord, other image apps) and pictures get several times faster.<template v-if="memLow.sdxl"> On an 8 GB Mac, SD 1.5 models or ⚡ fast mode are also much quicker than SDXL.</template></span>
         <button class="ghost small" @click="memLowShown = false" title="Hide this note">✕</button></div>

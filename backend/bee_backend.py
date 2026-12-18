@@ -1236,6 +1236,13 @@ def handle_quick(cmd, a):
             fam = (all_models().get(a.get("model")) or {}).get("family")
             kind = {"flux2": "generate", "flux3": "generate", "moss": "moss"}.get(fam)
             w, h = int(a.get("width") or 0), int(a.get("height") or 0)
+            spec_ = all_models().get(a.get("model")) or {}
+            if not kind and fam and spec_.get("engine") == "mlx" and fam not in ("sdxl", "sd15", "h3") \
+                    and a.get("fit_memory", True) is not False:
+                # 📐 Z-Image, ERNIE, FLUX.1…: drawn at the size that fits this Mac, then enlarged (Real-ESRGAN)
+                fs = memory.fit_size(w, h, memory.fits_px(a.get("model"), "generate"))
+                if fs:
+                    out["fit"] = {"width": fs[0], "height": fs[1], "how": "esrgan", "steppe_here": True}
             if kind and a.get("fit_memory", True) is not False and w * h > memory.fits_px(
                     a.get("model"), "generate", defaults=kind):
                 from huggingface_hub import try_to_load_from_cache
@@ -3588,6 +3595,12 @@ def main():
             eng._cut_describe = a.get("describe")  # ✂️ Smart cut-out: what to cut out
             try:  # 🧠 room in memory for this job (stops what it doesn't use when memory is short)
                 memory.make_room(eng, kind)
+            except Exception:  # noqa: BLE001
+                log(traceback.format_exc())
+            try:  # 💽 macOS writes memory it runs out of to the startup disk: almost full, everything slows and stalls
+                low = memory.disk_low()
+                if low is not None:
+                    emit({"type": "disk_low", "free_gb": low, "job": mid})
             except Exception:  # noqa: BLE001
                 log(traceback.format_exc())
             eng.output_format = ("jpeg" if settings["image_format"] == "jpeg" else "png",

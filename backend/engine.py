@@ -2263,15 +2263,29 @@ class Engine:
             # 📐 Bigger than this Mac draws without running out of memory: draw at half the size, then 🌾 Steppe
             # makes it twice as big in seconds (FLUX.2 Klein / FLUX 3, which have the decoder Steppe works with).
             draw_w, draw_h = width, height
-            if (fam in ("flux2", "flux3") and not mlx_init and not pose and args.get("fit_memory", True) is not False
+            enlarge_how = None  # 📐 drawn smaller: "steppe" (2× in the decoder's space) or "esrgan" (Real-ESRGAN)
+            if (not mlx_init and not pose and args.get("fit_memory", True) is not False
                     and not args.get("_raw") and not transparent):
                 import memory
                 fit = memory.fits_px(model_id, "generate")
-                if width * height > fit and self._steppe_available():
-                    draw_w, draw_h = max(256, round(width / 32) * 16), max(256, round(height / 32) * 16)
-                    self.emit({"type": "drawn_size", "width": draw_w, "height": draw_h})
-                    self.emit({"type": "status", "msg": f"📐 Drawing at {draw_w}×{draw_h} (what fits in this Mac's "
-                                                        f"memory), then 🌾 Steppe makes it {width}×{height}"})
+                if fam in ("flux2", "flux3"):
+                    if width * height > fit and self._steppe_available():
+                        draw_w, draw_h = max(256, round(width / 32) * 16), max(256, round(height / 32) * 16)
+                        enlarge_how = "steppe"
+                        self.emit({"type": "drawn_size", "width": draw_w, "height": draw_h})
+                        self.emit({"type": "status", "msg": f"📐 Drawing at {draw_w}×{draw_h} (what fits in this Mac's "
+                                                            f"memory), then 🌾 Steppe makes it {width}×{height}"})
+                else:
+                    # 📐 Z-Image, ERNIE, FLUX.1 and the rest on a Mac under 24 GB: a picture bigger than fits sent macOS
+                    # into swap for every step (Z-Image at 1536×1536 on 8 GB: ~2 min a step, ~30 GB written to disk,
+                    # the disk's free space falling to almost nothing). Drawn at the size that fits, then enlarged.
+                    fs = memory.fit_size(width, height, fit)
+                    if fs:
+                        draw_w, draw_h = fs
+                        enlarge_how = "esrgan"
+                        self.emit({"type": "drawn_size", "width": draw_w, "height": draw_h})
+                        self.emit({"type": "status", "msg": f"📐 Drawing at {draw_w}×{draw_h} (what fits in this Mac's "
+                                                            f"memory), then enlarging it to {width}×{height}"})
             results = []
             for i in range(n):
                 if self.cancel_event.is_set():
@@ -2333,7 +2347,9 @@ class Engine:
                     out.unlink()
                 except OSError:
                     pass
-                if (draw_w, draw_h) != (width, height) and image.size == (draw_w, draw_h):
+                if enlarge_how == "esrgan" and image.size == (draw_w, draw_h):
+                    image = self._h3_enlarge(image, (width, height))  # (Real-ESRGAN, tiled; else plain resizing)
+                elif (draw_w, draw_h) != (width, height) and image.size == (draw_w, draw_h):
                     try:  # 🌾 to the size you asked for
                         image = self.steppe_upscale({"scale": 2, "seed": img_seed, "_return_image": True}, image=image,
                                                     on_event=on_event)
@@ -2360,7 +2376,8 @@ class Engine:
                 if step_reuse(args, steps) and spec["family"] in ("flux2", "flux3", "qwen21", "fibo2"):
                     settings["step_reuse"] = step_reuse(args, steps)  # ♻️ (the same seed without it differs a little)
                 if (draw_w, draw_h) != (width, height):
-                    settings["drawn_at"] = [draw_w, draw_h]  # 📐 then 🌾 Steppe 2×
+                    settings["drawn_at"] = [draw_w, draw_h]  # 📐 then 🌾 Steppe 2× (or Real-ESRGAN)
+                    settings["enlarged_with"] = enlarge_how
                 if o_i and o_i != p_i:
                     settings.update(original_prompt=o_i)
                     if args.get("enhance_prompt"):
