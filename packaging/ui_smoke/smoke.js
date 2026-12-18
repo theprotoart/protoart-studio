@@ -1068,6 +1068,10 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["queue-sampler", (vm) => { const j = { id: 9901, cmd: "generate", state: "queued", label: "x", model: "", steps: 7, cfg: 1, sampler: "Euler A", width: 1024, height: 1024 };
+                                  if (vm.jobSampler(j) !== "Euler A · 7 steps · CFG 1") window.__errors.push("queue-sampler: " + vm.jobSampler(j));
+                                  if (vm.jobSampler({ cmd: "generate", steps: 20 }) !== "default sampler · 20 steps") window.__errors.push("queue-sampler: default");
+                                  if (vm.jobSampler({ cmd: "make_video", steps: 8 }) !== "") window.__errors.push("queue-sampler: video"); }],
       ["lib-cache", (vm) => { const rows = [{ id: 901, path: "/p/901.png", thumb: "/t/901.jpg", prompt: "a fox", starred: false, loras: [], settings: { x: 1 } }];
                               vm.opts.hide_nsfw = false; vm.opts.sfw_mode = false; vm.opts.hide_people = false;
                               Object.assign(vm.lib, { text: "", seed: "", model: "", kind: "", starred: false, loras: [], color: "" });

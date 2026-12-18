@@ -2432,6 +2432,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🔍 Library search finds what you typed</b>: whole words in the prompt, not parts of words or the negative prompt (\"car\" found cartoon, scarf, mascara, carved and every picture whose negative prompt said cartoon: 192 pictures, where 20 had a car). A word also finds its plural; every word must be there; put \"a phrase\" in quotes; car* finds words that start with car; a number also finds that seed. <b>🎛 The queue shows each job's sampler</b>, steps and CFG",
               "<b>🔬 Compare with Z-Image, FLUX, MOSS…</b>: a comparison with a fast-engine model made every picture, then stopped with \"no images\" instead of the grid; fixed. Create also answers quicker when you change the size or model (it re-read your model folders on the external drive each time)",
               "<b>⚡ Quicker start on 8 GB Macs</b>: the Library shows your newest pictures the moment the app opens, as they were last time (\"as last time, updating…\" beside the count), then the up-to-date list replaces them (not with Hide NSFW or Hide People on). Its pictures no longer wait while the app lists your models, LoRAs and other folders (slow on an external drive; it took about a minute); it says \"Loading your pictures…\" until they're there. The app no longer loads your last model the moment it opens; it waits 20 seconds (or until you press Generate), so the window, the Library and the Chain canvas open first. Chain's steps show small thumbnails instead of full-size pictures, so a canvas with many big pictures opens quickly (click one to see it full size)",
               "<b>🔬 VisionPsy2 picture readers</b> (Settings → Options → 🧠 Pictures are read by): Tether AI Research's tiny vision models, built on Qwen3.5 0.8B for on-device use: <b>VisionPsy2 850M</b> (~1.8 GB once) and the pruned, quickest <b>490M</b> (~1 GB). Much lighter than Qwen3.5 4B on an 8 GB Mac, good at text in pictures, documents and scenes; their descriptions are shorter. They use the reader already set up (no llama.cpp, nothing extra to install). Licence: Apache 2.0, which its makers describe as “for research and educational purposes”",
@@ -13322,6 +13323,13 @@ const protoartApp = createApp({
         this.sentBack = rest;
         call(job.cmd, job.args).catch(() => {});  // its pictures arrive like any other job's
       }
+    },
+    jobSampler(j) {  // 🎛 "Euler A · 7 steps · CFG 1" for a queue row (pictures and comparisons)
+      if (!["generate", "compare"].includes(j.cmd)) return "";
+      const parts = [j.sampler || (j.steps ? "default sampler" : "")];
+      if (j.steps) parts.push(`${j.steps} steps`);
+      if (j.cfg != null && j.cfg !== "") parts.push(`CFG ${+(+j.cfg).toFixed(2)}`);
+      return parts.filter(Boolean).join(" · ");
     },
     jobSize(j) {  // 📐 "832×1216 · 2:3" for a queue row (when the job has a size)
       const w = +j.width, h = +j.height;

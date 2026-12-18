@@ -172,7 +172,8 @@
       <!-- Library: search and filters -->
       <div v-else-if="tab==='library'" class="slot-library">
         <div class="slot-line">
-          <input v-model="lib.text" placeholder="Search prompts or a seed…" @input="queryLibraryDebounced">
+          <input v-model="lib.text" placeholder="Search prompts or a seed…" @input="queryLibraryDebounced"
+                 title="Whole words in the prompt (a word also finds its plural; every word must be there). &quot;a phrase&quot; in quotes; car* for words that start with car; a number also finds that seed">
           <input v-model="lib.seed" class="amber-num lib-seed" inputmode="numeric" placeholder="seed"
                  title="Show only pictures made with exactly this seed" @input="queryLibraryDebounced">
           <span class="sel-stack">
@@ -1443,6 +1444,7 @@
             <button v-if="j.prompt" class="ghost job-more" @click="jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]}" :title="jobOpen[j.id] ? 'Hide the prompt' : 'Show the whole prompt'">{{ jobOpen[j.id] ? '▴' : '▾' }}</button>
             <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
             <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
+            <span v-if="jobSampler(j)" class="hint job-sampler" title="The sampler, steps and CFG this job uses">🎛 {{ jobSampler(j) }}</span>
           </div>
           <div v-if="j.prompt && jobOpen[j.id]" class="job-prompt">{{ j.prompt }}
             <button class="link" @click="copyText(j.prompt)" title="Copy this prompt">📋 copy</button></div>
@@ -7218,6 +7220,7 @@
             <button v-if="j.prompt" class="ghost job-more" @click="jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]}" :title="jobOpen[j.id] ? 'Hide the prompt' : 'Show the whole prompt'">{{ jobOpen[j.id] ? '▴' : '▾' }}</button>
             <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
             <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
+            <span v-if="jobSampler(j)" class="hint job-sampler" title="The sampler, steps and CFG this job uses">🎛 {{ jobSampler(j) }}</span>
           </div>
           <div v-if="j.prompt && jobOpen[j.id]" class="job-prompt">{{ j.prompt }}
             <button class="link" @click="copyText(j.prompt)" title="Copy this prompt">📋 copy</button></div>

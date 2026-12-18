@@ -448,6 +448,7 @@ class JobQueue:
                         height=a.get("height"), strength=a.get("strength") if a.get("init_image") else None,
                         enhance=bool(a.get("enhance_prompt")), faces=bool(a.get("restore_faces")),
                         fast=bool(a.get("fast")), nsfw_prompt=content.prompt_flag(a.get("prompt")),
+                        sampler=samplers.label(a.get("sampler")) or None, cfg=a.get("cfg"),  # 🎛 shown in the queue
                         engine=a.get("ui_engine") or None,  # ⚡ the SDXL fast engine: its own time-left figures
                         # which tab made it: the live preview shows only there (Create or Image to image)
                         i2i=bool(a.get("init_image") or (isinstance(a.get("control"), dict) and a["control"].get("type"))),
@@ -462,6 +463,7 @@ class JobQueue:
             except Exception:
                 cells = 1
             info.update(steps=b.get("steps"), images=cells, width=b.get("width"), height=b.get("height"),
+                        sampler=samplers.label(b.get("sampler")) or None, cfg=b.get("cfg"),
                         model=b.get("model"), loras=[{"name": l.get("name"), "weight": l.get("weight", 1.0)}
                                                      for l in (b.get("loras") or []) if isinstance(l, dict)])
         elif j["cmd"] in ("train_lora", "train_embedding"):

@@ -73,7 +73,7 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual([r["prompt"] for r in self.lib.query(loras=["pixel", "watercolor"])], ["two"])
         used = {u["name"]: u["count"] for u in self.lib.used_loras()}
         self.assertEqual(used, {"pixel": 2, "watercolor": 2})
-        rec = self.lib.query(loras=["watercolor"], text="thr")[0]
+        rec = self.lib.query(loras=["watercolor"], text="three")[0]  # (whole words: test_library_search_words.py)
         self.assertEqual(rec["loras"], [{"name": "watercolor", "weight": 0.7}])
 
     def test_search_by_seed(self):

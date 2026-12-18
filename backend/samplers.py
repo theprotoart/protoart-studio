@@ -123,6 +123,21 @@ def recommended_steps(family, sampler_id, model_default=None):
 OTHER_SAMPLERS = {"default": ("Model default", None, {}, None)}  # models added from Hugging Face
 
 
+def label(sampler_id):
+    """🎛 A sampler's name for the queue ("Euler A", "DPM++ 2M Karras"…) from any table; "" when unknown or not set."""
+    if not sampler_id:
+        return ""
+    sid = str(sampler_id)
+    if sid == "er_sde":
+        return "ER-SDE"
+    if sid == "dpmpp_sde":
+        return "DPM++ SDE"
+    for t in (UNET_SAMPLERS, FLOW_SAMPLERS, FLOW_DT, OTHER_SAMPLERS):
+        if sid in t:
+            return t[sid][0].split(" (")[0]
+    return sid.replace("_", " ")
+
+
 def table_for(family):
     if family == "ernie":
         return FLOW_SAMPLERS

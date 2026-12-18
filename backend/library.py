@@ -58,10 +58,52 @@ PRESET_KEYS = (
 )
 
 
+def search_terms(text):
+    """🔍 The Library's search words: ["car", "red dress", "neon*"] from 'car "red dress" neon*' (lower case)."""
+    import re as _re
+    out = []
+    for phrase, word in _re.findall(r'"([^"]+)"|(\S+)', str(text or "").lower()):
+        t = (phrase or word).strip().strip(",.;:!?()[]{}")
+        if t:
+            out.append(t)
+    return out[:12]
+
+
+_word_res = {}
+
+
+def _term_re(t):
+    """A search word as a pattern: whole word, plural s / es allowed; "car*": words that start with car."""
+    import re as _re
+    r = _word_res.get(t)
+    if r is None:
+        if not _re.fullmatch(r"[\w\s*'-]+", t):  # ("100%", "c++", "1:1": as they are, anywhere)
+            r = _word_res[t] = _re.compile(_re.escape(t), _re.I)
+            return r
+        if t.endswith("*") and len(t) > 1:
+            body = _re.escape(t[:-1]) + r"\w*"
+        else:
+            body = r"\s+".join(_re.escape(w) for w in t.split()) + r"(?:s|es)?"
+        r = _word_res[t] = _re.compile(r"(?<![\w])" + body + r"(?![\w])", _re.I)
+    return r
+
+
+def _words_match(prompt, terms_json):
+    """SQLite function: 1 when every search word is in the prompt as a whole word."""
+    if not prompt:
+        return 0
+    try:
+        terms = json.loads(terms_json)
+    except ValueError:
+        return 0
+    return int(all(_term_re(t).search(prompt) for t in terms))
+
+
 class Library:
     def __init__(self, db_path):
         self._lock = threading.Lock()
         self._db = sqlite3.connect(str(db_path), check_same_thread=False)
+        self._db.create_function("words_match", 2, _words_match, deterministic=True)  # 🔍 the Library's search
         import paths as _paths
         for suffix in ("", "-wal", "-shm"):  # the database holds your saved keys: readable by your account only
             _paths.private(str(db_path) + suffix, 0o600)
@@ -205,8 +247,8 @@ class Library:
         """Search images.
 
         loras: list of LoRA names; an image matches only if it used ALL of them.
-        text: matched against prompt and negative prompt (case-insensitive substring); a plain number also
-              matches images made with that seed.
+        text: whole words in the prompt (search_terms: every word, "a phrase", car* for words starting with car;
+              a word also finds its plural); a plain number also matches images made with that seed.
         seed: only images made with exactly this seed.
         hide_nsfw: leave out pictures that count as NSFW (see NSFW_SQL).
         hide_people: leave out pictures of people (their prompt says so, or faces were found in them).
@@ -236,14 +278,17 @@ class Library:
         if kind:
             where.append("i.kind = ?")
             params.append(kind)
-        if text:
-            pat = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        if text and text.strip():
+            # 🔍 whole words in the prompt (not the negative prompt): "car" finds "car" and "cars", not "cartoon",
+            # "scarf", "mascara" or a negative prompt's "cartoon" (it found 192 of 695 pictures for "car"; 20 are cars).
+            # Every word must be there; "a phrase" in quotes is found as it is; car* finds words that start with car.
+            terms = search_terms(text)
             if text.strip().lstrip("-").isdigit():
-                where.append("(i.prompt LIKE ? ESCAPE '\\' OR i.negative_prompt LIKE ? ESCAPE '\\' OR i.seed = ?)")
-                params += [pat, pat, int(text.strip())]
-            else:
-                where.append("(i.prompt LIKE ? ESCAPE '\\' OR i.negative_prompt LIKE ? ESCAPE '\\')")
-                params += [pat, pat]
+                where.append("(i.seed = ? OR words_match(i.prompt, ?))")
+                params += [int(text.strip()), json.dumps(terms)]
+            elif terms:
+                where.append("words_match(i.prompt, ?)")
+                params.append(json.dumps(terms))
         for name in loras or []:
             where.append("EXISTS (SELECT 1 FROM image_loras l WHERE l.image_id = i.id AND l.lora = ?)")
             params.append(name)
