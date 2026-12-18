@@ -75,6 +75,32 @@ def _family(base, cls=None):
     return "ernie"
 
 
+def _preview_key(w):
+    """🖼 What a model's preview colours are learned and kept under: its family, or its model class / base for one
+    the app doesn't know by name (a model added to fast_models.json)."""
+    fam = getattr(w, "family", "") or "generic"
+    if fam == "generic":
+        return "cls:" + str(getattr(w, "cls_path", "") or getattr(w, "base", "") or "unknown")
+    return fam
+
+
+def _learn_preview(w, out):
+    """🖼 After a picture: learn how this model's latents map to colours (preview.learn), for its next live previews."""
+    st = getattr(w, "hooks_state", {}) or {}
+    grid, key = st.get("final_grid"), st.get("final_key")
+    if grid is None or not key or not out:
+        return
+    try:
+        import preview
+        from PIL import Image
+        with Image.open(out) as im:
+            preview.learn(key, grid, im.convert("RGB"))
+    except Exception as e:  # noqa: BLE001
+        print("[mlx] preview colours not learned:", e, file=sys.stderr, flush=True)
+    finally:
+        st["final_grid"] = None
+
+
 # 🖼 the generic-class models with a live preview: Z-Image (FLUX.1's autoencoder; it showed "the live preview shows
 # here after the first steps…" all the way to the end). Qwen-Image 2.1, Krea 2, FIBO 2 and Ideogram 4: not yet.
 PREVIEW_GENERIC = ("zimage",)
@@ -1675,7 +1701,8 @@ class _Hooks:
             gc.collect()
             mx.clear_cache()
 
-    def call_in_loop(self, t, seed, prompt, latents, config, time_steps):
+    def call_in_loop(self, t, seed, prompt, latents, config, time_steps, denoised=None):
+        # (denoised: the model's guess of the finished picture, where the model gives it (Krea 2): the best preview)
         st = getattr(self.w, "hooks_state", {})
         if cancel.is_set():
             raise Cancelled()
@@ -1686,9 +1713,39 @@ class _Hooks:
         send({"type": "progress", "step": min(done, steps), "steps": steps})
         now = time.time()
         fam_ = getattr(self.w, "family", "")
-        if st.get("preview") and done < steps and now - st.get("last", 0) > 1.5 \
-                and (not getattr(self.w, "cls_path", None) or fam_ in PREVIEW_GENERIC) \
-                and fam_ != "flux3":  # no live preview for FLUX 3 yet
+        known = fam_ in ("flux", "flux2", "ernie") and not getattr(self.w, "cls_path", None) or fam_ in PREVIEW_GENERIC
+        if st.get("preview") and done < steps and now - st.get("last", 0) > 1.5 and not known:
+            # 🖼 every other model (Qwen-Image 2.1, Krea 2, FLUX 3, Ideogram 4, FIBO 2, and any the fast engine adds
+            # later): its latents laid out as a grid whatever their shape, coloured by what was learned from its last
+            # finished picture (or, the first time, by their main directions): preview.any_model_preview
+            try:
+                import numpy as np
+                import mlx.core as mx
+                import preview
+                h, w = int(getattr(config, "height", 0) or st.get("height") or 1024), \
+                    int(getattr(config, "width", 0) or st.get("width") or 1024)
+                key = _preview_key(self.w)
+                cur = preview.to_grid(np.array((denoised if denoised is not None else latents).astype(mx.float32)), h, w)
+                if denoised is None:
+                    try:
+                        sig = np.array(config.scheduler.sigmas, dtype=np.float32).reshape(-1)
+                        cur = preview.x0_guess(st.get("prev_grid"), cur, sig[t], sig[t + 1])
+                    except Exception:  # noqa: BLE001  (no sigmas: the step as it is)
+                        pass
+                send({"type": "preview", "src": preview.any_model_preview(cur, key, st)})
+                st["last"] = now
+            except Exception as e:  # noqa: BLE001
+                print("[mlx] preview failed:", e, file=sys.stderr, flush=True)
+        if st.get("preview") and not known:
+            try:
+                import numpy as np
+                import mlx.core as mx
+                import preview
+                st["prev_grid"] = preview.to_grid(np.array(latents.astype(mx.float32)),
+                                                  int(getattr(config, "height", 0) or 1024), int(getattr(config, "width", 0) or 1024))
+            except Exception:  # noqa: BLE001
+                st["prev_grid"] = None
+        if st.get("preview") and done < steps and now - st.get("last", 0) > 1.5 and known:
             try:
                 import numpy as np
                 import mlx.core as mx
@@ -1714,6 +1771,18 @@ class _Hooks:
     def call_after_loop(self, seed, prompt, latents, config):
         if getattr(self.w, "keep_final", False):  # ✂️ AlphaAnything: the final latents, for the alpha branch
             self.w.final = (latents, int(config.height), int(config.width))
+        st = getattr(self.w, "hooks_state", {})
+        fam_ = getattr(self.w, "family", "")
+        known = fam_ in ("flux", "flux2", "ernie") and not getattr(self.w, "cls_path", None) or fam_ in PREVIEW_GENERIC
+        if st.get("preview") and not known:  # 🖼 the finished latents: the preview's colours are learned from them and the picture
+            try:
+                import numpy as np
+                import mlx.core as mx
+                import preview
+                st["final_grid"] = preview.to_grid(np.array(latents.astype(mx.float32)), int(config.height), int(config.width))
+                st["final_key"] = _preview_key(self.w)
+            except Exception:  # noqa: BLE001
+                st["final_grid"] = None
 
 
 
@@ -1820,6 +1889,7 @@ def main():
                 _peak_gb(reset=True)
                 out = worker.generate(msg)
                 send({"type": "done", "path": out, "peak_gb": _peak_gb()})
+                _learn_preview(worker, out)
             elif cmd == "seedvr2":  # 🌱 SeedVR2 3B (4-bit) upscale, nothing else kept loaded
                 _peak_gb(reset=True)
                 out = worker.seedvr2(msg)

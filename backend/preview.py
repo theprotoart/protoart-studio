@@ -127,3 +127,142 @@ def latent_to_data_url(lat, family, max_side=384, quality=72):
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=quality)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+# ---------------------------------------------------------------- 🖼 a live preview for any model
+# A model the app has no colour table for (Qwen-Image 2.1, Krea 2, FLUX 3, Ideogram 4, FIBO 2, and any model the fast
+# engine adds later) still gets a live preview:
+#   1. to_grid lays its latents out as (channels, h, w), whatever shape the model keeps them in: a picture's grid at
+#      1/8, 1/16 or 1/32 of the size, with or without a batch / frame axis, or a sequence of tokens (packed patches
+#      become extra channels at the token's grid);
+#   2. learn() fits, after each finished picture, the least-squares mix of those channels that gives the picture's
+#      colours (kept in preview_colours.json, averaged over pictures), so from the second picture on the preview has
+#      the model's real colours;
+#   3. before that, the first time a model is used, its three main directions (principal components) are shown as
+#      colours: the shapes and light come through, the colours are not the real ones yet.
+
+SCALES = (8, 16, 32, 4)
+_MAPS = None
+
+
+def _maps_file():
+    import os
+    from pathlib import Path
+    return Path(os.environ.get("PROTOART_HOME") or (Path.home() / ".protoartstudio")) / "preview_colours.json"
+
+
+def _maps():
+    global _MAPS
+    if _MAPS is None:
+        try:
+            import json
+            _MAPS = json.loads(_maps_file().read_text())
+        except Exception:  # noqa: BLE001
+            _MAPS = {}
+    return _MAPS
+
+
+def to_grid(lat, height, width):
+    """Latents of any layout -> (C, h, w) float32 for a picture of height × width."""
+    a = np.asarray(lat, dtype=np.float32)
+    shape = a.shape
+    for f in SCALES:
+        h, w = height // f, width // f
+        if h < 2 or w < 2:
+            continue
+        # channels first: (..., C, [frames,] h, w)
+        if a.ndim >= 3 and shape[-2:] == (h, w):
+            g = a.reshape(-1, h, w)
+            return g
+        # channels last: (..., h, w, C)
+        if a.ndim >= 3 and shape[-3:-1] == (h, w):
+            return np.moveaxis(a.reshape(h, w, -1), -1, 0)
+    flat = a.reshape(-1, shape[-1]) if a.ndim >= 2 else None
+    if flat is not None:
+        n = flat.shape[0]
+        for f in SCALES:
+            h, w = height // f, width // f
+            if h >= 2 and w >= 2 and n == h * w:  # a sequence of tokens, row by row
+                return flat.T.reshape(-1, h, w)
+    raise ValueError(f"latents shaped {shape} don't match a {width}×{height} picture")
+
+
+def _to_url(rgb, max_side=384, quality=72):
+    from PIL import Image
+    img = Image.fromarray(rgb)
+    scale = max_side / max(img.size)
+    if scale > 1:
+        img = img.resize((round(img.width * scale), round(img.height * scale)), Image.BILINEAR)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=quality)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _pca_rgb(g, st=None):
+    """The latents' three main directions as colours (signs kept steady between steps, via `st`)."""
+    c, h, w = g.shape
+    x = g.reshape(c, -1).T
+    x = x - x.mean(axis=0, keepdims=True)
+    step = max(1, x.shape[0] // 4096)
+    _, _, vt = np.linalg.svd(x[::step], full_matrices=False)
+    basis = vt[:3]
+    if basis.shape[0] < 3:
+        basis = np.vstack([basis, np.zeros((3 - basis.shape[0], c), np.float32)])
+    prev = (st or {}).get("pca_basis")
+    if prev is not None and prev.shape == basis.shape:
+        for i in range(3):
+            if float(basis[i] @ prev[i]) < 0:
+                basis[i] = -basis[i]
+    elif prev is None:
+        for i in range(3):  # (a fixed sign: the largest weight positive)
+            if basis[i, np.argmax(np.abs(basis[i]))] < 0:
+                basis[i] = -basis[i]
+    if st is not None:
+        st["pca_basis"] = basis
+    y = x @ basis.T
+    lo, hi = np.percentile(y, 2, axis=0), np.percentile(y, 98, axis=0)
+    y = (y - lo) / np.maximum(hi - lo, 1e-6)
+    return (np.clip(y, 0, 1).reshape(h, w, 3) * 255).astype(np.uint8)
+
+
+def colours(g, key, st=None):
+    """(h, w, 3) uint8: the learned colours for `key` when there are some for this many channels, else PCA."""
+    m = _maps().get(key)
+    if m and len(m.get("w") or []) == g.shape[0] + 1:
+        wb = np.asarray(m["w"], dtype=np.float32)  # (C + 1, 3): the channels' mix, then the bias
+        rgb = np.einsum("chw,cr->hwr", g, wb[:-1]) + wb[-1]
+        return (np.clip((rgb + 1.0) / 2.0, 0, 1) * 255).astype(np.uint8)
+    return _pca_rgb(g, st)
+
+
+def any_model_preview(g, key, st=None):
+    return _to_url(colours(g, key, st))
+
+
+def learn(key, g, image, keep=0.5):
+    """After a finished picture: fit how latents `g` (C, h, w) mix into the picture's colours, and keep it under `key`
+    (averaged with what was learned before: `keep` of the old)."""
+    from PIL import Image
+    c, h, w = g.shape
+    if c > 512 or h * w < (c + 1) * 4:
+        return False
+    small = np.asarray(image.convert("RGB").resize((w, h), Image.BOX), dtype=np.float32) / 127.5 - 1.0
+    x = np.concatenate([g.reshape(c, -1).T, np.ones((h * w, 1), np.float32)], axis=1)
+    sol, *_ = np.linalg.lstsq(x, small.reshape(-1, 3), rcond=None)
+    if not np.isfinite(sol).all():
+        return False
+    maps = _maps()
+    old = maps.get(key)
+    if old and len(old.get("w") or []) == c + 1:
+        sol = keep * np.asarray(old["w"], dtype=np.float32) + (1 - keep) * sol
+    maps[key] = {"w": np.round(sol, 5).tolist(), "n": int((old or {}).get("n", 0)) + 1}
+    try:
+        import json
+        f = _maps_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(maps))
+        tmp.replace(f)
+    except OSError:
+        pass
+    return True
