@@ -1068,6 +1068,17 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["lib-cache", (vm) => { const rows = [{ id: 901, path: "/p/901.png", thumb: "/t/901.jpg", prompt: "a fox", starred: false, loras: [], settings: { x: 1 } }];
+                              vm.opts.hide_nsfw = false; vm.opts.sfw_mode = false; vm.opts.hide_people = false;
+                              Object.assign(vm.lib, { text: "", seed: "", model: "", kind: "", starred: false, loras: [], color: "" });
+                              vm.libToCache(rows);
+                              const saved = JSON.parse(localStorage.getItem("protoart.libFirstPage"));
+                              if (!saved || saved[0].settings) window.__errors.push("lib-cache: not saved, or saved with settings");
+                              const was = vm.lib.results; vm.lib.results = []; vm.libFromCache();
+                              if (vm.lib.results.length !== 1 || !vm.libFromSaved) window.__errors.push("lib-cache: not shown from the saved page");
+                              vm.opts.hide_nsfw = true; vm.lib.results = []; vm.libFromCache();
+                              if (vm.lib.results.length) window.__errors.push("lib-cache: shown with Hide NSFW on");
+                              vm.opts.hide_nsfw = false; vm.lib.results = was; vm.libFromSaved = false; localStorage.removeItem("protoart.libFirstPage"); }],
       ["chain-thumbs", (vm) => { vm.tab = "flow"; vm.flow.tpl = false; vm.flowThumbs["/big/result.png"] = "/thumbs/7.jpg";
                                  vm.flow.nodes = [{ ...vm.flow.nodes[0] || {}, id: 1, type: "make", prompt: "a cat", result: "/big/result.png", status: "", x: 40, y: 40 }];
                                  vm.flow.links = [];

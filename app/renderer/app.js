@@ -9,6 +9,7 @@ const listeners = [];
 const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
+const LIB_CACHE_KEY = "protoart.libFirstPage";  // 🖼 the Library's newest pictures, shown at once on start-up
 const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize", "gradient_map"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
@@ -2065,7 +2066,7 @@ const protoartApp = createApp({
         { id: "newyear", label: "New Year's", icon: "🎆", holiday: true, title: "New Year's: midnight blue and champagne gold, star lamps, and stickers (clinking glasses, fireworks, a party hat, a clock at midnight, streamers)" },
       ],
       sys: {},
-      libLoading: 0, libEverLoaded: false,  // 🖼 the Library's pictures are on their way
+      libLoading: 0, libEverLoaded: false, libFromSaved: false,  // 🖼 the Library's pictures are on their way
       models: [],
       samplers: [],
       loras: [],
@@ -2431,7 +2432,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
-              "<b>⚡ Quicker start on 8 GB Macs</b>: the Library's pictures no longer wait while the app lists your models, LoRAs and other folders (slow on an external drive; it took about a minute); it says \"Loading your pictures…\" until they're there. The app no longer loads your last model the moment it opens; it waits 20 seconds (or until you press Generate), so the window, the Library and the Chain canvas open first. Chain's steps show small thumbnails instead of full-size pictures, so a canvas with many big pictures opens quickly (click one to see it full size)",
+              "<b>⚡ Quicker start on 8 GB Macs</b>: the Library shows your newest pictures the moment the app opens, as they were last time (\"as last time, updating…\" beside the count), then the up-to-date list replaces them (not with Hide NSFW or Hide People on). Its pictures no longer wait while the app lists your models, LoRAs and other folders (slow on an external drive; it took about a minute); it says \"Loading your pictures…\" until they're there. The app no longer loads your last model the moment it opens; it waits 20 seconds (or until you press Generate), so the window, the Library and the Chain canvas open first. Chain's steps show small thumbnails instead of full-size pictures, so a canvas with many big pictures opens quickly (click one to see it full size)",
               "<b>🔬 VisionPsy2 picture readers</b> (Settings → Options → 🧠 Pictures are read by): Tether AI Research's tiny vision models, built on Qwen3.5 0.8B for on-device use: <b>VisionPsy2 850M</b> (~1.8 GB once) and the pruned, quickest <b>490M</b> (~1 GB). Much lighter than Qwen3.5 4B on an 8 GB Mac, good at text in pictures, documents and scenes; their descriptions are shorter. They use the reader already set up (no llama.cpp, nothing extra to install). Licence: Apache 2.0, which its makers describe as “for research and educational purposes”",
               "<b>✂ BiRefNet V2 in Cut out</b> (Tools → ✂ Cut out, and every step that uses it): four new finders from the new BiRefNet: <b>V2 finest edges</b> (hair, wires, nets, glass), <b>V2 lite</b> (about twice as quick), <b>V2 big subject</b> (one main subject in a large photo) and <b>V2 hidden things</b> (animals or things that blend in). Each downloads once (144-354 MB; Macs with 16 GB or more get the full-precision file). <b>🎲 × variations in Chain</b>: beside the seed, run the whole chain 2-20 times with another seed each time, seed +1, +2… or random seeds, like DiffusionBee's number of images; tools before the first picture run once",
               "<b>🧬 RefMods in Video</b> (Video → 🧬 RefMods): MiniMax-H3 RefMods are small ready-made files (1-2 MB) that hold a person or a thing, already read by the video model, so it doesn't have to look at a picture. Add up to 8, call them &lt;Subject 1&gt;, &lt;Subject 2&gt;… in the description (✚ in the words puts the tag in), and set each one's strength (below 1 keeps the overall look and lets go of the detail) and copies (2-3 for a stronger likeness). They work beside a ⭐ Reference or a 🖼 start picture, with 🎯 Best motion or 🚀 3 steps. Use only people who agreed to it",
@@ -6268,6 +6269,7 @@ const protoartApp = createApp({
     window.addEventListener("pointerdown", (e) => {  // 🧰 Chain → ＋ Tools ▾ closes when you click anywhere else
       if (this.flowUi && this.flowUi.toolsMenu && !(e.target.closest && e.target.closest(".flow-tools-wrap"))) this.flowUi.toolsMenu = false;
     }, true);
+    this.libFromCache();  // 🖼 the newest pictures at once, as last time (the Library's own list follows)
     setTimeout(() => this.askFastCheck(), 2500);  // 📋 ⏱ 📐 Create's notes for the model picked when the app opens
     if (!this.opts.ui_mode) {  // new here: Basic; already using the app: Advanced (nothing disappears)
       let had = {};
@@ -16810,6 +16812,32 @@ const protoartApp = createApp({
       this.libLoras = await call("library_loras");
       await this.queryLibrary();
     },
+    // 🖼 The Library's first page, kept on this Mac (localStorage) so it shows the moment the app opens, before the
+    // Python side has started (DiffusionBee does the same with its history.json). Only the unfiltered first page;
+    // replaced by the real list as soon as it comes.
+    libPlain() {
+      const l = this.lib;
+      return !l.text && !String(l.seed ?? "").trim() && !l.model && !l.kind && !l.starred && !(l.loras || []).length && !l.color;
+    },
+    libFromCache() {
+      // (not with Hide NSFW, safe-for-work mode or Hide People on: those wait for the real, filtered list)
+      if (this.lib.results.length || !this.libPlain() || this.hideNsfw || this.opts.hide_people) return;
+      try {
+        const rows = JSON.parse(localStorage.getItem(LIB_CACHE_KEY) || "null");
+        if (Array.isArray(rows) && rows.length) {
+          this.lib.results = rows;
+          this.libFromSaved = true;
+        }
+      } catch { /* (no saved page: the Library loads as before) */ }
+    },
+    libToCache(rows) {
+      try {
+        const keep = rows.map(({ settings, settings_json, ...r }) => r);  // (the settings come with the real list)
+        let text = JSON.stringify(keep);
+        if (text.length > 2_500_000) text = JSON.stringify(keep.slice(0, 60));
+        localStorage.setItem(LIB_CACHE_KEY, text);
+      } catch { /* (storage full: no saved page) */ }
+    },
     async queryLibrary(more = false) {
       const PAGE = 120; // small pages keep older Macs smooth with big libraries
       if (more !== true) this.loadContentStatus();
@@ -16827,7 +16855,9 @@ const protoartApp = createApp({
         this.libLoading--;
       }
       this.libEverLoaded = true;
+      this.libFromSaved = false;
       this.lib.results = more === true ? this.lib.results.concat(rows) : rows;
+      if (more !== true && this.libPlain() && !this.hideNsfw && !this.opts.hide_people) this.libToCache(rows);
       this.libHasMore = rows.length === PAGE;
     },
     findSeed(seed) {
