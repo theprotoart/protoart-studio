@@ -3051,8 +3051,11 @@ def _handle_line(line):
         # Image -> prompt is quick and the user is waiting on it, so it jumps the queue.
         jobs.put(job, front=cmd in ("fibo_caption", "interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))
         return
-    if cmd in NET_QUICK:  # these wait on the internet: never hold up the other buttons while they do
+    if cmd in NET_QUICK or cmd in LIB_QUICK:  # the internet, or 🖼 the Library: never wait behind other commands
         threading.Thread(target=run_quick, args=(mid, cmd, a), daemon=True).start()
+        return
+    if cmd in SCAN_QUICK:  # 📂 listing folders (external drives can take a while): one at a time, in their own lane
+        _scan_lane().put((mid, cmd, a))
         return
     run_quick(mid, cmd, a)
 
@@ -3128,7 +3131,39 @@ NET_QUICK = ("style_preview_save", "select_object", "film_preview", "fx_preview"
              "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts")  # (that one isn't online, but can take a while for a big folder)
 
 
+# 🖼 The Library's own reads: they only read library.sqlite (its lock, check_same_thread=False) and its thumbnails, so
+# they run in their own thread. At start-up they waited in line behind the models, LoRAs, embeddings and DiffusionBee
+# folders being listed (folders on external drives): the Library showed "0 images" for about a minute.
+LIB_QUICK = {"library_query", "library_get", "library_loras", "thumbs_for_paths", "content_status"}
+# 📂 Commands that list folders (models, LoRAs, embeddings… often on an external drive, which can take tens of seconds
+# to wake up): one after another in their own thread, so the commands behind them (the Library, the queue, buttons)
+# don't wait. Before, they ran in the thread that reads the app's messages, so nothing else was even read meanwhile.
+SCAN_QUICK = {"list_models", "list_loras", "list_embeddings", "list_vaes", "list_controlnets", "control_types",
+              "diffusionbee_info", "folders_get", "train_scan", "drawthings_scan", "refmod_list"}
+_scan_q = None
+_scan_q_lock = threading.Lock()
+
+
+def _scan_lane():
+    global _scan_q
+    with _scan_q_lock:
+        if _scan_q is None:
+            import queue as _queue
+            _scan_q = _queue.Queue()
+
+            def work():
+                while True:
+                    mid, cmd, a = _scan_q.get()
+                    run_quick(mid, cmd, a)
+            threading.Thread(target=work, daemon=True).start()
+    return _scan_q
+
+
+SLOW_QUICK_S = 3.0  # (a quick command slower than this is written to the log, with how long it took)
+
+
 def run_quick(mid, cmd, a):
+    t0 = time.time()
     try:
         emit({"type": "result", "id": mid, "data": handle_quick(cmd, a)})
     except KeyError:
@@ -3137,6 +3172,10 @@ def run_quick(mid, cmd, a):
         plain = isinstance(e, ValueError) or type(e).__name__ == "UserError"  # the commands' own messages: plain words
         log(f"[{cmd}] {e}" if plain else traceback.format_exc())  # (a message for you, e.g. "No shape found", isn't a crash)
         emit({"type": "error", "id": mid, "msg": str(e) if plain else friendly_error(e)})
+    finally:
+        took = time.time() - t0
+        if took > SLOW_QUICK_S:
+            log(f"[slow] {cmd} took {took:.1f}s")
 
 
 _convert_picked = set()  # files and folders picked in Tools → Convert this session (their .tdict files may be converted)

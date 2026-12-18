@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.48 (not released yet)
+- 🖼 Library at start-up: `LIB_QUICK` (library reads in their own threads) and `SCAN_QUICK` (folder listing: list_models, list_loras… in one lane of its own) so the reader thread never waits on an external drive; `[slow] <cmd> took Ns` in the log for quick commands over 3 s; "Loading your pictures…" (`libLoading`, `libEverLoaded`). Test: test_library_lane.py.
 - ⚡ Quicker start on Macs under 12 GB: the start-up model preload waits 20 s (was 1.5 s). 🖼 Chain's step pictures use the Library's 384-px thumbnails (`thumbs_for_paths`, `Library.ids_for_paths`, `flowPic`) instead of full-size files. Tests: test_chain_thumbs.py, UI smoke chain-thumbs.
 - 🔬 VisionPsy2 picture readers (`vlm.SMALL`: qvac/VisionPsy2-850M, qvac/VisionPsy2-490M, BF16, revision main, not pinned yet): run by the Qwen reader's venv (mlx-vlm 0.7.4 reads qwen3_5 HF checkpoints, `sanitize`), `template_kw` enable_thinking False; `reader_set` visionpsy2 / visionpsy2_490. Tests: test_vlm_visionpsy2.py, UI smoke reader-visionpsy2.
 - ✂ BiRefNet-V2 finders in `postprocess/cutout.py` (`V2`, `v2_file`): ZhengPeng7/BiRefNet-V2-{DIS5K, _lite-DIS5K, HRSOD, COD} official ONNX exports (`onnx/model.onnx`; `model_quantized.onnx` for the full-size ones under 16 GB), same pre/post-processing as v1 (logits → sigmoid). Weights MIT + DINOv3 License, downloaded on first use.

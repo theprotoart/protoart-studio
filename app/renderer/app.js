@@ -2065,6 +2065,7 @@ const protoartApp = createApp({
         { id: "newyear", label: "New Year's", icon: "🎆", holiday: true, title: "New Year's: midnight blue and champagne gold, star lamps, and stickers (clinking glasses, fireworks, a party hat, a clock at midnight, streamers)" },
       ],
       sys: {},
+      libLoading: 0, libEverLoaded: false,  // 🖼 the Library's pictures are on their way
       models: [],
       samplers: [],
       loras: [],
@@ -2430,7 +2431,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
-              "<b>⚡ Quicker start on 8 GB Macs</b>: the app no longer loads your last model the moment it opens; it waits 20 seconds (or until you press Generate), so the window, the Library and the Chain canvas open first. Chain's steps show small thumbnails instead of full-size pictures, so a canvas with many big pictures opens quickly (click one to see it full size)",
+              "<b>⚡ Quicker start on 8 GB Macs</b>: the Library's pictures no longer wait while the app lists your models, LoRAs and other folders (slow on an external drive; it took about a minute); it says \"Loading your pictures…\" until they're there. The app no longer loads your last model the moment it opens; it waits 20 seconds (or until you press Generate), so the window, the Library and the Chain canvas open first. Chain's steps show small thumbnails instead of full-size pictures, so a canvas with many big pictures opens quickly (click one to see it full size)",
               "<b>🔬 VisionPsy2 picture readers</b> (Settings → Options → 🧠 Pictures are read by): Tether AI Research's tiny vision models, built on Qwen3.5 0.8B for on-device use: <b>VisionPsy2 850M</b> (~1.8 GB once) and the pruned, quickest <b>490M</b> (~1 GB). Much lighter than Qwen3.5 4B on an 8 GB Mac, good at text in pictures, documents and scenes; their descriptions are shorter. They use the reader already set up (no llama.cpp, nothing extra to install). Licence: Apache 2.0, which its makers describe as “for research and educational purposes”",
               "<b>✂ BiRefNet V2 in Cut out</b> (Tools → ✂ Cut out, and every step that uses it): four new finders from the new BiRefNet: <b>V2 finest edges</b> (hair, wires, nets, glass), <b>V2 lite</b> (about twice as quick), <b>V2 big subject</b> (one main subject in a large photo) and <b>V2 hidden things</b> (animals or things that blend in). Each downloads once (144-354 MB; Macs with 16 GB or more get the full-precision file). <b>🎲 × variations in Chain</b>: beside the seed, run the whole chain 2-20 times with another seed each time, seed +1, +2… or random seeds, like DiffusionBee's number of images; tools before the first picture run once",
               "<b>🧬 RefMods in Video</b> (Video → 🧬 RefMods): MiniMax-H3 RefMods are small ready-made files (1-2 MB) that hold a person or a thing, already read by the video model, so it doesn't have to look at a picture. Add up to 8, call them &lt;Subject 1&gt;, &lt;Subject 2&gt;… in the description (✚ in the words puts the tag in), and set each one's strength (below 1 keeps the overall look and lets go of the detail) and copies (2-3 for a stronger likeness). They work beside a ⭐ Reference or a 🖼 start picture, with 🎯 Best motion or 🚀 3 steps. Use only people who agreed to it",
@@ -16812,13 +16813,20 @@ const protoartApp = createApp({
     async queryLibrary(more = false) {
       const PAGE = 120; // small pages keep older Macs smooth with big libraries
       if (more !== true) this.loadContentStatus();
-      const rows = await call("library_query", {
+      this.libLoading = (this.libLoading || 0) + 1;  // ("Loading your pictures…" instead of "No images match")
+      let rows;
+      try {
+        rows = await call("library_query", {
         hide_nsfw: this.hideNsfw, hide_people: !!this.opts.hide_people,
         text: this.lib.text || null, seed: String(this.lib.seed ?? "").trim() || null,
         model: this.lib.model || null, kind: this.lib.kind || null,
         starred_only: this.lib.starred, loras: this.lib.loras, limit: PAGE, color: this.lib.color || null,
         offset: more === true ? this.lib.results.length : 0,
-      });
+        });
+      } finally {
+        this.libLoading--;
+      }
+      this.libEverLoaded = true;
       this.lib.results = more === true ? this.lib.results.concat(rows) : rows;
       this.libHasMore = rows.length === PAGE;
     },
