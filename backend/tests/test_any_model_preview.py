@@ -21,7 +21,8 @@ def _preview(tmp):
 def test_layouts():
     p = _preview(tempfile.mkdtemp())
     H, W = 256, 384
-    assert p.to_grid(np.zeros((1, 16, H // 8, W // 8)), H, W).shape == (16, 32, 48)        # Krea 2 / FIBO 2
+    assert p.to_grid(np.zeros((1, 16, H // 8, W // 8)), H, W).shape == (16, 32, 48)        # Krea 2
+    assert p.to_grid(np.zeros((1, 32, H // 8, W // 8)), H, W).shape == (32, 32, 48)        # FIBO 2
     assert p.to_grid(np.zeros((16, 1, H // 8, W // 8)), H, W).shape == (16, 32, 48)        # Z-Image
     assert p.to_grid(np.zeros((1, (H // 16) * (W // 16), 64)), H, W).shape == (64, 16, 24)  # Qwen-Image 2.1 tokens
     assert p.to_grid(np.zeros((1, H // 16, W // 16, 32)), H, W).shape == (32, 16, 24)      # channels last
