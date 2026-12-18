@@ -350,14 +350,14 @@ const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for ea
   sd15: { fast: ["unipc", "dpmpp_2m_karras", "dpmpp_2m_ays"], quality: ["dpmpp_sde_karras", "dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp"] },
   sdxl: { fast: ["dpmpp_2m_karras", "dpmpp_2m_ays", "unipc"], quality: ["dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp", "euler_a"] },
   anime_xl: { fast: ["euler_a", "dpmpp_2m_karras", "unipc"], quality: ["dpmpp_2m_sde_karras", "dpmpp_2m_sde_exp", "euler_beta"] },
-  ernie: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "flow_euler_beta"] },
+  ernie: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "flow_euler_beta"] },
   // 🎛 the fast engine's flow models: their own Euler, and Draw Things' flow set (Euler A, DPM++ 2M, UniPC, Substep)
-  flux: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
-  flux2: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  flux: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  flux2: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
   flux3: { fast: ["flow_euler"], quality: [] },
   ideogram4: { fast: ["flow_euler"], quality: [] },
-  zimage: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
-  qwen21: { fast: ["flow_euler", "euler_substep"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  zimage: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  qwen21: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
   // these run their own sampler (the way each model was made); MiniMax-H3 always uses its own 6-step schedule
   krea2: { fast: ["flow_euler"], quality: [] },
   fibo2: { fast: ["flow_euler"], quality: [] },
@@ -1809,7 +1809,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.48";
+const APP_VERSION = "1.6.49";
 // 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
 // each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
 // Same list as engine.REGIONS_BY_PARTS.
@@ -2436,6 +2436,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>⚡ Fast uses Euler Substep</b>: on Z-Image, FLUX, FLUX.2 Klein, Qwen-Image 2.1 and ERNIE, the ⚡ Fast speed now picks Euler Substep (made for under 10 steps, cleaner than Flow Euler there), and it's first among the ⚡ Fastest samplers; ⚖ Balanced and ✨ Best go back to the model's own. The sampler is shown under each picture in Compare, and by name in a picture's details",
               "<b>Chain shows only its own live preview</b>: a Create picture made while the Chain tab was open (for example Create's queued pictures sent again when the app opens on Chain) showed its live preview in the Chain step that was waiting, such as Edit with words",
               "<b>🎛 Samplers in Chain and Image to image</b>: Make, Redraw, Hi-res, Edit with words and Style steps have a Sampler menu (when their model offers more than its own), and so does Image to image's edit (under the edit model's settings): the same choices as Create, Draw Things' samplers included",
               "<b>🖼 A live preview for every fast-engine model</b>: Z-Image, Qwen-Image 2.1, Krea 2, FLUX 3, Ideogram 4 and FIBO 2 now show the picture forming while it's made, and so will any model the fast engine adds later. For a model the app has no colour table for, the first picture's preview shows the shapes in made-up colours; the app learns the model's real colours from that finished picture, so from the next one on the preview has them (and keeps improving)",
@@ -7637,6 +7638,14 @@ const protoartApp = createApp({
     setQualityTier(tier, where = "create") {
       const v = this.qualityValues(tier, where);
       Object.assign(this.form, v);
+      // 🎛 ⚡ Fast on the fast engine's flow models: Euler Substep (made for under 10 steps; cleaner than Flow Euler
+      // there). ⚖ Balanced / ✨ Best (more steps): back to the model's own sampler if Fast had picked Substep
+      const subs = (this.samplers || []).some((x) => x.id === "euler_substep");
+      if (subs && tier === "fast") this.form.sampler = "euler_substep";
+      else if (subs && this.form.sampler === "euler_substep") {
+        const def = (this.samplers || []).find((x) => x.default);
+        if (def) this.form.sampler = def.id;
+      }
       const name = { fast: "⚡ Fast", balanced: "⚖ Balanced", best: "✨ Best" }[tier];
       this.status = `${name}: ${v.steps} steps` + (v.width ? `, ${v.width} × ${v.height}` : "") + (tier === "balanced" ? " (the model's own settings)" : "");
     },
@@ -13335,6 +13344,16 @@ const protoartApp = createApp({
         this.sentBack = rest;
         call(job.cmd, job.args).catch(() => {});  // its pictures arrive like any other job's
       }
+    },
+    samplerName(id) {  // 🎛 a sampler's name for captions ("Euler Substep", "Flow Euler"…), whatever model it was for
+      if (!id) return "";
+      const hit = (this.samplers || []).find((x) => x.id === id);
+      if (hit) return hit.label.split(" (")[0];
+      const known = { flow_euler: "Flow Euler", euler_substep: "Euler Substep", euler_a_substep: "Euler A Substep", dpmpp_2m_substep: "DPM++ 2M Substep",
+                      euler_a: "Euler A", dpmpp_2m: "DPM++ 2M", unipc: "UniPC", er_sde: "ER-SDE", dpmpp_sde: "DPM++ SDE", lcm: "LCM",
+                      dpmpp_2m_karras: "DPM++ 2M Karras", euler: "Euler", flow: "Flow Euler" };
+      const base = String(id).split(" · ")[0];
+      return (known[base] || base.replace(/_/g, " ")) + (String(id).includes(" · turbo") ? " · turbo" : "");
     },
     jobSampler(j) {  // 🎛 "Euler A · 7 steps · CFG 1" for a queue row (pictures and comparisons)
       if (!["generate", "compare"].includes(j.cmd)) return "";

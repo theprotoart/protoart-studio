@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.49 (not released yet)
+- ⚡ Fast → Euler Substep on the fast engine's flow models (`setQualityTier`; first in `SAMPLER_PICKS` fast for ernie / flux / flux2 / zimage / qwen21); Balanced / Best go back to the model's own. 🔬 Compare and picture details show the sampler by name (`samplerName`). UI smoke fast-substep.
+
 ## 1.6.48
 - 🔗 Chain's live preview: a job is Chain's only when a Chain step sends it (`from_chain`); one sent while the Chain tab is open (Create's queued jobs re-sent at start-up) is Create's, so its preview no longer shows in a waiting Chain step.
 - 🎛 Image to image: a Sampler menu for the edit model (`form.edit_sampler`, `i2iSamplers`, sent by `h3EditArgs` with every edit). Chain's sampler menu now finds the edit model by id even before it's downloaded (`flowSamplers` uses the whole model list). UI smoke i2i-sampler.

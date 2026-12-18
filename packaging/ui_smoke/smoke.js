@@ -1068,6 +1068,14 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["fast-substep", (vm) => { const was = { samplers: vm.samplers, sampler: vm.form.sampler };
+                                 vm.samplers = [{ id: "flow_euler", label: "Flow Euler (default)", default: true }, { id: "euler_substep", label: "Euler Substep (under 10 steps)" }];
+                                 vm.setQualityTier("fast", "create");
+                                 if (vm.form.sampler !== "euler_substep") window.__errors.push("fast-substep: Fast didn't pick Substep (" + vm.form.sampler + ")");
+                                 vm.setQualityTier("best", "create");
+                                 if (vm.form.sampler !== "flow_euler") window.__errors.push("fast-substep: Best kept Substep");
+                                 if (vm.samplerName("dpmpp_2m_substep") !== "DPM++ 2M Substep" || vm.samplerName("euler_substep") !== "Euler Substep") window.__errors.push("fast-substep: names");
+                                 vm.samplers = was.samplers; vm.form.sampler = was.sampler; }],
       ["i2i-sampler", (vm) => { const id = vm.editModelId(); const m = vm.models.find((x) => x.id === id) || { family: "flux2", engine: "mlx" };
                                 vm.flowSamplerCache[`${m.family || ""}|${m.engine || ""}`] = [{ id: "flow_euler", label: "Flow Euler (default)", default: true }, { id: "euler_a", label: "Euler A" }];
                                 if (vm.i2iSamplers().length !== 2) window.__errors.push("i2i-sampler: menu for " + id + " has " + vm.i2iSamplers().length);

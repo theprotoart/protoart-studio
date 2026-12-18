@@ -8800,8 +8800,8 @@
           <span class="cmp-tag left">{{ cmpv.a + 1 }} · seed {{ compareView[cmpv.a].seed }}</span>
           <span class="cmp-tag right">{{ cmpv.b + 1 }} · seed {{ compareView[cmpv.b].seed }}</span>
         </div>
-        <figcaption><b>Left:</b> {{ modelLabel(compareView[cmpv.a].model) }} · {{ compareView[cmpv.a].width }}×{{ compareView[cmpv.a].height }}<template v-if="compareView[cmpv.a].steps"> · {{ compareView[cmpv.a].steps }} steps</template>
-          · <b>Right:</b> {{ modelLabel(compareView[cmpv.b].model) }} · {{ compareView[cmpv.b].width }}×{{ compareView[cmpv.b].height }}<template v-if="compareView[cmpv.b].steps"> · {{ compareView[cmpv.b].steps }} steps</template></figcaption>
+        <figcaption><b>Left:</b> {{ modelLabel(compareView[cmpv.a].model) }} · {{ compareView[cmpv.a].width }}×{{ compareView[cmpv.a].height }}<template v-if="compareView[cmpv.a].sampler"> · {{ samplerName(compareView[cmpv.a].sampler) }}</template><template v-if="compareView[cmpv.a].steps"> · {{ compareView[cmpv.a].steps }} steps</template>
+          · <b>Right:</b> {{ modelLabel(compareView[cmpv.b].model) }} · {{ compareView[cmpv.b].width }}×{{ compareView[cmpv.b].height }}<template v-if="compareView[cmpv.b].sampler"> · {{ samplerName(compareView[cmpv.b].sampler) }}</template><template v-if="compareView[cmpv.b].steps"> · {{ compareView[cmpv.b].steps }} steps</template></figcaption>
       </figure>
     </div>
     <div v-else class="compare-view" :style="{gridTemplateColumns: 'repeat(' + Math.min(compareView.length, compareView.length > 4 ? 3 : compareView.length) + ', minmax(0, 1fr))'}">
@@ -8809,7 +8809,7 @@
         <div class="cmp-frame" :class="{zoomed: cmpv.z > 1, panning: !!cmpv.drag}" @wheel.prevent="cmpWheel" @pointerdown="cmpDown" @dblclick="cmpv.z > 1 ? cmpReset() : cmpZoomBy(2.5, $event)">
           <img :src="fileUrl(r.path)" draggable="false" :style="{transform: 'translate(' + cmpv.x + 'px,' + cmpv.y + 'px) scale(' + cmpv.z + ')'}">
         </div>
-        <figcaption><b>{{ modelLabel(r.model) }}</b> · seed {{ r.seed }} · {{ r.width }}×{{ r.height }}<template v-if="r.steps"> · {{ r.steps }} steps</template>
+        <figcaption><b>{{ modelLabel(r.model) }}</b> · seed {{ r.seed }} · {{ r.width }}×{{ r.height }}<template v-if="r.sampler"> · {{ samplerName(r.sampler) }}</template><template v-if="r.steps"> · {{ r.steps }} steps</template>
           <button class="link small-link" @click="compareView = null; openDetail(r)">details</button>
           <span class="hint">{{ (r.prompt || '').slice(0, 90) }}{{ (r.prompt || '').length > 90 ? '…' : '' }}</span></figcaption>
       </figure>
@@ -8883,7 +8883,7 @@
         <div class="detail-facts">
         <table>
           <tr><td>Model</td><td>{{ modelLabel(detail.model) }}</td></tr>
-          <tr v-if="detail.sampler || detail.steps"><td>Sampler</td><td>{{ detail.sampler }} · {{ detail.steps }} steps · CFG {{ detail.cfg }}</td></tr>
+          <tr v-if="detail.sampler || detail.steps"><td>Sampler</td><td>{{ samplerName(detail.sampler) }} · {{ detail.steps }} steps · CFG {{ detail.cfg }}</td></tr>
           <tr><td>Size</td><td>{{ detail.width }} × {{ detail.height }}</td></tr>
           <tr><td>Seed</td><td>{{ detail.seed }}
             <button v-if="detail.seed != null" class="link small-link" @click="findSeed(detail.seed)" title="Show every picture in the Library made with this seed">find all with this seed</button></td></tr>
