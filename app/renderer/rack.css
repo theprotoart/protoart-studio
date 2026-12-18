@@ -3409,6 +3409,8 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-seed { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .flow-seed input { width: 92px; padding: 2px 6px; }
 .flow-seed .on { font-weight: 700; text-decoration: underline; }
+.flow-vars { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.flow-vars input { width: 52px; padding: 2px 6px; }
 .flow-templates { position: relative; }
 .flow-mine-ctx { position: absolute; z-index: 20; }
 /* renaming: the name box takes the card's whole width, its buttons on a line below (the ✕ is hidden meanwhile) */

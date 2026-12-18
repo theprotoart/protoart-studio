@@ -41,6 +41,37 @@ FINDERS = {
     "u2net": {"label": "Classic (U²-Net)", "mb": 168, "size": 320, "max_scale": True,
               "mean": (0.485, 0.456, 0.406), "std": (0.229, 0.224, 0.225)},
 }
+# ✂ BiRefNet-V2 (ZhengPeng7/BiRefNet-V2, MIT; arXiv 2611.11272): BiRefNet rebuilt on a DINOv3 backbone, much finer
+# on hair, wires, nets and see-through edges. Its own ONNX exports (onnx/ in each model's repo, input "input_image"
+# 1×3×1024×1024 normalised like v1, output logits). The weights: MIT and Meta's DINOv3 License (commercial use allowed
+# by its terms; the author's note in the repo's README). Downloaded from Hugging Face on first use, not shipped.
+# Full-size V2 on Macs under 16 GB: its 8-bit file (354 MB, ~1 GB while it works) instead of float32 (1.25 GB, ~3 GB).
+V2 = {
+    "birefnet_v2": ("ZhengPeng7/BiRefNet-V2-DIS5K", True),
+    "birefnet_v2_lite": ("ZhengPeng7/BiRefNet-V2_lite-DIS5K", False),
+    "birefnet_v2_hrsod": ("ZhengPeng7/BiRefNet-V2-HRSOD", True),
+    "birefnet_v2_cod": ("ZhengPeng7/BiRefNet-V2-COD", True),
+}
+FINDERS.update({
+    "birefnet_v2": {"label": "BiRefNet V2", "mb": 354},
+    "birefnet_v2_lite": {"label": "BiRefNet V2 lite", "mb": 144},
+    "birefnet_v2_hrsod": {"label": "BiRefNet V2 big subject", "mb": 354},
+    "birefnet_v2_cod": {"label": "BiRefNet V2 hidden things", "mb": 354},
+})
+
+
+def v2_file(finder, ram_gb=None):
+    """(repo, file in it) of a BiRefNet-V2 finder: the 8-bit export on Macs under 16 GB for the full-size ones."""
+    repo, big = V2[finder]
+    if ram_gb is None:
+        try:
+            import psutil
+            ram_gb = psutil.virtual_memory().total / 1e9
+        except Exception:  # noqa: BLE001
+            ram_gb = 8.0
+    return repo, ("onnx/model_quantized.onnx" if big and ram_gb < 16 else "onnx/model.onnx")
+
+
 REMBG_URL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/{name}.onnx"
 # When GitHub can't be reached (some networks, VPNs and Macs block it), the same files from a Hugging Face copy, checked
 # against the SHA-256 of rembg's own release files (measured from GitHub, 1.6.31): a file that doesn't match is thrown away
@@ -117,6 +148,9 @@ def session(download=True, finder="birefnet"):
         if finder == "birefnet":
             from huggingface_hub import hf_hub_download
             path = hf_hub_download(REPO, FILE, revision=REVISION, local_files_only=not download)
+        elif finder in V2:
+            from huggingface_hub import hf_hub_download
+            path = hf_hub_download(*v2_file(finder), local_files_only=not download)
         else:
             path = _rembg_path(finder)
             if not path.exists():
@@ -130,6 +164,13 @@ def session(download=True, finder="birefnet"):
 
 
 def downloaded(finder="birefnet"):
+    if finder in V2:
+        try:
+            from huggingface_hub import hf_hub_download
+            hf_hub_download(*v2_file(finder), local_files_only=True)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
     if finder in FINDERS and finder != "birefnet":
         return _rembg_path(finder).exists()
     try:
@@ -155,12 +196,12 @@ def matte(image, sess=None, finder="birefnet"):
     x = ((x - mean) / std).transpose(2, 0, 1)[None].astype(np.float32)
     inp = sess.get_inputs()[0]
     outs = sess.run(None, {inp.name: x})
-    if finder == "birefnet":
+    if finder.startswith("birefnet"):
         out = outs[-1] if outs[-1].ndim == 4 else outs[0]   # the finest prediction
     else:
         out = outs[0]   # rembg's models: the first output is the fused, finest one
     m = np.asarray(out, np.float32).reshape(-1, out.shape[-2], out.shape[-1])[0]
-    if finder == "birefnet":
+    if finder.startswith("birefnet"):
         if m.min() < -0.01 or m.max() > 1.01:   # logits -> 0..1
             m = 1.0 / (1.0 + np.exp(-np.clip(m, -30, 30)))
     else:   # rembg normalises each prediction to 0..1

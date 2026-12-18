@@ -1068,6 +1068,17 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["chain-variations", (vm) => { vm.tab = "flow"; vm.flow.tpl = false; vm.flow.vars = 3; vm.flow.varHow = "next"; vm.form.seed = 100;
+                                     vm.flow.nodes = [{ ...vm.flow.nodes[0] || {}, id: 1, type: "make", prompt: "a cat", model: (vm.models[0] || {}).id || "m", x: 40, y: 40 }];
+                                     vm.flow.links = [];
+                                     const seen = [];
+                                     vm.flowProblem = () => ""; vm.flowDownloadsFirst = async () => true; vm.flowSave = () => {};
+                                     vm.flowStep = async () => { seen.push(vm.form.seed); return { path: "/tmp/p" + seen.length + ".png", id: seen.length }; };
+                                     vm.flowRun().then(() => {
+                                       if (seen.join(",") !== "100,101,102") window.__errors.push("chain-variations: seeds " + seen.join(","));
+                                       if (vm.form.seed !== 100) window.__errors.push("chain-variations: seed not put back");
+                                       if (!document.querySelector(".flow-vars select")) window.__errors.push("chain-variations: no seed-mode menu");
+                                     }); }],
       ["video-refmods", (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video"; vm.vid.quality = "best"; vm.vid.cont = null;
                                   vm.vid.st = { accepted: true, ready: true, reader_ready: true, download_gb: 0, four: true, sizes: [], lengths: [], steps: 8,
                                                 fast: { ready: true }, fast3: { ready: true, steps: 3 } };

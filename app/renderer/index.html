@@ -1637,6 +1637,10 @@
         🎲 <input type="number" :value="form.seed >= 0 ? form.seed : ''" placeholder="random" min="0" @change="form.seed = $event.target.value === '' ? -1 : Math.max(0, Math.round(+$event.target.value))" aria-label="Seed">
         <button class="link small" :class="{on: form.seed < 0}" @click="form.seed = -1" title="A new seed each run">random</button>
         <button class="link small" :disabled="flowLastSeed() == null" @click="form.seed = flowLastSeed()" title="Keep the last picture's seed (change the words, keep the look)">♻ last</button></span>
+      <span class="flow-vars" title="🎲 Variations: run the whole chain this many times, each with another seed (like DiffusionBee's number of images). Every picture lands in the Library. Steps that don't use the seed (tools before the first picture) run once and are re-used">
+        × <input type="number" min="1" max="20" step="1" :value="flow.vars" @change="flow.vars = Math.max(1, Math.min(20, Math.round(+$event.target.value || 1))); flowSave()" aria-label="Variations">
+        <select v-if="flow.vars > 1" v-model="flow.varHow" @change="flowSave()" title="seed +1: the seed you set (or a random one), then +1, +2… (write down a good one to make it again); random: a new random seed each time">
+          <option value="next">seed +1</option><option value="random">random seeds</option></select></span>
       <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
               :title="flowBlocked() ? 'Not ready yet: ' + flowBlocked() + ' (👉 Next, under the toolbar, says what to do)' : 'Run every step, left to right'">▶ Run chain</button>

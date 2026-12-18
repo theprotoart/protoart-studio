@@ -744,7 +744,9 @@
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
-                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", offerName: "", offerSource: "", reuse: !(saved && saved.reuse === false), menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
+                zoom: (saved && saved.zoom) || 1, menu: null, offer: "", offerName: "", offerSource: "", reuse: !(saved && saved.reuse === false),
+                vars: Math.max(1, Math.min(20, +(saved && saved.vars) || 1)), varHow: (saved && saved.varHow) === "random" ? "random" : "next",  // 🎲 × variations
+                menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
                 // 🧭 Simple view (the default): the steps people use most in ＋ Add a step, and each step's extras (LoRAs, guide,
                 // reference) behind ▾ more options until one is used. Off: everything, as before
                 full: !!(saved && saved.full),
@@ -1097,7 +1099,7 @@
       },
       flowSave() {
         const nodes = this.flow.nodes.map(({ rec, status, enhancing, _enhTo, ...n }) => n);
-        try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse, full: this.flow.full })); } catch { /* full */ }
+        try { localStorage.setItem(KEY, JSON.stringify({ nodes, links: this.flow.links, next: this.flow.next, zoom: this.flow.zoom, reuse: this.flow.reuse, full: this.flow.full, vars: this.flow.vars, varHow: this.flow.varHow })); } catch { /* full */ }
       },
       // 📁 My looks: your own menu of saved prompts, in categories you make (Fashion › Streetwear, Art › Realism…).
       // Picking one puts its words in the step you've selected (an ✏️ Edit, ✨ Make, 🔄 Redraw…), or adds an ✏️ Edit with
@@ -2765,12 +2767,23 @@
         const list = steps.find((n) => n.type === "prompts" && !n.bypass);
         // 📋 a prompt list runs the whole chain once per line (a batch)
         const lines = list ? (list.prompt || "").split("\n").map((x) => x.trim()).filter(Boolean) : [null];
+        // 🎲 × variations (as DiffusionBee's number of images): the whole chain again with another seed each time:
+        // seed, seed + 1, seed + 2… ("next", from the seed set or a random start) or a new random seed each time
+        const vars = opts.until ? 1 : Math.max(1, Math.min(20, Math.round(+this.flow.vars || 1)));
+        const seedWas = this.form.seed;
+        const base = +seedWas >= 0 ? +seedWas : Math.floor(Math.random() * 2 ** 31);
+        const seeds = Array.from({ length: vars }, (_, i) => vars === 1 ? seedWas
+          : this.flow.varHow === "random" ? Math.floor(Math.random() * 2 ** 31) : (base + i) % 2 ** 31);
+        const runs = lines.flatMap((line) => seeds.map((seed) => ({ line, seed })));
+        const sameRun = new Map();  // (a tool step with the same inputs in another variation: its result again)
         Object.assign(this.flow, { running: true, stopped: false, msg: "", run: "" });
         steps.forEach((n) => { n.status = ""; if (!reuse) { n.result = ""; n.lastSig = ""; } });
         let reused = 0, made = 0;
         try {
-          for (let li = 0; li < lines.length && !this.flow.stopped; li++) {
-            this.flow.run = lines.length > 1 ? `${li + 1} of ${lines.length}` : "";
+          for (let ri = 0; ri < runs.length && !this.flow.stopped; ri++) {
+            const li = lines.indexOf(runs[ri].line);
+            if (vars > 1) this.form.seed = runs[ri].seed;
+            this.flow.run = runs.length > 1 ? `${ri + 1} of ${runs.length}` + (vars > 1 ? ` · seed ${runs[ri].seed}` : "") : "";
             const results = new Map(), sigs = new Map();
             let k = 0;
             for (const n of steps) {
@@ -2788,6 +2801,9 @@
               sigs.set(n.id, sig);
               if ((n.bypass || skip.has(n.id)) && Logic.type(n.type).in === true) {  // ⏸ bypassed: the picture goes straight through
                 results.set(n.id, src); n.status = n.bypass ? "⏸ bypassed" : "⏭ skipped this run (" + this.flowProblem(n) + ")"; continue;
+              }
+              if (vars > 1 && n.type === "tool" && sameRun.has(sig)) {  // 🎲 (the same in every variation)
+                results.set(n.id, sameRun.get(sig)); n.status = "♻ same as the variation before"; continue;
               }
               if (reuse && !["pic", "prompts"].includes(n.type) && n.result && n.lastSig === sig) {  // ♻ nothing changed
                 results.set(n.id, { path: n.result, mask: n.resultMask || null, text: n.resultText || "" });
@@ -2808,6 +2824,7 @@
                 made++;
               }
               results.set(n.id, out);
+              if (vars > 1 && n.type === "tool") sameRun.set(sig, out);
               if (n.type !== "pic") {
                 n.result = n.type === "prompts" ? "" : out.path || "";
                 n.before = (src && src.path) || "";  // ⇆ what came in, for Before / after
@@ -2828,7 +2845,7 @@
             } catch { /* (a picture without its chain is still the picture) */ }
           }
           if (!this.flow.stopped)
-            this.status = `🔗 Chain done${lines.length > 1 ? `: ${lines.length} prompts` : ""}` + (reused ? ` (${reused} unchanged step${reused === 1 ? "" : "s"} re-used)` : "") + " · every picture is in the Library";
+            this.status = `🔗 Chain done${lines.length > 1 ? `: ${lines.length} prompts` : ""}${vars > 1 ? ` × ${vars} variations` : ""}` + (reused ? ` (${reused} unchanged step${reused === 1 ? "" : "s"} re-used)` : "") + " · every picture is in the Library";
         } catch (e) {
           this.error = e.message;
           const n = this.flow.nodes.find((x) => x.id === this.flow.at);
@@ -2836,6 +2853,7 @@
           this.flow.offer = "resume";
           this.flow.stopped = true;  // (the queue waits: ▶ Run next)
         } finally {
+          if (vars > 1) this.form.seed = seedWas;  // (the seed box shows what it showed before)
           Object.assign(this.flow, { running: false, at: null, run: "" });
           if (this.flowQueueNext && (this.flow.pending || []).length) this.flowQueueNext();
         }
