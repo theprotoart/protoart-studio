@@ -1068,6 +1068,16 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["reader-visionpsy2", (vm) => { vm.tab = "settings";
+                                      vm.reader = { choice: "visionpsy2", qwen: { label: "Qwen3.5 4B", gb: 3.1, ready: true },
+                                                    inkling: { label: "Inkling 2 Mini", min_ram: 16, enough_ram: false, gb: 10.4, ready: false },
+                                                    visionpsy2: { label: "VisionPsy2 850M", gb: 1.8, ready: false }, visionpsy2_490: { label: "VisionPsy2 490M", gb: 1.0, ready: true } };
+                                      setTimeout(() => { const d = [...document.querySelectorAll("details.zeng-set")].find((x) => /Pictures are read by/.test(x.textContent));
+                                        if (!d) { window.__errors.push("reader-visionpsy2: no reader box"); return; }
+                                        d.open = true;
+                                        setTimeout(() => { const on = d.querySelector("button.on");
+                                          if (!on || !/VisionPsy2 850M/.test(on.textContent)) window.__errors.push("reader-visionpsy2: 850M not shown as picked");
+                                          if (!/VisionPsy2 490M/.test(d.textContent)) window.__errors.push("reader-visionpsy2: 490M missing"); }, 100); }, 150); }],
       ["chain-variations", (vm) => { vm.tab = "flow"; vm.flow.tpl = false; vm.flow.vars = 3; vm.flow.varHow = "next"; vm.form.seed = 100;
                                      vm.flow.nodes = [{ ...vm.flow.nodes[0] || {}, id: 1, type: "make", prompt: "a cat", model: (vm.models[0] || {}).id || "m", x: 40, y: 40 }];
                                      vm.flow.links = [];

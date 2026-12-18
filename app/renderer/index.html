@@ -8353,10 +8353,12 @@
       <summary>🧠 Pictures are read by: <b>{{ reader ? reader[reader.choice].label : '…' }}</b></summary>
       <div class="seg seg-wrap" v-if="reader">
         <button :class="{on: reader.choice === 'qwen'}" @click="setReader('qwen')" title="Small and quick; fits every Mac">{{ reader.qwen.label }}{{ reader.qwen.ready ? '' : ' (~' + Math.round(reader.qwen.gb) + ' GB the first time)' }}</button>
+        <button v-for="k in ['visionpsy2', 'visionpsy2_490'].filter((x) => reader[x])" :key="k" :class="{on: reader.choice === k}" @click="setReader(k)"
+                :title="k === 'visionpsy2' ? 'VisionPsy2 850M (Tether AI Research): a tiny reader made for on-device use, good at text in pictures, documents and scenes; much lighter than Qwen3.5 4B, shorter descriptions' : 'VisionPsy2 490M: the pruned, quickest version; for slow or busy Macs'">🔬 {{ reader[k].label }}{{ reader[k].ready ? '' : ' (~' + reader[k].gb + ' GB the first time)' }}</button>
         <button :class="{on: reader.choice === 'inkling'}" :disabled="!reader.inkling.enough_ram" @click="setReader('inkling')"
                 :title="reader.inkling.enough_ram ? 'Bigger and more detailed; ' + reader.inkling.bits + '-bit build for this Mac' : 'Needs a Mac with ' + reader.inkling.min_ram + ' GB of memory or more'">🧠 {{ reader.inkling.label }}{{ !reader.inkling.enough_ram ? ' (' + reader.inkling.min_ram + ' GB+ Macs)' : reader.inkling.ready ? '' : ' (~' + Math.round(reader.inkling.gb) + ' GB the first time)' }}</button>
       </div>
-      <p class="hint">The picture reader writes prompts from pictures (Describe, 📝 Describe in Chain), and on Automatic also helps ✨ Enhance and layout planning. Inkling 2 Mini by Thinking Machines (Apache-2.0) is a much bigger model: about 10 GB on 16–24 GB Macs, 16.5 GB from 32 GB. It frees the image model while it reads, so the next picture loads it again.</p>
+      <p class="hint">The picture reader writes prompts from pictures (Describe, 📝 Describe in Chain), and on Automatic also helps ✨ Enhance and layout planning. Inkling 2 Mini by Thinking Machines (Apache-2.0) is a much bigger model: about 10 GB on 16–24 GB Macs, 16.5 GB from 32 GB. It frees the image model while it reads, so the next picture loads it again. 🔬 VisionPsy2 (Tether AI Research, Apache 2.0 “for research and educational purposes”) is the other way: under 1 B, about 1-2 GB, the lightest on an 8 GB Mac.</p>
     </details>
     <details class="zeng-set" @toggle="$event.target.open && (loadZeng(), loadOllama())">
       <summary>✨ Enhance writes with: <b>{{ writerName(enhanceWriter) }}</b></summary>

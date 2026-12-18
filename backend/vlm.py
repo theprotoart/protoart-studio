@@ -47,6 +47,17 @@ BIG = {
     "template_kw": {"reasoning_effort": "none"},
     "gen_kw": {"prefill_step_size": 256, "skip_special_tokens": True},
 }
+# 🔬 the small readers: VisionPsy2 by Tether AI Research (tether-ai-research/qvac-visionpsy2; Apache 2.0, "for research
+# and educational purposes" in its README), fine-tuned from Qwen3.5-0.8B and the same architecture (qwen3_5), so the
+# Qwen reader's own environment (mlx-vlm 0.7.4) reads its BF16 files as they are: no llama.cpp, nothing extra to
+# install. 850M: the best of the two; 490M: pruned, the quickest. Non-thinking mode, the picture before the words (as
+# its README says). Revision "main": not pinned yet (check the commit and pin it).
+SMALL = {
+    "visionpsy2": {"label": "VisionPsy2 850M", "repo": "qvac/VisionPsy2-850M", "gb": 1.8},
+    "visionpsy2_490": {"label": "VisionPsy2 490M", "repo": "qvac/VisionPsy2-490M", "gb": 1.0},
+}
+SMALL_REVISION = "main"
+SMALL_TEMPLATE = {"enable_thinking": False}
 CHOICE_FILE = _HOME / "picture_reader.json"
 
 STYLES = {
@@ -118,6 +129,8 @@ def choice(ram_gb=None):
         picked = json.loads(CHOICE_FILE.read_text()).get("reader")
     except (OSError, ValueError, AttributeError):
         picked = None
+    if picked in SMALL:
+        return picked
     return "inkling" if picked == "inkling" and big_variant(ram_gb) else "qwen"
 
 
@@ -125,12 +138,13 @@ def set_choice(reader):
     if reader == "inkling" and not big_variant():
         raise VlmError(f"{BIG['label']} needs a Mac with {BIG['min_ram']} GB of memory or more.")
     CHOICE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    CHOICE_FILE.write_text(json.dumps({"reader": "inkling" if reader == "inkling" else "qwen"}))
+    CHOICE_FILE.write_text(json.dumps({"reader": reader if reader in SMALL or reader == "inkling" else "qwen"}))
     return status()
 
 
 def label():
-    return BIG["label"] if choice() == "inkling" else LABEL
+    c = choice()
+    return BIG["label"] if c == "inkling" else SMALL[c]["label"] if c in SMALL else LABEL
 
 
 def needs_room(ram_gb=None):
@@ -153,7 +167,9 @@ def status():
     return {"choice": choice(), "qwen": {"label": LABEL, "gb": DOWNLOAD_GB, "ready": supported() and installed() and downloaded()},
             "inkling": {"label": BIG["label"], "min_ram": BIG["min_ram"], "enough_ram": bool(v) and supported(),
                         "gb": v[2] if v else BIG["variants"][-1][3], "bits": (4 if v[0].endswith("4bit") else 2) if v else None,
-                        "ready": bool(v) and supported() and big_installed() and downloaded(v[0], v[1])}}
+                        "ready": bool(v) and supported() and big_installed() and downloaded(v[0], v[1])},
+            **{k: {"label": m["label"], "gb": m["gb"],
+                   "ready": supported() and installed() and downloaded(m["repo"], SMALL_REVISION)} for k, m in SMALL.items()}}
 
 
 def _current():
@@ -163,6 +179,12 @@ def _current():
         return {"py": _big_py(), "repo": repo, "revision": rev, "gb": gb, "label": BIG["label"],
                 "template_kw": BIG["template_kw"], "gen_kw": BIG["gen_kw"], "venv": BIG["venv"], "spec": BIG["spec"],
                 "install_gb": BIG["install_gb"], "installed": big_installed}
+    c = choice()
+    if c in SMALL:  # (the Qwen reader's environment: the same mlx-vlm reads VisionPsy2)
+        m = SMALL[c]
+        return {"py": PY, "repo": m["repo"], "revision": SMALL_REVISION, "gb": m["gb"], "label": m["label"],
+                "template_kw": SMALL_TEMPLATE, "gen_kw": {}, "venv": VENV, "spec": SPEC, "install_gb": INSTALL_GB,
+                "installed": installed}
     return {"py": PY, "repo": REPO, "revision": REVISION, "gb": DOWNLOAD_GB, "label": LABEL, "template_kw": {},
             "gen_kw": {}, "venv": VENV, "spec": SPEC, "install_gb": INSTALL_GB, "installed": installed}
 
