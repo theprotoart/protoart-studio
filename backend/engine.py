@@ -9278,6 +9278,20 @@ class Engine:
             # 🔁 Replace subject / 🧑 Head swap / 🔄 Character swap put a person from another photo into the picture: the
             # same safeguard as face swap (never saved when the checker is clearly sure the result is explicit)
             self._swap_safeguard(result, {"replace_subject": "Replace subject", "head_swap": "Head swap"}.get(recipe, "Character swap"))
+        whole_recipes = ("copy_pose", "pose_transfer", "character_swap", "depth_ref")
+        if (args.get("pixel_keep", True) and mask is None and combine is None and not isinstance(args.get("camera"), dict)
+                and args.get("recipe") not in whole_recipes and src.get("path")):
+            # 🧷 Keep the untouched parts pixel-perfect: only what the edit really changed comes from the model
+            try:
+                from postprocess.pixel_perfect import keep_untouched
+                original = Image.open(src["path"]).convert("RGB")
+                if abs(original.width / original.height - result.width / result.height) < 0.03:
+                    kept, how = keep_untouched(original, result)
+                    if how == "kept":
+                        result = kept
+                    settings["edit"]["pixel_keep"] = how
+            except Exception as e:  # noqa: BLE001
+                print("[edit] pixel keep skipped:", e, file=sys.stderr, flush=True)
         if args.get("_return_image"):  # (📁 Restore a folder: the picture itself, saved in your output folder only)
             return {"image": result, "settings": settings}
         kind = "combined" if combine is not None else "camera_angle" if isinstance(args.get("camera"), dict) else "word_edit"

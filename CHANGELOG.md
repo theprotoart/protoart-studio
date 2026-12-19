@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- 🧷 Keep the untouched parts pixel-perfect after Edit with words (`postprocess/pixel_perfect.py`, AVS Pixel Perfect, MIT: SIFT alignment, change mask, 5 px blend with border colour matched); `pixel_keep` (on), skipped with a painted mask, Combine, Camera angle and whole-picture recipes; whole-picture changes left alone. Needs numba + OpenCV (in the app). test_pixel_perfect.py.
 - 🗺 Prompt sets in the prompt list (`batchSets`: scene line + area lines, sets split by ===): one job each with Regions (area LoRAs kept), else one prompt. UI smoke batch-sets.
 - 🎚 LoRA per 🗺 region (`regions.loras`, by-parts models): each area's redraw gets the whole picture's LoRAs plus its own (strength at least 0.5; refine 0 is raised to 0.5 when an area has one). test_region_loras.py.
 - 🎚 LoRA on/off tick in Create and Image to image (`l.on`; `cleanExtras` and `generate` drop unticked ones).
