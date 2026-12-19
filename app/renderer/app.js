@@ -2483,6 +2483,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>👥 Three people, each with their own LoRA</b> (Chain → 📚 Templates → Faces & people): one picture of the scene with three people, then each person selected on their own and redrawn with their own description and LoRA, like ComfyUI's regional workflows. 🎯 Select has a new choice for it: <i>Only the 1st / 2nd / 3rd… from the left, of N</i>, which uses the faces to tell where each person stands",
               "<b>📊 Speeds</b> (How to → Speeds): how long pictures take, minutes per picture by model and size, on an M5 Pro with 24 GB and an M1 with 8 GB, with notes on other Macs and running on battery. <b>📊 Work out my speeds</b> makes the same table from the pictures you've made on this Mac, and 📋 Copy for Discord copies it, ready to paste",
               "<b>Queue: ▾ Fold is on the left</b>, beside the Queue title, next to the job it folds up to",
               "<b>Chain's Stop says what it stops</b>: the buttons now read ■ Stop chain and ■ Stop all chains. They only stop chains: jobs from Create, Image to image and Tools keep running, and while a chain runs a line under it says how many of those are in the queue. The Queue and Time left at the top count every tab",

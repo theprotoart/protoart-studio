@@ -1974,6 +1974,10 @@
               <div v-if="n.paint && n.paint.data" class="fn-boxwrap fn-sel-thumb"><img v-if="flowInPath(n)" :src="fileUrl(flowInPath(n))" class="fn-thumb" alt=""><img :src="n.paint.data" class="fn-paintmark" alt=""></div>
               <input v-if="!(n.paint && n.paint.data)" v-model="n.words" @change="flowSave" placeholder="or say what to select, e.g. the dog, the sky" title="Florence-2 finds it in the picture when the chain runs; cable this step into Edit with words or Redraw: only that part changes">
               <button v-else class="link small" @click="n.paint = null; flowSave()" title="Forget the hand-made selection (then say what to select in words)">✕ clear the selection</button>
+              <label v-if="!(n.paint && n.paint.data)" class="fn-which" title="With several people (or things) side by side: only one of them, counted from the left. The faces mark where each person is; without them the picture is split evenly">👥 Only
+                <select :value="Number(n.which) || 0" @change="n.which = +$event.target.value; n.of = n.of || 3; flowSave()">
+                  <option :value="0">every one found</option><option v-for="k in 5" :key="k" :value="k">the {{ ['1st', '2nd', '3rd', '4th', '5th'][k - 1] }} from the left</option></select>
+                <template v-if="Number(n.which)">of <select :value="Number(n.of) || 3" @change="n.of = +$event.target.value; flowSave()"><option v-for="k in [2, 3, 4, 5]" :key="k" :value="k">{{ k }}</option></select></template></label>
               <div class="hint">Then ✏️ Edit with words or 🔄 Redraw changes only this part.</div>
             </template>
             <template v-else-if="n.type === 'peel'">

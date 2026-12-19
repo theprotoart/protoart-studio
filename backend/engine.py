@@ -367,6 +367,21 @@ def missing_lora_text(name, names):
             + (f"Did you mean '{near[0]}'? " if near else "")
             + "Take it off the LoRA list and add it again from + LoRA….")
 
+
+def person_column(face_xs, which, of):
+    """👥 The strip of the picture (x0, x1 as 0..1) that belongs to the which-th of `of` people from the left: the
+    borders sit half way between neighbouring faces when that many faces are found, else the picture is split evenly."""
+    which = max(1, min(int(which), int(of)))
+    xs = sorted(float(x) for x in face_xs)
+    if len(xs) != of:  # more or fewer faces than people (one in the background, one turned away): split evenly
+        xs = []
+    if len(xs) == of and of > 1:
+        cuts = [0.0] + [(xs[k] + xs[k + 1]) / 2 for k in range(of - 1)] + [1.0]
+    else:
+        cuts = [k / of for k in range(of + 1)]
+    pad = 0.04  # a little room over each border (an arm, hair)
+    return max(0.0, cuts[which - 1] - pad), min(1.0, cuts[which] + pad)
+
 class Cancelled(Exception):
     pass
 
@@ -6826,6 +6841,23 @@ class Engine:
                     m = Image.composite(Image.new("L", (W, H), 255), m, part)
         if polys:  # Florence's outline is a little tight: a touch wider, soft
             m = m.filter(ImageFilter.MaxFilter(3))
+        which, of = int(args.get("which") or 0), int(args.get("of") or 0)
+        if which and of:  # 👥 only one of several people: "the person", 2nd of 3 from the left
+            try:
+                import detailer
+                import faceswap as fsw
+                if self.face_finder is None:
+                    self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+                small = image if max(image.size) <= 2048 else image.resize((image.width * 2048 // max(image.size), image.height * 2048 // max(image.size)))
+                xs = [((f["box"][0] + f["box"][2]) / 2) / small.width for f in fsw.find_faces(self.face_finder.net, small)]
+            except Exception as e:  # noqa: BLE001
+                print("[select] faces not found:", e, file=sys.stderr, flush=True)
+                xs = []
+            x0, x1 = person_column(xs, which, of)
+            col = Image.new("L", (W, H), 0)
+            ImageDraw.Draw(col).rectangle([int(x0 * W), 0, int(x1 * W), H], fill=255)
+            arr = np.minimum(np.asarray(m), np.asarray(col))
+            m = Image.fromarray(arr if (arr >= 128).any() else np.asarray(col))  # (nothing found there: the whole column)
         on = np.asarray(m) >= 128
         rgba = np.zeros((H, W, 4), np.uint8)
         rgba[on] = (255, 64, 129, 255)
