@@ -1453,7 +1453,7 @@
             <span class="job-label" :class="{openable: !!j.prompt}" :title="j.prompt ? 'Click to read the whole prompt' : j.label"
                   @click="j.prompt && (jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]})">{{ jobTitle(j) }}</span>
             <button v-if="j.prompt" class="ghost job-more" @click="jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]}" :title="jobOpen[j.id] ? 'Hide the prompt' : 'Show the whole prompt'">{{ jobOpen[j.id] ? '▴' : '▾' }}</button>
-            <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
+            <span class="hint job-model" v-if="jobModel(j)" :title="'The model this job uses: ' + jobModel(j, true)">🧠 {{ jobModel(j) }}</span>
             <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
             <span v-if="jobSampler(j)" class="hint job-sampler" title="The sampler, steps and CFG this job uses">🎛 {{ jobSampler(j) }}</span>
             <span v-if="j.state === 'queued'" class="job-order">
@@ -7279,7 +7279,7 @@
             <span class="job-label" :class="{openable: !!j.prompt}" :title="j.prompt ? 'Click to read the whole prompt' : j.label"
                   @click="j.prompt && (jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]})">{{ jobTitle(j) }}</span>
             <button v-if="j.prompt" class="ghost job-more" @click="jobOpen = {...jobOpen, [j.id]: !jobOpen[j.id]}" :title="jobOpen[j.id] ? 'Hide the prompt' : 'Show the whole prompt'">{{ jobOpen[j.id] ? '▴' : '▾' }}</button>
-            <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
+            <span class="hint job-model" v-if="jobModel(j)" :title="'The model this job uses: ' + jobModel(j, true)">🧠 {{ jobModel(j) }}</span>
             <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
             <span v-if="jobSampler(j)" class="hint job-sampler" title="The sampler, steps and CFG this job uses">🎛 {{ jobSampler(j) }}</span>
             <span v-if="j.state === 'queued'" class="job-order">

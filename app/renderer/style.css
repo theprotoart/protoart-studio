@@ -851,6 +851,9 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .reg-loras .lora-chip input { width: 52px; margin-left: 4px; }
 .reg-lora-add { max-width: 240px; font-size: 12px; }
 .lora-row .lora-on { margin: 0 4px 0 0; }
+/* (with the on/off tick in front: five in a row, so the ✕ stays small at the end instead of wrapping onto a line of its own) */
+.lora-row:has(> .lora-on) { grid-template-columns: auto minmax(0, 1fr) minmax(60px, 90px) 60px auto; }
+.lora-row > button.ghost:last-child { padding: 3px 8px; min-width: 0; width: auto; justify-self: end; }
 .lora-row.off .lora-name, .lora-row.off input[type=range], .lora-row.off .num { opacity: .4; }
 
 /* 🔥 the queue's flame: blue almost done / quick, yellow half way, red a long way to go */

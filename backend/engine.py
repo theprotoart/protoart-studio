@@ -1078,6 +1078,35 @@ REGIONS_BY_PARTS = ("flux", "ernie", "flux2") + tuple(f for f in FAST_I2I_FAMILI
 EDIT_FLOW_SAMPLERS = frozenset(samplers.FLOW_DT)
 
 
+def klein_lora_size(path):
+    """"4b" / "9b": the FLUX.2 Klein size a LoRA was made for (its training notes, or its name), or None."""
+    import json as _json
+    import struct
+    try:
+        with open(path, "rb") as f:
+            n = struct.unpack("<Q", f.read(8))[0]
+            meta = (_json.loads(f.read(n)) if n < 100_000_000 else {}).get("__metadata__") or {}
+    except (OSError, ValueError, struct.error):
+        meta = {}
+    text = " ".join(str(meta.get(k) or "") for k in ("ss_base_model_version", "modelspec.architecture")).lower()
+    m = re.search(r"klein[^a-z0-9]?(4|9)b", text) or re.search(r"klein[^a-z0-9]?(4|9)b", Path(str(path)).name.lower())
+    return f"{m.group(1)}b" if m else None
+
+
+def klein_size_fit(loras, base):
+    """🎚 FLUX.2 Klein: keep the LoRAs that fit this size (4B / 9B); a 9B one can't load onto 4B (or the other way) and
+    used to stop the whole job. Returns (the ones kept, the names of the ones left out)."""
+    want = "9b" if "9b" in str(base) else "4b"
+    kept, skipped = [], []
+    for item in loras or []:
+        size = klein_lora_size(item[0])
+        if size and size != want:
+            skipped.append(Path(str(item[0])).stem)
+        else:
+            kept.append(item)
+    return kept, skipped
+
+
 def all_models():
     m = dict(MODELS)
     m.update(_custom_models())
@@ -3845,6 +3874,12 @@ class Engine:
             loras.append([lora_fix.fixed(info["file"], paths.HOME / "cache" / "loras-once"), float(r.get("weight", 1.0))])
         for path, scale in extra_loras or []:  # LoRAs the app itself uses (e.g. the outpaint LoRA for Expand)
             loras.append([str(path), float(scale)])
+        if "klein" in str(spec.get("mlx_base") or ""):  # a Klein LoRA made for the other size (9B on 4B): left out, said so
+            loras, skipped = klein_size_fit(loras, spec.get("mlx_base"))
+            if skipped:
+                print(f"[mlx] left out (made for the other Klein size): {', '.join(skipped)}", flush=True)
+                self.emit({"type": "status", "msg": f"⚠ {', '.join(skipped)} left out: made for the other size of FLUX.2 Klein "
+                                                    f"(this job uses {spec.get('label', 'Klein')}). Pick that size to use it."})
         if not mlx_engine.installed():
             if not net.is_online():
                 raise UserError("offline: the fast engine isn't installed yet")  # retried online by the backend

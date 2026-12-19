@@ -13531,6 +13531,10 @@ const protoartApp = createApp({
       if (j.cfg != null && j.cfg !== "") parts.push(`CFG ${+(+j.cfg).toFixed(2)}`);
       return parts.filter(Boolean).join(" · ");
     },
+    jobModel(j, full) {  // 🧠 the model a queue row's job uses (Create's, and Image to image's edit model), short unless full
+      const lab = j.model ? this.modelLabel(j.model) : j.model_label || "";
+      return full ? lab : lab.split(" · ").slice(0, 2).filter((x) => !/[⚡✨🧠]/u.test(x)).join(" · ");
+    },
     jobSize(j) {  // 📐 "832×1216 · 2:3" for a queue row (when the job has a size)
       const w = +j.width, h = +j.height;
       if (!w || !h) return "";

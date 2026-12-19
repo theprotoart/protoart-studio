@@ -233,6 +233,26 @@ def move_downloads(a, emit_progress):
     return {"moved": moved, "skipped": skipped, "gb": round(total / 1e9, 1)}
 
 
+def job_model_label(cmd, a):
+    """🧠 The name of the model a job without a "model" uses (Edit with words and the other Image to image jobs),
+    for its row in the queue. "" when it can't be told."""
+    base = a.get("base") if isinstance(a.get("base"), dict) else {}
+    mid = a.get("edit_model") or base.get("model")
+    if not mid and cmd == "edit_words":
+        try:
+            import engine as _e
+            mid = _e.Engine.EDIT_MODEL
+        except Exception:
+            mid = None
+    if not mid:
+        return ""
+    try:
+        import engine as _e
+        return str((_e.all_models().get(mid) or {}).get("label") or mid)
+    except Exception:
+        return str(mid)
+
+
 def job_label(cmd, a):
     if cmd == "labs_platos":
         return "🧪 Plato's Key test (Labs)"
@@ -433,6 +453,10 @@ class JobQueue:
             info["recipe"] = str(a["recipe"])
         if j["cmd"] == "edit_words" and a.get("edit_model"):  # ⏱ its time is learned per edit model (MiniMax-H3 ≫ Klein)
             info["edit_model"] = str(a["edit_model"])
+        if not info.get("model"):  # 🧠 the model an Image to image job uses, named in its queue row (like Create's)
+            lab = job_model_label(j["cmd"], a)
+            if lab:
+                info["model_label"] = lab
         if j["cmd"] in ("make_video", "edit_words") and a.get("width") and a.get("height"):  # 📐 its size, shown in the queue
             info.update(width=a.get("width"), height=a.get("height"))
         if a.get("h3_speed") in ("fast", "balanced"):  # ⚡ MiniMax-H3 in 2 / 3 steps: its time estimate is shorter

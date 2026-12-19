@@ -733,7 +733,7 @@ const CHECK = `
                                  if (n.type === "edit") { n.prompt = "Restore this image in high definition, restored realistic skin texture, remove plastic looking skin keep the entire image content unchanged"; n.model = "gone_model"; }
                                });
                                const a = vm.flow.nodes[0]; if (vm.flowNodeW(a) !== 600) window.__errors.push("chain-wide: width not kept");
-                               a.w = 5000; if (vm.flowNodeW(a) !== 900) window.__errors.push("chain-wide: no widest");
+                               a.w = 5000; if (vm.flowNodeW(a) !== 1600) window.__errors.push("chain-wide: no widest");
                                a.w = 600;
                                // widening a step moves the steps to its right along with its edge, and back
                                const b = vm.flowAdd("tool", { x: 30 + 600 + 110, y: 30 }, false); const bx = b.x;
@@ -746,6 +746,16 @@ const CHECK = `
                                             await new Promise((r) => setTimeout(r, 150));
                                             const h = document.querySelector(`[data-flow-node="${a.id}"] .fn-resize`);
                                             if (!h) return window.__errors.push("chain-resize-drag: no edge to drag");
+                                            {  // the edges can be grabbed where the mouse really is: all the way down both sides, not covered
+                                              const box = document.querySelector(`[data-flow-node="${a.id}"]`).getBoundingClientRect(), miss = [];
+                                              for (let y = box.top + 46; y < Math.min(box.bottom, window.innerHeight, (document.querySelector(".flow-area") || document.body).getBoundingClientRect().bottom) - 4; y += 24)
+                                                for (const [side, x] of [["right", box.right - 2], ["left", box.left + 2], ["right-out", box.right + 3], ["left-out", box.left - 3]]) {
+                                                  const hit = document.elementFromPoint(x, y);
+                                                  if (hit && !hit.closest(".flow-area")) continue;  // (scrolled out of the canvas's window)
+                                                  if (!hit || !hit.closest(".fn-resize")) miss.push(side + "@" + Math.round(y - box.top) + ":" + (hit ? hit.className || hit.tagName : "none"));
+                                                }
+                                              if (miss.length) window.__errors.push("chain-resize-drag: edge not grabbable at " + miss.slice(0, 12).join(" "));
+                                            }
                                             const r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 40;
                                             const ev = (t, X) => new PointerEvent(t, { clientX: X, clientY: y, bubbles: true, pointerId: 1 });
                                             h.dispatchEvent(ev("pointerdown", x)); window.dispatchEvent(ev("pointermove", x + 260)); window.dispatchEvent(ev("pointerup", x + 260));
@@ -773,6 +783,15 @@ const CHECK = `
                                             await new Promise((r2) => setTimeout(r2, 100));
                                             if (Math.abs(a.x + vm.flowNodeW(a) - r1) > 2 || vm.flowNodeW(a) < 330) window.__errors.push("chain-resize-drag: left edge " + a.x + " " + vm.flowNodeW(a));
                                             a.x = 40; a.w = 520; a.h = 700; b.x = 40 + 520 + 110; }],
+      ["create-lora-x", async (vm) => {  // ✕ on a LoRA in the list: small, at the end of its row (not a wide button on a line of its own)
+        vm.tab = "create"; vm.form.loras = [{ name: "mar-s-zimage-test", weight: 1, on: true }];
+        await new Promise((r) => setTimeout(r, 150));
+        const row = document.querySelector(".lora-active .lora-row");
+        if (!row) return window.__errors.push("create-lora-x: no LoRA row");
+        const x = row.querySelector("button.ghost:last-child"), name = row.querySelector(".lora-name");
+        const rx = x.getBoundingClientRect(), rn = name.getBoundingClientRect();
+        if (rx.width > 60 || Math.abs((rx.top + rx.bottom) / 2 - (rn.top + rn.bottom) / 2) > 12) window.__errors.push("create-lora-x: ✕ is " + Math.round(rx.width) + " wide, " + Math.round(rx.top - rn.top) + " px below the name");
+        vm.form.loras = []; }],
       ["create-zphoto", (vm) => {  // 📷 Z-Photo styles: the prompt goes into the brief, comes back out; the photo refiner is Hi-res fix
         vm.tab = "create"; vm.ptool = "film"; vm.form.prompt = "a woman reading on a train"; vm.form.negative_prompt = "";
         vm.applyFilmLook("zp_phone");

@@ -32,6 +32,13 @@ def test_size_check():
             assert "Klein 9B" in str(e) and "SNOFS_Flux2klein9B" in str(e)
         else:
             raise AssertionError("expected a size message")
+        # the engine leaves a LoRA of the other size out (and says so) instead of stopping the whole job
+        import engine
+        kept, skipped = engine.klein_size_fit([[nine, 1.0], [plain, 1.0], [four, 0.5]], "flux2-klein-4b")
+        assert [k[0] for k in kept] == [plain, four] and skipped == ["SNOFS_Flux2klein9B"]
+        kept, skipped = engine.klein_size_fit([[nine, 1.0], [four, 1.0]], "flux2-klein-9b")
+        assert [k[0] for k in kept] == [nine] and skipped == ["pose"]
+        assert engine.klein_lora_size(_file(d, "KLEIN_QualityFixer-klein9b.safetensors", {})) == "9b"
 
 
 def test_listed_as_flux2():

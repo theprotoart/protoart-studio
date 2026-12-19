@@ -704,7 +704,7 @@
 
   const NODE_W = 240, PORT_Y = 22;
   // ↔ a step can be made wider by dragging its right edge (n.w, saved with the chain); never narrower than NODE_W
-  const NODE_W_MAX = 900;
+  const NODE_W_MAX = 1600;  // (wide enough for a big words box and pictures side by side)
   // (💎 Detail Extractor with its settings open: the picture beside the sliders, so the step is wider by itself)
   const SIDE_W = 640;
   const sideBySide = (n) => !!(n && n.type === "tool" && n.tool === "extract" && n.showOpts && !n.min);
@@ -1960,7 +1960,8 @@
         if (d) for (const m of right || this.flow.nodes.filter((x) => x !== n && x.x >= n.x + old - 2)) m.x = Math.max(0, m.x + d);
       },
       // ↔ ↕ drag a step's edges or corners: wider (its settings, pictures and words spread out) and taller (its
-      // words box and pictures get the room). dir: "e" right, "w" left, "s" bottom, "se" / "sw" corners. Never smaller
+      // words box and pictures get the room). dir: "e" right, "w" left, "s" bottom, "se" / "sw" corners; the left and
+      // right edges also change the height when dragged up or down. Never smaller
       // than what's in it: the height is a minimum, so nothing is cut off
       flowResizeNode(ev, n, dir = "e") {
         this.flow.sel = n.id;
@@ -1976,9 +1977,13 @@
             n.w = w <= NODE_W + 4 ? 0 : Math.round(w);
             n.x = Math.max(0, Math.round(x0 + w0 - nodeW(n)));
           }
-          if (dir.includes("s")) n.h = Math.round(h0 + dy) <= (this._flowNatural || {})[n.id] + 4 ? 0 : Math.min(2400, Math.round(h0 + dy));
+          // (a side edge is free too: drag it up or down as well and the step gets taller or shorter with it;
+          // a small wobble while dragging sideways doesn't count)
+          const tall = dir.includes("s") || (free = free || Math.abs(dy) > 12);
+          if (tall) n.h = Math.round(h0 + dy) <= (this._flowNatural || {})[n.id] + 4 ? 0 : Math.min(2400, Math.round(h0 + dy));
         };
-        if (dir.includes("s") && el) {  // its own height with nothing set: dragging back to it means "fit what's in it"
+        let free = false;
+        if (el) {  // its own height with nothing set: dragging back to it means "fit what's in it"
           const was = el.style.minHeight; el.style.minHeight = "0px";
           this._flowNatural = { ...(this._flowNatural || {}), [n.id]: el.offsetHeight };
           el.style.minHeight = was;
