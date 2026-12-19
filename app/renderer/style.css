@@ -124,6 +124,7 @@ td:first-child { color: var(--muted); white-space: nowrap; }
 /* queue */
 .queue { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 14px; }
 .queue-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.queue-head .queue-title { flex: 1; margin-left: 8px; }
 .small-btn { padding: 2px 8px; font-size: 12px; color: var(--danger); }
 .job { position: relative; padding: 8px 40px 8px 10px; border-bottom: 1px solid var(--line); }
 .job:last-child { border-bottom: none; }

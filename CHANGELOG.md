@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- Queue: ▾ Fold moved to the left of the queue head (Create and Image to image; `.queue-title` takes the middle).
 - 📋 Ticked list: ☑ Select all / ☐ Deselect all; for a PDF, “Split by” (`pdf_prompts.MODES`: auto, titled, numbered, labelled, quoted, paragraphs, lines) and 🧹 Tidy (`tidy`: labelled fields → one flowing prompt), read again with `pdfReread`. Tests in test_pdf_titled.py.
 - Chain: ■ Stop chain / ■ Stop all chains (were ■ Stop / ■ Stop all), titles say other tabs' jobs keep going; a `.flow-scope` line counts them; header Queue / Time left titles say every tab.
 - 👁 MOSS live preview with ER-SDE / UniPC / DPM++ 2M / Euler A / Substep: `_flow_sample` hands its picture guess to `_LivePreview` (`_GUESS`); before, its own `mx.eval` wasn't watched, so nothing showed. test_moss_preview_own_samplers.py.

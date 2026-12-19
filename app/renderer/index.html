@@ -1420,7 +1420,8 @@
     <section class="output">
       <div v-if="queueHere.length" class="queue">
         <div class="queue-head">
-          <span>Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
+          <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
+          <span class="queue-title">Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
             <span class="hint" v-if="paused"> · ❚❚ paused</span><span class="hint" v-if="queueFold && queueHere.length > queueShown.length"> · {{ queueHere.length - queueShown.length }} folded</span>
             <span class="hint" v-else-if="jobEtas.length && !jobEtas.some((x) => x.unknown)"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
           <span class="queue-btns">
@@ -1430,7 +1431,6 @@
                     :disabled="!!stopping[runningJob.id]"
                     title="Put the job that's running now at the back of the queue, so the others run first. Pictures it already finished are kept; the one it was making starts again when its turn comes.">⤵ Run the others first</button>
             <button class="ghost small-btn" @click="stopHere" title="Stop this tab's jobs: the one running and the ones waiting here (another tab's jobs carry on)">Stop all</button>
-            <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
           </span>
         </div>
         <div v-for="(j, i) in queueShown" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
@@ -7207,7 +7207,8 @@
         </div>
       <div v-if="queueHere.length" class="queue i2i-queue">
         <div class="queue-head">
-          <span>Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
+          <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
+          <span class="queue-title">Queue · {{ queueHere.length }} job{{ queueHere.length===1?'':'s' }}<span v-if="queue.length > queueHere.length" class="hint" :title="'Jobs started in the other tab show there'"> · +{{ queue.length - queueHere.length }} in {{ tab === 'i2i' ? 'Create / Tools / Chain' : 'Image to image / Tools / Chain' }}</span>
             <span class="hint" v-if="paused"> · ❚❚ paused</span><span class="hint" v-if="queueFold && queueHere.length > queueShown.length"> · {{ queueHere.length - queueShown.length }} folded</span>
             <span class="hint" v-else-if="jobEtas.length && !jobEtas.some((x) => x.unknown)"> · all done in ~{{ formatDuration(jobEtas[jobEtas.length-1].finishIn) }}</span></span>
           <span class="queue-btns">
@@ -7217,7 +7218,6 @@
                     :disabled="!!stopping[runningJob.id]"
                     title="Put the job that's running now at the back of the queue, so the others run first. Pictures it already finished are kept; the one it was making starts again when its turn comes.">⤵ Run the others first</button>
             <button class="ghost small-btn" @click="stopHere" title="Stop this tab's jobs: the one running and the ones waiting here (another tab's jobs carry on)">Stop all</button>
-            <button class="ghost small-btn queue-fold" @click="queueFoldToggle" :title="queueFold ? 'Show every job in the queue' : 'Fold the queue up: only the job running now stays in view'">{{ queueFold ? '▸ Show all' : '▾ Fold' }}</button>
           </span>
         </div>
         <div v-for="(j, i) in queueShown" :key="j.id" class="job" :class="[j.state, {'q-dragging': qDrag && qDrag.id === j.id, 'q-drop-above': qDrag && qDrag.over === j.id && qDrag.above, 'q-drop-below': qDrag && qDrag.over === j.id && !qDrag.above}]"
