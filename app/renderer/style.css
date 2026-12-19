@@ -836,3 +836,12 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .vid-mods { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .vid-mod { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; background: var(--panel2, rgba(127,127,127,.08)); }
 .vid-mod input[type=number] { width: 4.5em; }
+
+/* 📊 How to → Speeds */
+.speeds-grid { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; }
+.speeds-table { border-collapse: collapse; font-size: 12.5px; min-width: 300px; }
+.speeds-table th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.speeds-table td { padding: 2px 6px; }
+.speeds-table td:nth-child(2), .speeds-table td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.speeds-table .speeds-model td { font-weight: 600; padding-top: 7px; }
+.speeds-mine { margin-top: 10px; }

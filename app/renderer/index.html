@@ -7882,6 +7882,38 @@
       </table>
     </div>
 
+    <div class="card help-speeds" id="help-speeds">
+      <h3>📊 Speeds <span class="hint">minutes per picture, measured on real Macs</span></h3>
+      <p class="hint">More memory and a newer chip are much faster: an M1 with 8 GB takes about 5 to 10 times as long as an M5 Pro.
+        An M4 Pro with 48 GB runs 20–30% slower than the M5 Pro below. On battery or in Low Power Mode, expect 1.5–1.7× as long (* below).
+        Bigger sizes take longer: double the width and height and a picture takes about 3 to 4 times as long.</p>
+      <div class="speeds-grid">
+        <table v-for="m in OTHER_SPEEDS" :key="m.mac" class="speeds-table">
+          <tr><th colspan="3">{{ m.mac }}</th></tr>
+          <tr class="hint"><td>Model / use</td><td>min</td><td>pictures</td></tr>
+          <template v-for="g in m.models" :key="g.name">
+            <tr class="speeds-model"><td colspan="3">{{ g.name }}</td></tr>
+            <tr v-for="r in g.rows" :key="r[0]"><td>{{ r[0] }}</td><td>{{ r[1].toFixed(1) }}</td><td>{{ r[2] }}</td></tr>
+          </template>
+        </table>
+      </div>
+      <div class="row">
+        <button class="ghost" :disabled="speeds.busy" @click="speedsMine" title="Works out this Mac's typical time per picture, by model and size, from the pictures you've made">{{ speeds.busy ? 'Working it out…' : '📊 Work out my speeds' }}</button>
+        <button v-if="speeds.mine && speeds.mine.models.length" class="ghost" @click="speedsCopy" title="Copies the table as a Discord message (in a code block, so the columns line up)">{{ speeds.copied ? '✓ Copied' : '📋 Copy for Discord' }}</button>
+      </div>
+      <template v-if="speeds.mine">
+        <p v-if="!speeds.mine.models.length" class="hint">Nothing to show yet: make a few pictures with a model (two or more at the same size) and try again.</p>
+        <table v-else class="speeds-table speeds-mine">
+          <tr><th colspan="3">This Mac{{ speeds.mine.mac ? ' · ' + speeds.mine.mac : '' }}</th></tr>
+          <tr class="hint"><td>Model / size</td><td>min</td><td>pictures</td></tr>
+          <template v-for="g in speeds.mine.models" :key="g.name">
+            <tr class="speeds-model"><td colspan="3">{{ g.name }}</td></tr>
+            <tr v-for="r in g.rows" :key="r.use"><td>{{ r.use }}</td><td>{{ r.minutes.toFixed(1) }}</td><td>{{ r.images }}</td></tr>
+          </template>
+        </table>
+      </template>
+    </div>
+
     <div class="card support-card">
       <h3>Community &amp; support <span class="hint">these open in your web browser and need the internet</span></h3>
       <div class="support-buttons">

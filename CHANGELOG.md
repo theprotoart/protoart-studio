@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- 📊 How to → Speeds: `OTHER_SPEEDS` (M5 Pro 24 GB from a tester's 1,840 pictures, M1 8 GB from the developer's log), notes for M4 Pro and battery; 📊 Work out my speeds (`speed_report.py`, command `speed_report`: median minutes per picture by model and size from logs/speed.jsonl) and 📋 Copy for Discord. test_speed_report.py.
 - Queue: ▾ Fold moved to the left of the queue head (Create and Image to image; `.queue-title` takes the middle).
 - 📋 Ticked list: ☑ Select all / ☐ Deselect all; for a PDF, “Split by” (`pdf_prompts.MODES`: auto, titled, numbered, labelled, quoted, paragraphs, lines) and 🧹 Tidy (`tidy`: labelled fields → one flowing prompt), read again with `pdfReread`. Tests in test_pdf_titled.py.
 - Chain: ■ Stop chain / ■ Stop all chains (were ■ Stop / ■ Stop all), titles say other tabs' jobs keep going; a `.flow-scope` line counts them; header Queue / Time left titles say every tab.

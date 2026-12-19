@@ -701,6 +701,10 @@ def handle_quick(cmd, a):
                 except Exception:  # noqa: BLE001  (a picture that can't be rewritten: left as it is)
                     pass
         return {"written": n}
+    if cmd == "speed_report":  # 📊 this Mac's typical time per picture (How to → Speeds)
+        import speed_report
+        from engine import MODELS, total_ram_gb
+        return speed_report.mine({k: v.get("label", "") for k, v in MODELS.items()}, total_ram_gb())
     if cmd == "pdf_prompts":  # 📄 the prompts in a PDF (Create → 📋 List, or a PDF dropped in Tools)
         import pdf_prompts
         return pdf_prompts.scan(a.get("path"), mode=a.get("mode") or "auto", tidy=bool(a.get("tidy")))
@@ -3130,7 +3134,7 @@ def run_side(mid, cmd, a):
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
 # app stays responsive (an unanswered Check used to leave every other button waiting)
 NET_QUICK = ("style_preview_save", "select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
-             "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts")  # (that one isn't online, but can take a while for a big folder)
+             "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts", "speed_report")  # (that one isn't online, but can take a while for a big folder)
 
 
 # 🖼 The Library's own reads: they only read library.sqlite (its lock, check_same_thread=False) and its thumbnails, so

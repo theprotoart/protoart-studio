@@ -393,6 +393,23 @@ const SPEED_RECIPES = [
     match: (m, fam) => fam === "sdxl" && /pony/i.test(m.id + m.label), note: "Pony's Euler a",
     fast: { sampler: "euler_a", steps: 20 }, balanced: { sampler: "euler_a", steps: 25 }, best: { sampler: "euler_a", steps: 35 } },
 ];
+// 📊 Typical speeds measured on other Macs (How to → Speeds): minutes per picture. The M5 Pro numbers come from a
+// tester's 1,840 pictures (plugged in, unless marked *); the M1 ones from the developer's 8 GB Mac mini
+const OTHER_SPEEDS = [
+  { mac: "M5 Pro · 24 GB", models: [
+    { name: "Krea 2 Turbo · 8 steps", rows: [["Character 1024×1360 / ×1536", 2.3, 601], ["Character + LoRA", 3.2, 11], ["Comic style pass (LoRA)", 2.2, 29],
+      ["Icon 1024×1024", 1.4, 358], ["Background 1536×864", 2.1, 86], ["Detail pass 2560×1440", 3.0, 80], ["Background 2560×1440 direct", 7.9, 23]] },
+    { name: "Z-Image Turbo · 9 steps", rows: [["Background 1536×864", 0.7, 20], ["Detail pass 2560×1440", 1.7, 8], ["Character", 0.8, 3]] },
+    { name: "Qwen-Image 2.1 Turbo · 8 steps", rows: [["Character*", 1.5, 15], ["Edit*", 1.9, 8]] },
+    { name: "FLUX.2 Klein 4B · 4 steps", rows: [["Edit, per pass", 0.6, 265]] }] },
+  { mac: "M1 · 8 GB", models: [
+    { name: "Z-Image Turbo · 9 steps", rows: [["768×768", 3.8, 137], ["1024×1024", 6.4, 38], ["832×1248", 7.6, 23], ["1280×1280", 10.4, 23]] },
+    { name: "FLUX.2 Klein 4B · 4 steps", rows: [["1024×1024", 2.3, 9], ["384×384", 1.1, 10]] },
+    { name: "Krea 2 Turbo · 8 steps", rows: [["1024×1024", 6.9, 8]] },
+    { name: "ERNIE-Image Turbo · 8 steps", rows: [["768×768", 5.8, 6], ["848×1264", 12.2, 4]] },
+    { name: "MOSS-Image Turbo", rows: [["768×768", 6.7, 13], ["1024×1024", 12.4, 10]] },
+    { name: "MOSS-Image Base · 25 steps", rows: [["768×768", 18.4, 5]] }] },
+];
 // 🎚 Denoise in Create works with the model types that can start from a picture
 const DENOISE_FAMILIES = ["sd15", "sdxl", "anima", "zimage", "ernie", "flux", "qwen21", "krea2"];
 const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "H3 Character Sheet Designer (prompt builder, by ukr8b3g-cmyk)", "licence": "MIT", "note": "code only; its artwork is not included"}, {"model": "Inkling 2 Mini (bigger picture reader, 16 GB+ Macs; Thinking Machines, MLX builds by VisualInference)", "licence": "Apache-2.0", "note": "also follow Thinking Machines' acceptable use policy"}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "AlphaFace (Face swap)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial; only faces you have permission to use"}, {"model": "GhostFace v1 / v2 / v3 (Face swap, ai-forever)", "licence": "Apache-2.0", "note": "only faces you have permission to use"}, {"model": "XSeg 1 / 2 / 3 (Face swap: keep what's in front)", "licence": "DeepFaceLab: GPL-3.0 (model files, downloaded on first use)", "note": ""}, {"model": "GPEN-BFR 512 / 1024 (face restore)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial"}, {"model": "DDColor (🎨 Colourise)", "licence": "Apache-2.0", "note": ""}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "MiniMax-H3-Image (MiniMax; INT8 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "MiniMax-H3 video (MiniMax; INT8 files and turbo LoRA by Comfy-Org)", "licence": "MiniMax H3 Community License", "note": "Powered by MiniMax H3; read the licence for where and how it may be used. Runs with h3-image-mlx and PipeNetwork/minimax-h3-mlx's decoders (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}];
@@ -2175,7 +2192,7 @@ const protoartApp = createApp({
       heal: { busy: false, undo: [] },  // 🩹 spot heal: working, and the pictures before each heal (to undo)
       soundsOn: window.ProtoSound ? window.ProtoSound.enabled : true,
       TAG_DICT: window.TAG_DICT || {}, ideas: { cat: Object.keys(window.TAG_DICT || {})[0] || "", q: "" },
-      FAMILY_LABEL, TYPE_FLAVORS, LICENCES, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, REAL_FIXES, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
+      FAMILY_LABEL, TYPE_FLAVORS, LICENCES, OTHER_SPEEDS, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, REAL_FIXES, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
       loraSort: loadJSON("protoart.loraSort", "az"),   // LoRA list order
       modelKind: loadJSON("protoart.modelKind", ""),  // Create's model list filter ('' = all kinds)
       loraKind: "",                                      // LoRA list filter ('' = all)   // the brush-size ring that follows the pointer while painting
@@ -2410,6 +2427,7 @@ const protoartApp = createApp({
       adjFilters: ADJ_FILTERS,
       helpOpen: "",
       helpQ: "",
+      speeds: { busy: false, mine: null, copied: false },  // 📊 How to → Speeds
       compareView: null,
       cmpv: { z: 1, x: 0, y: 0, drag: null, mode: "side", split: 0.5, a: 0, b: 1 },  // mode: side by side, or ↔ split (a over b)  // ⇆ Compare: one zoom and position for every picture  // Library → ⇆ Compare side by side: the selected pictures  // How to → search the manual
       preloading: "",     // model being loaded in the background (kept out of the visible queue)
@@ -2465,6 +2483,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>📊 Speeds</b> (How to → Speeds): how long pictures take, minutes per picture by model and size, on an M5 Pro with 24 GB and an M1 with 8 GB, with notes on other Macs and running on battery. <b>📊 Work out my speeds</b> makes the same table from the pictures you've made on this Mac, and 📋 Copy for Discord copies it, ready to paste",
               "<b>Queue: ▾ Fold is on the left</b>, beside the Queue title, next to the job it folds up to",
               "<b>Chain's Stop says what it stops</b>: the buttons now read ■ Stop chain and ■ Stop all chains. They only stop chains: jobs from Create, Image to image and Tools keep running, and while a chain runs a line under it says how many of those are in the queue. The Queue and Time left at the top count every tab",
               "<b>MOSS-Image live preview with every sampler</b>: with ER-SDE, UniPC, DPM++ 2M, Euler A or a Substep sampler, MOSS-Image showed no live preview (only its own Euler did). It now shows the picture forming at every sampler",
@@ -13844,6 +13863,15 @@ const protoartApp = createApp({
       this.gmenu = null;
       if (it.disabled || typeof it.run !== "function") return;
       try { await it.run(); } catch (e) { this.error = e.message; }
+    },
+    async speedsMine() {  // 📊 this Mac's typical time per picture, from the line kept for every job
+      this.speeds.busy = true;
+      try { this.speeds.mine = await call("speed_report", {}); } catch (e) { this.error = e.message; }
+      this.speeds.busy = false;
+    },
+    async speedsCopy() {  // 📋 the table as a Discord message
+      try { await navigator.clipboard.writeText(this.speeds.mine.text); this.speeds.copied = true; setTimeout(() => { this.speeds.copied = false; }, 2500); }
+      catch { this.error = "Couldn't copy to the clipboard."; }
     },
     async copyText(text, what) {
       try { await navigator.clipboard.writeText(String(text || "")); this.status = `Copied ${what}`; }
