@@ -503,9 +503,13 @@ def _flow_sample(model, req, positive, negative, latents, on_step, kind, cfg_zer
         else:
             latents = solver.step(i, x, denoised, lambda: fresh(x.shape))
         mx.eval(latents)
+        _GUESS[0] = denoised  # 👁 the step's picture guess, for the live preview (the sampler's own mx.eval isn't watched)
         if on_step:
             on_step(i, n)
     return latents
+
+
+_GUESS = [None]  # the last picture guess from _flow_sample (ER-SDE, UniPC, DPM++ 2M, Euler A, Substep…)
 
 
 class _LivePreview:
@@ -517,6 +521,7 @@ class _LivePreview:
         import mlx.core as mx
         from moss_image_mlx import pipeline, turbo
         self.mods, self.mx, self.lat, self.prev, self.last = (pipeline, turbo), mx, None, None, 0.0
+        _GUESS[0] = None
         if req.turbo:
             prefix, finish = turbo.schedule()
             self.sigmas = [float(v) for v in prefix][:len(turbo.ACTORS) + 1] + [float(v) for v in finish[1:]]
@@ -549,6 +554,18 @@ class _LivePreview:
         self.saved = saved
 
     def step(self, i, n):
+        g = _GUESS[0]
+        if g is not None:  # 👁 our own samplers hand over the picture guess itself: no need to work it out
+            _GUESS[0] = None
+            if i + 1 >= n or time.time() - self.last < 1.5:
+                return
+            try:
+                import preview
+                send({"type": "preview", "src": preview.latent_to_data_url(np.array(g.astype(self.mx.float32))[0], "ernie")})
+                self.last = time.time()
+            except Exception as e:  # noqa: BLE001
+                print("[moss] preview failed:", e, file=sys.stderr, flush=True)
+            return
         if self.lat is None or i + 1 >= n or time.time() - self.last < 1.5:
             if self.lat is not None:
                 self.prev = np.array(self.lat.astype(self.mx.float32))[0]

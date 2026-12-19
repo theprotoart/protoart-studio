@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- 👁 MOSS live preview with ER-SDE / UniPC / DPM++ 2M / Euler A / Substep: `_flow_sample` hands its picture guess to `_LivePreview` (`_GUESS`); before, its own `mx.eval` wasn't watched, so nothing showed. test_moss_preview_own_samplers.py.
+- 📄 A dropped PDF or .txt queues every prompt at once with Create's settings (`pdfPrompts(…, {queue:true})`); the pickers still open the list to review.
+- 📋 Prompt list: drop a .txt / PDF on the window (`onBatchDrop`). `pdf_prompts` reads titled prompts (numbered short title line + paragraph, headings and page numbers skipped, pages joined mid-paragraph), with `name`. pypdf added to requirements (bundled; the first-use download failed offline / on VPN). test_pdf_titled.py.
 - A LoRA missing from the folders (renamed after it was picked) no longer reads "can't be used with Z-Image": `missing_lora_text` names the likely renamed file (all old words kept, else difflib). test_missing_lora.py.
 - ⚡ ⚖ ✨ `SPEED_RECIPES` (app.js): per-model sampler / steps / size / guidance for the speed buttons. Z-Image Turbo from the user's tests (Euler Substep 9, UniPC 18, DPM++ 2M 25 at 832 × 1216); ERNIE Turbo (Baidu's sizes), Krea 2 Turbo, FLUX 3 Klein, Juggernaut XL, DreamShaper XL Turbo, Pony from their model cards. `qualityTier` compares as strings (sampler).
 - Edit steps: the 12-step cap is gone (Chain number box, `flowEditSteps`, and the three `min(12, …)` in engine.py edits) — now up to 150.

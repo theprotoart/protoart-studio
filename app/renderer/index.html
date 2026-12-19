@@ -8493,14 +8493,14 @@
 
   <!-- ============================ PROMPT LIST (batch) ============================ -->
   <div v-if="batch.open" class="modal top" @click.self="batch.open = false">
-    <div class="confirm batch-box">
+    <div class="confirm batch-box" :class="{dropping: batch.drop}" @dragover.prevent.stop="batch.drop = true" @dragleave.self="batch.drop = false" @drop.prevent.stop="onBatchDrop">
       <h3>📋 Queue a list of prompts</h3>
       <p class="hint">One prompt per line. Each line becomes its own job with the current model, LoRAs, size and settings
         (blank lines and lines starting with # are skipped). Wildcards work in every line.</p>
       <p v-if="batch.pdf" class="hint pdf-found">📄 {{ batch.pdf.items.length }} prompt{{ batch.pdf.items.length === 1 ? '' : 's' }} from <b>{{ batch.pdf.name }}</b> ({{ batch.pdf.pages }} page{{ batch.pdf.pages === 1 ? '' : 's' }}).
         Edit or delete lines, then queue them.<template v-if="batch.pdf.items.some((x) => x.negative)"> Their negative prompts are kept when you save them.</template>
         <button class="link" :disabled="batch.pdf.saved" @click="pdfSavePrompts" title="Keep every prompt from the PDF (with its negative prompt) in “use a saved prompt…”">{{ batch.pdf.saved ? '✓ saved to my prompts' : '💾 Save them to my prompts' }}</button></p>
-      <textarea v-model="batch.text" rows="10" placeholder="a red fox in the snow&#10;a lighthouse at dusk, oil painting&#10;# this line is skipped"></textarea>
+      <textarea v-model="batch.text" rows="10" placeholder="a red fox in the snow&#10;a lighthouse at dusk, oil painting&#10;# this line is skipped&#10;&#10;…or drop a .txt or 📄 PDF here"></textarea>
       <div class="row">
         <button class="ghost" @click="$refs.batchPick.click()" title="A .txt file (one prompt per line), or a PDF: its prompts are found and listed here (“Prompt:” lines, numbered lists, quoted prompts)">Load a .txt or 📄 PDF…</button>
         <input ref="batchPick" type="file" accept=".txt,text/plain,.pdf,application/pdf" hidden @change="onBatchFile">

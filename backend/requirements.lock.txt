@@ -77,3 +77,4 @@ typing_extensions==4.16.0
 urllib3==2.8.0
 wadler_lindig==0.1.7
 zipp==4.1.1
+pypdf==6.17.0

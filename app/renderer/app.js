@@ -2138,7 +2138,7 @@ const protoartApp = createApp({
       wild: { open: false, files: [], folder: "", preview: [] },
       i2iFolds: loadJSON("protoart.i2iFolds", {}),  // Image to image cards folded down to their title
       ptool: "",  // Create → the prompt tools row: which small panel is open ("enhance", "saved", "image", "random")
-      batch: { open: false, text: "", keepPrompt: false, pdf: null },  // pdf: prompts read from a PDF (📄)
+      batch: { open: false, text: "", keepPrompt: false, pdf: null, drop: false },  // pdf: prompts read from a PDF (📄)
       loraRand: Object.assign({ min: 1, max: 2, wmin: 0.6, wmax: 1.0, every: false, knownOnly: true, picked: [], words: [] },
                               loadJSON("protoart.loraRand", {})),
       ipDragOver: false,
@@ -2465,6 +2465,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>MOSS-Image live preview with every sampler</b>: with ER-SDE, UniPC, DPM++ 2M, Euler A or a Substep sampler, MOSS-Image showed no live preview (only its own Euler did). It now shows the picture forming at every sampler",
+              "<b>Drop a prompt list into 📋 Queue a list of prompts</b>: drag a .txt or a PDF onto the list window, Create's prompt box or Tools and every prompt in it is queued at once with Create's current model, LoRAs, size and settings (Load a .txt or PDF… still lets you look the list over first). PDFs laid out as a numbered title then its prompt paragraph (like a prompt book or a doc saved as PDF) now come in as one clean prompt each, with the title kept as its name when you 💾 save them. The PDF reader now comes with the app, so it works without an internet connection",
               "<b>Renamed LoRAs</b>: a LoRA renamed or moved after you picked it (in a saved prompt, preset, chain or Use these settings) used to stop with “can't be used with Z-Image”. It now says the LoRA isn't in your LoRA folders any more and names the file it was probably renamed to",
               "<b>⚡ ⚖ ✨ speed recipes</b>: on some models the speed buttons now set a tested sampler, steps and size. <b>Z-Image Turbo</b>: ⚡ Euler Substep 9 steps, ⚖ UniPC 18, ✨ DPM++ 2M 25, all at 832 × 1216 (1216 × 832 for wide, 1024 × 1024 square). <b>ERNIE-Image Turbo</b>: 8 / 8 / 12 steps at Baidu's sizes (848 × 1264). <b>Krea 2 Turbo</b>: 8 / 8 / 12. <b>FLUX 3 Image Klein</b>: 8 / 16 / 16. <b>Juggernaut XL</b>: DPM++ 2M Karras 25 / 30 / 40 at 832 × 1216. <b>DreamShaper XL Turbo</b>: DPM++ SDE Karras 4 / 6 / 8 at guidance 2. <b>Pony</b>: Euler A 20 / 25 / 35. They're starting points: type any number of steps you like",
               "<b>No 12-step limit in Chain</b>: Chain's ✏️ Edit with words and 🎨 Style steps (and Image to image's edits) take any number of steps up to 150, whatever the sampler; ⚡ / ⚖ / ✨ are only suggestions",
@@ -8553,7 +8555,7 @@ const protoartApp = createApp({
     toolDrop(e) {
       this.tool.dragOver = false;
       const pdf = [...(e.dataTransfer?.files || [])].find(isPdf);
-      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf));  // 📄 a PDF: its prompts become a prompt list
+      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf), { queue: true });  // 📄 a PDF: all its prompts queued
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);
       if (file) this.setToolFile(window.bee.pathForFile(file), file.name);
       else this.error = "Drop a picture (PNG, JPEG, WebP, HEIC, TIFF, AVIF, PSD, GIF, BMP or camera RAW).";
@@ -8561,7 +8563,7 @@ const protoartApp = createApp({
     async promptCardDrop(e) {  // 📝 Image → prompt: a picture dropped on the module becomes the Tools picture and is read
       this.promptCardOver = false;
       const pdf = [...(e.dataTransfer?.files || [])].find(isPdf);
-      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf));
+      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf), { queue: true });
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);
       if (!file) return (this.error = "Drop a picture (PNG, JPEG, WebP, HEIC, TIFF, AVIF, PSD, GIF, BMP or camera RAW).");
       await this.setToolFile(window.bee.pathForFile(file), file.name);
@@ -9928,7 +9930,8 @@ const protoartApp = createApp({
       if (t === "video") return this.openVideo();
       this.tab = t;
     },
-    async pdfPrompts(path) {  // 📄 the prompts in a PDF → Create's 📋 prompt list (one job per prompt), ready to queue
+    async pdfPrompts(path, { queue = false } = {}) {  // 📄 the prompts in a PDF → Create's 📋 prompt list (one job per prompt);
+      // dropped (queue): every prompt is queued at once with Create's current model, LoRAs, size and settings
       if (!path) return;
       this.status = "📄 Reading the PDF for prompts…";
       let r;
@@ -9942,12 +9945,26 @@ const protoartApp = createApp({
       this.tab = "create";
       Object.assign(this.batch, { open: true, text: r.prompts.map((x) => x.prompt.replace(/\s*\n\s*/g, " ")).join("\n"),
                                   pdf: { name: r.name, pages: r.pages, items: r.prompts, saved: false } });
+      if (queue) {
+        this.queueBatch();
+        this.status = `📄 Queued all ${r.prompts.length} prompt${r.prompts.length === 1 ? "" : "s"} from ${r.name} with Create's current settings`;
+        return;
+      }
       this.status = `📄 ${r.prompts.length} prompt${r.prompts.length === 1 ? "" : "s"} found in ${r.name}: edit the list, then queue it (or save them to your prompts)`;
+    },
+    async onBatchDrop(e) {  // 📋 a .txt or 📄 PDF dropped on the prompt list: its prompts fill the list
+      this.batch.drop = false;
+      const file = [...((e.dataTransfer && e.dataTransfer.files) || [])].find((f) => /\.(pdf|txt|md)$/i.test(f.name) || /pdf|text/.test(f.type));
+      if (!file) { this.error = "Drop a .txt file (one prompt per line) or a PDF of prompts."; return; }
+      if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") return this.pdfPrompts(window.bee.pathForFile(file), { queue: true });
+      const text = (await file.text()).replace(/\r/g, "").trim();
+      this.batch.text = (this.batch.text.trim() ? this.batch.text.trim() + "\n" : "") + text;
+      if (this.batchLines.length) this.queueBatch();  // dropped: queued straight away with Create's settings
     },
     pdfSavePrompts() {  // 💾 keep the PDF's prompts (with their negatives) in “use a saved prompt…”
       const p = this.batch.pdf;
       if (!p) return;
-      const named = p.items.map((x, i) => ({ name: x.prompt.replace(/[(),:\[\]]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5).join(" ").slice(0, 60) || `PDF prompt ${i + 1}`,
+      const named = p.items.map((x, i) => ({ name: x.name || x.prompt.replace(/[(),:\[\]]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5).join(" ").slice(0, 60) || `PDF prompt ${i + 1}`,
                                             prompt: x.prompt, negative: x.negative || "" }));
       this.importPromptText(JSON.stringify({ prompts: named }));
       p.saved = true;
@@ -15978,7 +15995,7 @@ const protoartApp = createApp({
       const json = [...(e.dataTransfer?.files || [])].find((x) => /\.json$/i.test(x.name || ""));
       if (json) return this.loadSettingsFile(window.bee.pathForFile(json));  // a .json of settings / a ComfyUI workflow
       const pdf = [...(e.dataTransfer?.files || [])].find(isPdf);
-      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf));  // 📄 a PDF: its prompts as a prompt list
+      if (pdf) return this.pdfPrompts(window.bee.pathForFile(pdf), { queue: true });  // 📄 a PDF: all its prompts queued
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);
       if (!file) {
         this.error = "Drop a picture (PNG, JPEG, WebP, HEIC, TIFF, AVIF, PSD, GIF, BMP or camera RAW).";

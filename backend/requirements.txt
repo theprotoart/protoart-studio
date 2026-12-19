@@ -24,3 +24,4 @@ refiners @ git+https://github.com/finegrain-ai/refiners@a5d3c2971b84f6faa4762b1c
 onnxruntime
 # Face swap reads the swapper's identity mapping from its .onnx file
 onnx
+pypdf>=5,<7  # 📄 prompts from a PDF (BSD-3-Clause); bundled so it works offline

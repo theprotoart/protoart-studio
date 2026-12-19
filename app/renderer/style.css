@@ -446,6 +446,7 @@ details.fine summary { cursor: pointer; }
 .wild-panel { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin: 6px 0; }
 .wild-panel .chips { margin: 6px 0; }
 .batch-box { width: min(640px, 92vw); }
+.batch-box.dropping { outline: 2px dashed var(--accent, #d9b44a); outline-offset: 4px; }
 .batch-box textarea { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
 /* LoRA randomizer */
 .lora-rand { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }

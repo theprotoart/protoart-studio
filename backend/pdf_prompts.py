@@ -17,6 +17,15 @@ LABEL = re.compile(r"^\s*(?:positive\s+)?prompt\s*(?:#?\s*\d+)?\s*[:：]\s*", re
 NEG = re.compile(r"(?:^|\s)negative(?:\s+prompt)?\s*[:：]\s*", re.I)
 SETTINGS = re.compile(r"\b(?:steps|sampler|cfg scale|seed|size|model hash|model)\s*:\s*\S", re.I)
 NUMBERED = re.compile(r"^\s*(?:\(?\d{1,3}[.)\]]|[•●▪◦\-–*])\s+")
+TITLED = re.compile(r"^\s*\d{1,3}[.)]\s+(.+?)\s*$")
+
+
+def _is_title(t):
+    """A short name line ("The shark rider", "Titanic: the ship's bow"), not the start of a prompt sentence."""
+    t = t.strip()
+    return 1 <= len(t.split()) <= 10 and not re.search(r"[.,;!?]$", t) and t.count(",") <= 1
+
+
 QUOTED = re.compile(r"[“\"]([^”\"]{25,1500})[”\"]")
 
 
@@ -110,6 +119,37 @@ def find_prompts(text):
     out += [{"prompt": _flat(x["prompt"]), "negative": _flat(x["negative"])} for x in labelled]
 
     if not out:
+        # 2a. titled prompts: a short numbered title line, then its prompt paragraph ("01. The shark rider" ↵ "An
+        # underwater photo of …"), as a prompt book or a doc saved as PDF has them. A PDF's text has no blank lines
+        # between paragraphs, so a section heading after a finished sentence ("February: Love and drama") ends one
+        titled, cur = [], None
+        for line in lines + [""]:
+            st = line.strip()
+            m = TITLED.match(line)
+            if m and _is_title(m.group(1)):
+                if cur:
+                    titled.append(cur)
+                cur = {"name": _flat(m.group(1)), "text": ""}
+            elif cur is None:
+                continue
+            elif not st or re.fullmatch(r"(?:page\s*)?\d{1,4}(?:\s*(?:of|/)\s*\d{1,4})?", st, re.I):
+                # a blank line ends it once its sentence is done (a page break mid-paragraph doesn't); page numbers skipped
+                if st or not cur["text"] or not re.search(r"[.!?”\"]$", cur["text"].strip()):
+                    continue
+                titled.append(cur)
+                cur = None
+            elif cur["text"] and re.search(r"[.!?”\"]$", cur["text"].strip()) and _is_title(st) and len(st.split()) <= 8:
+                titled.append(cur)  # a heading after the paragraph ended
+                cur = None
+            else:
+                cur["text"] += " " + st
+        if cur:
+            titled.append(cur)
+        found = [x for x in titled if _promptish(_flat(x["text"]))]
+        if len(found) >= 2:
+            out += [{"prompt": _flat(x["text"]), "negative": "", "name": x["name"]} for x in found]
+
+    if not out:
         # 2. numbered / bulleted items (a wrapped item carries on until the next number, bullet or blank line)
         items, cur = [], None
         for line in lines + [""]:
@@ -140,7 +180,7 @@ def find_prompts(text):
         k = x["prompt"].lower()
         if len(x["prompt"]) >= 12 and k not in seen:
             seen.add(k)
-            unique.append({"prompt": x["prompt"][:4000], "negative": x["negative"][:4000]})
+            unique.append({"prompt": x["prompt"][:4000], "negative": x["negative"][:4000], "name": x.get("name", "")[:60]})
     return unique[:MAX_PROMPTS]
 
 
