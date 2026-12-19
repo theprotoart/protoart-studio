@@ -21,7 +21,8 @@ def test_area_loras_in_redraws():
     eng.generate = gen
     eng._save = lambda img, st: "/tmp/x.png"
     eng.library = type("L", (), {"add_image": lambda self, p, st, kind: {"id": 1}})()
-    E.thumbs.make = lambda *a, **k: ""
+    real_make = E.thumbs.make
+    E.thumbs.make = lambda *a, **k: ""  # (put back at the end: other tests make real thumbnails)
     eng._people_check = lambda r, i: r
     eng._content_check = lambda r, i: r
     model = next(k for k, v in E.all_models().items() if v["family"] == "zimage")
@@ -29,7 +30,10 @@ def test_area_loras_in_redraws():
             "regions": {"layout": "cols", "ratios": "1,1,1", "prompts": ["a woman in green", "a woman in black", "a woman in gold"],
                         "refine": 0.3, "loras": [[{"name": "anna.safetensors", "weight": 0.9}], [],
                                                   [{"name": "cleo.safetensors", "weight": 1.0}, {"name": "off.safetensors", "on": False}]]}}
-    eng.regions_by_parts(args)
+    try:
+        eng.regions_by_parts(args)
+    finally:
+        E.thumbs.make = real_make
     assert len(calls) == 4  # the whole picture, then the three areas
     names = [[l["name"] for l in c.get("loras") or []] for c in calls]
     assert names == [["real.safetensors"], ["real.safetensors", "anna.safetensors"], ["real.safetensors"],
