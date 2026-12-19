@@ -786,10 +786,10 @@
           const sp = this.h3SpeedEdit && this.h3SpeedEdit() ? { fast: "fast", balanced: "balanced" }[n.speed] || "" : "";
           return n.speed ? { h3_speed: sp } : {};
         }
-        if (Number(n.steps) > 0) return { steps: Math.max(1, Math.min(12, Math.round(Number(n.steps)))) };
+        if (Number(n.steps) > 0) return { steps: Math.max(1, Math.min(150, Math.round(Number(n.steps)))) };
         const base = Number(m.defaults && m.defaults.steps) || 4;
         if (n.speed === "fast") return { steps: Math.max(2, Math.round(base * 0.75)) };
-        if (n.speed === "best") return { steps: Math.min(12, Math.round(base * 1.5)) };
+        if (n.speed === "best") return { steps: Math.round(base * 1.5) };
         return {};
       },
       flowEditStepsShown(n, m) {  // what the step's number box shows: its own number, else the tier's, else the model's own

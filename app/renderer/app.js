@@ -364,6 +364,35 @@ const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for ea
   moss: { fast: ["flow_euler", "dpmpp_2m"], quality: ["er_sde", "dpmpp_sde", "unipc"] },  // (er_sde: what Civitai's generator uses for MOSS-Image; DPM++ SDE: two model calls a step)
   h3: { fast: ["flow_euler"], quality: [] },
 };
+// ⚡ / ⚖ / ✨ speed recipes for particular models: the sampler, steps and size each speed button sets. Only
+// suggestions: any number of steps can still be typed in. A model without a recipe gets steps worked out from its
+// own (fewer for ⚡, more for ✨). `size`: [portrait, landscape, square], picked by the shape you have now
+const SPEED_RECIPES = [
+  { // Z-Image Turbo: from side-by-side tests on an 8 GB Mac (Euler Substep 9 → UniPC 18 → DPM++ 2M 25, 832 × 1216)
+    match: (m, fam) => fam === "zimage" && (Number(m.defaults?.steps) || 9) <= 10, note: "tested on Z-Image Turbo",
+    fast: { sampler: "euler_substep", steps: 9 }, balanced: { sampler: "unipc", steps: 18 }, best: { sampler: "dpmpp_2m", steps: 25 },
+    size: [[832, 1216], [1216, 832], [1024, 1024]] },
+  { // ERNIE-Image Turbo: Baidu's card (8 steps, guidance 1, its own size list)
+    match: (m, fam) => fam === "ernie" && (Number(m.defaults?.steps) || 8) <= 10, note: "Baidu's sizes",
+    fast: { sampler: "euler_substep", steps: 8 }, balanced: { steps: 8 }, best: { steps: 12 },
+    size: [[848, 1264], [1264, 848], [1024, 1024]] },
+  { // Krea 2 Turbo: Krea's 8 steps; users in Krea's AMA push it to 12–15 for more detail
+    match: (m, fam) => fam === "krea2", note: "Krea: 8; users: 12–15 for detail",
+    fast: { steps: 8 }, balanced: { steps: 8 }, best: { steps: 12 } },
+  { // FLUX 3 Image Klein (distilled): BFL's 16 steps; ComfyUI's template allows 4–16
+    match: (m, fam) => fam === "flux3" && (Number(m.defaults?.steps) || 16) <= 20, note: "BFL: 4–16 steps",
+    fast: { steps: 8 }, balanced: { steps: 16 }, best: { steps: 16 } },
+  { // Juggernaut XL (not Lightning): RunDiffusion's DPM++ 2M Karras, 30–40 steps, 832 × 1216
+    match: (m, fam) => fam === "sdxl" && /juggernaut/i.test(m.id + m.label) && !/lightning|hyper|turbo/i.test(m.id + m.label), note: "RunDiffusion's settings",
+    fast: { sampler: "dpmpp_2m_karras", steps: 25 }, balanced: { sampler: "dpmpp_2m_karras", steps: 30 }, best: { sampler: "dpmpp_2m_karras", steps: 40 },
+    size: [[832, 1216], [1216, 832], [1024, 1024]] },
+  { // DreamShaper XL Turbo: Lykon's DPM++ SDE Karras (not 2M), 4–8 steps, guidance 2
+    match: (m, fam) => fam === "sdxl" && /dreamshaper/i.test(m.id + m.label) && /turbo|lightning/i.test(m.id + m.label), note: "Lykon's settings",
+    fast: { sampler: "dpmpp_sde_karras", steps: 4, cfg: 2 }, balanced: { sampler: "dpmpp_sde_karras", steps: 6, cfg: 2 }, best: { sampler: "dpmpp_sde_karras", steps: 8, cfg: 2 } },
+  { // Pony Diffusion V6 XL and its merges: made with Euler a (clip skip 2 is set by the model's own recommendation)
+    match: (m, fam) => fam === "sdxl" && /pony/i.test(m.id + m.label), note: "Pony's Euler a",
+    fast: { sampler: "euler_a", steps: 20 }, balanced: { sampler: "euler_a", steps: 25 }, best: { sampler: "euler_a", steps: 35 } },
+];
 // 🎚 Denoise in Create works with the model types that can start from a picture
 const DENOISE_FAMILIES = ["sd15", "sdxl", "anima", "zimage", "ernie", "flux", "qwen21", "krea2"];
 const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "H3 Character Sheet Designer (prompt builder, by ukr8b3g-cmyk)", "licence": "MIT", "note": "code only; its artwork is not included"}, {"model": "Inkling 2 Mini (bigger picture reader, 16 GB+ Macs; Thinking Machines, MLX builds by VisualInference)", "licence": "Apache-2.0", "note": "also follow Thinking Machines' acceptable use policy"}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "AlphaFace (Face swap)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial; only faces you have permission to use"}, {"model": "GhostFace v1 / v2 / v3 (Face swap, ai-forever)", "licence": "Apache-2.0", "note": "only faces you have permission to use"}, {"model": "XSeg 1 / 2 / 3 (Face swap: keep what's in front)", "licence": "DeepFaceLab: GPL-3.0 (model files, downloaded on first use)", "note": ""}, {"model": "GPEN-BFR 512 / 1024 (face restore)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial"}, {"model": "DDColor (🎨 Colourise)", "licence": "Apache-2.0", "note": ""}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "MiniMax-H3-Image (MiniMax; INT8 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "MiniMax-H3 video (MiniMax; INT8 files and turbo LoRA by Comfy-Org)", "licence": "MiniMax H3 Community License", "note": "Powered by MiniMax H3; read the licence for where and how it may be used. Runs with h3-image-mlx and PipeNetwork/minimax-h3-mlx's decoders (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}];
@@ -2436,6 +2465,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>⚡ ⚖ ✨ speed recipes</b>: on some models the speed buttons now set a tested sampler, steps and size. <b>Z-Image Turbo</b>: ⚡ Euler Substep 9 steps, ⚖ UniPC 18, ✨ DPM++ 2M 25, all at 832 × 1216 (1216 × 832 for wide, 1024 × 1024 square). <b>ERNIE-Image Turbo</b>: 8 / 8 / 12 steps at Baidu's sizes (848 × 1264). <b>Krea 2 Turbo</b>: 8 / 8 / 12. <b>FLUX 3 Image Klein</b>: 8 / 16 / 16. <b>Juggernaut XL</b>: DPM++ 2M Karras 25 / 30 / 40 at 832 × 1216. <b>DreamShaper XL Turbo</b>: DPM++ SDE Karras 4 / 6 / 8 at guidance 2. <b>Pony</b>: Euler A 20 / 25 / 35. They're starting points: type any number of steps you like",
+              "<b>No 12-step limit in Chain</b>: Chain's ✏️ Edit with words and 🎨 Style steps (and Image to image's edits) take any number of steps up to 150, whatever the sampler; ⚡ / ⚖ / ✨ are only suggestions",
               "<b>⚡ Fast uses Euler Substep</b>: on Z-Image, FLUX, FLUX.2 Klein, Qwen-Image 2.1 and ERNIE, the ⚡ Fast speed now picks Euler Substep (made for under 10 steps, cleaner than Flow Euler there), and it's first among the ⚡ Fastest samplers; ⚖ Balanced and ✨ Best go back to the model's own. The sampler is shown under each picture in Compare, and by name in a picture's details",
               "<b>Chain shows only its own live preview</b>: a Create picture made while the Chain tab was open (for example Create's queued pictures sent again when the app opens on Chain) showed its live preview in the Chain step that was waiting, such as Edit with words",
               "<b>🎛 Samplers in Chain and Image to image</b>: Make, Redraw, Hi-res, Edit with words and Style steps have a Sampler menu (when their model offers more than its own), and so does Image to image's edit (under the edit model's settings): the same choices as Create, Draw Things' samplers included",
@@ -2565,7 +2596,7 @@ const protoartApp = createApp({
               "<b>🕺 Pose transfer works</b>: it came out as coloured noise. Its maker's LCM sampler had a sign mistake (every step pushed the picture back toward noise; it also affected MiniMax-H3 pictures made with the LCM sampler), and the Pose Transfer LoRA's layers were never matched to the model, so it wasn't used at all. Both are fixed." ] },
             { h: "1.6.44: Edit presets and LoRAs for Edit with words", items: [
               "<b>🎨 Brighter step colours in Chain</b>: a step you colour (its ● dot, or right-click → Colour) now has a fully lit title bar and a glowing outline, as bright as ▶ Run chain and ■ Stop, so workflows stand apart at a glance.",
-              "<b>⚡ Steps in Chain's edit steps</b>: ✏️ Edit with words and 🎨 Style transfer steps have <b>⚡ Fast / ⚖ Balanced / ✨ Best</b> (fewer steps, the model's own, more steps) and a box for an exact number of steps (1–12). MiniMax-H3 goes by its own speeds (2 / 4 / 6 steps), which need a 16 GB+ Mac for an edit; under 16 GB it always takes 6.",
+              "<b>⚡ Steps in Chain's edit steps</b>: ✏️ Edit with words and 🎨 Style transfer steps have <b>⚡ Fast / ⚖ Balanced / ✨ Best</b> (fewer steps, the model's own, more steps) and a box for an exact number of steps (up to 150). MiniMax-H3 goes by its own speeds (2 / 4 / 6 steps), which need a 16 GB+ Mac for an edit; under 16 GB it always takes 6.",
               "<b>⏱ Honest time left for MiniMax-H3 edits</b>: 🕺 Pose transfer, 🔄 Character swap and other MiniMax-H3 edits take about 25–40 minutes on an 8 GB Mac (6 steps of several minutes each). TIME LEFT used to sit at 00:01 during the long first step; it now starts from that, learns each edit model's own time (Klein's quick edits no longer set MiniMax-H3's), and shows --:-- rather than a wrong number while it can't tell.",
               "<b>↔ Expand canvas templates</b> (Chain → 📚 Templates → ↔ Expand canvas): Make it wider, Make it taller, Zoom out (all sides), Zoom out twice, and Expand, then upscale. <b>Right-click a step</b> with a picture for <b>＋ Then…</b>: ↔ Expand canvas, ✏️ Edit with words, 🔄 Redraw, ⬆ Upscale, 🙂 Face fix, 🔁 Face swap or ✂ Cut out, added after it and cabled. The templates' ✕ Close no longer sits on top of a card.",
               "<b>🗑 Delete edit presets in Chain</b>: an ✏️ Edit with words step has 🗑 delete a preset… under its 💾 Edit preset list: pick 🗑 next to one, then Delete it (the same list as Image to image's).",
@@ -7617,9 +7648,26 @@ const protoartApp = createApp({
     // ⚡ Fast / ⚖ Balanced / ✨ Best: one switch for steps (and, in Create, size) from the model's own defaults. Balanced
     // = the model's defaults; Fast = fewer steps and ~60% of the pixels; Best = more steps (and, on 16 GB+ Macs, ~30% more
     // pixels). Few-step models (8 steps or fewer) move by a step or two; the picture's shape is kept
+    speedRecipe(m = this.currentModel) {  // ⚡ this model's SPEED_RECIPES entry, if it has one
+      if (!m) return null;
+      const fam = this.family;
+      return SPEED_RECIPES.find((r) => { try { return r.match(m, fam); } catch (e) { return false; } }) || null;
+    },
     qualityValues(tier, where = "create") {
       const m = this.currentModel;
       const d = (m && m.defaults) || {};
+      const rec = this.speedRecipe ? this.speedRecipe(m) : null, rt = rec && rec[tier];
+      if (rt) {  // ⚡ a recipe: its sampler (if this model offers it), steps, guidance and size
+        const v = { steps: rt.steps };
+        if (rt.sampler && (this.samplers || []).some((x) => x.id === rt.sampler)) v.sampler = rt.sampler;
+        if (typeof rt.cfg === "number") v.cfg = rt.cfg;
+        if (where === "create" && rec.size) {
+          const w = Number(this.form.width) || 1024, h = Number(this.form.height) || 1024;
+          const [pw, ph] = rec.size[w / h > 1.05 ? 1 : w / h < 0.95 ? 0 : 2];
+          v.width = pw; v.height = ph;
+        }
+        return v;
+      }
       const base = Number(d.steps) || 25, few = base <= 8;
       const steps = tier === "fast" ? (few ? Math.max(Math.min(base, 4), Math.round(base * 0.75)) : Math.max(8, Math.round(base * 0.6)))
         : tier === "best" ? (few ? base + Math.max(1, Math.round(base * 0.25)) : Math.min(80, Math.round(base * 1.5))) : base;
@@ -7632,7 +7680,7 @@ const protoartApp = createApp({
     qualityTier(where = "create") {  // the tier the settings match now ("" = your own)
       return ["fast", "balanced", "best"].find((t) => {
         const v = this.qualityValues(t, where);
-        return Object.keys(v).every((k) => Number(this.form[k]) === v[k]);
+        return Object.keys(v).every((k) => String(this.form[k]) === String(v[k]));
       }) || "";
     },
     setQualityTier(tier, where = "create") {
@@ -7640,14 +7688,16 @@ const protoartApp = createApp({
       Object.assign(this.form, v);
       // 🎛 ⚡ Fast on the fast engine's flow models: Euler Substep (made for under 10 steps; cleaner than Flow Euler
       // there). ⚖ Balanced / ✨ Best (more steps): back to the model's own sampler if Fast had picked Substep
-      const subs = (this.samplers || []).some((x) => x.id === "euler_substep");
+      const subs = !v.sampler && (this.samplers || []).some((x) => x.id === "euler_substep");  // (a recipe picks its own)
       if (subs && tier === "fast") this.form.sampler = "euler_substep";
       else if (subs && this.form.sampler === "euler_substep") {
         const def = (this.samplers || []).find((x) => x.default);
         if (def) this.form.sampler = def.id;
       }
       const name = { fast: "⚡ Fast", balanced: "⚖ Balanced", best: "✨ Best" }[tier];
-      this.status = `${name}: ${v.steps} steps` + (v.width ? `, ${v.width} × ${v.height}` : "") + (tier === "balanced" ? " (the model's own settings)" : "");
+      const rec = this.speedRecipe();
+      this.status = `${name}: ` + (v.sampler ? this.samplerName(v.sampler) + ", " : "") + `${v.steps} steps` + (v.width ? `, ${v.width} × ${v.height}` : "")
+        + (rec ? ` (${rec.note}; type any number of steps you like)` : tier === "balanced" ? " (the model's own settings)" : "");
     },
     applyModelDefaults(m = this.currentModel, quiet = false) {
       const d = m && (this.modelDefaults || {})[m.id];

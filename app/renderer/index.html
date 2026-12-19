@@ -2331,8 +2331,8 @@
                     :class="{on: !(Number(n.steps) > 0) && (n.speed || '') === o[0]}" :disabled="flow.running || (n.model === 'h3_image' && o[0] !== '' && !h3SpeedEdit())"
                     :title="n.model === 'h3_image' ? (h3SpeedEdit() ? {fast: 'MiniMax-H3 in 2 steps (quickest, rougher)', '': 'MiniMax-H3 in 4 steps', best: 'MiniMax-H3 in 6 steps (its best)'}[o[0]] : 'MiniMax-H3 edits always take 6 steps on a Mac under 16 GB (its quicker ways need a bigger work size than fits)') : {fast: 'Fewer steps: quicker, a little rougher', '': 'The model\'s own number of steps', best: 'More steps: slower, finer detail'}[o[0]]"
                     @click="n.speed = o[0]; n.steps = 0; flowSave()">{{ o[1] }}</button></div>
-                <input v-if="n.model !== 'h3_image'" type="number" min="1" max="12" class="fn-steps" :value="flowEditStepsShown(n, flowModels(n.type).find((x) => x.id === n.model))"
-                       @change="n.steps = Math.max(1, Math.min(12, Math.round(+$event.target.value) || 0)); n.speed = ''; flowSave()" :disabled="flow.running" title="Exactly this many steps (1–12)">
+                <input v-if="n.model !== 'h3_image'" type="number" min="1" max="150" class="fn-steps" :value="flowEditStepsShown(n, flowModels(n.type).find((x) => x.id === n.model))"
+                       @change="n.steps = Math.max(1, Math.min(150, Math.round(+$event.target.value) || 0)); n.speed = ''; flowSave()" :disabled="flow.running" title="Exactly this many steps (any number up to 150; ⚡ / ⚖ / ✨ are only suggestions)">
               </div>
               <div v-if="['make', 'redraw', 'hires', 'edit', 'style'].includes(n.type) && flowSamplers(n).length > 1" class="fn-scale fn-sampler" @pointerdown.stop><span>Sampler</span>
                 <select :value="n.sampler || ''" @change="n.sampler = $event.target.value; flowSave()" :disabled="flow.running" title="🎛 How the picture is worked out step by step: the model's own, or another one (as in Create)">

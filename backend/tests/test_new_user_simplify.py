@@ -55,6 +55,21 @@ def test_speed_tiers():
                    {"steps": 6}, {"steps": 10}, "balanced"]
 
 
+def test_speed_recipes_zimage_turbo():  # ⚡ ⚖ ✨ on Z-Image Turbo: the user's tested sampler / steps / size
+    if not shutil.which("node"):
+        return
+    i = APP.index("const SPEED_RECIPES = ["); j = APP.index("\n];", i) + 3
+    body = method(APP, "speedRecipe") + ",\n" + method(APP, "qualityValues")
+    js = (APP[i:j] + "\nconst M = {" + body + "};\nconst me = { family: 'zimage', currentModel: { id: 'z-image-turbo', label: 'Z-Image Turbo', defaults: { steps: 9, width: 1024, height: 1024 } },"
+          " samplers: [{ id: 'flow_euler' }, { id: 'euler_substep' }, { id: 'unipc' }, { id: 'dpmpp_2m' }], form: { width: 1216, height: 832 } };"
+          " me.speedRecipe = M.speedRecipe;\nconst base = { ...me, currentModel: { id: 'z-image', label: 'Z-Image', defaults: { steps: 28, width: 1024, height: 1024 } } };"
+          "\nconsole.log(JSON.stringify([M.qualityValues.call(me, 'fast'), M.qualityValues.call(me, 'balanced'), M.qualityValues.call(me, 'best', 'i2i'), !!M.speedRecipe.call(base, base.currentModel)]));")
+    out = json.loads(subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout)
+    assert out == [{"steps": 9, "sampler": "euler_substep", "width": 1216, "height": 832},
+                   {"steps": 18, "sampler": "unipc", "width": 1216, "height": 832}, {"steps": 25, "sampler": "dpmpp_2m"}, False]
+    assert "Math.min(12, Math.round(Number(n.steps)))" not in FLOW and "min(12, int(" not in (Path(__file__).resolve().parent.parent / "engine.py").read_text()
+
+
 def test_chain_running_line_enhance_and_depthref():
     assert 'class="flow-next running"' in HTML and "etaText(runningJob)" in HTML
     assert "flowEnhance(n)" in HTML and "async flowEnhance(n)" in FLOW and "enhancing, _enhTo" in FLOW

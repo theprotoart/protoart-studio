@@ -8453,7 +8453,7 @@ class Engine:
         scale = min(1.0, side / max(1.0, (canvas.width * canvas.height) ** 0.5))
         width = max(256, int(canvas.width * scale) // 16 * 16)
         height = max(256, int(canvas.height * scale) // 16 * 16)
-        steps = max(1, min(12, int(args.get("steps") or spec["defaults"]["steps"])))
+        steps = max(1, min(150, int(args.get("steps") or spec["defaults"]["steps"])))
         seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**32 - 1)) % 2**32
         started = time.time()
         if self.cancel_event.is_set():
@@ -8667,7 +8667,7 @@ class Engine:
         spec = all_models().get(self.EDIT_MODEL)
         if spec is None:
             raise UserError("This needs the FLUX.2 Klein model, which isn't in this version.")
-        steps = max(1, min(12, int(steps or spec["defaults"]["steps"])))
+        steps = max(1, min(150, int(steps or spec["defaults"]["steps"])))
         width, height = max(256, image.width // 16 * 16), max(256, image.height // 16 * 16)
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
@@ -8935,7 +8935,7 @@ class Engine:
         scale = min(2.0, side / max(1.0, (image.width * image.height) ** 0.5))
         width = max(256, int(image.width * scale) // 16 * 16)
         height = max(256, int(image.height * scale) // 16 * 16)
-        steps = max(1, min(12, int(args.get("steps") or spec["defaults"]["steps"])))
+        steps = max(1, min(150, int(args.get("steps") or spec["defaults"]["steps"])))
         k2 = None
         if krea:  # its LoRA authors' settings (Turbo, 8 steps, guidance 1): identity (a person) or general (instructions)
             import krea2_edit

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- ⚡ ⚖ ✨ `SPEED_RECIPES` (app.js): per-model sampler / steps / size / guidance for the speed buttons. Z-Image Turbo from the user's tests (Euler Substep 9, UniPC 18, DPM++ 2M 25 at 832 × 1216); ERNIE Turbo (Baidu's sizes), Krea 2 Turbo, FLUX 3 Klein, Juggernaut XL, DreamShaper XL Turbo, Pony from their model cards. `qualityTier` compares as strings (sampler).
+- Edit steps: the 12-step cap is gone (Chain number box, `flowEditSteps`, and the three `min(12, …)` in engine.py edits) — now up to 150.
 - ⚡ Fast → Euler Substep on the fast engine's flow models (`setQualityTier`; first in `SAMPLER_PICKS` fast for ernie / flux / flux2 / zimage / qwen21); Balanced / Best go back to the model's own. 🔬 Compare and picture details show the sampler by name (`samplerName`). UI smoke fast-substep.
 
 ## 1.6.48
