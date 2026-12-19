@@ -32,7 +32,7 @@ def test_each_model_only_where_it_fits():
     if not shutil.which("node"):
         return
     caps = _js("Object.fromEntries(Object.entries(%s).map(([k, m]) => [k, L.caps(m)]))" % json.dumps(MODELS))
-    assert caps["moss"] == {"make": True, "redraw": False, "edit": False}
+    assert caps["moss"] == {"make": True, "redraw": True, "edit": False}  # (🖼 MOSS-Image starts from a picture too)
     assert caps["klein"] == {"make": True, "redraw": True, "edit": True}  # (Klein starts from a picture on the fast engine)
     assert caps["h3"] == {"make": True, "redraw": False, "edit": True}
     assert caps["zit"] == {"make": True, "redraw": True, "edit": False}
@@ -40,7 +40,7 @@ def test_each_model_only_where_it_fits():
     assert caps["inpaint"] == {"make": False, "redraw": False, "edit": False}
     why = _js("[L.cantWhy(%s, 'redraw'), L.cantWhy(%s, 'redraw'), L.cantWhy(%s, 'edit'), L.cantWhy(%s, 'edit')]"
               % (json.dumps(MODELS["moss"]), json.dumps(MODELS["klein"]), json.dumps(MODELS["zit"]), json.dumps(MODELS["h3"])))
-    assert "only makes new pictures" in why[0] and "Make step" in why[0]
+    assert why[0] is None  # (🖼 MOSS-Image redraws now)
     assert why[1] is None  # (Klein redraws too now)
     assert "Redraw step" in why[2]
     assert why[3] is None
@@ -145,7 +145,7 @@ def test_hires_fix_face_fix_and_upscale_steps():
     assert "hires" in types and has_in
     assert quick[:4] == ["faces", "enhance", "detail", "tiled"] and "extract" in quick and all(q in tools for q in quick)
     assert zit is None  # a model that can redraw can do a hires fix
-    assert "only makes new pictures" in moss
+    assert moss is None  # (🖼 MOSS-Image can redraw now, so it can do a hires fix)
     # x1.5 of 1024 x 768 in steps of 64; x2 of 1024 stops at 2048 on the long side; SD 1.5 stops at 1536
     sizes = _js("[L.hiresSize(1024, 768, 1.5), L.hiresSize(1536, 1024, 2), L.hiresSize(1024, 1024, 2, 1536), L.hiresSize(512, 512)]")
     assert sizes == [{"w": 1536, "h": 1152}, {"w": 2048, "h": 1344}, {"w": 1536, "h": 1536}, {"w": 768, "h": 768}]

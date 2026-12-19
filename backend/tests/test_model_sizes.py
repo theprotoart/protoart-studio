@@ -51,7 +51,7 @@ def test_denoise_in_create():
     fams = re.search(r"const DENOISE_FAMILIES = \[([^\]]*)\]", APP).group(1)
     for f in re.findall(r'"(\w+)"', fams):
         assert f in FAMILIES, f"{f} in DENOISE_FAMILIES is not a catalog model type"
-    for f in ("moss", "h3", "flux2", "flux3", "fibo2"):  # these can't start from a picture in Create
+    for f in ("h3", "flux2", "flux3", "fibo2"):  # these can't start from a picture in Create (🖼 MOSS-Image can now)
         assert f'"{f}"' not in fams
     args = _block("    createArgs(overrides) {", "    cleanExtras(args) {")
     assert "init_image: dn.image" in args and "Number(dn.value) < 1" in args

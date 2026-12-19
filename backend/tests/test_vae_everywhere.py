@@ -34,7 +34,7 @@ def test_vae_for_a_model():
 
 
 def test_klein_starts_from_a_picture_and_9b_extras_smaller():
-    assert '"krea2", "flux2"]' in APP and 'const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"]' in FLOW
+    assert '"krea2", "flux2", "moss"]' in APP and 'const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2", "moss"]' in FLOW
     assert "FLUX.2 Klein changes a picture with ✨ Edit with words (Image to image): pick it there." not in ENGINE
     assert 'if edit_id == "flux2_klein9b_mlx_q4" and 0 < ram < 12:' in ENGINE and "ref_area = min(ref_area, 512 * 512)" in ENGINE
-    assert "m.family !== \"flux2\"; },  // (Face detail's fast kinds: not Klein)" in FLOW
+    assert '!["flux2", "moss"].includes(m.family); },  // (Face detail\'s fast kinds: not Klein)' in FLOW

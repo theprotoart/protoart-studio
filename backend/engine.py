@@ -3493,9 +3493,9 @@ class Engine:
         import moss_engine
         import net
         from PIL import Image
-        if args.get("init_image") and not args.get("moss_refs"):
-            raise UserError("MOSS-Image makes new pictures from a prompt only: for Image to image, pick an SD 1.5 / SDXL "
-                            "model or FLUX.2 Klein (Edit with words).")
+        mi = args.get("_moss_init") if isinstance(args.get("_moss_init"), dict) and not args.get("moss_refs") else None
+        if args.get("init_image") and not args.get("moss_refs") and mi is None:
+            raise UserError("MOSS-Image couldn't read the start picture.")
         user_loras = self._family_loras(args, "moss", "MOSS")  # LoRA or LoKr files (moss_lora.py), attached at load
         moss_er = args.get("sampler") in ("er_sde", "dpmpp_sde", "euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep",
                                             "dpmpp_2m_substep") and not spec.get("moss_turbo") and not args.get("moss_refs")
@@ -3606,7 +3606,24 @@ class Engine:
             out_dir = paths.HOME / "tmp"
             out_dir.mkdir(parents=True, exist_ok=True)
             draw_w, draw_h, steppe_file = width, height, None
-            draw = None if args.get("moss_refs") else self.fit_size(model_id, "moss", width, height, args)  # (✏️ edits at their own size)
+            draw = None if args.get("moss_refs") or mi else self.fit_size(model_id, "moss", width, height, args)  # (✏️ edits at their own size)
+            init_files = {}
+            if mi:  # 🖼 image to image (and 🖌 inpaint): your picture as the start, FLUX.2's encoder reads it
+                vae = moss_engine.vae_encoder_dir(weights)
+                if vae is None:
+                    if not net.is_online():
+                        raise UserError("offline: MOSS-Image's picture reader (FLUX.2's encoder) isn't on this Mac yet")
+                    self.emit({"type": "status", "msg": "Downloading MOSS-Image's picture reader (first time only, ~170 MB)…"})
+                    vae = moss_engine.vae_encoder_dir(weights, download=True)
+                width, height = max(256, width // 16 * 16), max(256, height // 16 * 16)
+                ip = out_dir / f"moss_init_{os.getpid()}.png"
+                mi["image"].convert("RGB").resize((width, height), Image.LANCZOS).save(ip)
+                init_files = {"init": str(ip), "strength": float(mi.get("strength") or 0.6), "vae_encoder": vae}
+                if mi.get("mask") is not None:
+                    mp = out_dir / f"moss_mask_{os.getpid()}.png"
+                    mi["mask"].convert("L").resize((width, height), Image.LANCZOS).save(mp)
+                    init_files["mask"] = str(mp)
+                draw_w, draw_h = width, height
             if draw:
                 from huggingface_hub import hf_hub_download
                 steppe_file = hf_hub_download(self.STEPPE_REPO, self.STEPPE_FILE)
@@ -3647,6 +3664,8 @@ class Engine:
                         req["cfg_zero"] = True
                     if steppe_file:  # 📐 half the size, then 🌾 Steppe doubles it before the decoder
                         req["steppe"] = {"file": steppe_file, "seed": img_seed}
+                    if init_files:
+                        req.update(init_files)
                     if args.get("moss_refs"):  # ✏️ the pictures to edit from (moss_edit.py)
                         req.update({"refs": args["moss_refs"], "vae_encoder": args["moss_vae"],
                                     "ref_edge": moss_engine.EDIT_REF_EDGE, "negative_prompt": n_i or ""})
@@ -3664,6 +3683,9 @@ class Engine:
                     pass
                 if image.size != (width, height):
                     image = image.resize((width, height), Image.LANCZOS)
+                if mi and mi.get("mask") is not None:  # 🖌 outside the painted part: your picture exactly
+                    image = Image.composite(image, mi["image"].convert("RGB").resize((width, height), Image.LANCZOS),
+                                            mi["mask"].convert("L").resize((width, height), Image.LANCZOS))
                 secs = time.time() - started
                 print(f"[timing] MOSS-Image {i + 1}/{n}: {secs:.1f}s at {draw_w}x{draw_h} turbo={bool(spec.get('moss_turbo'))}",
                       flush=True)
@@ -3686,6 +3708,11 @@ class Engine:
                         settings["face_restore"] = face_info
                 if args.get("moss_refs"):
                     settings.update({"edit": "moss", "pictures": len(args["moss_refs"]), "steps": steps})
+                if mi:
+                    settings.update({"init_image": str(args.get("init_image") or ""), "strength": init_files["strength"],
+                                     **({"inpainted": True} if "mask" in init_files else {})})
+                    if spec.get("moss_turbo"):
+                        settings.update({"steps": max(int(steps or 0), 24), "sampler": "flow_euler"})
                 path = self._save(image, settings)
                 settings.update(look_info(args))  # 🎨 style preset / 🎞 film look / ✨ extras, for the picture info
                 record = self.library.add_image(path, settings, parent_id=args.get("edit_parent"),
@@ -5465,7 +5492,10 @@ class Engine:
         family = spec["family"]
         is_sd = family in ("sd15", "sdxl") and spec.get("engine") != "mlx"
         rg0 = args.get("regions") if isinstance(args.get("regions"), dict) else None
-        if (rg0 and rg0.get("on", True) and spec.get("engine") == "mlx" and family in REGIONS_BY_PARTS and not args.get("_raw")
+        area_loras = rg0 and any(isinstance(x, list) and any(isinstance(l, dict) and l.get("name") and l.get("on") is not False for l in x)
+                                 for x in (rg0.get("loras") or []))
+        if (rg0 and rg0.get("on", True) and spec.get("engine") == "mlx" and not args.get("_raw")
+                and (family in REGIONS_BY_PARTS or (family == "moss" and area_loras))  # (🎚 MOSS: by parts for areas' LoRAs)
                 and not args.get("init_image") and len([x for x in rg0.get("prompts") or [] if isinstance(x, str) and x.strip()]) >= 2):
             return self.regions_by_parts(args, force=force)
         layout = None
@@ -5703,6 +5733,8 @@ class Engine:
             return self._keep_from(keep, self._generate_h3(args, model_id, spec, prompts, width, height, n, seed,
                                                            originals, force=force))
         if spec.get("moss"):
+            if init_image is not None:  # 🖼 image to image / 🖌 inpaint on MOSS-Image (moss_worker._INIT)
+                args = {**args, "_moss_init": {"image": init_image, "strength": strength, "mask": mask}}
             return self._keep_from(keep, self._generate_moss(args, model_id, spec, prompts, negatives, width, height,
                                                              steps, cfg, n, seed, originals, force=force))
         if spec.get("engine") == "mlx":

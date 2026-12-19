@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- 🖼 MOSS-Image image to image: `moss_worker._INIT` (start part-way down from the picture encoded by FLUX.2's encoder, `moss_engine.vae_encoder_dir`; a mask keeps the rest, re-noised each step, then pasted back exactly), from `generate` (`_moss_init`); Change it, Denoise, Expand, Chain Redraw, regions by parts when an area has a LoRA; turbo copies use the original model (24 steps, CFG 3). FAST_I2I, DENOISE_FAMILIES, REDRAW_FAST gain moss; three_people prefers MOSS. test_moss_i2i.py.
 - 🧷 Keep the untouched parts pixel-perfect after Edit with words (`postprocess/pixel_perfect.py`, AVS Pixel Perfect, MIT: SIFT alignment, change mask, 5 px blend with border colour matched); `pixel_keep` (on), skipped with a painted mask, Combine, Camera angle and whole-picture recipes; whole-picture changes left alone. Needs numba + OpenCV (in the app). test_pixel_perfect.py.
 - 🗺 Prompt sets in the prompt list (`batchSets`: scene line + area lines, sets split by ===): one job each with Regions (area LoRAs kept), else one prompt. UI smoke batch-sets.
 - 🎚 LoRA per 🗺 region (`regions.loras`, by-parts models): each area's redraw gets the whole picture's LoRAs plus its own (strength at least 0.5; refine 0 is raised to 0.5 when an area has one). test_region_loras.py.

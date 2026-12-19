@@ -197,15 +197,15 @@
       steps: [{ type: "pic" }, { type: "tool", tool: "enhance" }, { type: "tool", tool: "camera" }], links: [[0, 1], [1, 2]] },
     { id: "hires", cat: "make", icon: "🔍", label: "Text to image + Hi-res fix", tip: "The classic: make it, then enlarge it ×1.5 and redraw it lightly for real detail",
       steps: [{ type: "make", prefer: ["sdxl", "zimage", "ernie", "sd15"] }, { type: "hires", strength: 0.35, scale: 1.5, prefer: ["sdxl", "zimage", "sd15", "flux"] }], links: [[0, 1]] },
-    { id: "three_people", cat: "faces", icon: "👥", label: "Three people, each with their own LoRA", tip: "Like ComfyUI's regional “Moss Canvas” workflows: 1) one picture of the whole scene with three people side by side, from your words; 2) each person is selected on their own (🎯 the 1st, 2nd and 3rd from the left) and 🔄 redrawn with their own description and LoRA. In each 🔄 Redraw step: write that person's description and add their LoRA (🎚 + LoRA). The redraws use Z-Image, FLUX.2 Klein or SDXL, each with a LoRA of its own type (MOSS-Image can make the first picture, but can't redraw a part yet). A wide size (3:2) gives each person room; strength 0.5 keeps the pose and dress, higher gives the LoRA more say over the face",
-      steps: [{ type: "make", at: [0, 0], prefer: ["zimage", "flux2", "sdxl"],
+    { id: "three_people", cat: "faces", icon: "👥", label: "Three people, each with their own LoRA", tip: "Like ComfyUI's regional “Moss Canvas” workflows: 1) one picture of the whole scene with three people side by side, from your words; 2) each person is selected on their own (🎯 the 1st, 2nd and 3rd from the left) and 🔄 redrawn with their own description and LoRA. In each 🔄 Redraw step: write that person's description and add their LoRA (🎚 + LoRA). Works with MOSS-Image, Z-Image, FLUX.2 Klein or SDXL, each with a LoRA of its own type (one model type for every step). A wide size (3:2) gives each person room; strength 0.5 keeps the pose and dress, higher gives the LoRA more say over the face",
+      steps: [{ type: "make", at: [0, 0], prefer: ["moss", "zimage", "flux2", "sdxl"],
                 prompt: "Candid amateur iPhone photograph of three adult women in their late twenties standing close together and embracing at an elegant rooftop bar at night, arms around each other's waists and shoulders, warm string lights and a softly blurred city skyline behind them, natural skin texture, soft golden light, framed from the knees up. On the left, a woman with long straight auburn hair in a forest-green satin slip dress. In the middle, a woman with long dark wavy hair in a black velvet off-the-shoulder evening gown. On the right, a woman with dark hair in a high bun in a champagne-gold sequined halter dress." },
               { type: "select", at: [1, 0], words: "the woman", which: 1, of: 3 },
-              { type: "redraw", at: [2, 0], strength: 0.5, prefer: ["zimage", "flux2", "sdxl"], prompt: "[PERSON 1 + their trigger word]: a woman with long straight auburn hair in a forest-green satin slip dress, smiling at the camera, natural skin texture" },
+              { type: "redraw", at: [2, 0], strength: 0.5, prefer: ["moss", "zimage", "flux2", "sdxl"], prompt: "[PERSON 1 + their trigger word]: a woman with long straight auburn hair in a forest-green satin slip dress, smiling at the camera, natural skin texture" },
               { type: "select", at: [3, 0], words: "the woman", which: 2, of: 3 },
-              { type: "redraw", at: [4, 0], strength: 0.5, prefer: ["zimage", "flux2", "sdxl"], prompt: "[PERSON 2 + their trigger word]: a woman with long dark wavy hair in a black velvet off-the-shoulder evening gown, soft smile, natural skin texture" },
+              { type: "redraw", at: [4, 0], strength: 0.5, prefer: ["moss", "zimage", "flux2", "sdxl"], prompt: "[PERSON 2 + their trigger word]: a woman with long dark wavy hair in a black velvet off-the-shoulder evening gown, soft smile, natural skin texture" },
               { type: "select", at: [5, 0], words: "the woman", which: 3, of: 3 },
-              { type: "redraw", at: [6, 0], strength: 0.5, prefer: ["zimage", "flux2", "sdxl"], prompt: "[PERSON 3 + their trigger word]: a woman with dark hair in a high bun in a champagne-gold sequined halter dress, laughing, natural skin texture" },
+              { type: "redraw", at: [6, 0], strength: 0.5, prefer: ["moss", "zimage", "flux2", "sdxl"], prompt: "[PERSON 3 + their trigger word]: a woman with dark hair in a high bun in a champagne-gold sequined halter dress, laughing, natural skin texture" },
               { type: "tool", tool: "enhance", at: [7, 0] }],
       links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]] },
     { id: "portrait", cat: "faces", icon: "🎭", label: "Portrait: face detail + upscale", tip: "Make a portrait, redraw each face bigger (FaceDetailer), then sharpen and enlarge",
@@ -371,7 +371,7 @@
   const KREA2 = { ids: ["krea2_turbo_mlx_mixed", "krea2_turbo_mlx_q4"], repo: "conradlocke/krea2-identity-edit",
                   files: { identity: "krea2_identity_edit_v2_r64.safetensors", general: "krea2_general_edit_v2_r64.safetensors" } };
   const EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4", "flux3_klein_mlx_q4", "h3_image", "moss_mlx", "qwen21_turbo_mlx_q4", ...KREA2.ids];  // (✏️ MOSS-Image with its edit LoRA)
-  const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2"];  // fast-engine kinds that start from a picture
+  const REDRAW_FAST = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2", "moss"];  // fast-engine kinds that start from a picture
 
   const Logic = {
     TYPES, TOOLS, QUICK, GROUPS, TEMPLATES, TPL_CATS, TPL_MODELS, EDIT_IDS, PORT_GAP, STYLE_AMOUNTS, KREA2,
@@ -394,7 +394,7 @@
     },
     isSD(m) { return !!m && ["sd15", "sdxl", "anima"].includes(m.family) && m.engine !== "mlx" && !m.inpaint; },
     // 🎭 Face detail on a newer model: the fast-engine kinds that start from a picture (each face cut out, redrawn, put back)
-    faceFast(m) { return !!m && m.engine === "mlx" && REDRAW_FAST.includes(m.family) && m.family !== "flux2"; },  // (Face detail's fast kinds: not Klein)
+    faceFast(m) { return !!m && m.engine === "mlx" && REDRAW_FAST.includes(m.family) && !["flux2", "moss"].includes(m.family); },  // (Face detail's fast kinds: not Klein)
     canFaces(m) { return Logic.isSD(m) || Logic.faceFast(m); },
     // a step's inputs, top to bottom: its main In, then a 🦴 guide (ControlNet) and a 🖼 reference (IP-Adapter) when on
     ports(n) {

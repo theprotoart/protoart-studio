@@ -180,6 +180,22 @@ def edit_files(weights=None, download=False):
         return None
 
 
+def vae_encoder_dir(weights=None, download=False):
+    """🖼 A vae/ folder with FLUX.2's encoder (for image to image): the MOSS-Image copy's own, else OpenMOSS's
+    (~170 MB, fetched once). None when it isn't here and download is False."""
+    from huggingface_hub import hf_hub_download
+    own = Path(weights) / "vae" if weights else None
+    if own is not None and has_vae_encoder(own):
+        return str(own)
+    try:
+        got = [hf_hub_download(VAE_REPO, f, local_files_only=not download) for f in VAE_FILES]
+        return str(Path(got[0]).parent)
+    except Exception:
+        if download:
+            raise
+        return None
+
+
 # sizes near one megapixel (the model's training size), multiples of 16
 SIZES = [(1024, 1024), (896, 1152), (1152, 896), (832, 1216), (1216, 832), (768, 1344), (1344, 768), (768, 768)]
 

@@ -307,9 +307,14 @@ class Worker:
             prompt = prompt.strip()
             weighted = spans or None
         negative = moss_weights.parse(a.get("negative_prompt") or "")[0].strip()  # (the negative: words only)
+        init = a.get("init")  # 🖼 image to image: always the sampler loop below (a turbo copy: its original model)
+        steps_ = int(a.get("steps") or 50)
+        cfg_ = float(a.get("cfg") or 3.0)
+        if init and turbo:
+            steps_, cfg_ = max(steps_, 24), (cfg_ if cfg_ > 1.0 else 3.0)
         req = Request(prompt=prompt, negative_prompt=negative,
-                      width=int(a["width"]), height=int(a["height"]), steps=int(a.get("steps") or 50),
-                      guidance=float(a.get("cfg") or 3.0), seed=int(a["seed"]) % 2**31, turbo=turbo)
+                      width=int(a["width"]), height=int(a["height"]), steps=steps_,
+                      guidance=cfg_, seed=int(a["seed"]) % 2**31, turbo=turbo and not init)
         started = time.time()
         send({"type": "status", "msg": "Reading the prompt (MOSS-Image's text encoder)…"})
 
@@ -356,6 +361,23 @@ class Worker:
             if cancel.is_set():
                 moss_edit.clear()
                 raise Cancelled()
+        _INIT.clear()
+        if init:
+            import mlx.core as mx
+            import moss_edit
+            send({"type": "status", "msg": "Reading your picture (FLUX.2's encoder)…"})
+            enc = moss_edit.load_encoder(a["vae_encoder"])
+            im = Image.open(init).convert("RGB").resize((req.width, req.height), Image.LANCZOS)
+            x0 = enc.encode_packed(mx.array((np.asarray(im, np.float32) / 127.5 - 1.0)[None]))
+            mx.eval(x0)
+            del enc
+            mx.clear_cache()
+            _INIT.update(x0=x0, strength=float(a.get("strength") or 0.6), student_off=turbo)
+            if a.get("mask"):
+                from PIL import ImageFilter
+                m = Image.open(a["mask"]).convert("L").resize((req.width // 16, req.height // 16), Image.BOX)
+                m = m.filter(ImageFilter.MaxFilter(3))  # (a touch wider on the latent grid, so the edge blends)
+                _INIT["mask"] = mx.array((np.asarray(m, np.float32) / 255.0)[None, None])
         decode = getattr(self.pipe, "decode", None)
         st = a.get("steppe") if decode is not None else None
         if st:  # 📐 drawn at half the size: 🌾 Steppe doubles the latents before the decoder (MOSS-Image's are FLUX.2's)
@@ -365,7 +387,7 @@ class Worker:
             self.pipe.decode = decode_bigger
         samp = str(a.get("sampler") or "")
         czs = bool(a.get("cfg_zero")) and not turbo  # 🎯 CFG-Zero* (only with guidance on: turbo has none)
-        er = (samp in MOSS_KINDS or czs) and not turbo
+        er = ((samp in MOSS_KINDS or czs) and not turbo) or bool(init)
         if er:  # 🎛 er_sde / DPM++ SDE (as ComfyUI and Civitai run them) or Draw Things' flow set, in place of Euler for this picture
             import moss_image_mlx.pipeline as _P
             _euler = _P._sample
@@ -405,6 +427,11 @@ class Worker:
             if refs:
                 import moss_edit
                 moss_edit.clear()
+            if init:
+                _INIT.clear()
+                if turbo:
+                    import moss_image_mlx.pipeline as _P2
+                    _P2.set_strength(self.pipe.transformer, 1.0, "student") if getattr(self.pipe, "transformer", None) is not None else None
         if cancel.is_set():
             raise Cancelled()
         Image.fromarray(image).save(a["out"])
@@ -456,6 +483,15 @@ def _flow_sample(model, req, positive, negative, latents, on_step, kind, cfg_zer
         kind = kind[: -len("_substep")]
     timesteps = P.timesteps_for(sigmas)
     n = len(timesteps)
+    start, x0, keep, noise0 = 0, None, None, None
+    if _INIT:  # 🖼 image to image: start part-way down from your picture (strength = how much of the way is redrawn)
+        x0 = _INIT["x0"].astype(mx.float32)
+        start = min(n - 1, max(0, int(round(n * (1.0 - float(_INIT["strength"]))))))
+        noise0 = mx.array(P.randn(tuple(x0.shape), req.seed)).astype(mx.float32)
+        latents = (1.0 - float(sigmas[start])) * x0 + float(sigmas[start]) * noise0
+        keep = _INIT.get("mask")  # 🖌 1 = redraw, 0 = keep (on the latent grid)
+        if _INIT.get("student_off"):
+            P.set_strength(model, 0.0, "student")  # (a turbo copy: its original model does the redraw, with guidance)
     if kind == "dpmpp_sde":
         solver = flow_samplers.DpmppSde(sigmas)
     elif kind == "er_sde":
@@ -491,7 +527,7 @@ def _flow_sample(model, req, positive, negative, latents, on_step, kind, cfg_zer
             return lat.astype(mx.float32)
         return lat.astype(mx.float32) - float(sigma) * prediction
 
-    for i in range(n):
+    for i in range(start, n):
         if req.step_lora:
             P.set_strength(model, req.step_lora[i], "default")
         x = latents.astype(mx.float32)
@@ -502,13 +538,17 @@ def _flow_sample(model, req, positive, negative, latents, on_step, kind, cfg_zer
             latents = solver.step(i, x, denoised, fresh(x.shape))
         else:
             latents = solver.step(i, x, denoised, lambda: fresh(x.shape))
+        if keep is not None:  # 🖌 outside the painted part: your picture, noised to where the next step is
+            nxt = float(sigmas[i + 1]) if i + 1 < len(sigmas) else 0.0
+            latents = keep * latents + (1.0 - keep) * ((1.0 - nxt) * x0 + nxt * noise0)
         mx.eval(latents)
         _GUESS[0] = denoised  # 👁 the step's picture guess, for the live preview (the sampler's own mx.eval isn't watched)
         if on_step:
-            on_step(i, n)
+            on_step(i - start, n - start)
     return latents
 
 
+_INIT = {}  # 🖼 image to image for this picture: {"x0", "strength", "mask", "student_off"} (set by Worker.generate)
 _GUESS = [None]  # the last picture guess from _flow_sample (ER-SDE, UniPC, DPM++ 2M, Euler A, Substep…)
 
 
