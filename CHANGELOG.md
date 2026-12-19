@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.49 (not released yet)
+## 1.6.49
 - Create's top bar: Hide NSFW and Hide People side by side on their own line under the preset (`.slot-hide`), so the preset menu keeps its width.
 - 📁 Folders in My chains (`flowFolders` in protoart.mineFolders; drop on a card's middle = new folder, on a folder = add; ⤴ / drop on “← My chains” = take out; Unstack; one-chain folders empty themselves). UI smoke mine-folders.
 - Queue: ⤒ Next and ▶ Now on each waiting job (`runNext`, `runNow`: the running job is sent back with `_queue_at` 0, `JobQueue.put_at`). test_queue_put_at.py.
