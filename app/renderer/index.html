@@ -89,15 +89,15 @@
           </select>
           <button class="ghost" :disabled="!selectedPreset" @click="deletePreset" title="Delete preset">🗑</button>
           <button class="ghost" :class="{on: presetSaveOpen}" @click="presetSaveOpen = !presetSaveOpen" title="Save the settings you have now as a preset">💾 Save…</button>
-          <label v-if="!opts.privacy_mode" class="check nsfw-switch" :class="{on: hideNsfw, locked: opts.sfw_mode}" :title="opts.sfw_mode ? 'Safe-for-work mode is on: NSFW stays hidden (Settings → Content filter)' : 'Hide NSFW (not safe for work) pictures, models and LoRAs. Same switch in Create, Library and Settings.'"><input type="checkbox" :checked="hideNsfw" :disabled="opts.sfw_mode" @change="setHideNsfw($event.target.checked)"> {{ opts.sfw_mode ? '🛡 SFW' : 'Hide NSFW' }}</label>
         </div>
         <div v-if="presetSaveOpen" class="slot-line">
           <input v-model="newPresetName" placeholder="Save current settings as…" @keyup.enter="savePreset(); presetSaveOpen = !!newPresetName.trim()">
           <button @click="savePreset(); presetSaveOpen = false" :disabled="!newPresetName.trim()">Save</button>
           <label class="check" title="Also save the prompt and negative prompt in the preset"><input type="checkbox" v-model="presetIncludesPrompt"> incl. prompt</label>
         </div>
-        <div v-else-if="!opts.privacy_mode" class="slot-line">
-          <label class="check" title="Hide the models and LoRAs you tagged ● People (made of real people)"><input type="checkbox" :checked="opts.hide_people" @change="setHidePeople($event.target.checked)"> Hide People</label>
+        <div v-if="!opts.privacy_mode" class="slot-line slot-hide">  <!-- 🙈 the two hide switches, side by side -->
+          <label v-if="!opts.privacy_mode" class="check nsfw-switch" :class="{on: hideNsfw, locked: opts.sfw_mode}" :title="opts.sfw_mode ? 'Safe-for-work mode is on: NSFW stays hidden (Settings → Content filter)' : 'Hide NSFW (not safe for work) pictures, models and LoRAs. Same switch in Create, Library and Settings.'"><input type="checkbox" :checked="hideNsfw" :disabled="opts.sfw_mode" @change="setHideNsfw($event.target.checked)"> {{ opts.sfw_mode ? '🛡 SFW' : 'Hide NSFW' }}</label>
+          <label v-if="!opts.privacy_mode" class="check nsfw-switch" :class="{on: opts.hide_people}" title="Hide the models and LoRAs you tagged ● People (made of real people)"><input type="checkbox" :checked="opts.hide_people" @change="setHidePeople($event.target.checked)"> Hide People</label>
         </div>
       </div>
       <!-- Image to image: the model -->
