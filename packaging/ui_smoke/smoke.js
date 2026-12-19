@@ -1068,6 +1068,15 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["batch-ticks", (vm) => { const was = { ...vm.batch };
+                                 Object.assign(vm.batch, { text: "a red fox in snow\na lighthouse at dusk\na cat on a roof", ticks: true, pdf: null });
+                                 vm.batchToggle(1, false);
+                                 if (vm.batchLines.length !== 2 || vm.batchRows.length !== 3 || vm.batchRows[1].on) window.__errors.push("batch-ticks: untick");
+                                 vm.batchAll(true);
+                                 if (vm.batchLines.length !== 3) window.__errors.push("batch-ticks: all");
+                                 vm.batchAll(false);
+                                 if (vm.batchLines.length !== 0) window.__errors.push("batch-ticks: none");
+                                 Object.assign(vm.batch, was); }],
       ["fast-substep", (vm) => { const was = { samplers: vm.samplers, sampler: vm.form.sampler };
                                  vm.samplers = [{ id: "flow_euler", label: "Flow Euler (default)", default: true }, { id: "euler_substep", label: "Euler Substep (under 10 steps)" }];
                                  vm.setQualityTier("fast", "create");

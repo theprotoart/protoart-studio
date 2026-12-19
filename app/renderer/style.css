@@ -446,6 +446,12 @@ details.fine summary { cursor: pointer; }
 .wild-panel { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin: 6px 0; }
 .wild-panel .chips { margin: 6px 0; }
 .batch-box { width: min(640px, 92vw); }
+.batch-rows { max-height: 46vh; overflow: auto; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.batch-rows-head { display: flex; gap: 10px; align-items: center; font-size: 12px; opacity: .85; padding-bottom: 4px; position: sticky; top: -6px; background: inherit; }
+.batch-rows-head .grow { flex: 1; }
+.batch-row { display: flex; gap: 8px; align-items: flex-start; padding: 4px 2px; font-size: 12.5px; line-height: 1.35; cursor: pointer; }
+.batch-row span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.batch-row.off span { opacity: .45; text-decoration: line-through; }
 .batch-box.dropping { outline: 2px dashed var(--accent, #d9b44a); outline-offset: 4px; }
 .batch-box textarea { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
 /* LoRA randomizer */

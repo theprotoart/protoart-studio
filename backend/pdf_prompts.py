@@ -87,38 +87,77 @@ def _promptish(p):
     return 6 <= len(words) <= 400 and (p.count(",") >= 2 or len(words) >= 12) and not SETTINGS.search(p[:60])
 
 
-def find_prompts(text):
-    """[{"prompt", "negative"}] found in the text, in order, each once."""
+MODES = ("auto", "labelled", "titled", "numbered", "quoted", "paragraphs", "lines")
+# 🧹 Tidy: a field label at the start of a line or sentence ("Style & Aesthetic:", "Core Subjects:", "Lighting & Mood:")
+FIELD = re.compile(r"(?:(?<=^)|(?<=[.!?”\"]\s)|(?<=\n))\s*[A-Z][A-Za-z&/'\- ]{1,38}:\s+")
+
+
+def tidy(p):
+    """A prompt written as labelled fields, joined into one flowing description: the labels go, each field ends with
+    a full stop, spaces are tidied."""
+    parts = [x.strip(" .;") for x in FIELD.split(p) if x.strip(" .;")]
+    out = ". ".join(parts)
+    out = re.sub(r"\s+", " ", out).strip()
+    return out + ("" if re.search(r"[.!?”\"]$", out) else ".") if out else p
+
+
+def _paragraphs(lines):
+    """Paragraphs in PDF text with no blank lines between them: one ends at a blank line, or at a line that ends a
+    sentence and is clearly shorter than the full lines around it (a paragraph's last line)."""
+    width = max((len(l.strip()) for l in lines), default=0)
+    paras, cur = [], []
+    for line in lines:
+        st = line.strip()
+        if not st:
+            if cur:
+                paras.append(" ".join(cur))
+                cur = []
+            continue
+        cur.append(st)
+        if re.search(r"[.!?”\"]$", st) and len(st) < 0.8 * width:
+            paras.append(" ".join(cur))
+            cur = []
+    if cur:
+        paras.append(" ".join(cur))
+    return paras
+
+
+def find_prompts(text, mode="auto"):
+    """[{"prompt", "negative", "name"}] found in the text, in order, each once. `mode` picks one way of reading
+    (MODES); "auto" tries them in turn."""
+    mode = mode if mode in MODES else "auto"
+    use = lambda m: mode in ("auto", m)  # noqa: E731
     text = _clean(text)
     out = []
     lines = [l.rstrip() for l in text.splitlines()]
 
     # 1. labelled: "Prompt: …" up to the next label, a blank line or a settings line; "Negative prompt: …" beside it
-    labelled, cur, mode = [], None, None
+    labelled, cur, part = [], None, None
     for line in lines + [""]:
         if LABEL.match(line):
             if cur:
                 labelled.append(cur)
-            cur, mode = {"prompt": LABEL.sub("", line, count=1), "negative": ""}, "prompt"
+            cur, part = {"prompt": LABEL.sub("", line, count=1), "negative": ""}, "prompt"
             m = NEG.search(cur["prompt"])
             if m:
-                cur["prompt"], cur["negative"], mode = cur["prompt"][:m.start()], cur["prompt"][m.end():], "negative"
+                cur["prompt"], cur["negative"], part = cur["prompt"][:m.start()], cur["prompt"][m.end():], "negative"
             continue
         if cur is None:
             continue
-        m = NEG.match(line) or (NEG.search(line) if mode == "prompt" else None)
+        m = NEG.match(line) or (NEG.search(line) if part == "prompt" else None)
         if m:
             cur["prompt"] += " " + line[:m.start()]
             cur["negative"] += " " + line[m.end():]
-            mode = "negative"
+            part = "negative"
         elif not line.strip() or SETTINGS.match(line.strip()):
             labelled.append(cur)
-            cur, mode = None, None
+            cur, part = None, None
         else:
-            cur[mode] += " " + line
-    out += [{"prompt": _flat(x["prompt"]), "negative": _flat(x["negative"])} for x in labelled]
+            cur[part] += " " + line
+    if use("labelled"):
+        out += [{"prompt": _flat(x["prompt"]), "negative": _flat(x["negative"])} for x in labelled]
 
-    if not out:
+    if not out and use("titled"):
         # 2a. titled prompts: a short numbered title line, then its prompt paragraph ("01. The shark rider" ↵ "An
         # underwater photo of …"), as a prompt book or a doc saved as PDF has them. A PDF's text has no blank lines
         # between paragraphs, so a section heading after a finished sentence ("February: Love and drama") ends one
@@ -146,10 +185,10 @@ def find_prompts(text):
         if cur:
             titled.append(cur)
         found = [x for x in titled if _promptish(_flat(x["text"]))]
-        if len(found) >= 2:
+        if len(found) >= (1 if mode == "titled" else 2):
             out += [{"prompt": _flat(x["text"]), "negative": "", "name": x["name"]} for x in found]
 
-    if not out:
+    if not out and use("numbered"):
         # 2. numbered / bulleted items (a wrapped item carries on until the next number, bullet or blank line)
         items, cur = [], None
         for line in lines + [""]:
@@ -164,16 +203,21 @@ def find_prompts(text):
                 cur = None
         out += [{"prompt": _flat(x), "negative": ""} for x in items if _promptish(_flat(x))]
 
-    if not out:
+    if not out and use("quoted"):
         # 3. quoted prompts
         out += [{"prompt": _flat(m.group(1)), "negative": ""} for m in QUOTED.finditer(text) if _promptish(_flat(m.group(1)))]
 
-    if not out:
+    if not out and mode == "auto":
         # 4. paragraphs that read like prompts
         for para in re.split(r"\n\s*\n", text):
             p = _flat(para)
             if _promptish(p) and p.count(",") >= 3:
                 out.append({"prompt": p, "negative": ""})
+
+    if mode == "paragraphs":  # every paragraph of 6 or more words
+        out += [{"prompt": _flat(p), "negative": ""} for p in _paragraphs(lines) if len(p.split()) >= 6]
+    if mode == "lines":  # every line of 4 or more words, as it stands
+        out += [{"prompt": _flat(l), "negative": ""} for l in lines if len(l.split()) >= 4]
 
     seen, unique = set(), []
     for x in out:
@@ -184,17 +228,19 @@ def find_prompts(text):
     return unique[:MAX_PROMPTS]
 
 
-def scan(path):
+def scan(path, mode="auto", tidy_up=False, tidy=None):
     p = Path(str(path or ""))
     if not p.is_file() or p.suffix.lower() != ".pdf":
         raise ValueError("Pick a .pdf file.")
     pages = pdf_text(p)
     text = "\n\n".join(pages)
-    prompts = find_prompts(text)
+    prompts = find_prompts(text, mode)
+    if tidy_up or tidy:  # 🧹 labelled fields joined into one flowing prompt
+        prompts = [dict(x, prompt=globals()["tidy"](x["prompt"])) for x in prompts]
     note = ""
     if not text.strip():
         note = ("This PDF has no text in it, only pictures of pages (a scan or photo): the app can't read those yet. "
                 "Save it as text first (Preview → File → Export, or a PDF with selectable text).")
     elif not prompts:
         note = "No prompts found: the text didn't have “Prompt:” lines, a numbered list or prompt-like paragraphs."
-    return {"name": p.name, "pages": len(pages), "prompts": prompts, "note": note}
+    return {"name": p.name, "pages": len(pages), "prompts": prompts, "note": note, "mode": mode, "tidy": bool(tidy_up or tidy), "path": str(p)}

@@ -31,3 +31,28 @@ def test_titled_prompts():
 def test_plain_numbered_list_still_works():
     got = pdf_prompts.find_prompts("1. a red fox in the snow, soft light, watercolour, cosy\n2. a lighthouse at dusk, oil painting, waves, gulls\n")
     assert [x["prompt"] for x in got] == ["a red fox in the snow, soft light, watercolour, cosy", "a lighthouse at dusk, oil painting, waves, gulls"]
+
+
+ROUGH = """JANUARY – NEW YEAR, NEW PROBLEMS
+01. THE NEW YEAR'S EVE ARREST
+Style & Aesthetic: Photorealistic police mugshot photography, party parody, cinematic comedy.
+Core Subjects: s_bird in a black sequin dress and a crooked party crown, holding a booking board.
+Action: Both face the camera with completely deadpan expressions.
+02. THE RESOLUTION THAT LASTED 24 HOURS
+Style & Aesthetic: Luxury fitness advertising parody, high-end gym photography.
+Action: She sits in a massage chair, eating a giant slice of chocolate cake.
+"""
+
+
+def test_rough_labelled_fields_and_tidy():
+    got = pdf_prompts.find_prompts(ROUGH)
+    assert [x["name"] for x in got] == ["THE NEW YEAR'S EVE ARREST", "THE RESOLUTION THAT LASTED 24 HOURS"]
+    t = pdf_prompts.tidy(got[0]["prompt"])
+    assert "Style & Aesthetic" not in t and "Action:" not in t and t.startswith("Photorealistic police mugshot")
+    assert "crooked party crown, holding a booking board. Both face" in t
+
+
+def test_modes():
+    assert len(pdf_prompts.find_prompts(ROUGH, "lines")) == 8
+    assert pdf_prompts.find_prompts(ROUGH, "labelled") == []
+    assert len(pdf_prompts.find_prompts(ROUGH, "titled")) == 2

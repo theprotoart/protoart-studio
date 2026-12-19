@@ -299,11 +299,11 @@
       <div class="rack-readouts">
         <div class="status amber-strip" :class="{err: backendDead}" :title="statusText">{{ statusText }}</div>
         <div class="amber-pair">
-          <div class="amber-box" title="Time left for the job running now">
+          <div class="amber-box" title="Time left for the job running now, whichever tab it came from (Create, Image to image, Chain, Tools, Video)">
             <span class="eng">Time left</span>
             <div class="seg7" :class="{idle: rackTimeLeft === '--:--'}"><span class="seg7-ghost">88:88</span><span class="seg7-val">{{ rackTimeLeft }}</span></div>
           </div>
-          <div class="amber-box" :title="queue.length > 1 ? 'Everything in the queue (' + queue.length + ' jobs) should be done in this time' : 'Queue empty'">
+          <div class="amber-box" :title="queue.length ? 'Every job from every tab (Create, Image to image, Chain, Tools, Video): ' + queue.length + ' job' + (queue.length === 1 ? '' : 's') + ', done in about this time' : 'Queue empty'">
             <span class="eng">Queue · {{ queue.length }}</span>
             <div class="seg7" :class="{idle: rackQueueLeft === '--:--'}"><span class="seg7-ghost">88:88</span><span class="seg7-val">{{ rackQueueLeft }}</span></div>
           </div>
@@ -1646,7 +1646,7 @@
       <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
               :title="flowBlocked() ? 'Not ready yet: ' + flowBlocked() + ' (👉 Next, under the toolbar, says what to do)' : 'Run every step, left to right'">▶ Run chain</button>
-      <template v-else><button class="danger" @click="flowStop">■ Stop</button>
+      <template v-else><button class="danger" @click="flowStop" title="Stops this chain only. Jobs from Create, Image to image and Tools keep running (stop those from their own queue)">■ Stop chain</button>
         <button class="primary" @click="flowQueueAdd" title="Queue the canvas as it is now (steps, words, settings, pictures): it runs when this chain finishes. Change something and press it again for another version">＋ Add to queue</button></template>
       <span class="flow-push"></span>
       <button class="ghost small flow-clear" :disabled="flow.running || !flow.nodes.length" @click="flowClearAsk" title="Take every step off the canvas (it asks first; chains you saved stay in ⭐ My chains)">🗑 Clear the canvas</button>
@@ -1719,8 +1719,9 @@
         <span v-if="flow.at" class="fx-step" @click="flowFocus(flow.at)" title="Go to that step">{{ flowTitle(flow.nodes.find((x) => x.id === flow.at) || {type: 'make'}) }}</span>
         <span v-if="flow.at && flowStepModel(flow.nodes.find((x) => x.id === flow.at))" class="flow-q-model" title="The model this step uses">🧠 {{ flowStepModel(flow.nodes.find((x) => x.id === flow.at)) }}</span>
         <span class="fx-text">{{ runningJob ? etaText(runningJob) : 'starting…' }}</span>
-        <span class="grow"></span><button class="ghost small" @click="flowStop" title="Stop this chain (queued ones wait: ▶ Run next starts them)">■ Stop</button>
-        <button v-if="flow.pending.length" class="danger small" @click="flowStopAll" title="Stop this chain and take every queued chain out of the queue">■ Stop all</button></div>
+        <span class="grow"></span><button class="ghost small" @click="flowStop" title="Stops this chain only (queued chains wait: ▶ Run next starts them). Create, Image to image and Tools jobs keep running">■ Stop chain</button>
+        <button v-if="flow.pending.length" class="danger small" @click="flowStopAll" title="Stops this chain and takes every queued chain out of the queue. Create, Image to image and Tools jobs keep running">■ Stop all chains</button></div>
+      <p class="hint flow-scope">■ Stop chain only stops chains.<template v-if="queue.filter((x) => !jobIsChain(x)).length"> {{ queue.filter((x) => !jobIsChain(x)).length }} job{{ queue.filter((x) => !jobIsChain(x)).length === 1 ? '' : 's' }} from Create, Image to image or Tools {{ queue.filter((x) => !jobIsChain(x)).length === 1 ? 'is' : 'are' }} in the queue too and keep{{ queue.filter((x) => !jobIsChain(x)).length === 1 ? 's' : '' }} going; the Queue and Time left at the top count every tab.</template></p>
     </div>
     <div v-if="flow.pending.length" class="flow-queue" :class="{folded: flowUi.queueFold}">
       <button class="link small fx-go" @click="flowUi.queueFold = !flowUi.queueFold" :title="flowUi.queueFold ? 'Show the queued chains' : 'Fold the queue up'">{{ flowUi.queueFold ? '▸' : '▾' }} ⏳ Queued ({{ flow.pending.length }})</button>
@@ -8500,7 +8501,23 @@
       <p v-if="batch.pdf" class="hint pdf-found">📄 {{ batch.pdf.items.length }} prompt{{ batch.pdf.items.length === 1 ? '' : 's' }} from <b>{{ batch.pdf.name }}</b> ({{ batch.pdf.pages }} page{{ batch.pdf.pages === 1 ? '' : 's' }}).
         Edit or delete lines, then queue them.<template v-if="batch.pdf.items.some((x) => x.negative)"> Their negative prompts are kept when you save them.</template>
         <button class="link" :disabled="batch.pdf.saved" @click="pdfSavePrompts" title="Keep every prompt from the PDF (with its negative prompt) in “use a saved prompt…”">{{ batch.pdf.saved ? '✓ saved to my prompts' : '💾 Save them to my prompts' }}</button></p>
-      <textarea v-model="batch.text" rows="10" placeholder="a red fox in the snow&#10;a lighthouse at dusk, oil painting&#10;# this line is skipped&#10;&#10;…or drop a .txt or 📄 PDF here"></textarea>
+      <div v-if="batch.ticks && batchRows.length > 1" class="batch-rows">
+        <div class="batch-rows-head"><span>{{ batchLines.length }} of {{ batchRows.length }} ticked</span>
+          <button class="link" :disabled="batchLines.length === batchRows.length" @click="batchAll(true)">☑ Select all</button> <button class="link" :disabled="!batchLines.length" @click="batchAll(false)">☐ Deselect all</button>
+          <span class="grow"></span><button class="link" @click="batch.ticks = false" title="Edit the list as text (one prompt per line; # skips a line)">✎ Edit as text</button></div>
+        <div v-if="batch.pdf && batch.pdf.path" class="batch-rows-head batch-fmt">
+          <label title="How the PDF's text is split into prompts. Auto tries each way in turn">Split by
+            <select :value="batch.pdf.mode || 'auto'" @change="pdfReread({ mode: $event.target.value })">
+              <option value="auto">auto</option><option value="titled">numbered titles + paragraph</option><option value="numbered">numbered or bulleted items</option>
+              <option value="labelled">“Prompt:” lines</option><option value="quoted">quoted text</option><option value="paragraphs">paragraphs</option><option value="lines">each line</option></select></label>
+          <label class="check" title="Joins prompts written as labelled fields (“Style & Aesthetic: … Core Subjects: … Action: …”) into one flowing prompt: the labels go"><input type="checkbox" :checked="!!batch.pdf.tidy" @change="pdfReread({ tidy: $event.target.checked })"> 🧹 Tidy (auto-format)</label>
+        </div>
+        <label v-for="r in batchRows" :key="r.i" class="batch-row" :class="{off: !r.on}" :title="r.text">
+          <input type="checkbox" :checked="r.on" @change="batchToggle(r.i, $event.target.checked)">
+          <span><b v-if="r.name">{{ r.name }} · </b>{{ r.text }}</span></label>
+      </div>
+      <button v-else-if="batchRows.length > 1" class="link" @click="batch.ticks = true" title="Tick or untick each prompt instead of editing text">☑ Show as a ticked list</button>
+      <textarea v-if="!batch.ticks || batchRows.length <= 1" v-model="batch.text" rows="10" placeholder="a red fox in the snow&#10;a lighthouse at dusk, oil painting&#10;# this line is skipped&#10;&#10;…or drop a .txt or 📄 PDF here"></textarea>
       <div class="row">
         <button class="ghost" @click="$refs.batchPick.click()" title="A .txt file (one prompt per line), or a PDF: its prompts are found and listed here (“Prompt:” lines, numbered lists, quoted prompts)">Load a .txt or 📄 PDF…</button>
         <input ref="batchPick" type="file" accept=".txt,text/plain,.pdf,application/pdf" hidden @change="onBatchFile">

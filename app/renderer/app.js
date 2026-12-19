@@ -2138,7 +2138,7 @@ const protoartApp = createApp({
       wild: { open: false, files: [], folder: "", preview: [] },
       i2iFolds: loadJSON("protoart.i2iFolds", {}),  // Image to image cards folded down to their title
       ptool: "",  // Create → the prompt tools row: which small panel is open ("enhance", "saved", "image", "random")
-      batch: { open: false, text: "", keepPrompt: false, pdf: null, drop: false },  // pdf: prompts read from a PDF (📄)
+      batch: { open: false, text: "", keepPrompt: false, pdf: null, drop: false, ticks: false },  // pdf: prompts read from a PDF (📄)
       loraRand: Object.assign({ min: 1, max: 2, wmin: 0.6, wmax: 1.0, every: false, knownOnly: true, picked: [], words: [] },
                               loadJSON("protoart.loraRand", {})),
       ipDragOver: false,
@@ -2465,8 +2465,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>Chain's Stop says what it stops</b>: the buttons now read ■ Stop chain and ■ Stop all chains. They only stop chains: jobs from Create, Image to image and Tools keep running, and while a chain runs a line under it says how many of those are in the queue. The Queue and Time left at the top count every tab",
               "<b>MOSS-Image live preview with every sampler</b>: with ER-SDE, UniPC, DPM++ 2M, Euler A or a Substep sampler, MOSS-Image showed no live preview (only its own Euler did). It now shows the picture forming at every sampler",
-              "<b>Drop a prompt list into 📋 Queue a list of prompts</b>: drag a .txt or a PDF onto the list window, Create's prompt box or Tools and every prompt in it is queued at once with Create's current model, LoRAs, size and settings (Load a .txt or PDF… still lets you look the list over first). PDFs laid out as a numbered title then its prompt paragraph (like a prompt book or a doc saved as PDF) now come in as one clean prompt each, with the title kept as its name when you 💾 save them. The PDF reader now comes with the app, so it works without an internet connection",
+              "<b>Drop a prompt list into 📋 Queue a list of prompts</b>: drag a .txt or a PDF onto Create's prompt box or Tools and every prompt in it is queued at once with Create's current model, LoRAs, size and settings. Dropped on the list window (or picked with Load a .txt or PDF…), its prompts show as a ticked list: untick the ones you don't want, then queue the rest. ☑ Select all and ☐ Deselect all are above the list, with ✎ Edit as text. A PDF that comes in wrong can be read again another way: “Split by” (auto, numbered titles, numbered items, “Prompt:” lines, quotes, paragraphs or lines) and 🧹 Tidy, which turns labelled fields (“Style & Aesthetic: … Action: …”) into one flowing prompt. PDFs laid out as a numbered title then its prompt paragraph (like a prompt book or a doc saved as PDF) now come in as one clean prompt each, with the title kept as its name when you 💾 save them. The PDF reader now comes with the app, so it works without an internet connection",
               "<b>Renamed LoRAs</b>: a LoRA renamed or moved after you picked it (in a saved prompt, preset, chain or Use these settings) used to stop with “can't be used with Z-Image”. It now says the LoRA isn't in your LoRA folders any more and names the file it was probably renamed to",
               "<b>⚡ ⚖ ✨ speed recipes</b>: on some models the speed buttons now set a tested sampler, steps and size. <b>Z-Image Turbo</b>: ⚡ Euler Substep 9 steps, ⚖ UniPC 18, ✨ DPM++ 2M 25, all at 832 × 1216 (1216 × 832 for wide, 1024 × 1024 square). <b>ERNIE-Image Turbo</b>: 8 / 8 / 12 steps at Baidu's sizes (848 × 1264). <b>Krea 2 Turbo</b>: 8 / 8 / 12. <b>FLUX 3 Image Klein</b>: 8 / 16 / 16. <b>Juggernaut XL</b>: DPM++ 2M Karras 25 / 30 / 40 at 832 × 1216. <b>DreamShaper XL Turbo</b>: DPM++ SDE Karras 4 / 6 / 8 at guidance 2. <b>Pony</b>: Euler A 20 / 25 / 35. They're starting points: type any number of steps you like",
               "<b>No 12-step limit in Chain</b>: Chain's ✏️ Edit with words and 🎨 Style steps (and Image to image's edits) take any number of steps up to 150, whatever the sampler; ⚡ / ⚖ / ✨ are only suggestions",
@@ -5947,6 +5948,13 @@ const protoartApp = createApp({
       if (Math.max(w, h) > cap) { const f = cap / Math.max(w, h); w *= f; h *= f; }
       w = Math.floor(w / 8) * 8; h = Math.floor(h / 8) * 8;
       return `${this.form.width}×${this.form.height} → ${w}×${h}`;
+    },
+    batchRows() {  // 📋 the list as tickable rows: an unticked row is a line starting with "# " (skipped)
+      const names = new Map(((this.batch.pdf && this.batch.pdf.items) || []).map((x) => [x.prompt.replace(/\s*\n\s*/g, " ").trim(), x.name || ""]));
+      return (this.batch.text || "").split("\n").map((l, i) => {
+        const t = l.trim(), on = !t.startsWith("#"), text = t.replace(/^#\s*/, "");
+        return { i, on, text, name: names.get(text) || "" };
+      }).filter((r) => r.text);
     },
     batchLines() {
       return (this.batch.text || "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
@@ -9889,7 +9897,7 @@ const protoartApp = createApp({
       if (!file) return;
       if (isPdf(file)) return this.pdfPrompts(window.bee.pathForFile(file));
       const r = new FileReader();
-      r.onload = () => { this.batch.text = String(r.result || ""); };
+      r.onload = () => { this.batch.text = String(r.result || ""); this.batch.ticks = true; };
       r.readAsText(file);
     },
     chainToFlow() {  // Image to image's old Model chain → the Chain tab: your picture, then your old steps as Redraw / Edit steps
@@ -9930,36 +9938,51 @@ const protoartApp = createApp({
       if (t === "video") return this.openVideo();
       this.tab = t;
     },
-    async pdfPrompts(path, { queue = false } = {}) {  // 📄 the prompts in a PDF → Create's 📋 prompt list (one job per prompt);
+    async pdfPrompts(path, { queue = false, mode = "auto", tidy = false } = {}) {  // 📄 the prompts in a PDF → Create's 📋 prompt list (one job per prompt);
       // dropped (queue): every prompt is queued at once with Create's current model, LoRAs, size and settings
       if (!path) return;
       this.status = "📄 Reading the PDF for prompts…";
       let r;
       try {
-        r = await call("pdf_prompts", { path });
+        r = await call("pdf_prompts", { path, mode, tidy });
       } catch (e) {
         this.error = e.message;
         return;
       }
       if (!r.prompts.length) { this.error = r.note || "No prompts found in that PDF."; return; }
       this.tab = "create";
-      Object.assign(this.batch, { open: true, text: r.prompts.map((x) => x.prompt.replace(/\s*\n\s*/g, " ")).join("\n"),
-                                  pdf: { name: r.name, pages: r.pages, items: r.prompts, saved: false } });
+      Object.assign(this.batch, { open: true, ticks: true, text: r.prompts.map((x) => x.prompt.replace(/\s*\n\s*/g, " ")).join("\n"),
+                                  pdf: { name: r.name, pages: r.pages, items: r.prompts, saved: false, path, mode, tidy } });
       if (queue) {
         this.queueBatch();
         this.status = `📄 Queued all ${r.prompts.length} prompt${r.prompts.length === 1 ? "" : "s"} from ${r.name} with Create's current settings`;
         return;
       }
-      this.status = `📄 ${r.prompts.length} prompt${r.prompts.length === 1 ? "" : "s"} found in ${r.name}: edit the list, then queue it (or save them to your prompts)`;
+      this.status = `📄 ${r.prompts.length} prompt${r.prompts.length === 1 ? "" : "s"} found in ${r.name}: untick the ones you don't want, then queue them (or save them to your prompts)`;
+    },
+    pdfReread(change) {  // 🧹 read the same PDF again another way (how its prompts are split, and Tidy)
+      const p = this.batch.pdf;
+      if (!p || !p.path) return;
+      this.pdfPrompts(p.path, { mode: p.mode || "auto", tidy: !!p.tidy, ...change });
+    },
+    batchToggle(i, on) {  // ☑ a row on or off: off = "# " in front of its line, so it's skipped when queued
+      const lines = (this.batch.text || "").split("\n");
+      const t = (lines[i] || "").trim().replace(/^#\s*/, "");
+      lines[i] = on ? t : "# " + t;
+      this.batch.text = lines.join("\n");
+    },
+    batchAll(on) {
+      for (const r of this.batchRows) if (r.on !== on) this.batchToggle(r.i, on);
     },
     async onBatchDrop(e) {  // 📋 a .txt or 📄 PDF dropped on the prompt list: its prompts fill the list
       this.batch.drop = false;
       const file = [...((e.dataTransfer && e.dataTransfer.files) || [])].find((f) => /\.(pdf|txt|md)$/i.test(f.name) || /pdf|text/.test(f.type));
       if (!file) { this.error = "Drop a .txt file (one prompt per line) or a PDF of prompts."; return; }
-      if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") return this.pdfPrompts(window.bee.pathForFile(file), { queue: true });
+      if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") return this.pdfPrompts(window.bee.pathForFile(file));
       const text = (await file.text()).replace(/\r/g, "").trim();
       this.batch.text = (this.batch.text.trim() ? this.batch.text.trim() + "\n" : "") + text;
-      if (this.batchLines.length) this.queueBatch();  // dropped: queued straight away with Create's settings
+      this.batch.ticks = true;
+      this.status = `📋 ${this.batchLines.length} prompts from ${file.name}: untick the ones you don't want, then queue them`;
     },
     pdfSavePrompts() {  // 💾 keep the PDF's prompts (with their negatives) in “use a saved prompt…”
       const p = this.batch.pdf;

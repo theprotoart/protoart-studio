@@ -703,7 +703,7 @@ def handle_quick(cmd, a):
         return {"written": n}
     if cmd == "pdf_prompts":  # 📄 the prompts in a PDF (Create → 📋 List, or a PDF dropped in Tools)
         import pdf_prompts
-        return pdf_prompts.scan(a.get("path"))
+        return pdf_prompts.scan(a.get("path"), mode=a.get("mode") or "auto", tidy=bool(a.get("tidy")))
     if cmd == "lora_triggers":
         name = a.get("name")
         row = next((l for l in loras.all_loras(paths.LORAS_DIR) if l["name"] == name), None)
