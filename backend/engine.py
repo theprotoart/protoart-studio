@@ -2078,7 +2078,11 @@ class Engine:
         from PIL import Image, ImageDraw, ImageFilter
         rg = args["regions"]
         family = all_models()[args["model"]]["family"]
-        rps = [x.strip() for x in rg.get("prompts") or [] if isinstance(x, str) and x.strip()]
+        rl_all = rg.get("loras") if isinstance(rg.get("loras"), list) else []  # 🎚 each area's own LoRAs
+        pairs = [(x.strip(), rl_all[i] if i < len(rl_all) and isinstance(rl_all[i], list) else [])
+                 for i, x in enumerate(rg.get("prompts") or []) if isinstance(x, str) and x.strip()]
+        rps = [p_ for p_, _ in pairs]
+        area_loras = [[l for l in ls if isinstance(l, dict) and l.get("name") and l.get("on", True) is not False] for _, ls in pairs]
         boxes = regions.area_boxes(rg.get("layout"), rg.get("ratios"), len(rps), rg.get("boxes"))  # 📦 drawn boxes too
         main = (args.get("prompt") or "").strip().rstrip(".")
         places = [self._region_place(b) for b in boxes]
@@ -2087,6 +2091,8 @@ class Engine:
         seed = args.get("seed")
         seed = int(seed) if seed not in (None, "", -1) else random.randint(0, 2**31 - 1)
         refine = max(0.0, min(0.8, float(rg.get("refine", 0.5))))
+        if refine <= 0 and any(area_loras):
+            refine = 0.5  # an area's own LoRA only works in its redraw: never skip it
         started = time.time()
         n_steps = 1 + (len(rps) if refine > 0 else 0)
         self.emit({"type": "status", "msg": f"Regions (fast engine): 1 of {n_steps} · the whole picture, each area in its place…"})
@@ -2119,9 +2125,15 @@ class Engine:
                                             f"lighting, colours and style as the picture, and natural edges.",
                                             seed + k + 1, steps=args.get("steps"))
                 else:
+                    own = area_loras[k] if k < len(area_loras) else []
+                    if own:  # 🎚 the whole picture's LoRAs, then this area's own (a person's likeness, say)
+                        self.emit({"type": "status", "msg": f"Regions: area {k + 1} with its own LoRA "
+                                                            + ", ".join(Path(l['name']).stem for l in own) + "…"})
                     part = self.generate(dict(args, prompt=f"{rp.rstrip('.')}, {main}" if main else rp, regions=None, num_images=1,
-                                              init_image=str(src), strength=refine, width=tw, height=th, seed=seed + k + 1,
-                                              enhance_prompt=False, _raw=True), force=force)
+                                              init_image=str(src), strength=max(refine, 0.5) if own else refine, width=tw, height=th,
+                                              seed=seed + k + 1, enhance_prompt=False, _raw=True,
+                                              loras=list(args.get("loras") or []) + [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in own]),
+                                         force=force)
                     if not part:
                         raise Cancelled()
                     back = part[0]["image"]
@@ -2148,7 +2160,7 @@ class Engine:
         settings = dict(s0, prompt=composed, seed=seed, width=img.width, height=img.height,
                         seconds=round(time.time() - started, 1),
                         regions={"layout": rg.get("layout"), "ratios": rg.get("ratios"), "prompts": rps, "refine": refine,
-                                 "method": "by parts (fast engine)"})
+                                 "method": "by parts (fast engine)", **({"loras": area_loras} if any(area_loras) else {})})
         if main and main != composed:
             settings["original_prompt"] = args.get("prompt")
         path = self._save(img, settings)
@@ -5438,6 +5450,8 @@ class Engine:
         (expand the canvas). Extras: Hi-res fix, face detailer, image prompt (IP-Adapter), wildcards,
         long/weighted prompts, CLIP skip.
         keep: optional list; the PIL images are appended to it (used by the comparison grid)."""
+        if isinstance(args.get("loras"), list) and any(isinstance(l, dict) and l.get("on") is False for l in args["loras"]):
+            args = {**args, "loras": [l for l in args["loras"] if not (isinstance(l, dict) and l.get("on") is False)]}  # 🎚 off
         from PIL import Image
         import wildcards
         import prompt_edit

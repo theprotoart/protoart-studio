@@ -287,7 +287,7 @@ function defaultForm() {
     seamless: false,  // 🧱 Seamless: the picture tiles
     fit_draw: true,  // 📐 big pictures: draw at half the size, 🌾 Steppe doubles it (FLUX.2 Klein, FLUX 3, MOSS-Image); Z-Image, ERNIE, FLUX.1… on Macs under 24 GB: drawn at what fits, then enlarged
     moss_light: false,  // ⚡ MOSS-Image: read the prompt with Qwen3.5-2B through a Plato's Key (quicker, approximate)
-    regions: { on: false, layout: "cols", ratios: "1,1", prompts: ["", ""], base: 0.2, add_main: false, refine: 0.5, boxes: [] },  // 🗺 Regional prompts (boxes: 📦 drawn areas)
+    regions: { on: false, layout: "cols", ratios: "1,1", prompts: ["", ""], base: 0.2, add_main: false, refine: 0.5, boxes: [], loras: [] },  // 🗺 Regional prompts (boxes: 📦 drawn areas)
     swap: { face: "", more: [], files: [], which: "all", picks: [], marks: [], boost: 1, restore: true, consent: false, model: "hyperswap",
             occlusion: true, region: false, strength: 0.5, expression: 0,
             each: false, people: {} },  // 🔁 Face swap (Image to image); 👥 each: a different face (and photos) per picked face
@@ -2483,6 +2483,9 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🗺 Prompt sets</b> in 📋 Queue a list of prompts: write a scene line, then one line per area, and put a line with === between sets. Each set becomes one picture with 🗺 Regions (the areas side by side, each with its 🎚 LoRA for this area), so a whole batch of three-person pictures can be queued at once",
+              "<b>🎚 A LoRA for each area</b> (Create → 🗺 Regions, with Z-Image, FLUX.1, FLUX.2 Klein, ERNIE, Qwen-Image 2.1 and Krea 2): under each area's words, ＋ LoRA for this area adds a LoRA used only there, such as a person's likeness in their box, on top of the whole picture's LoRAs. Like ComfyUI's regional canvases: three people, three LoRAs, one picture",
+              "<b>🎚 Turn a LoRA off without removing it</b>: each LoRA in Create and Image to image has a tick box. Untick it to try the picture without it; it stays in the list with its weight",
               "<b>👥 Three people, each with their own LoRA</b> (Chain → 📚 Templates → Faces & people): one picture of the scene with three people, then each person selected on their own and redrawn with their own description and LoRA, like ComfyUI's regional workflows. 🎯 Select has a new choice for it: <i>Only the 1st / 2nd / 3rd… from the left, of N</i>, which uses the faces to tell where each person stands",
               "<b>📊 Speeds</b> (How to → Speeds): how long pictures take, minutes per picture by model and size, on an M5 Pro with 24 GB and an M1 with 8 GB, with notes on other Macs and running on battery. <b>📊 Work out my speeds</b> makes the same table from the pictures you've made on this Mac, and 📋 Copy for Discord copies it, ready to paste",
               "<b>Queue: ▾ Fold is on the left</b>, beside the Queue title, next to the job it folds up to",
@@ -5980,6 +5983,13 @@ const protoartApp = createApp({
     batchLines() {
       return (this.batch.text || "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
     },
+    batchSets() {  // 🗺 prompt sets (like ComfyUI's prompt-set lists): scene, then one line per area; sets split by ===
+      const text = this.batch.text || "";
+      if (!/^\s*===+\s*$/m.test(text)) return null;
+      return text.split(/^\s*===+\s*$/m).map((blk) => blk.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")))
+        .filter((ls) => ls.length).map((ls) => ({ scene: ls[0], areas: ls.slice(1) }));
+    },
+    batchCount() { return this.batchSets ? this.batchSets.length : this.batchLines.length; },
     cmpCount() {
       const n = (axis, v) => {
         if (!axis) return 1;
@@ -9457,6 +9467,7 @@ const protoartApp = createApp({
     },
     cleanExtras(args) {
       // send only the extras that are switched on (and that this model can use)
+      if (Array.isArray(args.loras)) args.loras = args.loras.filter((l) => l.on !== false).map(({ on, ...l }) => l);  // 🎚 unticked: not used
       const sd = ["sd15", "sdxl"].includes(this.family) && this.currentModel?.engine !== "mlx";
       if (this.family !== "flux2" || !args.transparent) delete args.transparent;  // 🫥 Klein 9B + AlphaAnything only
       if (this.family !== "fibo2") delete args.fibo_fix;
@@ -10015,6 +10026,24 @@ const protoartApp = createApp({
       this.status = `📄 ${this.promptIoMsg} They're in “use a saved prompt…”.`;
     },
     queueBatch() {
+      const sets = this.batchSets;
+      if (sets) {  // 🗺 one picture per set: the scene as the prompt, each line after it as an area (with its 🎚 LoRA)
+        const sd = ["sd15", "sdxl"].includes(this.family) && this.currentModel?.engine !== "mlx";
+        const canRegions = sd || this.regionsByParts() || this.regionsLayout();
+        for (const st of sets) {
+          if (st.areas.length >= 2 && canRegions) {
+            const free = this.form.regions.layout === "free" && (this.form.regions.boxes || []).length >= st.areas.length;
+            const regions = { ...JSON.parse(JSON.stringify(this.form.regions)), on: true, prompts: st.areas,
+                              ...(free ? {} : { layout: this.form.regions.layout === "rows" ? "rows" : "cols", ratios: st.areas.map(() => 1).join(",") }) };
+            this.runJob("generate", this.createArgs({ prompt: st.scene, regions }));
+          } else {  // one area, or a model without regions: everything in one prompt
+            this.runJob("generate", this.createArgs({ prompt: [st.scene, ...st.areas].join(" "), regions: { ...this.form.regions, on: false } }));
+          }
+        }
+        this.status = `Queued ${sets.length} prompt set${sets.length === 1 ? "" : "s"}` + (canRegions ? " (each one picture with 🗺 Regions)" : " (this model has no Regions: each set as one prompt)");
+        this.batch.open = false;
+        return;
+      }
       const lines = this.batchLines;
       const base = (this.form.prompt || "").trim();
       for (const line of lines) {
@@ -14091,8 +14120,24 @@ const protoartApp = createApp({
         r.boxes.splice(r.prompts.length - 1, 1, [0.3 + k, 0.3 + k, 0.7 + k * 0.5, 0.7 + k * 0.5]);
       }
     },
+    regionLoras(i) { return ((this.form.regions.loras || [])[i]) || []; },
+    regionLoraAdd(i, name) {  // 🎚 a LoRA for this area only (a person's likeness in their box), used in its redraw
+      if (!name) return;
+      const r = this.form.regions;
+      const all = Array.isArray(r.loras) ? r.loras.slice() : [];
+      while (all.length < r.prompts.length) all.push([]);
+      const lora = this.compatibleLoras.find((l) => l.name === name);
+      if (!all[i].some((l) => l.name === name)) all[i] = [...all[i], { name, weight: (lora && (lora.strength || lora.weight)) || 0.9 }];
+      r.loras = all;
+    },
+    regionLoraRemove(i, k) {
+      const all = (this.form.regions.loras || []).slice();
+      all[i] = (all[i] || []).filter((_, j) => j !== k);
+      this.form.regions.loras = all;
+    },
     regionRemove(i) {
       const r = this.form.regions;
+      if (Array.isArray(r.loras)) r.loras.splice(i, 1);
       r.prompts.splice(i, 1);
       if (Array.isArray(r.boxes)) r.boxes.splice(i, 1);
       this.regionUndo = {};

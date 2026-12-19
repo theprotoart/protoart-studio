@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- 🗺 Prompt sets in the prompt list (`batchSets`: scene line + area lines, sets split by ===): one job each with Regions (area LoRAs kept), else one prompt. UI smoke batch-sets.
+- 🎚 LoRA per 🗺 region (`regions.loras`, by-parts models): each area's redraw gets the whole picture's LoRAs plus its own (strength at least 0.5; refine 0 is raised to 0.5 when an area has one). test_region_loras.py.
+- 🎚 LoRA on/off tick in Create and Image to image (`l.on`; `cleanExtras` and `generate` drop unticked ones).
 - 👥 Chain template `three_people` (make → select 1st/2nd/3rd of 3 → redraw each with its own prompt and LoRA → enhance). 🎯 Select: `which` / `of` (find_words keeps the column of that person, `person_column`: borders half way between faces, else even). test_person_column.py.
 - 📊 How to → Speeds: `OTHER_SPEEDS` (M5 Pro 24 GB from a tester's 1,840 pictures, M1 8 GB from the developer's log), notes for M4 Pro (about 20% slower) and battery; 📊 Work out my speeds (`speed_report.py`, command `speed_report`: median minutes per picture by model and size from logs/speed.jsonl) and 📋 Copy for Discord. test_speed_report.py.
 - Queue: ▾ Fold moved to the left of the queue head (Create and Image to image; `.queue-title` takes the middle).

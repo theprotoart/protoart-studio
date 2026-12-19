@@ -1068,6 +1068,12 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["batch-sets", (vm) => { const was = { ...vm.batch };
+                                Object.assign(vm.batch, { text: "a rooftop bar at night\na woman in green\na woman in black\n===\na beach at noon\na man in red\na man in blue\n# skipped", ticks: false, pdf: null });
+                                const s = vm.batchSets;
+                                if (!s || s.length !== 2 || s[1].scene !== "a beach at noon" || s[0].areas.length !== 2 || s[1].areas.length !== 2 || vm.batchCount !== 2) window.__errors.push("batch-sets: " + JSON.stringify(s));
+                                vm.batch.text = "one\ntwo"; if (vm.batchSets !== null || vm.batchCount !== 2) window.__errors.push("batch-sets: plain");
+                                Object.assign(vm.batch, was); }],
       ["batch-ticks", (vm) => { const was = { ...vm.batch };
                                  Object.assign(vm.batch, { text: "a red fox in snow\na lighthouse at dusk\na cat on a roof", ticks: true, pdf: null });
                                  vm.batchToggle(1, false);

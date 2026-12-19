@@ -845,3 +845,10 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .speeds-table td:nth-child(2), .speeds-table td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
 .speeds-table .speeds-model td { font-weight: 600; padding-top: 7px; }
 .speeds-mine { margin-top: 10px; }
+
+/* 🎚 a LoRA per 🗺 region */
+.reg-loras { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 2px 26px; font-size: 12px; }
+.reg-loras .lora-chip input { width: 52px; margin-left: 4px; }
+.reg-lora-add { max-width: 240px; font-size: 12px; }
+.lora-row .lora-on { margin: 0 4px 0 0; }
+.lora-row.off .lora-name, .lora-row.off input[type=range], .lora-row.off .num { opacity: .4; }

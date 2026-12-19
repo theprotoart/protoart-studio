@@ -907,7 +907,8 @@
             <input type="checkbox" v-model="loraRand.every"> New random mix every time I press Generate</label>
         </div>
         <div v-for="(l, i) in form.loras" :key="l.name" class="lora-active" @contextmenu.prevent="menuLora($event, loras.find((x) => x.name === l.name) || l, i)">
-        <div class="lora-row">
+        <div class="lora-row" :class="{off: l.on === false}">
+          <input type="checkbox" class="lora-on" :checked="l.on !== false" @change="l.on = $event.target.checked" :title="l.on === false ? 'Off: kept in the list but not used. Tick to use it again' : 'On: untick to try the picture without this LoRA, without taking it out of the list'">
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
@@ -1043,6 +1044,14 @@
               <button class="ghost small" :disabled="regionBusy >= 0 || !(rp || '').trim()" @click="enhanceRegion(i)" title="✨ Enhance: describe this area's subject in detail (look, colours, materials), ready to edit">{{ regionBusy === i ? '…' : '✨' }}</button>
               <button v-if="regionUndo[i] != null" class="ghost small" @click="form.regions.prompts[i] = regionUndo[i]; regionUndo = { ...regionUndo, [i]: null }" title="Put your words back">↩</button>
               <button v-if="form.regions.prompts.length > (form.regions.layout === 'free' ? 1 : 2)" class="ghost small" @click="regionRemove(i)" title="Remove this area">✕</button>
+            </div>
+            <div v-if="regionsByParts()" class="reg-loras">
+              <span v-for="(l, k) in regionLoras(i)" :key="l.name" class="lora-chip small" :title="l.name">🎚 {{ l.name.replace(/\.safetensors$/i, '') }}
+                <input type="number" min="0" max="2" step="0.05" v-model.number="l.weight" title="How strong this area's LoRA is">
+                <button class="link" @click="regionLoraRemove(i, k)" title="Take this LoRA off the area">✕</button></span>
+              <select class="reg-lora-add" :value="''" @change="regionLoraAdd(i, $event.target.value); $event.target.value = ''" title="A LoRA for this area only (a person's likeness in their box, a style for the sky). It's used when the area is redrawn, on top of the whole picture's LoRAs">
+                <option value="">＋ LoRA for this area…</option>
+                <option v-for="l in compatibleLoras" :key="l.name" :value="l.name">{{ l.name.replace(/\.safetensors$/i, '') }}</option></select>
             </div>
           </div>
           <div class="row small">
@@ -6915,7 +6924,8 @@
       <div v-if="!i2iUsesKlein && !['faceswap', 'peel', 'remove', 'text', 'relight', 'mockup', 'detail', 'hands'].includes(form.i2i_mode)" class="card i2i-loras i2ifold adv-only" :class="{shut: i2iShut('loras')}">
         <h3 @click="i2iFoldToggle('loras', $event)">LoRAs <span class="hint">· {{ form.loras.length ? form.loras.length + ' active · ' : '' }}{{ compatibleLoras.length }} available for {{ familyLabel }} · its own list (separate from Create's)</span>
           <button v-if="form.loras.length" class="link small-link" @click="form.loras = []">clear all</button><span class="cfold-chev" aria-hidden="true"></span></h3>
-        <div v-for="(l, i) in form.loras" :key="l.name" class="lora-row">
+        <div v-for="(l, i) in form.loras" :key="l.name" class="lora-row" :class="{off: l.on === false}">
+          <input type="checkbox" class="lora-on" :checked="l.on !== false" @change="l.on = $event.target.checked" :title="l.on === false ? 'Off: kept in the list but not used. Tick to use it again' : 'On: untick to try the picture without this LoRA, without taking it out of the list'">
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num">
@@ -8533,11 +8543,13 @@
     <div class="confirm batch-box" :class="{dropping: batch.drop}" @dragover.prevent.stop="batch.drop = true" @dragleave.self="batch.drop = false" @drop.prevent.stop="onBatchDrop">
       <h3>📋 Queue a list of prompts</h3>
       <p class="hint">One prompt per line. Each line becomes its own job with the current model, LoRAs, size and settings
-        (blank lines and lines starting with # are skipped). Wildcards work in every line.</p>
+        (blank lines and lines starting with # are skipped). Wildcards work in every line.
+        <b>Prompt sets:</b> a scene line, then one line per area (left to right), and a line with <code>===</code> between sets: each set is one picture with 🗺 Regions and each area's 🎚 LoRA.</p>
+      <p v-if="batchSets" class="hint pdf-found">🗺 {{ batchSets.length }} prompt set{{ batchSets.length === 1 ? '' : 's' }}: {{ batchSets.map((x) => x.areas.length).join(', ') }} area(s) each.</p>
       <p v-if="batch.pdf" class="hint pdf-found">📄 {{ batch.pdf.items.length }} prompt{{ batch.pdf.items.length === 1 ? '' : 's' }} from <b>{{ batch.pdf.name }}</b> ({{ batch.pdf.pages }} page{{ batch.pdf.pages === 1 ? '' : 's' }}).
         Edit or delete lines, then queue them.<template v-if="batch.pdf.items.some((x) => x.negative)"> Their negative prompts are kept when you save them.</template>
         <button class="link" :disabled="batch.pdf.saved" @click="pdfSavePrompts" title="Keep every prompt from the PDF (with its negative prompt) in “use a saved prompt…”">{{ batch.pdf.saved ? '✓ saved to my prompts' : '💾 Save them to my prompts' }}</button></p>
-      <div v-if="batch.ticks && batchRows.length > 1" class="batch-rows">
+      <div v-if="batch.ticks && !batchSets && batchRows.length > 1" class="batch-rows">
         <div class="batch-rows-head"><span>{{ batchLines.length }} of {{ batchRows.length }} ticked</span>
           <button class="link" :disabled="batchLines.length === batchRows.length" @click="batchAll(true)">☑ Select all</button> <button class="link" :disabled="!batchLines.length" @click="batchAll(false)">☐ Deselect all</button>
           <span class="grow"></span><button class="link" @click="batch.ticks = false" title="Edit the list as text (one prompt per line; # skips a line)">✎ Edit as text</button></div>
@@ -8552,18 +8564,18 @@
           <input type="checkbox" :checked="r.on" @change="batchToggle(r.i, $event.target.checked)">
           <span><b v-if="r.name">{{ r.name }} · </b>{{ r.text }}</span></label>
       </div>
-      <button v-else-if="batchRows.length > 1" class="link" @click="batch.ticks = true" title="Tick or untick each prompt instead of editing text">☑ Show as a ticked list</button>
-      <textarea v-if="!batch.ticks || batchRows.length <= 1" v-model="batch.text" rows="10" placeholder="a red fox in the snow&#10;a lighthouse at dusk, oil painting&#10;# this line is skipped&#10;&#10;…or drop a .txt or 📄 PDF here"></textarea>
+      <button v-else-if="batchRows.length > 1 && !batchSets" class="link" @click="batch.ticks = true" title="Tick or untick each prompt instead of editing text">☑ Show as a ticked list</button>
+      <textarea v-if="!batch.ticks || batchSets || batchRows.length <= 1" v-model="batch.text" rows="10" placeholder="a red fox in the snow&#10;a lighthouse at dusk, oil painting&#10;# this line is skipped&#10;&#10;…or drop a .txt or 📄 PDF here"></textarea>
       <div class="row">
         <button class="ghost" @click="$refs.batchPick.click()" title="A .txt file (one prompt per line), or a PDF: its prompts are found and listed here (“Prompt:” lines, numbered lists, quoted prompts)">Load a .txt or 📄 PDF…</button>
         <input ref="batchPick" type="file" accept=".txt,text/plain,.pdf,application/pdf" hidden @change="onBatchFile">
         <label class="check"><input type="checkbox" v-model="batch.keepPrompt"> add my current prompt to each line</label>
       </div>
       <div class="row">
-        <button class="primary" :disabled="!batchLines.length" @click="queueBatch"
-                :title="batchLines.length ? 'Adds one job per prompt line to the queue' : 'Type or load at least one prompt line first'">
-          <template v-if="!batchLines.length">Add prompts above to queue them</template>
-          <template v-else>Queue {{ batchLines.length }} prompt{{ batchLines.length === 1 ? '' : 's' }}
+        <button class="primary" :disabled="!batchCount" @click="queueBatch"
+                :title="batchCount ? (batchSets ? 'Adds one job per prompt set to the queue' : 'Adds one job per prompt line to the queue') : 'Type or load at least one prompt line first'">
+          <template v-if="!batchCount">Add prompts above to queue them</template>
+          <template v-else>Queue {{ batchCount }} {{ batchSets ? 'prompt set' : 'prompt' }}{{ batchCount === 1 ? '' : 's' }}
           <template v-if="form.num_images > 1"> ({{ form.num_images }} images each)</template></template></button>
         <button class="ghost" @click="batch.open = false">Cancel</button>
       </div>
