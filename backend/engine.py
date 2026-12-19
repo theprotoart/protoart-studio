@@ -354,6 +354,19 @@ _EXTRA_UPSCALERS = ("realesrgan_x4plus", "realesrgan_x2plus", "realesr_general_x
                     "nomos_webphoto", "swinir_real_m", "swinir_real_l")
 
 
+
+def missing_lora_text(name, names):
+    """The message for a LoRA that isn't in the LoRA folders any more, naming the closest one there is (renamed?)."""
+    import difflib
+    import re as _re
+    words = lambda t: set(w for w in _re.split(r"[-_ .]+", t.lower()) if w)
+    # a file renamed by adding a word ("amanda-zit-…" → "amanda-zit-further-…") keeps every old word: that one first
+    kept = sorted((n for n in names if words(name) <= words(n)), key=len)
+    near = kept[:1] or difflib.get_close_matches(name, names, n=1, cutoff=0.6)
+    return (f"LoRA '{name}' isn't in your LoRA folders any more (renamed, moved or deleted since it was picked). "
+            + (f"Did you mean '{near[0]}'? " if near else "")
+            + "Take it off the LoRA list and add it again from + LoRA….")
+
 class Cancelled(Exception):
     pass
 
@@ -3755,7 +3768,9 @@ class Engine:
         available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
         for r in lora_reqs:
             info = available.get(r["name"])
-            if info is None or info["family"] not in (fam, "unknown") or not info["file"].endswith(".safetensors"):
+            if info is None:  # renamed, moved or deleted since it was picked (a saved prompt, preset or chain)
+                raise UserError(missing_lora_text(r["name"], [n for n, l in available.items() if l["family"] in (fam, "unknown")]))
+            if info["family"] not in (fam, "unknown") or not info["file"].endswith(".safetensors"):
                 raise UserError(f"LoRA '{r['name']}' can't be used with {fam_name}.")
             # FLUX.1 and FLUX.2 LoRAs look alike; a type picked by hand can be wrong: the file itself decides
             other = {"flux2": "flux", "flux": "flux2"}.get(fam)
