@@ -852,3 +852,11 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .reg-lora-add { max-width: 240px; font-size: 12px; }
 .lora-row .lora-on { margin: 0 4px 0 0; }
 .lora-row.off .lora-name, .lora-row.off input[type=range], .lora-row.off .num { opacity: .4; }
+
+/* 🔥 the queue's flame: blue almost done / quick, yellow half way, red a long way to go */
+.job-engine.flame-blue { filter: hue-rotate(195deg) saturate(1.6) brightness(1.15); }
+.job-engine.flame-yellow { filter: hue-rotate(28deg) saturate(1.4) brightness(1.25); }
+.job-engine.flame-red { filter: hue-rotate(-18deg) saturate(1.8); }
+/* 🔒 seed lock */
+.seed-lock { background: none; border: 1px solid transparent; font-size: 16px; padding: 2px 6px; cursor: pointer; opacity: .55; }
+.seed-lock.on { opacity: 1; border-color: var(--accent, #d9b44a); border-radius: 6px; }

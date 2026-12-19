@@ -1068,6 +1068,15 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["seed-lock", async (vm) => { const was = { seed: vm.form.seed, lock: vm.form.seed_lock, locked: vm.form.seed_locked };
+                                   vm.form.seed_lock = false; vm.form.seed = -1; vm.toggleSeedLock();
+                                   const s = vm.form.seed;
+                                   if (!vm.form.seed_lock || s < 0) window.__errors.push("seed-lock: lock didn't pick a seed");
+                                   vm.form.seed = -1; await vm.$nextTick(); await vm.$nextTick();
+                                   if (vm.form.seed !== s) window.__errors.push("seed-lock: a locked seed changed (" + vm.form.seed + ")");
+                                   vm.toggleSeedLock(); vm.form.seed = 5; await vm.$nextTick();
+                                   if (vm.form.seed !== 5) window.__errors.push("seed-lock: unlocked seed didn't change");
+                                   Object.assign(vm.form, { seed: was.seed, seed_lock: was.lock, seed_locked: was.locked }); }],
       ["batch-sets", (vm) => { const was = { ...vm.batch };
                                 Object.assign(vm.batch, { text: "a rooftop bar at night\na woman in green\na woman in black\n===\na beach at noon\na man in red\na man in blue\n# skipped", ticks: false, pdf: null });
                                 const s = vm.batchSets;

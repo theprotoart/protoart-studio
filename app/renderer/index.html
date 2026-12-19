@@ -725,8 +725,10 @@
         </div>
         <textarea class="tape tape-neg adv" v-model="form.negative_prompt" rows="2" placeholder="What to avoid…"></textarea>
         <div class="seed-row neg-seed adv"><label>Seed <span class="hint">-1 = random · the same seed and settings make the same picture</span></label>
-          <input title="Seed: the same seed and settings make the same picture. -1 = a new random one each time" type="number" class="amber-num" v-model.number="form.seed">
-          <button class="link" v-if="form.seed !== -1" @click="form.seed = -1" title="Back to a new random seed each time">🎲 random</button></div>
+          <input title="Seed: the same seed and settings make the same picture. -1 = a new random one each time" type="number" class="amber-num" v-model.number="form.seed"
+                 @focus="seedTyping = true" @blur="seedTyping = false; if (form.seed_lock) form.seed_locked = +form.seed">
+          <button class="seed-lock" :class="{on: form.seed_lock}" @click="toggleSeedLock" :title="form.seed_lock ? 'Locked: this seed stays for every picture (new prompts, presets, prompt lists, reused settings). Click to unlock' : 'Lock the seed: it stays the same for every picture until you unlock it (like Draw Things)'">{{ form.seed_lock ? '🔒' : '🔓' }}</button>
+          <button class="link" v-if="form.seed !== -1 && !form.seed_lock" @click="form.seed = -1" title="Back to a new random seed each time">🎲 random</button></div>
         <div v-if="['sd15', 'sdxl'].includes(family) && currentModel?.engine !== 'mlx'" class="adv seed-row var-row">
           <label title="A variation seed: keeps the picture (same seed) and changes small details. 0 = off; 0.05–0.2 small changes; higher changes more">Small change
             <span class="hint">{{ form.var_strength > 0 ? 'variation seed nudges the picture' : 'off' }}</span></label>
@@ -1462,7 +1464,7 @@
               {{ l.name }} <small>{{ Number(l.weight).toFixed(2).replace(/\.?0+$/, '') }}</small></span>
           </div>
           <div class="job-eta" v-if="!stopping[j.id]"><span v-if="jobEngine(j)" class="job-engine"
-                 :title="jobEngine(j) === 'mlx' ? 'Fast engine (Apple GPU)' : 'Standard engine: slower (see the line above Generate for why)'">{{ jobEngine(j) === 'mlx' ? '🔥' : '🐌' }}</span>{{ etaText(j) }}</div>
+                 :class="jobEngine(j) === 'mlx' && flameKind(j) ? 'flame-' + flameKind(j) : ''" :title="jobEngine(j) === 'mlx' ? flameTitle(j) : 'Standard engine: slower (see the line above Generate for why)'">{{ jobEngine(j) === 'mlx' ? '🔥' : '🐌' }}</span>{{ etaText(j) }}</div>
           <div class="job-eta stopping" v-else>Stopping…
             <button v-if="canForceStop(j)" class="danger small-force" @click="forceStop">Force stop now</button>
             <span v-else class="hint">(finishing the current step)</span>
@@ -7256,7 +7258,7 @@
               {{ l.name }} <small>{{ Number(l.weight).toFixed(2).replace(/\.?0+$/, '') }}</small></span>
           </div>
           <div class="job-eta" v-if="!stopping[j.id]"><span v-if="jobEngine(j)" class="job-engine"
-                 :title="jobEngine(j) === 'mlx' ? 'Fast engine (Apple GPU)' : 'Standard engine: slower (see the line above Generate for why)'">{{ jobEngine(j) === 'mlx' ? '🔥' : '🐌' }}</span>{{ etaText(j) }}</div>
+                 :class="jobEngine(j) === 'mlx' && flameKind(j) ? 'flame-' + flameKind(j) : ''" :title="jobEngine(j) === 'mlx' ? flameTitle(j) : 'Standard engine: slower (see the line above Generate for why)'">{{ jobEngine(j) === 'mlx' ? '🔥' : '🐌' }}</span>{{ etaText(j) }}</div>
           <div class="job-eta stopping" v-else>Stopping…
             <button v-if="canForceStop(j)" class="danger small-force" @click="forceStop">Force stop now</button>
             <span v-else class="hint">(finishing the current step)</span>

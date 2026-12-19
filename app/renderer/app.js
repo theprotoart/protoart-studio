@@ -283,6 +283,7 @@ const TOOL_STATE_DEFAULTS = {
 function defaultForm() {
   return { model: "sdxl", prompt: "", negative_prompt: "", width: 1024, height: 1024, steps: 30, cfg: 6,
     sampler: "", seed: -1, num_images: 1, loras: [],
+    seed_lock: false, seed_locked: -1,  // 🔒 the seed kept as it is until unlocked (Draw Things' lock)
     var_seed: -1, var_strength: 0,  // 🎲 Small change (variation seed): 0 = off
     seamless: false,  // 🧱 Seamless: the picture tiles
     fit_draw: true,  // 📐 big pictures: draw at half the size, 🌾 Steppe doubles it (FLUX.2 Klein, FLUX 3, MOSS-Image); Z-Image, ERNIE, FLUX.1… on Macs under 24 GB: drawn at what fits, then enlarged
@@ -2428,6 +2429,7 @@ const protoartApp = createApp({
       adjFilters: ADJ_FILTERS,
       helpOpen: "",
       helpQ: "",
+      seedTyping: false,  // 🔒 (typing a seed while it's locked sets the locked one)
       speeds: { busy: false, mine: null, copied: false },  // 📊 How to → Speeds
       compareView: null,
       cmpv: { z: 1, x: 0, y: 0, drag: null, mode: "side", split: 0.5, a: 0, b: 1 },  // mode: side by side, or ↔ split (a over b)  // ⇆ Compare: one zoom and position for every picture  // Library → ⇆ Compare side by side: the selected pictures  // How to → search the manual
@@ -2484,6 +2486,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>🔒 Lock the seed</b> (Create, beside the seed, like Draw Things): locked, the seed stays the same for every picture, through new prompts, presets, prompt lists and reused settings, until you unlock it. Type a new number to change the locked seed",
+              "<b>🔥 The queue's flame shows how long</b>: on the running job it turns blue when it's almost done, yellow about half way and red with most still to go; on waiting jobs, blue is a quick one (under 3 min), yellow a few minutes and red a long render (over 15 min)",
               "<b>🖼 Image to image for MOSS-Image</b>: MOSS-Image (and your MOSS checkpoints and LoRAs) can now start from a picture: Image to image → 🔄 Change it with a strength, 🎚 Denoise in Create, ↔ Expand, and a painted or 🎯 selected area redrawn on its own (Chain's 🔄 Redraw after a Select). So the 👥 Three people template and 🗺 Regions' LoRA for each area work with your MOSS LoRAs too. The turbo copy uses its original model for these (24 steps, guidance 3), so it's slower than its usual 6 steps",
               "<b>🧷 Keep the untouched parts pixel-perfect</b> (Image to image → Edit with words, on by itself): after an edit, the app finds what really changed and puts every other pixel back from your original, so skin, hair and fabric stay sharp even after five edits in a row. A change to the whole picture (new light, a new season) is left as the model made it. Untick it to keep the model's whole picture. From AVS Pixel Perfect (MIT)",
               "<b>🗺 Prompt sets</b> in 📋 Queue a list of prompts: write a scene line, then one line per area, and put a line with === between sets. Each set becomes one picture with 🗺 Regions (the areas side by side, each with its 🎚 LoRA for this area), so a whole batch of three-person pictures can be queued at once",
@@ -6168,7 +6172,7 @@ const protoartApp = createApp({
         }
         const remaining = Math.max(1, est - elapsed);
         clock += remaining;
-        return { id: j.id, remaining, finishIn: clock, measured, over, loading, slow, unknown };
+        return { id: j.id, remaining, est, finishIn: clock, measured, over, loading, slow, unknown };
       });
     },
     elapsedText() {
@@ -6202,6 +6206,10 @@ const protoartApp = createApp({
   },
 
   watch: {
+    "form.seed"(v) {  // 🔒 a locked seed only changes when you type a new one
+      const f = this.form;
+      if (f.seed_lock && !this.seedTyping && +v !== +f.seed_locked) this.$nextTick(() => { if (f.seed_lock) f.seed = f.seed_locked; });
+    },
     detail(d) {  // ⏱ picture info: where the time went making it (kept by the backend for its last 2000 jobs)
       this.zoomReset("detail");  // each picture starts at Fit
       this.detailSpeed = null;
@@ -13700,6 +13708,31 @@ const protoartApp = createApp({
       const stepPart = Math.max(stepsLeft ? 1 : 0, stepsLeft * pace - since);
       const tailPart = (pr.images - pr.image + 1) * tail - (stepsLeft ? 0 : since);
       return { perStep: pace, seconds: Math.max(1, stepPart + Math.max(0, tailPart)) };
+    },
+    flameKind(job) {  // 🔥 the flame's colour: running, by how much is left (blue almost done, yellow half way, red
+      // most still to go); waiting, by how long it will take (blue quick, yellow a while, red a long render)
+      const e = this.jobEtas.find((x) => x.id === job.id);
+      if (!e || e.unknown) return "";
+      if (job.state === "running") {
+        const left = e.remaining / Math.max(1, e.est || e.remaining);
+        return left <= 0.25 ? "blue" : left <= 0.6 ? "yellow" : "red";
+      }
+      return e.remaining < 180 ? "blue" : e.remaining < 900 ? "yellow" : "red";
+    },
+    flameTitle(job) {
+      const k = this.flameKind(job), run = job.state === "running";
+      const what = { blue: run ? "almost done" : "a quick one (under 3 min)", yellow: run ? "about half way" : "a few minutes (3–15 min)",
+                     red: run ? "most of it still to go" : "a long render (over 15 min)" }[k];
+      return "Fast engine (Apple GPU)" + (what ? " · 🔥 " + k + ": " + what : "");
+    },
+    toggleSeedLock() {  // 🔒 like Draw Things: the seed stays as it is (new prompts, presets, reused settings) until unlocked
+      const f = this.form;
+      f.seed_lock = !f.seed_lock;
+      if (f.seed_lock) {
+        if (f.seed == null || +f.seed < 0) f.seed = Math.floor(Math.random() * 2 ** 31);
+        f.seed_locked = +f.seed;
+        this.status = `🔒 Seed ${f.seed} locked: every picture uses it until you unlock it`;
+      } else this.status = "🔓 Seed unlocked";
     },
     etaText(job) {
       const e = this.jobEtas.find((x) => x.id === job.id);
