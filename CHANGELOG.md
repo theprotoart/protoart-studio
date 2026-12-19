@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.49 (not released yet)
+- 📁 Folders in My chains (`flowFolders` in protoart.mineFolders; drop on a card's middle = new folder, on a folder = add; ⤴ / drop on “← My chains” = take out; Unstack; one-chain folders empty themselves). UI smoke mine-folders.
 - Queue: ⤒ Next and ▶ Now on each waiting job (`runNext`, `runNow`: the running job is sent back with `_queue_at` 0, `JobQueue.put_at`). test_queue_put_at.py.
 - 🔒 Seed lock (`form.seed_lock` / `seed_locked`, a watcher puts it back unless typed; `toggleSeedLock`). 🔥 Queue flame colour (`flameKind`: running by share left, waiting by length; `jobEtas` gains `est`). UI smoke seed-lock.
 - 🖼 MOSS-Image image to image: `moss_worker._INIT` (start part-way down from the picture encoded by FLUX.2's encoder, `moss_engine.vae_encoder_dir`; a mask keeps the rest, re-noised each step, then pasted back exactly), from `generate` (`_moss_init`); Change it, Denoise, Expand, Chain Redraw, regions by parts when an area has a LoRA; turbo copies use the original model (24 steps, CFG 3). FAST_I2I, DENOISE_FAMILIES, REDRAW_FAST gain moss; three_people prefers MOSS. test_moss_i2i.py.

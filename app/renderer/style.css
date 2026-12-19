@@ -862,3 +862,10 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .seed-lock.on { opacity: 1; border-color: var(--accent, #d9b44a); border-radius: 6px; }
 .job-order { margin-left: auto; display: inline-flex; gap: 4px; }
 .job-order button { padding: 1px 8px; font-size: 12px; }
+
+/* 📁 folders in My chains */
+.flow-tpl-folder { background: linear-gradient(180deg, rgba(217,180,74,.12), rgba(217,180,74,.04)); }
+.flow-tpl.drop-stack { outline: 2px solid var(--accent, #d9b44a); outline-offset: 2px; transform: scale(.98); }
+.flow-folder-bar { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px dashed transparent; }
+.flow-folder-bar.over { border-color: var(--accent, #d9b44a); background: rgba(217,180,74,.08); }
+.flow-tpl-mine .flow-tpl-out { position: absolute; top: 4px; right: 34px; padding: 0 6px; }

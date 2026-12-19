@@ -1068,6 +1068,23 @@ const CHECK = `
                                    vm.vid.cont = { id: 5, path: "", prompt: "A corgi runs across a meadow and stops at a stream", width: 480, height: 320,
                                                    settings: { clip_seconds: 7.5, parts: 2, made_width: 480, made_height: 320, latents: "/x.npz" } }; }],
       ["create-drop", (vm) => { vm.queue = []; vm.tab = "create"; vm.dropChoice = { path: "/tmp/p1.png", suggest: "edit" }; }],
+      ["mine-folders", async (vm) => { const was = { mine: vm.flow.mine, folders: vm.flowUi.folders, fid: vm.flowUi.mineFolder };
+                                      vm.flow.tpl = true; vm.flow.tplCat = "mine";
+                                      vm.flow.mine = ["A", "B", "C", "D"].map((n) => ({ name: n, steps: 2, saved: 1797000000 }));
+                                      vm.flowUi.folders = []; vm.flowUi.mineFolder = "";
+                                      const id = vm.flowFolderMake("A", "C");
+                                      let view = vm.flowMineView();
+                                      if (view.length !== 3 || view[0].kind !== "folder" || view[0].chains.length !== 2) window.__errors.push("mine-folders: make " + JSON.stringify(view.map((v) => v.key)));
+                                      vm.flowFolderAdd(id, "D");
+                                      vm.flowUi.mineFolder = id; view = vm.flowMineView();
+                                      if (view.map((v) => v.c.name).join() !== "C,A,D") window.__errors.push("mine-folders: inside " + view.map((v) => v.c.name).join());
+                                      await vm.$nextTick();
+                                      vm.flowFolderTakeOut("A"); vm.flowFolderTakeOut("D");  // one left: the folder empties itself
+                                      if (vm.flowFolders().length || vm.flowUi.mineFolder) window.__errors.push("mine-folders: one-chain folder kept");
+                                      const id2 = vm.flowFolderMake("B", "C"); vm.flowFolderUnstack(id2);
+                                      if (vm.flowMineView().length !== 4) window.__errors.push("mine-folders: unstack");
+                                      vm.flowUi.mineFolder = id; vm.flowUi.mineFolder = "";
+                                      Object.assign(vm.flow, { mine: was.mine }); Object.assign(vm.flowUi, { folders: was.folders, mineFolder: was.fid }); vm.flow.tpl = false; }],
       ["seed-lock", async (vm) => { const was = { seed: vm.form.seed, lock: vm.form.seed_lock, locked: vm.form.seed_locked };
                                    vm.form.seed_lock = false; vm.form.seed = -1; vm.toggleSeedLock();
                                    const s = vm.form.seed;

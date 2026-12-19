@@ -1707,16 +1707,45 @@
       <button v-for="t in flowTplShown()" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
       <p v-if="flowUi.tplQ && !flowTplShown().length" class="hint">No template has those words: try fewer, or pick a kind above.</p>
       <template v-if="flow.tplCat === 'mine' && !(flowUi.tplQ || '').trim()">
-        <div v-for="c in flow.mine" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowUi.mineRename && flowUi.mineRename.name === c.name ? null : flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" @contextmenu.prevent.stop="flowMineCtx($event, c)" :title="'Open ' + c.name + ' (drag it to move it; right-click for more: rename, duplicate…)'"
+        <div v-if="flowUi.mineFolder" class="flow-folder-bar" :class="{over: flowUi.mineOver && flowUi.mineOver.name === '🏠'}" @dragover="flowMineHomeOver" @drop="flowMineHomeDrop"
+             @dragleave="flowUi.mineOver && flowUi.mineOver.name === '🏠' ? flowUi.mineOver = null : null">
+          <button class="ghost small" @click="flowUi.mineFolder = ''" title="Back to My chains (drop a chain here to take it out of the folder)">← ⭐ My chains</button>
+          <b>📁 {{ (flowFolders().find((f) => f.id === flowUi.mineFolder) || {}).name }}</b>
+          <span class="hint">drag a chain onto “← My chains” or press ⤴ to take it out</span>
+          <button class="link small" @click="flowFolderRenameAsk(flowFolders().find((f) => f.id === flowUi.mineFolder))">✏️ rename</button>
+          <button class="link small" @click="flowFolderUnstack(flowUi.mineFolder)" title="Put every chain back in My chains and remove the folder">📤 unstack</button></div>
+        <template v-for="v in flowMineView()" :key="v.key">
+        <div v-if="v.kind === 'folder'" class="flow-tpl flow-tpl-mine flow-tpl-folder" role="button" tabindex="0" draggable="true"
+             :class="{'drop-stack': flowUi.mineOver && flowUi.mineOver.name === v.key}"
+             @click="flowUi.folderRename && flowUi.folderRename.id === v.f.id ? null : (flowUi.mineFolder = v.f.id)" @keydown.enter="flowUi.mineFolder = v.f.id"
+             @dragstart="flowFolderDragStart($event, v.f)" @dragover="flowFolderDragOver($event, v.f)" @drop="flowFolderDrop($event, v.f)" @dragend="flowMineDragEnd"
+             @dragleave="flowUi.mineOver && flowUi.mineOver.name === v.key ? flowUi.mineOver = null : null"
+             @contextmenu.prevent.stop="flowUi.mineCtx = { folder: v.f, c: v.chains[0], x: $event.clientX - $event.currentTarget.parentElement.getBoundingClientRect().left, y: $event.clientY - $event.currentTarget.parentElement.getBoundingClientRect().top }"
+             :title="'Open the folder ' + v.f.name + ' (drop a chain on it to add it; right-click to rename or unstack)'">
+          <span v-if="flowUi.folderRename && flowUi.folderRename.id === v.f.id" class="flow-mine-rename" @click.stop>
+            <input v-model="flowUi.folderRename.value" maxlength="60" @keydown.enter.stop="flowFolderRename(v.f.id, flowUi.folderRename.value); flowUi.folderRename = null" @keydown.esc.stop="flowUi.folderRename = null" aria-label="Folder name">
+            <button class="primary small" @click.stop="flowFolderRename(v.f.id, flowUi.folderRename.value); flowUi.folderRename = null">Rename</button></span>
+          <b v-else>📁 {{ v.f.name }}</b>
+          <small>{{ v.chains.length }} chains · {{ v.chains.slice(0, 3).map((c) => c.name).join(', ') }}{{ v.chains.length > 3 ? '…' : '' }}</small></div>
+        <template v-else><div v-for="c in [v.c]" :key="c.name" class="flow-tpl flow-tpl-mine" role="button" tabindex="0" @click="flowUi.mineRename && flowUi.mineRename.name === c.name ? null : flowOpenMine(c)" @keydown.enter="flowOpenMine(c)" @contextmenu.prevent.stop="flowMineCtx($event, c)" :title="'Open ' + c.name + ' (drag it to move it, or onto the middle of another chain to put both in a folder; right-click for more)'"
              :draggable="!(flowUi.mineRename && flowUi.mineRename.name === c.name)" @dragstart="flowMineDragStart($event, c)" @dragover="flowMineDragOver($event, c)" @dragleave="flowUi.mineOver && flowUi.mineOver.name === c.name ? flowUi.mineOver = null : null" @drop="flowMineDrop($event, c)" @dragend="flowMineDragEnd"
-             :class="{dragging: flowUi.mineDrag === c.name, 'drop-before': flowUi.mineOver && flowUi.mineOver.name === c.name && !flowUi.mineOver.after, 'drop-after': flowUi.mineOver && flowUi.mineOver.name === c.name && flowUi.mineOver.after}">
+             :class="{dragging: flowUi.mineDrag === c.name, 'drop-stack': flowUi.mineOver && flowUi.mineOver.name === c.name && flowUi.mineOver.stack, 'drop-before': flowUi.mineOver && flowUi.mineOver.name === c.name && !flowUi.mineOver.after && !flowUi.mineOver.stack, 'drop-after': flowUi.mineOver && flowUi.mineOver.name === c.name && flowUi.mineOver.after && !flowUi.mineOver.stack}">
           <span v-if="flowUi.mineRename && flowUi.mineRename.name === c.name" class="flow-mine-rename" @click.stop>
             <input v-model="flowUi.mineRename.value" maxlength="80" @keydown.enter.stop="flowMineRename" @keydown.esc.stop="flowUi.mineRename = null" aria-label="New name">
             <button class="primary small" @click.stop="flowMineRename">Rename</button><button class="link small" @click.stop="flowUi.mineRename = null">cancel</button></span>
           <b v-else>⭐ {{ c.name }}</b><small>{{ c.steps }} step{{ c.steps === 1 ? '' : 's' }}{{ c.source ? ' · ' + c.source : '' }} · {{ new Date(c.saved * 1000).toLocaleDateString() }}</small>
-          <button v-if="!(flowUi.mineRename && flowUi.mineRename.name === c.name)" class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div>
-        <div v-if="flowUi.mineCtx" class="flow-menu flow-ctx flow-mine-ctx" :style="{left: flowUi.mineCtx.x + 'px', top: flowUi.mineCtx.y + 'px'}" @click.stop @contextmenu.prevent.stop>
+          <button v-if="flowUi.mineFolder && !(flowUi.mineRename && flowUi.mineRename.name === c.name)" class="ghost small flow-tpl-out" @click.stop="flowFolderTakeOut(c.name)" title="Take it out of this folder (back to My chains)">⤴</button>
+          <button v-if="!(flowUi.mineRename && flowUi.mineRename.name === c.name)" class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div></template>
+        </template>
+        <div v-if="flowUi.mineCtx && flowUi.mineCtx.folder" class="flow-menu flow-ctx flow-mine-ctx" :style="{left: flowUi.mineCtx.x + 'px', top: flowUi.mineCtx.y + 'px'}" @click.stop @contextmenu.prevent.stop>
+          <b class="flow-ctx-title">📁 {{ flowUi.mineCtx.folder.name }}</b>
+          <button class="flow-menu-item" @click="flowUi.mineFolder = flowUi.mineCtx.folder.id; flowUi.mineCtx = null"><b>📂 Open the folder</b></button>
+          <button class="flow-menu-item" @click="flowFolderRenameAsk(flowUi.mineCtx.folder)"><b>✏️ Rename…</b></button>
+          <button class="flow-menu-item" @click="flowFolderUnstack(flowUi.mineCtx.folder.id)"><b>📤 Unstack</b><small>every chain back in My chains, the folder gone</small></button>
+        </div>
+        <div v-else-if="flowUi.mineCtx" class="flow-menu flow-ctx flow-mine-ctx" :style="{left: flowUi.mineCtx.x + 'px', top: flowUi.mineCtx.y + 'px'}" @click.stop @contextmenu.prevent.stop>
           <b class="flow-ctx-title">⭐ {{ flowUi.mineCtx.c.name }}</b>
+          <button v-if="flowFolderOf(flowUi.mineCtx.c.name)" class="flow-menu-item" @click="(c => { flowUi.mineCtx = null; flowFolderTakeOut(c.name); })(flowUi.mineCtx.c)"><b>⤴ Take out of {{ flowFolderOf(flowUi.mineCtx.c.name).name }}</b></button>
           <button class="flow-menu-item" @click="(c => { flowUi.mineCtx = null; flowOpenMine(c); })(flowUi.mineCtx.c)"><b>📂 Open</b><small>in place of the steps on the canvas</small></button>
           <button class="flow-menu-item" :disabled="flow.running || !flow.nodes.length" @click="flowMineAdd(flowUi.mineCtx.c, true)"><b>🔗 Add after my chain</b><small>starts from the last picture of the steps on the canvas</small></button>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowMineAdd(flowUi.mineCtx.c)"><b>＋ Add to the canvas</b><small>under the steps already there, as a workflow of its own</small></button>

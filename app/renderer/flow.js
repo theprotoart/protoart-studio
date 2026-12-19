@@ -750,7 +750,7 @@
       const saved = load();
       return {
         flowLooks: (() => { try { const v = JSON.parse(localStorage.getItem("protoart.flowLooks") || "null"); return Array.isArray(v) ? v : []; } catch { return []; } })(),
-        flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
+        flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineFolder: "", folders: null, folderRename: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flowThumbs: {},
@@ -2277,6 +2277,76 @@
         return [...fresh, ...known];
       },
       flowMineKeepOrder() { saveJSON("protoart.mineOrder", this.flow.mine.map((c) => c.name)); },
+      // 📁 Folders in My chains (like Procreate's stacks): drop a chain onto the middle of another to put both in a new
+      // folder, onto a folder to add it; open a folder to see them, ⤴ or drag one onto “My chains” to take it out,
+      // 📤 Unstack to empty it. Kept on this Mac: [{id, name, items: [chain names]}]
+      flowFolders() { return this.flowUi.folders || (this.flowUi.folders = loadJSON("protoart.mineFolders", []) || []); },
+      flowFoldersSave(list) {
+        const have = new Set(this.flow.mine.map((c) => c.name));
+        list = list.map((f) => ({ ...f, items: f.items.filter((n) => have.has(n) || !this.flow.mine.length) })).filter((f) => f.items.length >= 2);
+        this.flowUi.folders = list;
+        saveJSON("protoart.mineFolders", list);
+        if (this.flowUi.mineFolder && !list.some((f) => f.id === this.flowUi.mineFolder)) this.flowUi.mineFolder = "";
+      },
+      flowFolderOf(name) { return this.flowFolders().find((f) => f.items.includes(name)) || null; },
+      flowMineView() {  // what the grid shows: inside a folder, its chains; else folders (where their first chain is) and loose chains
+        const fid = this.flowUi.mineFolder;
+        const byName = new Map(this.flow.mine.map((c) => [c.name, c]));
+        if (fid) {
+          const f = this.flowFolders().find((x) => x.id === fid);
+          return f ? f.items.map((n) => byName.get(n)).filter(Boolean).map((c) => ({ kind: "chain", key: c.name, c })) : [];
+        }
+        const out = [], shown = new Set();
+        for (const c of this.flow.mine) {
+          const f = this.flowFolderOf(c.name);
+          if (!f) out.push({ kind: "chain", key: c.name, c });
+          else if (!shown.has(f.id)) {
+            shown.add(f.id);
+            out.push({ kind: "folder", key: "📁" + f.id, f, chains: f.items.map((n) => byName.get(n)).filter(Boolean) });
+          }
+        }
+        return out;
+      },
+      flowFolderMake(a, b) {  // 📁 a chain dropped on another: both in a new folder (where the one dropped on was)
+        const list = this.flowFolders().map((f) => ({ ...f, items: f.items.filter((n) => n !== a && n !== b) }));
+        const id = "f" + Date.now().toString(36);
+        list.push({ id, name: "Folder " + (list.length + 1), items: [b, a] });
+        this.flowFoldersSave(list);
+        this.flow.msg = `📁 “${a}” and “${b}” are in a new folder: click it to open it, right-click to rename it or unstack it.`;
+        return id;
+      },
+      flowFolderAdd(fid, name) {  // 📁 a chain dropped on a folder
+        const list = this.flowFolders().map((f) => ({ ...f, items: f.items.filter((n) => n !== name) }));
+        const f = list.find((x) => x.id === fid);
+        if (!f) return;
+        f.items.push(name);
+        this.flowFoldersSave(list);
+        this.flow.msg = `📁 “${name}” moved into ${f.name}.`;
+      },
+      flowFolderTakeOut(name) {  // ⤴ back to My chains (a folder left with one chain empties itself)
+        this.flowFoldersSave(this.flowFolders().map((f) => ({ ...f, items: f.items.filter((n) => n !== name) })));
+        this.flow.msg = `⤴ “${name}” is back in My chains.`;
+      },
+      flowFolderUnstack(fid) {  // 📤 every chain back in My chains, the folder gone
+        this.flowUi.mineCtx = null;
+        const f = this.flowFolders().find((x) => x.id === fid);
+        this.flowFoldersSave(this.flowFolders().filter((x) => x.id !== fid));
+        if (f) this.flow.msg = `📤 ${f.name} unstacked: its ${f.items.length} chains are back in My chains.`;
+      },
+      flowFolderRename(fid, name) {
+        name = String(name || "").trim().slice(0, 60);
+        if (!name) return;
+        this.flowFoldersSave(this.flowFolders().map((f) => f.id === fid ? { ...f, name } : f));
+      },
+      flowFolderRenameAsk(f) {
+        this.flowUi.mineCtx = null;
+        this.flowUi.folderRename = { id: f.id, value: f.name };
+      },
+      flowMineCenter(e) {  // the middle of a card: drop here = put together in a folder (the edges move it, as before)
+        const box = e.currentTarget.getBoundingClientRect();
+        const x = (e.clientX - box.left) / Math.max(1, box.width);
+        return x > 0.28 && x < 0.72;
+      },
       flowMineDragStart(e, c) {
         if (this.flowUi.mineRename) return e.preventDefault();
         this.flowUi.mineDrag = c.name;
@@ -2288,14 +2358,58 @@
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         const box = e.currentTarget.getBoundingClientRect();
-        this.flowUi.mineOver = { name: c.name, after: e.clientX > box.left + box.width / 2 };
+        const stack = !this.flowUi.mineFolder && this.flowMineCenter(e);  // (📁 only on the main page)
+        this.flowUi.mineOver = { name: c.name, after: e.clientX > box.left + box.width / 2, stack };
       },
       flowMineDrop(e, c) {
         const from = this.flowUi.mineDrag, over = this.flowUi.mineOver;
         this.flowMineDragEnd();
         if (!from || from === c.name) return;
         e.preventDefault();
+        if (over && over.name === c.name && over.stack) return this.flowFolderMake(from, c.name);
+        const fid = this.flowUi.mineFolder;
+        if (fid) {  // inside a folder: change the order of its chains
+          const list = this.flowFolders().map((f) => ({ ...f, items: f.items.slice() }));
+          const f = list.find((x) => x.id === fid);
+          if (!f || !f.items.includes(from)) return;
+          f.items.splice(f.items.indexOf(from), 1);
+          let j = f.items.indexOf(c.name);
+          if (j < 0) return;
+          if (over && over.after) j += 1;
+          f.items.splice(j, 0, from);
+          return this.flowFoldersSave(list);
+        }
+        if (this.flowFolderOf(from)) this.flowFolderTakeOut(from);
         this.flowMineMove(from, c.name, !!(over && over.name === c.name && over.after));
+      },
+      flowFolderDragOver(e, f) {
+        if (!this.flowUi.mineDrag || f.items.includes(this.flowUi.mineDrag)) return;
+        e.preventDefault();
+        this.flowUi.mineOver = { name: "📁" + f.id, stack: true };
+      },
+      flowFolderDrop(e, f) {
+        const from = this.flowUi.mineDrag;
+        this.flowMineDragEnd();
+        if (!from) return;
+        e.preventDefault();
+        this.flowFolderAdd(f.id, from);
+      },
+      flowFolderDragStart(e, f) {  // a whole folder dragged: moves where it sits (its first chain moves)
+        this.flowUi.mineDrag = f.items[0];
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", f.name); } catch {}
+      },
+      flowMineHomeOver(e) {  // “⭐ My chains” in a folder's top line: drop a chain there to take it out
+        if (!this.flowUi.mineDrag) return;
+        e.preventDefault();
+        this.flowUi.mineOver = { name: "🏠", stack: false };
+      },
+      flowMineHomeDrop(e) {
+        const from = this.flowUi.mineDrag;
+        this.flowMineDragEnd();
+        if (!from) return;
+        e.preventDefault();
+        this.flowFolderTakeOut(from);
       },
       flowMineDragEnd() { this.flowUi.mineDrag = ""; this.flowUi.mineOver = null; },
       flowMineMove(name, target, after = false) {  // (also what the drop does, so it can be tested)
@@ -2358,6 +2472,7 @@
           if (this.flow.name === r.name) this.flow.name = got.name;
           const c = this.flow.mine.find((x) => x.name === r.name);  // (it keeps its place in your order)
           if (c) { c.name = got.name; this.flowMineKeepOrder(); }
+          this.flowFoldersSave(this.flowFolders().map((f) => ({ ...f, items: f.items.map((n) => n === r.name ? got.name : n) })));  // 📁
           this.flowUi.mineRename = null;
           await this.flowMineLoad();
         } catch (e) { this.flow.msg = "⚠ " + e.message; }
@@ -2414,6 +2529,7 @@
         if (!(await this.confirmAsk(`Remove “${c.name}” from My chains?`, "Only the saved chain goes; your pictures and models stay.", "Remove"))) return;
         try { await call("chain_delete", { name: c.name }); } catch (e) { this.flow.msg = "⚠ " + e.message; }
         await this.flowMineLoad();
+        this.flowFoldersSave(this.flowFolders());  // 📁 (a folder left with one chain empties itself)
       },
       flowImportText(text) {
         let j;
