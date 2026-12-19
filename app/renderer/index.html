@@ -1456,6 +1456,9 @@
             <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
             <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
             <span v-if="jobSampler(j)" class="hint job-sampler" title="The sampler, steps and CFG this job uses">🎛 {{ jobSampler(j) }}</span>
+            <span v-if="j.state === 'queued'" class="job-order">
+              <button v-if="queuedIndex(j) > 0" class="ghost small" @click="runNext(j)" title="Start this one next, as soon as the job running now is done">⤒ Next</button>
+              <button class="ghost small" @click="runNow(j)" title="Start this one now: the job running now stops and comes back right after it (pictures it already finished are kept)">▶ Now</button></span>
           </div>
           <div v-if="j.prompt && jobOpen[j.id]" class="job-prompt">{{ j.prompt }}
             <button class="link" @click="copyText(j.prompt)" title="Copy this prompt">📋 copy</button></div>
@@ -7250,6 +7253,9 @@
             <span class="hint" v-if="j.model">{{ modelLabel(j.model) }}</span>
             <span v-if="jobSize(j)" class="hint job-size" title="The picture's size and shape">📐 {{ jobSize(j) }}</span>
             <span v-if="jobSampler(j)" class="hint job-sampler" title="The sampler, steps and CFG this job uses">🎛 {{ jobSampler(j) }}</span>
+            <span v-if="j.state === 'queued'" class="job-order">
+              <button v-if="queuedIndex(j) > 0" class="ghost small" @click="runNext(j)" title="Start this one next, as soon as the job running now is done">⤒ Next</button>
+              <button class="ghost small" @click="runNow(j)" title="Start this one now: the job running now stops and comes back right after it (pictures it already finished are kept)">▶ Now</button></span>
           </div>
           <div v-if="j.prompt && jobOpen[j.id]" class="job-prompt">{{ j.prompt }}
             <button class="link" @click="copyText(j.prompt)" title="Copy this prompt">📋 copy</button></div>

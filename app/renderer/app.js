@@ -2486,6 +2486,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.48: select by hand in Chain", items: [
+              "<b>⤒ Next and ▶ Now on every waiting job</b> in the queue (Create and Image to image): ⤒ Next starts it as soon as the running job is done; ▶ Now starts it straight away, and the job that was running comes back right after it (pictures it already finished are kept). ⤵ Run the others first still sends the running job to the back",
               "<b>🔒 Lock the seed</b> (Create, beside the seed, like Draw Things): locked, the seed stays the same for every picture, through new prompts, presets, prompt lists and reused settings, until you unlock it. Type a new number to change the locked seed",
               "<b>🔥 The queue's flame shows how long</b>: on the running job it turns blue when it's almost done, yellow about half way and red with most still to go; on waiting jobs, blue is a quick one (under 3 min), yellow a few minutes and red a long render (over 15 min)",
               "<b>🖼 Image to image for MOSS-Image</b>: MOSS-Image (and your MOSS checkpoints and LoRAs) can now start from a picture: Image to image → 🔄 Change it with a strength, 🎚 Denoise in Create, ↔ Expand, and a painted or 🎯 selected area redrawn on its own (Chain's 🔄 Redraw after a Select). So the 👥 Three people template and 🗺 Regions' LoRA for each area work with your MOSS LoRAs too. The turbo copy uses its original model for these (24 steps, guidance 3), so it's slower than its usual 6 steps",
@@ -13472,7 +13473,20 @@ const protoartApp = createApp({
       return !!jobArgs.get(j.id) && !["train_lora", "train_embedding", "model_download", "downloads_move", "civitai_download",
                                       "model_delete", "convert_tdict", "lora_merge"].includes(j.cmd);
     },
-    sendBack(id) {
+    runNext(j) {  // ⤒ this waiting job starts as soon as the one running now is done
+      const k = this.queuedIndex(j);
+      if (k > 0) this.moveJob(j.id, -k);
+      this.status = "⤒ It starts next, after the job running now";
+    },
+    async runNow(j) {  // ▶ this waiting job starts now: the running one stops and comes back right after it
+      const run = this.queue.find((x) => x.state === "running");
+      const k = this.queuedIndex(j);
+      if (k > 0) await this.moveJob(j.id, -k);
+      if (!run || !this.canSendBack(run)) { this.status = "⤒ It starts next (the job running now can't be paused and started again)"; return; }
+      this.sendBack(run.id, 0);
+      this.status = "▶ Starting it now: the job that was running comes back right after it";
+    },
+    sendBack(id, at) {
       // ⤵ Run the others first: stop the running job and add it again at the end of the queue. A picture job only
       // re-makes what it hadn't finished: the finished pictures are already saved, and the seed moves on with them.
       const sent = jobArgs.get(id);
@@ -13484,9 +13498,10 @@ const protoartApp = createApp({
         args.num_images = Math.max(1, (args.num_images || p.images) - done);
         if (Number.isFinite(args.seed) && args.seed >= 0) args.seed += done;
       }
+      if (Number.isInteger(at)) args._queue_at = at;  // (▶ Run it now: back in at that place, not at the end)
       this.sentBack = { ...this.sentBack, [id]: { cmd: sent.cmd, args } };
       this.cancelJob(id);
-      this.status = "Moving it to the back of the queue: the others run first";
+      if (!Number.isInteger(at)) this.status = "Moving it to the back of the queue: the others run first";
     },
     resendSentBack() {  // called when the queue changes: a job that was sent back has stopped, so add it again
       const ids = new Set(this.queue.map((x) => x.id));
@@ -14038,7 +14053,8 @@ const protoartApp = createApp({
     menuJob(e, j) {
       const queued = j.state === "queued";
       this.openMenu(e, j.label || j.cmd, [
-        queued && this.queuedIndex(j) > 0 ? { label: "⤒ Start it next", run: () => this.moveJob(j.id, -this.queuedIndex(j)) } : null,
+        queued && this.queuedIndex(j) > 0 ? { label: "⤒ Start it next", run: () => this.runNext(j) } : null,
+        queued ? { label: "▶ Start it now (the running job comes back right after)", run: () => this.runNow(j) } : null,
         queued ? { label: "▲ Move up", run: () => this.moveJob(j.id, -1) } : null,
         queued ? { label: "▼ Move down", run: () => this.moveJob(j.id, 1) } : null,
         j.state === "running" && this.canSkipImage ? { label: "⏭ Skip this picture", run: () => this.skipImage() } : null,

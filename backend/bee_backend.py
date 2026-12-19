@@ -495,6 +495,14 @@ class JobQueue:
             self._broadcast()
             self._cv.notify()
 
+    def put_at(self, job, at):
+        """A job into the waiting list at a place (0 = next)."""
+        with self._cv:
+            self.last_active = time.time()
+            self._waiting.insert(max(0, min(int(at), len(self._waiting))), job)
+            self._broadcast()
+            self._cv.notify()
+
     def get(self):
         with self._cv:
             while (not self._waiting or PAUSED.is_set()) and not self.closed:
@@ -3052,7 +3060,12 @@ def _handle_line(line):
         threading.Thread(target=run_side, args=(mid, cmd, a), daemon=True).start()
         return
     if cmd in HEAVY:
+        at = a.pop("_queue_at", None) if isinstance(a, dict) else None  # ▶ Run it now: the stopped job comes back next
         job = {"id": mid, "cmd": cmd, "args": a, "label": job_label(cmd, a), "model": a.get("model")}
+        if isinstance(at, int) and at >= 0:
+            jobs.make_way(a.get("model") or (a.get("base") or {}).get("model"))
+            jobs.put_at(job, at)
+            return
         jobs.make_way(None if cmd == "preload" else (a.get("model") or (a.get("base") or {}).get("model")))
         # Image -> prompt is quick and the user is waiting on it, so it jumps the queue.
         jobs.put(job, front=cmd in ("fibo_caption", "interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))

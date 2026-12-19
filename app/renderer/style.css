@@ -860,3 +860,5 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 /* 🔒 seed lock */
 .seed-lock { background: none; border: 1px solid transparent; font-size: 16px; padding: 2px 6px; cursor: pointer; opacity: .55; }
 .seed-lock.on { opacity: 1; border-color: var(--accent, #d9b44a); border-radius: 6px; }
+.job-order { margin-left: auto; display: inline-flex; gap: 4px; }
+.job-order button { padding: 1px 8px; font-size: 12px; }
