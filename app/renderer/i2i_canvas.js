@@ -22,7 +22,10 @@
     swap: { label: "🔄 Put this person in that picture", p1: "who goes out", p2: "who goes in",
             methods: [
               { id: "replace_subject", label: "🔁 Replace subject", note: "the closest likeness on FLUX.2 Klein (best on 9B) · a small LoRA, downloaded once · non-commercial" },
+              { id: "smart_swap", label: "🧬 Smart character swap", note: "Klein 9B · keeps hands, hair or things in front of the face in front · Apache-2.0 LoRA, downloaded once", k9: true },
+              { id: "replace_character", label: "👤 Replace character", note: "Klein 9B · the new face, hair and build, keeping Picture 1's outfit · made for one of several people · non-commercial", k9: true },
               { id: "into_pose", label: "✨ Standard", note: "no download · any edit model · when the Replace subject LoRA can't be used" },
+              { id: "body_swap", label: "🧍 Body swap (BFS)", note: "the whole person, clothes too · Qwen-Image 2.1 Edit (or Krea 2) · MIT LoRA", qk: true },
               { id: "character_swap", label: "🧠 MiniMax-H3", note: "the closest likeness, even drawn or 3D characters · the slowest", h3: true },
               { id: "swap_anything", label: "🖌 Only a painted part", note: "paint what changes (the face and hair, a top…); nothing else is touched" },
             ] },
@@ -309,6 +312,9 @@
       charMethods() { return (CHAR_SWAP[this.i2iChar] || { methods: [] }).methods; },
       charMethodWhy(m) {  // why a way can't be used on this Mac (MiniMax-H3 not downloaded), else ""
         if (m.h3 && !this.editModelH3()) return "MiniMax-H3-Image isn't on this Mac yet (📦 Models)";
+        if (m.k9 && !this.editModel9()) return "needs FLUX.2 Klein 9B (📦 Models)";
+        if (m.qk && !(this.editModelQwen() && this.editModelQwen().cached) && !this.editModelsKrea().some((x) => x.cached))
+          return "needs Qwen-Image 2.1 or Krea 2 (📦 Models)";
         return "";
       },
       pickCharSwap(kind) {  // 🕺 the card, or one of its two jobs: the way you used last for it (else the first that can run)

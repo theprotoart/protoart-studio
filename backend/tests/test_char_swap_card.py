@@ -17,7 +17,7 @@ def _char():
 
 def test_two_jobs_and_their_ways():
     c = _char()
-    assert [m["id"] for m in c["swap"]["methods"]] == ["replace_subject", "into_pose", "character_swap", "swap_anything"]
+    assert [m["id"] for m in c["swap"]["methods"]] == ["replace_subject", "smart_swap", "replace_character", "into_pose", "body_swap", "character_swap", "swap_anything"]
     assert [m["id"] for m in c["pose"]["methods"]] == ["copy_pose", "pose_transfer"]
     assert c["swap"]["p1"] == "who goes out" and c["swap"]["p2"] == "who goes in"
     assert (c["k1"], c["k2"], c["k3"]) == ("swap", "pose", None)

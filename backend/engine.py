@@ -470,7 +470,7 @@ def ip_scale(family, scale, take=None):
 
 
 # 🧑 the recipes that change one person: a painted or boxed person is cropped to closely (see edit_words)
-PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose")
+PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose", "smart_swap", "replace_character", "body_swap")
 
 
 def change_matte(before, after, area):

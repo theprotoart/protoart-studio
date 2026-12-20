@@ -612,6 +612,24 @@ const EDIT_RECIPES = [
     licence: "non-commercial use only",
     files: { "4b": { url: "https://civitai.com/models/2508392?modelVersionId=2820876", name: "KleinBase4B_ReplaceSubject", mb: 46 },
              "9b": { url: "https://civitai.com/models/2508392?modelVersionId=2819585", name: "KleinBase9B_ReplaceSubject", mb: 83 } } },
+  // 👥 more person swaps (2026-12): each on the models its LoRA was made for, downloaded the first time it's used
+  { id: "smart_swap", label: "🧬 Smart character swap", by: "Flux.2-Klein-9B-SmartCharacterSwap (Hugging Face, Apache-2.0)", p1: "your picture (the scene)", p2: "who goes in",
+    tip: "A FLUX.2 Klein 9B LoRA for character and face swaps that avoids pasting a face over things in front of it (hands, hair, a cup). Picture 1 is the scene, Picture 2 the person. 9B only.",
+    prompt: "jhuangswap, replace the person in Image 1 with the person in Image 2, keeping Image 1's pose, framing, background and lighting, realistic, natural skin texture",
+    licence: "Apache-2.0 (the LoRA); FLUX.2 Klein 9B's own licence applies to the model", weight: 0.9,
+    files: { "9b": { hf: { repo: "ameno-tech/Flux.2-Klein-9B-SmartCharacterSwap", file: "Klein2-9B-SmartCharacterSwap.safetensors" }, name: "Klein2-9B-SmartCharacterSwap", mb: 166 } } },
+  { id: "replace_character", label: "👤 Replace character", by: "[klein 9b] replace character (Civitai)", p1: "your picture (keeps pose and outfit)", p2: "who goes in (face, hair, look)",
+    tip: "Replaces the whole look of a person (face, hair, build) while keeping Picture 1's pose, outfit, framing, background and light. Made for one person among several too: say which one (“the woman on the right”). FLUX.2 Klein 9B only.",
+    prompt: "Replace the person in image 1 with the person in image 2. Keep the same pose, action, expression, outfit, camera angle, composition, background and lighting from image 1.",
+    licence: "FLUX Non-Commercial License (non-commercial use only)",
+    files: { "9b": { url: "https://civitai.com/models/2829085?modelVersionId=3192138", name: "replace_character_v1_klein", mb: 166 } } },
+  { id: "body_swap", label: "🧍 Body swap (BFS)", by: "BFS Best Face Swap (Hugging Face, MIT)", p1: "your picture (the scene and pose)", p2: "who goes in (face, clothes, build)",
+    tip: "The whole person from Picture 2 (face, clothes, body shape) in Picture 1's pose, place, light and background. Runs on Qwen-Image 2.1 Edit (or Krea 2, experimental): BFS made one for each. A full-body Picture 2 works best.",
+    prompt: "body_swap: start with <image1> as the base image, keeping its lighting, environment, and background. replace the body from <image1> with the body from <image2>, strictly preserving the clothing, body shape and proportions from <image2>. copy the pose, eye direction, head rotation and micro-expressions from <image1>.",
+    prompt_krea2: "body_swap: replace the person with the reference person.",
+    licence: "MIT; only with people's consent",
+    files: { qwen21: { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_body_swap_v1.0_qwen_2.1.safetensors" }, name: "bfs_body_swap_v1.0_qwen_2.1", mb: 210 },
+             krea2: { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_body_swap_v1_krea2.safetensors" }, name: "bfs_body_swap_v1_krea2", mb: 0 } } },
   { id: "copy_pose", label: "🦴 Copy pose", by: "Copy Pose [Qwen & Klein] (Civitai)", p1: "your picture (the person)", p2: "the pose",
     tip: "Puts the person in Image 1 into the pose and framing of Image 2 (a photo, a drawing or a mannequin from the 🧍 Pose library), keeping their face, clothes and look. If the pose needs something they don't have (a cup, a chair), it's added.",
     prompt: "change the actions and poses in Image 1 to match those in Image 2",
@@ -648,7 +666,10 @@ const EDIT_RECIPES = [
     files: { "4b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_4b.safetensors" }, name: "bfs_head_v1_flux-klein_4b", mb: 0 },
              "9b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors" }, name: "bfs_head_v1_flux-klein_9b_step3750_rank64", mb: 0 },
              // 🌀 BFS's own Qwen-Image 2.1 version (v1.1, its recommended one): used when Qwen-Image 2.1 is the edit model
-             qwen21: { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1.1_qwen_2.1.safetensors" }, name: "bfs_head_v1.1_qwen_2.1", mb: 0 } },
+             qwen21: { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1.1_qwen_2.1.safetensors" }, name: "bfs_head_v1.1_qwen_2.1", mb: 0 },
+             // 🎨 BFS's Krea 2 head swap (v1.1, its own short trigger): used when Krea 2 is the edit model
+             krea2: { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_swap_v1.1_krea2.safetensors" }, name: "bfs_head_swap_v1.1_krea2", mb: 0 } },
+    prompt_krea2: "head_swap: replace the head with the reference head.",
     // 🔀 the other versions on the same page (no settings or "better" given there): picked with Version → Alternative
     alt: { label: "Alternative", tip: "4B: BFS's v1.1 (optional) file · 9B: the rank-128 file from step 3500 (bigger, may hold more detail) · Qwen-Image 2.1: BFS's alternative v1.1 (copies the expression better, a wide-open mouth too; about a degree more head-turn error). Try both on the same pictures and keep what looks right.",
            files: { "4b": { hf: { repo: "Alissonerdx/BFS-Best-Face-Swap", file: "bfs_head_v1.1_optional_flux-klein_4b.safetensors" }, name: "bfs_head_v1.1_optional_flux-klein_4b", mb: 0 },
@@ -2492,6 +2513,7 @@ const protoartApp = createApp({
               "<b>📐 Small · Medium · Large for every model, ★ the ideal one</b> (Create → Size): every model type now has the same three sizes on the Max size knob, and ★ marks the size its makers recommend, with a line under the knob saying it (“★ Ideal for SDXL: Medium (1024)”). Models made for big pictures get an XL (MiniMax-H3 its 16 MP too). FLUX.1 and FLUX.2 Klein start at 768 now (512 was too small for them), and FLUX 3 Klein's Large is BFL's 1.5K (1448).",
               "<b>👥 Swapping one of several people</b>: paint or ▭ box the one who goes out and only they change (the picture is cut close around them, and the model is told which side they're on); before, with a big painted person the model could change the other one and the result came back unchanged. If the painted part ever comes back unchanged, a ⚠ note says so.",
               "<b>✂ Cleaner edges on swapped people</b>: only what the model really changed is put back (the new person and their hair, with a crisp edge like the photo's own); the background and anyone else in the box stay exactly as they were, so no soft halo and no seam.",
+              "<b>👥 More ways to swap a person</b> (🕺 Swap a character → How, and Chain → 📚 Templates → Faces &amp; people): <b>🧬 Smart character swap</b> (FLUX.2 Klein 9B: keeps hands, hair or things in front of the face in front), <b>👤 Replace character</b> (Klein 9B: the new face, hair and build, keeping the outfit; made for one of several people), <b>🧍 Body swap</b> (BFS: the whole person, clothes too, on Qwen-Image 2.1 Edit, or Krea 2), and BFS's Krea 2 version of 🧑 Head swap. Each recipe's LoRA now downloads by itself the moment you pick it (no more ⤓ button to press), and <b>🎚 Use its LoRA</b> turns it off if you want the words alone.",
               "<b>🧠 The model in every queue row</b>: Image to image's jobs (Edit with words, Character into pose, Replace subject…) now say which model they run on, like Create's.",
               "<b>↔ ↕ Chain steps resize more freely</b>: a grip shows on the left and right edges and the bottom of the step under the mouse; drag a side edge up or down too and the step gets taller with it; steps can now be up to 1600 px wide. The “Next:” row is centred, so ＋ ✋ Touch up sits in the middle.",
               "<b>Fixes</b>: the ✕ on a LoRA in Create's list is small again, at the end of its row (the new on/off tick had pushed it onto a wide line of its own). A FLUX.2 Klein LoRA made for the other size (like KLEIN_QualityFixer, for 9B, on a job that runs on 4B) is now left out with a note, instead of stopping the job.",
@@ -4675,6 +4697,7 @@ const protoartApp = createApp({
       embeddings: [],
       vaes: [],
       recipeAlt: loadJSON("protoart.recipeAlt", {}),
+      recipeLoraOffs: loadJSON("protoart.recipeLoraOff", {}),  // 🎚 recipes whose own LoRA you turned off
       realLight: "sun",  // 📸 Real photo: the kind of light  // 🔀 recipes set to their alternative LoRA version ({id: true})
       ipStatus: null,  // Image prompt: which adapter files are already downloaded (ip_status)
       vaeAuto: null,   // what VAE "Automatic" uses with the current model: {name, why}
@@ -13145,12 +13168,19 @@ const protoartApp = createApp({
         pl.busy = false;
       }
     },
-    editRecipe() { return EDIT_RECIPES.find((r) => r.id === this.form.edit_recipe) || null; },
-    editRecipeFile(r = this.editRecipe()) {  // the LoRA for the Klein model Edit with words uses now (9B when picked and there's one)
+    editRecipe() {
+      const r = EDIT_RECIPES.find((x) => x.id === this.form.edit_recipe) || null;
+      if (!r || !r.prompt_krea2) return r;
+      // 🎨 a recipe with its own wording on Krea 2 (BFS's short triggers): that wording while Krea 2 edits
+      return this.editRecipeFile(r) === this.recipeFiles(r).krea2 ? { ...r, prompt: r.prompt_krea2 } : r;
+    },
+    editRecipeFile(r = this.editRecipe()) {  // the LoRA for the model Edit with words uses now (9B when picked and there's one)
       if (!r || !r.files) return null;
       const files = this.recipeFiles(r);
       if (files.h3) return files.h3;  // 🕺 a MiniMax-H3 recipe
+      if (files.krea2 && KREA2_EDIT_IDS.includes(this.form.edit_model) && this.editModelsKrea().length) return files.krea2;  // 🎨 its Krea 2 version
       if (files.qwen21 && /^qwen21_/.test(this.form.edit_model || "") && this.editModelQwen()) return files.qwen21;  // 🌀 its Qwen 2.1 version
+      if (!files["4b"] && !files["9b"]) return files.qwen21 || files.krea2 || null;  // (made only for Qwen / Krea 2)
       return (this.kleinSize(this.editModelId()) === "9b" && files["9b"]) || files["4b"] || files["9b"];  // 🌀 9B only (or your 9B file)
     },
     recipeFiles(r) {  // 🔀 a recipe's LoRA files: its own, or its alternative version's when you picked that
@@ -13162,11 +13192,22 @@ const protoartApp = createApp({
       saveJSON("protoart.recipeAlt", this.recipeAlt);
       this.recipeMsg = "";
     },
+    recipeLoraOff(r) { return !!r && !!(this.recipeLoraOffs || {})[r.id]; },
+    setRecipeLoraOn(r, on) {  // 🎚 a recipe's own LoRA on (the default) or off, kept on this Mac (Image to image and Chain)
+      this.recipeLoraOffs = { ...(this.recipeLoraOffs || {}), [r.id]: !on };
+      saveJSON("protoart.recipeLoraOff", this.recipeLoraOffs);
+      if (on && !this.editRecipeLora(r) && this.editRecipe() && this.editRecipe().id === r.id) this.downloadEditRecipe();
+    },
+    recipeAutoGet() {  // ⤓ the picked recipe's LoRA fetched straight away (unless it's turned off or already here)
+      const r = this.editRecipe();
+      if (r && r.files && !this.recipeLoraOff(r) && this.editRecipeFile(r) && !this.editRecipeLora(r) && !this.recipeBusy) this.downloadEditRecipe();
+    },
     editRecipeLora(r = this.editRecipe()) {  // that LoRA in your LoRA list, if it's downloaded (any letter case)
       const f = this.editRecipeFile(r), want = f && f.name.toLowerCase();
       return want ? (this.loras || []).find((l) => String(l.name || "").toLowerCase() === want) || null : null;
     },
     pickEditRecipe(id) {
+      this.$nextTick && this.$nextTick(() => this.recipeAutoGet());  // ⤓ its LoRA, fetched now (it was a button to press)
       const old = this.editRecipe(), f = this.form;
       f.edit_recipe = f.edit_recipe === id ? "" : id;
       // 🎭 another look starts with empty boxes: words or a picture left from the last look were used without being seen
@@ -13193,6 +13234,20 @@ const protoartApp = createApp({
       if (r && r.id === "tf_illusion") this.status = this.illusionQwen(r) ? "🌀 Hidden picture runs on Qwen-Image 2.1 Edit with the Qwen version of the Optical Illusion LoRA (strength 1.0)."
         : "🌀 Hidden picture runs on FLUX.2 Klein 9B with the Optical Illusion LoRA (about 5 minutes on an 8 GB Mac).";
       if (r && r.files && !r.files["9b"] && !r.h3 && this.form.edit_model === "flux2_klein9b_mlx_q4") this.status = `${r.label} is made for Klein 4B: it uses 4B.`;
+      if (r && r.files && !r.files["4b"] && !r.files["9b"] && !r.h3 && (r.files.qwen21 || r.files.krea2)) {
+        // 🧍 made only for Qwen-Image 2.1 / Krea 2 (BFS Body swap): that edit model (the one on this Mac), back to yours after
+        const q = this.editModelQwen(), k = this.editModelsKrea().find((m) => m.cached) || null;
+        const keep = (KREA2_EDIT_IDS.includes(f.edit_model) && r.files.krea2) || (/^qwen21_/.test(f.edit_model || "") && r.files.qwen21);
+        if (!keep) {
+          this._recipeSaved = Object.assign(this._recipeSaved || {}, { edit_model: f.edit_model });
+          f.edit_model = r.files.qwen21 && q && (q.cached || !k) ? "qwen21_turbo_mlx_q4" : k ? k.id : "qwen21_turbo_mlx_q4";
+        }
+        this.status = `${r.label} runs on ${KREA2_EDIT_IDS.includes(f.edit_model) ? "Krea 2 (experimental, as BFS says)" : "Qwen-Image 2.1 Edit"}: its LoRA is fetched the first time.`;
+        if (r.prompt_krea2) {  // (its wording for that model)
+          const w = tfStartPrompt(this.editRecipe(), f.tf.words);
+          f.prompt = w; f.recipe_prompt = w;
+        }
+      }
       if (r && r.h3) {  // 🕺 MiniMax-H3's recipe: its edit model, back to yours when you leave it
         this._recipeSaved = Object.assign(this._recipeSaved || {}, { edit_model: f.edit_model });
         f.edit_model = "h3_image";
@@ -13293,10 +13348,13 @@ const protoartApp = createApp({
       const r = this.editRecipe();
       if (!r) return {};
       if (!r.files) return { recipe: r.id };  // no LoRA: the edit model you picked
-      const l = this.editRecipeLora(r), file = this.editRecipeFile(r);
+      const off = this.recipeLoraOff(r);  // 🎚 its LoRA turned off: the recipe's words alone, on the same model
+      const l = off ? null : this.editRecipeLora(r), file = this.editRecipeFile(r);
       const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
       if (file && file === this.recipeFiles(r).qwen21)  // 🌀 Qwen-Image 2.1 Edit with the recipe's Qwen version of the LoRA
         return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "qwen21_turbo_mlx_q4" };
+      if (file && file === this.recipeFiles(r).krea2)  // 🎨 Krea 2 edits with the recipe's Krea 2 version (on top of its identity edit LoRA)
+        return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: this.form.edit_model, krea2_kind: "identity" };
       if (r.h3) return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "h3_image",  // 🕺 MiniMax-H3's own
                          pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" };
       return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
@@ -15047,7 +15105,10 @@ const protoartApp = createApp({
           return (this.error = `${rec.label}: this edit model takes ${this.editRefMax()} extra pictures and there are ${tfb.refs.length}. Type some of the items instead of dropping a picture, or pick FLUX 3 (9) or MiniMax-H3 (15) as the edit model.`);
         if (rec && !rec.slots) {  // 🧬 / 🔁 two-picture recipes
           if (!(f.edit_refs || []).length) return (this.error = `${rec.label} needs a second picture: add it under “More pictures”.`);
-          if (rec.files && !this.editRecipeLora(rec)) return (this.error = `${rec.label} needs its LoRA first: press ⤓ Download under the recipe.`);
+          if (rec.files && !this.recipeLoraOff(rec) && !this.editRecipeLora(rec)) {  // ⤓ fetched now, then on with the edit
+            await this.downloadEditRecipe();
+            if (!this.editRecipeLora(rec)) return (this.error = `${rec.label} needs its LoRA: ${this.recipeMsg || "it couldn't be downloaded"} (or untick 🎚 Use its LoRA to run without it).`);
+          }
         }
         if (rec && rec.files && rec.prompt && !tfb && !(f.prompt || "").includes(String(rec.prompt).slice(0, 30))) {
           // a look with its own LoRA needs its wording: a prompt without it (left from Create, a Library picture…) is put back

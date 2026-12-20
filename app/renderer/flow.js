@@ -202,6 +202,14 @@
       steps: [{ type: "pic", at: [0, 0], name: "1 · the picture to change (▭ mark the person if there are several)" }, { type: "pic", at: [0, 1], name: "2 · who goes in" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "replace_subject", faceRefs: true, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4"] }],
       links: [[0, 2], [1, 2, "p2"]] },
+    { id: "swapsmart", cat: "faces", icon: "🧬", label: "Swap a character: Smart character swap (Klein 9B)", tip: "Like “put this person in that picture”, with the Smart character swap LoRA (Apache-2.0, fetched when the chain runs): it keeps hands, hair or things in front of the face in front. 1) the picture to change (▭ mark the person if there are several), 2) who goes in, ▶ Run. FLUX.2 Klein 9B. Only people who agreed to it",
+      steps: [{ type: "pic", at: [0, 0], name: "1 · the picture to change (▭ mark the person if there are several)" }, { type: "pic", at: [0, 1], name: "2 · who goes in" },
+              { type: "edit", pics: 1, at: [1, 0], recipe: "smart_swap", faceRefs: true, prefer: ["flux2_klein9b_mlx_q4"] }],
+      links: [[0, 2], [1, 2, "p2"]] },
+    { id: "swapbody", cat: "faces", icon: "🧍", label: "Swap a character: whole body, clothes too (BFS, Qwen-Image 2.1)", tip: "The whole person from picture 2 (face, clothes, build) in picture 1's pose, place and light, with BFS's Body swap LoRA (MIT, fetched when the chain runs) on Qwen-Image 2.1 Edit. A full-body picture 2 works best. Only people who agreed to it",
+      steps: [{ type: "pic", at: [0, 0], name: "1 · the picture to change" }, { type: "pic", at: [0, 1], name: "2 · who goes in (full body is best)" },
+              { type: "edit", pics: 1, at: [1, 0], recipe: "body_swap", faceRefs: true, prefer: ["qwen21_turbo_mlx_q4", "krea2_turbo_mlx_q4", "krea2_turbo_mlx_mixed"] }],
+      links: [[0, 2], [1, 2, "p2"]] },
     { id: "copyposesimple", cat: "faces", icon: "🦴", label: "Swap a character: copy a pose", tip: "Picture 1 is the person (they keep their face, hair and clothes), Picture 2 the pose to copy (a photo, a drawing or a 🧍 Pose library mannequin). One ✏️ Edit with words step with the Copy Pose LoRA (Civitai, non-commercial; downloaded the first time)",
       steps: [{ type: "pic", at: [0, 0], name: "the person" }, { type: "pic", at: [0, 1], name: "the pose to copy" },
               { type: "edit", pics: 1, at: [1, 0], recipe: "copy_pose", faceRefs: false, prefer: ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"] }],
@@ -844,8 +852,17 @@
         if (!r || !r.files) return null;
         const files = this.recipeFiles ? this.recipeFiles(r) : r.files;  // 🔀 the version picked in Image to image
         if (files.h3) return files.h3;  // 🕺 🔄 a MiniMax-H3 recipe (Pose transfer, Character swap)
+        if (this.flowKrea && this.flowKrea(n)) return files.krea2 || null;  // 🎨 Krea 2: its own version, if the recipe has one
         if (files.qwen21 && /^qwen21_/.test(n.model || "")) return files.qwen21;  // 🌀 its Qwen-Image 2.1 version (🧑 Head swap)
-        return (n.model === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"];
+        if (!files["4b"] && !files["9b"]) return files.qwen21 || null;  // 🧍 made only for Qwen-Image 2.1 (Body swap)
+        return (n.model === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"] || files["9b"];  // (9B-only recipes: 9B)
+      },
+      flowRecipeOn(n) { return !n.recipeLoraOff; },  // 🎚 the recipe's own LoRA: on unless you untick it in the step
+      flowRecipeModel(n, m) {  // the model a recipe's LoRA needs (9B-only, Qwen-only), else the step's
+        const r = this.flowRecipe(n), f = this.flowRecipeFile(n), files = r && r.files ? (this.recipeFiles ? this.recipeFiles(r) : r.files) : {};
+        if (!f || !this.flowRecipeOn(n)) return m;
+        const want = f === files["9b"] && !files["4b"] ? "flux2_klein9b_mlx_q4" : f === files.qwen21 && !/^qwen21_/.test(m.id) ? "qwen21_turbo_mlx_q4" : null;
+        return (want && this.models.find((x) => x.id === want)) || m;
       },
       flowKrea(n) { return !!n && ["edit", "style"].includes(n.type) && Logic.KREA2.ids.includes(n.model); },
       flowKreaKind(n) { return n.krea2Kind === "identity" || (!n.krea2Kind && /head|person|face|identity|scene/.test(n.recipe || "")) ? "identity" : "general"; },
@@ -918,7 +935,7 @@
           const m = n.model && this.models.find((x) => x.id === n.model);
           if (m && !this.isInstalled(m)) models.set(m.id, m);
         }
-        const loras = live.filter((n) => n.type === "edit" && this.flowRecipeFile(n) && !this.flowRecipeLora(n) && !(this.flowKrea && this.flowKrea(n)));
+        const loras = live.filter((n) => n.type === "edit" && !n.recipeLoraOff && this.flowRecipeFile(n) && !this.flowRecipeLora(n));
         const seen = new Set();
         const extra = loras.filter((n) => !seen.has(n.recipe) && seen.add(n.recipe)).map((n) => {
           const f = this.flowRecipeFile(n), r = this.flowRecipe(n);
@@ -3111,8 +3128,8 @@
         const path = src && src.path, said = (src && src.text) || "";
         // 🎯 a Select's mask; else ▭ the area marked on the 🖼 Picture step: only that part changes
         const mask = (src && src.mask) || (src && src.box && ["edit", "redraw", "style", "wrap"].includes(n.type) ? Logic.boxMask(src.box) : null);
-        const m = this.models.find((x) => x.id === n.model);
-        const words = (n.prompt || "").trim() || said;
+        let m = this.models.find((x) => x.id === n.model);
+        let words = (n.prompt || "").trim() || said;
         const d = (m && m.defaults) || {};
         const extras = (args) => {  // 🎚 the step's LoRAs, 🦴 its guide, 🖼 its reference, its VAE
           // (SD 1.5 / SDXL: the step's own VAE, else the one its model remembers from Create; never Create's model's)
@@ -3163,8 +3180,10 @@
         }
         if (n.type === "edit") {
           const refs = ["p2", "p3", "p4"].map((k) => ins[k] && ins[k].path).filter(Boolean);
-          const r = this.flowRecipe(n), lora = r && r.files ? this.flowRecipeLora(n) : null;
-          if (r && r.files && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step`);
+          const r = this.flowRecipe(n), on = !n.recipeLoraOff, lora = r && r.files && on ? this.flowRecipeLora(n) : null;
+          if (r && r.files && on && (!this.flowRecipeFile || this.flowRecipeFile(n)) && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step (or untick 🎚 its LoRA)`);
+          if (this.flowRecipeModel) m = this.flowRecipeModel(n, m);  // (a 9B-only or Qwen-only LoRA runs on its own model)
+          if (r && r.prompt_krea2 && this.flowKrea && this.flowKrea(n) && lora && (!words || words === r.prompt)) words = r.prompt_krea2;
           const loras = [...(lora ? [{ name: lora.name, weight: r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
           return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,

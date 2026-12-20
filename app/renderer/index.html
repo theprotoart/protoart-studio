@@ -2411,7 +2411,8 @@
                 <span class="seg small"><button :class="{on: flowKreaKind(n) === 'identity'}" @click="n.krea2Kind = 'identity'; flowSave()">🧑 Keep the person</button><button :class="{on: flowKreaKind(n) === 'general'}" @click="n.krea2Kind = 'general'; flowSave()">✏️ Follow the words</button></span>
                 <span class="seg small" title="★ Best quality: 8 steps · ⚡ Faster: 6 steps at a smaller size, about half the time"><button :class="{on: n.krea2Speed !== 'fast'}" @click="n.krea2Speed = 'best'; flowSave()">★ Best</button><button :class="{on: n.krea2Speed === 'fast'}" @click="n.krea2Speed = 'fast'; flowSave()">⚡ Faster</button></span>
                 <button v-if="!flowKreaLora(n)" class="ghost small" :disabled="n.dl || flow.running" @click="flowKreaDownload(n)">{{ n.dl ? 'Downloading…' : '⤓ Get its edit LoRA (~460 MB)' }}</button></div>
-              <div v-if="n.type === 'edit' && flowRecipeFile(n) && !flowRecipeLora(n)" class="fn-recipe-dl">
+              <label v-if="n.type === 'edit' && flowRecipeFile(n)" class="check fn-sub" :title="'The recipe\'s own LoRA (' + flowRecipeFile(n).name + '): on unless you untick it; off runs the recipe\'s words alone'"><input type="checkbox" :checked="flowRecipeOn(n)" @change="n.recipeLoraOff = !$event.target.checked; flowSave()"> 🎚 its LoRA <span class="hint">{{ flowRecipeLora(n) ? '✓ here' : flowRecipeOn(n) ? 'fetched when the chain runs' : 'off' }}</span></label>
+              <div v-if="n.type === 'edit' && flowRecipeOn(n) && flowRecipeFile(n) && !flowRecipeLora(n)" class="fn-recipe-dl">
                 <button class="ghost small" :disabled="n.dl || flow.running" @click="flowRecipeDownload(n)">{{ n.dl ? 'Downloading…' : '⤓ Download its LoRA (' + (flowRecipeFile(n).hf ? 'Hugging Face' : 'Civitai') + ')' }}</button>
                 <span class="hint">{{ flowRecipe(n).licence }}</span></div>
               <label v-if="n.type === 'edit' && (n.pics || 0) > 0" class="check fn-sub" title="A big close-up of each extra picture's face is added for the edit model, so it sees the features clearly (a small face loses its detail): better likeness for head and face swaps"><input type="checkbox" :checked="n.faceRefs !== false" @change="n.faceRefs = $event.target.checked; flowSave()"> 🔍 face close-ups</label>
@@ -5820,8 +5821,10 @@
               </div>
               <span class="hint" :title="editRecipeFile().hf ? editRecipeFile().hf.file : ''">{{ editRecipeFile().name }}</span></div>
             <div v-if="editRecipe().files" class="row">
-              <span v-if="editRecipeLora()" class="hint ok">✓ Downloaded</span>
-              <button v-else class="ghost small" :disabled="recipeBusy" @click="downloadEditRecipe">{{ recipeBusy ? 'Downloading…' : '⤓ Download it (' + (editRecipeFile().mb ? '~' + editRecipeFile().mb + ' MB, ' : '') + (editRecipeFile().hf ? 'from Hugging Face)' : 'from Civitai)') }}</button>
+              <label class="check" title="The recipe's own LoRA (on unless you untick it): off runs the recipe's words alone on the same model"><input type="checkbox" :checked="!recipeLoraOff(editRecipe())" @change="setRecipeLoraOn(editRecipe(), $event.target.checked)"> 🎚 Use its LoRA</label>
+              <span v-if="recipeLoraOff(editRecipe())" class="hint">off: the words alone</span>
+              <span v-else-if="editRecipeLora()" class="hint ok">✓ Downloaded</span>
+              <button v-else-if="editRecipeFile()" class="ghost small" :disabled="recipeBusy" @click="downloadEditRecipe">{{ recipeBusy ? 'Downloading…' : '⤓ Download it (' + (editRecipeFile().mb ? '~' + editRecipeFile().mb + ' MB, ' : '') + (editRecipeFile().hf ? 'from Hugging Face)' : 'from Civitai)') }}</button>
               <span v-if="recipeMsg" class="hint">{{ recipeMsg }}</span>
             </div>
             <div v-if="!(form.edit_refs || []).length" class="hint warn">Drop Picture 2 in its box above.</div>
