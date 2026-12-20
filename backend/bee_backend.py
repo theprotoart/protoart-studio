@@ -2881,6 +2881,12 @@ RECIPE_HF_LORAS = {
     # Community License): fetched on this Mac when asked, never shipped with the app
     ("conradlocke/krea2-identity-edit", "krea2_identity_edit_v2_r64.safetensors"): "krea2",
     ("conradlocke/krea2-identity-edit", "krea2_general_edit_v2_r64.safetensors"): "krea2",
+    # 🧍 Body swap (BFS's own body swap, MIT) on Qwen-Image 2.1 and Krea 2, and 🧑 Head swap's Krea 2 version
+    ("Alissonerdx/BFS-Best-Face-Swap", "bfs_body_swap_v1.0_qwen_2.1.safetensors"): "qwen21",
+    ("Alissonerdx/BFS-Best-Face-Swap", "bfs_body_swap_v1_krea2.safetensors"): "krea2",
+    ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_swap_v1.1_krea2.safetensors"): "krea2",
+    # 🧬 Smart character swap for Klein 9B (ameno-tech, Apache-2.0)
+    ("ameno-tech/Flux.2-Klein-9B-SmartCharacterSwap", "Klein2-9B-SmartCharacterSwap.safetensors"): "flux2",
     # ⚡ Kromoss Turbo: lodestones' 8-step DMD LoRA for Kromoss (OPD-priming), guidance 1 (Apache-2.0)
     ("lodestones/Kromoss", "experimental/opd-priming-8-steps-dmd-lora_cfg-static_46000.safetensors"): "moss",
 }
