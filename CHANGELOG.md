@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.50
+- ↔ Expand: ✨ Klein 9B (`outpaint_klein` with `edit_model` 9B: no 4B outpaint LoRA, `KLEIN9_OUTPAINT_PROMPT` on the green border) and a ⚡ button for every fast model on the Mac (`expandFastModels`, `form.expand_fast_id`), not only the one at the top. test_swap_loras.py, UI smoke i2i-expand-top-klein.
 - ↔ Expand with “The model at the top” when it's FLUX.2 Klein (or FLUX.1 Fill, Qwen-Image 2.1, MiniMax-H3, a ⚡ fast model): that model's own way of expanding (`outpaintAuto`), instead of “Image to image works with SD 1.5 and SDXL models” and a greyed-out Expand. UI smoke i2i-expand-top-klein.
 - 🖐 Fix hands on FLUX.2 Klein: 6 steps for each hand's crop (`HAND_STEPS_KLEIN`; Klein's default is 4), the most reported fix for Klein's hands; only the hand crops take longer.
 - 👥 More person-swap LoRAs, as Edit with words recipes (Image to image's 🕺 card and Chain): 🧬 Smart character swap (Klein 9B, Hugging Face ameno-tech, Apache-2.0, trigger jhuangswap), 👤 Replace character (Klein 9B, Civitai 2829085 v3192138, FLUX non-commercial), 🧍 Body swap (BFS, MIT: Qwen-Image 2.1 Edit, and Krea 2 experimental), and BFS's Krea 2 head swap v1.1 for 🧑 Head swap. Recipes can have a `krea2` file and a `prompt_krea2` wording; Qwen/Krea-only recipes switch the edit model (and back), 9B-only ones run on 9B (Chain too: `flowRecipeModel`).

@@ -46,3 +46,15 @@ def test_card_lists_them():
                          capture_output=True, text=True, check=True)
     ids = json.loads(out.stdout)
     assert ids[0] == "replace_subject" and {"smart_swap", "replace_character", "body_swap"} <= set(ids)
+
+
+def test_expand_with_klein_9b_and_every_fast_model():
+    """↔ Expand: FLUX.2 Klein 9B fills the green border without the 4B outpaint LoRA, and every ⚡ fast model on the
+    Mac is a choice (not only the one at the top)."""
+    src = (R.parents[1] / "backend" / "engine.py").read_text()
+    assert 'nine = args.get("edit_model") == "flux2_klein9b_mlx_q4"' in src and "KLEIN9_OUTPAINT_PROMPT" in src
+    assert 'extra_loras=None if nine else [(lora, L["scale"])]' in src
+    assert "if nine:  # (9B is the Klein edit below" in src
+    html = (R / "index.html").read_text()
+    assert "form.outpaint_engine = 'klein9'" in html and 'v-for="fm in expandFastModels()"' in html
+    assert 'f.outpaint_engine === "klein9" && this.editModel9() ? { edit_model: "flux2_klein9b_mlx_q4" }' in APP

@@ -871,6 +871,12 @@ const CHECK = `
         await new Promise((r) => setTimeout(r, 60));
         if (vm.outpaintAuto() !== "klein") window.__errors.push("i2i-expand-top-klein: " + vm.outpaintAuto());
         if (vm.i2iModeWhy("outpaint")) window.__errors.push("i2i-expand-top-klein: still blocked: " + vm.i2iModeWhy("outpaint"));
+        // ✨ Klein 9B and every ⚡ fast model on this Mac are their own choices
+        await new Promise((r) => setTimeout(r, 40));
+        const btns = [...document.querySelectorAll(".out-engine button")].map((b) => b.textContent.trim());
+        if (vm.editModel9() && vm.editModel9().cached && !btns.some((t) => t.includes("Klein 9B"))) window.__errors.push("i2i-expand-top-klein: no Klein 9B: " + btns);
+        const fasts = vm.expandFastModels();
+        if (fasts.length && btns.filter((t) => t.startsWith("⚡")).length !== fasts.length) window.__errors.push("i2i-expand-top-klein: fast " + fasts.length + " vs " + btns);
         vm.form.model = old; vm.form.outpaint_engine = "klein"; }],
       ["create-zphoto", (vm) => {  // 📷 Z-Photo styles: the prompt goes into the brief, comes back out; the photo refiner is Hi-res fix
         vm.tab = "create"; vm.ptool = "film"; vm.form.prompt = "a woman reading on a train"; vm.form.negative_prompt = "";

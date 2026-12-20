@@ -8629,6 +8629,10 @@ class Engine:
                             "colours, perspective, style and grain, with nothing cut off at the old edges. Keep the picture "
                             "in the middle exactly as it is.")
 
+    KLEIN9_OUTPAINT_PROMPT = ("Fill the green border around the picture: continue the scene outwards into it with sharp, "
+                              "natural detail in the same place, light, colours, perspective, style and grain, with nothing "
+                              "cut off at the old edges and no green left. Keep the picture in the middle exactly as it is.")
+
     def outpaint_klein(self, args):
         """↔ Expand with FLUX.2 Klein + the outpaint LoRA: works for any picture, whatever model made it."""
         import mlx_engine
@@ -8637,6 +8641,9 @@ class Engine:
         if fill and fill.get("flux_fill"):  # 🖌 ↔ Expand with FLUX.1 Fill: made for exactly this
             return self._flux_fill_edit(args, args["edit_model"], fill)
         spec = all_models().get(self.EDIT_MODEL)
+        nine = args.get("edit_model") == "flux2_klein9b_mlx_q4" and all_models().get("flux2_klein9b_mlx_q4")
+        if nine:  # ✨ FLUX.2 Klein 9B: fills the green border by itself (the outpaint LoRA is for 4B; 9B does it well without)
+            spec = nine
         if spec is None:
             raise UserError("Expand with FLUX.2 needs the FLUX.2 Klein model, which isn't in this version.")
         o = args.get("outpaint") or {}
@@ -8651,6 +8658,8 @@ class Engine:
         canvas, box = self.green_canvas(image, **pads)
         extra = (args.get("prompt") or "").strip()
         prompt = self.OUTPAINT_LORA["prompt"] + (f". {extra}" if extra else "")
+        if nine:
+            prompt = self.KLEIN9_OUTPAINT_PROMPT + (f" Around it: {extra}" if extra else "")
         ram = total_ram_gb()
         side = 768 if 0 < ram < 12 else 1024
         scale = min(1.0, side / max(1.0, (canvas.width * canvas.height) ** 0.5))
@@ -8666,6 +8675,8 @@ class Engine:
         fast = all_models().get(args.get("edit_model") or "")
         qedit = fast if fast and o.get("edit") and fast.get("family") == "qwen21" and fast.get("mlx_edit_class") else None
         if qedit:  # ✏️ Qwen-Image 2.1 Edit continues the picture into a soft border (like the Qwen outpainting workflows)
+            fast = None
+        if nine:  # (9B is the Klein edit below, not a ⚡ redraw around the picture)
             fast = None
         if qedit:
             import detailer
@@ -8779,10 +8790,10 @@ class Engine:
                     except OSError:
                         pass
         else:
-            lora = self._outpaint_lora_file()
+            lora = None if nine else self._outpaint_lora_file()
             L = self.OUTPAINT_LORA
             try:
-                self._mlx_load(spec, [], variant="edit", extra_loras=[(lora, L["scale"])])
+                self._mlx_load(spec, [], variant="edit", extra_loras=None if nine else [(lora, L["scale"])])
                 self.loaded_key = None
                 self.family = spec["family"]
                 tmp = paths.HOME / "tmp"
@@ -8792,7 +8803,8 @@ class Engine:
                 # picture then lands on the same pixels (mflux would otherwise centre-crop it on its own)
                 canvas.resize((width, height), Image.LANCZOS).save(first)
                 out = tmp / f"expand_out_{os.getpid()}.png"
-                self.emit({"type": "status", "msg": "Expanding with FLUX.2 Klein + outpaint LoRA (fast engine)…"})
+                self.emit({"type": "status", "msg": "Expanding with FLUX.2 Klein 9B (fast engine)…" if nine
+                           else "Expanding with FLUX.2 Klein + outpaint LoRA (fast engine)…"})
 
                 def on_event(ev):
                     if ev.get("type") == "progress":
@@ -8826,8 +8838,8 @@ class Engine:
             secs = time.time() - started
             settings = {"model": args.get("edit_model") if args.get("edit_model") in all_models() else self.EDIT_MODEL, "prompt": prompt, "negative_prompt": "", "width": result.width,
                         "height": result.height, "steps": steps, "cfg": 1.0, "sampler": "flow_euler", "seed": seed,
-                        "engine": "mlx", "loras": [] if h3x or qedit or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
-                        "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else "qwen21_edit" if qedit else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
+                        "engine": "mlx", "loras": [] if h3x or qedit or nine or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
+                        "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else "qwen21_edit" if qedit else "flux2_klein9b" if nine else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
                                                                "kept_original": False}}
             path = self._save(result, settings, suffix="expanded")
             record = self.library.add_image(path, settings, parent_id=src.get("id"), kind="outpaint")
@@ -8853,8 +8865,8 @@ class Engine:
         print(f"[timing] expand ({'Qwen-Image 2.1 Edit' if qedit else 'FLUX.2 outpaint LoRA'}): {secs:.1f}s for {steps} steps at {width}x{height}", flush=True)
         settings = {"model": args.get("edit_model") if args.get("edit_model") in all_models() else self.EDIT_MODEL, "prompt": prompt, "negative_prompt": "", "width": result.width,
                     "height": result.height, "steps": steps, "cfg": 1.0, "sampler": "flow_euler", "seed": seed,
-                    "engine": "mlx", "loras": [] if h3x or qedit or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
-                    "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else "qwen21_edit" if qedit else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
+                    "engine": "mlx", "loras": [] if h3x or qedit or nine or (fast and fast.get("engine") == "mlx") else [{"name": "flux-2-klein-4B-outpaint-lora", "weight": L["scale"]}],
+                    "seconds": round(secs, 1), "inpaint": {"outpaint": pads, "engine": "h3" if h3x else "qwen21_edit" if qedit else "flux2_klein9b" if nine else fast["family"] if fast and fast.get("engine") == "mlx" else "flux2_outpaint_lora",
                                                            "kept_original": True, "aligned": list(shift)}}
         path = self._save(result, settings, suffix="expanded")
         record = self.library.add_image(path, settings, parent_id=src.get("id"), kind="outpaint")

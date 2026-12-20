@@ -321,7 +321,7 @@ function defaultForm() {
     combine: { cutout: true, match_light: true, light_strength: 0.7, where: "auto", keep_scene: true, boxes: [] },  // 🧩 Combine
     i2i_mode: "change", inpaint: { strength: 0.85, blur: 4, only_masked: false },
     outpaint: { left: 0, right: 0, top: 0, bottom: 0 },
-    outpaint_engine: "klein" };  // ↔ Expand fills with FLUX.2 Klein + outpaint LoRA ("klein") or the model at the top ("model")
+    outpaint_engine: "klein", expand_fast_id: "" };  // ↔ Expand fills with FLUX.2 Klein + outpaint LoRA ("klein") or the model at the top ("model")
 }
 
 const FLAVOR_LABEL = { pony: "Pony", illustrious: "Illustrious", noobai: "NoobAI" };
@@ -1318,7 +1318,7 @@ const H3_SUBJECTS = {
 };
 const EDIT_QUICK = [];  // (they're 🛠 tiles now: Change outfit, Into a scene, Put them together, Remove people…)
 const I2I_FORM_KEYS = [...I2I_PICTURE_KEYS, "strength", "use_init_size", "size_scale", "size_link", "size_ratio", "i2i_use_init", "control",
-  "heal_method", "keep_faces", "cam", "combine", "i2i_mode", "inpaint", "outpaint", "outpaint_engine", "swap", "i2i_loras", "edit_loras"];
+  "heal_method", "keep_faces", "cam", "combine", "i2i_mode", "inpaint", "outpaint", "outpaint_engine", "expand_fast_id", "swap", "i2i_loras", "edit_loras"];
 const I2I_KINDS = ["img2img", "healed", "word_edit", "combined", "camera_angle", "inpaint", "outpaint", "controlnet", "faceswap", "relit"];  // pictures made in Image to image
 // Tools → Tiled upscale presets (size, how much new detail, steps)
 // 📒 Saved → Example prompts: ready-made prompts to start from (also used as ✨ Enhance's examples, in prompt_enhance.py)
@@ -2517,7 +2517,8 @@ const protoartApp = createApp({
               "<b>🖐 Better hands from Fix hands on FLUX.2 Klein</b>: each hand is now redrawn in 6 steps instead of Klein's usual 4, which is what people found fixes most of Klein's bad hands (fingers come apart, fewer melted hands). Only the small square around each hand is redrawn, so a picture takes a little longer per hand, not 50 % longer overall.",
               "<b>🧠 The model in every queue row</b>: Image to image's jobs (Edit with words, Character into pose, Replace subject…) now say which model they run on, like Create's.",
               "<b>↔ ↕ Chain steps resize more freely</b>: a grip shows on the left and right edges and the bottom of the step under the mouse; drag a side edge up or down too and the step gets taller with it; steps can now be up to 1600 px wide. The “Next:” row is centred, so ＋ ✋ Touch up sits in the middle.",
-              "<b>↔ Expand with the model at the top works with FLUX.2 Klein</b> (and FLUX.1 Fill, Qwen-Image 2.1, MiniMax-H3 or a ⚡ fast model): it uses that model's own way of expanding, instead of saying only SD 1.5 and SDXL can.",
+              "<b>↔ Expand with Klein 9B or any fast model</b>: <b>✨ Klein 9B</b> fills the new area by itself (sharper; the outpaint LoRA is made for 4B), and every fast model on your Mac (Z-Image, ERNIE, FLUX.1, Qwen-Image…) has its own ⚡ button, not only the one picked at the top.",
+                            "<b>↔ Expand with the model at the top works with FLUX.2 Klein</b> (and FLUX.1 Fill, Qwen-Image 2.1, MiniMax-H3 or a ⚡ fast model): it uses that model's own way of expanding, instead of saying only SD 1.5 and SDXL can.",
                             "<b>Fixes</b>: the ✕ on a LoRA in Create's list is small again, at the end of its row (the new on/off tick had pushed it onto a wide line of its own). A FLUX.2 Klein LoRA made for the other size (like KLEIN_QualityFixer, for 9B, on a job that runs on 4B) is now left out with a note, instead of stopping the job.",
             ] },
             { h: "1.6.48: select by hand in Chain", items: [
@@ -12938,15 +12939,22 @@ const protoartApp = createApp({
     outpaintAuto() {  // ↔ “The model at the top” when it isn't SD 1.5 / SDXL: that model's own way of expanding, else ""
       const m = this.currentModel;
       if (!m || (["sd15", "sdxl"].includes(m.family) && m.engine !== "mlx")) return "";
+      if (m.id === "flux2_klein9b_mlx_q4" && this.editModel9() && this.editModel9().cached) return "klein9";
       if (KLEIN_EDIT_IDS.includes(m.id) || (m.family === "flux2" && m.engine === "mlx")) return "klein";
       if (m.id === "flux_fill_mlx" && this.editModelFill() && this.editModelFill().cached) return "fill";
       if (m.family === "qwen21" && this.editModelQwen()) return "qwen";
       if (m.id === "h3_image" && this.editModelH3()) return "h3";
-      return this.expandFastModel() ? "fast" : "";
+      if (m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached !== false) return "fast";
+      return "";
     },
-    expandFastModel() {  // ↔ Expand with the ⚡ fast-engine model at the top (Z-Image Turbo…): ones that start from a picture
-      const m = this.currentModel;
-      return m && m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached !== false ? m : null;
+    expandFastModels() {  // ↔ Expand's ⚡ choices: every fast-engine model on this Mac that starts from a picture (Z-Image, ERNIE…)
+      return (this.models || []).filter((m) => m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached && !KLEIN_EDIT_IDS.includes(m.id)
+                                            );
+    },
+    expandFastModel() {  // the one picked (else the ⚡ fast model at the top, else the first)
+      const list = this.expandFastModels(), m = this.currentModel;
+      return list.find((x) => x.id === this.form.expand_fast_id)
+        || (m && m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached !== false ? m : null) || list[0] || null;
     },
     i2iSamplers() {  // 🎛 the samplers Image to image's edit model offers (as a Chain step's: flowSamplers)
       return this.flowSamplers ? this.flowSamplers({ type: "edit", model: this.editModelId() }) : [];
@@ -15142,7 +15150,8 @@ const protoartApp = createApp({
       if (f.i2i_mode === "outpaint" && f.outpaint_engine === "model" && this.outpaintAuto()) {
         // ↔ “The model at the top” is a Klein, FLUX.1 Fill, Qwen-Image, MiniMax-H3 or a ⚡ fast model: its own way of expanding
         f.outpaint_engine = this.outpaintAuto();
-        this.status = "↔ Expanding with " + (this.currentModel.label || "").split(" · ")[0] + "'s own way of filling (" + ({ klein: "FLUX.2 + outpaint LoRA", fill: "FLUX.1 Fill", qwen: "Qwen-Image 2.1", h3: "MiniMax-H3", fast: "⚡ redraw around" })[f.outpaint_engine] + ")";
+        if (f.outpaint_engine === "fast") f.expand_fast_id = this.currentModel.id;  // (the one at the top)
+        this.status = "↔ Expanding with " + (this.currentModel.label || "").split(" · ")[0] + "'s own way of filling (" + ({ klein: "FLUX.2 + outpaint LoRA", klein9: "Klein 9B", fill: "FLUX.1 Fill", qwen: "Qwen-Image 2.1", h3: "MiniMax-H3", fast: "⚡ redraw around" })[f.outpaint_engine] + ")";
       }
       if (f.i2i_mode === "outpaint" && f.outpaint_engine !== "model") {  // ↔ Expand with FLUX.2 Klein + outpaint LoRA
         const o = f.outpaint;
@@ -15152,7 +15161,8 @@ const protoartApp = createApp({
                                           ...(f.outpaint_engine === "h3" ? { edit_model: "h3_image", ...this.h3EditArgs() }
                                             : f.outpaint_engine === "fast" && this.expandFastModel() ? { edit_model: this.expandFastModel().id }
                                             : f.outpaint_engine === "fill" && this.editModelFill() ? { edit_model: "flux_fill_mlx" }
-                                            : f.outpaint_engine === "qwen" && this.editModelQwen() ? { edit_model: "qwen21_turbo_mlx_q4" } : {}),
+                                            : f.outpaint_engine === "qwen" && this.editModelQwen() ? { edit_model: "qwen21_turbo_mlx_q4" }
+                                            : f.outpaint_engine === "klein9" && this.editModel9() ? { edit_model: "flux2_klein9b_mlx_q4" } : {}),
                                           outpaint: { left: o.left || 0, right: o.right || 0, top: o.top || 0, bottom: o.bottom || 0,
                                                       ...(f.outpaint_engine === "qwen" ? { edit: true } : {}) } });
         return;
