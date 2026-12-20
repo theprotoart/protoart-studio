@@ -67,3 +67,34 @@ def test_unchanged_paint_is_said():
     assert engine.painted_unchanged(a, b, m)
     ImageDraw.Draw(b).rectangle((30, 30, 110, 170), fill=(250, 250, 250))
     assert not engine.painted_unchanged(a, b, m)
+
+
+def test_only_what_changed_is_taken():
+    """🧑 A ▭ box over one player and part of the other: the background and the other player come back exactly as the
+    original (no soft halo, no seam), and the new person comes through whole, with a crisp edge."""
+    import sys
+    sys.path.insert(0, str(R.parents[1] / "backend"))
+    import cv2
+    import numpy as np
+    from PIL import Image, ImageDraw
+    import engine
+    W, H = 800, 560
+    yy, xx = np.mgrid[0:H, 0:W]
+    bg = np.stack([80 + xx * 0.1, 60 + yy * 0.1, 50 + 0 * xx], 2).astype(np.float32)
+    before = bg.copy()
+    cv2.ellipse(before, (260, 330), (160, 240), 0, 0, 360, (70, 50, 120), -1)
+    cv2.ellipse(before, (560, 300), (150, 260), 0, 0, 360, (200, 190, 180), -1)
+    after = bg + np.random.default_rng(0).normal(0, 3, bg.shape)
+    cv2.ellipse(after, (560, 300), (150, 260), 0, 0, 360, (205, 186, 184), -1)  # the other one, redrawn a little different
+    cv2.ellipse(after, (270, 320), (140, 250), 0, 0, 360, (220, 200, 150), -1)  # the new person
+    B = Image.fromarray(np.clip(before, 0, 255).astype(np.uint8))
+    A = Image.fromarray(np.clip(after, 0, 255).astype(np.uint8))
+    box = Image.new("L", (W, H))
+    ImageDraw.Draw(box).rectangle((60, 10, 500, 555), fill=255)
+    mm = np.asarray(engine.change_matte(B, A, box))
+    for x, y in [(100, 500), (120, 40), (470, 250)]:  # background, and the other player inside the box: the original
+        assert mm[y, x] == 0, (x, y, mm[y, x])
+    assert mm[320, 270] == 255 and mm[320, 395] > 200  # the new person, to their edge
+    assert (mm[320, 412:450] > 20).sum() < 6  # a crisp edge: just outside them it is the original again (the old way faded ~50 px)
+    src = (R.parents[1] / "backend" / "engine.py").read_text()
+    assert "m = change_matte(image, result, m) or m" in src

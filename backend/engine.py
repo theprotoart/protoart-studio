@@ -473,6 +473,46 @@ def ip_scale(family, scale, take=None):
 PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose")
 
 
+def change_matte(before, after, area):
+    """🧑 The part of `area` (the soft painted or boxed area, L) that the model really changed, as a new soft mask
+    (L), or None when too little changed to tell. The changed pixels (colour difference, smoothed) make the big
+    connected shape of the new person; its holes are filled (a shirt the same colour as the wall behind), and its
+    edge is soft only where the difference fades (hair over the background), not a wide blur all round."""
+    import cv2
+    from PIL import Image
+    import numpy as np
+    a = np.asarray(before.convert("RGB"), dtype=np.float32)
+    b = np.asarray(after.convert("RGB").resize(before.size), dtype=np.float32)
+    zone = np.asarray(area.convert("L").resize(before.size), dtype=np.float32) / 255.0
+    inside = zone > 0.02
+    if inside.sum() < 256:
+        return None
+    d = np.abs(a - b).max(axis=2)
+    side = min(before.size)
+    d = cv2.GaussianBlur(d, (0, 0), max(1.0, side / 700))
+    soft = np.clip((d - 10.0) / 22.0, 0, 1) * inside  # 10 → 32 of 255: from “the same” to “changed”
+    core = (soft > 0.5).astype(np.uint8)
+    k = max(3, int(side / 150)) | 1
+    core = cv2.morphologyEx(core, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(core, 8)
+    if n <= 1:
+        return None
+    big = stats[1:, cv2.CC_STAT_AREA]
+    keep = 1 + np.nonzero(big >= max(64, big.max() * 0.08))[0]  # the new person (and big pieces of them), not specks
+    core = np.isin(labels, keep).astype(np.uint8)
+    if core.sum() < inside.sum() * 0.04:  # (hardly anything changed: the old way)
+        return None
+    filled = core.copy()  # holes filled: everything the outline of the new person encloses
+    cnts, _ = cv2.findContours(core, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(filled, cnts, -1, 1, thickness=cv2.FILLED)
+    edge = max(1.2, side / 600)  # (about a photo's own edge softness)
+    body = cv2.GaussianBlur(cv2.erode(filled, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), edge)
+    near = cv2.dilate(filled, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k * 2 + 1, k * 2 + 1))).astype(np.float32)
+    alpha = np.maximum(body, soft * near)  # solid inside, the difference's own fade at the edge (hair strands)
+    alpha = np.minimum(alpha, zone)  # never outside what you painted or boxed
+    return Image.fromarray((alpha * 255).astype(np.uint8))
+
+
 def painted_unchanged(before, after, mask, tol=4.0):
     """⚠ True when the painted area of `after` is all but the same as `before` (mean change under `tol` of 255)."""
     import numpy as np
@@ -9325,6 +9365,13 @@ class Engine:
                     result = color_match.match_to_original(result, image, m)
             except Exception as e:
                 print("[engine] colour match skipped:", e, flush=True)
+            if args.get("recipe") in PERSON_RECIPES and args.get("change_matte", True):
+                # 🧑 only what the model really changed (the new person, their hair) is taken, with its own crisp edge;
+                # the background and anyone else in the box stay the original, so no soft halo and no seam
+                try:
+                    m = change_matte(image, result, m) or m
+                except Exception as e:  # noqa: BLE001
+                    print("[engine] change matte skipped:", e, flush=True)
             result = Image.composite(result, image, m)
         if stitch is not None:  # ✂ the edited piece back in its place in the whole picture
             whole = stitch[0].copy()
