@@ -2485,6 +2485,12 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.50: swap a character", items: [
+              "<b>🕺 Swap a character</b> (Image to image, its own big card): two clear jobs. <b>🔄 Put this person in that picture</b>: Picture 1 is the picture to change (who goes out: their pose, place, background and light stay), Picture 2 is who goes in (their face, hair, body and outfit). <b>🦴 Copy a pose</b>: Picture 1 is the person, Picture 2 the pose. Under <b>How</b> the way that suits most Macs is picked for you (✨ Standard: no download); the Replace subject LoRA, MiniMax-H3 and “only a painted part” are there too, and ⇄ swaps the two pictures if they went in the wrong way round. Chain → 📚 Templates → Faces &amp; people has the same two as plain two-picture templates. Only people who agreed to it.",
+              "<b>🧠 The model in every queue row</b>: Image to image's jobs (Edit with words, Character into pose, Replace subject…) now say which model they run on, like Create's.",
+              "<b>↔ ↕ Chain steps resize more freely</b>: a grip shows on the left and right edges and the bottom of the step under the mouse; drag a side edge up or down too and the step gets taller with it; steps can now be up to 1600 px wide. The “Next:” row is centred, so ＋ ✋ Touch up sits in the middle.",
+              "<b>Fixes</b>: the ✕ on a LoRA in Create's list is small again, at the end of its row (the new on/off tick had pushed it onto a wide line of its own). A FLUX.2 Klein LoRA made for the other size (like KLEIN_QualityFixer, for 9B, on a job that runs on 4B) is now left out with a note, instead of stopping the job.",
+            ] },
             { h: "1.6.48: select by hand in Chain", items: [
               "<b>📁 Folders in ⭐ My chains</b> (Chain → 📚 Templates), like Procreate's stacks: drag a saved chain onto the middle of another and both go into a new folder; drop more onto the folder to add them. Click a folder to open it; take a chain out with ⤴ or by dragging it onto “← My chains”. Right-click a folder to rename it or 📤 unstack it (every chain back, the folder gone). A folder left with one chain empties itself. Dropping on the left or right edge of a card still just moves it",
               "<b>⤒ Next and ▶ Now on every waiting job</b> in the queue (Create and Image to image): ⤒ Next starts it as soon as the running job is done; ▶ Now starts it straight away, and the job that was running comes back right after it (pictures it already finished are kept). ⤵ Run the others first still sends the running job to the back",
@@ -3661,6 +3667,13 @@ const protoartApp = createApp({
               "<b>Set up once</b>: MiniMax-H3-Image must be set up first (video reads your description with its prompt reader), accept the MiniMax H3 Community License (like MiniMax-H3-Image's, it limits where and how the model may be used), and the video model (~29 GB) downloads with your first clip. Before that first clip the app also makes a quicker 4-bit copy of it (12.5 GB, about half an hour, once) on your Mac's drive when there's room, so each step has less to read." ] } ] },
         { id: "i2i", go: "i2i", icon: "🖼", title: "Image to image", summary: "Change a picture, or follow its structure with ControlNet",
           sections: [
+            { h: "🕺 Swap a character (put someone in another's place, or copy a pose)", items: [
+              "Open Image to image and press the big <b>🕺 Swap a character</b> card.",
+              "To put one person in another's place (a football player becomes your aunt, in the same pose and picture): press <b>🔄 Put this person in that picture</b>. Drop the picture to change in box 1 (<i>who goes out</i>) and the person to put in in box 2 (<i>who goes in</i>). Press ✨ Edit: the words are written for you.",
+              "To copy a pose: press <b>🦴 Copy a pose</b>. Box 1 is the person (they keep their face, hair and clothes), box 2 the pose (a photo, a drawing or a 🧍 Pose library mannequin).",
+              "<b>How</b>: the first way is picked for you. If the likeness isn't close enough, try the next one (the Replace subject LoRA, or MiniMax-H3 on a Mac that has it). ⇄ swaps the two pictures if you dropped them the wrong way round. With several people in box 1, ▭ Draw a box around the person to change.",
+              "In Chain: 📚 Templates → Faces &amp; people → <b>Swap a character: put this person in that picture</b> or <b>… copy a pose</b>.",
+            ] },
             { h: "🧲 FLUX Redux: a FLUX.1 picture that looks like yours", items: [
               "Once: open huggingface.co/black-forest-labs/FLUX.1-Redux-dev, accept the licence, and save a Hugging Face token in Settings → Models.",
               "In Create, pick a FLUX.1 model (Schnell, Dev or Krea Dev), open <b>🧲 Picture look (FLUX Redux)</b> and drop a picture (up to 4: their looks are mixed). Write what you want, set <i>How much to borrow</i> (0.3–0.5 lets the words lead, 0.7 a close look, 1.0+ almost a variation) and Generate. The first time downloads about 1 GB.",
@@ -15708,6 +15721,10 @@ const protoartApp = createApp({
     },
     pairCap(n) {  // the caption under each box of the two-picture layout
       if (this.form.i2i_mode === "combine") return n === 1 ? "the scene" : "the character (or thing)";
+      if (this.isCharSwap && this.isCharSwap() && this.form.edit_recipe !== "swap_anything") {  // 🕺 the job's own words
+        const c = (globalThis.CHAR_SWAP || {})[this.i2iChar];
+        if (c) return n === 1 ? c.p1 : c.p2;
+      }
       const r = this.editRecipe() || {};
       return n === 1 ? (r.p1 || "your picture") : (r.p2 || "the second picture");
     },

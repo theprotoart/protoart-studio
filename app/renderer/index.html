@@ -5396,7 +5396,7 @@
           <button v-for="g in I2I_GROUPS" :key="g.id" class="i2i-group" :class="{on: i2iGroup() === g.id, wide: g.wide}" @click="pickI2iGroup(g)">
             <span class="ig-icon">{{ g.icon }}</span><b>{{ g.title }}</b><small>{{ g.text }}</small></button>
         </div>
-        <div v-show="i2iGroup() === 'faces' || (I2I_GROUPS.find((g) => g.id === i2iGroup()) || {modes: []}).modes.length > 1" class="seg i2i-modes">
+        <div v-show="i2iGroup() === 'faces' || i2iGroup() === 'people' || (I2I_GROUPS.find((g) => g.id === i2iGroup()) || {modes: []}).modes.length > 1" class="seg i2i-modes">
           <button v-show="inI2iGroup('edit') && !isHeadSwap()" :class="{cant: !!i2iModeWhy('edit'), on: i2iView !== 'canvas' && form.i2i_mode === 'edit'}" @click="pickI2iMode('edit')" :title="i2iModeWhy('edit') ? '⛔ ' + i2iModeWhy('edit') : `Describe a change in words (FLUX.2 Klein): “make the jacket red”, “add a hat”, “make it a watercolour”`">✨ Edit with words</button>
           <button v-show="inI2iGroup('change')" :class="{cant: !!i2iModeWhy('change'), on: i2iView !== 'canvas' && form.i2i_mode === 'change'}" @click="pickI2iMode('change')" :title="i2iModeWhy('change') ? '⛔ ' + i2iModeWhy('change') : `Change the whole picture, keep as much as you like`">🔄 Change it</button>
           <button v-show="inI2iGroup('detail')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'detail'}" @click="pickI2iMode('detail')" title="More detail and sharpness, the picture kept (like DiffusionBee's Tile): one click, the prompt is ready">🔍 Add detail</button>
@@ -5414,6 +5414,8 @@
           <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup' && mock.torn}" @click="mockKind(true)" title="A torn piece of paper: paint around the eyes (or a face, an object) and a second picture shows through a ragged hole with a white paper edge and a soft shadow (no AI)">📜 Torn paper</button>
           <button v-show="inI2iGroup('camera')" :class="{cant: !!i2iModeWhy('camera'), on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" :title="i2iModeWhy('camera') ? '⛔ ' + i2iModeWhy('camera') : `See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)`">📷 Camera angle</button>
           <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
+          <button v-for="k in ['swap', 'pose']" v-show="i2iGroup() === 'people'" :key="'cs' + k" :class="{on: i2iView !== 'canvas' && isCharSwap() && i2iChar === k}" @click="pickCharSwap(k)"
+                  :title="k === 'swap' ? 'The person in Picture 2 takes the place of the person in Picture 1: same pose, framing, background and light, with Picture 2\'s face, hair, body and outfit' : 'The person in Picture 1 takes the pose of Picture 2 (a photo, a drawing or a mannequin), keeping their own face, hair and clothes'">{{ CHAR_SWAP[k].label }}</button>
           <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap' && !isHeadSwap()}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
           <button v-show="i2iGroup() === 'faces'" :class="{cant: !!i2iModeWhy('headswap'), on: i2iView !== 'canvas' && isHeadSwap()}" @click="pickHeadSwap()" :title="i2iModeWhy('headswap') ? '⛔ ' + i2iModeWhy('headswap') : `The whole head from another photo (face, hair, head shape) onto the person in this picture, in its light and pose: FLUX.2 Klein with the BFS Head swap LoRA (MIT, downloaded the first time). Picture 2 is the head to put in. Only people you have permission to use`">🧑 Head swap</button>
         </div>
@@ -5437,7 +5439,20 @@
           </template>
         </template>
         <template v-else-if="form.i2i_mode === 'edit'">
-          <template v-if="!isTryOn()">
+          <div v-if="isCharSwap()" class="char-swap">
+            <div class="char-roles">
+              <div class="char-role"><span class="char-n">1</span><span><b>{{ i2iChar === 'swap' ? 'The picture to change' : 'The person' }}</b><small>{{ i2iChar === 'swap' ? 'the person in it goes out; their pose, place, background and light stay' : 'keeps their face, hair and clothes' }}</small></span></div>
+              <button class="ghost small char-flip" @click="charSwapPictures" :disabled="!form.init_image && !(form.edit_refs || [])[0]" title="Dropped them the wrong way round? Picture 1 and Picture 2 change places">⇄</button>
+              <div class="char-role"><span class="char-n">2</span><span><b>{{ i2iChar === 'swap' ? 'Who goes in' : 'The pose to copy' }}</b><small>{{ i2iChar === 'swap' ? 'their face, hair, body and outfit are used' : 'a photo, a drawing or a 🧍 Pose library mannequin: only the pose is used' }}</small></span></div>
+            </div>
+            <div class="char-how"><span class="hint">How</span>
+              <button v-for="m in charMethods()" :key="m.id" class="char-method" :class="{on: form.edit_recipe === m.id, cant: !!charMethodWhy(m)}"
+                      @click="charMethodWhy(m) ? (error = '⛔ ' + charMethodWhy(m)) : pickCharMethod(m.id)" :title="charMethodWhy(m) ? '⛔ ' + charMethodWhy(m) : m.note">
+                <b>{{ m.label }}<template v-if="m.id === charMethods()[0].id"> · picked for you</template></b><small>{{ charMethodWhy(m) || m.note }}</small></button>
+            </div>
+            <p class="hint">Drop the pictures in the boxes below and press ✨ Edit: the words are written for you. Only people who agreed to it; explicit results are never saved.</p>
+          </div>
+          <template v-if="!isTryOn() && !isCharSwap()">
           <label class="pair-head pair-fold pair2-head" :class="{shut: i2iShut('pair2')}" @click="i2iFoldToggle('pair2', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('pair2') ? '▸' : '▾' }}</span> 🧩 Two pictures → one <span v-if="i2iShut('pair2') && editRecipe() && (!editRecipe().slots && !editRecipe().group)" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a recipe, drop Picture 1 and Picture 2 in their boxes, press Generate (the prompt is written for you; edit it if you like). Some use a community LoRA for FLUX.2 Klein, downloaded the first time</span></label>
           <div v-if="!i2iShut('pair2')" class="seg seg-wrap edit-recipes">
             <button v-for="r in EDIT_RECIPES().filter((x) => !x.slots && !x.group)" :key="r.id" :class="{on: form.edit_recipe === r.id}" @click="pickEditRecipe(r.id)" :title="r.tip">{{ r.label }}</button>
@@ -5465,7 +5480,7 @@
         </div></div>
             <div id="sx-card-here"></div>
           </div>
-          </template><template v-if="!isCombineEdit()">  <!-- 👗 Try on clothes / 🧩 Mix two pictures (Combine): just their own card -->
+          </template><template v-if="!isCombineEdit() && !isCharSwap()">  <!-- 👗 Try on clothes / 🧩 Mix two pictures (Combine): just their own card -->
           <label class="pair-head pair-fold" :class="{shut: i2iShut('transform')}" @click="i2iFoldToggle('transform', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('transform') ? '▸' : '▾' }}</span> 🎭 Transform a person <span v-if="i2iShut('transform') && editRecipe() && (editRecipe().slots && editRecipe().group !== 'shape')" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a look, drop a photo of the person, and optionally a style picture and the items it asks for (a picture, words, or both)</span></label>
           <div v-if="!i2iShut('transform')" class="tf-tiles">
             <button v-for="r in EDIT_RECIPES().filter((x) => x.slots && x.group !== 'shape' && !x.sec)" :key="r.id" class="tf-tile" :class="{on: form.edit_recipe === r.id}" @click="pickEditRecipe(r.id)" :title="r.tip">
@@ -6912,7 +6927,7 @@
         <div class="hint">{{ familyLabel }} · the sampler, steps and guidance are shared with Create.</div>
       </div>
 
-      <div v-if="form.i2i_mode === 'edit' && !i2iMix && !isTryOn()" class="card i2i-areas">
+      <div v-if="form.i2i_mode === 'edit' && !i2iMix && !isTryOn() && !isCharSwap()" class="card i2i-areas">
         <h3>🗺 Areas <span class="hint">· a different change in each part of the picture (region prompting)</span></h3>
         <p class="hint">Select a part with any tool (🖌 brush, 🎯 object, 🔍 words…), write what changes there in the prompt box, then <b>＋ Add as an area</b>. Repeat for each part; ▶ changes them one after another, each only inside its own area.</p>
         <div class="row"><button class="ghost" @click="i2iAreaAdd">＋ Add the selection as an area</button>

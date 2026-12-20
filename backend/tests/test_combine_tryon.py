@@ -12,6 +12,6 @@ def test_buttons_and_group():
     assert 'if (this.isCombineEdit()) return "combine";' in js
     assert 'this.form.edit_recipe === "tf_outfit"' in js and "try on clothes" in js
     # in those two only their own card shows (not the 50 looks, shapes and patterns above it)
-    assert '<template v-if="!isTryOn()">' in html and '<template v-if="!isCombineEdit()">' in html
+    assert '<template v-if="!isTryOn() && !isCharSwap()">' in html and '<template v-if="!isCombineEdit() && !isCharSwap()">' in html
     app = (R / "app.js").read_text()
     assert '{ id: "tf_outfit", label: "👗 Change outfit"' in app

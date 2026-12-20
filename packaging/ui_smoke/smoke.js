@@ -792,6 +792,30 @@ const CHECK = `
         const rx = x.getBoundingClientRect(), rn = name.getBoundingClientRect();
         if (rx.width > 60 || Math.abs((rx.top + rx.bottom) / 2 - (rn.top + rn.bottom) / 2) > 12) window.__errors.push("create-lora-x: ✕ is " + Math.round(rx.width) + " wide, " + Math.round(rx.top - rn.top) + " px below the name");
         vm.form.loras = []; }],
+      ["i2i-char-swap", async (vm) => {  // 🕺 Swap a character: its own card, two jobs, the way picked for you, ⇄, and leaving it
+        vm.tab = "i2i"; vm.error = ""; vm.form.edit_recipe = ""; vm.i2iMix = false;
+        vm.form.init_image = "/tmp/a.png"; vm.form.edit_refs = ["/tmp/b.png"];
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "people"));
+        await new Promise((r) => setTimeout(r, 120));
+        if (vm.i2iGroup() !== "people" || vm.form.edit_recipe !== "into_pose") window.__errors.push("i2i-char-swap: swap not picked: " + vm.i2iGroup() + " " + vm.form.edit_recipe);
+        if (!document.querySelector(".char-swap") || !document.querySelector(".recipe-card .pair-layout")) window.__errors.push("i2i-char-swap: card or picture boxes missing");
+        if (document.querySelector(".tf-tiles") || document.querySelector(".edit-recipes")) window.__errors.push("i2i-char-swap: the other recipe lists show too");
+        if (vm.pairCap(2) !== "who goes in") window.__errors.push("i2i-char-swap: box 2 says " + vm.pairCap(2));
+        vm.charSwapPictures(); if (vm.form.init_image !== "/tmp/b.png" || vm.form.edit_refs[0] !== "/tmp/a.png") window.__errors.push("i2i-char-swap: ⇄ didn't swap");
+        vm.pickCharSwap("pose"); await new Promise((r) => setTimeout(r, 60));
+        if (vm.form.edit_recipe !== "copy_pose") window.__errors.push("i2i-char-swap: pose → " + vm.form.edit_recipe);
+        vm.pickCharMethod("pose_transfer"); vm.pickCharMethod("pose_transfer");
+        if (!vm.editModelH3() ? false : vm.form.edit_recipe !== "pose_transfer") window.__errors.push("i2i-char-swap: method not kept");
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "edit"));
+        if (vm.i2iChar || vm.form.edit_recipe) window.__errors.push("i2i-char-swap: leaving kept " + vm.i2iChar + " " + vm.form.edit_recipe);
+        try { localStorage.removeItem("protoart.charMethod.pose"); } catch (e) { /* */ }
+        vm.form.init_image = ""; vm.form.edit_refs = []; }],
+      ["i2i-char-card", async (vm) => {  // (screenshot: the 🕺 Swap a character card as you see it)
+        vm.error = ""; vm.tab = "i2i"; vm.form.edit_recipe = ""; vm.i2iMix = false; vm.form.init_image = ""; vm.form.edit_refs = [];
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "people"));
+        await new Promise((r) => setTimeout(r, 150));
+        if (vm.error) window.__errors.push("i2i-char-card: " + vm.error);
+        document.querySelector(".char-swap")?.scrollIntoView({ block: "start" }); }],
       ["create-zphoto", (vm) => {  // 📷 Z-Photo styles: the prompt goes into the brief, comes back out; the photo refiner is Hi-res fix
         vm.tab = "create"; vm.ptool = "film"; vm.form.prompt = "a woman reading on a train"; vm.form.negative_prompt = "";
         vm.applyFilmLook("zp_phone");

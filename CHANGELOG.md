@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.50 (in progress)
+- 🕺 Image to image → Swap a character (`I2I_GROUPS` "people", `CHAR_SWAP` in i2i_canvas.js: swap = into_pose / replace_subject / character_swap / swap_anything, pose = copy_pose / pose_transfer; `pickCharSwap`, `pickCharMethod` (remembered per job in protoart.charMethod.*), `charSwapPictures` ⇄, `leaveCharSwap`; the other recipe lists hidden there; box captions “who goes out / who goes in”). Chain templates swapperson and copyposesimple. test_char_swap_card.py, UI smoke i2i-char-swap / i2i-char-card.
+- 🧠 Queue rows name the model of jobs without a "model" (`job_model_label`: the edit model, else the default edit model; `model_label` in the snapshot; `jobModel` in both queues).
+- ↔ ↕ Chain steps: wider grab strips with visible grips, side edges also change the height when dragged up or down, `NODE_W_MAX` 900 → 1600; the Next row centred. UI smoke chain-resize-drag checks the edges can really be grabbed.
+- 🎚 LoRA rows with the on/off tick: five columns (`.lora-row:has(> .lora-on)`), so ✕ stays small at the end (it wrapped onto a wide line of its own). UI smoke create-lora-x.
+- FLUX.2 Klein: a LoRA made for the other size is left out with a status note (`klein_size_fit`, `klein_lora_size` in engine.py) instead of stopping the job in the worker. test_klein_lokr.py.
+
 ## 1.6.49
 - Create's top bar: Hide NSFW and Hide People side by side on their own line under the preset (`.slot-hide`), so the preset menu keeps its width.
 - 📁 Folders in My chains (`flowFolders` in protoart.mineFolders; drop on a card's middle = new folder, on a folder = add; ⤴ / drop on “← My chains” = take out; Unstack; one-chain folders empty themselves). UI smoke mine-folders.

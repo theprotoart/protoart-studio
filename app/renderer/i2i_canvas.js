@@ -8,11 +8,31 @@
   const I2I_GROUPS = [
     { id: "edit", icon: "✨", title: "Edit with words", text: "Say what to change", modes: ["edit", "text", "camera"] },
     { id: "faces", icon: "🔁", title: "Face & head swap", text: "Someone's face (or whole head, hair too) on a person", modes: ["faceswap"] },
+    { id: "people", icon: "🕺", title: "Swap a character", text: "Put one person in another's place, or copy a pose", modes: [] },
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, new light or 🌈 new colours", modes: ["change", "relight", "recolor"] },
     { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, fix hands, paint over, grow", modes: ["detail", "hands", "inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, try on clothes, mockups, 🌀 wrap a design onto a shape", modes: ["combine", "mockup"] },
-    { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [] },
+    { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },
   ];
+
+  // 🕺 Swap a character: the two jobs people mean, each with the ways the app can do it (Edit with words' recipes),
+  // the first being the one picked for you. swap: Picture 2's person takes the place of the person in Picture 1 (pose,
+  // framing, background and light stay). pose: the person in Picture 1 takes the pose of Picture 2.
+  const CHAR_SWAP = {
+    swap: { label: "🔄 Put this person in that picture", p1: "who goes out", p2: "who goes in",
+            methods: [
+              { id: "into_pose", label: "✨ Standard", note: "no download · any edit model · keeps their face, hair and outfit" },
+              { id: "replace_subject", label: "🔁 Replace subject LoRA", note: "a small LoRA (downloaded once) · best when both are framed alike · non-commercial" },
+              { id: "character_swap", label: "🧠 MiniMax-H3", note: "the closest likeness, even drawn or 3D characters · the slowest", h3: true },
+              { id: "swap_anything", label: "🖌 Only a painted part", note: "paint what changes (the face and hair, a top…); nothing else is touched" },
+            ] },
+    pose: { label: "🦴 Copy a pose", p1: "the person", p2: "the pose to copy",
+            methods: [
+              { id: "copy_pose", label: "🦴 Copy pose LoRA", note: "a small LoRA (downloaded once) · photos, drawings or a 🧍 mannequin · non-commercial" },
+              { id: "pose_transfer", label: "🧠 MiniMax-H3", note: "keeps the background · the face only roughly (a 🔁 Face swap after helps) · the slowest", h3: true },
+            ] },
+    kindOf(recipe) { return ["swap", "pose"].find((k) => CHAR_SWAP[k].methods.some((m) => m.id === recipe)) || null; },
+  };
 
   // 🔍 Add detail (like DiffusionBee's Tile): the prompt that works best for adding detail without changing the
   // picture (a detail prompt, not a scene: each tile sees only part of the picture), and the amounts
@@ -130,6 +150,7 @@
     data() {
       return {
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
+        i2iChar: "",  // 🕺 Swap a character: "swap" (this person in that picture) or "pose" (copy a pose), else ""
         i2iMix: false,  // 🧩 Combine → Mix two pictures: Edit with words' two-picture recipes, shown under Combine
         hf: { model: "", amount: 0.5, shape: false, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands
         det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
@@ -145,6 +166,7 @@
     },
     computed: {
       I2I_GROUPS: () => I2I_GROUPS,
+      CHAR_SWAP: () => CHAR_SWAP,
       DetailLogic: () => DetailLogic,
       HAND_PROMPT: () => HAND_PROMPT,
       cnvSides: () => CanvasLogic.SIDES,
@@ -274,6 +296,7 @@
       i2iGroup() {
         if (this.i2iView === "canvas") return "canvas";
         if (this.isHeadSwap()) return "faces";  // 🧑 Head swap is Edit with words' recipe, shown under Face & head swap
+        if (this.isCharSwap()) return "people";  // 🕺 Swap a character: Edit with words' character recipes, made simple
         if (this.isCombineEdit()) return "combine";  // 👗 Try on clothes / 🧩 Mix two pictures: Edit with words' recipes too
         const g = I2I_GROUPS.find((x) => x.modes.includes(this.form.i2i_mode));
         return g ? g.id : "edit";
@@ -281,6 +304,40 @@
       inI2iGroup(mode) {
         const g = I2I_GROUPS.find((x) => x.id === this.i2iGroup());
         return !!g && g.modes.includes(mode);
+      },
+      isCharSwap() { return this.form.i2i_mode === "edit" && !!this.i2iChar && !this.i2iMix; },
+      charMethods() { return (CHAR_SWAP[this.i2iChar] || { methods: [] }).methods; },
+      charMethodWhy(m) {  // why a way can't be used on this Mac (MiniMax-H3 not downloaded), else ""
+        if (m.h3 && !this.editModelH3()) return "MiniMax-H3-Image isn't on this Mac yet (📦 Models)";
+        return "";
+      },
+      pickCharSwap(kind) {  // 🕺 the card, or one of its two jobs: the way you used last for it (else the first that can run)
+        this.i2iView = "i2i";
+        if (this.isHeadSwap()) this.pickEditRecipe("head_swap");
+        this.i2iMix = false;
+        this.setI2iMode("edit");
+        this.i2iChar = CHAR_SWAP[kind] ? kind : "swap";
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem("protoart.charMethod." + this.i2iChar)); } catch (e) { saved = null; }
+        const ms = this.charMethods();
+        const m = ms.find((x) => x.id === saved && !this.charMethodWhy(x)) || ms.find((x) => !this.charMethodWhy(x)) || ms[0];
+        if (CHAR_SWAP.kindOf(this.form.edit_recipe) !== this.i2iChar) this.pickCharMethod(m.id);
+      },
+      pickCharMethod(id) {
+        if (this.form.edit_recipe !== id) this.pickEditRecipe(id);  // (picking the same recipe again would take it off)
+        try { localStorage.setItem("protoart.charMethod." + this.i2iChar, JSON.stringify(id)); } catch (e) { /* (only remembered) */ }
+      },
+      leaveCharSwap() {  // going to another group or mode: its recipe comes off
+        const k = CHAR_SWAP.kindOf(this.form.edit_recipe);
+        this.i2iChar = "";
+        if (k) this.pickEditRecipe(this.form.edit_recipe);
+      },
+      charSwapPictures() {  // ⇄ Picture 1 and Picture 2 change places (dropped the wrong way round)
+        const f = this.form, refs = [...(f.edit_refs || [])], a = f.init_image, b = refs[0];
+        if (!a && !b) return;
+        f.init_image = b || "";
+        if (a) refs[0] = a; else refs.shift();
+        f.edit_refs = refs;
       },
       isHeadSwap() { return this.form.i2i_mode === "edit" && this.form.edit_recipe === "head_swap"; },
       isCombineEdit() { return this.form.i2i_mode === "edit" && (this.i2iMix || this.form.edit_recipe === "tf_outfit"); },
@@ -292,12 +349,14 @@
       pickTryOn() {  // 👗 Try on clothes (Combine): Edit with words with 👗 Change outfit (a top, trousers, shoes, a hat or bag)
         this.i2iView = "i2i";
         this.i2iMix = false;
+        if (this.isCharSwap()) this.leaveCharSwap();
         this.setI2iMode("edit");
         if (this.form.edit_recipe !== "tf_outfit") this.pickEditRecipe("tf_outfit");
         this.$nextTick(() => document.querySelector(".recipe-card")?.scrollIntoView({ behavior: "smooth", block: "start" }));
       },
       pickMix() {  // 🧩 Mix two pictures (Combine): Edit with words' two-picture recipes (🧩 Two pictures → one), opened
         this.i2iView = "i2i";
+        if (this.isCharSwap()) this.leaveCharSwap();
         if (this.form.edit_recipe === "tf_outfit") this.pickEditRecipe("tf_outfit");
         this.setI2iMode("edit");
         this.i2iMix = true;
@@ -306,6 +365,7 @@
       },
       pickHeadSwap() {  // 🧑 Head swap: ✨ Edit with words with the BFS Head swap recipe (Picture 2: the head to put in)
         this.i2iView = "i2i";
+        if (this.isCharSwap()) this.leaveCharSwap();
         this.setI2iMode("edit");
         if (this.form.edit_recipe !== "head_swap") this.pickEditRecipe("head_swap");
       },
@@ -314,6 +374,8 @@
         if (g.id === this.i2iGroup() && this.i2iView !== "canvas") return;
         if (this.isHeadSwap() && g.id !== "faces") this.pickEditRecipe("head_swap");  // (leaving it: the recipe comes off)
         if (this.isCombineEdit() && g.id !== "combine") this.leaveCombineEdit();
+        if (g.id === "people") return this.pickCharSwap(this.i2iChar || "swap");
+        if (this.isCharSwap()) this.leaveCharSwap();
         this.i2iView = "i2i";
         this.setI2iMode(g.modes[0]);
       },
@@ -321,6 +383,7 @@
         this.i2iView = "i2i";
         if (this.isHeadSwap() && m !== "edit") this.pickEditRecipe("head_swap");
         if (this.isCombineEdit()) this.leaveCombineEdit();
+        if (this.isCharSwap()) this.leaveCharSwap();
         this.setI2iMode(m);
       },
 
@@ -577,6 +640,6 @@
 
   globalThis.DetailLogic = DetailLogic;
   globalThis.SwapPeople = SwapPeople;
-  if (typeof window !== "undefined") { window.CanvasMixin = Mixin; window.CanvasLogic = CanvasLogic; window.DropLogic = DropLogic; window.I2I_GROUPS = I2I_GROUPS; }
-  if (typeof globalThis !== "undefined") { globalThis.CanvasMixin = Mixin; globalThis.CanvasLogic = CanvasLogic; globalThis.DropLogic = DropLogic; globalThis.I2I_GROUPS = I2I_GROUPS; }
+  if (typeof window !== "undefined") { window.CanvasMixin = Mixin; window.CanvasLogic = CanvasLogic; window.DropLogic = DropLogic; window.I2I_GROUPS = I2I_GROUPS; window.CHAR_SWAP = CHAR_SWAP; }
+  if (typeof globalThis !== "undefined") { globalThis.CanvasMixin = Mixin; globalThis.CanvasLogic = CanvasLogic; globalThis.DropLogic = DropLogic; globalThis.I2I_GROUPS = I2I_GROUPS; globalThis.CHAR_SWAP = CHAR_SWAP; }
 })();
