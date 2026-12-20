@@ -35,7 +35,7 @@ def test_a_boxed_person_in_a_group_photo_is_edited_on_their_own():
     c = engine.crop_around(box, (W, H), context=0.12, min_side=256, most=0.92)
     assert c is not None and c[0] >= 880 and c[2] <= W and (c[2] - c[0]) < 0.45 * W
     src = open("engine.py").read()
-    assert 'args.get("recipe") in ("head_swap", "character_swap", "replace_subject")' in src
+    assert 'person = args.get("recipe") in PERSON_RECIPES' in src and {"head_swap", "character_swap", "replace_subject"} <= set(engine.PERSON_RECIPES)
 
 
 def test_a_boxed_head_gets_a_wide_soft_edge():

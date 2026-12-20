@@ -797,7 +797,7 @@ const CHECK = `
         vm.form.init_image = "/tmp/a.png"; vm.form.edit_refs = ["/tmp/b.png"];
         vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "people"));
         await new Promise((r) => setTimeout(r, 120));
-        if (vm.i2iGroup() !== "people" || vm.form.edit_recipe !== "into_pose") window.__errors.push("i2i-char-swap: swap not picked: " + vm.i2iGroup() + " " + vm.form.edit_recipe);
+        if (vm.i2iGroup() !== "people" || vm.form.edit_recipe !== "replace_subject") window.__errors.push("i2i-char-swap: swap not picked: " + vm.i2iGroup() + " " + vm.form.edit_recipe);
         if (!document.querySelector(".char-swap") || !document.querySelector(".recipe-card .pair-layout")) window.__errors.push("i2i-char-swap: card or picture boxes missing");
         if (document.querySelector(".tf-tiles") || document.querySelector(".edit-recipes")) window.__errors.push("i2i-char-swap: the other recipe lists show too");
         if (vm.pairCap(2) !== "who goes in") window.__errors.push("i2i-char-swap: box 2 says " + vm.pairCap(2));
@@ -814,7 +814,7 @@ const CHECK = `
         if (!vm.form.prompt.startsWith("Redraw Picture 1")) window.__errors.push("i2i-char-swap: empty prompt left: " + vm.form.prompt.slice(0, 40));
         vm.form.prompt = ""; vm.error = "";
         vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "edit"));
-        try { localStorage.removeItem("protoart.charMethod.pose"); } catch (e) { /* */ }
+        try { localStorage.removeItem("protoart.charMethod2.pose"); } catch (e) { /* */ }
         vm.form.init_image = ""; vm.form.edit_refs = []; }],
       ["i2i-char-card", async (vm) => {  // (screenshot: the 🕺 Swap a character card as you see it)
         vm.error = ""; vm.tab = "i2i"; vm.form.edit_recipe = ""; vm.i2iMix = false; vm.form.init_image = ""; vm.form.edit_refs = [];

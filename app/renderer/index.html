@@ -5452,7 +5452,8 @@
                       @click="charMethodWhy(m) ? (error = '⛔ ' + charMethodWhy(m)) : pickCharMethod(m.id)" :title="charMethodWhy(m) ? '⛔ ' + charMethodWhy(m) : m.note">
                 <b>{{ m.label }}<template v-if="m.id === charMethods()[0].id"> · picked for you</template></b><small>{{ charMethodWhy(m) || m.note }}</small></button>
             </div>
-            <p class="hint">Drop the pictures in the boxes below and press ✨ Edit: the words are written for you. Only people who agreed to it; explicit results are never saved.</p>
+            <p v-if="i2iChar === 'swap'" class="char-tip">👥 <b>Several people in Picture 1?</b> ▭ Box or 🖌 paint the one who goes out (in Picture 1's tools): only they change, and the picture is cut close around them so the model can't pick someone else.</p>
+            <p class="hint">Drop the pictures in the boxes below and press ✨ Edit: the words are written for you. Close-ups of Picture 2's face are added for the likeness. Only people who agreed to it; explicit results are never saved.</p>
           </div>
           <template v-if="!isTryOn() && !isCharSwap()">
           <label class="pair-head pair-fold pair2-head" :class="{shut: i2iShut('pair2')}" @click="i2iFoldToggle('pair2', $event)" title="Click to fold or unfold"><span class="pf-arrow" aria-hidden="true">{{ i2iShut('pair2') ? '▸' : '▾' }}</span> 🧩 Two pictures → one <span v-if="i2iShut('pair2') && editRecipe() && (!editRecipe().slots && !editRecipe().group)" class="pf-sum">· {{ editRecipe().label }}</span><span class="hint">pick a recipe, drop Picture 1 and Picture 2 in their boxes, press Generate (the prompt is written for you; edit it if you like). Some use a community LoRA for FLUX.2 Klein, downloaded the first time</span></label>

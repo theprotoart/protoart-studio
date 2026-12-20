@@ -3780,3 +3780,4 @@ button.cmp-key.add { opacity: .75; }
 .persp-after { position: relative; overflow: hidden; line-height: 0; box-shadow: 0 6px 24px rgba(0,0,0,.5); background: repeating-conic-gradient(#2a2c31 0 25%, #222428 0 50%) 0 0 / 16px 16px; }
 .persp-after img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; max-height: none; }
 .persp-note { margin: 0; }
+.char-tip { margin: 0; padding: 7px 10px; border-radius: 8px; background: rgba(var(--accent-rgb, 232,184,74), .1); border: 1px solid rgba(var(--accent-rgb, 232,184,74), .35); font-size: 13px; line-height: 1.4; }

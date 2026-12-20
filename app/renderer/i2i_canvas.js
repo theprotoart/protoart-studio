@@ -21,8 +21,8 @@
   const CHAR_SWAP = {
     swap: { label: "🔄 Put this person in that picture", p1: "who goes out", p2: "who goes in",
             methods: [
-              { id: "into_pose", label: "✨ Standard", note: "no download · any edit model · keeps their face, hair and outfit" },
-              { id: "replace_subject", label: "🔁 Replace subject LoRA", note: "a small LoRA (downloaded once) · best when both are framed alike · non-commercial" },
+              { id: "replace_subject", label: "🔁 Replace subject", note: "the closest likeness on FLUX.2 Klein (best on 9B) · a small LoRA, downloaded once · non-commercial" },
+              { id: "into_pose", label: "✨ Standard", note: "no download · any edit model · when the Replace subject LoRA can't be used" },
               { id: "character_swap", label: "🧠 MiniMax-H3", note: "the closest likeness, even drawn or 3D characters · the slowest", h3: true },
               { id: "swap_anything", label: "🖌 Only a painted part", note: "paint what changes (the face and hair, a top…); nothing else is touched" },
             ] },
@@ -318,7 +318,7 @@
         this.setI2iMode("edit");
         this.i2iChar = CHAR_SWAP[kind] ? kind : "swap";
         let saved = null;
-        try { saved = JSON.parse(localStorage.getItem("protoart.charMethod." + this.i2iChar)); } catch (e) { saved = null; }
+        try { saved = JSON.parse(localStorage.getItem("protoart.charMethod2." + this.i2iChar)); } catch (e) { saved = null; }
         const ms = this.charMethods();
         const m = ms.find((x) => x.id === saved && !this.charMethodWhy(x)) || ms.find((x) => !this.charMethodWhy(x)) || ms[0];
         if (CHAR_SWAP.kindOf(this.form.edit_recipe) !== this.i2iChar) this.pickCharMethod(m.id);
@@ -331,7 +331,7 @@
       pickCharMethod(id) {
         if (this.form.edit_recipe !== id) this.pickEditRecipe(id);  // (picking the same recipe again would take it off)
         this.charWords();
-        try { localStorage.setItem("protoart.charMethod." + this.i2iChar, JSON.stringify(id)); } catch (e) { /* (only remembered) */ }
+        try { localStorage.setItem("protoart.charMethod2." + this.i2iChar, JSON.stringify(id)); } catch (e) { /* (only remembered) */ }
       },
       leaveCharSwap() {  // going to another group or mode: its recipe comes off
         const k = CHAR_SWAP.kindOf(this.form.edit_recipe);

@@ -469,6 +469,39 @@ def ip_scale(family, scale, take=None):
     return scale
 
 
+# 🧑 the recipes that change one person: a painted or boxed person is cropped to closely (see edit_words)
+PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose")
+
+
+def painted_unchanged(before, after, mask, tol=4.0):
+    """⚠ True when the painted area of `after` is all but the same as `before` (mean change under `tol` of 255)."""
+    import numpy as np
+    try:
+        m = np.asarray(mask.convert("L").resize(before.size)) > 127
+        if m.sum() < 64:
+            return False
+        a = np.asarray(before.convert("RGB"), dtype=np.int16)
+        b = np.asarray(after.convert("RGB").resize(before.size), dtype=np.int16)
+        return float(np.abs(a - b)[m].mean()) < tol
+    except Exception:  # noqa: BLE001 (only a warning)
+        return False
+
+
+def painted_side(mask):
+    """👉 "on the left" / "on the right" / "in the middle": where the painted part is, when much of the picture around
+    it isn't painted (someone else may be there); "" when the paint covers most of it."""
+    import numpy as np
+    a = np.asarray(mask.convert("L")) > 127
+    if not a.any():
+        return ""
+    bare = a.mean(axis=0) < 0.3  # the strips (columns) hardly painted: where someone else can stand
+    if bare.mean() < 0.15:
+        return ""
+    xs = np.nonzero(a)[1]
+    cx = float(xs.mean()) / a.shape[1]
+    return "on the left" if cx < 0.45 else "on the right" if cx > 0.55 else "in the middle"
+
+
 def crop_around(bbox, size, context=0.6, min_side=384, most=0.45):
     """✂ Crop and stitch: the part of the picture to edit around a painted area (bbox), with `context` of its size
     added on each side (so the model sees what's around it), at least `min_side` px, kept inside the picture.
@@ -9045,7 +9078,8 @@ class Engine:
             # ✂ Crop and stitch (like ComfyUI's Inpaint Crop & Stitch): a small painted area is edited on its own,
             # cut out with some picture around it, so it's worked on at full size (sharper hands, eyes, lettering),
             # then put back in its place. The rest of the picture is never touched.
-            if args.get("recipe") in ("head_swap", "character_swap", "replace_subject"):
+            person = args.get("recipe") in PERSON_RECIPES
+            if person:
                 # 🧑 one person picked by a ▭ box or painting in a group photo: the crop is that person with a little room
                 # (even a big box), so the model sees only them and doesn't change someone else's head
                 box = crop_around(mask.getbbox(), image.size, context=0.12, min_side=256, most=0.92)
@@ -9054,6 +9088,10 @@ class Engine:
             if box:
                 stitch = (image, mask, box)
                 image, mask = image.crop(box), mask.crop(box)
+            if person:  # 👉 someone else still in view (they stood close): say which one changes
+                where = painted_side(mask)
+                if where:
+                    prompt = f"{prompt.rstrip(' .')}. Only the person {where} of Picture 1 changes; anyone else stays exactly as they are."
         ram = total_ram_gb()
         side = 768 if 0 < ram < 12 else 1024
         k2fast = krea and args.get("krea2_speed") == "fast"
@@ -9273,7 +9311,7 @@ class Engine:
                 grow = max(3, min(image.size) // 120) | 1
                 m = mask.convert("L").point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MaxFilter(grow))
             m = m.filter(ImageFilter.GaussianBlur(max(2, min(image.size) // 200)))
-            if args.get("recipe") in ("head_swap", "character_swap", "replace_subject") and _is_box(mask):
+            if args.get("recipe") in PERSON_RECIPES and _is_box(mask):
                 # 🧑 a ▭ box around a head: a wide soft edge inside the box, so no straight seam shows round the new head
                 import numpy as np
                 r = max(6, int(min(image.size) * 0.05))
@@ -9292,6 +9330,10 @@ class Engine:
             whole = stitch[0].copy()
             whole.paste(result.resize((stitch[2][2] - stitch[2][0], stitch[2][3] - stitch[2][1]), Image.LANCZOS), stitch[2][:2])
             image, mask, result = stitch[0], stitch[1], whole
+        if mask is not None and painted_unchanged(image, result, mask):  # ⚠ the model changed something else
+            self.emit({"type": "status", "msg": "⚠ The painted area came back almost unchanged: the model changed another part "
+                                                 "(only the painted area is kept). Paint or ▭ box just the one to change, "
+                                                 "or say which in the words (“the man on the left”), and try again."})
         if args.get("match_colors") and mask is None and not panels_cropped:
             # 🎨 Keep the original's colours: the whole result's colours moved back towards the picture's
             try:
