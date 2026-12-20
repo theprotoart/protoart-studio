@@ -322,9 +322,15 @@
         const ms = this.charMethods();
         const m = ms.find((x) => x.id === saved && !this.charMethodWhy(x)) || ms.find((x) => !this.charMethodWhy(x)) || ms[0];
         if (CHAR_SWAP.kindOf(this.form.edit_recipe) !== this.i2iChar) this.pickCharMethod(m.id);
+        else this.charWords();
+      },
+      charWords() {  // the recipe's own words in the prompt when it's empty (a recipe kept from before had lost them)
+        const r = this.editRecipe(), f = this.form;
+        if (r && r.prompt && !(f.prompt || "").trim() && typeof tfStartPrompt === "function") { f.prompt = tfStartPrompt(r, f.tf.words); f.recipe_prompt = f.prompt; }
       },
       pickCharMethod(id) {
         if (this.form.edit_recipe !== id) this.pickEditRecipe(id);  // (picking the same recipe again would take it off)
+        this.charWords();
         try { localStorage.setItem("protoart.charMethod." + this.i2iChar, JSON.stringify(id)); } catch (e) { /* (only remembered) */ }
       },
       leaveCharSwap() {  // going to another group or mode: its recipe comes off

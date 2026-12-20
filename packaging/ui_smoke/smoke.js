@@ -808,6 +808,12 @@ const CHECK = `
         if (!vm.editModelH3() ? false : vm.form.edit_recipe !== "pose_transfer") window.__errors.push("i2i-char-swap: method not kept");
         vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "edit"));
         if (vm.i2iChar || vm.form.edit_recipe) window.__errors.push("i2i-char-swap: leaving kept " + vm.i2iChar + " " + vm.form.edit_recipe);
+        // a recipe kept from before, with the prompt empty (1.6.50's “Describe the change in the prompt”): its words come back
+        vm.setI2iMode("edit"); vm.form.edit_recipe = "into_pose"; vm.form.prompt = "";
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "people"));
+        if (!vm.form.prompt.startsWith("Redraw Picture 1")) window.__errors.push("i2i-char-swap: empty prompt left: " + vm.form.prompt.slice(0, 40));
+        vm.form.prompt = ""; vm.error = "";
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "edit"));
         try { localStorage.removeItem("protoart.charMethod.pose"); } catch (e) { /* */ }
         vm.form.init_image = ""; vm.form.edit_refs = []; }],
       ["i2i-char-card", async (vm) => {  // (screenshot: the 🕺 Swap a character card as you see it)

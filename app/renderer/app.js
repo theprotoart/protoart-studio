@@ -15007,6 +15007,8 @@ const protoartApp = createApp({
           return this.styleFace();
         }
         if (f.edit_recipe === "tf_style_transfer" && !(await this.styleWords())) return;  // 🎨 the style picture, in words
+        const rcp = this.editRecipe();  // (a recipe's own words, when the prompt was left empty: they're what it needs)
+        if (!(f.prompt || "").trim() && rcp && rcp.prompt && !rcp.slots) { f.prompt = tfStartPrompt(rcp, f.tf.words); f.recipe_prompt = f.prompt; }
         if (!(f.prompt || "").trim() && !(this.editModelId() === "flux3_klein_mlx_q4" && this.mvReady().length))
           return (this.error = "Describe the change in the prompt, e.g. “make the jacket red” or “turn it into a watercolour”.");
         this.error = "";
