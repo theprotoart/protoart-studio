@@ -604,15 +604,18 @@ class JobQueue:
         with self._cv:
             return any(j["cmd"] != "preload" for j in ([self.running] if self.running else []) + self._waiting)
 
-    def make_way(self, model=None):
+    def make_way(self, model=None, preload=False):
         """A real job arrived: drop waiting preloads, and stop a running one that loads a different model
-        (one loading the same model, or a job that uses no model, lets it finish)."""
+        (one loading the same model lets it finish; so does a job that uses no model, but only on Macs with 12 GB or
+        more: on 8 GB a face swap waited minutes behind a getting-ready SDXL load it didn't need, which also took
+        the memory it did need). preload=True: another preload arrived, which only replaces the waiting ones."""
         with self._cv:
             for j in [j for j in self._waiting if j["cmd"] == "preload"]:
                 self._waiting.remove(j)
                 emit({"type": "result", "id": j["id"], "data": {"skipped": "replaced"}})
             r = self.running
-            if r and r["cmd"] == "preload" and model is not None and r.get("model") != model and _engine is not None:
+            if not preload and r and r["cmd"] == "preload" and _engine is not None and (
+                    r.get("model") != model if model is not None else 0 < _ram_gb() < 12):
                 _engine.cancel_event.set()
             self._broadcast()
 
@@ -3126,7 +3129,7 @@ def _handle_line(line):
             jobs.make_way(a.get("model") or (a.get("base") or {}).get("model"))
             jobs.put_at(job, at)
             return
-        jobs.make_way(None if cmd == "preload" else (a.get("model") or (a.get("base") or {}).get("model")))
+        jobs.make_way(a.get("model") or (a.get("base") or {}).get("model"), preload=cmd == "preload")
         # Image -> prompt is quick and the user is waiting on it, so it jumps the queue.
         jobs.put(job, front=cmd in ("fibo_caption", "interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))
         return

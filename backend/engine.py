@@ -4364,8 +4364,12 @@ class Engine:
                     raise Cancelled()
                 except mlx_engine.EngineError as e:
                     return {"skipped": str(e)}
-            elif spec.get("family") in ("sd15", "sdxl") and self._sdxl_mlx_preload(args, model_id, spec):
-                pass  # ⚡ SDXL / Pony: the fast engine is what Create will use
+            elif spec.get("family") in ("sd15", "sdxl") and (fast := self._sdxl_mlx_preload(args, model_id, spec)):
+                if fast == "failed":
+                    # a getting-ready load that fails (on 8 GB usually a GPU timeout: memory is short right after
+                    # another big model) doesn't go on to a slow PyTorch load: that held up the next job for minutes
+                    return {"skipped": "the fast engine couldn't load it just now; it loads when you make a picture"}
+                # ⚡ SDXL / Pony: the fast engine is what Create will use
             else:
                 if self.is_lean(spec):
                     return {"skipped": "loaded with each picture to save memory"}
@@ -4385,7 +4389,7 @@ class Engine:
 
     def _sdxl_mlx_preload(self, args, model_id, spec):
         """Preload for SDXL / Pony: load it on the fast engine (not PyTorch, which Create would only unload again).
-        False when this model is made with PyTorch (then the normal preload runs)."""
+        False when this model is made with PyTorch (then the normal preload runs); "failed" when the fast load failed."""
         import mlx_engine
         import sdxl_mlx
         if sdxl_mlx.why_not(args, {}) is not None or any(t[0] == model_id for t in self._sdxl_mlx_failed):
@@ -4402,7 +4406,7 @@ class Engine:
             print(f"[sdxl-mlx] preload failed on {model_id}: {e}", flush=True)
             self._sdxl_mlx_failed.add((model_id, (), vae_file or None, ()))
             self.sdxl_mlx.stop()
-            return False
+            return "failed"
         return True
 
     # ------------------------------------------------------------ content filter

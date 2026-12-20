@@ -175,7 +175,7 @@ def test_engine_falls_back_and_frees_memory():
 def test_preload_readies_the_fast_engine_not_pytorch():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     pre = src[src.index("    def preload(self"):src.index("    def _sdxl_mlx_preload(")]
-    assert pre.index('spec.get("family") in ("sd15", "sdxl") and self._sdxl_mlx_preload(') < pre.index("self.load(model_id, force=force")
+    assert pre.index('spec.get("family") in ("sd15", "sdxl") and (fast := self._sdxl_mlx_preload(') < pre.index("self.load(model_id, force=force")
 
 
 def test_freeu_runs_on_the_fast_engine():
