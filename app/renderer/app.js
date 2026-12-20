@@ -1857,7 +1857,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.49";
+const APP_VERSION = "1.6.50";
 // 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
 // each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
 // Same list as engine.REGIONS_BY_PARTS.
