@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.50
+- 🖐 Fix hands on FLUX.2 Klein: 6 steps for each hand's crop (`HAND_STEPS_KLEIN`; Klein's default is 4), the most reported fix for Klein's hands; only the hand crops take longer.
 - 👥 More person-swap LoRAs, as Edit with words recipes (Image to image's 🕺 card and Chain): 🧬 Smart character swap (Klein 9B, Hugging Face ameno-tech, Apache-2.0, trigger jhuangswap), 👤 Replace character (Klein 9B, Civitai 2829085 v3192138, FLUX non-commercial), 🧍 Body swap (BFS, MIT: Qwen-Image 2.1 Edit, and Krea 2 experimental), and BFS's Krea 2 head swap v1.1 for 🧑 Head swap. Recipes can have a `krea2` file and a `prompt_krea2` wording; Qwen/Krea-only recipes switch the edit model (and back), 9B-only ones run on 9B (Chain too: `flowRecipeModel`).
 - ⤓ A recipe's LoRA is fetched as soon as it's picked (and by ✨ Edit if it's still missing), instead of a button to press; 🎚 Use its LoRA (on by default; `recipeLoraOffs` / a Chain step's `recipeLoraOff`) runs the recipe's words alone. Chain templates: Smart character swap (Klein 9B), whole body (BFS, Qwen-Image 2.1). test_swap_loras.py.
 - 🧑 Person swaps blend only what the model really changed (`change_matte`: the colour difference, the big connected shape of the new person with its holes filled, a photo-like edge, never outside the painted / boxed area). Before, a ▭ box was faded in over ~5 % of the picture: soft halos round the new hair and a seam where it crossed the other person. test_char_swap_card.py.

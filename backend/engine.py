@@ -469,6 +469,8 @@ def ip_scale(family, scale, take=None):
     return scale
 
 
+HAND_STEPS_KLEIN = 6  # 🖐 Fix hands on FLUX.2 Klein: steps for each hand's crop (its default is 4)
+
 # 🧑 the recipes that change one person: a painted or boxed person is cropped to closely (see edit_words)
 PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose", "smart_swap", "replace_character", "body_swap")
 
@@ -10168,6 +10170,10 @@ class Engine:
         self.loaded_key = None
         self.family = spec["family"]
         steps = int(spec["defaults"]["steps"])
+        if hands and edit and spec["family"] == "flux2":
+            # 🖐 FLUX.2 Klein draws hands better past its 4 steps (fingers separate, fewer melted hands): 6 for the
+            # hand's small crop only, so it's ~1.5× that crop's time, not the whole picture's
+            steps = max(steps, HAND_STEPS_KLEIN)
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
         tin, tout = tmp / f"{what}_in_{os.getpid()}.png", tmp / f"{what}_out_{os.getpid()}.png"
