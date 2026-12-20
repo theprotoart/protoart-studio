@@ -6812,7 +6812,7 @@
             <button :class="{on: !['model', 'h3', 'fast', 'fill', 'qwen'].includes(form.outpaint_engine)}" @click="form.outpaint_engine = 'klein'"
                     title="FLUX.2 Klein with fal's outpaint LoRA: works on any picture, whatever model made it">✨ FLUX.2 + outpaint LoRA</button>
             <button :class="{on: form.outpaint_engine === 'model'}" @click="form.outpaint_engine = 'model'"
-                    title="The SD 1.5 / SDXL model picked at the top (or its inpainting model)">The model at the top</button>
+                    :title="outpaintAuto() ? 'The model at the top (' + (currentModel.label || '').split(' · ')[0] + ') expands its own way: ' + ({ klein: 'FLUX.2 + outpaint LoRA', fill: 'FLUX.1 Fill', qwen: 'Qwen-Image 2.1', h3: 'MiniMax-H3', fast: 'it redraws around your picture' })[outpaintAuto()] : 'The SD 1.5 / SDXL model picked at the top (or its inpainting model)'">The model at the top</button>
             <button v-if="expandFastModel()" :class="{on: form.outpaint_engine === 'fast'}" @click="form.outpaint_engine = 'fast'"
                     :title="expandFastModel().label + ' redraws the bigger picture from your prompt (describe the whole scene), then your picture is put back exactly: quick, and in that model\'s look'">⚡ {{ FAMILY_LABEL[expandFastModel().family] || expandFastModel().label }}</button>
             <button v-if="editModelFill() && editModelFill().cached" :class="{on: form.outpaint_engine === 'fill'}" @click="form.outpaint_engine = 'fill'"

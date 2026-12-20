@@ -863,6 +863,15 @@ const CHECK = `
       ["tools-perspective-guides", async (vm) => {  // (screenshot: 📐 the guides on the picture)
         if (!vm.ppersp) return;
         vm.ppersp.mode = "vh"; vm.ppersp.view = "edit"; await new Promise((r) => setTimeout(r, 80)); }],
+      ["i2i-expand-top-klein", async (vm) => {  // ↔ Expand with “The model at the top” = FLUX.2 Klein: Klein's own way (not “SD 1.5 / SDXL only”)
+        const k = vm.models.find((m) => m.id === "flux2_klein_mlx_q4");
+        if (!k) return;
+        const old = vm.form.model;
+        vm.form.model = k.id; vm.tab = "i2i"; vm.setI2iMode("outpaint"); vm.form.outpaint_engine = "model";
+        await new Promise((r) => setTimeout(r, 60));
+        if (vm.outpaintAuto() !== "klein") window.__errors.push("i2i-expand-top-klein: " + vm.outpaintAuto());
+        if (vm.i2iModeWhy("outpaint")) window.__errors.push("i2i-expand-top-klein: still blocked: " + vm.i2iModeWhy("outpaint"));
+        vm.form.model = old; vm.form.outpaint_engine = "klein"; }],
       ["create-zphoto", (vm) => {  // 📷 Z-Photo styles: the prompt goes into the brief, comes back out; the photo refiner is Hi-res fix
         vm.tab = "create"; vm.ptool = "film"; vm.form.prompt = "a woman reading on a train"; vm.form.negative_prompt = "";
         vm.applyFilmLook("zp_phone");

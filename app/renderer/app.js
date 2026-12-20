@@ -2517,7 +2517,8 @@ const protoartApp = createApp({
               "<b>🖐 Better hands from Fix hands on FLUX.2 Klein</b>: each hand is now redrawn in 6 steps instead of Klein's usual 4, which is what people found fixes most of Klein's bad hands (fingers come apart, fewer melted hands). Only the small square around each hand is redrawn, so a picture takes a little longer per hand, not 50 % longer overall.",
               "<b>🧠 The model in every queue row</b>: Image to image's jobs (Edit with words, Character into pose, Replace subject…) now say which model they run on, like Create's.",
               "<b>↔ ↕ Chain steps resize more freely</b>: a grip shows on the left and right edges and the bottom of the step under the mouse; drag a side edge up or down too and the step gets taller with it; steps can now be up to 1600 px wide. The “Next:” row is centred, so ＋ ✋ Touch up sits in the middle.",
-              "<b>Fixes</b>: the ✕ on a LoRA in Create's list is small again, at the end of its row (the new on/off tick had pushed it onto a wide line of its own). A FLUX.2 Klein LoRA made for the other size (like KLEIN_QualityFixer, for 9B, on a job that runs on 4B) is now left out with a note, instead of stopping the job.",
+              "<b>↔ Expand with the model at the top works with FLUX.2 Klein</b> (and FLUX.1 Fill, Qwen-Image 2.1, MiniMax-H3 or a ⚡ fast model): it uses that model's own way of expanding, instead of saying only SD 1.5 and SDXL can.",
+                            "<b>Fixes</b>: the ✕ on a LoRA in Create's list is small again, at the end of its row (the new on/off tick had pushed it onto a wide line of its own). A FLUX.2 Klein LoRA made for the other size (like KLEIN_QualityFixer, for 9B, on a job that runs on 4B) is now left out with a note, instead of stopping the job.",
             ] },
             { h: "1.6.48: select by hand in Chain", items: [
               "<b>📁 Folders in ⭐ My chains</b> (Chain → 📚 Templates), like Procreate's stacks: drag a saved chain onto the middle of another and both go into a new folder; drop more onto the folder to add them. Click a folder to open it; take a chain out with ⤴ or by dragging it onto “← My chains”. Right-click a folder to rename it or 📤 unstack it (every chain back, the folder gone). A folder left with one chain empties itself. Dropping on the left or right edge of a card still just moves it",
@@ -12934,6 +12935,15 @@ const protoartApp = createApp({
       const id = this.editModelId();
       return id === "h3_image" ? 15 : id === "flux3_klein_mlx_q4" ? 9 : /^qwen21_/.test(id) ? (this.sys.ram_gb && this.sys.ram_gb < 16 ? 3 : 5) : KREA2_EDIT_IDS.includes(id) ? 1 : 3;
     },
+    outpaintAuto() {  // ↔ “The model at the top” when it isn't SD 1.5 / SDXL: that model's own way of expanding, else ""
+      const m = this.currentModel;
+      if (!m || (["sd15", "sdxl"].includes(m.family) && m.engine !== "mlx")) return "";
+      if (KLEIN_EDIT_IDS.includes(m.id) || (m.family === "flux2" && m.engine === "mlx")) return "klein";
+      if (m.id === "flux_fill_mlx" && this.editModelFill() && this.editModelFill().cached) return "fill";
+      if (m.family === "qwen21" && this.editModelQwen()) return "qwen";
+      if (m.id === "h3_image" && this.editModelH3()) return "h3";
+      return this.expandFastModel() ? "fast" : "";
+    },
     expandFastModel() {  // ↔ Expand with the ⚡ fast-engine model at the top (Z-Image Turbo…): ones that start from a picture
       const m = this.currentModel;
       return m && m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached !== false ? m : null;
@@ -15129,6 +15139,11 @@ const protoartApp = createApp({
                                             ? { words: { ...(f.tf.words || {}) }, pics: { ...(f.tf.pics || {}) } } : null });
         return;
       }
+      if (f.i2i_mode === "outpaint" && f.outpaint_engine === "model" && this.outpaintAuto()) {
+        // ↔ “The model at the top” is a Klein, FLUX.1 Fill, Qwen-Image, MiniMax-H3 or a ⚡ fast model: its own way of expanding
+        f.outpaint_engine = this.outpaintAuto();
+        this.status = "↔ Expanding with " + (this.currentModel.label || "").split(" · ")[0] + "'s own way of filling (" + ({ klein: "FLUX.2 + outpaint LoRA", fill: "FLUX.1 Fill", qwen: "Qwen-Image 2.1", h3: "MiniMax-H3", fast: "⚡ redraw around" })[f.outpaint_engine] + ")";
+      }
       if (f.i2i_mode === "outpaint" && f.outpaint_engine !== "model") {  // ↔ Expand with FLUX.2 Klein + outpaint LoRA
         const o = f.outpaint;
         if (!(o.left || o.right || o.top || o.bottom)) return (this.error = "Choose how far to expand on at least one side.");
@@ -15343,7 +15358,7 @@ const protoartApp = createApp({
       if (mode === "change" && !sd && !fast) return `${name} can't start from a picture: pick an SD 1.5, SDXL, Z-Image, ERNIE, FLUX or Klein model at the top`;
       if (mode === "inpaint" && !sd && !this.installedModels.some((x) => x.inpaint))
         return `${name} can't redraw a painted part: Inpaint uses an SD 1.5 / SDXL model (pick one at the top) or ✨ Edit with words`;
-      if (mode === "outpaint" && !sd && this.form.outpaint_engine === "model")
+      if (mode === "outpaint" && !sd && this.form.outpaint_engine === "model" && !this.outpaintAuto())
         return `${name} can't expand a picture: Expand with FLUX.2 Klein or the quick fill (in Expand's settings), or pick an SD 1.5 / SDXL model`;
       return "";
     },
