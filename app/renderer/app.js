@@ -1971,6 +1971,7 @@ const QUICK_TOOLS = [
   { id: "lensblur", icon: "🔭", label: "Lens blur", text: "Portrait mode: soft background", tip: "🔭 Lens blur with its usual settings (the front stays sharp)" },
   { id: "colorize", icon: "🎨", label: "Colourise", text: "Colour for black-and-white photos", tip: "🎨 Colourise with DDColor" },
   { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
+  { id: "perspective", icon: "📐", label: "Perspective", text: "Straighten buildings and walls", tip: "📐 Perspective: drag guides onto edges that should be straight, or ⚡ Auto" },
 ];
 // 📸 Real photo (Create → prompt tools): five habits that make people in pictures look photographed, not drawn (from a
 // community guide: one real light, real skin, small flaws, a real camera, film colour). Each adds a few comma-free
@@ -2097,7 +2098,7 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
-  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.MoodboardMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
+  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.PerspectiveMixin, window.MoodboardMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
@@ -2486,6 +2487,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.50: swap a character", items: [
+              "<b>📐 Perspective</b> (Tools → ⚡ Quick tools, or 📐 Perspective beside ✂ Crop; also Image to image's 📐 straighten, and the Library's picture menu): straighten leaning buildings and walls seen at an angle. Drag the yellow guides onto edges that should be straight: <b>⇕ Verticals</b> (two upright lines), <b>⇔ Horizontals</b> (two level ones), <b>✥ Both</b>, or <b>▭ Rectangle</b> (the four corners of a window, a painting, a sign). <b>⚡ Auto</b> finds the edges for you (Auto correct: verticals, horizontals or both). <b>Intensity</b> goes from none to fully straight, 👁 Result shows it live, and ✂ Crop to fit cuts it to the biggest straight-edged rectangle. Saved as a new picture; the original stays.",
               "<b>🕺 Swap a character</b> (Image to image, its own big card): two clear jobs. <b>🔄 Put this person in that picture</b>: Picture 1 is the picture to change (who goes out: their pose, place, background and light stay), Picture 2 is who goes in (their face, hair, body and outfit). <b>🦴 Copy a pose</b>: Picture 1 is the person, Picture 2 the pose. Under <b>How</b> the way that suits most Macs is picked for you (✨ Standard: no download); the Replace subject LoRA, MiniMax-H3 and “only a painted part” are there too, and ⇄ swaps the two pictures if they went in the wrong way round. Chain → 📚 Templates → Faces &amp; people has the same two as plain two-picture templates. Only people who agreed to it.",
               "<b>📐 Small · Medium · Large for every model, ★ the ideal one</b> (Create → Size): every model type now has the same three sizes on the Max size knob, and ★ marks the size its makers recommend, with a line under the knob saying it (“★ Ideal for SDXL: Medium (1024)”). Models made for big pictures get an XL (MiniMax-H3 its 16 MP too). FLUX.1 and FLUX.2 Klein start at 768 now (512 was too small for them), and FLUX 3 Klein's Large is BFL's 1.5K (1448).",
               "<b>🧠 The model in every queue row</b>: Image to image's jobs (Edit with words, Character into pose, Replace subject…) now say which model they run on, like Create's.",
@@ -3795,6 +3797,13 @@ const protoartApp = createApp({
           ] },
         { id: "tools", go: "tools", icon: "🧰", title: "Tools", summary: "Enhance, 🎚 adjust, restore faces, 🩹 remove objects, ✒️ vectorize, 🔌 patchbay, image → prompt, convert files",
           sections: [
+            { h: "📐 Straighten a leaning building or a wall seen at an angle (Perspective)", items: [
+              "Put the picture in Tools and press <b>📐 Perspective</b> (a ⚡ Quick tool, or the button beside ✂ Crop). In Image to image it's <b>📐 straighten</b> under the picture; in the Library, right-click a picture.",
+              "Press <b>⚡ Auto</b> to let the app find the straight edges (Auto correct says which: verticals, horizontals or both), or place the guides yourself:",
+              "<b>⇕ Verticals</b>: drag the two yellow lines onto edges that should stand upright (the sides of a building, a door frame, a lamp post). <b>⇔ Horizontals</b>: onto edges that should be level (a roof line, a window sill). <b>✥ Both</b>: all four. <b>▭ Rectangle</b>: drag the four corners onto something that's really a rectangle (a window, a painting, a screen) to see it square-on.",
+              "<b>👁 Result</b> shows the straightened picture straight away. Lower <b>Intensity</b> to leave a little lean (tall buildings often look more natural at 70–90). <b>✂ Crop to fit</b> (on) cuts the result to the biggest straight-edged rectangle; off keeps the whole picture with see-through corners.",
+              "<b>📐 Save the straightened copy</b>: a new picture in the Library (the original stays). From Tools or Image to image it becomes the picture you're working on.",
+            ] },
             { h: "🧥 3D Mockup: your design on a 3D T-shirt, hoodie, pants, shorts, tote bag or cap", items: [
               "Open <b>Tools → 🎛 All modules → 🧥 3D Mockup → Open 3D Mockup</b>. The picture in 1 · Picture (if any) goes on the front. <b>Drag</b> on the garment to turn it, <b>scroll</b> to zoom.",
               "<b>All-over print</b>: a picture repeated over the whole garment (best with a 🔁 seamless pattern from Image to image). <b>Tile size</b> sets how big each repeat is; Turn and Shift move it. From the Library: open a picture → <b>🧥 On a 3D garment</b>. A front or back print can be made bigger than its print area (Size up to 300%): it spreads towards the sides.",
@@ -8802,10 +8811,11 @@ const protoartApp = createApp({
       const run = { enhance: () => this.toolEnhance(), faces: () => this.toolRestore(), cutout: () => this.toolCutout(),
                     film: () => this.toolFilm(), relight: () => this.toolRelight(), depth: () => this.toolDepth(),
                     vectorize: () => this.toolVectorize(), colorize: () => this.toolColorize(),
+                    perspective: () => this.perspOpen(this.tool.source.image_id != null ? { id: this.tool.source.image_id, path: this.tool.source.path } : this.tool.source.path, "tools"),
                     lensblur: () => { this.post.dfxPick = "lens_blur"; return this.toolDepthFx(); } }[id];
       if (!run) return;
       await run();
-      if (!this.error) this.quickLast = q.label;
+      if (!this.error && id !== "perspective") this.quickLast = q.label;  // (📐 opens its own window)
     },
     patchSave() {
       saveJSON("protoart.patch", this.patch.cables);

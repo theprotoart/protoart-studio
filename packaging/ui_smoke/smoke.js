@@ -824,6 +824,39 @@ const CHECK = `
         if (!t.some((x) => x.label.startsWith("Small")) || !t.some((x) => x.label.startsWith("Large"))) window.__errors.push("create-size-ideal: " + t.map((x) => x.label));
         if (vm.idealTier && !document.querySelector(".size-ideal")) window.__errors.push("create-size-ideal: no ★ line");
         document.querySelector(".size-console")?.scrollIntoView({ block: "center" }); }],
+      ["tools-perspective", async (vm) => {  // 📐 Perspective: guides to drag, the four ways, the live result (CSS matrix3d)
+        const c = document.createElement("canvas"); c.width = 1200; c.height = 900; const x = c.getContext("2d");
+        x.fillStyle = "#cfe0f2"; x.fillRect(0, 0, 1200, 900); x.fillStyle = "#6a7f9a";
+        x.beginPath(); x.moveTo(400, 150); x.lineTo(800, 150); x.lineTo(950, 850); x.lineTo(250, 850); x.fill();
+        x.strokeStyle = "#222"; x.lineWidth = 5; for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(400 + 50 * i, 150); x.lineTo(250 + 87.5 * i, 850); x.stroke(); }
+        const url = c.toDataURL(), old = vm.fileUrl; if (!vm._ppPatched) { vm.fileUrl = (p) => (p === "/tmp/lean.png" ? url : old(p)); vm._ppPatched = true; }
+        vm.error = ""; vm.tab = "tools"; vm.perspOpen("/tmp/lean.png", "tools");
+        await new Promise((r) => setTimeout(r, 400));
+        const pp = vm.ppersp;
+        if (!pp || pp.W !== 1200) return window.__errors.push("tools-perspective: picture not loaded " + (pp && pp.W));
+        if (document.querySelectorAll(".persp-dot").length !== 4) window.__errors.push("tools-perspective: verticals should have 4 handles");
+        for (const [m, n] of [["h", 4], ["rect", 4], ["vh", 8]]) {
+          pp.mode = m; await new Promise((r) => setTimeout(r, 40));
+          if (document.querySelectorAll(".persp-dot").length !== n) window.__errors.push("tools-perspective: " + m + " handles " + document.querySelectorAll(".persp-dot").length);
+        }
+        pp.mode = "v"; pp.g.v = [[[400, 150], [250, 850]], [[800, 150], [950, 850]]];
+        // dragging a handle moves its point
+        await new Promise((r) => setTimeout(r, 40));
+        const dot = document.querySelector(".persp-dot"), k = vm.perspScale(), rb = dot.getBoundingClientRect();
+        const ev = (t, X, Y) => new PointerEvent(t, { clientX: X, clientY: Y, bubbles: true, pointerId: 1 });
+        dot.dispatchEvent(ev("pointerdown", rb.left + 9, rb.top + 9));
+        document.querySelector(".persp-backdrop").dispatchEvent(ev("pointermove", rb.left + 9 + 10 * k, rb.top + 9));
+        document.querySelector(".persp-backdrop").dispatchEvent(ev("pointerup", rb.left + 9 + 10 * k, rb.top + 9));
+        if (Math.abs(pp.g.v[0][0][0] - 410) > 1) window.__errors.push("tools-perspective: drag moved it to " + pp.g.v[0][0][0]);
+        pp.g.v[0][0] = [400, 150];
+        pp.view = "after"; await new Promise((r) => setTimeout(r, 80));
+        const im = document.querySelector(".persp-after img");
+        if (!im || !/matrix3d/.test(im.style.transform)) window.__errors.push("tools-perspective: no live result");
+        if (!/× \d+ px/.test(vm.perspSizeText())) window.__errors.push("tools-perspective: size " + vm.perspSizeText());
+        if (vm.error) window.__errors.push("tools-perspective: " + vm.error); }],
+      ["tools-perspective-guides", async (vm) => {  // (screenshot: 📐 the guides on the picture)
+        if (!vm.ppersp) return;
+        vm.ppersp.mode = "vh"; vm.ppersp.view = "edit"; await new Promise((r) => setTimeout(r, 80)); }],
       ["create-zphoto", (vm) => {  // 📷 Z-Photo styles: the prompt goes into the brief, comes back out; the photo refiner is Hi-res fix
         vm.tab = "create"; vm.ptool = "film"; vm.form.prompt = "a woman reading on a train"; vm.form.negative_prompt = "";
         vm.applyFilmLook("zp_phone");

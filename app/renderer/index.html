@@ -3470,6 +3470,7 @@
           <button class="ghost small" @click="editIn(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path})"
                   :title="'Open the picture in ' + editorName()">✏️ Edit in {{ editorName() }}</button>
           <button class="ghost small" @click="pcropOpen(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : tool.source.path)" title="✂ Crop it: the cropped copy is saved in the Library">✂ Crop</button>
+          <button class="ghost small" @click="perspOpen(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : tool.source.path, 'tools')" title="📐 Straighten leaning buildings and walls: the straightened copy is saved in the Library and used here">📐 Perspective</button>
           <button class="ghost small" @click="closeAdjust(); closePuppet(); tool.source=null; tool.latest=null; tool.healing=false"
                   title="Take this picture out of Tools (the file itself isn't deleted)">✕ Remove picture</button>
         </div>
@@ -5384,12 +5385,12 @@
           </div>
           </div>
           </div>
-          <span class="i2i-src-links"><button class="link" @click="pcropOpen(form.init_image, true)" title="✂ Crop the picture (free, or a shape such as 1:1 or 16:9): the cropped copy is saved in the Library and used here">✂ crop</button>
+          <span class="i2i-src-links"><button class="link" @click="pcropOpen(form.init_image, true)" title="✂ Crop the picture (free, or a shape such as 1:1 or 16:9): the cropped copy is saved in the Library and used here">✂ crop</button><button class="link" @click="perspOpen(form.init_image, 'i2i')" title="📐 Straighten leaning buildings and walls (a perspective fix): the straightened copy is saved in the Library and used here">📐 straighten</button>
           <button class="link" @click="form.init_image = ''; controlMap = null">remove</button></span>
         </div>
         <div v-else class="i2i-src" :class="{over: startDragOver}" @dragover.prevent="startDragOver=true" @dragleave="startDragOver=false" @drop.prevent="onStartDrop" title="Drop another picture here to replace this one">
           <img :src="fileUrl(form.init_image)" @load="onInitLoad">
-          <span class="i2i-src-links"><button class="link" @click="pcropOpen(form.init_image, true)" title="✂ Crop the picture (free, or a shape such as 1:1 or 16:9): the cropped copy is saved in the Library and used here">✂ crop</button>
+          <span class="i2i-src-links"><button class="link" @click="pcropOpen(form.init_image, true)" title="✂ Crop the picture (free, or a shape such as 1:1 or 16:9): the cropped copy is saved in the Library and used here">✂ crop</button><button class="link" @click="perspOpen(form.init_image, 'i2i')" title="📐 Straighten leaning buildings and walls (a perspective fix): the straightened copy is saved in the Library and used here">📐 straighten</button>
           <button class="link" @click="form.init_image = ''; controlMap = null">remove</button></span>
         </div>
         <input ref="startPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="onStartPicked">
@@ -8845,6 +8846,48 @@
         <button class="ghost" :disabled="pcrop.busy" @click="pcrop = null">Cancel</button></div>
     </div>
   </div>
+  <div v-if="ppersp" class="crop-backdrop persp-backdrop" @pointermove="perspMove" @pointerup="perspUp">
+    <div class="crop-card persp-card" role="dialog" aria-label="Straighten the perspective">
+      <div class="crop-head"><b>📐 Perspective</b><span class="hint">drag the yellow guides onto edges that should be straight · saved as a new picture (the original stays)</span></div>
+      <div class="persp-tools">
+        <button class="persp-auto" :disabled="ppersp.finding || !ppersp.W" @click="perspAutoFind" title="Find the picture's long upright and level edges and straighten them">{{ ppersp.finding ? 'Looking…' : '⚡ Auto' }}</button>
+        <div class="seg persp-modes" role="group" aria-label="Guides">
+          <button v-for="m in perspModes" :key="m.id" :class="{on: ppersp.mode === m.id}" @click="ppersp.mode = m.id; ppersp.view = 'edit'" :title="m.tip"><span class="persp-ico">{{ m.icon }}</span> {{ m.label }}</button>
+        </div>
+      </div>
+      <div class="persp-sliders">
+        <label class="persp-row"><span>Intensity</span>
+          <input type="range" min="0" max="100" step="1" v-model.number="ppersp.amount" title="How much of the correction: 100 makes the guides fully straight, less leaves a little lean (often looks more natural for tall buildings)">
+          <span class="mod-val">{{ ppersp.amount }}</span></label>
+        <label class="persp-row"><span>Auto correct</span>
+          <select :value="ppersp.auto" @change="perspSetAuto($event.target.value)" title="What ⚡ Auto straightens">
+            <option v-for="a in perspAutoKinds" :key="a.id" :value="a.id">{{ a.label }}</option></select></label>
+        <label class="check" title="Cut the result to the biggest straight-edged rectangle inside it (off: the whole picture, with see-through corners)"><input type="checkbox" v-model="ppersp.crop"> ✂ Crop to fit</label>
+      </div>
+      <div class="seg persp-view" role="group" aria-label="View">
+        <button :class="{on: ppersp.view === 'edit'}" @click="ppersp.view = 'edit'" title="Your picture with the guides to drag">✋ Guides</button>
+        <button :class="{on: ppersp.view === 'after'}" :disabled="!perspSolved()" @click="ppersp.view = 'after'" title="The straightened picture, as it will be saved">👁 Result</button>
+      </div>
+      <div class="crop-stage-wrap persp-stage-wrap">
+        <div v-show="ppersp.view === 'edit' || !ppersp.W" class="persp-stage" :style="ppersp.W ? {width: ppersp.W * perspScale() + 'px', height: ppersp.H * perspScale() + 'px'} : null">
+          <img :src="fileUrl(ppersp.path)" @load="perspLoaded" draggable="false" alt="">
+          <svg v-if="ppersp.g" class="persp-guides" :width="ppersp.W * perspScale()" :height="ppersp.H * perspScale()">
+            <line v-for="(l, li) in perspHandles().lines" :key="'l' + li" :x1="l[0]" :y1="l[1]" :x2="l[2]" :y2="l[3]" />
+          </svg>
+          <i v-for="d in perspHandles().dots" :key="d.key" class="persp-dot" :style="{left: d.x + 'px', top: d.y + 'px'}"
+             @pointerdown.prevent.stop="perspDown($event, d)" title="Drag onto a straight edge"></i>
+        </div>
+        <div v-if="ppersp.view === 'after' && perspAfterStyle()" class="persp-after" :style="perspAfterStyle().frame">
+          <img :src="fileUrl(ppersp.path)" :style="perspAfterStyle().img" draggable="false" alt="">
+        </div>
+      </div>
+      <p v-if="ppersp.note" class="hint persp-note">{{ ppersp.note }}</p>
+      <p v-else-if="ppersp.W && !perspSolved()" class="hint persp-note">⚠ These guides can't be straightened (lines crossing, or too close together): spread them out along straight edges.</p>
+      <div class="row crop-foot"><span class="hint">{{ perspSizeText() }}<template v-if="ppersp.W"> from {{ ppersp.W }} × {{ ppersp.H }}</template></span><span class="grow"></span>
+        <button class="primary" :disabled="!perspSolved() || ppersp.busy" @click="perspSave">{{ ppersp.busy ? 'Saving…' : '📐 Save the straightened copy' }}</button>
+        <button class="ghost" :disabled="ppersp.busy" @click="ppersp = null">Cancel</button></div>
+    </div>
+  </div>
   <div v-if="ctx" class="ctx-backdrop" @click="ctx = null" @contextmenu.prevent="ctx = null">
     <div class="ctx-menu" :style="{left: ctx.x + 'px', top: ctx.y + 'px'}" @click.stop>
       <div class="ctx-title">{{ ctx.ids.length > 1 ? ctx.ids.length + ' pictures' : 'Picture #' + ctx.r.id }}</div>
@@ -8852,6 +8895,7 @@
       <button v-if="ctx.ids.length === 1" @click="savePictureAs(ctx.r); ctx = null">💾 Save picture as…</button>
       <button v-if="ctx.ids.length === 1" @click="copyPicture(ctx.r); ctx = null">⧉ Copy picture</button>
       <button v-if="ctx.ids.length === 1" @click="pcropOpen(ctx.r); ctx = null">✂ Crop…</button>
+      <button v-if="ctx.ids.length === 1" @click="perspOpen(ctx.r); ctx = null">📐 Perspective…</button>
       <button v-if="ctx.ids.length === 1" @click="toggleStar(ctx.r); ctx = null">{{ ctx.r.starred ? '★ Unstar' : '☆ Star' }}</button>
       <div class="ctx-colors"><span class="hint">🏷 Colour</span><span class="color-swatches" role="group" aria-label="Colour tag">
         <button v-for="c in LIB_COLORS" :key="'cx' + c" class="swatch" :class="['c-' + c, {on: ctx.ids.length === 1 && ctx.r.color === c}]" :title="c" :aria-label="'Tag ' + c" @click="setColor(ctx.ids, c); ctx = null"></button>
@@ -9080,6 +9124,7 @@
           <button @click="openAdjust(detail)" title="Opens it in Tools with Lightroom-style light and colour sliders and Color Efex-style filters; saves an adjusted copy">🎚 Adjust</button>
           <button @click="editIn(detail)" :title="'Open in ' + editorName() + '; saved edits come back to the Library'">✏️ Edit in {{ editorName() }}</button>
           <button @click="pcropOpen(detail)" title="✂ Crop: free, or a shape such as 1:1, 4:5 or 16:9. The cropped copy is saved as a new picture">✂ Crop</button>
+          <button @click="perspOpen(detail)" title="📐 Perspective: straighten leaning buildings and walls. The straightened copy is saved as a new picture">📐 Perspective</button>
           <button v-if="originalOf(detail)" @click="editWithOriginal(detail)" :title="'Open this picture and the picture it was made from together in ' + editorName() + ': copy what you need from the original (a face, a hand…) onto this one, save it (⌘S) and the edited version comes back to the Library'">✏️ Edit with its original</button>
           <button @click="compressOne(detail)" title="Export a smaller copy that looks the same, or resize / convert it (Library → Batch edit &amp; export)">🗜 Compress / export…</button>
           <button @click="savePictureAs(detail)" title="Save a copy of the picture where you choose (it also stays in the Library)">💾 Save as…</button>
@@ -9239,6 +9284,7 @@
 <script src="mockup3d.js"></script>
 <script src="i18n.js"></script>
 <script src="crop.js"></script>
+<script src="perspective.js"></script>
 <script src="moodboard.js"></script>
 <script src="app.js"></script>
 </body>

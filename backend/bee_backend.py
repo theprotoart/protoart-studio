@@ -233,6 +233,18 @@ def move_downloads(a, emit_progress):
     return {"moved": moved, "skipped": skipped, "gb": round(total / 1e9, 1)}
 
 
+def _persp_src(a):
+    """📐 the picture to straighten: a Library picture's file (by id), else the path given."""
+    p = a.get("path")
+    if a.get("image_id") is not None:
+        rec = library.get_image(int(a["image_id"]))
+        if rec:
+            p = rec["path"]
+    if not p or not os.path.isfile(str(p)):
+        raise ValueError("That picture wasn't found.")
+    return str(p)
+
+
 def job_model_label(cmd, a):
     """🧠 The name of the model a job without a "model" uses (Edit with words and the other Image to image jobs),
     for its row in the queue. "" when it can't be told."""
@@ -902,6 +914,30 @@ def handle_quick(cmd, a):
         try:
             return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit,
                                              extra={"crop": {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}}, suffix="cropped")
+        finally:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
+    if cmd == "perspective_auto":  # 📐 ⚡ Auto: the picture's long upright and level straight edges, as guide lines
+        import perspective
+        return perspective.auto_guides(_persp_src(a))
+    if cmd == "perspective_save":  # 📐 the picture straightened by the guides, saved as a new Library picture
+        import uuid
+        import edits
+        import perspective
+        src_path = _persp_src(a)
+        out = perspective.warp(src_path, a.get("src"), a.get("dst"), crop=a.get("crop", True) is not False, box=a.get("box"))
+        tmp_dir = os.path.realpath(str(paths.HOME / "adjust"))
+        os.makedirs(tmp_dir, exist_ok=True)
+        f = os.path.join(tmp_dir, f"persp_{uuid.uuid4().hex[:8]}.png")
+        out.save(f)
+        info = {"source_id": a.get("image_id"), "source_path": src_path, "editor": "Perspective", "settings": {}}
+        try:
+            return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit,
+                                             extra={"perspective": {"mode": a.get("mode"), "intensity": a.get("intensity"),
+                                                                    "crop": a.get("crop", True) is not False}},
+                                             suffix="straightened")
         finally:
             try:
                 os.remove(f)
@@ -3170,7 +3206,7 @@ def run_side(mid, cmd, a):
 
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
 # app stays responsive (an unanswered Check used to leave every other button waiting)
-NET_QUICK = ("style_preview_save", "select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
+NET_QUICK = ("perspective_auto", "perspective_save", "style_preview_save", "select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
              "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts", "speed_report")  # (that one isn't online, but can take a while for a big folder)
 
 

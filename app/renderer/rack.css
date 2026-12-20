@@ -3757,3 +3757,26 @@ button.cmp-key.add { opacity: .75; }
 .char-method small { opacity: .75; font-size: 12px; font-weight: 400; }
 .char-method.on { border-color: rgba(var(--accent-rgb, 232,184,74), .9); box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 232,184,74), .6) inset; }
 .char-method.cant { opacity: .5; }
+
+/* 📐 Perspective: guides (yellow lines with round handles) over the picture, and the straightened result live */
+.persp-card { width: min(1180px, 96vw); }
+.persp-tools { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.persp-auto { min-width: 92px; font-weight: 600; }
+.persp-modes button { display: inline-flex; align-items: center; gap: 5px; }
+.persp-ico { font-size: 16px; line-height: 1; }
+.persp-sliders { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.persp-row { display: flex; align-items: center; gap: 8px; }
+.persp-row input[type=range] { width: 220px; }
+.persp-row select { min-width: 190px; }
+.persp-view { align-self: flex-start; }
+.persp-stage-wrap { min-height: 120px; }
+.persp-stage { position: relative; line-height: 0; user-select: none; touch-action: none; overflow: hidden; }
+.persp-stage img { width: 100%; height: 100%; display: block; max-width: none; max-height: none; }
+.persp-guides { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.persp-guides line { stroke: #ffe600; stroke-width: 2.5; filter: drop-shadow(0 0 2px rgba(0,0,0,.7)); }
+.persp-dot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 3px solid #ffe600;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.5); cursor: grab; touch-action: none; z-index: 2; }
+.persp-dot:active { cursor: grabbing; transform: scale(1.15); }
+.persp-after { position: relative; overflow: hidden; line-height: 0; box-shadow: 0 6px 24px rgba(0,0,0,.5); background: repeating-conic-gradient(#2a2c31 0 25%, #222428 0 50%) 0 0 / 16px 16px; }
+.persp-after img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; max-height: none; }
+.persp-note { margin: 0; }
