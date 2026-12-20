@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.50 (in progress)
+- 📐 Create → Size: one table in `sizeTiers` (Small, Medium, Large, the makers' ideal side, then XL / 16 MP for big-picture models); the ideal tier is labelled “★” and `idealTier` shows a line under the knob. “Draft” / “Best” are gone. FLUX.1 / FLUX.2 768–1280 (was 512–1024), FLUX 3 Large 1448 (BFL's 1.5K), FIBO 2 gains Large (1216 ★), Qwen-Image 2.1 Small / Medium / Large. test_model_sizes.py (every model type: Small < Medium < Large and an ideal among its sizes), UI smoke create-size-ideal.
 - 🕺 Image to image → Swap a character (`I2I_GROUPS` "people", `CHAR_SWAP` in i2i_canvas.js: swap = into_pose / replace_subject / character_swap / swap_anything, pose = copy_pose / pose_transfer; `pickCharSwap`, `pickCharMethod` (remembered per job in protoart.charMethod.*), `charSwapPictures` ⇄, `leaveCharSwap`; the other recipe lists hidden there; box captions “who goes out / who goes in”). Chain templates swapperson and copyposesimple. test_char_swap_card.py, UI smoke i2i-char-swap / i2i-char-card.
 - 🧠 Queue rows name the model of jobs without a "model" (`job_model_label`: the edit model, else the default edit model; `model_label` in the snapshot; `jobModel` in both queues).
 - ↔ ↕ Chain steps: wider grab strips with visible grips, side edges also change the height when dragged up or down, `NODE_W_MAX` 900 → 1600; the Next row centred. UI smoke chain-resize-drag checks the edges can really be grabbed.

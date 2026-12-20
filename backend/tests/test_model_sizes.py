@@ -56,3 +56,18 @@ def test_denoise_in_create():
     args = _block("    createArgs(overrides) {", "    cleanExtras(args) {")
     assert "init_image: dn.image" in args and "Number(dn.value) < 1" in args
     assert 'v-if="denoiseOk"' in HTML and "onDnDrop" in HTML
+
+
+def test_every_model_type_has_small_medium_large_and_an_ideal():
+    """Create → Size: Small, Medium and Large for every model type, ★ on the size its makers recommend (one of them)."""
+    tiers = _block("    sizeTiers() {", "    currentTier() {")
+    table = dict(re.findall(r"\b(\w+): \[([\d, ]+)\]", tiers))
+    for f in FAMILIES:
+        assert f in table, f"{f}: not in sizeTiers' table"
+        sides = [int(x) for x in table[f].split(",")]
+        s, m, l, ideal = sides[:4]
+        assert s < m < l, f"{f}: Small < Medium < Large"
+        assert ideal in sides[:3] + sides[4:], f"{f}: ★ ideal {ideal} isn't one of its sizes"
+    assert '{ id: "s", label: "Small"' in tiers and '{ id: "m", label: "Medium"' in tiers and '{ id: "l", label: "Large"' in tiers
+    assert '"Draft"' not in tiers and 'label: "Best"' not in tiers
+    assert "idealTier" in HTML and "the size its makers recommend" in HTML

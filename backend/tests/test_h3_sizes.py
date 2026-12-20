@@ -38,7 +38,7 @@ def test_lcm_and_sixteen_mp_in_the_app():
     worker = (ROOT / "backend" / "h3_worker.py").read_text()
     assert 'os.environ["H3_LCM"] = "1.1,0.9"' in worker
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
-    assert '{ id: "xxl", label: "16 MP", side: 4096 }' in app and 'h3_sampler: this.form.h3_sampler' in app
+    assert '{ id: "xxl", label: "16 MP", side: xxl }' in app and 'h3: [1024, 1280, 1536, 1280, 2048, 4096]' in app and 'h3_sampler: this.form.h3_sampler' in app
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert "form.h3_sampler = 'lcm'" in html and "'2048', '4096']" in html
 

@@ -1110,9 +1110,10 @@
         <div class="span2 size-presets">
           <label>Size <span class="hint">{{ familyLabel }}</span></label>
           <div class="size-console">
-            <rack-switch label="Max size" :spread="sizeTiers.length > 3 ? 170 : 110" :options="sizeTiers.map(t => ({id: t.id, label: t.label, sub: t.side, title: t.side + ' × ' + t.side + ' (keeps the current shape)'}))"
+            <rack-switch label="Max size" :spread="sizeTiers.length > 3 ? 170 : 110" :options="sizeTiers.map(t => ({id: t.id, label: t.label, sub: t.side, title: t.side + ' × ' + t.side + ' (keeps the current shape)' + (t.ideal ? ' · ★ the size its makers recommend' : '')}))"
                          :model-value="currentTier" @update:model-value="id => applyTier(sizeTiers.find(t => t.id === id))"
                          off-label="custom size"></rack-switch>
+            <p v-if="idealTier" class="hint size-ideal" :title="'Small is quicker; Large has more detail but takes longer; well past ★ some models repeat or stretch things'">★ <b>Ideal for {{ familyLabel }}: {{ idealTier.label.replace(' ★', '') }} ({{ idealTier.side }})</b>, the size its makers recommend. Small is quicker, Large more detailed but slower.</p>
             <div class="size-side">
           <div class="aspect-cards" role="group" aria-label="Shape">
             <button v-for="c in aspectCards" :key="c.label" class="aspect-card" :class="{on: c.on}" @click="applySizePreset(c.p)" :title="c.p.label + ': ' + c.w + ' × ' + c.h">

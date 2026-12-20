@@ -816,6 +816,14 @@ const CHECK = `
         await new Promise((r) => setTimeout(r, 150));
         if (vm.error) window.__errors.push("i2i-char-card: " + vm.error);
         document.querySelector(".char-swap")?.scrollIntoView({ block: "start" }); }],
+      ["create-size-ideal", async (vm) => {  // ★ Create → Size: Small / Medium / Large with the makers' size marked
+        if (vm.error) window.__errors.push("create-size-ideal: error showing at the start: " + vm.error);
+        vm.tab = "create"; vm.cfOpen && vm.cfOpen("size");
+        await new Promise((r) => setTimeout(r, 150));
+        const t = vm.sizeTiers;
+        if (!t.some((x) => x.label.startsWith("Small")) || !t.some((x) => x.label.startsWith("Large"))) window.__errors.push("create-size-ideal: " + t.map((x) => x.label));
+        if (vm.idealTier && !document.querySelector(".size-ideal")) window.__errors.push("create-size-ideal: no ★ line");
+        document.querySelector(".size-console")?.scrollIntoView({ block: "center" }); }],
       ["create-zphoto", (vm) => {  // 📷 Z-Photo styles: the prompt goes into the brief, comes back out; the photo refiner is Hi-res fix
         vm.tab = "create"; vm.ptool = "film"; vm.form.prompt = "a woman reading on a train"; vm.form.negative_prompt = "";
         vm.applyFilmLook("zp_phone");

@@ -2487,6 +2487,7 @@ const protoartApp = createApp({
           sections: [
             { h: "1.6.50: swap a character", items: [
               "<b>🕺 Swap a character</b> (Image to image, its own big card): two clear jobs. <b>🔄 Put this person in that picture</b>: Picture 1 is the picture to change (who goes out: their pose, place, background and light stay), Picture 2 is who goes in (their face, hair, body and outfit). <b>🦴 Copy a pose</b>: Picture 1 is the person, Picture 2 the pose. Under <b>How</b> the way that suits most Macs is picked for you (✨ Standard: no download); the Replace subject LoRA, MiniMax-H3 and “only a painted part” are there too, and ⇄ swaps the two pictures if they went in the wrong way round. Chain → 📚 Templates → Faces &amp; people has the same two as plain two-picture templates. Only people who agreed to it.",
+              "<b>📐 Small · Medium · Large for every model, ★ the ideal one</b> (Create → Size): every model type now has the same three sizes on the Max size knob, and ★ marks the size its makers recommend, with a line under the knob saying it (“★ Ideal for SDXL: Medium (1024)”). Models made for big pictures get an XL (MiniMax-H3 its 16 MP too). FLUX.1 and FLUX.2 Klein start at 768 now (512 was too small for them), and FLUX 3 Klein's Large is BFL's 1.5K (1448).",
               "<b>🧠 The model in every queue row</b>: Image to image's jobs (Edit with words, Character into pose, Replace subject…) now say which model they run on, like Create's.",
               "<b>↔ ↕ Chain steps resize more freely</b>: a grip shows on the left and right edges and the bottom of the step under the mouse; drag a side edge up or down too and the step gets taller with it; steps can now be up to 1600 px wide. The “Next:” row is centred, so ＋ ✋ Touch up sits in the middle.",
               "<b>Fixes</b>: the ✕ on a LoRA in Create's list is small again, at the end of its row (the new on/off tick had pushed it onto a wide line of its own). A FLUX.2 Klein LoRA made for the other size (like KLEIN_QualityFixer, for 9B, on a job that runs on 4B) is now left out with a note, instead of stopping the job.",
@@ -3482,7 +3483,7 @@ const protoartApp = createApp({
               "<b>Knobs</b> (Steps, Guidance, Images): <b>drag</b> up or right to turn up, down or left to turn down; hold <b>Shift</b> while dragging for fine control. You can also <b>scroll</b> over a knob, or click it and use the <b>arrow keys</b> (Page Up / Page Down jump further, Home / End go to the lowest / highest).",
               "<b>Double-click a knob</b> to put it back to its default (the model's own steps and guidance, 1 image). <b>↺ Reset to defaults</b> under the knobs resets everything in Create to the model's defaults (size, steps, guidance, sampler, 1 image, random seed, recommended CLIP skip, extras off) and keeps your prompt, model and LoRAs; <i>undo</i> brings your settings back.",
               "<b>Type an exact value</b>: click the amber number under a knob, type, and press Return. Esc cancels. Knobs click in steps (whole numbers for Steps and Images, 0.5 for Guidance); typed values are kept exactly, e.g. Guidance 7.3. The knob and its number always show the same value.",
-              "<b>Max size</b> switch: click it to step to the next size, drag to turn it, or click a label (Small, Medium, Large). If you type your own width and height it shows <i>custom size</i>.",
+              "<b>Max size</b> switch: click it to step to the next size, drag to turn it, or click a label (Small, Medium, Large; XL on models made for big pictures). <b>★</b> marks the size the model's makers recommend (the line under the knob names it): start there; Small is quicker, Large has more detail but takes longer. If you type your own width and height it shows <i>custom size</i>.",
               "<b>Toggle switches</b>: lever up = on, down = off. Buttons that are on light up amber.",
               "<b>Top panel</b>: Power, Busy and Fault lights; amber clocks for the time left on the current job and on the whole queue (--:-- while there's no honest figure yet, e.g. a model still loading past its usual time; the first run on a model is a guess); the <b>VU meter</b> needle shows the same progress as the progress bar, and its lamp warms up while a job runs. The clocks and meter are hidden on Library, Settings and How to." ] },
             { h: "🧬 Your LoRA looks different than on Civitai?", items: [
@@ -3560,7 +3561,7 @@ const protoartApp = createApp({
               "Add embeddings in <b>Settings → Embeddings</b>: <i>Add embedding files…</i> copies .safetensors / .pt files in, <i>Add folders…</i> uses a folder where they are, and <b>From Civitai</b> (Models tab) downloads them (Civitai calls them “Textual Inversion”). Embeddings in your LoRA folders and DiffusionBee's are found too." ] },
             { h: "Size, steps & speed", items: [
               "<b>▭ Shape</b>: press 3:2 (landscape), 1:1 (square) or 2:3 (portrait); each card shows the size it gives at the current Max size. <b>More</b> shows every shape the model was made for. Turning Max size keeps the shape.",
-              "The <b>Max size</b> switch (Small / Medium / Large, and Best for models made for big pictures) sets the size for the model; presets set the shape (each model's own published sizes); 🔗 links width and height.",
+              "The <b>Max size</b> switch (Small / Medium / Large, XL for models made for big pictures, ★ on the size the makers recommend) sets the size for the model; presets set the shape (each model's own published sizes); 🔗 links width and height.",
               "<b>🎚 Start from a picture</b> (Create, under the pose and image prompt sections): drop a picture to start from, or ↩ Use my last picture, and set <b>How much to change</b>: 0.2–0.35 adds detail and keeps the picture, 0.5–0.6 keeps the layout and colours and redraws the rest, 0.75+ keeps only the rough layout, 1.00 ignores the picture. Lower is also quicker. <i>Use the picture's size</i> keeps its shape. Image to image (🔄 Change it) and Tools use the same <b>How much to change</b> setting, with the same Light touch / Restyle / Mostly new buttons.",
               "Each sampler shows its <b>recommended steps</b>; picking one sets them for you. Under the Sampler list, <b>⚡ Fastest</b> and <b>★ Best quality</b> show the recommended samplers for the chosen model's type (outlined in faint blue; Pony / Illustrious models lead with Euler a). The list itself is grouped the same way.",
               "<b>⚡ Fast mode</b> (SD 1.5 / SDXL) makes images in 6 steps. <b>Presets</b> (at the top of the window in Create) save a whole setup, LoRAs included; switch on <i>prompt</i> to save the prompt too.",
@@ -5818,29 +5819,33 @@ const protoartApp = createApp({
       return this.models.filter((m) => m.id.startsWith("hf:"));
     },
     sizeTiers() {
-      // Small / Medium / Large for each model type (side of an equivalent square).
-      const t = { sd15: [512, 640, 768], sdxl: [768, 1024, 1280], anima: [768, 1024, 1280], ernie: [640, 768, 1024], flux: [512, 768, 1024], flux2: [512, 768, 1024], flux3: [768, 1024, 1280],
-                  moss: [768, 1024, 1456], fibo2: [768, 1024, 1216], krea2: [1024, 1536, 2048], other: [512, 768, 1024] };
-      const [s, m, l] = t[this.family] || t.other;
-      if (this.family === "h3")  // MiniMax-H3-Image is made for big pictures: up to 2048 (about 4 / 6 / 9 / 13 min on 8 GB),
-        // and 16 MP, what it's trained on (3552 × 4736 for a 3:4 portrait: slow, best on 32 GB Macs)
-        return [{ id: "s", label: "Draft", side: 1024 }, { id: "m", label: "Medium", side: 1280 }, { id: "l", label: "Large", side: 1536 },
-                { id: "xl", label: "Best", side: 2048 }, { id: "xxl", label: "16 MP", side: 4096 }];
-      // models made for bigger pictures get a fourth button at their published best size
-      if (this.family === "zimage")  // Z-Image Turbo: the official demo's 1024 / 1280 / 1536 sizes (768 for quick drafts)
-        return [{ id: "s", label: "Draft", side: 768 }, { id: "m", label: "Medium", side: 1024 }, { id: "l", label: "Large", side: 1280 },
-                { id: "xl", label: "Best", side: 1536 }];
-      if (this.family === "ideogram4")  // Ideogram 4: 256–2048 px, best at 2048 × 2048 (its own README)
-        return [{ id: "s", label: "Draft", side: 768 }, { id: "m", label: "Medium", side: 1024 }, { id: "l", label: "Large", side: 1536 },
-                { id: "xl", label: "Best", side: 2048 }];
-      if (this.family === "fibo2")  // FIBO 2.0 (Edit Turbo on an 8 GB Mac: 1024 ~4 min, 1216 ~11 min at 8 steps; past ~2 MP it stretches people)
-        return [{ id: "s", label: "Draft", side: 768 }, { id: "m", label: "Medium", side: 1024 }, { id: "xl", label: "Best", side: 1216 }];
-      if (this.family === "qwen21")  // Qwen-Image 2.1: native 2K (2048 × 2048 is its default)
-        return [{ id: "s", label: "Draft", side: 1024 }, { id: "m", label: "Medium", side: 1536 }, { id: "xl", label: "Best", side: 2048 }];
-      if (this.family === "sd15")  // SD 1.5 also gets 704: a little more detail than 640, still quick on 8 GB
-        return [{ id: "s", label: "Small", side: 512 }, { id: "m", label: "Medium", side: 640 }, { id: "m2", label: "Med+", side: 704 }, { id: "l", label: "Large", side: 768 }];
-      return [{ id: "s", label: "Small", side: s }, { id: "m", label: "Medium", side: m }, { id: "l", label: "Large", side: l }];
+      // Small / Medium / Large for every model type (the side of an equivalent square), and ★ on the one its makers
+      // recommend (ideal): smaller is quicker, bigger has more detail but is slower, and well past ★ some models
+      // repeat or stretch things. Models made for big pictures get an XL (and MiniMax-H3 its 16 MP) after Large.
+      const T = {
+        sd15: [512, 640, 768, 512],  // trained at 512 (704 between: a little more detail, still quick on 8 GB)
+        sdxl: [768, 1024, 1280, 1024], anima: [768, 1024, 1280, 1024],  // ~1 MP (Anima: 832 × 1216 most recommended)
+        ernie: [640, 768, 1024, 1024],  // Baidu's own sizes are all about 1 MP (1024², 848 × 1264…)
+        flux: [768, 1024, 1280, 1024], flux2: [768, 1024, 1280, 1024],  // 1 MP is BFL's default (FLUX.1 and FLUX.2 Klein)
+        flux3: [768, 1024, 1448, 1024],  // BFL's tiers: 768, 1K (default), 1.5K (about 2 MP)…
+        moss: [768, 1024, 1456, 1024],  // its guide: 1, 1.5 or 2 MP (1456 is its README's 2 MP example)
+        zimage: [768, 1024, 1280, 1024, 1536],  // the official demo's 1024 set (1536: a tester's favourite, slow on 8 GB)
+        fibo2: [768, 1024, 1216, 1216],  // Bria: 1216 has the best faces and hands; past ~2 MP it stretches people
+        krea2: [1024, 1536, 2048, 1024],  // 1024–2048 a side; 1024 is the quickest it's made for
+        qwen21: [1024, 1536, 2048, 2048],  // native 2K (2048 × 2048 is its default)
+        ideogram4: [768, 1024, 1536, 2048, 2048],  // 256–2048, best at 2048 × 2048 (its own README)
+        h3: [1024, 1280, 1536, 1280, 2048, 4096],  // ★ ~1.3 MP tried and loved; 16 MP is its training size (32 GB Macs)
+        other: [512, 768, 1024, 0],
+      };
+      const [s, m, l, ideal, xl, xxl] = T[this.family] || T.other;
+      const tiers = [{ id: "s", label: "Small", side: s }, { id: "m", label: "Medium", side: m }];
+      if (this.family === "sd15") tiers.push({ id: "m2", label: "Med+", side: 704 });
+      tiers.push({ id: "l", label: "Large", side: l });
+      if (xl) tiers.push({ id: "xl", label: "XL", side: xl });
+      if (xxl) tiers.push({ id: "xxl", label: "16 MP", side: xxl });
+      return tiers.map((t) => (t.side === ideal ? { ...t, ideal: true, label: t.label + " ★" } : t));
     },
+    idealTier() { return this.sizeTiers.find((t) => t.ideal) || null; },
     currentTier() {
       const side = Math.sqrt(this.form.width * this.form.height);
       const hit = this.sizeTiers.find((t) => Math.abs(side - t.side) / t.side < 0.06);
@@ -5905,7 +5910,7 @@ const protoartApp = createApp({
       sets.moss = [...sets.sdxl.filter(([l]) => l !== "Small square" && !l.startsWith("Large")), ["Small square", 768, 768], ["Large square", 1456, 1456]];  // 1456: its README's example
       return (sets[this.family] || sets.sdxl).map(([label, w, h, short, also]) => ({ label, w, h, ...(short ? { short } : {}), ...(also ? { also } : {}) }));
     },
-    sizeGrid() {  // the shape buttons lined up: Portrait and Landscape share columns (2:3 over 3:2…), a row per size (Draft, Medium…)
+    sizeGrid() {  // the shape buttons lined up: Portrait and Landscape share columns (2:3 over 3:2…), a row per size (Small, Medium, Large…)
       const tiers = this.sizeTiers;
       const tierOf = (p) => {
         const side = Math.sqrt(p.w * p.h);
