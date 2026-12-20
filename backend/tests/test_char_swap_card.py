@@ -104,3 +104,11 @@ def test_fix_hands_klein_takes_six_steps():
     src = (R.parents[1] / "backend" / "engine.py").read_text()
     assert "HAND_STEPS_KLEIN = 6" in src
     assert 'if hands and edit and spec["family"] == "flux2":' in src and "steps = max(steps, HAND_STEPS_KLEIN)" in src
+
+
+def test_fix_hands_square_is_smaller_on_small_macs():
+    src = (R.parents[1] / "backend" / "engine.py").read_text()
+    assert "HAND_WORK_SMALL = 576" in src
+    assert 'work = HAND_WORK_SMALL if 0 < total_ram_gb() < 12 else 768' in src
+    # 6 steps at 576² ≈ 3.4 steps at 768²: less time than the old 4 steps at 768
+    assert 6 * (576 / 768) ** 2 < 4

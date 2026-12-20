@@ -470,6 +470,7 @@ def ip_scale(family, scale, take=None):
 
 
 HAND_STEPS_KLEIN = 6  # 🖐 Fix hands on FLUX.2 Klein: steps for each hand's crop (its default is 4)
+HAND_WORK_SMALL = 576  # 🖐 the square each hand is redrawn in on 8-12 GB Macs (Klein / FLUX 3; was 768)
 
 # 🧑 the recipes that change one person: a painted or boxed person is cropped to closely (see edit_words)
 PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose", "smart_swap", "replace_character", "body_swap")
@@ -10168,6 +10169,10 @@ class Engine:
                                            "same person, same expression, same light and colours") if x)
         edit = spec.get("family") in ("flux2", "flux3")  # ✏️ an edit model is told what to fix instead
         work = 768 if 0 < total_ram_gb() < 12 else 1024
+        if hands and edit:
+            # 🖐 a hand doesn't need a big square (a 150 px hand is already enlarged at 576): ~45 % fewer pixels pays
+            # for Klein's 6 steps, so a hand on an 8 GB Mac takes less time than before, not more (9B: ~8 → ~4 min)
+            work = HAND_WORK_SMALL if 0 < total_ram_gb() < 12 else 768
         started = time.time()
         # 🖐 a correct hand shape to follow (hand_shape: a skeleton found in each hand, drawn as a depth map), for
         # Z-Image (its Union ControlNet, depth) and Klein (a second picture); other models redraw as before
