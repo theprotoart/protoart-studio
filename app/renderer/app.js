@@ -2144,6 +2144,7 @@ const protoartApp = createApp({
       models: [],
       samplers: [],
       loras: [],
+      lorasReady: false,  // your LoRA list has been read (refreshLoras)
       i2iLora: { q: "", open: false },
       lorasAside: loadJSON("protoart.lorasAside", {}),  // model type -> LoRAs put aside when you switched type
       frame: { size: 512, busy: false, msg: "", copied: null },  // Train tab: square framing of the pictures
@@ -6714,6 +6715,7 @@ const protoartApp = createApp({
     },
     async refreshLoras() {
       this.loras = await call("list_loras");
+      this.lorasReady = true;  // ⤓ a recipe's LoRA is only fetched once your LoRA list has been read
     },
     // -------------------------------------------------------------- size / steps
     snap(v) {
@@ -13226,7 +13228,9 @@ const protoartApp = createApp({
     },
     recipeAutoGet() {  // ⤓ the picked recipe's LoRA fetched straight away (unless it's turned off or already here)
       const r = this.editRecipe();
-      if (r && r.files && !this.recipeLoraOff(r) && this.editRecipeFile(r) && !this.editRecipeLora(r) && !this.recipeBusy) this.downloadEditRecipe();
+      // (not before your LoRA list is read: on an 8 GB Mac that takes up to a minute after opening, and a recipe
+      // picked in that time went to Civitai / Hugging Face again for a LoRA already on this Mac)
+      if (r && r.files && this.lorasReady && !this.recipeLoraOff(r) && this.editRecipeFile(r) && !this.editRecipeLora(r) && !this.recipeBusy) this.downloadEditRecipe();
     },
     editRecipeLora(r = this.editRecipe()) {  // that LoRA in your LoRA list, if it's downloaded (any letter case)
       const f = this.editRecipeFile(r), want = f && f.name.toLowerCase();
@@ -15131,6 +15135,7 @@ const protoartApp = createApp({
           return (this.error = `${rec.label}: this edit model takes ${this.editRefMax()} extra pictures and there are ${tfb.refs.length}. Type some of the items instead of dropping a picture, or pick FLUX 3 (9) or MiniMax-H3 (15) as the edit model.`);
         if (rec && !rec.slots) {  // 🧬 / 🔁 two-picture recipes
           if (!(f.edit_refs || []).length) return (this.error = `${rec.label} needs a second picture: add it under “More pictures”.`);
+          if (rec.files && !this.recipeLoraOff(rec) && !this.lorasReady) await this.refreshLoras().catch(() => {});  // (read it first)
           if (rec.files && !this.recipeLoraOff(rec) && !this.editRecipeLora(rec)) {  // ⤓ fetched now, then on with the edit
             await this.downloadEditRecipe();
             if (!this.editRecipeLora(rec)) return (this.error = `${rec.label} needs its LoRA: ${this.recipeMsg || "it couldn't be downloaded"} (or untick 🎚 Use its LoRA to run without it).`);

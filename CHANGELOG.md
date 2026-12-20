@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.50
+- A recipe's LoRA is fetched only once your LoRA list has been read (`lorasReady`): on 8 GB the list takes up to a minute after opening, and a recipe picked in that time went to Civitai / Hugging Face again for a LoRA already on the Mac. Once downloaded, a recipe LoRA is used offline.
 - Fixed: 🧍 Body swap (Qwen-Image 2.1 / Krea 2), 🧑 Head swap on Krea 2 and 🧬 Smart character swap said "That LoRA isn't one of the recipes' LoRAs" when getting their LoRA: their files were missing from the backend's download list. A test now checks every recipe LoRA the app offers is on it.
 - Fixed: on 8-12 GB Macs a job that uses no model (🎭 Face swap and others) waited minutes behind the app getting a Create model ready in the background; any job now stops that load there. A getting-ready SDXL / Pony load that fails on the fast engine (a GPU timeout when memory is short) no longer goes on to a slow PyTorch load; the model loads when you make a picture.
 - ↔ Expand with ✨ Klein 9B zooms out from the picture itself (like MiniMax-H3: `zoom_out_prompt`, your picture found with `locate_in` and put back): on a green border with no LoRA it handed the green back. The ⚡ list only shows models Expand can redraw with (Z-Image, ERNIE, FLUX.1, Qwen-Image, Krea 2; not MOSS-Image or FLUX.1 Fill twice), with longer names where two read the same (`expandFastName`). test_qwen_expand_krea_route.py.

@@ -112,3 +112,10 @@ def test_fix_hands_square_is_smaller_on_small_macs():
     assert 'work = HAND_WORK_SMALL if 0 < total_ram_gb() < 12 else 768' in src
     # 6 steps at 576² ≈ 3.4 steps at 768²: less time than the old 4 steps at 768
     assert 6 * (576 / 768) ** 2 < 4
+
+
+def test_recipe_lora_not_fetched_before_lora_list_is_read():
+    js = (R.parents[1] / "app" / "renderer" / "app.js").read_text()
+    a = js[js.index("    recipeAutoGet() {"):js.index("    editRecipeLora(r = this.editRecipe())")]
+    assert "this.lorasReady" in a
+    assert "this.lorasReady = true;" in js[js.index("    async refreshLoras() {"):][:200]
