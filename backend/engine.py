@@ -8629,10 +8629,6 @@ class Engine:
                             "colours, perspective, style and grain, with nothing cut off at the old edges. Keep the picture "
                             "in the middle exactly as it is.")
 
-    KLEIN9_OUTPAINT_PROMPT = ("Fill the green border around the picture: continue the scene outwards into it with sharp, "
-                              "natural detail in the same place, light, colours, perspective, style and grain, with nothing "
-                              "cut off at the old edges and no green left. Keep the picture in the middle exactly as it is.")
-
     def outpaint_klein(self, args):
         """↔ Expand with FLUX.2 Klein + the outpaint LoRA: works for any picture, whatever model made it."""
         import mlx_engine
@@ -8658,8 +8654,8 @@ class Engine:
         canvas, box = self.green_canvas(image, **pads)
         extra = (args.get("prompt") or "").strip()
         prompt = self.OUTPAINT_LORA["prompt"] + (f". {extra}" if extra else "")
-        if nine:
-            prompt = self.KLEIN9_OUTPAINT_PROMPT + (f" Around it: {extra}" if extra else "")
+        if nine:  # (like MiniMax-H3: Klein 9B kept a green border as a green bar, so it zooms out from the picture itself)
+            prompt = self.zoom_out_prompt(pads, w, h).replace("<Picture 1>", "Picture 1") + (f" {extra}" if extra else "")
         ram = total_ram_gb()
         side = 768 if 0 < ram < 12 else 1024
         scale = min(1.0, side / max(1.0, (canvas.width * canvas.height) ** 0.5))
@@ -8799,9 +8795,13 @@ class Engine:
                 tmp = paths.HOME / "tmp"
                 tmp.mkdir(parents=True, exist_ok=True)
                 first = tmp / f"expand_src_{os.getpid()}.png"
-                # the reference at exactly the output size (multiples of 16, under 1 MP): the model's copy of your
-                # picture then lands on the same pixels (mflux would otherwise centre-crop it on its own)
-                canvas.resize((width, height), Image.LANCZOS).save(first)
+                if nine:  # 🔭 Klein 9B: your picture as it is (no border to keep), the bigger frame drawn around it
+                    kk = min(1.0, side / max(1.0, (w * h) ** 0.5))
+                    image.resize((max(16, int(w * kk) // 16 * 16), max(16, int(h * kk) // 16 * 16)), Image.LANCZOS).save(first)
+                else:
+                    # the reference at exactly the output size (multiples of 16, under 1 MP): the model's copy of your
+                    # picture then lands on the same pixels (mflux would otherwise centre-crop it on its own)
+                    canvas.resize((width, height), Image.LANCZOS).save(first)
                 out = tmp / f"expand_out_{os.getpid()}.png"
                 self.emit({"type": "status", "msg": "Expanding with FLUX.2 Klein 9B (fast engine)…" if nine
                            else "Expanding with FLUX.2 Klein + outpaint LoRA (fast engine)…"})
@@ -8819,6 +8819,11 @@ class Engine:
                                       "height": height, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
                                       "preview": self.previews, "image_paths": [str(first)]}, on_event=on_event)
                     result = Image.open(out).convert("RGB")
+                    if nine:  # your picture found in the zoomed-out drawing and lined up where it belongs
+                        placed = self.locate_in(result.resize(canvas.size, Image.LANCZOS), image, box)
+                        print(f"[expand] Klein 9B zoom-out: picture found {placed[1]}", flush=True)
+                        if placed[0] is not None:
+                            result = placed[0]
                 finally:
                     for f in (out, first):
                         try:

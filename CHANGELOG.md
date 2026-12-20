@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.50
+- ↔ Expand with ✨ Klein 9B zooms out from the picture itself (like MiniMax-H3: `zoom_out_prompt`, your picture found with `locate_in` and put back): on a green border with no LoRA it handed the green back. The ⚡ list only shows models Expand can redraw with (Z-Image, ERNIE, FLUX.1, Qwen-Image, Krea 2; not MOSS-Image or FLUX.1 Fill twice), with longer names where two read the same (`expandFastName`). test_qwen_expand_krea_route.py.
 - ↔ Expand: ✨ Klein 9B (`outpaint_klein` with `edit_model` 9B: no 4B outpaint LoRA, `KLEIN9_OUTPAINT_PROMPT` on the green border) and a ⚡ button for every fast model on the Mac (`expandFastModels`, `form.expand_fast_id`), not only the one at the top. test_swap_loras.py, UI smoke i2i-expand-top-klein.
 - ↔ Expand with “The model at the top” when it's FLUX.2 Klein (or FLUX.1 Fill, Qwen-Image 2.1, MiniMax-H3, a ⚡ fast model): that model's own way of expanding (`outpaintAuto`), instead of “Image to image works with SD 1.5 and SDXL models” and a greyed-out Expand. UI smoke i2i-expand-top-klein.
 - 🖐 Fix hands on FLUX.2 Klein: 6 steps for each hand's crop (`HAND_STEPS_KLEIN`; Klein's default is 4), the most reported fix for Klein's hands; only the hand crops take longer.

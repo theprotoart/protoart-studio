@@ -111,3 +111,35 @@ def test_krea2_edit_faster(tmp_path):
         sizes[speed] = (seen["req"]["steps"], seen["req"]["width"] * seen["req"]["height"])
     assert sizes["best"][0] == 8 and sizes["fast"][0] == 6
     assert sizes["fast"][1] < sizes["best"][1] * 0.8  # a smaller picture too
+
+
+def test_expand_with_klein_9b_zooms_out(tmp_path):
+    """✨ Klein 9B: no green border (it kept it as a green bar) and no 4B outpaint LoRA: it's shown the picture itself,
+    asked to zoom out to the wider frame, and the picture is found in the result and put back."""
+    from PIL import Image
+    image = Image.new("RGB", (640, 480), (30, 140, 90))
+    e, seen = _engine(tmp_path, image)
+    sizes = {}
+
+    def request(msg, on_event=None):
+        seen["req"] = msg
+        ref = Image.open(msg["image_paths"][0]).convert("RGB")
+        sizes["ref"] = ref.size
+        # a zoomed-out drawing: grey around, the picture in the middle at its place
+        out = Image.new("RGB", (msg["width"], msg["height"]), (120, 120, 120))
+        k = msg["width"] / 960
+        out.paste(ref.resize((round(640 * k), round(480 * k))), (round(160 * k), 0))
+        out.save(msg["out"])
+
+    e.mlx.request = request
+    try:
+        rec = e.outpaint_klein({"edit_model": "flux2_klein9b_mlx_q4", "prompt": "", "seed": 3, "outpaint": {"left": 160, "right": 160}})
+    finally:
+        _restore(seen)
+    fam, variant, extra = seen["loads"][0]
+    assert fam == "flux2" and variant == "edit" and extra is None  # (no outpaint LoRA)
+    req = seen["req"]
+    assert req["prompt"].startswith("Zoom out from Picture 1: show the same scene in a wider frame")
+    r = sizes["ref"]
+    assert abs(r[0] / r[1] - 640 / 480) < 0.05  # the picture itself, not the wide green canvas
+    assert rec["settings"]["inpaint"]["engine"] == "flux2_klein9b" and rec["settings"]["loras"] == []

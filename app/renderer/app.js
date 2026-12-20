@@ -2517,7 +2517,7 @@ const protoartApp = createApp({
               "<b>🖐 Better hands from Fix hands on FLUX.2 Klein</b>: each hand is now redrawn in 6 steps instead of Klein's usual 4, which is what people found fixes most of Klein's bad hands (fingers come apart, fewer melted hands). Only the small square around each hand is redrawn, so a picture takes a little longer per hand, not 50 % longer overall.",
               "<b>🧠 The model in every queue row</b>: Image to image's jobs (Edit with words, Character into pose, Replace subject…) now say which model they run on, like Create's.",
               "<b>↔ ↕ Chain steps resize more freely</b>: a grip shows on the left and right edges and the bottom of the step under the mouse; drag a side edge up or down too and the step gets taller with it; steps can now be up to 1600 px wide. The “Next:” row is centred, so ＋ ✋ Touch up sits in the middle.",
-              "<b>↔ Expand with Klein 9B or any fast model</b>: <b>✨ Klein 9B</b> fills the new area by itself (sharper; the outpaint LoRA is made for 4B), and every fast model on your Mac (Z-Image, ERNIE, FLUX.1, Qwen-Image…) has its own ⚡ button, not only the one picked at the top.",
+              "<b>↔ Expand with Klein 9B or any fast model</b>: <b>✨ Klein 9B</b> zooms out from your picture and draws the bigger frame around it (sharper; the outpaint LoRA is made for 4B), and every fast model on your Mac (Z-Image, ERNIE, FLUX.1, Qwen-Image…) has its own ⚡ button, not only the one picked at the top.",
                             "<b>↔ Expand with the model at the top works with FLUX.2 Klein</b> (and FLUX.1 Fill, Qwen-Image 2.1, MiniMax-H3 or a ⚡ fast model): it uses that model's own way of expanding, instead of saying only SD 1.5 and SDXL can.",
                             "<b>Fixes</b>: the ✕ on a LoRA in Create's list is small again, at the end of its row (the new on/off tick had pushed it onto a wide line of its own). A FLUX.2 Klein LoRA made for the other size (like KLEIN_QualityFixer, for 9B, on a job that runs on 4B) is now left out with a note, instead of stopping the job.",
             ] },
@@ -12948,8 +12948,13 @@ const protoartApp = createApp({
       return "";
     },
     expandFastModels() {  // ↔ Expand's ⚡ choices: every fast-engine model on this Mac that starts from a picture (Z-Image, ERNIE…)
-      return (this.models || []).filter((m) => m.engine === "mlx" && FAST_I2I.includes(m.family) && m.cached && !KLEIN_EDIT_IDS.includes(m.id)
-                                            );
+      // (the kinds Expand's redraw handles; Klein and FLUX.1 Fill have their own buttons, MOSS-Image can't expand)
+      const kinds = ["zimage", "ernie", "flux", "qwen21", "krea2"];
+      return (this.models || []).filter((m) => m.engine === "mlx" && kinds.includes(m.family) && m.cached && !m.flux_fill && m.id !== "flux_fill_mlx");
+    },
+    expandFastName(fm) {  // its button's name: the model's short name, longer when two would read the same
+      const short = (x) => (x.label || "").split(" · ")[0];
+      return this.expandFastModels().filter((x) => short(x) === short(fm)).length > 1 ? (fm.label || "").split(" · ").slice(0, 2).join(" · ") : short(fm);
     },
     expandFastModel() {  // the one picked (else the ⚡ fast model at the top, else the first)
       const list = this.expandFastModels(), m = this.currentModel;
