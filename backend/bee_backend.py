@@ -860,12 +860,15 @@ def handle_quick(cmd, a):
         warp = a.get("editor") == "Puppet warp"  # Tools → 🪡 Puppet warp saves through here too
         text = a.get("editor") == "Text"  # and Tools → 🔤 Replace text
         board = a.get("editor") == "Canvas"  # and Image to image → 🧱 Canvas
+        paper = a.get("editor") == "Paper lettering"  # and Tools → 📄 Paper lettering (a new picture, no source)
         info = {"source_id": src_id, "source_path": src_path,
-                "editor": "Puppet warp" if warp else "Text" if text else "Canvas" if board else "Adjust", "settings": settings_}
+                "editor": "Puppet warp" if warp else "Text" if text else "Canvas" if board else "Paper lettering" if paper else "Adjust", "settings": settings_}
+        if paper:
+            settings_["prompt"] = "📄 Paper lettering: " + str(adjust.get("text") or "").replace("\n", " ")[:120]
         try:
             rec = edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit,
-                                            extra={"puppet": adjust} if warp else {"text": adjust} if text else {"canvas": adjust} if board else {"adjust": adjust},
-                                            suffix="warped" if warp else "text" if text else "canvas" if board else "adjusted")
+                                            extra={"puppet": adjust} if warp else {"text": adjust} if text else {"canvas": adjust} if board else {"paper_text": adjust} if paper else {"adjust": adjust},
+                                            suffix="warped" if warp else "text" if text else "canvas" if board else "paper" if paper else "adjusted")
         finally:
             try:
                 os.remove(f)

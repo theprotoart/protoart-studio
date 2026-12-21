@@ -12,7 +12,7 @@ import numpy as np
 
 import flow_samplers
 
-KINDS = ("euler", "euler_a", "dpmpp_2m", "unipc")
+KINDS = ("euler", "euler_a", "dpmpp_2m", "unipc", "lcm", "tcd", "plms", "er_sde")
 BASES = ("linear", "flow_match_euler_discrete")
 
 
@@ -95,7 +95,11 @@ def _make(kind, substep, base):
         def step(self, noise, timestep, latents, **kwargs):
             i = int(timestep)
             if self._solver is None or self._last is None or i <= self._last:  # (a new picture: start over)
-                self._solver = flow_samplers.FlowMultistep(self._sig, self.KIND)
+                if self.KIND == "er_sde":  # 🎛 ER-SDE (Cui et al. 2023; as ComfyUI and Civitai run it on flow models)
+                    er = flow_samplers.ErSde(self._sig)
+                    self._solver = type("ErSdeSteps", (), {"step": staticmethod(lambda j, x, d, f: er.step(j, x, d, f()))})()
+                else:
+                    self._solver = flow_samplers.FlowMultistep(self._sig, self.KIND)
                 self._key = [mx.random.key(1000003 + i)]
             self._last = i
             x = latents.astype(mx.float32)
@@ -146,7 +150,7 @@ def default_base(model, model_config=None):
 def scheduler_for(model, sampler_id):
     """sampler id from the app (e.g. "dpmpp_2m", "euler_a_substep") → the scheduler name for generate_image, or None
     to leave the model's own sampler (Euler)."""
-    sid = str(sampler_id or "")
+    sid = flow_samplers.resolve(sampler_id)  # (Draw Things' names: "UniPC Trailing" is UniPC here…)
     substep = sid.endswith("_substep")
     kind = sid[: -len("_substep")] if substep else sid
     if kind in ("flow_euler", "", "default"):

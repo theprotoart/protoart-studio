@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("bee", {
   saveImageAs: (p) => ipcRenderer.invoke("image:saveAs", p),
   copyImage: (p) => ipcRenderer.invoke("image:copy", p),
   saveSplatAs: (p) => ipcRenderer.invoke("splat:saveAs", p),
+  saveVideoAs: (p, fmt) => ipcRenderer.invoke("video:saveAs", p, fmt),  // 🎬 Save video as… (Settings → Video format)
   openFolder: (p) => ipcRenderer.invoke("shell:openFolder", p),
   pickFolder: (current) => ipcRenderer.invoke("dialog:pickFolder", current),
   // Pick model files (.safetensors/.ckpt) and/or model folders from this Mac.

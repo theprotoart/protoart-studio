@@ -72,7 +72,7 @@ class PreviewAndSamplerTests(unittest.TestCase):
         self.assertEqual(rgb.shape, (96, 64, 3))
 
     def test_samplers(self):
-        self.assertEqual(list(samplers.table_for("flux2")), ["flow_euler"] + ["euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep"])
+        self.assertEqual(list(samplers.table_for("flux2")), ["flow_euler"] + list(samplers.FLOW_DT))
         self.assertEqual(samplers.recommended_steps("flux2", "flow_euler", 4)[0], 4)
 
 

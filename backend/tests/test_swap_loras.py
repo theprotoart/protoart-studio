@@ -58,3 +58,10 @@ def test_expand_with_klein_9b_and_every_fast_model():
     html = (R / "index.html").read_text()
     assert "form.outpaint_engine = 'klein9'" in html and 'v-for="fm in expandFastModels()"' in html
     assert 'f.outpaint_engine === "klein9" && this.editModel9() ? { edit_model: "flux2_klein9b_mlx_q4" }' in APP
+
+
+def test_add_a_person_template():
+    flow = (R / "flow.js").read_text()
+    t = flow[flow.index('{ id: "addperson"'):flow.index('{ id: "swapsmart"')]
+    assert "area: true" in t and "Add the person from Picture 2 into Picture 1" in t and '[1, 2, "p2"]' in t
+    assert "▭ box the empty space" in t

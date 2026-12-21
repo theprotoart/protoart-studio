@@ -1993,6 +1993,7 @@ const QUICK_TOOLS = [
   { id: "colorize", icon: "🎨", label: "Colourise", text: "Colour for black-and-white photos", tip: "🎨 Colourise with DDColor" },
   { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
   { id: "perspective", icon: "📐", label: "Perspective", text: "Straighten buildings and walls", tip: "📐 Perspective: drag guides onto edges that should be straight, or ⚡ Auto" },
+  { id: "paper_text", icon: "📄", label: "Paper lettering", text: "Your words, cut and folded", tip: "📄 Type words and get them as cut and folded paper (peeled down, folded up, swung open, ribbon, pressed in): no picture needed", free: true },
 ];
 // 📸 Real photo (Create → prompt tools): five habits that make people in pictures look photographed, not drawn (from a
 // community guide: one real light, real skin, small flaws, a real camera, film colour). Each adds a few comma-free
@@ -2119,7 +2120,7 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
-  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.PerspectiveMixin, window.MoodboardMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
+  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.PerspectiveMixin, window.MoodboardMixin, window.AtlasMixin, window.PaperTextMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
@@ -2355,7 +2356,7 @@ const protoartApp = createApp({
       confirmDel: null,   // {ids, count, versions, include_versions}
       imagesDir: { path: "", default: "" },
       moveExisting: true,
-      opts: Object.assign({ texture_vae: true, ultraflux_vae: false, low_memory: false, force_load: false, trash: false, image_format: "png", jpeg_quality: 92,
+      opts: Object.assign({ texture_vae: true, ultraflux_vae: false, low_memory: false, force_load: false, trash: false, image_format: "png", jpeg_quality: 92, video_format: "h264",
                             auto_triggers: true, previews: true, editor: "PhotoCraft", embed_meta: "details",
                             // speed: get a model ready before you press Generate ("last" = the one you last used)
                             preload_start: "last", preload_on_pick: true,
@@ -2509,6 +2510,13 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.50: swap a character", items: [
+              "<b>📄 Paper lettering</b> (Tools → ⚡ Quick tools): type your words and get them as cut and folded paper in five looks: ⤵ Peel down (cut out and folded down, so “ME” folds into “WE”), ⤴ Fold up, 🚪 Swing open (each letter opened like a little door), 🎀 Ribbon fold and ⬇ Pressed in. Pick the colours, how far it folds, the font and the size; 💾 saves it to the Library. Drawn by the app, not AI, so every letter is exactly what you typed.",
+              "<b>🎛 ER-SDE everywhere</b>: the sampler Civitai's generator and ComfyUI use (it was MOSS-Image only) is now in the Sampler menu for SD 1.5, SDXL, FLUX, Klein, Z-Image, Qwen, ERNIE and FIBO too. Crisp detail in about 20 steps on SD and SDXL; flow models keep their own step count.",
+              "<b>➕ Add a person to a group picture</b> (Chain → + Add a step → templates, under faces): in the first 🖼 step press ▭ Mark a face or area… and drag a box over the empty space where they should stand (about as tall as the others); put who joins in the second 🖼 step; ▶ Run. Only the boxed area is redrawn, so everyone else stays as they are.",
+              "<b>🌙 Moondream 2 reads pictures too</b> (as in Draw Things): pick it under 🖼 From image → Describe → “read by”, or in Settings → Options → Pictures are read by. A small, quick reader (about 3.9 GB the first time) with short, plain descriptions; Qwen3.5 4B stays the most detailed one for 8 GB Macs. Quick (Florence-2) and Danbooru tags are still there.",
+              "<b>🎬 Video export format</b> (Settings): 💾 on a clip in the Video tab (or 🎬 Save video as… in its details) saves a copy as H.264, HEVC (about half the size), ProRes 422 or ProRes 4444 for editing (ProRes on Macs with 16 GB or more: the files are about ten times bigger). Its sound is saved beside it as a .wav with the same name.",
+              "<b>🎛 Every sampler from Draw Things' list</b>: UniPC, DPM++ 2M Karras, Euler A, DPM++ SDE Karras, PLMS, DDIM, LCM, TCD and their Trailing, AYS and Substep versions. SD 1.5 and SDXL had them; FLUX, Klein, Z-Image, Qwen, ERNIE and MOSS-Image now list them too, run the way Draw Things runs them on those models (there “Trailing” and “AYS” are the model's own schedule). DPM++ SDE needs two model calls a step, so it's on SD and MOSS-Image only. Each one has its own ★ Recommended steps and guidance (press ★ Recommended under the sampler): for example 10 steps for the AYS ones, 4–8 steps at guidance 1.5 for LCM and TCD, about 20 for ER-SDE on SDXL, and on FLUX, Klein and Z-Image the model's own count (a quarter fewer for DPM++ 2M and UniPC).",
+              "<b>🧭 Atlas: build a prompt from menus</b> (Create → prompt tools, beside 🎨 Styles): pick who is in it, where it happens and how it looks from menus (about 700 choices), or a whole look in one click (60, from a professional headshot to a tarot card, film noir or a clay scene). It writes sentences for FLUX, Klein, Z-Image, Qwen and the other models that read them, and short tags for SD 1.5 and SDXL. 🎲 Surprise me fills what you haven't picked; “🎲 any” gives a new pick for each picture. ★ Save look keeps your own. Written for the app: no brand, character or artist names.",
               "<b>📐 Perspective</b> (Tools → ⚡ Quick tools, or 📐 Perspective beside ✂ Crop; also Image to image's 📐 straighten, and the Library's picture menu): straighten leaning buildings and walls seen at an angle. Drag the yellow guides onto edges that should be straight: <b>⇕ Verticals</b> (two upright lines), <b>⇔ Horizontals</b> (two level ones), <b>✥ Both</b>, or <b>▭ Rectangle</b> (the four corners of a window, a painting, a sign). <b>⚡ Auto</b> finds the edges for you (Auto correct: verticals, horizontals or both). <b>Intensity</b> goes from none to fully straight, 👁 Result shows it live, and ✂ Crop to fit cuts it to the biggest straight-edged rectangle. Saved as a new picture; the original stays.",
               "<b>🕺 Swap a character</b> (Image to image, its own big card): two clear jobs. <b>🔄 Put this person in that picture</b>: Picture 1 is the picture to change (who goes out: their pose, place, background and light stay), Picture 2 is who goes in (their face, hair, body and outfit). <b>🦴 Copy a pose</b>: Picture 1 is the person, Picture 2 the pose. Under <b>How</b> the way that suits most Macs is picked for you (✨ Standard: no download); the Replace subject LoRA, MiniMax-H3 and “only a painted part” are there too, and ⇄ swaps the two pictures if they went in the wrong way round. Chain → 📚 Templates → Faces &amp; people has the same two as plain two-picture templates. Only people who agreed to it.",
               "<b>🎭 Quick jobs don't wait behind a background load</b> (8–12 GB Macs): the app gets your Create model ready in the background while nothing runs. A job that doesn't use that model (🎭 Face swap and others) now stops that load instead of waiting minutes for it, and a background load that fails no longer retries the slow way: the model simply loads when you make a picture.",
@@ -3496,6 +3504,7 @@ const protoartApp = createApp({
             { h: "🗺 Regions: templates", items: [
               "Create → 🗺 Regions → <b>Templates</b>: Before / after, Day / night, Two characters, Face-off, Character in a scene, 3-panel comic, Sky and land, Four seasons, Two above one below and Product on a table. Each sets the areas, example prompts for each area and the main prompt (if yours is empty), and a size that fits. Edit the words, then Generate. ↩ puts back what you had." ] },
             { h: "Prompt tools", items: [
+              "<b>🧭 Atlas</b> (Create → the prompt tools, beside 🎨 Styles): build a prompt from menus instead of typing it. <b>🧑 Who</b> (a person, a role, a creature, an animal or a thing; for people also age, heritage, build, hair and its colour, eyes, facial hair, make-up, outfit, what they hold, expression, pose and where they look), <b>🏞 Where</b> (place, time of day, weather and season, era) and <b>🎨 How it looks</b> (style, mood, lighting, colours, framing, camera, composition, detail). Or pick a <b>Look</b>: 60 whole looks in one click (a headshot, a passport photo, a tarot card, a magazine cover, film noir, a clay scene, a woodblock print…); it sets the menus and you change any of them. <b>🎲 Surprise me</b> fills the menus you haven't picked yourself; 🎲 beside a menu picks one at random. <b>🎲 any</b> in a menu gives a new pick for each picture (a batch of 4 gives 4 different ones). The prompt is written as sentences for models that read them (FLUX, Klein, Z-Image, Qwen, Krea, MOSS, MiniMax) and as short tags for SD 1.5, SDXL and Pony (or choose). <b>✓ Use as my prompt</b> or <b>+ Add to my prompt</b>; <b>★ Save look</b> keeps your menus as one of ★ My looks.",
               "<b>Drop a picture on the prompt box</b> and choose what it's for: <b>✏️ Edit this picture</b> (opens it in Image to image → Edit with words, with what you typed), <b>🧭 Use as a guide</b> (Change it: your prompt is drawn following it) or <b>📝 Write a prompt from it</b>. The likeliest is lit. <b>Auto · Draw · Edit</b> (under the choice, and in 🖼 From image) sets what a drop does. Only <b>✨ Enhance, 🖼 From image and 🎨 Styles</b> show at first: <b>⋯ More</b> shows the rest (it stays open once you've opened it).",
               "<b>📚 Ideas</b>: tested tags in 11 categories (pose, expressions, eyes, hair styles, headwear, outfits, dresses, bottoms, footwear, framing, styles), from Corneo's visual tag guides. Pick a category, click a tag to add it (click again to take it out), search all of them, or press <b>🎲 Suggest one</b> (a random idea from the category) or <b>🎲 Mix</b> (pose, expression, hair, outfit, shoes and framing at once). They're tags, best for SD 1.5 / SDXL / Pony / Illustrious; other models read them as plain words. <b>🎲 Random → 📚 Mix in Ideas</b> (on by default) adds a few of them to each random prompt, for every model: people get a pose, expression, clothes or style; animals and scenery a framing or style. The status line under the buttons names the ones it added.",
               "<b>🔤 Text</b> (selection tools in Image to image): finds the writing in the picture by itself (signs, logos, captions, watermarks) and selects it, to 🧅 peel it onto its own layer, 🩹 remove it or redraw it. Uses Florence-2 (~1.5 GB the first time). Press T, or click it; ＋ Add / － Subtract work as usual.",
@@ -3833,6 +3842,12 @@ const protoartApp = createApp({
               "<b>⇕ Verticals</b>: drag the two yellow lines onto edges that should stand upright (the sides of a building, a door frame, a lamp post). <b>⇔ Horizontals</b>: onto edges that should be level (a roof line, a window sill). <b>✥ Both</b>: all four. <b>▭ Rectangle</b>: drag the four corners onto something that's really a rectangle (a window, a painting, a screen) to see it square-on.",
               "<b>👁 Result</b> shows the straightened picture straight away. Lower <b>Intensity</b> to leave a little lean (tall buildings often look more natural at 70–90). <b>✂ Crop to fit</b> (on) cuts the result to the biggest straight-edged rectangle; off keeps the whole picture with see-through corners.",
               "<b>📐 Save the straightened copy</b>: a new picture in the Library (the original stays). From Tools or Image to image it becomes the picture you're working on.",
+            ] },
+            { h: "📄 Paper lettering: your words cut and folded", items: [
+              "Tools → ⚡ Quick tools → <b>📄 Paper lettering</b> (no picture needed). Type your words; a new line makes a new line of letters.",
+              "Pick a look: <b>⤵ Peel down</b> (the letters cut out and folded down at their foot, the dark sheet behind showing through; “ME” folds into “WE”), <b>⤴ Fold up</b> (each letter's foot folded up in front of a coloured sheet), <b>🚪 Swing open</b> (every letter opened on its left edge like a little door, onto a starry sheet), <b>🎀 Ribbon fold</b> (solid letters folded at the middle, with a grey shadow layer) or <b>⬇ Pressed in</b> (white on white).",
+              "Change the <b>Sheet</b>, <b>Behind</b> and <b>Flaps</b> colours, <b>Fold</b> (how far the letters fold), the font, the size and CAPITALS; the picture redraws as you go. <b>💾 Save to the Library</b> keeps it. Want a scene round it? Use it in Image to image, or as a 🧭 guide in Create.",
+              "It's drawn by the app, not by AI, so every letter is exactly what you typed: no misspellings.",
             ] },
             { h: "🧥 3D Mockup: your design on a 3D T-shirt, hoodie, pants, shorts, tote bag or cap", items: [
               "Open <b>Tools → 🎛 All modules → 🧥 3D Mockup → Open 3D Mockup</b>. The picture in 1 · Picture (if any) goes on the front. <b>Drag</b> on the garment to turn it, <b>scroll</b> to zoom.",
@@ -6089,15 +6104,19 @@ const protoartApp = createApp({
       const id = this.form.sampler, s = this.samplers.find((x) => x.id === id);
       const kind = picks.fast.some((x) => x.id === id) ? "fast" : (picks.quality || []).some((x) => x.id === id) ? "best" : "";
       const steps = kind === "fast" ? r[1] : kind === "best" ? Math.round((r[0] + r[2]) / 2) : r[0];
-      const cfg = m.defaults?.cfg ?? this.form.cfg;
-      return { steps, cfg, kind, label: s ? s.label : "this sampler" };
+      const cfg = s && s.cfg != null ? s.cfg : m.defaults?.cfg ?? this.form.cfg;  // (LCM / TCD: guidance near 1)
+      return { steps, cfg, kind, label: s ? s.label : "this sampler", note: (s && s.note) || "" };
     },
     recSteps() {
       // Recommended step count for the chosen sampler: [recommended, low, high].
       const s = this.samplers.find((x) => x.id === this.form.sampler);
       if (s?.steps) return s.steps;
-      const d = this.currentModel?.defaults?.steps; // ERNIE (flow samplers): the model's own default
-      return d ? [d, Math.max(1, Math.round(d * 0.75)), Math.round(d * 1.5)] : null;
+      const d = this.currentModel?.defaults?.steps; // flow models: the model's own count, times the sampler's factor
+      if (!d) return null;
+      let n = Math.max(1, Math.round(d * (s && s.factor != null ? s.factor : 1)));
+      if (s && s.max_steps) n = Math.min(n, s.max_steps);
+      const hi = s && s.max_steps ? s.max_steps : Math.round(n * 1.5);
+      return [n, Math.max(1, Math.round(n * 0.75)), Math.max(n, hi)];
     },
     aspectText() {
       const w = this.form.width, h = this.form.height;
@@ -8844,10 +8863,11 @@ const protoartApp = createApp({
                     film: () => this.toolFilm(), relight: () => this.toolRelight(), depth: () => this.toolDepth(),
                     vectorize: () => this.toolVectorize(), colorize: () => this.toolColorize(),
                     perspective: () => this.perspOpen(this.tool.source.image_id != null ? { id: this.tool.source.image_id, path: this.tool.source.path } : this.tool.source.path, "tools"),
+                    paper_text: () => this.ptextOpen(),
                     lensblur: () => { this.post.dfxPick = "lens_blur"; return this.toolDepthFx(); } }[id];
       if (!run) return;
       await run();
-      if (!this.error && id !== "perspective") this.quickLast = q.label;  // (📐 opens its own window)
+      if (!this.error && id !== "perspective" && id !== "paper_text") this.quickLast = q.label;  // (📐 / 📄 open their own window)
     },
     patchSave() {
       saveJSON("protoart.patch", this.patch.cables);
@@ -12166,6 +12186,24 @@ const protoartApp = createApp({
       } finally { this.tool.working = null; this.spl.job = false; this.splStatus(); }
     },
     splPly(r) { return r && r.settings && r.settings.splat && r.settings.splat.ply; },
+    videoProResOk() { return !(this.sys && this.sys.ram_gb > 0 && this.sys.ram_gb < 15.5); },  // (16 GB reports a little under)
+    videoFormatName() {
+      const f = this.opts.video_format === "prores4444" || this.opts.video_format === "prores422" ? (this.videoProResOk() ? this.opts.video_format : "h264") : this.opts.video_format;
+      return { h264: "H.264", hevc: "HEVC", prores422: "ProRes 422", prores4444: "ProRes 4444" }[f] || "H.264";
+    },
+    async saveVideoAs(r) {  // 🎬 a copy of the clip in Settings → Video export format (main.js video:saveAs)
+      const src = r && r.settings && r.settings.video;
+      if (!src) return;
+      let fmt = this.opts.video_format || "h264";
+      if (fmt.startsWith("prores") && !this.videoProResOk()) fmt = "h264";
+      this.status = `🎬 Saving the clip as ${this.videoFormatName()}…`;
+      try {
+        const res = await window.bee.saveVideoAs(src, fmt);
+        if (res && res.ok) this.status = `🎬 Saved as ${this.videoFormatName()}: ` + res.path.replace(/^\/Users\/[^/]+/, "~") + (res.sound ? " (and its sound, .wav, beside it)" : "");
+        else if (res && res.canceled) this.status = "";
+        else this.error = (res && res.msg) || "Couldn't save the video.";
+      } catch (e) { this.error = e.message; }
+    },
     async splSave(r) {
       const p = this.splPly(r);
       if (!p) return;

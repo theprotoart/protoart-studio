@@ -52,18 +52,44 @@ UNET_SAMPLERS = {
     "unipc_trailing":     ("UniPC Trailing", "UniPCMultistepScheduler", {"timestep_spacing": "trailing"}, None),
     "unipc_ays":          ("UniPC AYS", "UniPCMultistepScheduler", {"_sched": "ays"}, None),
     "tcd_trailing":       ("TCD Trailing (use with a TCD LoRA)", "TCDScheduler", {"timestep_spacing": "trailing"}, None),
+    # 🎛 ER-SDE (Cui et al. 2023, MIT reference code; ComfyUI's and Civitai's er_sde): er_sde_sched.py
+    "er_sde":             ("ER-SDE", "ERSDEScheduler", {"use_karras_sigmas": True}, None),
 }
 
 # The flow samplers the fast engine's models can use (mflux_samplers.py) and MOSS-Image (moss_worker.py): Draw Things'
 # set as it runs on flow models. "Trailing" and "AYS" are these models' own schedule already (AYS has no flow
 # schedules: Draw Things uses Trailing for them), so they aren't listed twice; DDIM on a flow model is plain Euler.
 FLOW_DT = {
-    "euler_a":          ("Euler A", None, {}, None),
+    "euler_a":          ("Euler A (Euler Ancestral)", None, {}, None),
     "dpmpp_2m":         ("DPM++ 2M", None, {}, None),
     "unipc":            ("UniPC", None, {}, None),
     "euler_substep":    ("Euler Substep (under 10 steps)", None, {}, None),
     "euler_a_substep":  ("Euler A Substep (under 10 steps)", None, {}, None),
     "dpmpp_2m_substep": ("DPM++ 2M Substep (under 10 steps)", None, {}, None),
+    "er_sde":           ("ER-SDE", None, {}, None),  # (Cui et al. 2023; flow_samplers.ErSde, as ComfyUI runs it)
+    # 🎛 the rest of Draw Things' list, as it runs them on a flow model (flow_samplers.resolve): Trailing / AYS /
+    # Karras are the model's own schedule there, DDIM is Euler, PLMS the linear multistep; LCM and TCD (for LCM / TCD
+    # LoRAs and few steps) noise the guess again each step
+    "dpmpp_2m_karras":  ("DPM++ 2M Karras", None, {}, None),
+    "pndm":             ("PLMS", None, {}, None),
+    "ddim":             ("DDIM", None, {}, None),
+    "lcm":              ("LCM", None, {}, None),
+    "tcd":              ("TCD", None, {}, None),
+    "tcd_trailing":     ("TCD Trailing", None, {}, None),
+    "dpmpp_2m_trailing": ("DPM++ 2M Trailing", None, {}, None),
+    "euler_a_trailing": ("Euler A Trailing", None, {}, None),
+    "ddim_trailing":    ("DDIM Trailing", None, {}, None),
+    "unipc_trailing":   ("UniPC Trailing", None, {}, None),
+    "dpmpp_2m_ays":     ("DPM++ 2M AYS", None, {}, None),
+    "euler_a_ays":      ("Euler A AYS", None, {}, None),
+    "unipc_ays":        ("UniPC AYS", None, {}, None),
+}
+# (MOSS-Image also runs DPM++ SDE: two model calls a step, which the fast engine's one-call steps can't do)
+MOSS_SDE = {
+    "dpmpp_sde_karras":  ("DPM++ SDE Karras (2 model calls a step)", None, {}, None),
+    "dpmpp_sde_substep": ("DPM++ SDE Substep (under 10 steps)", None, {}, None),
+    "dpmpp_sde_trailing": ("DPM++ SDE Trailing (2 model calls a step)", None, {}, None),
+    "dpmpp_sde_ays":     ("DPM++ SDE AYS (2 model calls a step)", None, {}, None),
 }
 # The fast engine's models whose sampler can be changed (Krea 2, FLUX 3, Ideogram 4, FIBO 2, MiniMax-H3 sample their
 # own way); mlx_worker.MFLUX_SAMPLER_FAMILIES is the same list on the worker's side.
@@ -99,12 +125,37 @@ RECOMMENDED_STEPS = {
     "euler_a_trailing": (30, 20, 40), "euler_a_ays": (10, 8, 20), "euler_a_substep": (4, 1, 9),
     "dpmpp_2m_trailing": (25, 20, 30), "dpmpp_2m_ays": (10, 8, 20), "dpmpp_sde_trailing": (18, 12, 25),
     "dpmpp_sde_ays": (10, 8, 20), "dpmpp_sde_substep": (4, 1, 9), "ddim_trailing": (30, 20, 50),
-    "unipc_trailing": (18, 12, 25), "unipc_ays": (10, 8, 20), "tcd_trailing": (6, 4, 8),
+    "unipc_trailing": (18, 12, 25), "unipc_ays": (10, 8, 20), "tcd_trailing": (6, 4, 8), "er_sde": (20, 15, 30),
 }
 # Flow samplers (ERNIE): the right count depends on the model (Turbo 8, base 50), so the
 # model's own default is used; these are multipliers on it.
 FLOW_STEP_FACTOR = {"flow_euler": 1.0, "flow_euler_stochastic": 1.0, "flow_euler_karras": 1.0, "flow_euler_beta": 1.0,
-                    "dpmpp_2m": 0.75, "unipc": 0.75}  # (the multistep ones get there in fewer steps)
+                    "dpmpp_2m": 0.75, "unipc": 0.75,  # (the multistep ones get there in fewer steps)
+                    # 🎛 Draw Things' names on a flow model (1.6.50): each as the sampler it runs (flow_samplers.resolve)
+                    "dpmpp_2m_karras": 0.75, "dpmpp_2m_trailing": 0.75, "dpmpp_2m_ays": 0.75,
+                    "unipc_trailing": 0.75, "unipc_ays": 0.75, "plms": 1.0, "pndm": 1.0, "ddim": 1.0, "ddim_trailing": 1.0,
+                    "euler_a": 1.0, "euler_a_trailing": 1.0, "euler_a_ays": 1.0, "lcm": 1.0, "tcd": 1.0, "tcd_trailing": 1.0,
+                    "er_sde": 1.0, "dpmpp_sde": 0.5, "dpmpp_sde_karras": 0.5, "dpmpp_sde_trailing": 0.5, "dpmpp_sde_ays": 0.5}
+# (DPM++ SDE makes two model calls a step: half the steps take the same time)
+
+# 🎛 guidance that suits a sampler on SD 1.5 / SDXL when it isn't the model's own (LCM and TCD are made for a
+# consistency LoRA, which wants guidance near 1); and a one-line note for each new one, shown with ★ Recommended
+SAMPLER_CFG = {"lcm": 1.5, "tcd": 1.5, "tcd_trailing": 1.5}
+SAMPLER_NOTE = {
+    "lcm": "for an LCM LoRA: 4–8 steps, guidance 1–2",
+    "tcd": "for a TCD LoRA (or Hyper-SD): 4–8 steps, guidance 1–2", "tcd_trailing": "for a TCD LoRA: 4–8 steps, guidance 1–2",
+    "euler_a_ays": "Align Your Steps: as good in 10 steps as most in 25", "dpmpp_2m_ays": "Align Your Steps: as good in 10 steps as most in 25",
+    "dpmpp_sde_ays": "Align Your Steps: 10 steps", "unipc_ays": "Align Your Steps: 10 steps",
+    "euler_a_substep": "for Lightning / Hyper models: under 10 steps", "dpmpp_sde_substep": "for Lightning / Hyper models: under 10 steps",
+    "euler_a_trailing": "trailing spacing: for v-prediction models and few steps", "dpmpp_2m_trailing": "trailing spacing: for v-prediction models",
+    "dpmpp_sde_trailing": "trailing spacing", "ddim_trailing": "trailing spacing: for v-prediction models", "unipc_trailing": "trailing spacing",
+    "pndm": "PLMS: smooth but needs more steps (40–60)", "ddim": "steady and repeatable; 30–50 steps",
+    "er_sde": "crisp detail in about 20 steps (as on Civitai)", "plms": "the linear multistep sampler",
+}
+FLOW_NOTE = {"lcm": "for an LCM-style LoRA or a few-step model; noises again each step", "tcd": "for a TCD-style LoRA or a few-step model",
+             "tcd_trailing": "for a TCD-style LoRA or a few-step model", "pndm": "the linear multistep sampler",
+             "ddim": "on this model: Euler", "ddim_trailing": "on this model: Euler",
+             "er_sde": "crisp detail, a little noise each step (as on Civitai)"}
 
 
 def recommended_steps(family, sampler_id, model_default=None):
@@ -129,10 +180,10 @@ def label(sampler_id):
         return ""
     sid = str(sampler_id)
     if sid == "er_sde":
-        return "ER-SDE"
+        return "ER-SDE"  # (every table)
     if sid == "dpmpp_sde":
         return "DPM++ SDE"
-    for t in (UNET_SAMPLERS, FLOW_SAMPLERS, FLOW_DT, OTHER_SAMPLERS):
+    for t in (UNET_SAMPLERS, FLOW_SAMPLERS, FLOW_DT, MOSS_SDE, OTHER_SAMPLERS):
         if sid in t:
             return t[sid][0].split(" (")[0]
     return sid.replace("_", " ")
@@ -143,7 +194,7 @@ def table_for(family):
         return FLOW_SAMPLERS
     if family == "moss":  # MOSS-Image: its Euler, or 🎛 er_sde (flow_samplers.py; what Civitai's generator uses), DPM++ SDE, and Draw Things' flow set
         return {"flow_euler": FLOW_SAMPLERS["flow_euler"], "er_sde": ("ER-SDE (as Civitai)", None, {}, None),
-                "dpmpp_sde": ("DPM++ SDE (2 model calls a step: about twice as slow)", None, {}, None), **FLOW_DT}
+                "dpmpp_sde": ("DPM++ SDE (2 model calls a step: about twice as slow)", None, {}, None), **FLOW_DT, **MOSS_SDE}
     if family in MFLUX_FLOW:  # the fast engine's flow models: their Euler, and Draw Things' flow set (mflux_samplers.py)
         return {"flow_euler": FLOW_SAMPLERS["flow_euler"], **FLOW_DT}
     if family in ONE_FLOW:
@@ -159,11 +210,24 @@ def list_for(family, engine=""):
     if engine == "mlx" and family == "ernie":  # (the fast engine's ERNIE: the flow set, not the standard engine's table)
         return [{"id": k, "label": v[0], "default": k == "flow_euler", "steps": None}
                 for k, v in {"flow_euler": FLOW_SAMPLERS["flow_euler"], **FLOW_DT}.items()]
-    return [
-        {"id": k, "label": v[0], "default": k == DEFAULTS.get(family),
-         "steps": list(RECOMMENDED_STEPS[k]) if k in RECOMMENDED_STEPS else None}
-        for k, v in table_for(family).items()
-    ]
+    flow = family == "ernie" or family in ONE_FLOW  # (a flow model's step count is its own: 4 for Klein, 8 for Turbo…)
+    out = []
+    for k, v in table_for(family).items():
+        row = {"id": k, "label": v[0], "default": k == DEFAULTS.get(family),
+               "steps": list(RECOMMENDED_STEPS[k]) if k in RECOMMENDED_STEPS and not flow else None}
+        if flow:  # ★ recommended: the model's own step count times this (Substep: under 10), worked out in the app
+            row["factor"] = FLOW_STEP_FACTOR.get(k, 1.0)
+            if k.endswith("_substep"):
+                row["max_steps"] = 9
+            if FLOW_NOTE.get(k):
+                row["note"] = FLOW_NOTE[k]
+        else:
+            if k in SAMPLER_CFG:
+                row["cfg"] = SAMPLER_CFG[k]
+            if SAMPLER_NOTE.get(k):
+                row["note"] = SAMPLER_NOTE[k]
+        out.append(row)
+    return out
 
 
 def build_scheduler(family, sampler_id, base_config):
@@ -180,7 +244,11 @@ def build_scheduler(family, sampler_id, base_config):
         import importlib
         cls = getattr(diffusers, base_config.get("_class_name", ""), None)
         return (cls.from_config(base_config) if cls else None), sampler_id
-    cls = getattr(diffusers, cls_name, None)
+    if cls_name == "ERSDEScheduler":  # (our own: er_sde_sched.py)
+        import er_sde_sched
+        cls = er_sde_sched.ERSDEScheduler
+    else:
+        cls = getattr(diffusers, cls_name, None)
     if cls is None:  # an older diffusers without this scheduler: the model type's default instead
         sampler_id = DEFAULTS.get(family, next(iter(table)))
         _, cls_name, overrides, _ = table[sampler_id]

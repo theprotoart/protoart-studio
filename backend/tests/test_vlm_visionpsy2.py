@@ -33,3 +33,26 @@ def test_choice_and_current():
     else:
         os.environ["PROTOART_HOME"] = old
     importlib.reload(vlm)
+
+
+def test_moondream2_reader():
+    import os
+    import tempfile
+    old = os.environ.get("PROTOART_HOME")
+    os.environ["PROTOART_HOME"] = tempfile.mkdtemp()
+    try:
+        import vlm
+        vlm = importlib.reload(vlm)
+        vlm.CHOICE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        vlm.set_choice("moondream2")
+        assert vlm.choice() == "moondream2" and vlm.label() == "Moondream 2"
+        cur = vlm._current()
+        assert cur["repo"] == "vikhyatk/moondream2" and cur["revision"] == "2025-06-21" and cur["template_kw"] == {}
+        assert "moondream2" in vlm.status()
+    finally:
+        if old is None:
+            os.environ.pop("PROTOART_HOME", None)
+        else:
+            os.environ["PROTOART_HOME"] = old
+        import vlm as v2
+        importlib.reload(v2)

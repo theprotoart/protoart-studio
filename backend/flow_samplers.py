@@ -18,19 +18,22 @@ def _scaler(x):
     return x * (np.exp(x ** 0.3) + 10.0)
 
 
-def er_sde_plan(sigmas, max_stage=STAGES):
-    """Per step: the numbers its update needs. sigmas: decreasing, ending at 0. → list of dicts."""
+def er_sde_plan(sigmas, max_stage=STAGES, space="flow"):
+    """Per step: the numbers its update needs. sigmas: decreasing, ending at 0. → list of dicts.
+    space "flow": x = (1 - σ)·x0 + σ·noise (α = 1 - σ, λ = σ / α); "ve": x = x0 + σ·noise, the σ of SD 1.5 / SDXL's
+    Euler-type schedulers (α = 1, λ = σ), as in the paper's VE form (its reference code is MIT, Qinpeng Cui)."""
     s = np.asarray(sigmas, np.float64).copy()
-    if s[0] >= 1.0:  # α = 0 at σ = 1 (λ infinite): ComfyUI moves the first σ a hair below 1 the same way
+    ve = space == "ve"
+    if not ve and s[0] >= 1.0:  # α = 0 at σ = 1 (λ infinite): ComfyUI moves the first σ a hair below 1 the same way
         s[0] = 1.0 - 1e-4
-    lam = np.where(s > 0, s / np.maximum(1.0 - s, 1e-12), 0.0)
+    lam = s.copy() if ve else np.where(s > 0, s / np.maximum(1.0 - s, 1e-12), 0.0)
     plan = []
     for i in range(len(s) - 1):
         if s[i + 1] <= 0:
             plan.append({"last": True})
             continue
         ls, lt = lam[i], lam[i + 1]
-        a_s, a_t = 1.0 - s[i], 1.0 - s[i + 1]
+        a_s, a_t = (1.0, 1.0) if ve else (1.0 - s[i], 1.0 - s[i + 1])
         r = _scaler(lt) / _scaler(ls)
         step = {"last": False, "a": (a_t / a_s) * r, "b": a_t * (1.0 - r), "stage": min(max_stage, i + 1),
                 "noise": a_t * math.sqrt(max(0.0, lt ** 2 - (ls ** 2) * r ** 2)), "lam_s": ls, "lam_t": lt}
@@ -54,8 +57,8 @@ def er_sde_plan(sigmas, max_stage=STAGES):
 class ErSde:
     """One sampling run: call step(i, x, denoised, noise) for each step, in order; it keeps the history it needs."""
 
-    def __init__(self, sigmas, s_noise=1.0, max_stage=STAGES):
-        self.plan = er_sde_plan(sigmas, max_stage)
+    def __init__(self, sigmas, s_noise=1.0, max_stage=STAGES, space="flow"):
+        self.plan = er_sde_plan(sigmas, max_stage, space)
         self.s_noise = float(s_noise)
         self.old = None
         self.old_d = None
@@ -158,7 +161,26 @@ class DpmppSde:
 # MOSS's loop, mflux's scheduler hook and anything else can drive them. UniPC follows diffusers' UniPCMultistep
 # (bh2, order 2 with the corrector, lower order on the last step; Apache-2.0) and is checked against it in the tests.
 
-FLOW_KINDS = ("euler", "euler_a", "dpmpp_2m", "unipc")
+FLOW_KINDS = ("euler", "euler_a", "dpmpp_2m", "unipc", "lcm", "tcd", "plms")
+ONE_CALL_KINDS = FLOW_KINDS + ("er_sde",)  # (what the fast engine's one-call steps can run: ER-SDE too)
+TCD_GAMMA = 0.3  # TCD's "gamma" (stochasticity), its default
+
+# 🎛 Draw Things' names on a flow model: Trailing and AYS are the model's own schedule there (AYS has no flow version:
+# Draw Things uses Trailing), Karras spacing is a noise-prediction idea (the flow model keeps its schedule), DDIM is
+# plain Euler and PLMS is the linear multistep sampler. So every name in its list runs, as Draw Things runs it.
+ALIASES = {
+    "ddim": "euler", "ddim_trailing": "euler", "pndm": "plms",
+    "euler_a_trailing": "euler_a", "euler_a_ays": "euler_a",
+    "dpmpp_2m_karras": "dpmpp_2m", "dpmpp_2m_trailing": "dpmpp_2m", "dpmpp_2m_ays": "dpmpp_2m",
+    "unipc_trailing": "unipc", "unipc_ays": "unipc", "unipc_karras": "unipc", "tcd_trailing": "tcd",
+    "dpmpp_sde_karras": "dpmpp_sde", "dpmpp_sde_trailing": "dpmpp_sde", "dpmpp_sde_ays": "dpmpp_sde",
+}
+
+
+def resolve(sampler_id):
+    """A sampler name from the app → the flow sampler that runs it (its "_substep" kept)."""
+    sid = str(sampler_id or "")
+    return ALIASES.get(sid, sid)
 
 
 def _lam_flow(s):
@@ -198,7 +220,48 @@ class FlowMultistep:
             return self._euler_a(s, t, x, denoised, noise)
         if self.kind == "dpmpp_2m":
             return self._dpmpp_2m(i, x, denoised)
+        if self.kind == "lcm":  # the picture guess, noised again to the next level with fresh noise
+            if t <= 0:
+                return denoised
+            eps = noise() if noise is not None else (x - (1.0 - s) * denoised) / s
+            return (1.0 - t) * denoised + t * eps
+        if self.kind == "tcd":
+            return self._tcd(s, t, x, denoised, noise)
+        if self.kind == "plms":
+            return self._plms(i, s, t, x, denoised)
         return self._unipc(i, x, denoised)
+
+    def _tcd(self, s, t, x, den, noise):
+        """TCD (Zheng et al. 2024): a deterministic move to (1 - γ)·σ_next, then fresh noise up to σ_next."""
+        if t <= 0:
+            return den
+        eps = (x - (1.0 - s) * den) / s
+        mid = (1.0 - TCD_GAMMA) * t
+        x = (1.0 - mid) * den + mid * eps
+        if noise is None or mid >= t:
+            return x
+        a = (1.0 - t) / (1.0 - mid)
+        return a * x + math.sqrt(max(0.0, t * t - (a * mid) ** 2)) * noise()
+
+    def _plms(self, i, s, t, x, den):
+        """PLMS / PNDM: the linear multistep (Adams-Bashforth, up to 4 steps back) on the flow's velocity."""
+        v = (x - den) / s
+        hist = [h for h in self.hist if h[0] >= i - 3 and h[0] < i]
+        if len(hist) != len(self.hist) or (hist and hist[-1][0] != i - 1):
+            hist = []
+        vs = [v] + [h[1] for h in reversed(hist)]
+        self.hist = (hist + [(i, v)])[-3:]
+        if t <= 0:
+            return den
+        if len(vs) == 1:
+            ve = vs[0]
+        elif len(vs) == 2:
+            ve = (3 * vs[0] - vs[1]) / 2
+        elif len(vs) == 3:
+            ve = (23 * vs[0] - 16 * vs[1] + 5 * vs[2]) / 12
+        else:
+            ve = (55 * vs[0] - 59 * vs[1] + 37 * vs[2] - 9 * vs[3]) / 24
+        return x + (t - s) * ve
 
     def _euler_a(self, s, t, x, den, noise):
         if t <= 0:

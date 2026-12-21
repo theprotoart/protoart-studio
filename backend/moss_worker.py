@@ -385,7 +385,8 @@ class Worker:
                 send({"type": "status", "msg": "🌾 Making it twice as big (Steppe)…"})
                 return decode(steppe_double(latents, st), keep=keep)
             self.pipe.decode = decode_bigger
-        samp = str(a.get("sampler") or "")
+        import flow_samplers as _fs
+        samp = _fs.resolve(a.get("sampler"))  # (Draw Things' names: "DPM++ 2M AYS" is DPM++ 2M on a flow model…)
         czs = bool(a.get("cfg_zero")) and not turbo  # 🎯 CFG-Zero* (only with guidance on: turbo has none)
         er = ((samp in MOSS_KINDS or czs) and not turbo) or bool(init)
         if er:  # 🎛 er_sde / DPM++ SDE (as ComfyUI and Civitai run them) or Draw Things' flow set, in place of Euler for this picture
@@ -450,7 +451,8 @@ def _dpmpp_sde_sample(model, req, positive, negative, latents, on_step):
 
 # the samplers this loop runs besides MOSS's own Euler: er_sde, DPM++ SDE, and Draw Things' flow set
 # (flow_samplers.FlowMultistep: Euler A, DPM++ 2M, UniPC; "_substep" = its 999, 899… steps for under 10 steps)
-MOSS_KINDS = ("er_sde", "dpmpp_sde", "euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep", "dpmpp_2m_substep", "euler")
+MOSS_KINDS = ("er_sde", "dpmpp_sde", "euler_a", "dpmpp_2m", "unipc", "lcm", "tcd", "plms", "euler_substep", "euler_a_substep",
+              "dpmpp_2m_substep", "dpmpp_sde_substep", "euler")
 
 
 def _moss_substep(steps, shift):

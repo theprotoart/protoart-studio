@@ -822,6 +822,31 @@ const CHECK = `
         await new Promise((r) => setTimeout(r, 150));
         if (vm.error) window.__errors.push("i2i-char-card: " + vm.error);
         document.querySelector(".char-swap")?.scrollIntoView({ block: "start" }); }],
+      ["create-atlas", async (vm) => {  // 🧭 Atlas: a look fills the menus, the prompt shows, Use puts it in the prompt box
+        vm.error = ""; vm.tab = "create"; vm.atlasClear(); vm.togglePtool("atlas");
+        await new Promise((r) => setTimeout(r, 120));
+        if (!document.querySelector(".atlas-panel")) return window.__errors.push("create-atlas: no panel");
+        vm.atlasPickLook("Film noir");
+        await new Promise((r) => setTimeout(r, 80));
+        const text = vm.atlasText();
+        if (!/detective/i.test(text)) window.__errors.push("create-atlas: look not applied: " + text);
+        if (document.querySelectorAll(".atlas-field").length < 10) window.__errors.push("create-atlas: Who menus missing");
+        vm.form.prompt = "old"; vm.atlasUse(false);
+        if (vm.form.prompt !== text || vm.undoPrompt !== "old") window.__errors.push("create-atlas: Use didn't fill the prompt");
+        vm.atlas.sec = "how"; await new Promise((r) => setTimeout(r, 60));
+        document.querySelector(".atlas-panel")?.scrollIntoView({ block: "start" }); }],
+      ["tools-paper-text", async (vm) => {  // 📄 Paper lettering: every look draws the words (no AI), the window as you see it
+        vm.error = ""; vm.tab = "tools"; vm.ptextOpen(); vm.ptext.text = "HERE\nIS";
+        await new Promise((r) => setTimeout(r, 120));
+        const cv = document.querySelector(".ptext-canvas");
+        if (!cv) return window.__errors.push("tools-paper-text: no canvas");
+        for (const s of vm.PAPER_STYLES) {
+          vm.ptextPick(s.id); await new Promise((r) => setTimeout(r, 30));
+          const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+          const seen = new Set(); for (let i = 0; i < d.length; i += 4 * 997) seen.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4);
+          if (seen.size < 4) window.__errors.push("tools-paper-text: " + s.id + " looks empty (" + seen.size + " colours)");
+        }
+        vm.ptextPick("peel"); vm.ptext.text = "ME"; vm.ptextDraw(); }],
       ["create-size-ideal", async (vm) => {  // ★ Create → Size: Small / Medium / Large with the makers' size marked
         if (vm.error) window.__errors.push("create-size-ideal: error showing at the start: " + vm.error);
         vm.tab = "create"; vm.cfOpen && vm.cfOpen("size");

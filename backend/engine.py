@@ -3602,8 +3602,8 @@ class Engine:
         if args.get("init_image") and not args.get("moss_refs") and mi is None:
             raise UserError("MOSS-Image couldn't read the start picture.")
         user_loras = self._family_loras(args, "moss", "MOSS")  # LoRA or LoKr files (moss_lora.py), attached at load
-        moss_er = args.get("sampler") in ("er_sde", "dpmpp_sde", "euler_a", "dpmpp_2m", "unipc", "euler_substep", "euler_a_substep",
-                                            "dpmpp_2m_substep") and not spec.get("moss_turbo") and not args.get("moss_refs")
+        moss_er = args.get("sampler") not in (None, "", "flow_euler", "default") and args.get("sampler") in samplers.table_for("moss") \
+            and not spec.get("moss_turbo") and not args.get("moss_refs")
         if args.get("moss_edit_lora"):  # ✏️ the edit LoRA goes on first
             user_loras = [[args["moss_edit_lora"], 1.0]] + list(user_loras)
         need = spec.get("min_ram_gb") or 16

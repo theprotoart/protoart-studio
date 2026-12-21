@@ -55,6 +55,10 @@ BIG = {
 SMALL = {
     "visionpsy2": {"label": "VisionPsy2 850M", "repo": "qvac/VisionPsy2-850M", "gb": 1.8},
     "visionpsy2_490": {"label": "VisionPsy2 490M", "repo": "qvac/VisionPsy2-490M", "gb": 1.0},
+    # 🌙 Moondream 2 (vikhyatk, Apache-2.0; 1.9B), as Draw Things offers it: its 2025-06-21 release (a tag on the repo,
+    # so the files can't change), which mlx-vlm 0.7.4 reads as it is (its "moondream1" config → mlx-vlm's moondream2;
+    # the tokenizer comes from moondream/starmie-v1). A plain prompt, no chat template switches.
+    "moondream2": {"label": "Moondream 2", "repo": "vikhyatk/moondream2", "revision": "2025-06-21", "gb": 3.9, "template": {}},
 }
 SMALL_REVISION = "main"
 SMALL_TEMPLATE = {"enable_thinking": False}
@@ -169,7 +173,7 @@ def status():
                         "gb": v[2] if v else BIG["variants"][-1][3], "bits": (4 if v[0].endswith("4bit") else 2) if v else None,
                         "ready": bool(v) and supported() and big_installed() and downloaded(v[0], v[1])},
             **{k: {"label": m["label"], "gb": m["gb"],
-                   "ready": supported() and installed() and downloaded(m["repo"], SMALL_REVISION)} for k, m in SMALL.items()}}
+                   "ready": supported() and installed() and downloaded(m["repo"], m.get("revision", SMALL_REVISION))} for k, m in SMALL.items()}}
 
 
 def _current():
@@ -182,8 +186,8 @@ def _current():
     c = choice()
     if c in SMALL:  # (the Qwen reader's environment: the same mlx-vlm reads VisionPsy2)
         m = SMALL[c]
-        return {"py": PY, "repo": m["repo"], "revision": SMALL_REVISION, "gb": m["gb"], "label": m["label"],
-                "template_kw": SMALL_TEMPLATE, "gen_kw": {}, "venv": VENV, "spec": SPEC, "install_gb": INSTALL_GB,
+        return {"py": PY, "repo": m["repo"], "revision": m.get("revision", SMALL_REVISION), "gb": m["gb"], "label": m["label"],
+                "template_kw": m.get("template", SMALL_TEMPLATE), "gen_kw": {}, "venv": VENV, "spec": SPEC, "install_gb": INSTALL_GB,
                 "installed": installed}
     return {"py": PY, "repo": REPO, "revision": REVISION, "gb": DOWNLOAD_GB, "label": LABEL, "template_kw": {},
             "gen_kw": {}, "venv": VENV, "spec": SPEC, "install_gb": INSTALL_GB, "installed": installed}

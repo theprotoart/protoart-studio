@@ -465,6 +465,7 @@
             <i class="ptool-lamp" :class="{on: form.enhance_prompt}"></i>✨<b>Enhance</b></button>
           <button class="ptool" :class="{open: ptool === 'image'}" @click="togglePtool('image')" title="Turn a picture into a prompt (or drop a picture on the prompt box)">🖼<b>From image</b></button>
           <button class="ptool" :class="{open: ptool === 'zstyle', on: !!zstyle.applied}" @click="togglePtool('zstyle')" title="Styles: wrap your prompt in one of 184 photo, illustration, art, design, wild and effect styles (sentences for Z-Image, FLUX, Klein and MiniMax; a short form with a negative for SD 1.5 and SDXL). Click another to swap, the same one to take it off">🎨<b>Styles</b></button>
+          <button class="ptool" :class="{open: ptool === 'atlas'}" @click="togglePtool('atlas')" title="🧭 Atlas: build a prompt from menus instead of typing it: who is in it, where it happens and how it looks, or a whole look in one click (headshot, tarot card, film noir, clay scene…). Sentences for models that read them, short tags for SD 1.5 and SDXL"><i class="ptool-lamp" :class="{on: atlasCount() > 0}"></i>🧭<b>Atlas</b></button>
           <template v-if="ptoolsMore || ['saved', 'random', 'ideas', 'film', 'convert', 'real'].includes(ptool) || wild.open || batch.open">
           <button class="ptool" :class="{open: ptool === 'real'}" @click="togglePtool('real')" title="📸 Real photo: five habits that make people look photographed, not drawn (one real light, real skin, small flaws, a real camera, film colour). Add one or two at a time">📸<b>Real photo</b></button>
           <button class="ptool" :class="{open: ptool === 'saved'}" @click="togglePtool('saved')" title="📒 Prompts you saved: use one, or save this one">📒<b>Saved</b></button>
@@ -480,7 +481,7 @@
           <button class="ptool" @click="$refs.settingsPick.click()" title="Load the settings a picture was made with (A1111, ComfyUI, InvokeAI or this app write them into PNGs), or a .json of settings / a ComfyUI workflow">📥<b>Settings</b></button>
           </template>
           <button class="ptool ptool-more" :class="{open: ptoolsMore}" @click="ptoolsMore = !ptoolsMore; saveJSONPublic('protoart.ptoolsMore', ptoolsMore)"
-                  :title="ptoolsMore ? 'Show only Enhance, From image and Styles' : 'More prompt tools: Real photo, Saved, Random, Ideas, Film look, Convert, Swap gender, Wildcards, List, Load settings'">{{ ptoolsMore ? '‹' : '⋯' }}<b>{{ ptoolsMore ? 'Less' : 'More' }}</b></button>
+                  :title="ptoolsMore ? 'Show only Enhance, From image, Styles and Atlas' : 'More prompt tools: Real photo, Saved, Random, Ideas, Film look, Convert, Swap gender, Wildcards, List, Load settings'">{{ ptoolsMore ? '‹' : '⋯' }}<b>{{ ptoolsMore ? 'Less' : 'More' }}</b></button>
           <input ref="settingsPick" type="file" accept=".png,.jpg,.jpeg,.webp,.json,application/json,image/png,image/jpeg,image/webp" hidden @change="onSettingsPicked">
           <button v-if="undoPrompt" class="link ptool-undo" @click="form.prompt = undoPrompt; undoPrompt = null" title="Put the prompt back as it was">↩ undo</button>
         </div>
@@ -625,6 +626,15 @@
             <label class="check" title="Florence-2: a shorter description, quicker and lighter"><input type="radio" value="quick" v-model="i2p.mode"> Quick</label>
             <label class="check" title="Anime-style tags (WD tagger): for Pony, Illustrious and SD 1.5 anime models"><input type="radio" value="tags" v-model="i2p.mode"> Danbooru tags</label>
             <label class="check" title="Add to what's in the prompt box instead of replacing it"><input type="checkbox" v-model="i2p.append"> append</label>
+            <label v-if="i2p.mode === 'describe'" class="i2p-reader" title="Which model reads the picture for Describe (also in Settings → Options → Pictures are read by)">read by
+              <select :value="reader ? reader.choice : ''" @focus="!reader && loadReader()" @change="setReader($event.target.value)">
+                <option v-if="!reader" value="">…</option>
+                <template v-if="reader">
+                  <option value="qwen">{{ reader.qwen.label }}{{ reader.qwen.ready ? '' : ' (~' + Math.round(reader.qwen.gb) + ' GB first)' }}</option>
+                  <option v-for="k in ['moondream2', 'visionpsy2', 'visionpsy2_490'].filter((x) => reader[x])" :key="k" :value="k">{{ reader[k].label }}{{ reader[k].ready ? '' : ' (~' + reader[k].gb + ' GB first)' }}</option>
+                  <option value="inkling" :disabled="!reader.inkling.enough_ram">{{ reader.inkling.label }}{{ !reader.inkling.enough_ram ? ' (' + reader.inkling.min_ram + ' GB+ Macs)' : '' }}</option>
+                </template>
+              </select></label>
             <button class="ghost small" @click="$refs.filePick.click()">Choose a picture…</button>
             <span class="drop-mode" title="What a picture dropped on the prompt box does: Auto asks (edit it, use it as a guide, or write a prompt), Draw always writes a prompt, Edit always opens it to edit">Dropped pictures
               <span class="seg small"><button v-for="m in [['auto','Auto'],['draw','Draw'],['edit','Edit']]" :key="m[0]" :class="{on: dropMode === m[0]}" @click="setDropMode(m[0])">{{ m[1] }}</button></span></span>
@@ -632,6 +642,59 @@
           <div class="hint">Or drop a picture on the prompt box.</div>
         </div>
         <input ref="filePick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="onFilePicked">
+        <div v-if="ptool === 'atlas'" class="wild-panel ptool-panel atlas-panel">
+          <div class="row small atlas-top">
+            <label class="atlas-look" title="A whole look in one click: it sets the menus below (and who, unless you picked who yourself). Change any menu afterwards">🧭 Look
+              <select :value="atlas.look" @change="atlasPickLook($event.target.value)">
+                <option value="">— pick a look —</option>
+                <optgroup v-for="g in ATLAS_LOOK_GROUPS" :key="g.g" :label="g.g">
+                  <option v-for="l in g.items" :key="l.n" :value="l.n">{{ l.n }}</option>
+                </optgroup>
+                <optgroup v-if="atlasMyLooks.length" label="★ My looks">
+                  <option v-for="l in atlasMyLooks" :key="l.name" :value="'★ ' + l.name">★ {{ l.name }}</option>
+                </optgroup>
+              </select></label>
+            <button class="ghost small" @click="atlasSurprise()" title="Fills the menus you haven't set yourself with random picks (the ones you picked stay). Press again for another">🎲 Surprise me</button>
+            <button class="ghost small" @click="atlasClear()" title="Empty every menu">✕ Clear all</button>
+            <span class="seg atlas-form" title="Sentences suit FLUX, Klein, Z-Image, Qwen, Krea, MOSS and MiniMax; short tags suit SD 1.5, SDXL and Pony">
+              <button :class="{on: atlas.form === 'auto'}" @click="atlas.form = 'auto'">Auto ({{ atlasTags() ? 'tags' : 'sentences' }})</button><button :class="{on: atlas.form === 'words'}" @click="atlas.form = 'words'">Sentences</button><button :class="{on: atlas.form === 'tags'}" @click="atlas.form = 'tags'">Tags</button></span>
+          </div>
+          <div class="seg atlas-secs">
+            <button v-for="sc in ATLAS_SECTIONS" :key="sc.id" :class="{on: atlas.sec === sc.id}" @click="atlas.sec = sc.id">{{ sc.icon }} {{ sc.label }}
+              <span class="hint">{{ atlasFields(sc.id).filter((f) => atlas.v[f.id] && atlasUsable(f.id)).length || '' }}</span></button>
+          </div>
+          <div class="atlas-grid">
+            <div v-for="f in atlasFields(atlas.sec)" :key="f.id" class="atlas-field" :class="{off: !atlasUsable(f.id), mine: atlas.mine[f.id] && atlas.v[f.id]}">
+              <span class="atlas-label">{{ f.label }}</span>
+              <select :value="atlas.v[f.id]" :disabled="!atlasUsable(f.id)" @change="atlasSet(f.id, $event.target.value)"
+                      :title="atlasUsable(f.id) ? '' : 'For people: pick a person under Who / what'">
+                <option value="">—</option>
+                <option value="??">🎲 any (a new pick for each picture)</option>
+                <template v-if="atlasGroups(f.id).length > 1">
+                  <option v-for="g in atlasGroups(f.id)" :key="'?' + g.g" :value="'?' + g.g">🎲 any {{ g.g.toLowerCase() }}</option>
+                </template>
+                <optgroup v-for="g in atlasGroups(f.id)" :key="g.g" :label="g.g">
+                  <option v-for="it in g.items" :key="it.label" :value="it.label">{{ it.label }}</option>
+                </optgroup>
+              </select>
+              <button class="link small" :disabled="!atlasUsable(f.id)" @click="atlasRoll(f.id)" title="A random pick from this menu">🎲</button>
+            </div>
+          </div>
+          <div class="atlas-preview" :class="{empty: !atlasText()}">{{ atlasText() || 'Pick a look, a few menus, or press 🎲 Surprise me: the prompt shows here as you go.' }}</div>
+          <div class="row small">
+            <button class="primary small" :disabled="!atlasText()" @click="atlasUse(false)" title="Put this in the prompt box instead of what's there (↩ undo brings yours back)">✓ Use as my prompt</button>
+            <button class="ghost small" :disabled="!atlasText()" @click="atlasUse(true)" title="Add this after what's already in the prompt box">+ Add to my prompt</button>
+            <input v-model="atlas.saveName" class="atlas-name" placeholder="name this look…" @keyup.enter="atlasSaveLook()">
+            <button class="ghost small" :disabled="!atlasCount()" @click="atlasSaveLook()" title="Keep these menus as one of ★ My looks (in the Look menu)">★ Save look</button>
+          </div>
+          <div v-if="atlasMyLooks.length" class="trig-row atlas-mine">
+            <span class="hint">★ My looks:</span>
+            <span v-for="l in atlasMyLooks" :key="l.name" class="chip small">
+              <button class="link small" @click="atlasPickLook('★ ' + l.name)">{{ l.name }}</button>
+              <button class="link small" @click="atlasDeleteLook(l.name)" :title="'Delete ' + l.name">✕</button></span>
+          </div>
+          <div class="hint">“🎲 any” writes {this|that} into the prompt: each picture picks again, so a batch of 4 gives 4 different ones. Our own lists, written for the app: no brand, character or artist names.</div>
+        </div>
         <div v-if="ptool === 'random'" class="wild-panel ptool-panel">
           <div class="gen-opts">
           <select v-model="rnd.subject" title="Subject">
@@ -1238,8 +1301,9 @@
                     title="Back to this model's own size, steps, guidance and sampler; 1 image; random seed; recommended CLIP skip; extras off. Your prompt, model and LoRAs stay.">↺ Reset to defaults</button>
             <button v-if="recSettings" class="ghost rec-btn" :class="{on: form.steps === recSettings.steps && form.cfg === recSettings.cfg}"
                     @click="form.steps = recSettings.steps; form.cfg = recSettings.cfg"
-                    :title="'Steps and guidance that suit ' + recSettings.label + (recSettings.kind === 'fast' ? ' (a ⚡ fast sampler: fewer steps)' : recSettings.kind === 'best' ? ' (a ★ best-quality sampler: more steps for detail)' : '') + ' with ' + (currentModel ? currentModel.label : 'this model')">
+                    :title="'Steps and guidance that suit ' + recSettings.label + (recSettings.kind === 'fast' ? ' (a ⚡ fast sampler: fewer steps)' : recSettings.kind === 'best' ? ' (a ★ best-quality sampler: more steps for detail)' : '') + ' with ' + (currentModel ? currentModel.label : 'this model') + (recSettings.note ? ' · ' + recSettings.note : '')">
               ★ Recommended: {{ recSettings.steps }} steps · guidance {{ recSettings.cfg }}</button>
+            <span v-if="recSettings && recSettings.note" class="hint rec-note">{{ recSettings.note }}</span>
             <button v-if="resetUndo" class="link" @click="undoResetCreate">undo</button>
             <span class="my-defaults">
               <button class="ghost small" :disabled="!currentModel" @click="saveModelDefaults"
@@ -2655,6 +2719,7 @@
             <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : r.settings?.quality === 'fast3' ? '🚀 ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ (r.settings?.parts || 1) > 1 ? ' (' + r.settings.parts + ' parts)' : '' }}{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
             <button class="ghost" @click="vidUse(r)" title="Put this clip's description, size, length and seed back in the form">↺ Use again</button>
             <button v-if="vidCanContinue(r)" class="ghost" @click="vidContinue(r)" title="Make the next part: it starts where this clip ends (the motion and the sound carry on) and is joined on, for a longer video">➕ Continue</button>
+            <button class="ghost" @click="saveVideoAs(r)" :title="'Save a copy of the clip where you choose, as ' + videoFormatName() + ' (Settings → Video export format), with its sound beside it'">💾</button>
             <button class="ghost" @click="showInFolder(r.settings?.video || r.path)" title="Show the clip (.mp4) and its sound (.wav) in Finder">📂</button>
           </div>
         </div>
@@ -4026,7 +4091,7 @@
         <p class="hint">{{ tool.source ? 'Pick a tool: it runs on the picture on the left with its usual settings.' : 'Drop a picture on the left (or click it to choose one), then pick a tool.' }}
           Settings for each are in <button class="link small" @click="setToolsView('modules')">🎛 All modules</button>; to run several in a row, the <button class="link small" @click="setToolsView('patch')">🔌 patchbay</button>.</p>
         <div class="quick-grid">
-          <button v-for="q in QUICK_TOOLS" :key="q.id" class="quick-tile" :disabled="!tool.source || busyTool(q.id)" @click="quickTool(q.id)" :title="q.tip">
+          <button v-for="q in QUICK_TOOLS" :key="q.id" class="quick-tile" :disabled="(!tool.source && !q.free) || busyTool(q.id)" @click="quickTool(q.id)" :title="q.tip">
             <span class="quick-icon">{{ q.icon }}</span><b>{{ q.label }}</b><span class="hint">{{ q.text }}</span></button>
         </div>
         <div v-if="tool.latest && quickLast" class="row quick-after">
@@ -6923,7 +6988,7 @@
         <div class="row small">
           <button v-if="recSettings" class="ghost rec-btn" :class="{on: form.steps === recSettings.steps && form.cfg === recSettings.cfg}"
                   @click="form.steps = recSettings.steps; form.cfg = recSettings.cfg"
-                  :title="'Steps and guidance that suit ' + recSettings.label + ' with ' + (currentModel ? currentModel.label : 'this model')">★ Recommended: {{ recSettings.steps }} steps · guidance {{ recSettings.cfg }}</button>
+                  :title="'Steps and guidance that suit ' + recSettings.label + ' with ' + (currentModel ? currentModel.label : 'this model') + (recSettings.note ? ' · ' + recSettings.note : '')">★ Recommended: {{ recSettings.steps }} steps · guidance {{ recSettings.cfg }}</button>
             <span class="my-defaults">
               <button class="ghost small" :disabled="!currentModel" @click="saveModelDefaults"
                       :title="'Start ' + (currentModel ? currentModel.label : 'this model') + ' with the sampler, steps, guidance, CLIP skip and size you have now, every time you pick it (you can still change them)'">💾 Save as this model's defaults</button>
@@ -8369,6 +8434,19 @@
     </div>
     </section>
     <section class="set-sec">
+    <h2>Video export format</h2>
+    <p class="hint">What 💾 Save video as… makes (the Video tab and a clip's details). Clips are kept in the app as H.264; this is the copy you save. Its sound (.wav) is saved beside it with the same name.</p>
+    <label class="check"><input type="radio" value="h264" v-model="opts.video_format" @change="saveOpts">
+      H.264 (.mp4): plays everywhere, small files</label>
+    <label class="check"><input type="radio" value="hevc" v-model="opts.video_format" @change="saveOpts">
+      HEVC / H.265 (.mov): about half the size of H.264 at the same quality</label>
+    <label class="check" :class="{dim: !videoProResOk()}" :title="videoProResOk() ? '' : 'ProRes files are very big (about 10× H.264) and slow to make: offered on Macs with 16 GB or more'"><input type="radio" value="prores422" :disabled="!videoProResOk()" v-model="opts.video_format" @change="saveOpts">
+      ProRes 422 (.mov): for editing, very big files{{ videoProResOk() ? '' : ' (16 GB Macs and up)' }}</label>
+    <label class="check" :class="{dim: !videoProResOk()}" :title="videoProResOk() ? '' : 'ProRes files are very big and slow to make: offered on Macs with 16 GB or more'"><input type="radio" value="prores4444" :disabled="!videoProResOk()" v-model="opts.video_format" @change="saveOpts">
+      ProRes 4444 (.mov): the highest quality, the biggest files{{ videoProResOk() ? '' : ' (16 GB Macs and up)' }}</label>
+    <p class="hint">Made by macOS's own video exporter (the ProRes it offers is ProRes 422 and 4444; ProRes 422 HQ isn't among them).</p>
+    </section>
+    <section class="set-sec">
     <h2>Details inside pictures</h2>
     <label class="check"><input type="radio" value="details" v-model="opts.embed_meta" @change="saveOpts">
       Embed the prompt and settings (model, LoRAs, seed…) so they travel with the picture</label>
@@ -8476,8 +8554,8 @@
       <summary>🧠 Pictures are read by: <b>{{ reader ? reader[reader.choice].label : '…' }}</b></summary>
       <div class="seg seg-wrap" v-if="reader">
         <button :class="{on: reader.choice === 'qwen'}" @click="setReader('qwen')" title="Small and quick; fits every Mac">{{ reader.qwen.label }}{{ reader.qwen.ready ? '' : ' (~' + Math.round(reader.qwen.gb) + ' GB the first time)' }}</button>
-        <button v-for="k in ['visionpsy2', 'visionpsy2_490'].filter((x) => reader[x])" :key="k" :class="{on: reader.choice === k}" @click="setReader(k)"
-                :title="k === 'visionpsy2' ? 'VisionPsy2 850M (Tether AI Research): a tiny reader made for on-device use, good at text in pictures, documents and scenes; much lighter than Qwen3.5 4B, shorter descriptions' : 'VisionPsy2 490M: the pruned, quickest version; for slow or busy Macs'">🔬 {{ reader[k].label }}{{ reader[k].ready ? '' : ' (~' + reader[k].gb + ' GB the first time)' }}</button>
+        <button v-for="k in ['visionpsy2', 'visionpsy2_490', 'moondream2'].filter((x) => reader[x])" :key="k" :class="{on: reader.choice === k}" @click="setReader(k)"
+                :title="k === 'visionpsy2' ? 'VisionPsy2 850M (Tether AI Research): a tiny reader made for on-device use, good at text in pictures, documents and scenes; much lighter than Qwen3.5 4B, shorter descriptions' : k === 'moondream2' ? 'Moondream 2 (vikhyatk, Apache-2.0; its 2025-06-21 release): a small, quick reader (as in Draw Things); short, plain descriptions, lighter than Qwen3.5 4B' : 'VisionPsy2 490M: the pruned, quickest version; for slow or busy Macs'">🔬 {{ reader[k].label }}{{ reader[k].ready ? '' : ' (~' + reader[k].gb + ' GB the first time)' }}</button>
         <button :class="{on: reader.choice === 'inkling'}" :disabled="!reader.inkling.enough_ram" @click="setReader('inkling')"
                 :title="reader.inkling.enough_ram ? 'Bigger and more detailed; ' + reader.inkling.bits + '-bit build for this Mac' : 'Needs a Mac with ' + reader.inkling.min_ram + ' GB of memory or more'">🧠 {{ reader.inkling.label }}{{ !reader.inkling.enough_ram ? ' (' + reader.inkling.min_ram + ' GB+ Macs)' : reader.inkling.ready ? '' : ' (~' + Math.round(reader.inkling.gb) + ' GB the first time)' }}</button>
       </div>
@@ -8852,6 +8930,52 @@
         <button class="ghost" :disabled="pcrop.busy" @click="pcrop = null">Cancel</button></div>
     </div>
   </div>
+  <div v-if="ptext" class="crop-backdrop ptext-backdrop" @keydown.esc="ptext = null">
+    <div class="crop-modal ptext-modal" role="dialog" aria-label="Paper lettering">
+      <div class="ptext-side">
+        <h3>📄 Paper lettering</h3>
+        <label class="ptext-lbl">Your words <span class="hint">(a new line for each line)</span></label>
+        <textarea v-model="ptext.text" rows="3" class="ptext-words" @input="ptextDraw()" placeholder="HERE IS"></textarea>
+        <label class="ptext-lbl">Look</label>
+        <div class="ptext-styles">
+          <button v-for="s in PAPER_STYLES" :key="s.id" class="ghost small" :class="{on: ptext.style === s.id}" @click="ptextPick(s.id)" :title="s.tip">{{ s.icon }} {{ s.label }}</button>
+        </div>
+        <div class="ptext-colors">
+          <label :title="'The top sheet' + (ptextStyle().mode === 'ribbon' ? ' (the background)' : ', the letters are cut out of it')">Sheet <input type="color" :value="ptext.sheet || ptextStyle().sheet" @input="ptext.sheet = $event.target.value; ptextDraw()"></label>
+          <label v-if="ptextStyle().mode !== 'ribbon'" title="The sheet behind, seen through the letters">Behind <input type="color" :value="ptext.back || ptextStyle().back" @input="ptext.back = $event.target.value; ptextDraw()"></label>
+          <label :title="ptextStyle().mode === 'ribbon' ? 'The letters' : 'The folded part of the letters'">{{ ptextStyle().mode === 'ribbon' ? 'Letters' : 'Flaps' }} <input type="color" :value="ptext.flap || ptextStyle().flap" @input="ptext.flap = $event.target.value; ptextDraw()"></label>
+        </div>
+        <label class="ptext-lbl">Fold <span class="hint">{{ Math.round((ptext.fold == null ? ptextStyle().fold : ptext.fold) * 100) }}%</span></label>
+        <input type="range" min="0.05" max="1" step="0.01" :value="ptext.fold == null ? ptextStyle().fold : ptext.fold" @input="ptext.fold = +$event.target.value; ptextDraw()">
+        <div class="row small">
+          <label class="ptext-lbl">Font
+            <select v-model="ptext.font" @change="ptextDraw()">
+              <option value="">Helvetica Neue (bold)</option>
+              <option value="Futura, Trebuchet MS, sans-serif">Futura</option>
+              <option value="Avenir Next, Avenir, sans-serif">Avenir Next</option>
+              <option value="Impact, Haettenschweiler, sans-serif">Impact</option>
+              <option value="Gill Sans, Gill Sans MT, sans-serif">Gill Sans</option>
+              <option value="Didot, Bodoni 72, serif">Didot</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="'Protoart Block', Impact, sans-serif">Protoart Block</option>
+              <option value="'Protoart Bubble', 'Titan One', sans-serif">Protoart Bubble</option>
+              <option value="'Titan One', Impact, sans-serif">Titan One</option>
+            </select></label>
+          <label class="ptext-lbl">Size
+            <select v-model.number="ptext.size" @change="ptextDraw()">
+              <option v-for="(z, i) in PAPER_SIZES" :key="i" :value="i">{{ z[2] }} · {{ z[0] }}×{{ z[1] }}</option>
+            </select></label>
+        </div>
+        <label class="check"><input type="checkbox" :checked="ptext.upper == null ? ptextStyle().upper : ptext.upper" @change="ptext.upper = $event.target.checked; ptextDraw()"> CAPITALS</label>
+        <p class="hint">Drawn in the app, not by AI: every letter is exactly what you typed. Saved to the Library; use it in Image to image to add a scene around it, or as a 🧭 guide.</p>
+        <div class="row">
+          <button class="primary" :disabled="ptext.busy || !ptext.text.trim()" @click="ptextSave()">💾 Save to the Library</button>
+          <button class="ghost" @click="ptext = null">Close</button>
+        </div>
+      </div>
+      <div class="ptext-view"><canvas ref="ptextCanvas" class="ptext-canvas"></canvas></div>
+    </div>
+  </div>
   <div v-if="ppersp" class="crop-backdrop persp-backdrop" @pointermove="perspMove" @pointerup="perspUp">
     <div class="crop-card persp-card" role="dialog" aria-label="Straighten the perspective">
       <div class="crop-head"><b>📐 Perspective</b><span class="hint">drag the yellow guides onto edges that should be straight · saved as a new picture (the original stays)</span></div>
@@ -9134,6 +9258,7 @@
           <button v-if="originalOf(detail)" @click="editWithOriginal(detail)" :title="'Open this picture and the picture it was made from together in ' + editorName() + ': copy what you need from the original (a face, a hand…) onto this one, save it (⌘S) and the edited version comes back to the Library'">✏️ Edit with its original</button>
           <button @click="compressOne(detail)" title="Export a smaller copy that looks the same, or resize / convert it (Library → Batch edit &amp; export)">🗜 Compress / export…</button>
           <button @click="savePictureAs(detail)" title="Save a copy of the picture where you choose (it also stays in the Library)">💾 Save as…</button>
+          <button v-if="detail.settings && detail.settings.video" @click="saveVideoAs(detail)" :title="'Save a copy of the clip as ' + videoFormatName() + ' (Settings → Video export format), with its sound beside it'">🎬 Save video as…</button>
           <template v-if="splPly(detail)">
             <button @click="splOpen(detail)" title="Turn the 3D splat around in Tools → 🧊 Make 3D">🧊 View in 3D</button>
             <button @click="splSave(detail)" title="Save a copy of the 3D splat (.ply) where you choose">💾 Save .ply…</button>
@@ -9291,6 +9416,9 @@
 <script src="i18n.js"></script>
 <script src="crop.js"></script>
 <script src="perspective.js"></script>
+<script src="atlas_data.js"></script>
+<script src="atlas.js"></script>
+<script src="paper_text.js"></script>
 <script src="moodboard.js"></script>
 <script src="app.js"></script>
 </body>

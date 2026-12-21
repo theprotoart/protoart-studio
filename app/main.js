@@ -532,6 +532,75 @@ handle("splat:saveAs", async (_e, p) => {
   await fs.promises.copyFile(src, res.filePath);
   return { ok: true, path: res.filePath };
 });
+// 🎬 "Save video as…" in a chosen format (Settings → Video format; like Draw Things' Video Export Format): macOS's own
+// exporter (AVFoundation's export presets, through /usr/bin/avconvert, or the same presets from a JavaScript for
+// Automation script if avconvert isn't there). H.264 from an .mp4 that already is H.264 is a straight copy. The clip's
+// sound (.wav, made beside it) is copied next to the saved video with the same name.
+const VIDEO_FORMATS = {
+  h264: { ext: "mp4", preset: "PresetHighestQuality", jxa: "AVAssetExportPresetHighestQuality", type: "public.mpeg-4", name: "H.264 video" },
+  hevc: { ext: "mov", preset: "PresetHEVCHighestQuality", jxa: "AVAssetExportPresetHEVCHighestQuality", type: "com.apple.quicktime-movie", name: "HEVC video" },
+  prores422: { ext: "mov", preset: "PresetAppleProRes422LPCM", jxa: "AVAssetExportPresetAppleProRes422LPCM", type: "com.apple.quicktime-movie", name: "ProRes 422 video" },
+  prores4444: { ext: "mov", preset: "PresetAppleProRes4444LPCM", jxa: "AVAssetExportPresetAppleProRes4444LPCM", type: "com.apple.quicktime-movie", name: "ProRes 4444 video" },
+};
+function runTool(cmd, args) {
+  return new Promise((resolve) => {
+    let err = "";
+    let p;
+    try { p = spawn(cmd, args, { stdio: ["ignore", "ignore", "pipe"] }); } catch (e) { return resolve({ ok: false, msg: String(e.message || e) }); }
+    p.stderr.on("data", (d) => { err += d; });
+    p.on("error", (e) => resolve({ ok: false, msg: String(e.message || e), missing: e.code === "ENOENT" }));
+    p.on("close", (code) => resolve({ ok: code === 0, msg: err.trim().split("\n").pop() || `exit ${code}` }));
+  });
+}
+const JXA_EXPORT = `ObjC.import("AVFoundation");
+function run(argv) {
+  var asset = $.AVURLAsset.URLAssetWithURLOptions($.NSURL.fileURLWithPath(argv[0]), $());
+  var s = $.AVAssetExportSession.exportSessionWithAssetPresetName(asset, argv[2]);
+  if (!s || s.isNil()) throw new Error("this Mac can't export that format");
+  s.outputURL = $.NSURL.fileURLWithPath(argv[1]);
+  s.outputFileType = argv[3];
+  s.exportAsynchronouslyWithCompletionHandler(function () {});
+  while (s.status < 3) delay(0.2);
+  if (s.status !== 3) throw new Error(s.error.isNil() ? "export failed" : ObjC.unwrap(s.error.localizedDescription));
+  return "ok";
+}`;
+handle("video:saveAs", async (_e, p, fmt) => {
+  let src = null;
+  try { src = typeof p === "string" && path.isAbsolute(p) && [".mp4", ".mov"].includes(path.extname(p).toLowerCase()) && fs.statSync(p).isFile() ? p : null; } catch {}
+  if (!src) return { ok: false, msg: "That video wasn't found." };
+  const f = VIDEO_FORMATS[fmt] || VIDEO_FORMATS.h264;
+  const res = await dialog.showSaveDialog(win, {
+    title: `Save the video (${f.name})`,
+    defaultPath: path.join(app.getPath("downloads"), path.basename(src, path.extname(src)) + "." + f.ext),
+    buttonLabel: "Save",
+    filters: [{ name: f.name, extensions: [f.ext] }],
+  });
+  if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+  const out = res.filePath;
+  if (path.resolve(out) === path.resolve(src)) return { ok: true, path: src };
+  try { if (fs.existsSync(out)) await fs.promises.unlink(out); } catch {}
+  let r;
+  if (f === VIDEO_FORMATS.h264 && path.extname(src).toLowerCase() === ".mp4") {
+    await fs.promises.copyFile(src, out);  // (already H.264: nothing to convert)
+    r = { ok: true };
+  } else {
+    r = await runTool("/usr/bin/avconvert", ["--source", src, "--output", out, "--preset", f.preset, "--replace"]);
+    if (!r.ok) {
+      const tmp = path.join(require("os").tmpdir(), `protoart-export-${process.pid}.js`);
+      await fs.promises.writeFile(tmp, JXA_EXPORT);
+      r = await runTool("/usr/bin/osascript", ["-l", "JavaScript", tmp, src, out, f.jxa, f.type]);
+      fs.promises.unlink(tmp).catch(() => {});
+    }
+  }
+  if (!r.ok || !fs.existsSync(out)) return { ok: false, msg: `macOS couldn't save it as ${f.name}: ${r.msg || "no file"}` };
+  const wav = src.replace(/\.(mp4|mov)$/i, ".wav");
+  let sound = null;
+  if (fs.existsSync(wav)) {
+    sound = out.replace(/\.[^.]+$/, ".wav");
+    await fs.promises.copyFile(wav, sound).catch(() => { sound = null; });
+  }
+  return { ok: true, path: out, sound };
+});
 handle("image:copy", (_e, p) => {
   const src = pictureFile(p);
   if (!src) return false;
