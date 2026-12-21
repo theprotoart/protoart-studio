@@ -847,6 +847,17 @@ const CHECK = `
           if (seen.size < 4) window.__errors.push("tools-paper-text: " + s.id + " looks empty (" + seen.size + " colours)");
         }
         vm.ptextPick("peel"); vm.ptext.text = "ME"; vm.ptextDraw(); }],
+      ["i2i-fix-feet", async (vm) => {  // 🦶 Fix hands & feet: the part picker, its own prompt, the Chain templates
+        vm.error = ""; vm.tab = "i2i"; vm.i2iView = "i2i"; vm.pickI2iMode("hands");
+        await new Promise((r) => setTimeout(r, 100));
+        if (!document.querySelector(".hf-parts")) return window.__errors.push("i2i-fix-feet: no part picker");
+        vm.hfPickPart("feet"); await new Promise((r) => setTimeout(r, 60));
+        if (!/foot/.test(vm.hf.prompt)) window.__errors.push("i2i-fix-feet: feet prompt not set: " + vm.hf.prompt);
+        if (!/Find feet/.test(document.querySelector(".panel")?.innerText || document.body.innerText)) window.__errors.push("i2i-fix-feet: no Find feet button");
+        vm.hfPickPart("limbs"); await new Promise((r) => setTimeout(r, 60));
+        if (/Find /.test([...document.querySelectorAll("button")].map((b) => b.innerText).filter((t) => /🔍 Find/.test(t)).join(" "))) window.__errors.push("i2i-fix-feet: limbs shouldn't offer Find");
+        vm.hfPickPart("feet");
+        document.querySelector(".hf-parts")?.scrollIntoView({ block: "start" }); }],
       ["create-size-ideal", async (vm) => {  // ★ Create → Size: Small / Medium / Large with the makers' size marked
         if (vm.error) window.__errors.push("create-size-ideal: error showing at the start: " + vm.error);
         vm.tab = "create"; vm.cfOpen && vm.cfOpen("size");

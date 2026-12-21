@@ -10,7 +10,7 @@
     { id: "faces", icon: "🔁", title: "Face & head swap", text: "Someone's face (or whole head, hair too) on a person", modes: ["faceswap"] },
     { id: "people", icon: "🕺", title: "Swap a character", text: "Put one person in another's place, or copy a pose", modes: [] },
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, new light or 🌈 new colours", modes: ["change", "relight", "recolor"] },
-    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, fix hands, paint over, grow", modes: ["detail", "hands", "inpaint", "remove", "outpaint", "peel"] },
+    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, fix hands & feet, paint over, grow", modes: ["detail", "hands", "inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, try on clothes, mockups, 🌀 wrap a design onto a shape", modes: ["combine", "mockup"] },
     { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },
   ];
@@ -40,6 +40,15 @@
   // 🔍 Add detail (like DiffusionBee's Tile): the prompt that works best for adding detail without changing the
   // picture (a detail prompt, not a scene: each tile sees only part of the picture), and the amounts
   const HAND_PROMPT = "a natural, well-formed human hand with five fingers, correct anatomy, detailed, same skin tone, same light and colours";
+  // 🦶 / 🦵 the same fix for feet, and for fused or extra arms and legs (a box you draw round them)
+  const FOOT_PROMPT = "a natural, well-formed human foot, correct anatomy, a clear heel, arch and ankle, five separate toes, detailed, same skin tone, same light and colours";
+  const LIMB_PROMPT = "correct human anatomy, separate arms and legs each joined to the body, the right number of hands and feet, same pose, same light and colours";
+  const PART_PROMPT = { hands: HAND_PROMPT, feet: FOOT_PROMPT, limbs: LIMB_PROMPT };
+  const PARTS = [
+    { id: "hands", icon: "🖐", label: "Hands", one: "hand", many: "hands", tip: "Extra or missing fingers, melted hands" },
+    { id: "feet", icon: "🦶", label: "Feet", one: "foot", many: "feet", tip: "Fused or extra toes, twisted or melted feet, a foot that doesn't join its leg" },
+    { id: "limbs", icon: "🦵", label: "Arms & legs", one: "area", many: "areas", tip: "Fused, extra or missing arms and legs: draw a box round them" },
+  ];
   const DETAIL_PROMPT = "highly detailed, intricate detail, sharp focus, crisp clean edges, fine texture, best quality";
   const DetailLogic = {
     PROMPT: DETAIL_PROMPT,
@@ -155,7 +164,7 @@
         i2iView: "i2i",  // "canvas": 🧱 Canvas instead of the picture and its mode
         i2iChar: "",  // 🕺 Swap a character: "swap" (this person in that picture) or "pose" (copy a pose), else ""
         i2iMix: false,  // 🧩 Combine → Mix two pictures: Edit with words' two-picture recipes, shown under Combine
-        hf: { model: "", amount: 0.5, shape: false, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands
+        hf: { part: "hands", model: "", amount: 0.5, shape: false, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands (🦶 feet, 🦵 limbs)
         det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
@@ -172,6 +181,7 @@
       CHAR_SWAP: () => CHAR_SWAP,
       DetailLogic: () => DetailLogic,
       HAND_PROMPT: () => HAND_PROMPT,
+      HF_PARTS: () => PARTS,
       cnvSides: () => CanvasLogic.SIDES,
       cnvWhat() {  // what ✨ Fill will do with the frame where it is
         const c = this.cnv;
@@ -181,10 +191,20 @@
       },
     },
     methods: {
+      hfPart() { return PARTS.find((x) => x.id === this.hf.part) || PARTS[0]; },
+      hfPickPart(id) {  // 🖐 / 🦶 / 🦵: its own prompt (unless you wrote your own) and its own boxes
+        const was = this.hf.part;
+        if (was === id) return;
+        if (!this.hf.prompt || this.hf.prompt === PART_PROMPT[was]) this.hf.prompt = PART_PROMPT[id];
+        Object.assign(this.hf, { part: id, boxes: [], picks: [], for: "", draw: id === "limbs" && !!this.form.init_image });
+      },
+      hfReset() { this.hf.prompt = PART_PROMPT[this.hf.part] || HAND_PROMPT; },
       hfModels() {  // 🖐 the models that can redraw a hand here (as Chain's Fix hands step): FLUX.2 Klein first
         const list = this.flowModels ? this.flowModels("handfix") : [];
-        // FLUX.2 Klein first, 9B before 4B when it's on this Mac (it draws hands better; ~5 min on 8 GB from its copy)
-        const rank = (m) => (m.id === "flux2_klein9b_mlx_q4" && m.cached !== false ? 2 : String(m.id).startsWith("flux2_klein") ? 1 : 0);
+        // the newer edit models first (they're told what to fix): FLUX.2 Klein 9B (best), Klein 4B, FLUX 3 Klein,
+        // Qwen-Image 2.1 Edit; then the ones that redraw over the old hand (Z-Image, ERNIE, FLUX.1)
+        const rank = (m) => (m.id === "flux2_klein9b_mlx_q4" && m.cached !== false ? 4 : String(m.id).startsWith("flux2_klein") ? 3
+          : String(m.id).startsWith("flux3_klein") ? 2 : m.family === "qwen21" ? 1 : 0);
         return list.slice().sort((a, b) => rank(b) - rank(a));
       },
       hfModel() {
@@ -193,24 +213,28 @@
       },
       async hfRun() {
         const f = this.form, m = this.hfModel();
-        if (!f.init_image) return (this.error = "Add the picture whose hands to fix (1 · Picture).");
-        if (!m) return (this.error = "🖐 Fix hands needs FLUX.2 Klein (best) or Z-Image, ERNIE or FLUX.1: download one in Models.");
+        const pt = this.hfPart();
+        if (!f.init_image) return (this.error = `Add the picture whose ${pt.id === "limbs" ? "arms and legs" : pt.many} to fix (1 · Picture).`);
+        if (!m) return (this.error = `${pt.icon} Fix ${pt.label.toLowerCase()} needs FLUX.2 Klein (best), Qwen-Image 2.1, or Z-Image, ERNIE or FLUX.1: download one in Models.`);
         this.error = "";
         const h = this.hf, mine = h.for === f.init_image && h.boxes.length;
         const boxes = mine ? h.picks.map((i) => h.boxes[i]).filter(Boolean) : null;
-        if (mine && !boxes.length) return (this.error = "Pick at least one hand on the picture (click its box), or draw a box round it.");
-        return this.runJob("face_redraw", { path: f.init_image, model: m.id, target: "hands", strength: Number(this.hf.amount) || 0.5,
-                                            prompt: (this.hf.prompt || "").trim(), seed: f.seed, hand_shape: this.hf.shape === true, ...(boxes ? { boxes } : {}) });
+        if (mine && !boxes.length) return (this.error = `Pick at least one ${pt.one} on the picture (click its box), or draw a box round it.`);
+        if (pt.id === "limbs" && !boxes) return (this.error = "🦵 Draw a box round the fused, extra or missing arms or legs first (✚ Draw a box), with a little room around them.");
+        return this.runJob("face_redraw", { path: f.init_image, model: m.id, target: pt.id, strength: Number(this.hf.amount) || 0.5,
+                                            prompt: (this.hf.prompt || "").trim(), seed: f.seed, hand_shape: pt.id === "hands" && this.hf.shape === true, ...(boxes ? { boxes } : {}) });
       },
       async hfFind() {  // 🔍 the hands in the picture, as boxes to pick (all picked to start)
         const f = this.form, h = this.hf;
         if (!f.init_image || h.busy) return;
         h.busy = true;
         try {
-          const r = await this.runJob("find_hands", { path: f.init_image });
+          const pt = this.hfPart();
+          const r = await this.runJob("find_hands", { path: f.init_image, what: pt.id === "feet" ? "feet" : "hands" });
           if (r) Object.assign(h, { boxes: r.boxes || [], picks: (r.boxes || []).map((_, i) => i), for: f.init_image });
-          this.status = r && r.boxes && r.boxes.length ? `🖐 ${r.boxes.length} hand${r.boxes.length === 1 ? "" : "s"} found: click a box to leave that hand, or ✚ draw a box round one it missed`
-            : "🖐 No hands found: ✚ draw a box round each hand to fix";
+          const n = r && r.boxes ? r.boxes.length : 0;
+          this.status = n ? `${pt.icon} ${n} ${n === 1 ? pt.one : pt.many} found: click a box to leave that ${pt.one}, or ✚ draw a box round one it missed`
+            : `${pt.icon} No ${pt.many} found: ✚ draw a box round each ${pt.one} to fix`;
         } finally { h.busy = false; }
       },
       hfToggle(i) {

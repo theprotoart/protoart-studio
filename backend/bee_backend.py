@@ -378,7 +378,8 @@ def job_label(cmd, a):
     if cmd == "find_hands":
         return "🖐 Finding the hands"
     if cmd == "face_redraw":
-        return ("🖐 Fix hands · " if a.get("target") == "hands" else "🎭 Face detail · ") + str(a.get("model") or "Z-Image")
+        return ({"hands": "🖐 Fix hands · ", "feet": "🦶 Fix feet · ", "limbs": "🦵 Fix limbs · "}.get(a.get("target"), "🎭 Face detail · ")
+                + str(a.get("model") or "Z-Image"))
     if cmd == "detail_upscale":
         return "Tiled upscale · " + {"ztile": "Z-Image Tile", "fluxup": "FLUX.1 upscaler"}.get(a.get("engine"), "Z-Image") + (f" · image #{a.get('image_id')}" if a.get("image_id") is not None else "")
     if cmd == "steppe_upscale":

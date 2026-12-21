@@ -23,7 +23,7 @@
     { id: "wrap", icon: "🌀", label: "Wrap onto shape", in: true, out: "picture", group: "change", tip: "Prints the picture cabled into Design onto the picture coming in and bends it with the shape under it, like Photoshop's Displace: a logo on a shirt follows its folds, a label follows a mug's curve. After 🎯 Select (“the shirt”), only there. No AI: lettering stays sharp" },
     { id: "expand", icon: "↔", label: "Expand", in: true, out: "picture", group: "change", tip: "Makes the picture bigger on the sides you pick and fills in the new part (outpainting, FLUX.2 Klein)" },
     { id: "facedetail", icon: "🎭", label: "Face detail", in: true, out: "picture", group: "finish", tip: "Finds each face, redraws it bigger and puts it back (ComfyUI's FaceDetailer): with Z-Image, ERNIE or FLUX.1 (each face cut out, redrawn lightly, stitched back) or an SD 1.5 / SDXL model" },
-    { id: "handfix", icon: "🖐", label: "Fix hands", in: true, out: "picture", group: "finish", tip: "Finds each hand (Florence-2), cuts it out with room around it and draws it again properly (FLUX.2 Klein is told to fix it; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
+    { id: "handfix", icon: "🖐", label: "Fix hands & feet", in: true, out: "picture", group: "finish", tip: "Finds each hand (or 🦶 each foot; or 🦵 the arms and legs in the area ▭ marked on the 🖼 step), cuts it out with room around it and draws it again properly (FLUX.2 Klein, FLUX 3 Klein and Qwen-Image 2.1 are told what to fix; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
     { id: "describe", icon: "📝", label: "Describe", in: true, out: "text", group: "finish", tip: "Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty; into a Make step it re-imagines the picture" },
     { id: "hand", icon: "✋", label: "Touch up by hand", in: true, out: "picture", group: "finish", tip: "The chain pauses here and opens the picture in PhotoCraft, with the original photo beside it. Fix it by hand (copy the original face over, for one), save (⌘S) and the chain carries on with your picture" },
@@ -349,6 +349,11 @@
     { id: "fixhandsfaces", cat: "fix", icon: "🖐", label: "Fix hands and faces + upscale", tip: "The way ComfyUI users fix a picture: each hand is drawn again (FLUX.2 Klein is told to fix it), each face is redrawn lightly for detail (Z-Image), then it's enlarged. Fix hands and faces before enlarging: it's much quicker at the small size. Hands that are badly wrong may need a few tries",
       steps: [{ type: "pic" }, { type: "handfix", strength: 0.5, prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "zimage", "ernie", "flux"] },
               { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2], [2, 3]] },
+    { id: "fixfeet", cat: "fix", icon: "🦶", label: "Fix feet (and hands)", tip: "Each foot is found and drawn again with correct anatomy (fused or extra toes, twisted or melted feet), then each hand: FLUX.2 Klein (9B first) is told what to fix. On an 8 GB Mac each foot or hand takes a few minutes",
+      steps: [{ type: "pic" }, { type: "handfix", part: "feet", strength: 0.5, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "qwen21", "zimage", "ernie", "flux"] },
+              { type: "handfix", part: "hands", strength: 0.5, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "qwen21", "zimage", "ernie", "flux"] }], links: [[0, 1], [1, 2]] },
+    { id: "fixlimbs", cat: "fix", icon: "🦵", label: "Fix fused arms or legs", tip: "Arms or legs fused together, an extra leg, a missing arm: press ▭ Mark a face or area… on the 🖼 step and box them with a little room. Only that area is drawn again, with correct anatomy, by FLUX.2 Klein (9B first) or Qwen-Image 2.1, and put back",
+      steps: [{ type: "pic", name: "the picture (▭ box the fused arms or legs)" }, { type: "handfix", part: "limbs", strength: 0.6, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "qwen21"] }], links: [[0, 1]] },
     { id: "makefix", cat: "make", icon: "🧑‍🎨", label: "Make it, fix hands and faces, upscale", tip: "A new picture from your words, then its hands are drawn again and its faces get detail before it's enlarged: the usual fix for hands and faces that come out wrong",
       steps: [{ type: "make", prefer: ["zimage", "sdxl", "ernie", "sd15"] }, { type: "handfix", strength: 0.5, prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "zimage", "ernie", "flux"] },
               { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2], [2, 3]] },
@@ -3174,9 +3179,13 @@
           const size = Logic.hiresSize(dims[0], dims[1], n.scale, m.family === "sd15" ? 1536 : 2048);
           return run("generate", fromPicture({ use_init_size: false, width: size.w, height: size.h }));
         }
-        if (n.type === "handfix")  // 🖐 each hand cut out with room around it, drawn again, put back
-          return run("face_redraw", { path, model: m.id, target: "hands", strength: Number(n.strength) || 0.5, prompt: (n.prompt || "").trim(),
-                                      hand_shape: n.handShape === true, seed: this.form.seed });
+        if (n.type === "handfix") {  // 🖐 each hand (🦶 foot) cut out with room around it, drawn again, put back
+          const part = ["feet", "limbs"].includes(n.part) ? n.part : "hands";
+          const box = src && src.box ? [[src.box.x0, src.box.y0, src.box.x1, src.box.y1]] : null;
+          if (part === "limbs" && !box) throw new Error("🦵 Fix arms & legs: press ▭ Mark a face or area… on the 🖼 step before it and box the fused arms or legs");
+          return run("face_redraw", { path, model: m.id, target: part, strength: Number(n.strength) || 0.5, prompt: (n.prompt || "").trim(),
+                                      hand_shape: part === "hands" && n.handShape === true, seed: this.form.seed, ...(part === "limbs" ? { boxes: box } : {}) });
+        }
         if (n.type === "facedetail" && Logic.faceFast(m))  // 🎭 a newer model: each face cut out, redrawn lightly, put back
           return run("face_redraw", { path, model: m.id, strength: Number(n.strength) || 0.3, prompt: (n.prompt || "").trim(), seed: this.form.seed });
         if (n.type === "facedetail") {  // 🎭 the picture kept (a touch of change), each face redrawn bigger

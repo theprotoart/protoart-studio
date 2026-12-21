@@ -470,6 +470,8 @@ def ip_scale(family, scale, take=None):
 
 
 HAND_STEPS_KLEIN = 6  # 🖐 Fix hands on FLUX.2 Klein: steps for each hand's crop (its default is 4)
+# 🖐 🦶 🦵 the parts Fix hands / Fix feet / Fix limbs redraw: target -> (the word for one, the job's name)
+BODY_PARTS = {"hands": ("hand", "🖐 Fix hands"), "feet": ("foot", "🦶 Fix feet"), "limbs": ("limbs", "🦵 Fix limbs")}
 HAND_WORK_SMALL = 576  # 🖐 the square each hand is redrawn in on 8-12 GB Macs (Klein / FLUX 3; was 768)
 
 # 🧑 the recipes that change one person: a painted or boxed person is cropped to closely (see edit_words)
@@ -10079,11 +10081,12 @@ class Engine:
         return record
 
     def find_hands(self, args):
-        """🖐 Fix hands → 🔍 Find hands: the hands in the picture as boxes (0..1 of its size), biggest first, to pick from."""
+        """🖐 Fix hands → 🔍 Find hands (🦶 Fix feet → 🔍 Find feet: what="feet"): the hands or feet in the picture as
+        boxes (0..1 of its size), biggest first, to pick from."""
         _src, image = self._source_picture(args)
         image = image.convert("RGB")
         W, H = image.size
-        boxes = self.hand_boxes(image)[:8]
+        boxes = (self.foot_boxes(image) if args.get("what") == "feet" else self.hand_boxes(image))[:8]
         return {"boxes": [[round(b[0] / W, 4), round(b[1] / H, 4), round(b[2] / W, 4), round(b[3] / H, 4)] for b in boxes]}
 
     FACE_REDRAW_FAMILIES = ("zimage", "ernie", "flux", "qwen21", "krea2")  # fast-engine kinds that start from a picture
@@ -10100,7 +10103,15 @@ class Engine:
             self.emit({"type": "status", "msg": "Downloading Florence-2, the picture reader (first time only, ~1.5 GB)…"})
             self._download_once("Finding hands", lambda: snapshot_download(FLORENCE_REPO))
 
-    def hand_boxes(self, image):
+    def foot_boxes(self, image):
+        """🦶 The feet in a picture (Florence-2 phrase grounding, "foot", then "feet" or "shoe" if none), biggest first."""
+        for word in ("foot", "feet", "shoe"):
+            boxes = self.hand_boxes(image, word)
+            if boxes:
+                return boxes
+        return []
+
+    def hand_boxes(self, image, word="hand"):
         """🖐 The hands in a picture (Florence-2 finds "hands", MIT), as boxes, biggest first."""
         self._florence_ready()
         if 0 < total_ram_gb() < 16:
@@ -10110,7 +10121,7 @@ class Engine:
             self.interrogator = Interrogator(self.device(), emit=self.emit)
         # (phrase grounding, a box per hand: the outline search found "hands" as one region and gave no boxes, so
         # 🔍 Find hands found none)
-        _polys, boxes = self.interrogator.find_words(image, "hand", boxes_only=True)
+        _polys, boxes = self.interrogator.find_words(image, word, boxes_only=True)
         area = image.width * image.height
         boxes = [tuple(float(v) for v in b) for b in (boxes or []) if (b[2] - b[0]) >= 12 and (b[3] - b[1]) >= 12
                  and (b[2] - b[0]) * (b[3] - b[1]) < area * 0.25]  # (not a whole person or the whole picture)
@@ -10133,6 +10144,16 @@ class Engine:
             return (f"Fix the hand {where}: redraw it as a realistic, anatomically correct human hand with five clearly "
                     f"separated fingers, in the same pose and place ({prompt}). Same skin tone, same light, same photo "
                     "style, grain and sharpness. Keep everything else in the picture exactly as it is.")
+        if what == "foot":
+            return (f"Fix the foot {where}: redraw it as a realistic, anatomically correct human foot (and its shoe, if it "
+                    f"wears one): one foot at the end of one leg, a clear heel, arch and ankle, five separate toes when it's "
+                    f"bare, in the same pose and place ({prompt}). Same skin tone, same light, same style, grain and "
+                    "sharpness. Keep everything else in the picture exactly as it is.")
+        if what == "limbs":
+            return (f"Fix the arms and legs {where}: redraw them with correct anatomy. Every arm and leg is separate and "
+                    f"joined to the right body at the shoulder or hip, no fused, merged, extra or missing limbs, the right "
+                    f"number of hands and feet, in the same pose ({prompt}). Same skin, clothes, light and style. Keep "
+                    "everything else in the picture exactly as it is.")
         return f"Fix the {what} {where}: {prompt}. Keep everything else exactly as it is."
 
     def face_redraw(self, args):
@@ -10149,41 +10170,55 @@ class Engine:
         image, alpha = split_alpha(image)
         image = image.convert("RGB")
         spec = all_models().get(args.get("model") or self.DETAIL_MODEL)
-        ok_family = self.FACE_REDRAW_FAMILIES + (("flux2", "flux3") if args.get("target") == "hands" else ())
+        target = args.get("target") if args.get("target") in BODY_PARTS else "faces"
+        body = target in BODY_PARTS  # 🖐 hands, 🦶 feet, 🦵 limbs (a box you draw): a part redrawn with room around it
+        hands = target == "hands"
+        what, title = BODY_PARTS.get(target, ("face", "🎭 Face detail"))
+        ok_family = self.FACE_REDRAW_FAMILIES + (("flux2", "flux3") if body else ())
         if spec is None or spec.get("engine") != "mlx" or spec.get("family") not in ok_family:
             raise UserError("This needs Z-Image Turbo, ERNIE, FLUX.1, Qwen-Image or Krea 2 (fast engine)"
-                            + (", or FLUX.2 / FLUX 3 Klein" if args.get("target") == "hands" else ", or an SD 1.5 / SDXL model") + ".")
-        change = max(0.1, min(0.8, float(args.get("strength") or (0.5 if args.get("target") == "hands" else 0.3))))
+                            + (", or FLUX.2 / FLUX 3 Klein" if body else ", or an SD 1.5 / SDXL model") + ".")
+        change = max(0.1, min(0.8, float(args.get("strength") or (0.5 if body else 0.3))))
         seed = int(args.get("seed") if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1))
-        hands = args.get("target") == "hands"
-        what = "hand" if hands else "face"
-        picked = args.get("boxes")  # 🖐 the hands you picked or drew (0..1 of the picture): no finding needed
-        if hands and picked:
+        picked = args.get("boxes")  # 🖐 the hands (feet, limbs) you picked or drew (0..1 of the picture): no finding
+        if body and picked:
             W, H = image.size
             boxes = [(float(b[0]) * W, float(b[1]) * H, float(b[2]) * W, float(b[3]) * H) for b in picked[:6]
                      if len(b) == 4 and b[2] > b[0] and b[3] > b[1]]
-        elif hands:
-            self.emit({"type": "status", "msg": "🖐 Fix hands: finding the hands (Florence-2)…"})
-            boxes = self.hand_boxes(image)[:6]
+        elif target == "limbs":
+            raise UserError("🦵 Fix limbs: draw a box round the fused or extra arms or legs first (✚ Draw a box).")
+        elif body:
+            self.emit({"type": "status", "msg": f"{title}: finding the {'feet' if target == 'feet' else 'hands'} (Florence-2)…"})
+            boxes = (self.foot_boxes(image) if target == "feet" else self.hand_boxes(image))[:6]
         else:
             if self.face_finder is None:
                 self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
                 self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
             boxes = self.face_finder.find(image)[:6]
         if not boxes:
-            self.emit({"type": "status", "msg": f"{'🖐 Fix hands' if hands else '🎭 Face detail'}: no {what} found, the picture goes on as it was."})
+            self.emit({"type": "status", "msg": f"{title}: no {'feet' if what == 'foot' else what} found, the picture goes on as it was."})
             return {"path": src["path"], "id": src.get("id")}
         words = (args.get("prompt") or "").strip()
         if hands:  # (a rectangle with room around it, so a bad hand can be drawn again properly: tight masks keep its shape)
             # (Image to image's prompt box starts with this already: then it isn't added twice)
             prompt = words if "hand" in words.lower() else ", ".join(x for x in (words, "a natural, well-formed human hand with five fingers, correct anatomy, "
                                            "detailed, same skin tone, same light and colours") if x)
+        elif target == "feet":
+            prompt = words if re.search(r"\b(foot|feet|toe)", words.lower()) else ", ".join(x for x in (words, "a natural, well-formed human foot, correct anatomy, a clear heel, arch and ankle, "
+                                           "five separate toes, detailed, same skin tone, same light and colours") if x)
+        elif target == "limbs":
+            prompt = words if re.search(r"\b(arm|leg|limb)", words.lower()) else ", ".join(x for x in (words, "correct human anatomy, separate arms and legs each joined to the body, "
+                                           "the right number of hands and feet, same pose, same light and colours") if x)
         else:
             prompt = ", ".join(x for x in (words, "a detailed close-up of a face, natural skin texture, sharp eyes, "
                                            "same person, same expression, same light and colours") if x)
-        edit = spec.get("family") in ("flux2", "flux3")  # ✏️ an edit model is told what to fix instead
+        # ✏️ an edit model is told what to fix instead: Klein, FLUX 3, and (🖐 🦶 🦵) Qwen-Image 2.1 Edit, the newer
+        # models that understand "five separate toes" or "no fused legs" far better than a light redraw does
+        edit = spec.get("family") in ("flux2", "flux3") or (body and spec.get("family") == "qwen21")
         work = 768 if 0 < total_ram_gb() < 12 else 1024
-        if hands and edit:
+        if target == "limbs":
+            work = 768 if 0 < total_ram_gb() < 12 else 1024  # (arms and legs: a bigger part of the picture)
+        elif body and edit:
             # 🖐 a hand doesn't need a big square (a 150 px hand is already enlarged at 576): ~45 % fewer pixels pays
             # for Klein's 6 steps, so a hand on an 8 GB Mac takes less time than before, not more (9B: ~8 → ~4 min)
             work = HAND_WORK_SMALL if 0 < total_ram_gb() < 12 else 768
@@ -10206,7 +10241,7 @@ class Engine:
         self.loaded_key = None
         self.family = spec["family"]
         steps = int(spec["defaults"]["steps"])
-        if hands and edit and spec["family"] == "flux2":
+        if body and edit and spec["family"] == "flux2":
             # 🖐 FLUX.2 Klein draws hands better past its 4 steps (fingers separate, fewer melted hands): 6 for the
             # hand's small crop only, so it's ~1.5× that crop's time, not the whole picture's
             steps = max(steps, HAND_STEPS_KLEIN)
@@ -10220,9 +10255,9 @@ class Engine:
                 self.wait_if_paused()
                 if self.cancel_event.is_set():
                     raise Cancelled()
-                self.emit({"type": "status", "msg": f"{'🖐 Fix hands' if hands else '🎭 Face detail'}: {what} {i + 1} of {len(boxes)} ({spec['label'].split(' · ')[0]})…"})
-                if hands:
-                    crop, region, mask = detailer.box_crop(out, box, padding=2.5, work=work)
+                self.emit({"type": "status", "msg": f"{title}: {'part' if what == 'limbs' else what} {i + 1} of {len(boxes)} ({spec['label'].split(' · ')[0]})…"})
+                if body:
+                    crop, region, mask = detailer.box_crop(out, box, padding=1.6 if what == "limbs" else 2.5, work=work)
                 else:
                     crop, region, mask = detailer.face_crop(out, box, padding=1.8, work=work, hair=True)
                 crop.save(tin)
@@ -10244,7 +10279,8 @@ class Engine:
                 elif hmap is not None:
                     hmap.save(tmap)
                 if edit:  # ✏️ Klein: "fix the hand", the crop as the picture it edits
-                    req.update(prompt=self._fix_words(what, box, region, prompt), cfg=1.0, image_paths=[str(tin)])
+                    req.update(prompt=self._fix_words(what, box, region, prompt), image_paths=[str(tin)],
+                               **({"cfg": 1.0} if spec.get("family") in ("flux2", "flux3") else {}))
                     if hmap is not None:  # 🖐 picture 2: the same photo with the hand's correct shape roughly painted
                         # in its own skin colour (smaller, so each step is quicker)
                         req.update(prompt=req["prompt"] + " Picture 2 is the same photo with the correct hand roughly "
@@ -10260,10 +10296,10 @@ class Engine:
                            # (more of the hand redrawn than without a shape: the map keeps it in place)
                            "image_strength": round(1.0 - min(0.85, change + 0.3), 3), "low_ram": 0 < total_ram_gb() < 16}
                 else:  # (a hand redrawn at half strength keeps the bad hand's outline under the new one: ghost fingers)
-                    req.update(init_image=str(tin), image_strength=1.0 - (min(0.8, change + 0.15) if hands else change))
+                    req.update(init_image=str(tin), image_strength=1.0 - (min(0.8, change + 0.15) if body else change))
                 self.mlx.request(req, on_event=on_event)
                 new = Image.open(tout).convert("RGB").resize(crop.size, Image.LANCZOS)
-                if hands:  # (the colour cast put right from what wasn't redrawn: keep_tones painted the old picture's
+                if body:  # (the colour cast put right from what wasn't redrawn: keep_tones painted the old picture's
                     # local colours onto the new fingers, a finger over a dark jacket came out grey and dirty)
                     new = color_match.match_around(new, crop, mask)
                 else:
@@ -10285,11 +10321,12 @@ class Engine:
         settings = dict(src.get("settings") or {}) if isinstance(src, dict) else {}
         settings.update(model=spec.get("id") or args.get("model") or self.DETAIL_MODEL, prompt=prompt, width=out.width,
                         height=out.height, steps=steps, seed=seed, engine="mlx",
-                        **{"hand_fix" if hands else "face_detail": {"found": len(boxes), "faces" if not hands else "hands": len(boxes),
-                                                                     "strength": change, "model": args.get("model") or self.DETAIL_MODEL,
-                                                                     **({"shaped": sum(m is not None for m in maps)} if hands else {})}},
+                        **{({"hands": "hand_fix", "feet": "foot_fix", "limbs": "limb_fix"}).get(target, "face_detail"):
+                           {"found": len(boxes), (target if body else "faces"): len(boxes),
+                            "strength": change, "model": args.get("model") or self.DETAIL_MODEL,
+                            **({"shaped": sum(m is not None for m in maps)} if hands else {})}},
                         seconds=round(time.time() - started, 1))
-        path = self._save(out, settings, suffix="hands" if hands else "faces")
+        path = self._save(out, settings, suffix=target)
         record = self.library.add_image(path, settings, parent_id=src.get("id") if isinstance(src, dict) else None, kind="faces")
         record["thumb"] = str(thumbs.make(record["id"], path, out) or "") or None
         record = self._content_check(record, out)

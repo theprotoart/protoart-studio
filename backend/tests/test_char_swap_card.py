@@ -103,7 +103,7 @@ def test_only_what_changed_is_taken():
 def test_fix_hands_klein_takes_six_steps():
     src = (R.parents[1] / "backend" / "engine.py").read_text()
     assert "HAND_STEPS_KLEIN = 6" in src
-    assert 'if hands and edit and spec["family"] == "flux2":' in src and "steps = max(steps, HAND_STEPS_KLEIN)" in src
+    assert 'if body and edit and spec["family"] == "flux2":' in src and "steps = max(steps, HAND_STEPS_KLEIN)" in src
 
 
 def test_fix_hands_square_is_smaller_on_small_macs():

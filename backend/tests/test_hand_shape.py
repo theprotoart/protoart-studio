@@ -174,4 +174,4 @@ def test_hand_shape_is_opt_in_and_needs_a_sure_skeleton(tmp_path):
     assert H.hand_size(squashed) > 0.8 * H.hand_size(OPEN_HAND)
     for f in ("i2i_canvas.js", "flow.js"):
         src = (Path(__file__).resolve().parents[2] / "app" / "renderer" / f).read_text()
-        assert "hand_shape: this.hf.shape === true" in src or "hand_shape: n.handShape === true" in src
+        assert "this.hf.shape === true" in src or "n.handShape === true" in src  # (hands only: 🦶 / 🦵 never)
