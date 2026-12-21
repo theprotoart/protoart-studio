@@ -68,3 +68,26 @@ def test_third_of_a_kronecker_product_is_exact():
     n = 3072 // 3
     for third in range(3):
         assert np.allclose(t[:, third * n:(third + 1) * n], full[:, third * n:(third + 1) * n])
+
+
+def test_klein_size_from_the_layers_when_unnamed():
+    """A 4B LoRA with no notes and no size in its name, on 9B: its layers (3072 wide) say 4B, so it's left out
+    instead of stopping the job with "[matmul] … (1,7614,4096) … (3072,32)"."""
+    import json as _j
+    import os
+    import struct
+    import tempfile
+    import engine
+
+    def mk(shapes, name):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, name)
+        head = _j.dumps({k: {"dtype": "F16", "shape": s, "data_offsets": [0, 0]} for k, s in shapes.items()}).encode()
+        with open(p, "wb") as f:
+            f.write(struct.pack("<Q", len(head)) + head)
+        return p
+    four = mk({"t.single_transformer_blocks.0.attn.to_q.lora_A.weight": [32, 3072], "t.single_transformer_blocks.0.attn.to_q.lora_B.weight": [3072, 32]}, "face.safetensors")
+    nine = mk({"t.x.lora_A.weight": [32, 4096], "t.x.lora_B.weight": [4096, 32]}, "pose.safetensors")
+    assert engine.klein_lora_size(four) == "4b" and engine.klein_lora_size(nine) == "9b"
+    kept, skipped = engine.klein_size_fit([[four, 0.4], [nine, 0.6]], "flux2-klein-9b")
+    assert [k[0] for k in kept] == [nine] and skipped == ["face"]

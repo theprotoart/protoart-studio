@@ -1161,12 +1161,22 @@ def klein_lora_size(path):
     try:
         with open(path, "rb") as f:
             n = struct.unpack("<Q", f.read(8))[0]
-            meta = (_json.loads(f.read(n)) if n < 100_000_000 else {}).get("__metadata__") or {}
+            head = _json.loads(f.read(n)) if n < 100_000_000 else {}
     except (OSError, ValueError, struct.error):
-        meta = {}
+        head = {}
+    meta = head.get("__metadata__") or {}
     text = " ".join(str(meta.get(k) or "") for k in ("ss_base_model_version", "modelspec.architecture")).lower()
     m = re.search(r"klein[^a-z0-9]?(4|9)b", text) or re.search(r"klein[^a-z0-9]?(4|9)b", Path(str(path)).name.lower())
-    return f"{m.group(1)}b" if m else None
+    if m:
+        return f"{m.group(1)}b"
+    # no notes and nothing in its name: its layers tell. Klein 4B's picture model is 3072 wide, 9B's 4096 (a 4B
+    # LoRA on 9B stopped the job with "[matmul] … (1,7614,4096) … (3072,32)")
+    dims = set()
+    for k, v in head.items():
+        if k != "__metadata__" and isinstance(v, dict) and len(v.get("shape") or []) == 2 and \
+                re.search(r"(lora_(a|b|down|up)|lokr_w)", k.lower()):
+            dims.update(int(d) for d in v["shape"])
+    return "9b" if 4096 in dims else "4b" if 3072 in dims else None
 
 
 def klein_size_fit(loras, base):
