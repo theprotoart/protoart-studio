@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.51 (not released yet)
+## 1.6.51 (not released yet: test builds)
 - 📁 My chains folders ask first: a chain dropped on the middle third of another (`flowMineCenter`, was 28-72 %) opens “Put these two chains together in a folder?” (`flowUi.mergeAsk`: name it, 📁 Make the folder, ↔ No, just move it here, Cancel); a drop on a folder asks too. Don't ask me again (`protoart.mineAskMerge`; back on from a chain's right-click menu). A “📁 drop to make a folder” label while hovering. A dragged folder moves all its chains (`mineDragFolder`) and is never stacked into another. Smoke: mine-merge-ask.
 
 ## 1.6.50

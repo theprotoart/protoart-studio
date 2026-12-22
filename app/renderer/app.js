@@ -1888,7 +1888,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.50";
+const APP_VERSION = "1.6.51";
 // 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
 // each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
 // Same list as engine.REGIONS_BY_PARTS.
@@ -2521,7 +2521,7 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.51 (coming)", items: [
+            { h: "1.6.51: folders ask first", items: [
               "<b>📁 Folders in ⭐ My chains ask first</b>: dropping a chain on the middle of another asks <i>Put these two chains together in a folder?</i>, with a name for it, <b>📁 Make the folder</b>, <b>↔ No, just move it here</b> or Cancel (dropping on a folder asks too). Moving chains around is never asked, and the middle that makes a folder is smaller, with a “📁 drop to make a folder” label while you hover. Tick <b>Don't ask me again</b> to skip the question (right-click a chain → 📁 Ask before making folders turns it back on). Dragging a whole folder now moves all its chains together.",
             ] },
             { h: "1.6.50: swap a character", items: [
