@@ -25,7 +25,7 @@
       glowOn: false, ggGlow: 0.5, ggSaturation: 0, ggWarmth: 0,
       bloomOn: false, blAmount: 0.6, blTransition: 0.4, blSize: 0.4, blBurn: 0, blKind: 0, blAngle: 0, blWarmth: 0, blSoft: 0.5,
       blurOn: false, bzSize: 0.3, bzMix: 1, bzKind: 0,
-      skinOn: false, skAmount: 0.5, skSize: 0.35, skFine: 0.5, skFreckles: 0, skSeed: 0,
+      skinOn: false, skAmount: 0.6, skSize: 0.35, skFine: 0.5, skFreckles: 0, skSeed: 0, skLines: 0.3, skRed: 0.4,
       grainOn: false, grainAmount: 0.5, grainSize: 0.3, grainSoftness: 0.3, grainColor: false,
       // 🧴 retouching: frequency separation (even skin tones, pores kept) and dodge & burn (painted light and shade)
       freqOn: false, fsAmount: 0.6, fsSize: 0.35, fsDetail: 1,
@@ -321,10 +321,10 @@ void main() {
     // 🧴 Skin texture: pores (cellular noise: soft dark dots), fine bumpy texture and optional freckles, drawn on
     // the GPU from the pixel position, so the preview and the full-size picture get the same pattern. It only
     // shades the picture (no new colours), most in the mid-tones, so it sits in the skin instead of on top of it.
-    skin: `uniform float amount, cell, fine, freckles, seed; uniform vec2 res;
+    skin: `uniform float amount, cell, fine, freckles, seed, lines, redness; uniform vec2 res;
 vec2 hash2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p + seed) * 43758.5453); }
 float hash1(vec2 p) { return fract(sin(dot(p, vec2(41.7, 289.3)) + seed) * 24634.6345); }
-// a pore: each cell may hold one (not all do), of its own size and depth, at a random spot in the cell
+// a pore as a little dimple (its depth 0..1): each cell may hold one (not all do), of its own size and depth
 float pore(vec2 x, float keep) {
   vec2 i = floor(x), f = fract(x); float best = 0.0;
   for (int y = -1; y <= 1; y++) for (int k = -1; k <= 1; k++) {
@@ -332,27 +332,53 @@ float pore(vec2 x, float keep) {
     float h = hash1(id + 7.3);
     if (h > keep) continue;
     vec2 r = g + hash2(id) - f;
-    float rad = 0.12 + 0.16 * hash1(id + 3.1), depth = 0.5 + 0.5 * hash1(id + 5.7);
-    best = max(best, depth * (1.0 - smoothstep(rad * 0.25, rad, length(r))));
+    r.x *= 0.8 + 0.4 * hash1(id + 9.9);                                                 // (not all round)
+    float rad = 0.3 + 0.3 * hash1(id + 3.1), depth = 0.45 + 0.55 * hash1(id + 5.7);
+    float d = length(r) / rad;
+    best = max(best, depth * (1.0 - smoothstep(0.0, 1.0, d)));                         // (a soft pit, not a pin prick)
   }
   return best;
+}
+// skin lines: the fine network of creases (the edges between cells), as a groove depth 0..1
+float crease(vec2 x) {
+  vec2 i = floor(x), f = fract(x); float d1 = 8.0, d2 = 8.0;
+  for (int y = -1; y <= 1; y++) for (int k = -1; k <= 1; k++) {
+    vec2 g = vec2(float(k), float(y)), r = g + hash2(i + g + 17.0) - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return 1.0 - smoothstep(0.0, 0.06, sqrt(d2) - sqrt(d1));
 }
 float vnoise(vec2 x) {
   vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y);
 }
+// the skin's surface depth here: pores and creases sink in, small bumps rise
+float depthAt(vec2 px, float dens) {
+  float d = pore(px / cell, dens) + 0.55 * pore(px / (cell * 1.9) + 13.0, dens * 0.55);
+  // (creases: soft, broken and faint, two sizes, never a full net of cells)
+  float brk = smoothstep(0.35, 0.75, vnoise(px / (cell * 3.0) + 2.0));
+  d += lines * 0.22 * (crease(px / (cell * 3.2) + 31.0) * brk + 0.6 * crease(px / (cell * 1.7) + 57.0) * (1.0 - brk));
+  d -= fine * 0.85 * ((vnoise(px / (cell * 0.5)) - 0.5) + 0.6 * (vnoise(px / (cell * 0.25) + 9.0) - 0.5) + 0.8 * (vnoise(px / (cell * 1.3) + 4.0) - 0.5));
+  return d;
+}
 void main() {
   vec3 c = texture(img, uv).rgb;
   vec2 px = uv * res;
-  float dens = 0.35 + 0.35 * vnoise(px / (cell * 12.0) + 5.0);                         // denser here, sparser there
-  float pores = pore(px / cell, dens) + 0.6 * pore(px / (cell * 1.8) + 13.0, dens * 0.5);
-  float bumps = (vnoise(px / (cell * 0.6)) - 0.5) + 0.5 * (vnoise(px / (cell * 0.3) + 9.0) - 0.5)
-              + 0.6 * (vnoise(px / (cell * 2.5) + 21.0) - 0.5);                          // fine grain + soft unevenness
+  float dens = 0.42 + 0.4 * vnoise(px / (cell * 12.0) + 5.0);                         // denser here, sparser there
+  // lit like real skin: the surface's slope against a soft light from the top left, so each pore is a dimple with
+  // a shadowed upper rim and a lit lower rim (not just a dark dot)
+  float e = max(0.5, cell * 0.07);                                                      // (close: a pore stays one soft dimple)
+  float d0 = depthAt(px, dens), dx = depthAt(px + vec2(e, 0.0), dens) - depthAt(px - vec2(e, 0.0), dens);
+  float dy = depthAt(px + vec2(0.0, e), dens) - depthAt(px - vec2(0.0, e), dens);
+  float shade = (dx * 0.62 + dy * 0.78) / (2.0 * e) * cell * 0.11;                       // (light from the top left)
   float L = luma(c);
-  float mid = smoothstep(0.04, 0.3, L) * (1.0 - smoothstep(0.9, 1.0, L));             // not in black or blown highlights
-  float t = (-0.3 * pores + fine * 0.22 * bumps) * amount * mid;
-  float lit = smoothstep(0.45, 0.85, L);                                                // on lit skin, pores catch a tiny highlight
-  c = c * (1.0 + t) + vec3(0.025 * fine * max(0.0, bumps) * amount * mid * lit);
+  float mid = smoothstep(0.04, 0.3, L) * (1.0 - smoothstep(0.92, 1.0, L));             // not in black or blown highlights
+  float lit = 0.55 + 0.45 * smoothstep(0.35, 0.85, L);                                  // relief shows more on lit skin
+  float t = (-0.2 * d0 - shade * lit) * amount * mid;
+  c = c * (1.0 + t);
+  float blot = smoothstep(0.45, 0.85, vnoise(px / (cell * 22.0) + 7.0)) * 0.6 + 0.4 * smoothstep(0.55, 0.9, vnoise(px / (cell * 6.0) + 19.0));
+  c *= mix(vec3(1.0), vec3(1.0, 0.93, 0.92), blot * redness * amount * mid);           // uneven redness, like real skin
   if (freckles > 0.0) {
     float cluster = smoothstep(0.4, 0.75, vnoise(px / (cell * 40.0) + 3.0));            // freckles come in clusters
     float spot = pore(px / (cell * 3.0) + 41.0, 0.3 + 0.4 * cluster);
@@ -752,8 +778,10 @@ void main() { o = vec4(clamp(texture(img, flipY ? vec2(uv.x, 1.0 - uv.y) : uv).r
           swap(this._step(cur, "blurMix", { amount: Math.min(1, Math.max(0, p.bzMix)), soft: (p.bzKind | 0) === 1 }, { blurred: bl }));
           this._release(bl);
         } else if (id === "skin" && p.skinOn && p.skAmount > 0) {
-          swap(this._step(cur, "skin", { amount: Math.min(1.5, p.skAmount), cell: (1.2 + 5.5 * Math.min(1, Math.max(0, p.skSize))) * unit,
+          swap(this._step(cur, "skin", { amount: Math.min(1.5, p.skAmount), cell: (1.2 + 5.5 * Math.min(1, Math.max(0, p.skSize)) + 22 * Math.pow(Math.min(1, Math.max(0, p.skSize)), 3)) * unit,  // (big for close-ups)
                                          fine: Math.min(1, Math.max(0, p.skFine)), freckles: Math.min(1, Math.max(0, p.skFreckles)),
+                                         lines: Math.min(1, Math.max(0, p.skLines == null ? 0.3 : p.skLines)),
+                                         redness: Math.min(1, Math.max(0, p.skRed == null ? 0.4 : p.skRed)),
                                          seed: Number(p.skSeed) || 0, res: [cur.w, cur.h] }));
         } else if (id === "grain" && p.grainOn) {
           const g = this._grainTexture(cur.w, cur.h, p);

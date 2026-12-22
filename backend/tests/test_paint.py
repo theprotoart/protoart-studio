@@ -17,7 +17,7 @@ def _node(code):
 
 def test_looks():
     looks = _node("console.log(JSON.stringify(globalThis.PaintLogic.LOOKS.map((l) => [l.id, l.kind, !!l.words])))")
-    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "comic", "graphite", "charcoal", "stencil", "pointillism"]
+    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "comic", "outline", "graphite", "charcoal", "stencil", "pointillism"]
     assert all(l[2] for l in looks)  # (each has its words for ✨ Make it richer with AI)
 
 
@@ -43,8 +43,8 @@ def test_easy_to_find_and_wired():
                  "💾 Save to the Library", "✨ Make it richer with AI"):
         assert need in html, need
     app = (R / "app.js").read_text()
-    assert 'tab: "paint", icon: "🖌", title: "Paint a photo"' in app and 'if (t === "paint") return this.paintOpen("")' in app
-    assert 'id: "paint", icon: "🖌", label: "Paint"' in app and "window.PaintMixin]" in app
+    assert 'tab: "paint", icon: "🖌", title: "Paint a photo"' in app and 'if (t === "paint") return this.paintOpen("", "graphite")' in app
+    assert 'id: "paint", icon: "🖌", label: "Paint"' in app and "window.PaintMixin, window.ComposeMixin]" in app
     assert (R / "assets" / "home" / "paint_after.jpg").exists()
     flow = (R / "flow.js").read_text()
     assert 'id: "paint", icon: "🖌", label: "Paint (no AI)"' in flow and 'id: "paintrefine"' in flow

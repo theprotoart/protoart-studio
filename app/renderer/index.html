@@ -2195,6 +2195,7 @@
               <select v-model="n.look" @change="flowSave" title="The look this step paints (no AI, a second or two)">
                 <option v-for="l in PAINT_LOOKS" :key="l.id" :value="l.id">{{ l.icon }} {{ l.label }}</option>
               </select>
+              <label class="check" title="The photo across one side of a slanted line, the painting or drawing across the other: a before / after in one picture (great for thumbnails)"><input type="checkbox" :checked="!!(n.paintOpts && n.paintOpts.split)" @change="n.paintOpts = { ...(n.paintOpts || {}), split: $event.target.checked }; flowSave()"> ◩ Half photo, half {{ ['strokes', 'dots'].includes((PAINT_LOOKS.find((l) => l.id === (n.look || 'oil')) || {}).kind) ? 'painting' : 'drawing' }}</label>
               <div class="hint">{{ (PAINT_LOOKS.find((l) => l.id === (n.look || 'oil')) || {}).tip }}. To fine-tune the strokes, 🖌 Paint the picture in its own window.</div>
             </template>
             <template v-else-if="n.type === 'relight'">
@@ -3591,7 +3592,7 @@
         <button class="adjust-big" @click="openAdjust(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path})"
                 title="Lightroom-style light and colour sliders and Color Efex-style filters, with a live preview">🎚 Adjust the original</button>
         <button class="adjust-big" @click="openSkinTexture(tool.latest && !tool.working ? tool.latest : (tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path}))"
-                title="Brush real skin texture (pores, fine texture, freckles) onto smooth, waxy-looking skin. Opens Adjust with 🧴 Skin texture on, ready to paint">🧴 Skin texture brush</button>
+                title="Brush realistic skin detail (pores lit like little dimples, fine bumps, skin lines, uneven redness, freckles) onto smooth, waxy-looking skin. Opens Adjust with 🧴 Skin texture on, ready to paint">🧴 Skin detail brush</button>
         <button class="adjust-big" @click="openPuppet(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path})"
                 title="Puppet warp: put pins on the picture and drag them to bend a pose, an arm, a tail…">🪡 Puppet warp</button>
         <button class="adjust-big" @click="paintOpen(tool.source.path)" title="🖌 Paint: turn this picture into a painting or drawing (oil, watercolour, pencil, comic…), instantly, no AI">🖌 Paint it</button>
@@ -3886,6 +3887,10 @@
                   <div v-if="adjFilters[id].toggle" class="adj-row"><label>Grain</label>
                     <div class="seg"><button :class="{on: !adj.p[adjFilters[id].toggle.k]}" @click="adj.p[adjFilters[id].toggle.k] = false">{{ adjFilters[id].toggle.off }}</button>
                       <button :class="{on: adj.p[adjFilters[id].toggle.k]}" @click="adj.p[adjFilters[id].toggle.k] = true">{{ adjFilters[id].toggle.on }}</button></div></div>
+                  <div v-if="id === 'skin'" class="adj-row adj-skin-presets"><label>Starting point</label>
+                    <div class="seg">
+                      <button v-for="pr in ADJ_SKIN_PRESETS" :key="pr.id" @click="Object.assign(adj.p, pr.set)" :title="pr.tip">{{ pr.label }}</button>
+                    </div></div>
                   <div v-if="id === 'skin'" class="adj-skin-pick">
                     <button class="ghost small" :disabled="adj.skinBusy" @click="adj.pointTarget = 'skin'; adjSelectSkin('skin')"
                             title="Paints the skin for you: the skin-coloured parts of the picture (only on the person, if ticked). Then 🧽 Erase the eyes, lips and anything else it picked up">{{ adj.skinBusy ? 'Finding the skin…' : '👤 Select the skin' }}</button>
@@ -8979,6 +8984,113 @@
         <button class="ghost" :disabled="pcrop.busy" @click="pcrop = null">Cancel</button></div>
     </div>
   </div>
+  <!-- 🧪 Compose: 🎞 Double exposure · 🧷 Place on a surface · 🔥 Fire trail (compose_tool.js, compose_engine.js) -->
+  <div v-if="cps" class="crop-backdrop paint-backdrop" @keydown.esc="cpsClose()" @dragover.prevent @drop.prevent="cpsDrop($event)">
+    <div class="paint-modal cps-modal" role="dialog" aria-label="Compose">
+      <div class="paint-view">
+        <div class="cps-stage" :class="{brushing: cps.mode === 'double' && cps.painting && cpsHas('top')}" @pointerdown="cpsBrushDown($event)">
+          <canvas ref="cpsCanvas" class="cps-canvas"></canvas>
+          <svg v-if="cps.mode !== 'double'" class="cps-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path v-if="cps.mode === 'fire'" :d="cpsCurve()" class="cps-curve" vector-effect="non-scaling-stroke"></path>
+            <polygon v-if="cps.mode === 'surface'" :points="cpsQuad()" class="cps-quad" vector-effect="non-scaling-stroke"></polygon>
+          </svg>
+          <button v-for="h in cpsHandles()" :key="h.id" class="cps-handle" :class="'h-' + h.id" :style="{left: (h.x * 100) + '%', top: (h.y * 100) + '%'}"
+                  @pointerdown="cpsHandleDown($event, h)" :title="'Drag: ' + h.label" :aria-label="'Drag ' + h.label">{{ h.label.length <= 2 ? h.label : '' }}</button>
+        </div>
+        <div class="paint-badges"><span v-if="cps.busy || cps.msg" class="paint-busy">{{ cps.msg || 'drawing…' }}</span></div>
+      </div>
+      <div class="paint-side">
+        <div class="paint-head"><h3>🧪 {{ cpsModeInfo().icon }} {{ cpsModeInfo().label }}</h3><button class="ghost small" @click="cpsClose()" title="Close (Esc)">✕</button></div>
+        <div class="seg cps-modes">
+          <button v-for="m in CPS_MODES" :key="m.id" :class="{on: cps.mode === m.id}" @click="cpsMode(m.id)" :title="m.tip">{{ m.icon }} {{ m.label }}</button>
+        </div>
+        <div class="hint">{{ cpsModeInfo().tip }}.</div>
+
+        <!-- 1 · the pictures -->
+        <div class="paint-step"><b>1</b> {{ cps.mode === 'fire' ? 'What burns' : 'The pictures' }}</div>
+        <template v-if="cps.mode !== 'fire'">
+          <div class="cps-pick"><span>{{ cps.mode === 'surface' ? 'The photo (stairs, a wall…)' : 'The bottom picture' }}: <i>{{ cps.baseName || 'none yet' }}</i></span>
+            <button class="ghost small" @click="cpsFromLibrary('base')">📚 Library</button>
+            <label class="ghost small btn-like">📁 Mac<input type="file" accept="image/*" hidden @change="cpsPickFile($event, 'base')"></label></div>
+          <div v-if="cps.mode === 'double'" class="cps-pick"><span>The top picture (blended in): <i>{{ cps.topName || 'none yet' }}</i></span>
+            <button class="ghost small" @click="cpsFromLibrary('top')">📚 Library</button>
+            <label class="ghost small btn-like">📁 Mac<input type="file" accept="image/*" hidden @change="cpsPickFile($event, 'top')"></label></div>
+          <template v-if="cps.mode === 'surface'">
+            <div class="seg"><button :class="{on: cps.o.useWords}" @click="cpsSetO('useWords', true)">🔤 Words</button>
+              <button :class="{on: !cps.o.useWords}" @click="cpsSetO('useWords', false)">🖼 A picture</button></div>
+            <template v-if="cps.o.useWords">
+              <textarea rows="2" :value="cps.o.text" @input="cpsSetO('text', $event.target.value)" placeholder="GO THIS WAY ➜" aria-label="The words"></textarea>
+              <div class="cps-row"><label>Band <input type="color" :value="cps.o.band === 'none' ? '#000000' : cps.o.band" @input="cpsSetO('band', $event.target.value)"></label>
+                <button class="link small" @click="cpsSetO('band', cps.o.band === 'none' ? '#c81e1e' : 'none')">{{ cps.o.band === 'none' ? 'add a band' : 'no band' }}</button>
+                <label>Letters <input type="color" :value="cps.o.ink" @input="cpsSetO('ink', $event.target.value)"></label></div>
+            </template>
+            <div v-else class="cps-pick"><span>The picture to place (a PNG with see-through parts is best): <i>{{ cps.topName || 'none yet' }}</i></span>
+              <button class="ghost small" @click="cpsFromLibrary('top')">📚 Library</button>
+              <label class="ghost small btn-like">📁 Mac<input type="file" accept="image/*" hidden @change="cpsPickFile($event, 'top')"></label></div>
+          </template>
+        </template>
+        <template v-else>
+          <div class="seg"><button :class="{on: cps.o.source !== 'picture'}" @click="cpsSetO('source', 'words')">🔤 Words</button>
+            <button :class="{on: cps.o.source === 'picture'}" @click="cpsSetO('source', 'picture')">🖼 A picture or logo</button></div>
+          <input v-if="cps.o.source !== 'picture'" :value="cps.o.text" @input="cpsSetO('text', $event.target.value)" placeholder="S" aria-label="The words" maxlength="40">
+          <div v-else class="cps-pick"><span>The logo or picture (see-through parts, or its bright parts, burn): <i>{{ cps.topName || 'none yet' }}</i></span>
+            <button class="ghost small" @click="cpsFromLibrary('top')">📚 Library</button>
+            <label class="ghost small btn-like">📁 Mac<input type="file" accept="image/*" hidden @change="cpsPickFile($event, 'top')"></label></div>
+          <div class="cps-pick"><span>Over a photo (optional): <i>{{ cps.baseName || 'black' }}</i></span>
+            <button class="ghost small" @click="cpsFromLibrary('base')">📚 Library</button>
+            <button v-if="cps.baseName" class="ghost small" @click="cpsSetO('onPhoto', !cps.o.onPhoto)">{{ cps.o.onPhoto ? '⬛ On black' : '🖼 On the photo' }}</button></div>
+        </template>
+
+        <!-- 2 · drag and adjust -->
+        <div class="paint-step"><b>2</b> {{ cps.mode === 'surface' ? 'Drag the 4 corners onto the surface' : cps.mode === 'fire' ? 'Drag the 3 points to bend the flames' : 'Drag ✥ to move the top picture' }}</div>
+        <template v-if="cps.mode === 'double'">
+          <div class="paint-slider"><span class="paint-sl-name">Blend</span><select :value="cps.o.blend" @change="cpsSetO('blend', $event.target.value)">
+            <option v-for="b in CPS_BLENDS" :key="b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></div>
+          <div class="hint">{{ (CPS_BLENDS.find((b) => b[0] === cps.o.blend) || [])[2] }}</div>
+          <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Size</span><span class="paint-sl-end">Small</span><input type="range" min="0.2" max="3" step="0.01" :value="cps.o.scale" @input="cpsSetO('scale', +$event.target.value)"><span class="paint-sl-end">Big</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Turn</span><span class="paint-sl-end">↺</span><input type="range" min="-180" max="180" step="1" :value="cps.o.turn" @input="cpsSetO('turn', +$event.target.value)" @dblclick="cpsSetO('turn', 0)"><span class="paint-sl-end">↻</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Fade</span><select :value="cps.o.fade" @change="cpsSetO('fade', $event.target.value)"><option v-for="f in CPS_FADES" :key="f[0]" :value="f[0]">{{ f[1] }}</option></select></div>
+          <div v-if="cps.o.fade !== 'none'" class="paint-slider"><span class="paint-sl-name">How far</span><span class="paint-sl-end">Short</span><input type="range" min="0.05" max="1" step="0.01" :value="cps.o.fadeAmt" @input="cpsSetO('fadeAmt', +$event.target.value)"><span class="paint-sl-end">Long</span></div>
+          <div class="cps-row">
+            <button class="ghost small" :class="{on: cps.o.topMono}" @click="cpsSetO('topMono', !cps.o.topMono)">◐ Top in black &amp; white</button>
+            <button class="ghost small" :class="{on: cps.o.baseMono}" @click="cpsSetO('baseMono', !cps.o.baseMono)">◐ Bottom in black &amp; white</button>
+            <button class="ghost small" @click="cpsSetO('flip', !cps.o.flip)">⇋ Flip</button>
+          </div>
+          <div class="cps-row">
+            <button class="ghost small" :class="{on: cps.painting}" :disabled="!cpsHas('top')" @click="cps.painting = !cps.painting" title="Paint on the picture to hide the top picture there (or bring it back)">🖌 {{ cps.painting ? 'Brushing (drag on the picture)' : 'Brush it in or out' }}</button>
+            <template v-if="cps.painting">
+              <span class="seg"><button :class="{on: cps.o.brushHide}" @click="cps.o.brushHide = true">Hide</button><button :class="{on: !cps.o.brushHide}" @click="cps.o.brushHide = false">Show</button></span>
+              <input type="range" min="0.02" max="0.3" step="0.01" v-model.number="cps.o.brush" title="Brush size" aria-label="Brush size">
+              <button class="link small" @click="cpsMaskClear()">clear</button>
+            </template>
+          </div>
+        </template>
+        <template v-else-if="cps.mode === 'surface'">
+          <div class="paint-slider"><span class="paint-sl-name">Bend over steps</span><span class="paint-sl-end">Flat</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.bend" @input="cpsSetO('bend', +$event.target.value)" title="How much it breaks over the edges of steps, bricks and bumps (from the photo's light and dark)"><span class="paint-sl-end">Bent</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Photo's shading</span><span class="paint-sl-end">None</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.shade" @input="cpsSetO('shade', +$event.target.value)" title="The photo's shadows and texture showing through, as if it were painted on"><span class="paint-sl-end">Strong</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>
+          <div class="hint">Tip: put the corners where the corners of the surface would be (on stairs, follow the outer edges of the flight).</div>
+        </template>
+        <template v-else>
+          <div class="paint-slider"><span class="paint-sl-name">Size</span><span class="paint-sl-end">Small</span><input type="range" min="0.1" max="0.9" step="0.01" :value="cps.o.size" @input="cpsSetO('size', +$event.target.value)"><span class="paint-sl-end">Big</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Length</span><span class="paint-sl-end">Short</span><input type="range" min="0.2" max="1.5" step="0.01" :value="cps.o.length" @input="cpsSetO('length', +$event.target.value)"><span class="paint-sl-end">Long</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Spread</span><span class="paint-sl-end">Tight</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.spread" @input="cpsSetO('spread', +$event.target.value)"><span class="paint-sl-end">Soft</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Flicker</span><span class="paint-sl-end">Calm</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.turb" @input="cpsSetO('turb', +$event.target.value)"><span class="paint-sl-end">Wild</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Heat</span><span class="paint-sl-end">Embers</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.heat" @input="cpsSetO('heat', +$event.target.value)"><span class="paint-sl-end">Blazing</span></div>
+          <div class="cps-row"><span class="seg"><button v-for="pal in CPS_PALETTES" :key="pal" :class="{on: cps.o.palette === pal}" @click="cpsSetO('palette', pal)">{{ {fire: '🔥 Fire', blue: '💙 Blue', green: '💚 Green', purple: '💜 Purple', smoke: '💨 Smoke'}[pal] }}</button></span></div>
+          <div class="cps-row"><button class="ghost small" :class="{on: cps.o.core}" @click="cpsSetO('core', !cps.o.core)">✦ The shape glowing on top</button>
+            <button class="ghost small" @click="cpsSetO('seed', (cps.o.seed || 1) + 1)" title="Other flickers">🎲 Other flames</button></div>
+        </template>
+
+        <!-- 3 · keep it -->
+        <div class="paint-keep">
+          <button class="primary paint-save" :disabled="cps.busy || !cpsReady()" @click="cpsSave()">{{ cps.saved ? '✓ Saved in the Library' : '💾 Save to the Library' }}</button>
+          <div class="cps-row"><button class="link small" @click="cpsReset()">↺ reset the sliders</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div v-if="paint" class="crop-backdrop paint-backdrop" @keydown.esc="paintClose()" @dragover.prevent="paint.drag = true" @dragleave="paint.drag = false" @drop.prevent="paint.drag = false; paintPickFile($event)">
     <div class="paint-modal" role="dialog" aria-label="Paint">
       <div ref="paintView" class="paint-view" :class="{drag: paint.drag}">
@@ -9022,6 +9134,10 @@
             <span class="paint-sl-end">{{ paintSlLabel(sl, 2) }}</span>
           </div>
         </template>
+        <div class="paint-slider paint-stencil-row paint-split-row">
+          <button class="ghost small" :class="{on: !!paint.o.split}" :disabled="!paint.name" @click="paintSet('split', !paint.o.split)" title="The photo across the lower-left half and the drawing across the rest, cut on a slanted line: a before / after in one picture (great for thumbnails)">◩ Half photo, half {{ paintLook().kind === 'strokes' || paintLook().kind === 'dots' ? 'painting' : 'drawing' }}</button>
+          <input v-if="paint.o.split" type="range" min="0.15" max="0.85" step="0.01" :value="paint.o.split_at ?? 0.5" @input="paintSet('split_at', +$event.target.value)" title="Where the line sits" aria-label="Where the line sits">
+        </div>
         <div v-if="paintLook().kind === 'stencil'" class="paint-slider paint-stencil-row">
           <span class="paint-sl-name">Tones</span>
           <span class="seg">
@@ -9549,6 +9665,8 @@
 <script src="paper_text.js"></script>
 <script src="paint_engine.js"></script>
 <script src="paint_tool.js"></script>
+<script src="compose_engine.js"></script>
+<script src="compose_tool.js"></script>
 <script src="moodboard.js"></script>
 <script src="app.js"></script>
 </body>

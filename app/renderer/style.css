@@ -958,3 +958,28 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .paint-stencil-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .paint-stencil-row .seg button.on { background: #e8c66a; color: #1d1f24; }
 .paint-stencil-row label { display: inline-flex; gap: 4px; align-items: center; color: #e9e9ec; }
+.paint-split-row button.on { background: #e8c66a; color: #1d1f24; }
+.paint-split-row input[type=range] { flex: 1; min-width: 120px; }
+
+/* 🧪 Compose */
+.cps-stage { position: relative; display: inline-block; max-width: 100%; max-height: 100%; line-height: 0; touch-action: none; }
+.cps-stage.brushing { cursor: crosshair; }
+.cps-canvas { display: block; max-width: 100%; max-height: calc(min(900px, 92vh) - 34px); box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.cps-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.cps-curve { fill: none; stroke: #5b8def; stroke-width: 3; }
+.cps-quad { fill: rgba(91,141,239,.08); stroke: #5b8def; stroke-width: 2; stroke-dasharray: 6 4; }
+.cps-handle { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: rgba(91,141,239,.85); color: #fff;
+  font-size: 13px; line-height: 22px; text-align: center; cursor: grab; box-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.cps-handle:active { cursor: grabbing; }
+.cps-handle.h-p0 { background: rgba(255,170,40,.9); }
+.cps-modes { display: flex; flex-wrap: wrap; }
+.cps-modes button.on, .cps-modal .seg button.on, .cps-row button.on { background: #e8c66a; color: #1d1f24; }
+.cps-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; color: #e9e9ec; }
+.cps-pick span { flex: 1 1 100%; }
+.cps-pick i { color: #c9c9cf; }
+.cps-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cps-row label { display: inline-flex; gap: 4px; align-items: center; color: #e9e9ec; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.cps-modal textarea, .cps-modal input:not([type]) { width: 100%; }
+.btn-like { display: inline-flex; align-items: center; cursor: pointer; }
+.cps-row input[type=color] { width: 36px; height: 24px; padding: 0; border: 1px solid #44464d; border-radius: 4px; background: none; -webkit-appearance: none; appearance: none; }
+.cps-modal .btn-like { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 4px 10px; border: 1px solid #44464d; border-radius: 6px; color: #e9e9ec; }

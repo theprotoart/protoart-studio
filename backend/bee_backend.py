@@ -863,14 +863,17 @@ def handle_quick(cmd, a):
         board = a.get("editor") == "Canvas"  # and Image to image → 🧱 Canvas
         paper = a.get("editor") == "Paper lettering"  # and Tools → 📄 Paper lettering (a new picture, no source)
         painted = a.get("editor") == "Paint"  # and 🖌 Paint (a painting of the source, made in the window)
+        composed = a.get("editor") in ("Double exposure", "Place on a surface", "Fire trail")  # and the 🧪 Compose window
         info = {"source_id": src_id, "source_path": src_path,
-                "editor": "Puppet warp" if warp else "Text" if text else "Canvas" if board else "Paper lettering" if paper else "Paint" if painted else "Adjust", "settings": settings_}
+                "editor": a.get("editor") if composed else "Puppet warp" if warp else "Text" if text else "Canvas" if board else "Paper lettering" if paper else "Paint" if painted else "Adjust", "settings": settings_}
         if paper:
             settings_["prompt"] = "📄 Paper lettering: " + str(adjust.get("text") or "").replace("\n", " ")[:120]
+        if composed:
+            settings_["prompt"] = "🧪 " + a.get("editor") + (": " + str(adjust.get("text"))[:120] if adjust.get("text") else "")
         try:
             rec = edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit,
-                                            extra={"puppet": adjust} if warp else {"text": adjust} if text else {"canvas": adjust} if board else {"paper_text": adjust} if paper else {"paint": adjust} if painted else {"adjust": adjust},
-                                            suffix="warped" if warp else "text" if text else "canvas" if board else "paper" if paper else "painted" if painted else "adjusted")
+                                            extra={"compose": adjust} if composed else {"puppet": adjust} if warp else {"text": adjust} if text else {"canvas": adjust} if board else {"paper_text": adjust} if paper else {"paint": adjust} if painted else {"adjust": adjust},
+                                            suffix="composed" if composed else "warped" if warp else "text" if text else "canvas" if board else "paper" if paper else "painted" if painted else "adjusted")
         finally:
             try:
                 os.remove(f)

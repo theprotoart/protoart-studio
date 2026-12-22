@@ -7,13 +7,13 @@
   const PREVIEW = 640, THUMB = 150, FULL = 2400;
   // the sliders everyone sees (plain words at both ends; kinds: only for those looks; not: hidden for those looks)
   const SIMPLE = [
-    { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.05, max: 0.95, step: 0.01, kinds: ["stencil"] },
-    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"] } },
-    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1, step: 0.02 },
+    { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.05, max: 0.95, step: 0.01, kinds: ["stencil", "outline"], labels: { outline: ["Darkness", "Light", "Dark"] } },
+    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"] } },
+    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1, step: 0.02, labels: { outline: ["Find edges", "Off", "Strong"] } },
     { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 2, step: 0.05, kinds: ["ink", "pencil", "graphite"] },
     { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite"] },
     { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 2, step: 0.05, labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
-    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02, not: ["ink", "sketch", "graphite"],
+    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02, not: ["ink", "sketch", "graphite", "outline"],
       labels: { stencil: ["Colour", "Ink only", "Photo colours"] } },
   ];
   const MORE = [
@@ -118,6 +118,7 @@
         const v = this.paint && this.paint.o[sl.k];
         if (v != null) return v;
         if (sl.k === "fade") return this.paintLook().fade ?? 0.3;
+        if (sl.k === "level" || sl.k === "split_at") return 0.5;
         return 1;
       },
       paintSlLabel(sl, i) {  // [name, left, right] for this look (◐ Stencil names some of them its own way)
@@ -199,7 +200,7 @@
                      [/pastel drawing|soft pastel|\bpastel\b(?! (pink|colou?r|gradient|futur))/, "pastel"], [/colou?red pencil|crayon/, "colorpencil"],
                      [/charcoal|chalk/, "charcoal"], [/graphite (pencil )?portrait|pencil portrait|portrait drawing|academic/, "graphite"],
                      [/pencil|graphite|sketch/, "sketch"], [/pen and ink|ink line|ballpoint|engraving|etching|woodcut|linocut|ink drawing/, "ink"],
-                     [/stencil|threshold/, "stencil"], [/comic|halftone|pop art/, "comic"], [/pointill|dots of/, "pointillism"],
+                     [/outline|line art|photo to pencil/, "outline"], [/stencil|threshold/, "stencil"], [/comic|halftone|pop art/, "comic"], [/pointill|dots of/, "pointillism"],
                      [/oil paint|impressionis|plein.air|classical (portrait )?painting|acrylic|fresco|oil on/, "oil"]];
         const hit = map.find(([re]) => re.test(t));
         return hit ? hit[1] : "";

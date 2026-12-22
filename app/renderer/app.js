@@ -1807,14 +1807,23 @@ const ADJ_FILTERS = {
     { k: "bzSize", label: "Amount", min: 0, max: 1, tip: "How far the blur spreads" },
     { k: "bzMix", label: "Strength", min: 0, max: 1, tip: "How much of the blur shows" }],
     seg: { k: "bzKind", label: "Kind", options: [[0, "Blur"], [1, "Soft focus"]] } },
-  skin: { label: "Skin texture", on: "skinOn", tip: "Real skin's pores and fine texture, for smooth, waxy-looking skin (AI faces, over-retouched photos). Switch it on, then 🖌 paint it on over the skin (not the eyes, lips or hair).", paintFirst: true, sliders: [
+  skin: { label: "Skin texture", on: "skinOn", tip: "Real skin's pores (little dimples lit from one side), fine bumps, skin lines and uneven redness, for smooth, waxy-looking skin (AI faces, over-retouched photos). Switch it on, then 🖌 paint it on over the skin (not the eyes, lips or hair).", paintFirst: true, sliders: [
     { k: "skAmount", label: "Strength", min: 0, max: 1.5 }, { k: "skSize", label: "Pore size", min: 0, max: 1 },
-    { k: "skFine", label: "Fine texture", min: 0, max: 1 }, { k: "skFreckles", label: "Freckles", min: 0, max: 1 }],
+    { k: "skFine", label: "Fine texture", min: 0, max: 1, tip: "Tiny bumps between the pores" },
+    { k: "skLines", label: "Skin lines", min: 0, max: 1, tip: "The fine network of creases real skin has (like the back of your hand, finer)" },
+    { k: "skRed", label: "Uneven redness", min: 0, max: 1, tip: "Slightly redder patches here and there: real skin is never one even colour" },
+    { k: "skFreckles", label: "Freckles", min: 0, max: 1 }],
     seg: { k: "skSeed", label: "Pattern", options: [[0, "A"], [1.7, "B"], [3.3, "C"]] } },
   grain: { label: "Film Grain", on: "grainOn", tip: "Photographic grain. Usually best last in the stack.", sliders: [
     { k: "grainAmount", label: "Intensity", min: 0, max: 1 }, { k: "grainSize", label: "Grain size", min: 0, max: 1 },
     { k: "grainSoftness", label: "Softness", min: 0, max: 1 }], toggle: { k: "grainColor", off: "Mono", on: "Color" } },
 };
+// 🧴 Skin detail: starting points for the Skin texture sliders (the pore size depends on how close the skin is)
+const ADJ_SKIN_PRESETS = [
+  { id: "face", label: "Whole face", tip: "A face filling the picture: fine pores, faint lines", set: { skAmount: 0.6, skSize: 0.3, skFine: 0.5, skLines: 0.25, skRed: 0.35 } },
+  { id: "close", label: "Close-up", tip: "Cheek or nose filling the picture: big soft pores, a bumpy surface (like a macro photo)", set: { skAmount: 1.0, skSize: 0.8, skFine: 0.8, skLines: 0.3, skRed: 0.4 } },
+  { id: "rough", label: "Rough / older", tip: "Deeper pores, more lines and redness", set: { skAmount: 1.2, skSize: 0.55, skFine: 0.7, skLines: 0.75, skRed: 0.6 } },
+];
 // 🗺 Regions → Templates: ready-made layouts with example prompts to edit (the main prompt sets the scene)
 const REGION_TEMPLATES = [
   { id: "gamecover", icon: "🎮", label: "Game cover collage", shape: "wide", layout: "free",
@@ -2015,6 +2024,10 @@ const QUICK_TOOLS = [
   { id: "colorize", icon: "🎨", label: "Colourise", text: "Colour for black-and-white photos", tip: "🎨 Colourise with DDColor" },
   { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
   { id: "perspective", icon: "📐", label: "Perspective", text: "Straighten buildings and walls", tip: "📐 Perspective: drag guides onto edges that should be straight, or ⚡ Auto" },
+  { id: "double", icon: "🎞", label: "Double exposure", text: "Blend two pictures into one", tip: "🎞 Double exposure: a second picture blended over this one (Screen, Multiply, Overlay…), moved, sized, faded and brushed in or out", free: true },
+  { id: "surface", icon: "🧷", label: "Place on a surface", text: "Words on stairs, a wall, a road", tip: "🧷 Place words or a picture onto a surface in this photo: 4 corners for the perspective, bent over steps, shaded by the photo", free: true },
+  { id: "fire", icon: "🔥", label: "Fire trail", text: "Words or a logo in flames", tip: "🔥 Fire trail: words or a logo smeared into flames along a curve you bend with three points", free: true },
+  { id: "skin", icon: "🧴", label: "Skin detail", text: "Real pores and texture on smooth skin", tip: "🧴 Skin detail brush: paint realistic pores, fine bumps, skin lines and uneven redness onto smooth, waxy-looking skin (opens Adjust, ready to paint)" },
   { id: "paint", icon: "🖌", label: "Paint", text: "Oil, watercolour, pencil, comic…", tip: "🖌 Paint: turn the picture into a painting or drawing in a second, no AI (pick a look, move a slider, save)", free: true },
   { id: "paper_text", icon: "📄", label: "Paper lettering", text: "Your words, cut and folded", tip: "📄 Type words and get them as cut and folded paper (peeled down, folded up, swung open, ribbon, pressed in): no picture needed", free: true },
 ];
@@ -2144,7 +2157,7 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
-  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.PerspectiveMixin, window.MoodboardMixin, window.AtlasMixin, window.PaperTextMixin, window.PaintMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
+  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.PerspectiveMixin, window.MoodboardMixin, window.AtlasMixin, window.PaperTextMixin, window.PaintMixin, window.ComposeMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
@@ -2474,7 +2487,7 @@ const protoartApp = createApp({
       engineStatus: "",  // the engine's last status message (shown on the running job until its first step)  // the tab the error message above the pictures belongs to  // 🗺 regions and 🖼 image prompt switch each other off (see watch)
       adjSections: ADJ_SECTIONS,
       ProtoLooks: window.ProtoAdjust ? window.ProtoAdjust.LOOKS : [],
-      adjFilters: ADJ_FILTERS,
+      adjFilters: ADJ_FILTERS, ADJ_SKIN_PRESETS,
       helpOpen: "",
       helpQ: "",
       seedTyping: false,  // 🔒 (typing a seed while it's locked sets the locked one)
@@ -2533,7 +2546,11 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.51: graphite and charcoal, folders ask first", items: [
+            { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>🧪 Three new effects</b> (Tools → ⚡ Quick tools), each in one window where you drag handles on the picture itself: <b>🎞 Double exposure</b> blends a second picture over the first (Screen, Multiply, Overlay…), moved, sized, turned, faded, and brushed in or out, like a boat sailing over a flooded city. <b>🧷 Place on a surface</b> lays words (on a coloured band) or a picture onto stairs, a wall or a road: drag its 4 corners to the perspective, and it bends over the steps and takes the photo's shadows and texture. <b>🔥 Fire trail</b> turns words or a logo into flames along a curve you bend with three points, in fire, blue, green, purple or smoke. No AI: they draw live.",
+              "<b>🖌 Paint: ✎ Pencil outline</b>, the classic photo-to-pencil trick (desaturate, invert, colour dodge, find edges, levels) in one tile: clean grey outlines on white, with Line width, Find edges and Darkness. And <b>◩ Half photo, half drawing</b> for every look: the photo on one side of a slanted line, the drawing on the other (a thumbnail in one click; move the line with its slider).",
+              "<b>🧴 Skin detail brush</b> (Tools, and ⚡ Quick tools): paints realistic skin onto smooth, waxy skin. Pores are now little dimples lit from one side (not dots), with fine bumps, faint skin lines and uneven redness, and the pore size goes big enough for close-ups. One-click starting points: Whole face, Close-up, Rough / older.",
+              "<b>🔗 Chain templates</b>: <b>Pencil sketch → finished 3D render</b> (your drawing's exact shapes in brushed copper, plastic, marble…: change the material in brackets), <b>Pencil sketch → clean colour artwork</b> (smooth gradients like a logo, then vectorized), <b>Photo → pencil outline</b> and <b>Photo → half photo, half pencil drawing</b>. The 🖌 Paint step has the ◩ half-and-half switch too.",
               "<b>🏠 Home</b>: the 🖌 Paint a photo card shows a photo turned into a ✏️ Graphite portrait, and opens Paint on that look.",
               "<b>🖌 Paint: ✏️ Graphite portrait</b> and <b>◼ Charcoal &amp; chalk</b>, finished tonal drawings instead of an outline sketch. The shading is built from fine diagonal hatching (it follows the hair where the picture is strongly lined), crossing in the darks, with the paper's tooth showing. Graphite is on cream paper and fades out towards the edges. Charcoal is on grey toned paper with white chalk on the lights. Sliders: Brush size, Detail, <b>Hatching</b>, <b>Edges</b> (full ↔ faded), Texture; ▸ More controls: Stroke length and Hatch spacing. Saved full size, the strokes are drawn at full detail, crisp rather than enlarged.",
               "<b>Image to image → 🎨 Restyle: ✏️ Graphite portrait</b> and <b>◼ Charcoal &amp; chalk study</b>, the AI versions: a finished academic pencil portrait (soft modelled tones, layered diagonal hatching, hair in long strokes, cream paper, unfinished edges) or an old-master charcoal study with white chalk on grey paper. Drop a drawing you like into “A look to follow” to match its hand. 🖌 Paint it (instant) beside them opens the matching Paint look.",
@@ -3500,6 +3517,7 @@ const protoartApp = createApp({
               "<b>Fix a type</b> (Models tab): <b>🔒</b> locks a row's type so it can't change by accident, and <b>Show all</b> lists every file.",
               "Image prompt (Style / Face…) on a fresh install: the adapter downloads by itself the first time instead of stopping with “does not appear to have a file named…”." ] },
             { h: "🎚 Adjust: edit after generating (Lightroom / Color Efex style)", items: [
+              "<b>🧴 Skin detail brush</b> (Tools, ⚡ Quick tools, or 🎚 Adjust → Filters → Skin texture): paint over the skin and it gets real texture: pores lit like little dimples, fine bumps, faint skin lines, a little uneven redness (and freckles if you want them). Start from <b>Whole face</b>, <b>Close-up</b> (big soft pores for a cheek or nose filling the picture) or <b>Rough / older</b>, then fine-tune. 👤 Select the skin paints all of it for you; 🧽 erase the eyes, lips and brows.",
               "<b>🧴 Retouching</b> (Filters): <b>Smooth skin</b> evens out blotches, redness and uneven tones while keeping the pores (frequency separation): switch it on and paint over the skin (or 🎯 👤 Subject, then 🧽 erase the eyes, lips and hair); <b>Size</b> sets how big a blotch it evens out, <b>Texture</b> how much of the skin's texture comes back. <b>🔆 Dodge</b> brightens and <b>🌑 Burn</b> darkens only where you paint: a soft brush at low Strength, built up in strokes, shapes a face with light (cheekbones, the nose, under the jaw).",
               "<b>🎯 Masks</b>: choose the step under <b>◎ Control points for</b> (Light, Color &amp; Presence, or a filter), then press <b>☁ Sky</b> (found in a moment, no download), <b>👤 Subject</b> or <b>🏞 Background</b> (✂ Cut out's model), or press <b>▭ Linear</b> / <b>◯ Radial</b> and drag on the picture (Linear: full where you start, nothing where you let go; Radial: from the middle outwards, with Softness). Several add up (sky + a radial on a face). <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge; 🖌 / 🧽 too.",
               "<b>🧠 Found again on each picture</b>: a mask made only with the 🎯 buttons is kept as steps, so a preset saved with it (＋ Save as preset), the same settings on the next picture, and Library → batch export with that preset find the sky or subject again on every picture. Brushing it by hand makes it an ordinary painted area again.",
@@ -3847,6 +3865,13 @@ const protoartApp = createApp({
               "Which need what: Z-Image Base, ERNIE-Image Base, FLUX.2 Klein 4B Base, FLUX 3 Image Klein Base and FLUX.1 Dev 4-bit on 16 GB; FLUX.2 Klein 9B Base on 32 GB; Krea 2 Raw on 48 GB. MiniMax-H3-Image: tick <b>🧱 Full 8-bit model</b> under ⚡ Speed (32 GB). MOSS-Image: “best quality (50 steps)”.",
               "Full models take 25-50 steps with Guidance about 4 (set for you when you pick one), so a picture takes several times as long. In return: finer detail, more variety from seed to seed, and the negative prompt works. LoRAs made on a Base model fit them best. Use <b>⚡ Use the fast version</b> to go back.",
             ] },
+            { h: "🧪 Double exposure, words on a surface, fire trail", items: [
+              "Tools → ⚡ Quick tools → <b>🎞 Double exposure</b>, <b>🧷 Place on a surface</b> or <b>🔥 Fire trail</b> (the three tabs at the top of the window switch between them). Pick the pictures with 📚 Library or 📁 Mac, or drop them on the window: the first is the bottom picture (or the photo), the second the one that goes on it.",
+              "<b>🎞 Double exposure</b>: drag ✥ to move the top picture; Size, Turn and ⇋ Flip place it. <b>Screen</b> is the classic (the top picture's darks vanish); Multiply, Overlay, Soft light and the others give other looks. <b>Fade</b> lets it give out towards one side or the edges; <b>🖌 Brush it in or out</b> hides it where you paint (Hide) or brings it back (Show). ◐ makes either picture black and white.",
+              "<b>🧷 Place on a surface</b>: type your words (pick the band and letter colours, or no band) or pick a picture (a PNG with see-through parts is best). Drag the 4 blue corners onto the corners of the surface: on stairs, the outer edges of the flight. <b>Bend over steps</b> breaks it at each step's edge (from the photo's light and dark), <b>Photo's shading</b> lets the photo's shadows and texture show through, as if painted on.",
+              "<b>🔥 Fire trail</b>: type a letter or word (or pick a logo: its see-through parts, or its bright parts, burn). Drag the orange point onto where the shape sits, and the two blue points to bend the flames (the middle one bends, the last one is where they end). Length, Spread, Flicker and Heat shape them; 🎲 Other flames gives new flickers. Pick a photo to burn over it, or keep it on black.",
+              "💾 Save to the Library draws it at full size. Nothing is sent anywhere, no AI.",
+            ] },
             { h: "🧩 Two pictures → one: a logo on a product, a person into a room", items: [
               "Image to image → ✨ Edit with words → <b>🧩 Two pictures → one</b>. Pick <b>🏷 Logo on a product</b>: drop the product photo (a plain bag, mug or shirt on a simple background works best) on 1 and your logo on 2 (a logo on a plain coloured square: that colour becomes the product's colour). Press ✨ Edit.",
               "<b>🛋 Person into a room</b>: the person on 1, the room on 2 (an empty set with a chair works best). Add how they sit or stand after the prompt (“sitting on the chair, hands in her lap”).",
@@ -3900,6 +3925,8 @@ const protoartApp = createApp({
             { h: "🖌 Paint a photo: a painting or drawing in a second", items: [
               "Open it with <b>🖌 Paint</b> in the menu bar at the top (between Tools and Library), the <b>🖌 Paint a photo</b> card on Home, ⚡ Quick tools in Tools, or the <b>🖌 Paint</b> button on any picture (in Create, the Library, Image to image, Tools, or right-click). Then pick a photo <b>📚 from the Library</b> or <b>📁 from your Mac</b>, or drop one on the window.",
               "<b>◐ Stencil</b>: the photo as a threshold stencil, solid ink and paper with no greys. <b>Threshold</b> (light ↔ dark) sets how much turns to ink; <b>Shapes</b> (fine ↔ bold) rounds the shapes off; <b>Detail</b> keeps small shapes; <b>Spray</b> (clean ↔ sprayed) roughens the edges like a spray can. <b>Tones</b>: 1 (ink only), 2 or 3 layers of ink, like a multi-layer spray stencil. Pick the <b>Ink</b> and <b>Paper</b> colours, or move <b>Colour</b> to <i>Photo colours</i> for a colour stencil.",
+              "<b>✎ Pencil outline</b>: the photo-to-pencil trick done for you (desaturate, invert, colour dodge, find edges, levels): grey pencil outlines on white. <b>Line width</b> is the blur's size, <b>Find edges</b> adds the outlines of shapes, <b>Darkness</b> sets the levels.",
+              "<b>◩ Half photo, half drawing</b> (under the sliders, for every look): the photo on one side of a slanted line, the painting or drawing on the other, like a before / after thumbnail. Its slider moves the line.",
               "<b>✏️ Graphite portrait</b> and <b>◼ Charcoal &amp; chalk</b>: finished tonal drawings, the kind a portrait artist does. The shading is made of fine diagonal hatching (crossing in the darks) on paper with a visible tooth. <b>Edges</b> (full ↔ faded) lets the drawing give out towards the sides, like an unfinished study. Charcoal adds white chalk on the lights of grey paper. For a hand-drawn version by the AI, use Image to image → Restyle → ✏️ Graphite portrait (or ✨ Make it richer with AI here).",
               "<b>Hatching</b> (Pen and ink, pencil looks): from none (just the lines and solid blacks) to heavy cross-hatching; ▸ More controls → <b>Hatch spacing</b> (fine ↔ wide).",
               "<b>1 · Pick a look</b>: each tile shows your own photo in that look: oil paint, thick paint, watercolour, pastel, colour pencil, pencil sketch, pen and ink, comic, or dots.",
@@ -8966,11 +8993,15 @@ const protoartApp = createApp({
                     vectorize: () => this.toolVectorize(), colorize: () => this.toolColorize(),
                     perspective: () => this.perspOpen(this.tool.source.image_id != null ? { id: this.tool.source.image_id, path: this.tool.source.path } : this.tool.source.path, "tools"),
                     paper_text: () => this.ptextOpen(),
+                    double: () => this.cpsOpen("double", this.tool.source ? this.tool.source.path : ""),
+                    surface: () => this.cpsOpen("surface", this.tool.source ? this.tool.source.path : ""),
+                    fire: () => this.cpsOpen("fire", ""),
+                    skin: () => this.openSkinTexture(this.tool.latest && !this.tool.working ? this.tool.latest : (this.tool.source.image_id != null ? { id: this.tool.source.image_id, path: this.tool.source.path } : { path: this.tool.source.path })),
                     paint: () => this.paintOpen(this.tool.source ? this.tool.source.path : ""),
                     lensblur: () => { this.post.dfxPick = "lens_blur"; return this.toolDepthFx(); } }[id];
       if (!run) return;
       await run();
-      if (!this.error && !["perspective", "paper_text", "paint"].includes(id)) this.quickLast = q.label;  // (📐 / 📄 open their own window)
+      if (!this.error && !["perspective", "paper_text", "paint", "skin", "double", "surface", "fire"].includes(id)) this.quickLast = q.label;  // (📐 / 📄 open their own window)
     },
     patchSave() {
       saveJSON("protoart.patch", this.patch.cables);

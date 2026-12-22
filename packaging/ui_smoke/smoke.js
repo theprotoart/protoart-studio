@@ -1253,7 +1253,27 @@ const CHECK = `
                                       if (vm.flowMineView().length !== 4) window.__errors.push("mine-folders: unstack");
                                       vm.flowUi.mineFolder = id; vm.flowUi.mineFolder = "";
                                       Object.assign(vm.flow, { mine: was.mine }); Object.assign(vm.flowUi, { folders: was.folders, mineFolder: was.fid }); vm.flow.tpl = false; }],
-      ["mine-merge-ask", async (vm) => { const was = window.__mineWas = { mine: vm.flow.mine, folders: vm.flowUi.folders, fid: vm.flowUi.mineFolder }; void was;
+      ["tools-quick", async (vm) => { vm.tab = "tools"; vm.setToolsView("quick"); await vm.$nextTick();
+                                   const n = document.querySelectorAll(".quick-tile").length;
+                                   if (n < 16) window.__errors.push("tools-quick: " + n + " tiles"); }],
+      ["compose-fire", async (vm) => { vm.paint = null; vm.error = ""; vm.cpsOpen("fire", ""); vm.cps.o.text = "S";
+                                    await new Promise((r) => setTimeout(r, 2500));
+                                    if (!vm.cps.w) window.__errors.push("compose-fire: nothing drawn"); }],
+      ["compose-double", async (vm) => {
+        const mkPic = async (draw) => { const c = document.createElement("canvas"); c.width = 900; c.height = 600; const x = c.getContext("2d"); draw(x); return createImageBitmap(c); };
+        const city = await mkPic((x) => { const g = x.createLinearGradient(0, 0, 0, 600); g.addColorStop(0, "#1b4f72"); g.addColorStop(1, "#0b2233"); x.fillStyle = g; x.fillRect(0, 0, 900, 600);
+          for (let i = 0; i < 18; i++) { x.fillStyle = `hsl(200,30%,${20 + (i * 7) % 40}%)`; x.fillRect(i * 50, 200 + (i * 37) % 200, 44, 600); } });
+        const boat = await mkPic((x) => { x.fillStyle = "#4a90c2"; x.fillRect(0, 0, 900, 600); x.fillStyle = "#fff"; x.fillRect(300, 250, 320, 90); x.fillStyle = "#c33"; x.fillRect(330, 220, 60, 30); });
+        vm.cpsOpen("double", ""); vm.cpsSet("base", city, "", "city.jpg"); vm.cpsSet("top", boat, "", "boat.jpg"); vm.cps.o.fade = "edges";
+        await new Promise((r) => setTimeout(r, 400));
+        if (!vm.cpsReady()) window.__errors.push("compose-double: not ready with two pictures"); }],
+      ["compose-surface", async (vm) => {
+        const c = document.createElement("canvas"); c.width = 700; c.height = 800; const x = c.getContext("2d");
+        for (let i = 0; i < 8; i++) { x.fillStyle = "#9a9a9a"; x.fillRect(0, i * 100, 700, 70); x.fillStyle = "#5c5c5c"; x.fillRect(0, i * 100 + 70, 700, 30); }
+        vm.cpsOpen("surface", ""); vm.cpsSet("base", await createImageBitmap(c), "", "stairs.jpg"); vm.cps.o.useWords = true; vm.cps.o.text = "GO THIS WAY ➜";
+        await new Promise((r) => setTimeout(r, 500));
+        if (vm.cpsHandles().length !== 4) window.__errors.push("compose-surface: corners " + vm.cpsHandles().length); }],
+      ["mine-merge-ask", async (vm) => { vm.cps && vm.cpsClose(); const was = window.__mineWas = { mine: vm.flow.mine, folders: vm.flowUi.folders, fid: vm.flowUi.mineFolder }; void was;
                                       try { localStorage.removeItem("protoart.mineAskMerge"); } catch {}
                                       vm.tab = "flow"; vm.error = ""; vm.flow.tpl = true; vm.flow.tplCat = "mine";
                                       vm.flow.mine = ["outpainting workflow", "klein9b high res", "Minimax + Flux", "IN paint workflow"].map((n) => ({ name: n, steps: 3, saved: 1797000000 }));

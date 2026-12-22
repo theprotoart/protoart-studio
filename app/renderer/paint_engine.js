@@ -28,6 +28,8 @@
       size: 0.006, texture: "paper", tex: 0.25, lines: 1, words: "a pen and ink drawing, crisp black lines and cross-hatching" },
     { id: "comic", icon: "💥", label: "Comic", kind: "comic", tip: "Bold outlines, flat colours and halftone dots",
       size: 0.008, texture: "none", tex: 0, sat: 0.25, lines: 1, words: "a comic book panel, bold ink outlines, flat colours and halftone dots" },
+    { id: "outline", icon: "✎", label: "Pencil outline", kind: "outline", tip: "The classic photo-to-pencil trick: clean grey outlines on white, from desaturate, invert, dodge and find edges",
+      words: "a clean pencil outline drawing of the photo, thin graphite lines on white paper, line art sketch" },
     { id: "graphite", icon: "✏️", label: "Graphite portrait", kind: "graphite", tip: "A finished graphite drawing: soft shading built from diagonal hatching, hair drawn along its fall, paper tooth, edges that fade out",
       paper: [0.945, 0.935, 0.912], lead: [0.16, 0.16, 0.17], chalk: 0, fade: 0.35,
       words: "a finished graphite pencil portrait drawing on cream paper, soft tonal shading built from fine diagonal hatching, hair drawn in long strokes, academic realist drawing, visible paper tooth" },
@@ -45,7 +47,7 @@
   ];
   // the settings a beginner sees (0..1 or a multiplier), and the rest under "More controls"
   const DEFAULTS = { brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7,
-                     level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", hatch: 1, hatch_gap: 1, fade: null };  // (fade: the graphite looks edges; null = the look default)  // (◐ Stencil: threshold, 1-3 tones, its two colours)
+                     level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", hatch: 1, hatch_gap: 1, fade: null, split: false, split_at: 0.5 };  // (fade: the graphite looks edges; null = the look default)  // (◐ Stencil: threshold, 1-3 tones, its two colours)
 
   // ------------------------------------------------------------------ small helpers
   function rng(seed) { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -307,7 +309,23 @@
   // ------------------------------------------------------------------ painting a picture
   // A: analyse() of the picture at work size; outW/outH: the size to paint at (the preview, or the full picture);
   // abort(): true when a newer slider move came in (the preview stops, nothing half-drawn is shown)
+  // ◩ half photo, half drawing: the photo across the lower-left half, cut on the diagonal with a thin white line
   async function render(A, lookId, opts, outW, outH, abort) {
+    const cv = await renderLook(A, lookId, opts, outW, outH, abort);
+    if (!cv || !(opts && opts.split)) return cv;
+    const src = mkCanvas(A.w, A.h), sx = src.getContext("2d"), im = sx.createImageData(A.w, A.h), d = im.data;
+    for (let i = 0, j = 0; i < A.w * A.h; i++, j += 4) { d[j] = A.R[i] * 255; d[j + 1] = A.G[i] * 255; d[j + 2] = A.B[i] * 255; d[j + 3] = 255; }
+    sx.putImageData(im, 0, 0);
+    const x = cv.getContext("2d"), t = Math.min(0.9, Math.max(0.1, opts.split_at == null ? 0.5 : opts.split_at));
+    const a = [outW * (t + 0.3), 0], b = [outW * (t - 0.3), outH];  // (a slanted line: top more to the right)
+    x.save(); x.beginPath(); x.moveTo(0, 0); x.lineTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(0, outH); x.closePath(); x.clip();
+    x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, outW, outH); x.restore();
+    x.save(); x.strokeStyle = "#fff"; x.lineWidth = Math.max(2, outW / 300); x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = Math.max(2, outW / 200);
+    x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.restore();
+    return cv;
+  }
+
+  async function renderLook(A, lookId, opts, outW, outH, abort) {
     const look = LOOKS.find((l) => l.id === lookId) || LOOKS[0];
     const o = Object.assign({}, DEFAULTS, opts || {});
     o.sat = (look.sat || 0) + o.colour * 0.6;
@@ -441,6 +459,44 @@
         const m = Math.min(1, Math.max(cov * (ink ? 1 : 0.6), line));
         const v = paper * (1 - m) + graphite * m;
         return [v, v * (ink ? 1 : 0.995), v * (ink ? 1 : 0.985)];
+      });
+      return cv;
+    }
+
+    if (look.kind === "outline") {  // ✎ the classic pencil outline: desaturate, invert, blur, colour dodge, find edges, levels
+      // (colour dodge of the blurred inverted grey over the grey = grey ÷ blurred grey: flat areas go white, edges dark;
+      // Brush size = the blur's radius (line width), Detail = how much Find edges adds, Darkness = the levels)
+      const r = Math.max(0.8, side / 260 * o.brush);
+      const G = layer(A, "olG" + r.toFixed(2), () => {
+        const g = boxBlur(A.L, w, h, Math.max(0.5, side / 1800)), b = boxBlur(boxBlur(g, w, h, r), w, h, r), d = new Float32Array(w * h);
+        for (let i = 0; i < d.length; i++) d[i] = Math.min(1, (g[i] + 0.03) / Math.max(0.03, b[i] + 0.03));  // (+0.03: no noise blown up in the darks)
+        return d;
+      });
+      if (abort && abort()) return null;
+      const E = o.detail > 0.02 ? layer(A, "olE", () => {  // Find edges (Sobel on a lightly softened grey)
+        const s = boxBlur(A.L, w, h, Math.max(0.6, side / 1400)), e = new Float32Array(w * h);
+        for (let y = 1; y < h - 1; y++) for (let x0 = 1; x0 < w - 1; x0++) {
+          const i = y * w + x0;
+          const gx = s[i - w + 1] + 2 * s[i + 1] + s[i + w + 1] - s[i - w - 1] - 2 * s[i - 1] - s[i + w - 1];
+          const gy = s[i + w - 1] + 2 * s[i + w] + s[i + w + 1] - s[i - w - 1] - 2 * s[i - w] - s[i - w + 1];
+          e[i] = Math.min(1, Math.max(0, Math.sqrt(gx * gx + gy * gy) * 1.6 - 0.12));  // (only real edges, not texture)
+        }
+        return e;
+      }) : null;
+      const gamma = 1 + (o.level == null ? 0.5 : o.level) * 3.2;  // Levels: the lines darker
+      const grain = o.texture > 0.02 ? layer(A, "olT", () => fbm(w, h, Math.max(1, side / 900), 33, 2)) : null;
+      const P = [0.985, 0.98, 0.97];
+      const bilin = (arr, fx, fy) => {
+        const x0 = Math.min(w - 1, Math.max(0, Math.floor(fx))), y0 = Math.min(h - 1, Math.max(0, Math.floor(fy)));
+        const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
+        return (arr[y0 * w + x0] * (1 - ax) + arr[y0 * w + x1] * ax) * (1 - ay) + (arr[y1 * w + x0] * (1 - ax) + arr[y1 * w + x1] * ax) * ay;
+      };
+      px((i, X, Y) => {
+        const fx = (X + 0.5) / scale - 0.5, fy = (Y + 0.5) / scale - 0.5;
+        let v = Math.pow(bilin(G, fx, fy), gamma);
+        if (E) v *= 1 - Math.min(0.7, bilin(E, fx, fy) * o.detail * 0.6);
+        if (grain) v = Math.min(1, Math.max(0, v + (1 - v) * (grain[i] - 0.5) * 0.35 * o.texture));
+        return [P[0] * v, P[1] * v, P[2] * v];
       });
       return cv;
     }
