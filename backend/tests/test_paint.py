@@ -17,7 +17,7 @@ def _node(code):
 
 def test_looks():
     looks = _node("console.log(JSON.stringify(globalThis.PaintLogic.LOOKS.map((l) => [l.id, l.kind, !!l.words])))")
-    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "comic", "pointillism"]
+    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "comic", "stencil", "pointillism"]
     assert all(l[2] for l in looks)  # (each has its words for ✨ Make it richer with AI)
 
 
@@ -60,3 +60,15 @@ const m = window.PaintMixin.methods;
 console.log(JSON.stringify(["Oil painting", "Palette-knife", "Watercolour", "Pencil sketch", "Comic book", "Pointillist", "Candid photo", "Anime", "Pastel Futurism"].map((n) => m.paintLookFor(n))));"""
     out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
     assert out == ["oil", "impasto", "watercolor", "sketch", "comic", "pointillism", "", "", ""]
+
+
+def test_stencil_hatching_library_and_nav():
+    from pathlib import Path
+    R = Path(__file__).resolve().parents[2] / "app" / "renderer"
+    eng, tool, html = (R / "paint_engine.js").read_text(), (R / "paint_tool.js").read_text(), (R / "index.html").read_text()
+    assert 'id: "stencil"' in eng and 'look.kind === "stencil"' in eng and "level: 0.5, tones: 1" in eng
+    assert "hatch: 1, hatch_gap: 1" in eng and "Math.min(1, hz * 1.5)" in eng
+    assert 'k: "hatch", label: "Hatching"' in tool and 'k: "level", label: "Threshold"' in tool
+    assert "this.session.unshift" not in tool  # 🖌 saved to the Library only, not into Create's session
+    assert "paintFromLibrary()" in html and "lib-over" in html and 'class="nav-paint"' in html
+    assert "paintHoldStart()" in html and "holdSize" in tool

@@ -5,11 +5,15 @@
 (function () {
   const S = { img: null, A: null, At: null, token: 0, timer: null };  // (big arrays kept out of Vue's reach)
   const PREVIEW = 640, THUMB = 150, FULL = 2400;
-  const SIMPLE = [  // the four sliders everyone sees: plain words at both ends
-    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05 },
+  // the sliders everyone sees (plain words at both ends; kinds: only for those looks; not: hidden for those looks)
+  const SIMPLE = [
+    { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.05, max: 0.95, step: 0.01, kinds: ["stencil"] },
+    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"] } },
     { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1, step: 0.02 },
-    { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 2, step: 0.05 },
-    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02 },
+    { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 2, step: 0.05, kinds: ["ink", "pencil"] },
+    { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 2, step: 0.05, labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
+    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02, not: ["ink", "sketch"],
+      labels: { stencil: ["Colour", "Ink only", "Photo colours"] } },
   ];
   const MORE = [
     { k: "length", label: "Stroke length", lo: "Short", hi: "Long", min: 0.4, max: 2, step: 0.05, strokes: true },
@@ -17,6 +21,7 @@
     { k: "coverage", label: "Coverage", lo: "Sparse", hi: "Dense", min: 0.6, max: 1.6, step: 0.05, strokes: true },
     { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05 },
     { k: "lines", label: "Outlines", lo: "None", hi: "Strong", min: 0, max: 2, step: 0.05, lines: true },
+    { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.5, max: 2.5, step: 0.05, kinds: ["ink", "pencil"] },
   ];
 
   const Mixin = {
@@ -40,6 +45,10 @@
                        busy: false, thumbs: {}, more: false, hold: false, msg: "", saved: null, drag: false };
         S.img = S.A = S.At = null;
         if (path) await this.paintLoad(path);
+      },
+      paintFromLibrary() {  // 📚 a picture already in the Library
+        if (!this.openLibPicker) return;
+        this.openLibPicker("🖌 Paint: pick a photo", (r) => { if (this.paint && r && r.path) this.paintLoad(r.path); });
       },
       paintClose() { S.token++; S.img = S.A = S.At = null; this.paint = null; },
       async paintLoad(path) {
@@ -76,9 +85,9 @@
         await new Promise((ok) => setTimeout(ok, 10));
         const pv = L.pixels(S.img, PREVIEW);
         S.A = L.analyse(pv);
-        const oc = document.createElement("canvas"); oc.width = pv.width; oc.height = pv.height;  // (👁 the photo, for comparing)
-        oc.getContext("2d").putImageData(pv, 0, 0);
-        S.orig = oc.toDataURL("image/jpeg", 0.88);
+        const ob = L.pixels(S.img, 1600), oc2 = document.createElement("canvas");  // (sharp at the painting's size on screen)
+        oc2.width = ob.width; oc2.height = ob.height; oc2.getContext("2d").putImageData(ob, 0, 0);
+        S.orig = oc2.toDataURL("image/jpeg", 0.9);
         S.At = L.analyse(L.pixels(S.img, THUMB));
         p.msg = "";
         await this.$nextTick();
@@ -104,9 +113,15 @@
         this.paintDraw(true);
       },
       paintVary() { if (this.paint) { this.paint.o.seed = Math.floor(Math.random() * 1e6); this.paintDraw(true); } },
+      paintSlLabel(sl, i) {  // [name, left, right] for this look (◐ Stencil names some of them its own way)
+        const own = sl.labels && sl.labels[this.paintLook().id];
+        return own ? own[i] : [sl.label, sl.lo, sl.hi][i];
+      },
       paintLook() { return this.PAINT_LOOKS.find((l) => l.id === (this.paint && this.paint.look)) || this.PAINT_LOOKS[0]; },
-      paintShows(sl) {  // a "More controls" slider that this look uses
-        const k = this.paintLook().kind;
+      paintShows(sl) {  // a slider that this look uses
+        const lk = this.paintLook(), k = lk.kind;
+        if (sl.kinds) return sl.kinds.includes(k);
+        if (sl.not && (sl.not.includes(k) || sl.not.includes(lk.id))) return false;
         if (sl.strokes) return k === "strokes" || (sl.k === "coverage" && k === "dots");
         if (sl.lines) return ["watercolor", "pencil", "ink", "comic"].includes(k);
         return true;
@@ -132,6 +147,13 @@
         this.paintLast = { look: p.look, o: Object.assign({}, p.o) };
         try { localStorage.setItem("protoart.paint", JSON.stringify(this.paintLast)); } catch (e) { /* private window */ }
       },
+      paintHoldStart() {  // 👁 the photo shown at exactly the painting's size on screen (it was its small preview size)
+        const cv = this.$refs && this.$refs.paintCanvas, p = this.paint;
+        if (!p) return;
+        const r = cv && cv.getBoundingClientRect();
+        p.holdSize = r && r.width ? { w: Math.round(r.width), h: Math.round(r.height) } : null;
+        p.hold = true;
+      },
       paintOriginal() {  // 👁 the photo as it was (while the button is held)
         return S.orig || "";
       },
@@ -151,7 +173,6 @@
           const data = c.toDataURL("image/png").split(",")[1];
           const rec = await call("adjust_save", { data_b64: data, editor: "Paint", path: p.path || undefined,
                                                   adjust: { look: p.look, ...p.o } });
-          if (Array.isArray(this.session) && rec) this.session.unshift(rec);
           p.saved = rec;
           p.msg = "";
           this.status = `🖌 Saved in the Library: ${this.paintLook().label} (${rec.width}×${rec.height})`;
@@ -170,7 +191,7 @@
         const map = [[/palette.?knife|impasto|thick paint/, "impasto"], [/watercolou?r|line.and.wash|gouache|ink wash/, "watercolor"],
                      [/pastel drawing|soft pastel|\bpastel\b(?! (pink|colou?r|gradient|futur))/, "pastel"], [/colou?red pencil|crayon/, "colorpencil"],
                      [/pencil|graphite|charcoal|sketch/, "sketch"], [/pen and ink|ink line|ballpoint|engraving|etching|woodcut|linocut|ink drawing/, "ink"],
-                     [/comic|halftone|pop art/, "comic"], [/pointill|dots of/, "pointillism"],
+                     [/stencil|threshold/, "stencil"], [/comic|halftone|pop art/, "comic"], [/pointill|dots of/, "pointillism"],
                      [/oil paint|impressionis|plein.air|classical (portrait )?painting|acrylic|fresco|oil on/, "oil"]];
         const hit = map.find(([re]) => re.test(t));
         return hit ? hit[1] : "";

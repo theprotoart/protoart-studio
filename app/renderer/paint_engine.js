@@ -28,6 +28,8 @@
       size: 0.006, texture: "paper", tex: 0.25, lines: 1, words: "a pen and ink drawing, crisp black lines and cross-hatching" },
     { id: "comic", icon: "💥", label: "Comic", kind: "comic", tip: "Bold outlines, flat colours and halftone dots",
       size: 0.008, texture: "none", tex: 0, sat: 0.25, lines: 1, words: "a comic book panel, bold ink outlines, flat colours and halftone dots" },
+    { id: "stencil", icon: "◐", label: "Stencil", kind: "stencil", tip: "A threshold stencil: the photo in solid ink and paper, no greys (2 or 3 tones too)",
+      size: 0.0022, texture: "none", tex: 0, spray: 0.09, words: "a high-contrast threshold stencil, solid black ink on white, street-art spray stencil" },
     { id: "pointillism", icon: "⚫", label: "Dots", kind: "dots", tip: "Painted with small dots of pure colour (pointillism)",
       size: 0.007, layers: [1, 0.6], paper: "#f3efe6", texture: "paper", tex: 0.2, sat: 0.25, words: "a pointillist painting made of small dots of pure colour" },
   ];
@@ -36,7 +38,8 @@
     { id: "rough", label: "Rough paper" }, { id: "none", label: "None (smooth)" },
   ];
   // the settings a beginner sees (0..1 or a multiplier), and the rest under "More controls"
-  const DEFAULTS = { brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7 };
+  const DEFAULTS = { brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7,
+                     level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", hatch: 1, hatch_gap: 1 };  // (◐ Stencil: threshold, 1-3 tones, its two colours)
 
   // ------------------------------------------------------------------ small helpers
   function rng(seed) { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -399,14 +402,17 @@
       const ln = xdog(A, Math.max(0.8, side / (ink ? 1100 : 1000)) * o.brush, ink ? 20 : 16, ink ? 0.32 : 0.45, ink ? 30 : 9);
       const Lb = layer(A, "Lb" + Math.round(sz), () => boxBlur(A.Ln, w, h, Math.max(1, sz * 0.6)));
       const grain = layer(A, "grain", () => fbm(w, h, Math.max(1, side / 500), 33, 3));
-      const sp = Math.max(2.2, side * (ink ? 0.0065 : 0.0045) * o.brush);  // hatching line spacing
+      const sp = Math.max(2.2, side * (ink ? 0.0065 : 0.0045) * o.brush * (o.hatch_gap || 1));  // hatching line spacing
+      const hz = Math.max(0, o.hatch == null ? 1 : o.hatch);  // Hatching: 0 none, 1 the look's own, 2 heavy
       const col = look.color ? layer(A, "pcol" + Math.round(sz), () => blurRGB(A, sz * 0.8)) : null;
       px((i, X, Y) => {
         const xx = X / scale, yy = Y / scale, l = Lb[i];
         const dark = Math.min(1, Math.max(0, (0.88 - l) * (0.8 + 0.6 * o.detail)));
         // up to three hatching directions, each starting at a darker tone; pencil lines vary along their length
+        const dk = Math.min(1, dark * (0.5 + 0.5 * hz));
         const hatch = (a, start) => {
-          if (dark < start) return 0;
+          const dark = dk;
+          if (hz <= 0 || dark < start) return 0;
           const u = (xx * Math.cos(a) + yy * Math.sin(a)) / sp, f = u - Math.floor(u);
           const wid = ink ? 0.18 + 0.25 * (dark - start) : 0.5;
           const on = ink ? (f < wid ? 1 : 0) : Math.max(0, 1 - Math.abs(f - 0.5) / wid) * (0.6 + 0.4 * grain[i]);
@@ -414,6 +420,7 @@
         };
         const a0 = look.color ? A.ang[i] * 0.3 + 0.8 : 0.78;
         let cov = Math.max(hatch(a0, ink ? 0.25 : 0.12), hatch(a0 + (ink ? Math.PI / 2 : 0.9), ink ? 0.5 : 0.45), hatch(a0 - 0.6, ink ? 0.72 : 0.75));
+        cov *= Math.min(1, hz * 1.5);
         if (!ink) cov *= 0.55 + 0.45 * o.texture * (grain[i] > 0.45 ? 1 : 0.6);
         const line = (1 - ln[i]) * lineAmt;
         const paper = 0.975 * (E ? E[i] : 1);
@@ -428,6 +435,47 @@
         const m = Math.min(1, Math.max(cov * (ink ? 1 : 0.6), line));
         const v = paper * (1 - m) + graphite * m;
         return [v, v * (ink ? 1 : 0.995), v * (ink ? 1 : 0.985)];
+      });
+      return cv;
+    }
+
+    if (look.kind === "stencil") {  // ◐ a threshold stencil: solid ink or paper, no greys (or 2-3 flat tones)
+      // smoothed first (Brush size: bigger, rounder shapes; Detail: small shapes kept by local contrast), then cut at the
+      // Threshold with a soft edge one output pixel wide, sampled smoothly so the edges stay clean when enlarged
+      const r = Math.max(0, side * look.size * o.brush * (1.4 - o.detail));
+      const base = layer(A, "stb" + r.toFixed(2), () => boxBlur(A.Ln, w, h, r));
+      const wide = layer(A, "stw", () => boxBlur(A.Ln, w, h, Math.max(2, side / 40)));
+      const spray = (look.spray || 0) * o.texture;
+      const grain = spray > 0 ? layer(A, "stg", () => fbm(w, h, Math.max(1, side / 700), 51, 3)) : null;
+      const k = 0.9 * o.detail;
+      const sample = (arr, fx, fy) => {  // bilinear at the output pixel
+        const x0 = Math.min(w - 1, Math.max(0, Math.floor(fx))), y0 = Math.min(h - 1, Math.max(0, Math.floor(fy)));
+        const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
+        const a = arr[y0 * w + x0] * (1 - ax) + arr[y0 * w + x1] * ax, b = arr[y1 * w + x0] * (1 - ax) + arr[y1 * w + x1] * ax;
+        return a * (1 - ay) + b * ay;
+      };
+      const tones = Math.max(1, Math.min(3, Math.round(o.tones || 1)));
+      const lvl = 1 - Math.min(0.95, Math.max(0.05, o.level));  // (the slider: more ink to the right)
+      const cuts = tones === 1 ? [lvl] : tones === 2 ? [lvl - 0.14, lvl + 0.14] : [lvl - 0.2, lvl, lvl + 0.2];
+      const inkC = parseHex(o.ink || "#121212"), paperC = parseHex(o.sheet || "#f4f1ea");
+      const colr = o.colour > 0.02 ? layer(A, "stc", () => blurRGB(A, side * 0.035)) : null;  // (flat colour areas, not the photo)
+      const aa = 0.5 / Math.max(1, scale) * 0.06 + 0.012;
+      px((i, X, Y) => {
+        const fx = (X + 0.5) / scale - 0.5, fy = (Y + 0.5) / scale - 0.5;
+        let L = sample(base, fx, fy);
+        L += k * (L - sample(wide, fx, fy));
+        if (grain) L += (grain[i] - 0.5) * spray * 2;
+        // how much ink: 0 (paper) .. 1 (solid), in steps of 1 / tones
+        let ink = 0;
+        for (const c of cuts) ink += Math.min(1, Math.max(0, (c - L) / aa + 0.5));
+        ink /= cuts.length;
+        let ic = inkC;
+        if (colr) {  // Colour → Vivid: the ink takes the photo's own colours (a colour stencil)
+          const m = Math.min(1, o.colour * 1.7);
+          const t = tone(A, colr.R[i], colr.G[i], colr.B[i], { sat: 0.9 });
+          ic = [inkC[0] * (1 - m) + t[0] * 0.8 * m, inkC[1] * (1 - m) + t[1] * 0.8 * m, inkC[2] * (1 - m) + t[2] * 0.8 * m];
+        }
+        return [paperC[0] + (ic[0] - paperC[0]) * ink, paperC[1] + (ic[1] - paperC[1]) * ink, paperC[2] + (ic[2] - paperC[2]) * ink];
       });
       return cv;
     }

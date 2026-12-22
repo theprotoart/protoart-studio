@@ -66,6 +66,7 @@
       <button :class="{active: tab==='flow'}" @click="tab='flow'" @dragover.prevent @drop.prevent="libDropped($event) && sendToChain(libDropped($event))" title="Chain: send a picture from one model or tool to the next (drop a Library picture here to start a chain with it)"><i class="led"></i>Chain</button>
       <button :class="{active: tab==='video'}" @click="openVideo()" title="Video: short clips with sound from a description (MiniMax-H3)"><i class="led"></i>Video</button>
       <button :class="{active: tab==='tools'}" @click="tab='tools'"><i class="led"></i>Tools</button>
+      <button class="nav-paint" :class="{active: !!paint}" @click="paintOpen()" title="🖌 Paint: turn a photo into a painting, drawing or stencil in a second, no AI (pick it from your Library or your Mac)"><i class="led"></i>🖌 Paint</button>
       <button :class="{active: tab==='library'}" @click="openLibrary()"><i class="led"></i>Library</button>
       <div class="nav-more-wrap">
         <button class="nav-more" :class="{active: ['train', 'models', 'settings', 'help'].includes(tab), open: navMore}" @click="navMore = !navMore"
@@ -8797,7 +8798,7 @@
   <input ref="promptFile" type="file" accept=".json,.txt,application/json,text/plain,.pdf,application/pdf" hidden @change="loadPromptFile">
 
   <!-- ============================ 📚 PICK FROM THE LIBRARY ============================ -->
-  <div v-if="libPicker.open" class="modal top" @click.self="libPicker.open = false">
+  <div v-if="libPicker.open" class="modal top" :class="{'lib-over': !!paint || !!ptext}" @click.self="libPicker.open = false">
     <div class="confirm lib-picker">
       <div class="row"><h3 class="grow">📚 {{ libPicker.title }}: pick a picture</h3><button class="ghost small" @click="libPicker.open = false">✕ Close</button></div>
       <input type="text" v-model="libPicker.text" @input="libPickerSearch" placeholder="Search prompts…">
@@ -8963,17 +8964,20 @@
       <div ref="paintView" class="paint-view" :class="{drag: paint.drag}">
         <template v-if="paint.name">
           <canvas ref="paintCanvas" class="paint-canvas" v-show="!paint.hold"></canvas>
-          <img v-if="paint.hold" :src="paintOriginal()" class="paint-canvas" alt="the photo before">
+          <img v-if="paint.hold" :src="paintOriginal()" class="paint-canvas" alt="the photo before" :style="paint.holdSize ? {width: paint.holdSize.w + 'px', height: paint.holdSize.h + 'px'} : null">
           <div class="paint-badges">
             <span v-if="paint.busy || paint.msg" class="paint-busy">{{ paint.msg || 'painting…' }}</span>
-            <button class="ghost small paint-hold" @pointerdown="paint.hold = true" @pointerup="paint.hold = false" @pointerleave="paint.hold = false" title="Hold to see the photo as it was">👁 Hold to compare</button>
+            <button class="ghost small paint-hold" @pointerdown="paintHoldStart()" @pointerup="paint.hold = false" @pointerleave="paint.hold = false" title="Hold to see the photo as it was">👁 Hold to compare</button>
           </div>
         </template>
         <div v-else class="paint-empty">
           <div class="paint-empty-big">🖌</div>
           <h3>Turn a photo into a painting</h3>
-          <p>Drop a photo here, or choose one.</p>
-          <button class="primary" @click="$refs.paintFile.click()">Choose a photo…</button>
+          <p>Drop a photo here, or choose one from your Library or your Mac.</p>
+          <div class="row paint-choose">
+            <button class="primary" @click="paintFromLibrary()">📚 From the Library…</button>
+            <button class="primary" @click="$refs.paintFile.click()">📁 From your Mac…</button>
+          </div>
           <p class="hint">{{ paint.msg }}</p>
         </div>
         <input ref="paintFile" type="file" accept="image/*,.heic,.heif,.tif,.tiff" hidden @change="paintPickFile">
@@ -8990,11 +8994,21 @@
           </button>
         </div>
         <div class="paint-step"><b>2</b> Adjust <span class="hint">(optional)</span> <button class="link small" :disabled="!paint.name" @click="paintReset()" title="Back to the look's own settings">↺ reset</button></div>
-        <div v-for="sl in PAINT_SIMPLE" :key="sl.k" class="paint-slider">
-          <span class="paint-sl-name">{{ sl.label }}</span>
-          <span class="paint-sl-end">{{ sl.lo }}</span>
-          <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k]" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
-          <span class="paint-sl-end">{{ sl.hi }}</span>
+        <template v-for="sl in PAINT_SIMPLE" :key="sl.k">
+          <div v-if="paintShows(sl)" class="paint-slider">
+            <span class="paint-sl-name">{{ paintSlLabel(sl, 0) }}</span>
+            <span class="paint-sl-end">{{ paintSlLabel(sl, 1) }}</span>
+            <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k] ?? 1" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
+            <span class="paint-sl-end">{{ paintSlLabel(sl, 2) }}</span>
+          </div>
+        </template>
+        <div v-if="paintLook().kind === 'stencil'" class="paint-slider paint-stencil-row">
+          <span class="paint-sl-name">Tones</span>
+          <span class="seg">
+            <button v-for="t in [1, 2, 3]" :key="t" class="ghost small" :class="{on: (paint.o.tones || 1) === t}" :disabled="!paint.name" @click="paintSet('tones', t)" :title="t === 1 ? 'Ink and paper only: the classic one-layer stencil' : t + ' layers of ink: ' + (t === 2 ? 'a grey tone between' : 'two tones between') + ', like a multi-layer spray stencil'">{{ t === 1 ? '1 · ink' : t + ' tones' }}</button>
+          </span>
+          <label title="The ink colour">Ink <input type="color" :value="paint.o.ink || '#121212'" :disabled="!paint.name" @input="paintSet('ink', $event.target.value)"></label>
+          <label title="The paper colour">Paper <input type="color" :value="paint.o.sheet || '#f4f1ea'" :disabled="!paint.name" @input="paintSet('sheet', $event.target.value)"></label>
         </div>
         <button class="link small" @click="paint.more = !paint.more">{{ paint.more ? '▾ Fewer controls' : '▸ More controls' }}</button>
         <template v-if="paint.more">
@@ -9002,7 +9016,7 @@
             <div v-if="paintShows(sl)" class="paint-slider">
               <span class="paint-sl-name">{{ sl.label }}</span>
               <span class="paint-sl-end">{{ sl.lo }}</span>
-              <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k]" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
+              <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k] ?? 1" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
               <span class="paint-sl-end">{{ sl.hi }}</span>
             </div>
           </template>
@@ -9017,7 +9031,7 @@
         <div class="paint-step"><b>3</b> Keep it</div>
         <button class="primary paint-save" :disabled="!paint.name || paint.saving" @click="paintSave()">{{ paint.saving ? 'Saving…' : paint.saved ? '✓ Saved in the Library' : '💾 Save to the Library' }}</button>
         <button class="ghost paint-ai" :disabled="!paint.name || paint.saving" @click="paintRefine()" title="Optional: Image to image redraws your painting lightly (30%) with the words for this look: real brush strokes plus AI detail. Takes a few minutes">✨ Make it richer with AI <span class="hint">(optional)</span></button>
-        <button v-if="paint.name" class="link small" @click="$refs.paintFile.click()">Use another photo…</button>
+        <div v-if="paint.name" class="row small paint-another">Use another photo: <button class="link small" @click="paintFromLibrary()">📚 from the Library</button> · <button class="link small" @click="$refs.paintFile.click()">📁 from your Mac</button></div>
         </div>
       </div>
     </div>

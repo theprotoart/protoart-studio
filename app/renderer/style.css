@@ -153,6 +153,7 @@ td:first-child { color: var(--muted); white-space: nowrap; }
 .gallery.selecting .badge { left: 34px; }
 button.danger-outline { color: var(--danger); border-color: var(--danger); background: transparent; }
 .modal.top { z-index: 20; }
+.modal.top.lib-over { z-index: 450; }  /* 📚 the Library picker over 🖌 Paint and 📄 Paper lettering */
 .confirm { background: var(--panel); border-radius: 12px; padding: 20px; max-width: 440px; width: 100%; }
 .confirm h3 { margin: 0 0 8px; }
 .row.end { justify-content: flex-end; margin-top: 16px; }
@@ -942,3 +943,9 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .paint-save { font-size: 15px; padding: 10px; }
 .paint-ai .hint { font-size: 11px; }
 .paint-keep { position: sticky; bottom: -1px; margin-top: auto; padding: 8px 0 2px; background: #1d1f24; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #34373e; }
+
+.paint-choose { gap: 10px; justify-content: center; }
+.paint-another { color: #c9c9cf; gap: 4px; align-items: baseline; }
+.paint-stencil-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.paint-stencil-row .seg button.on { background: #e8c66a; color: #1d1f24; }
+.paint-stencil-row label { display: inline-flex; gap: 4px; align-items: center; color: #e9e9ec; }
