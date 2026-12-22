@@ -880,7 +880,11 @@ const CHECK = `
         const cv = document.querySelector(".paint-canvas");
         if (!cv || cv.width < 100) window.__errors.push("home-paint: nothing painted");
         if (!vm.QUICK_TOOLS.some((q) => q.id === "paint")) window.__errors.push("home-paint: no Tools tile");
-        vm.paintPick("oil"); for (let i = 0; i < 40 && vm.paint.busy; i++) await new Promise((r) => setTimeout(r, 100)); }],
+        vm.paintPick("graphite"); for (let i = 0; i < 60 && vm.paint.busy; i++) await new Promise((r) => setTimeout(r, 100));
+        await vm.$nextTick();
+        const names = [...document.querySelectorAll(".paint-sl-name")].map((e) => e.textContent.trim());
+        if (!names.includes("Edges") || !names.includes("Hatching") || names.includes("Colour")) window.__errors.push("home-paint: graphite sliders " + names);
+        document.querySelector(".paint-side, .paint-panel")?.scrollTo?.(0, 400); }],
       ["create-size-ideal", async (vm) => {  // ★ Create → Size: Small / Medium / Large with the makers' size marked
         if (vm.error) window.__errors.push("create-size-ideal: error showing at the start: " + vm.error);
         vm.tab = "create"; vm.cfOpen && vm.cfOpen("size");

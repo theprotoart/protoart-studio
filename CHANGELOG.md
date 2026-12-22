@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.51 (not released yet: test builds)
+- 🖌 Paint: ✏️ Graphite portrait and ◼ Charcoal & chalk (`kind: graphite`): tone from half-levelled luminance, softened by Brush size, local contrast by Detail; strokes from a line-integral blur of noise along a diagonal hatch (−0.95 rad) that turns to follow strongly lined places (coherence × edge strength), a crossing set in the darks, made at up to 2.2× the work size (`q`) so full-size saves are crisp; paper tooth at the output size; `fade` (Edges) gives out towards the sides with a ragged noise edge; charcoal: grey paper, white chalk on the lights. Sliders shown per look (Hatching, Edges, Stroke length, Hatch spacing; no Colour). `paintSlVal` gives a slider the look's own default. Image to image Restyle recipes `tf_fx_graphite`, `tf_fx_charcoal`; `paintLookFor` maps them to the Paint looks. test_paint.py, smoke home-paint.
 - 📁 My chains folders ask first: a chain dropped on the middle third of another (`flowMineCenter`, was 28-72 %) opens “Put these two chains together in a folder?” (`flowUi.mergeAsk`: name it, 📁 Make the folder, ↔ No, just move it here, Cancel); a drop on a folder asks too. Don't ask me again (`protoart.mineAskMerge`; back on from a chain's right-click menu). A “📁 drop to make a folder” label while hovering. A dragged folder moves all its chains (`mineDragFolder`) and is never stacked into another. Smoke: mine-merge-ask.
 
 ## 1.6.50

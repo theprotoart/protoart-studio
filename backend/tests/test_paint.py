@@ -17,7 +17,7 @@ def _node(code):
 
 def test_looks():
     looks = _node("console.log(JSON.stringify(globalThis.PaintLogic.LOOKS.map((l) => [l.id, l.kind, !!l.words])))")
-    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "comic", "stencil", "pointillism"]
+    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "comic", "graphite", "charcoal", "stencil", "pointillism"]
     assert all(l[2] for l in looks)  # (each has its words for ✨ Make it richer with AI)
 
 
@@ -72,3 +72,17 @@ def test_stencil_hatching_library_and_nav():
     assert "this.session.unshift" not in tool  # 🖌 saved to the Library only, not into Create's session
     assert "paintFromLibrary()" in html and "lib-over" in html and 'class="nav-paint"' in html
     assert "paintHoldStart()" in html and "holdSize" in tool
+
+
+def test_graphite_and_charcoal():
+    eng, tool = (R / "paint_engine.js").read_text(), (R / "paint_tool.js").read_text()
+    assert 'id: "graphite"' in eng and 'id: "charcoal"' in eng and 'look.kind === "graphite"' in eng
+    assert "const q = Math.min(2.2, Math.max(1, outW / w))" in eng  # (crisp strokes when saved full size)
+    assert 'k: "fade", label: "Edges"' in tool and "paintSlVal(sl)" in (R / "index.html").read_text()
+    js = "global.window = {PaintLogic: {LOOKS: [], PAPERS: [], DEFAULTS: {}}};\n" + tool + """
+const m = window.PaintMixin.methods;
+console.log(JSON.stringify(["Graphite portrait", "Charcoal & chalk study", "Pencil sketch"].map((n) => m.paintLookFor(n))));"""
+    out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert out == ["graphite", "charcoal", "sketch"]
+    app = (R / "app.js").read_text()
+    assert 'id: "tf_fx_graphite"' in app and 'id: "tf_fx_charcoal"' in app

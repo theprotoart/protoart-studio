@@ -10,9 +10,10 @@
     { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.05, max: 0.95, step: 0.01, kinds: ["stencil"] },
     { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"] } },
     { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1, step: 0.02 },
-    { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 2, step: 0.05, kinds: ["ink", "pencil"] },
+    { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 2, step: 0.05, kinds: ["ink", "pencil", "graphite"] },
+    { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite"] },
     { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 2, step: 0.05, labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
-    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02, not: ["ink", "sketch"],
+    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02, not: ["ink", "sketch", "graphite"],
       labels: { stencil: ["Colour", "Ink only", "Photo colours"] } },
   ];
   const MORE = [
@@ -21,7 +22,7 @@
     { k: "coverage", label: "Coverage", lo: "Sparse", hi: "Dense", min: 0.6, max: 1.6, step: 0.05, strokes: true },
     { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05 },
     { k: "lines", label: "Outlines", lo: "None", hi: "Strong", min: 0, max: 2, step: 0.05, lines: true },
-    { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.5, max: 2.5, step: 0.05, kinds: ["ink", "pencil"] },
+    { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.5, max: 2.5, step: 0.05, kinds: ["ink", "pencil", "graphite"] },
   ];
 
   const Mixin = {
@@ -113,6 +114,12 @@
         this.paintDraw(true);
       },
       paintVary() { if (this.paint) { this.paint.o.seed = Math.floor(Math.random() * 1e6); this.paintDraw(true); } },
+      paintSlVal(sl) {  // a slider's place: yours, or the look's own (✏️ Edges), or the middle
+        const v = this.paint && this.paint.o[sl.k];
+        if (v != null) return v;
+        if (sl.k === "fade") return this.paintLook().fade ?? 0.3;
+        return 1;
+      },
       paintSlLabel(sl, i) {  // [name, left, right] for this look (◐ Stencil names some of them its own way)
         const own = sl.labels && sl.labels[this.paintLook().id];
         return own ? own[i] : [sl.label, sl.lo, sl.hi][i];
@@ -122,7 +129,7 @@
         const lk = this.paintLook(), k = lk.kind;
         if (sl.kinds) return sl.kinds.includes(k);
         if (sl.not && (sl.not.includes(k) || sl.not.includes(lk.id))) return false;
-        if (sl.strokes) return k === "strokes" || (sl.k === "coverage" && k === "dots");
+        if (sl.strokes) return k === "strokes" || (sl.k === "coverage" && k === "dots") || (sl.k === "length" && k === "graphite");
         if (sl.lines) return ["watercolor", "pencil", "ink", "comic"].includes(k);
         return true;
       },
@@ -190,7 +197,8 @@
         const t = String(name || "").toLowerCase();
         const map = [[/palette.?knife|impasto|thick paint/, "impasto"], [/watercolou?r|line.and.wash|gouache|ink wash/, "watercolor"],
                      [/pastel drawing|soft pastel|\bpastel\b(?! (pink|colou?r|gradient|futur))/, "pastel"], [/colou?red pencil|crayon/, "colorpencil"],
-                     [/pencil|graphite|charcoal|sketch/, "sketch"], [/pen and ink|ink line|ballpoint|engraving|etching|woodcut|linocut|ink drawing/, "ink"],
+                     [/charcoal|chalk/, "charcoal"], [/graphite (pencil )?portrait|pencil portrait|portrait drawing|academic/, "graphite"],
+                     [/pencil|graphite|sketch/, "sketch"], [/pen and ink|ink line|ballpoint|engraving|etching|woodcut|linocut|ink drawing/, "ink"],
                      [/stencil|threshold/, "stencil"], [/comic|halftone|pop art/, "comic"], [/pointill|dots of/, "pointillism"],
                      [/oil paint|impressionis|plein.air|classical (portrait )?painting|acrylic|fresco|oil on/, "oil"]];
         const hit = map.find(([re]) => re.test(t));

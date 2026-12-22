@@ -9018,7 +9018,7 @@
           <div v-if="paintShows(sl)" class="paint-slider">
             <span class="paint-sl-name">{{ paintSlLabel(sl, 0) }}</span>
             <span class="paint-sl-end">{{ paintSlLabel(sl, 1) }}</span>
-            <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k] ?? 1" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
+            <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paintSlVal(sl)" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
             <span class="paint-sl-end">{{ paintSlLabel(sl, 2) }}</span>
           </div>
         </template>
@@ -9036,7 +9036,7 @@
             <div v-if="paintShows(sl)" class="paint-slider">
               <span class="paint-sl-name">{{ sl.label }}</span>
               <span class="paint-sl-end">{{ sl.lo }}</span>
-              <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k] ?? 1" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
+              <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paintSlVal(sl)" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
               <span class="paint-sl-end">{{ sl.hi }}</span>
             </div>
           </template>

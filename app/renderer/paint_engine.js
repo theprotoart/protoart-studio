@@ -28,6 +28,12 @@
       size: 0.006, texture: "paper", tex: 0.25, lines: 1, words: "a pen and ink drawing, crisp black lines and cross-hatching" },
     { id: "comic", icon: "💥", label: "Comic", kind: "comic", tip: "Bold outlines, flat colours and halftone dots",
       size: 0.008, texture: "none", tex: 0, sat: 0.25, lines: 1, words: "a comic book panel, bold ink outlines, flat colours and halftone dots" },
+    { id: "graphite", icon: "✏️", label: "Graphite portrait", kind: "graphite", tip: "A finished graphite drawing: soft shading built from diagonal hatching, hair drawn along its fall, paper tooth, edges that fade out",
+      paper: [0.945, 0.935, 0.912], lead: [0.16, 0.16, 0.17], chalk: 0, fade: 0.35,
+      words: "a finished graphite pencil portrait drawing on cream paper, soft tonal shading built from fine diagonal hatching, hair drawn in long strokes, academic realist drawing, visible paper tooth" },
+    { id: "charcoal", icon: "◼", label: "Charcoal & chalk", kind: "graphite", tip: "Charcoal on toned grey paper with white chalk on the lights: bold, smudged, old-master study",
+      paper: [0.56, 0.555, 0.54], lead: [0.07, 0.07, 0.075], chalk: 1, fade: 0.1,
+      words: "a charcoal portrait study on toned grey paper with white chalk highlights, smudged soft shading, bold loose strokes, old master drawing" },
     { id: "stencil", icon: "◐", label: "Stencil", kind: "stencil", tip: "A threshold stencil: the photo in solid ink and paper, no greys (2 or 3 tones too)",
       size: 0.0022, texture: "none", tex: 0, spray: 0.09, words: "a high-contrast threshold stencil, solid black ink on white, street-art spray stencil" },
     { id: "pointillism", icon: "⚫", label: "Dots", kind: "dots", tip: "Painted with small dots of pure colour (pointillism)",
@@ -39,7 +45,7 @@
   ];
   // the settings a beginner sees (0..1 or a multiplier), and the rest under "More controls"
   const DEFAULTS = { brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7,
-                     level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", hatch: 1, hatch_gap: 1 };  // (◐ Stencil: threshold, 1-3 tones, its two colours)
+                     level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", hatch: 1, hatch_gap: 1, fade: null };  // (fade: the graphite looks edges; null = the look default)  // (◐ Stencil: threshold, 1-3 tones, its two colours)
 
   // ------------------------------------------------------------------ small helpers
   function rng(seed) { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -435,6 +441,104 @@
         const m = Math.min(1, Math.max(cov * (ink ? 1 : 0.6), line));
         const v = paper * (1 - m) + graphite * m;
         return [v, v * (ink ? 1 : 0.995), v * (ink ? 1 : 0.985)];
+      });
+      return cv;
+    }
+
+    if (look.kind === "graphite") {  // ✏️ ◼ a tonal drawing: the shading is made of strokes, not lines round shapes
+      // tone: the levelled picture, softened (Brush size) with its local contrast lifted (Detail); strokes: noise smeared
+      // along a direction (a line-integral blur): a steady diagonal hatch, turning to follow the picture where it is
+      // strongly lined (hair, folds); a second, crossing set in the darks; the paper's tooth breaks up the light strokes
+      const r0 = Math.max(0.6, side / 520 * o.brush * (1.3 - 0.6 * o.detail));
+      const T = layer(A, "gT" + r0.toFixed(2) + "_" + o.detail, () => {
+        // (the picture's own light, only half levelled: a drawing keeps its midtones; a little local contrast)
+        const L0 = new Float32Array(w * h);
+        for (let i = 0; i < L0.length; i++) L0[i] = A.L[i] * 0.5 + A.Ln[i] * 0.5;
+        const a = boxBlur(L0, w, h, r0), wide = boxBlur(a, w, h, Math.max(3, side / 18)), t = new Float32Array(w * h);
+        const k = 0.1 + 0.55 * o.detail;
+        for (let i = 0; i < t.length; i++) {
+          const v = a[i] + k * (a[i] - wide[i]);
+          t[i] = Math.min(1, Math.max(0, 0.06 + v * 0.98));
+        }
+        return t;
+      });
+      if (abort && abort()) return null;
+      // (strokes at up to 2.2× the work size, so a saved drawing has crisp pencil marks, not enlarged soft ones)
+      const q = Math.min(2.2, Math.max(1, outW / w)), W2 = Math.round(w * q), H2 = Math.round(h * q);
+      const hashN = (seed) => { const n = new Float32Array(W2 * H2); let s2 = (seed * 9301 + 49297) & 0x7fffffff;
+        for (let i = 0; i < n.length; i++) { s2 = (s2 * 1103515245 + 12345) & 0x7fffffff; n[i] = s2 / 0x7fffffff; } return n; };
+      const len = Math.max(5, Math.round(side / 38 * o.length * (0.7 + 0.3 * o.brush) * q));
+      const lic = (key, base, angOff, follow) => layer(A, key, () => {
+        const N = boxBlur(hashN(base), W2, H2, Math.max(0.5, 0.6 * o.brush * (o.hatch_gap || 1) * Math.sqrt(q)));
+        const out = new Float32Array(W2 * H2);
+        let sum = 0, sq = 0;
+        for (let y = 0; y < H2; y++) for (let x0 = 0; x0 < W2; x0++) {
+          const i = y * W2 + x0, k = Math.min(h - 1, (y / q) | 0) * w + Math.min(w - 1, (x0 / q) | 0);
+          const c = Math.min(1, Math.max(0, (A.coh[k] - 0.55) * 2.5)) * Math.min(1, A.mag[k] * 6) * follow;  // (strongly lined places, like hair: follow them)
+          let a = -0.95 + angOff;
+          if (c > 0) { let la = A.ang[k]; while (la - a > Math.PI / 2) la -= Math.PI; while (a - la > Math.PI / 2) la += Math.PI; a = a * (1 - c) + la * c; }
+          const dx = Math.cos(a), dy = Math.sin(a);
+          let v = 0, cnt = 0;
+          for (let t = -len; t <= len; t += 1) {
+            const xx = Math.round(x0 + dx * t), yy = Math.round(y + dy * t);
+            if (xx < 0 || yy < 0 || xx >= W2 || yy >= H2) continue;
+            v += N[yy * W2 + xx]; cnt++;
+          }
+          v /= cnt || 1; out[i] = v; sum += v; sq += v * v;
+        }
+        const m = sum / out.length, sd = Math.sqrt(Math.max(1e-9, sq / out.length - m * m));
+        for (let i = 0; i < out.length; i++) out[i] = 0.5 + 0.5 * Math.tanh((out[i] - m) / sd * 0.9);
+        return out;
+      });
+      const key = `${o.brush}_${o.length}_${o.hatch_gap}_${o.seed}_${W2}`;
+      const S1 = lic("gS1" + key, 7 + o.seed, 0, 0.6);
+      if (abort && abort()) return null;
+      const S2 = lic("gS2" + key, 19 + o.seed, 1.15, 0);
+      if (abort && abort()) return null;
+      const fadeAmt = o.fade == null ? look.fade : o.fade;
+      const edge = layer(A, "gE" + fadeAmt, () => {  // the drawing gives out towards the edges (ragged, not a smooth oval)
+        const n = fbm(w, h, Math.max(2, side / 30), 61, 3), e = new Float32Array(w * h);
+        for (let y = 0; y < h; y++) for (let x0 = 0; x0 < w; x0++) {
+          const dx = (x0 / w - 0.5) * 2, dy = (y / h - 0.45) * 2, r = Math.sqrt(dx * dx * 0.9 + dy * dy);
+          const f = Math.min(1, Math.max(0, (r + (n[y * w + x0] - 0.5) * 0.45 - (1.15 - fadeAmt * 0.65)) / 0.35));
+          e[y * w + x0] = 1 - f * Math.min(1, fadeAmt * 1.6);
+        }
+        return e;
+      });
+      const lines = lineAmt > 0 ? xdog(A, Math.max(0.8, side / 900) * o.brush, 14, 0.5, 8) : null;
+      const hz = Math.max(0, o.hatch == null ? 1 : o.hatch), tooth = 0.35 * o.texture, P = look.paper, D = look.lead, chalk = look.chalk;
+      const bil = (arr, fx, fy) => {
+        const x0 = Math.min(w - 1, Math.max(0, Math.floor(fx))), y0 = Math.min(h - 1, Math.max(0, Math.floor(fy)));
+        const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
+        return (arr[y0 * w + x0] * (1 - ax) + arr[y0 * w + x1] * ax) * (1 - ay) + (arr[y1 * w + x0] * (1 - ax) + arr[y1 * w + x1] * ax) * ay;
+      };
+      const bil2 = (arr, fx, fy) => {
+        const x0 = Math.min(W2 - 1, Math.max(0, Math.floor(fx))), y0 = Math.min(H2 - 1, Math.max(0, Math.floor(fy)));
+        const x1 = Math.min(W2 - 1, x0 + 1), y1 = Math.min(H2 - 1, y0 + 1), ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
+        return (arr[y0 * W2 + x0] * (1 - ax) + arr[y0 * W2 + x1] * ax) * (1 - ay) + (arr[y1 * W2 + x0] * (1 - ax) + arr[y1 * W2 + x1] * ax) * ay;
+      };
+      px((i, X, Y) => {
+        const fx = (X + 0.5) / scale - 0.5, fy = (Y + 0.5) / scale - 0.5;
+        const t = bil(T, fx, fy), e = edge[i];
+        const dark = Math.pow(1 - t, look.chalk ? 1.15 : 0.92) * 0.9;  // (graphite never goes fully black; its midtones carry)
+        // the strokes: in the mid tones they carry the shading (lighter between strokes, darker on them); the crossing
+        // set joins in the darks; the very lights stay paper
+        const gx = (X + 0.5) * W2 / outW - 0.5, gy = (Y + 0.5) * H2 / outH - 0.5;
+        const s1 = bil2(S1, gx, gy) - 0.5, s2 = bil2(S2, gx, gy) - 0.5;
+        const mid = 4 * dark * (1 - dark);
+        let cov = dark + s1 * 0.55 * hz * (0.3 + 0.7 * mid) + s2 * 0.4 * hz * Math.max(0, dark - 0.4);
+        // paper tooth: a fine grain at the output size; light strokes skip over its pits
+        const g = ((Math.sin(X * 12.9898 + Y * 78.233) * 43758.5453) % 1 + 1) % 1;
+        cov -= (g - 0.5) * tooth * (1 - Math.min(1, dark * 1.2));
+        cov = Math.min(1, Math.max(0, (cov - 0.03) / 0.97));
+        if (lines) cov = Math.max(cov, (1 - lines[i]) * lineAmt * 0.45 * Math.min(1, dark * 2));
+        cov *= e;
+        let v0 = P[0] + (D[0] - P[0]) * cov, v1 = P[1] + (D[1] - P[1]) * cov, v2 = P[2] + (D[2] - P[2]) * cov;
+        if (chalk) {  // ◼ white chalk on the lights of toned paper
+          const c = Math.min(1, Math.max(0, (t - 0.62) / 0.3)) * e * (0.75 + 0.5 * s1) * chalk;
+          v0 += (0.96 - v0) * c; v1 += (0.955 - v1) * c; v2 += (0.94 - v2) * c;
+        }
+        return [v0, v1, v2];
       });
       return cv;
     }
