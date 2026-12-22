@@ -1295,6 +1295,17 @@ const CHECK = `
         if (vm.cps.o.shape !== "draw" || vm.cps.o.chain.a.length < 4) window.__errors.push("compose-draw: lines " + vm.cps.o.chain.a.length);
         const n = vm.cps.o.chain.a.length; vm.cpsStep(true); if (vm.cps.o.chain.a.length !== n + 1) window.__errors.push("compose-draw: next step");
         vm.cpsStep(false); vm.cps.o.useWords = true; vm.cps.o.text = "DRAWN"; vm.cpsDraw(); await new Promise((r) => setTimeout(r, 400)); }],
+      ["compose-round", async (vm) => {
+        const c = document.createElement("canvas"); c.width = 600; c.height = 900; const x = c.getContext("2d");
+        x.fillStyle = "#cfd6dd"; x.fillRect(0, 0, 600, 900);
+        const g = x.createLinearGradient(150, 0, 450, 0); g.addColorStop(0, "#555"); g.addColorStop(0.45, "#aaa"); g.addColorStop(1, "#444");
+        x.fillStyle = g; x.fillRect(150, 60, 300, 760);
+        vm.cpsWrap("round", ""); await vm.$nextTick(); vm.cpsSet("base", await createImageBitmap(c), "", "tower.jpg");
+        vm.cps.o.round = { top: [[0.25, 0.08], [0.5, 0.05], [0.75, 0.08]], bottom: [[0.25, 0.9], [0.5, 0.92], [0.75, 0.9]] };
+        vm.cps.o.useWords = true; vm.cps.o.text = "ROUND"; vm.cps.o.arrow = false; vm.cps.o.blend = "multiply"; vm.cpsDraw();
+        await new Promise((r) => setTimeout(r, 500));
+        if (vm.cps.o.shape !== "round" || vm.cpsHandles().length !== 7 || !vm.CPS_SURF_BLENDS.length) window.__errors.push("compose-round: " + vm.cpsHandles().length);
+        vm.cps.painting = true; }],
       ["mine-merge-ask", async (vm) => { vm.cps && vm.cpsClose(); const was = window.__mineWas = { mine: vm.flow.mine, folders: vm.flowUi.folders, fid: vm.flowUi.mineFolder }; void was;
                                       try { localStorage.removeItem("protoart.mineAskMerge"); } catch {}
                                       vm.tab = "flow"; vm.error = ""; vm.flow.tpl = true; vm.flow.tplCat = "mine";

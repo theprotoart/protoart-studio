@@ -256,6 +256,35 @@
     return up ? { kind: "folds", planes, edges: [], lines: [], width: 1, length: Math.max(0.05, x), focal: f }
               : { kind: "folds", planes, edges: [], lines: [], width: Math.max(0.05, x), length: 1, focal: f };
   }
+  // 🛢 Round (a tower, a pillar, a can): its two outer edges (o.round.top / .bottom: left, middle, right points of
+  // the top and bottom rims, which curve) . A photo pixel's place round the cylinder: across the visible half by the
+  // angle (asin), so the picture squeezes towards the edges like on a real drum
+  function roundModel(W, H, o) {
+    const T = o.round.top.map(([u, v]) => [u * W, v * H]), B = o.round.bottom.map(([u, v]) => [u * W, v * H]);
+    const rim = (R, u) => { const k = Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2));  // left → right along a rim (an ellipse's half)
+      return [R[0][0] + (R[2][0] - R[0][0]) * u + (R[1][0] - (R[0][0] + R[2][0]) / 2) * k, R[0][1] + (R[2][1] - R[0][1]) * u + (R[1][1] - (R[0][1] + R[2][1]) / 2) * k]; };
+    const at = (u, t) => { const a = rim(T, u), b = rim(B, u); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    const dia = (Math.hypot(T[2][0] - T[0][0], T[2][1] - T[0][1]) + Math.hypot(B[2][0] - B[0][0], B[2][1] - B[0][1])) / 2;
+    const hgt = (Math.hypot(B[0][0] - T[0][0], B[0][1] - T[0][1]) + Math.hypot(B[2][0] - T[2][0], B[2][1] - T[2][1])) / 2;
+    const width = Math.PI * dia / 2 / Math.max(1, hgt);   // the visible half of the way round, in heights
+    const map = (px, py) => {  // → [X, Y, outside]
+      let t = 0.5, u = 0.5;
+      for (let it = 0; it < 6; it++) {
+        const l = [T[0][0] + (B[0][0] - T[0][0]) * t, T[0][1] + (B[0][1] - T[0][1]) * t], r = [T[2][0] + (B[2][0] - T[2][0]) * t, T[2][1] + (B[2][1] - T[2][1]) * t];
+        const dx = r[0] - l[0], dy = r[1] - l[1];
+        u = ((px - l[0]) * dx + (py - l[1]) * dy) / Math.max(1e-6, dx * dx + dy * dy);
+        const uc = clamp(u, 0, 1), a = rim(T, uc), b = rim(B, uc);
+        const ex = b[0] - a[0], ey = b[1] - a[1];
+        t = ((px - a[0]) * ex + (py - a[1]) * ey) / Math.max(1e-6, ex * ex + ey * ey);
+      }
+      const out = u < 0 || u > 1 || t < 0 || t > 1;
+      const th = Math.asin(clamp(2 * u - 1, -1, 1));
+      return [((th + Math.PI / 2) / Math.PI) * width, 1 - t, out];
+    };
+    const toImage = (X, Y) => { const th = (X / width) * Math.PI - Math.PI / 2; return at((Math.sin(th) + 1) / 2, 1 - Y); };
+    const quad = [T[0], T[1], T[2], B[2], B[1], B[0]];
+    return { kind: "round", planes: [{ quad }], edges: [], lines: [], width, length: 1, map, toImage, rimAt: at };
+  }
   function planeOf(m, px, py) {  // which flat part a photo pixel is on, and where on it (s across, t down)
     if (m.kind === "folds") {
       let best = null, bd = Infinity;
@@ -273,6 +302,7 @@
     return [p, s, t, u < 0 || v < 0 || u > 1 || v > 1];
   }
   function flatToImage(m, X, Y) {  // (X across in 0..width, Y up in 0..length) → photo pixels
+    if (m.toImage) return m.toImage(X, Y);
     const P = m.planes;
     let p;
     if (m.kind === "folds" && P.length > 1 && P[1].oy > 0) p = P.find((q) => Y >= q.oy && Y <= q.oy + q.ay) || (Y < 0 ? P[0] : P[P.length - 1]);
@@ -281,6 +311,7 @@
     return applyH(p.H, (X - p.ox) / p.ax, 1 - (Y - p.oy) / p.ay);
   }
   function imageToFlat(m, px, py) {
+    if (m.map) { const r = m.map(px, py); return [r[0], r[1]]; }
     const r = planeOf(m, px, py);
     if (!r) return [0, 0];
     const [p, s, t] = r;
@@ -296,9 +327,29 @@
     m.edges.forEach((e) => { x.strokeStyle = e.kind === "nose" ? "rgba(255,210,60,.95)" : "rgba(80,200,255,.95)"; x.beginPath(); x.moveTo(e.p[0][0], e.p[0][1]); x.lineTo(e.p[1][0], e.p[1][1]); x.stroke(); });
     x.restore();
   }
+  // the ways the picture can sit on the surface (each channel 0..1: the photo b, the picture g)
+  function mix(mode, b, g) {
+    switch (mode) {
+      case "multiply": return b * g;                                                      // printed ink: the photo's darks stay
+      case "overlay": return b < 0.5 ? 2 * b * g : 1 - 2 * (1 - b) * (1 - g);             // the photo's light and dark, tinted
+      case "soft": return g < 0.5 ? b - (1 - 2 * g) * b * (1 - b) : b + (2 * g - 1) * ((b < 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b)) - b);
+      case "screen": return 1 - (1 - b) * (1 - g);
+      case "project": return Math.min(1, b * (0.25 + 1.6 * g) + 0.12 * g * g);           // a projector's light on it
+      default: return g;
+    }
+  }
+  const SURF_BLENDS = [["paint", "🎨 Painted on"], ["multiply", "✒️ Multiply (printed ink)"], ["overlay", "◐ Overlay"], ["soft", "🌫 Soft light"], ["project", "📽 Light projection"], ["screen", "✨ Screen"]];
   function drawGrid(x, m, W) {  // ▦ a perspective grid on every plane (the preview only), squares of the same real size everywhere
     const step = Math.max(m.width, m.length) / 16;
     x.save(); x.lineWidth = Math.max(1, W / 900); x.strokeStyle = "rgba(120,140,255,.55)";
+    if (m.toImage && m.kind === "round") {
+      const line = (f) => { x.beginPath(); for (let k = 0; k <= 40; k++) { const [px, py] = f(k / 40); k ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); };
+      for (let X = 0; X <= m.width + 1e-9; X += step) line((k) => m.toImage(X, k));
+      line((k) => m.toImage(m.width, k));
+      for (let Y = 0; Y <= 1 + 1e-9; Y += step) line((k) => m.toImage(k * m.width, Y));
+      line((k) => m.toImage(k * m.width, 1));
+      x.restore(); return;
+    }
     for (const p of m.planes) {
       const seg = (a, b) => { const p0 = applyH(p.H, a[0], a[1]), p1 = applyH(p.H, b[0], b[1]); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); };
       x.beginPath();
@@ -319,7 +370,7 @@
     const gw = graphic.width, gh = graphic.height, gc = mk(gw, gh).getContext("2d");
     gc.drawImage(graphic, 0, 0);
     const G = gc.getImageData(0, 0, gw, gh).data;
-    const pts = m.kind === "folds" ? [].concat(...m.planes.map((p) => p.quad)) : o.corners.map(([u, v]) => [u * W, v * H]);
+    const pts = m.kind === "folds" || m.kind === "round" ? [].concat(...m.planes.map((p) => p.quad)) : o.corners.map(([u, v]) => [u * W, v * H]);
     let minX = W, minY = H, maxX = 0, maxY = 0;
     for (const [px, py] of pts) { minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py); }
     minX = clamp(Math.floor(minX), 0, W - 1); maxX = clamp(Math.ceil(maxX), 0, W - 1);
@@ -333,13 +384,17 @@
     // where the picture sits on the unfolded strip
     const at = o.at || [0.5, 0.5], size = (o.size == null ? 0.8 : o.size) * m.width, turn = ((o.turn || 0) * Math.PI) / 180;
     const cx = at[0] * m.width, cy = at[1] * m.length, gW = size, gH = (size * gh) / gw, cs = Math.cos(turn), sn = Math.sin(turn);
-    const wear = o.wear == null ? 0.35 : o.wear;
+    const wear = o.wear == null ? 0.35 : o.wear, blend = o.blend || "paint";
     for (let y = minY; y <= maxY; y++) {
       for (let xx = minX; xx <= maxX; xx++) {
-        const r0 = planeOf(m, xx + 0.5, y + 0.5);
-        if (!r0 || r0[3]) continue;   // (outside the corners)
-        const [p, s, t] = r0;
-        const fx = p.ox + s * p.ax - cx, fy = p.oy + (1 - t) * p.ay - cy;   // on the unfolded strip, from the picture's centre
+        let fx, fy;
+        if (m.map) { const r1 = m.map(xx + 0.5, y + 0.5); if (r1[2]) continue; fx = r1[0] - cx; fy = r1[1] - cy; }
+        else {
+          const r0 = planeOf(m, xx + 0.5, y + 0.5);
+          if (!r0 || r0[3]) continue;   // (outside the corners)
+          const [p, s, t] = r0;
+          fx = p.ox + s * p.ax - cx; fy = p.oy + (1 - t) * p.ay - cy;   // on the unfolded strip, from the picture's centre
+        }
         const gx = ((fx * cs + fy * sn) / gW + 0.5) * gw - 0.5;            // turned (counter-clockwise), up the stairs = up the picture
         const gy = (0.5 - (-fx * sn + fy * cs) / gH) * gh - 0.5;
         if (gx < -1 || gy < -1 || gx > gw || gy > gh) continue;
@@ -359,9 +414,14 @@
         const rel = L[i] / Lref, shade = Math.pow(clamp(rel, 0.12, 1.25), shadeAmt);
         const grain = clamp((L[i] - Ls[i]) * 6, -1, 1);
         const a = ca * op * (1 - wear * clamp(-grain, 0, 1) * 0.8);
-        B[j] = B[j] * (1 - a) + Math.min(255, cr * shade) * a;
-        B[j + 1] = B[j + 1] * (1 - a) + Math.min(255, cg * shade) * a;
-        B[j + 2] = B[j + 2] * (1 - a) + Math.min(255, cb * shade) * a;
+        if (blend === "paint") {
+          B[j] = B[j] * (1 - a) + Math.min(255, cr * shade) * a;
+          B[j + 1] = B[j + 1] * (1 - a) + Math.min(255, cg * shade) * a;
+          B[j + 2] = B[j + 2] * (1 - a) + Math.min(255, cb * shade) * a;
+        } else {
+          const c3 = [cr, cg, cb];
+          for (let q = 0; q < 3; q++) { const b0 = B[j + q] / 255, g0 = c3[q] / 255; B[j + q] = (b0 * (1 - a) + mix(blend, b0, g0) * a) * 255; }
+        }
       }
     }
     x.putImageData(bd, 0, 0);
@@ -377,6 +437,7 @@
   function modelFor(L, W, H, o) {
     if (o.shape === "folds" && o.folds && o.folds.top && o.folds.top.length >= 2) return foldsModel(W, H, o, false);
     if (o.shape === "draw" && o.chain && o.chain.a && o.chain.a.length >= 2) return foldsModel(W, H, o, true);
+    if (o.shape === "round" && o.round && o.round.top) return roundModel(W, H, o);
     return surfaceModel(L, W, H, o.shape === "flat" ? Object.assign({}, o, { find: 0 }) : o);
   }
   function boxBlur(src, w, h, r) {  // one box pass across and down (running sums)
@@ -526,5 +587,5 @@
     return out;
   }
 
-  window.ComposeLogic = { BLENDS, FADES, PALETTES: Object.keys(PALETTES), doubleExposure, surface, surfaceModelFor, flatToImage, imageToFlat, wordsPicture, fireTrail, squareToQuad, invert3, mk };
+  window.ComposeLogic = { BLENDS, FADES, PALETTES: Object.keys(PALETTES), doubleExposure, surface, SURF_BLENDS, surfaceModelFor, flatToImage, imageToFlat, wordsPicture, fireTrail, squareToQuad, invert3, mk };
 })();

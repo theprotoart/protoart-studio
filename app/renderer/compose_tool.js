@@ -13,6 +13,7 @@
     double: { blend: "screen", opacity: 0.9, x: 0.5, y: 0.5, scale: 1, turn: 0, flip: false, fade: "none", fadeAmt: 0.5, topMono: false, baseMono: false, brush: 0.08, brushHide: true },
     surface: { corners: [[0.2, 0.35], [0.8, 0.3], [0.88, 0.75], [0.12, 0.8]], at: [0.5, 0.45], size: 0.7, turn: 65, depth: 1.8, find: 0.5, swap: false,
                shade: 0.8, wear: 0.3, opacity: 0.95, text: "GO THIS WAY", band: "#c81e1e", ink: "#ffffff", arrow: true, useWords: true, showSteps: true,
+               blend: "paint", round: { top: [[0.3, 0.1], [0.5, 0.07], [0.7, 0.1]], bottom: [[0.3, 0.85], [0.5, 0.88], [0.7, 0.85]] },
                showGrid: true, chain: { a: [[0.22, 0.78], [0.22, 0.62], [0.36, 0.52]], b: [[0.72, 0.84], [0.72, 0.68], [0.86, 0.57]] },
                shape: "stairs", folds: { top: [[0.18, 0.22], [0.5, 0.14], [0.82, 0.22]], bottom: [[0.18, 0.8], [0.5, 0.88], [0.82, 0.8]] } },
     fire: { text: "S", source: "words", p0: [0.38, 0.28], p1: [0.72, 0.48], p2: [0.7, 0.92], size: 0.42, length: 1, spread: 0.5, turb: 0.5, heat: 0.5, palette: "fire", core: true, onPhoto: false, seed: 1 },
@@ -26,6 +27,7 @@
         CPS_BLENDS: (window.ComposeLogic || {}).BLENDS || [],
         CPS_FADES: (window.ComposeLogic || {}).FADES || [],
         CPS_PALETTES: (window.ComposeLogic || {}).PALETTES || [],
+        CPS_SURF_BLENDS: (window.ComposeLogic || {}).SURF_BLENDS || [],
       };
     },
     methods: {
@@ -102,10 +104,20 @@
         const L = window.ComposeLogic, c = this.cps, o = c.o;
         if (c.mode === "double") return L.doubleExposure(S.base || blank(W, H), S.top, W, H, o, S.mask);
         if (c.mode === "surface") {  // 🧷 the steps found are kept for the preview's handles (and found again at full size)
-          const base = S.base || blank(W, H), key = JSON.stringify([S.baseId, W, H, o.shape, o.shape === "folds" ? o.folds : o.shape === "draw" ? o.chain : o.corners, o.find, o.swap, o.depth]);
+          const base = S.base || blank(W, H), key = JSON.stringify([S.baseId, W, H, o.shape, o.shape === "folds" ? o.folds : o.shape === "draw" ? o.chain : o.shape === "round" ? o.round : o.corners, o.find, o.swap, o.depth]);
           if (!S.model || S.modelKey !== key) { S.model = L.surfaceModelFor(base, W, H, o); S.modelKey = key; }
           if (draft) { S.preModel = S.model; c.steps = S.model.kind === "stairs" ? S.model.edges.length : 0; c.modelTick = (c.modelTick || 0) + 1; }
-          return L.surface(base, this.cpsGraphic(Math.max(W, H)), W, H, Object.assign({}, o, { showSteps: draft && o.showSteps, showGrid: draft && o.showGrid }), S.model);
+          const res = L.surface(base, this.cpsGraphic(Math.max(W, H)), W, H, Object.assign({}, o, { showSteps: draft && o.showSteps, showGrid: draft && o.showGrid }), S.model);
+          if (S.mask) {  // 🖌 kept in front: where it's brushed black, the photo shows over the picture (railings, stairs, pipes)
+            const x = res.getContext("2d"), r = x.getImageData(0, 0, W, H), mk2 = L.mk(W, H), mx = mk2.getContext("2d");
+            mx.drawImage(S.mask, 0, 0, W, H);
+            const M = mx.getImageData(0, 0, W, H).data, bc = L.mk(W, H), bx = bc.getContext("2d");
+            bx.drawImage(base, 0, 0, W, H);
+            const Bd = bx.getImageData(0, 0, W, H).data, R = r.data;
+            for (let i = 0; i < R.length; i += 4) { const k = M[i] / 255; if (k < 1) for (let q = 0; q < 3; q++) R[i + q] = R[i + q] * k + Bd[i + q] * (1 - k); }
+            x.putImageData(r, 0, 0);
+          }
+          return res;
         }
         return L.fireTrail(S.base, S.top, W, H, Object.assign({}, o, { source: o.source === "picture" && S.top ? "picture" : "words", onPhoto: o.onPhoto && !!S.base, draft }));
       },
@@ -133,7 +145,9 @@
         const c = this.cps;
         if (!c) return [];
         if (c.mode === "surface") {
-          const hs = c.o.shape === "draw"
+          const hs = c.o.shape === "round"
+            ? [].concat(c.o.round.top.map((p, i) => ({ id: "ut" + i, x: p[0], y: p[1], label: i === 1 ? "⌒" : "▾" })), c.o.round.bottom.map((p, i) => ({ id: "ub" + i, x: p[0], y: p[1], label: i === 1 ? "⌒" : "▴" })))
+            : c.o.shape === "draw"
             ? [].concat(c.o.chain.a.map((p, i) => ({ id: "l" + i, x: p[0], y: p[1], label: i + 1 })), c.o.chain.b.map((p, i) => ({ id: "r" + i, x: p[0], y: p[1], label: i + 1 })))
             : c.o.shape === "folds"
             ? [].concat(c.o.folds.top.map((p, i) => ({ id: "t" + i, x: p[0], y: p[1], label: "▾" })), c.o.folds.bottom.map((p, i) => ({ id: "b" + i, x: p[0], y: p[1], label: "▴" })))
@@ -158,6 +172,11 @@
       cpsQuad() {  // 🧷 the outline: the 4 corners, or 🏢 the walls (top points, then the bottom ones back)
         const o = this.cps && this.cps.o;
         if (!o || this.cps.mode !== "surface") return "";
+        if (o.shape === "round") {  // 🛢 the two rims (curved) and the sides
+          const rim = (R) => { const out = []; for (let k = 0; k <= 24; k++) { const u = k / 24, q = Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2));
+            out.push([R[0][0] + (R[2][0] - R[0][0]) * u + (R[1][0] - (R[0][0] + R[2][0]) / 2) * q, R[0][1] + (R[2][1] - R[0][1]) * u + (R[1][1] - (R[0][1] + R[2][1]) / 2) * q]); } return out; };
+          return rim(o.round.top).concat(rim(o.round.bottom).reverse()).map((p) => `${p[0] * 100},${p[1] * 100}`).join(" ");
+        }
         const pts = o.shape === "folds" ? o.folds.top.concat(o.folds.bottom.slice().reverse()) : o.shape === "draw" ? o.chain.a.concat(o.chain.b.slice().reverse()) : o.corners;
         return pts.map((p) => `${p[0] * 100},${p[1] * 100}`).join(" ");
       },
@@ -174,6 +193,7 @@
         o.at = [0.5, sh === "stairs" ? 0.45 : 0.5];
         if (sh === "stairs") { o.turn = o.useWords ? 65 : 0; o.size = 0.7; } else { o.turn = 0; o.size = o.useWords ? 0.8 : 0.6; }
         if (sh === "folds" && !(o.folds && o.folds.top && o.folds.top.length >= 2)) o.folds = JSON.parse(JSON.stringify(DEF.surface.folds));
+        if (sh === "round" && !(o.round && o.round.top)) o.round = JSON.parse(JSON.stringify(DEF.surface.round));
         if (sh === "draw" && !(o.chain && o.chain.a && o.chain.a.length >= 2)) o.chain = JSON.parse(JSON.stringify(DEF.surface.chain));
         this.cps.saved = null; this.cpsDraw();
       },
@@ -236,6 +256,7 @@
             if (m && c.w) { const [X, Y] = window.ComposeLogic.imageToFlat(m, nx * c.w, ny * c.h); o.at = [Math.min(1.5, Math.max(-0.5, X / m.width)), Math.min(1.5, Math.max(-0.5, Y / m.length))]; }
           } else if (d.id === "mv") { o.x = nx; o.y = ny; }
           else if (d.id[0] === "c") o.corners.splice(+d.id.slice(1), 1, [nx, ny]);
+          else if (this.cps.mode === "surface" && d.id[0] === "u") o.round[d.id[1] === "t" ? "top" : "bottom"].splice(+d.id.slice(2), 1, [nx, ny]);
           else if (this.cps.mode === "surface" && (d.id[0] === "l" || d.id[0] === "r")) o.chain[d.id[0] === "l" ? "a" : "b"].splice(+d.id.slice(1), 1, [nx, ny]);
           else if (this.cps.mode === "surface" && (d.id[0] === "t" || d.id[0] === "b")) o.folds[d.id[0] === "t" ? "top" : "bottom"].splice(+d.id.slice(1), 1, [nx, ny]);
           else o[d.id] = [nx, ny];
@@ -249,7 +270,7 @@
       // 🖌 🎞 brush the second picture out (or back in): white = shows, black = hidden, kept at the preview's size
       cpsBrushDown(ev) {
         const c = this.cps;
-        if (!c || c.mode !== "double" || !c.painting || !S.top) return;
+        if (!c || !c.painting || !((c.mode === "double" && S.top) || c.mode === "surface")) return;
         ev.preventDefault();
         const [W, H] = [c.w, c.h];
         if (!S.mask || S.mask.width !== W || S.mask.height !== H) {

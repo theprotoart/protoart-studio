@@ -50,6 +50,9 @@ def test_stairs_fold_per_step():
     assert "cpsFold(" in tool and "cpsWrap(" in tool and html.count("cpsWrap('folds'") == 2
     # ✏️ planes drawn by hand (a line on each step edge), a perspective grid, the found steps turned into lines
     assert "function drawGrid" in eng and 'o.shape === "draw"' in eng
+    # 🛢 round, blend modes, 🖌 things kept in front
+    assert "function roundModel" in eng and 'case "multiply"' in eng and 'case "project"' in eng and "SURF_BLENDS" in eng
+    assert "cpsShape('round')" in html and "cpsSetO('blend'" in html and "Keep things in front" in html and "S.mask" in tool
     assert "cpsStep(" in tool and "cpsStepsToLines(" in tool and "cpsShape('draw')" in html and "cpsSetO('showGrid'" in html
     paint = (R / "paint_engine.js").read_text()
     assert 'id: "outline"' in paint and 'look.kind === "outline"' in paint and "opts.split" in paint
