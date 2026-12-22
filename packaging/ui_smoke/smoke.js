@@ -1286,6 +1286,15 @@ const CHECK = `
         if (vm.cps.o.shape !== "folds" || vm.cpsHandles().length !== 7 || vm.cpsFoldLines().length !== 1) window.__errors.push("compose-building: " + vm.cps.o.shape + " " + vm.cpsHandles().length);
         vm.cpsFold(true); if (vm.cps.o.folds.top.length !== 4) window.__errors.push("compose-building: add fold");
         vm.cpsFold(false); }],
+      ["compose-draw", async (vm) => {
+        const c = document.createElement("canvas"); c.width = 700; c.height = 800; const x = c.getContext("2d");
+        for (let i = 0; i < 8; i++) { x.fillStyle = "#9a9a9a"; x.fillRect(0, i * 100, 700, 70); x.fillStyle = "#5c5c5c"; x.fillRect(0, i * 100 + 70, 700, 30); }
+        vm.cpsWrap("stairs", ""); await vm.$nextTick(); vm.cpsSet("base", await createImageBitmap(c), "", "stairs.jpg");
+        vm.cps.o.useWords = false; vm.cpsDraw(); await new Promise((r) => setTimeout(r, 400));
+        vm.cpsStepsToLines(); await new Promise((r) => setTimeout(r, 400));
+        if (vm.cps.o.shape !== "draw" || vm.cps.o.chain.a.length < 4) window.__errors.push("compose-draw: lines " + vm.cps.o.chain.a.length);
+        const n = vm.cps.o.chain.a.length; vm.cpsStep(true); if (vm.cps.o.chain.a.length !== n + 1) window.__errors.push("compose-draw: next step");
+        vm.cpsStep(false); vm.cps.o.useWords = true; vm.cps.o.text = "DRAWN"; vm.cpsDraw(); await new Promise((r) => setTimeout(r, 400)); }],
       ["mine-merge-ask", async (vm) => { vm.cps && vm.cpsClose(); const was = window.__mineWas = { mine: vm.flow.mine, folders: vm.flowUi.folders, fid: vm.flowUi.mineFolder }; void was;
                                       try { localStorage.removeItem("protoart.mineAskMerge"); } catch {}
                                       vm.tab = "flow"; vm.error = ""; vm.flow.tpl = true; vm.flow.tplCat = "mine";

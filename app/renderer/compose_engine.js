@@ -234,22 +234,27 @@
     const f2 = -(a[0] * b[0] + a[1] * b[1]) / (a[2] * b[2]);
     return f2 > 0 ? Math.sqrt(f2) : 0;
   }
-  function foldsModel(W, H, o) {
-    const T = o.folds.top.map(([u, v]) => [u * W, v * H]), B = o.folds.bottom.map(([u, v]) => [u * W, v * H]);
+  // ✏️ Drawn planes (up): a line across each step edge, bottom to top (o.chain.a = left ends, .b = right ends); every
+  // plane between two lines is flat, all as wide as the stairs, and as long as its perspective says
+  function foldsModel(W, H, o, up) {
+    const src = up ? o.chain : o.folds;
+    const T = (up ? src.a : src.top).map(([u, v]) => [u * W, v * H]), B = (up ? src.b : src.bottom).map(([u, v]) => [u * W, v * H]);
     const planes = [];
     for (let i = 0; i + 1 < T.length; i++) {
-      const q = [T[i], T[i + 1], B[i + 1], B[i]], Hq = squareToQuad(q);
-      planes.push({ quad: q, H: Hq, Hi: invert3(Hq), kind: "wall" });
+      const q = up ? [T[i + 1], B[i + 1], B[i], T[i]] : [T[i], T[i + 1], B[i + 1], B[i]], Hq = squareToQuad(q);
+      planes.push({ quad: q, H: Hq, Hi: invert3(Hq), kind: up ? "step" : "wall" });
     }
     const fs = planes.map((p) => focalOf(p.H, W, H)).filter((f) => f > Math.max(W, H) * 0.3 && f < Math.max(W, H) * 6).sort((a, b) => a - b);
     const f = fs.length ? fs[fs.length >> 1] : Math.max(W, H) * 1.2;
     let x = 0;
     planes.forEach((p) => {
       const asp = clamp(trueAspect(p.H, W, H, f), 0.05, 20);
-      p.ox = x; p.ax = asp; p.oy = 0; p.ay = 1; x += asp;
+      if (up) { p.ox = 0; p.ax = 1; p.oy = x; p.ay = 1 / asp; x += 1 / asp; }   // (bottom plane first: y counts up)
+      else { p.ox = x; p.ax = asp; p.oy = 0; p.ay = 1; x += asp; }
     });
-    // the area the picture may cover: the whole strip of walls
-    return { kind: "folds", planes, edges: [], lines: [], width: Math.max(0.05, x), length: 1, focal: f };
+    // the area the picture may cover: the whole strip of walls (or steps)
+    return up ? { kind: "folds", planes, edges: [], lines: [], width: 1, length: Math.max(0.05, x), focal: f }
+              : { kind: "folds", planes, edges: [], lines: [], width: Math.max(0.05, x), length: 1, focal: f };
   }
   function planeOf(m, px, py) {  // which flat part a photo pixel is on, and where on it (s across, t down)
     if (m.kind === "folds") {
@@ -270,7 +275,8 @@
   function flatToImage(m, X, Y) {  // (X across in 0..width, Y up in 0..length) → photo pixels
     const P = m.planes;
     let p;
-    if (m.kind === "folds") p = P.find((q) => X >= q.ox && X <= q.ox + q.ax) || (X < 0 ? P[0] : P[P.length - 1]);
+    if (m.kind === "folds" && P.length > 1 && P[1].oy > 0) p = P.find((q) => Y >= q.oy && Y <= q.oy + q.ay) || (Y < 0 ? P[0] : P[P.length - 1]);
+    else if (m.kind === "folds") p = P.find((q) => X >= q.ox && X <= q.ox + q.ax) || (X < 0 ? P[0] : P[P.length - 1]);
     else p = P.find((q) => Y >= q.oy && Y <= q.oy + q.ay) || (Y < 0 ? P[P.length - 1] : P[0]);
     return applyH(p.H, (X - p.ox) / p.ax, 1 - (Y - p.oy) / p.ay);
   }
@@ -290,12 +296,25 @@
     m.edges.forEach((e) => { x.strokeStyle = e.kind === "nose" ? "rgba(255,210,60,.95)" : "rgba(80,200,255,.95)"; x.beginPath(); x.moveTo(e.p[0][0], e.p[0][1]); x.lineTo(e.p[1][0], e.p[1][1]); x.stroke(); });
     x.restore();
   }
+  function drawGrid(x, m, W) {  // ▦ a perspective grid on every plane (the preview only), squares of the same real size everywhere
+    const step = Math.max(m.width, m.length) / 16;
+    x.save(); x.lineWidth = Math.max(1, W / 900); x.strokeStyle = "rgba(120,140,255,.55)";
+    for (const p of m.planes) {
+      const seg = (a, b) => { const p0 = applyH(p.H, a[0], a[1]), p1 = applyH(p.H, b[0], b[1]); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); };
+      x.beginPath();
+      for (let X = Math.ceil(p.ox / step) * step; X <= p.ox + p.ax + 1e-9; X += step) { const s = (X - p.ox) / p.ax; seg([s, 0], [s, 1]); }
+      for (let Y = Math.ceil(p.oy / step) * step; Y <= p.oy + p.ay + 1e-9; Y += step) { const t = 1 - (Y - p.oy) / p.ay; seg([0, t], [1, t]); }
+      seg([0, 0], [1, 0]); seg([1, 0], [1, 1]); seg([1, 1], [0, 1]); seg([0, 1], [0, 0]);
+      x.stroke();
+    }
+    x.restore();
+  }
   function surface(base, graphic, W, H, o, model) {
     const { L, data: bd, ctx: x, canvas: out } = lumOf(base, W, H);
     const r = Math.max(1, Math.round(Math.max(W, H) / 500));
     const Ls = boxBlur(L, W, H, r);
     const m = model || modelFor(L, W, H, o);
-    if (!graphic) { if (o.showSteps) drawSteps(x, m, W); return out; }
+    if (!graphic) { if (o.showGrid) drawGrid(x, m, W); if (o.showSteps) drawSteps(x, m, W); return out; }
     const B = bd.data;
     const gw = graphic.width, gh = graphic.height, gc = mk(gw, gh).getContext("2d");
     gc.drawImage(graphic, 0, 0);
@@ -346,6 +365,7 @@
       }
     }
     x.putImageData(bd, 0, 0);
+    if (o.showGrid) drawGrid(x, m, W);
     if (o.showSteps) drawSteps(x, m, W);
     return out;
   }
@@ -355,7 +375,8 @@
     return modelFor(L, W, H, o);
   }
   function modelFor(L, W, H, o) {
-    if (o.shape === "folds" && o.folds && o.folds.top && o.folds.top.length >= 2) return foldsModel(W, H, o);
+    if (o.shape === "folds" && o.folds && o.folds.top && o.folds.top.length >= 2) return foldsModel(W, H, o, false);
+    if (o.shape === "draw" && o.chain && o.chain.a && o.chain.a.length >= 2) return foldsModel(W, H, o, true);
     return surfaceModel(L, W, H, o.shape === "flat" ? Object.assign({}, o, { find: 0 }) : o);
   }
   function boxBlur(src, w, h, r) {  // one box pass across and down (running sums)

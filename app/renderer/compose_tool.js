@@ -13,6 +13,7 @@
     double: { blend: "screen", opacity: 0.9, x: 0.5, y: 0.5, scale: 1, turn: 0, flip: false, fade: "none", fadeAmt: 0.5, topMono: false, baseMono: false, brush: 0.08, brushHide: true },
     surface: { corners: [[0.2, 0.35], [0.8, 0.3], [0.88, 0.75], [0.12, 0.8]], at: [0.5, 0.45], size: 0.7, turn: 65, depth: 1.8, find: 0.5, swap: false,
                shade: 0.8, wear: 0.3, opacity: 0.95, text: "GO THIS WAY", band: "#c81e1e", ink: "#ffffff", arrow: true, useWords: true, showSteps: true,
+               showGrid: true, chain: { a: [[0.22, 0.78], [0.22, 0.62], [0.36, 0.52]], b: [[0.72, 0.84], [0.72, 0.68], [0.86, 0.57]] },
                shape: "stairs", folds: { top: [[0.18, 0.22], [0.5, 0.14], [0.82, 0.22]], bottom: [[0.18, 0.8], [0.5, 0.88], [0.82, 0.8]] } },
     fire: { text: "S", source: "words", p0: [0.38, 0.28], p1: [0.72, 0.48], p2: [0.7, 0.92], size: 0.42, length: 1, spread: 0.5, turb: 0.5, heat: 0.5, palette: "fire", core: true, onPhoto: false, seed: 1 },
   };
@@ -101,10 +102,10 @@
         const L = window.ComposeLogic, c = this.cps, o = c.o;
         if (c.mode === "double") return L.doubleExposure(S.base || blank(W, H), S.top, W, H, o, S.mask);
         if (c.mode === "surface") {  // 🧷 the steps found are kept for the preview's handles (and found again at full size)
-          const base = S.base || blank(W, H), key = JSON.stringify([S.baseId, W, H, o.shape, o.shape === "folds" ? o.folds : o.corners, o.find, o.swap, o.depth]);
+          const base = S.base || blank(W, H), key = JSON.stringify([S.baseId, W, H, o.shape, o.shape === "folds" ? o.folds : o.shape === "draw" ? o.chain : o.corners, o.find, o.swap, o.depth]);
           if (!S.model || S.modelKey !== key) { S.model = L.surfaceModelFor(base, W, H, o); S.modelKey = key; }
           if (draft) { S.preModel = S.model; c.steps = S.model.kind === "stairs" ? S.model.edges.length : 0; c.modelTick = (c.modelTick || 0) + 1; }
-          return L.surface(base, this.cpsGraphic(Math.max(W, H)), W, H, Object.assign({}, o, { showSteps: draft && o.showSteps }), S.model);
+          return L.surface(base, this.cpsGraphic(Math.max(W, H)), W, H, Object.assign({}, o, { showSteps: draft && o.showSteps, showGrid: draft && o.showGrid }), S.model);
         }
         return L.fireTrail(S.base, S.top, W, H, Object.assign({}, o, { source: o.source === "picture" && S.top ? "picture" : "words", onPhoto: o.onPhoto && !!S.base, draft }));
       },
@@ -132,7 +133,9 @@
         const c = this.cps;
         if (!c) return [];
         if (c.mode === "surface") {
-          const hs = c.o.shape === "folds"
+          const hs = c.o.shape === "draw"
+            ? [].concat(c.o.chain.a.map((p, i) => ({ id: "l" + i, x: p[0], y: p[1], label: i + 1 })), c.o.chain.b.map((p, i) => ({ id: "r" + i, x: p[0], y: p[1], label: i + 1 })))
+            : c.o.shape === "folds"
             ? [].concat(c.o.folds.top.map((p, i) => ({ id: "t" + i, x: p[0], y: p[1], label: "▾" })), c.o.folds.bottom.map((p, i) => ({ id: "b" + i, x: p[0], y: p[1], label: "▴" })))
             : c.o.corners.map((p, i) => ({ id: "c" + i, x: p[0], y: p[1], label: ["↖", "↗", "↘", "↙"][i] }));
           const m = S.preModel;
@@ -155,13 +158,14 @@
       cpsQuad() {  // 🧷 the outline: the 4 corners, or 🏢 the walls (top points, then the bottom ones back)
         const o = this.cps && this.cps.o;
         if (!o || this.cps.mode !== "surface") return "";
-        const pts = o.shape === "folds" ? o.folds.top.concat(o.folds.bottom.slice().reverse()) : o.corners;
+        const pts = o.shape === "folds" ? o.folds.top.concat(o.folds.bottom.slice().reverse()) : o.shape === "draw" ? o.chain.a.concat(o.chain.b.slice().reverse()) : o.corners;
         return pts.map((p) => `${p[0] * 100},${p[1] * 100}`).join(" ");
       },
       cpsFoldLines() {  // 🏢 each fold (a building's corner) as a line, in % of the picture
         const o = this.cps && this.cps.o;
-        if (!o || this.cps.mode !== "surface" || o.shape !== "folds") return [];
-        return o.folds.top.slice(1, -1).map((t, i) => ({ x1: t[0] * 100, y1: t[1] * 100, x2: o.folds.bottom[i + 1][0] * 100, y2: o.folds.bottom[i + 1][1] * 100 }));
+        if (!o || this.cps.mode !== "surface" || (o.shape !== "folds" && o.shape !== "draw")) return [];
+        const A = o.shape === "draw" ? o.chain.a : o.folds.top, B = o.shape === "draw" ? o.chain.b : o.folds.bottom;
+        return A.slice(1, -1).map((t, i) => ({ x1: t[0] * 100, y1: t[1] * 100, x2: B[i + 1][0] * 100, y2: B[i + 1][1] * 100 }));
       },
       cpsShape(sh) {  // 🪜 stairs · 🏢 corners and walls · ▭ flat
         const o = this.cps && this.cps.o;
@@ -170,6 +174,7 @@
         o.at = [0.5, sh === "stairs" ? 0.45 : 0.5];
         if (sh === "stairs") { o.turn = o.useWords ? 65 : 0; o.size = 0.7; } else { o.turn = 0; o.size = o.useWords ? 0.8 : 0.6; }
         if (sh === "folds" && !(o.folds && o.folds.top && o.folds.top.length >= 2)) o.folds = JSON.parse(JSON.stringify(DEF.surface.folds));
+        if (sh === "draw" && !(o.chain && o.chain.a && o.chain.a.length >= 2)) o.chain = JSON.parse(JSON.stringify(DEF.surface.chain));
         this.cps.saved = null; this.cpsDraw();
       },
       cpsFold(add) {  // ➕ a fold in the middle of the widest wall · ➖ take the last fold away
@@ -183,6 +188,32 @@
           T.splice(at + 1, 0, mid(T)); B.splice(at + 1, 0, mid(B));
         } else if (T.length > 2) { T.splice(T.length - 2, 1); B.splice(B.length - 2, 1); }
         this.cps.saved = null; this.cpsDraw();
+      },
+      cpsStep(add) {  // ✏️ ➕ the next step edge up (guessed from the ones below: steps take turns, front then top) · ➖ the top one away
+        const o = this.cps && this.cps.o;
+        if (!o || o.shape !== "draw") return;
+        for (const k of ["a", "b"]) {
+          const A = o.chain[k], n = A.length;
+          if (!add) { if (n > 2) A.pop(); continue; }
+          const sub = (p, q) => [p[0] - q[0], p[1] - q[1]], len = (v) => Math.hypot(v[0], v[1]);
+          let nxt;
+          if (n >= 4) {  // like the line two below it, moved up by one whole step (a little smaller further away)
+            const d = sub(A[n - 2], A[n - 4]), r = n >= 6 ? Math.min(1.1, Math.max(0.6, len(d) / Math.max(1e-6, len(sub(A[n - 4], A[n - 6]))))) : 0.92;
+            nxt = [A[n - 2][0] + d[0] * r, A[n - 2][1] + d[1] * r];
+          } else { const d = sub(A[n - 1], A[n - 2]); nxt = [A[n - 1][0] + d[0], A[n - 1][1] + d[1]]; }
+          A.push([Math.min(1.3, Math.max(-0.3, nxt[0])), Math.min(1.3, Math.max(-0.3, nxt[1]))]);
+        }
+        this.cps.saved = null; this.cpsDraw();
+      },
+      cpsStepsToLines() {  // 🪜 → ✏️ the steps it found, as lines you can drag (to fix the ones it got wrong)
+        const c = this.cps, m = S.preModel;
+        if (!c || !m || m.kind !== "stairs" || !c.w) return;
+        const P = m.planes, nrm = (p) => [p[0] / c.w, p[1] / c.h];
+        const a = [nrm(P[P.length - 1].quad[3])], b = [nrm(P[P.length - 1].quad[2])];
+        for (let i = P.length - 1; i >= 0; i--) { a.push(nrm(P[i].quad[0])); b.push(nrm(P[i].quad[1])); }
+        c.o.chain = { a, b };
+        c.o.shape = "draw";
+        c.saved = null; this.cpsDraw();
       },
       cpsWrap(shape, path) {  // 🏢 from Text & balloons (Tools, Image to image): wrap words or a picture onto this photo
         this.cpsOpen("surface", path || "");
@@ -205,6 +236,7 @@
             if (m && c.w) { const [X, Y] = window.ComposeLogic.imageToFlat(m, nx * c.w, ny * c.h); o.at = [Math.min(1.5, Math.max(-0.5, X / m.width)), Math.min(1.5, Math.max(-0.5, Y / m.length))]; }
           } else if (d.id === "mv") { o.x = nx; o.y = ny; }
           else if (d.id[0] === "c") o.corners.splice(+d.id.slice(1), 1, [nx, ny]);
+          else if (this.cps.mode === "surface" && (d.id[0] === "l" || d.id[0] === "r")) o.chain[d.id[0] === "l" ? "a" : "b"].splice(+d.id.slice(1), 1, [nx, ny]);
           else if (this.cps.mode === "surface" && (d.id[0] === "t" || d.id[0] === "b")) o.folds[d.id[0] === "t" ? "top" : "bottom"].splice(+d.id.slice(1), 1, [nx, ny]);
           else o[d.id] = [nx, ny];
           this.cps.saved = null;

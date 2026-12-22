@@ -9030,6 +9030,7 @@
             <label class="ghost small btn-like">📁 Mac<input type="file" accept="image/*" hidden @change="cpsPickFile($event, 'top')"></label></div>
           <template v-if="cps.mode === 'surface'">
             <div class="seg cps-shape"><button :class="{on: cps.o.shape === 'stairs' || !cps.o.shape}" @click="cpsShape('stairs')" title="Stairs: drag 4 corners round the flight; it finds every step and folds over each one">🪜 Stairs</button>
+              <button :class="{on: cps.o.shape === 'draw'}" @click="cpsShape('draw')" title="Draw the planes yourself, like a vanishing-point grid: a line across each step edge, from the bottom up. Best when the stairs are tricky (lips, shadows, patterns)">✏️ Draw the planes</button>
               <button :class="{on: cps.o.shape === 'folds'}" @click="cpsShape('folds')" title="Round the corner of a building, a box, a pillar: points along the top and bottom of the walls; each fold is a corner">🏢 Corners &amp; walls</button>
               <button :class="{on: cps.o.shape === 'flat'}" @click="cpsShape('flat')" title="One flat surface in perspective: a wall, a floor, a road, a billboard">▭ Flat</button></div>
             <div class="seg"><button :class="{on: cps.o.useWords}" @click="cpsSetO('useWords', true)">🔤 Words</button>
@@ -9059,7 +9060,7 @@
         </template>
 
         <!-- 2 · drag and adjust -->
-        <div class="paint-step"><b>2</b> {{ cps.mode === 'surface' ? (cps.o.shape === 'folds' ? 'Drag the ▾ points along the top of the walls and the ▴ points along the bottom (the middle ones onto the corner), then ✥ to move it' : 'Drag the 4 corners round the stairs (or surface), then ✥ to move it') : cps.mode === 'fire' ? 'Drag the 3 points to bend the flames' : 'Drag ✥ to move the top picture' }}</div>
+        <div class="paint-step"><b>2</b> {{ cps.mode === 'surface' ? (cps.o.shape === 'draw' ? 'Drag the numbered points: a pair on each step edge, from the bottom up (1 = the lowest edge). Follow the joints in the stone so the grid sits on the steps' : cps.o.shape === 'folds' ? 'Drag the ▾ points along the top of the walls and the ▴ points along the bottom (the middle ones onto the corner), then ✥ to move it' : 'Drag the 4 corners round the stairs (or surface), then ✥ to move it') : cps.mode === 'fire' ? 'Drag the 3 points to bend the flames' : 'Drag ✥ to move the top picture' }}</div>
         <template v-if="cps.mode === 'double'">
           <div class="paint-slider"><span class="paint-sl-name">Blend</span><select :value="cps.o.blend" @change="cpsSetO('blend', $event.target.value)">
             <option v-for="b in CPS_BLENDS" :key="b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></div>
@@ -9086,6 +9087,12 @@
         <template v-else-if="cps.mode === 'surface'">
           <div class="paint-slider"><span class="paint-sl-name">Size</span><span class="paint-sl-end">Small</span><input type="range" min="0.1" max="2" step="0.01" :value="cps.o.size" @input="cpsSetO('size', +$event.target.value)" title="How big the picture or words are, across the stairs. Drag ✥ on the picture to move them"><span class="paint-sl-end">Big</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Turn</span><span class="paint-sl-end">↺</span><input type="range" min="-180" max="180" step="1" :value="cps.o.turn" @input="cpsSetO('turn', +$event.target.value)" @dblclick="cpsSetO('turn', 0)" title="Turn it on the steps (90 = pointing straight up the stairs). Double-click: straight"><span class="paint-sl-end">↻ {{ cps.o.turn }}°</span></div>
+          <div v-if="cps.o.shape === 'draw'" class="cps-row"><span class="hint" style="margin:0">{{ cps.o.chain.a.length - 1 }} planes</span>
+            <button class="ghost small" @click="cpsStep(true)" title="Adds the next step edge above the top one, guessed from the steps below: drag it onto the real edge">➕ Next step up</button>
+            <button class="ghost small" :disabled="cps.o.chain.a.length <= 2" @click="cpsStep(false)">➖ Remove the top one</button></div>
+          <div class="cps-row">
+            <button class="ghost small" :class="{on: cps.o.showGrid}" @click="cpsSetO('showGrid', !cps.o.showGrid)" title="A perspective grid on every plane, of equal real-size squares: if it lines up with the photo (joints, tiles, edges), the picture will too. Never in the saved picture">▦ Grid</button>
+            <button v-if="(cps.o.shape === 'stairs' || !cps.o.shape) && cps.steps" class="ghost small" @click="cpsStepsToLines()" title="Turns the steps it found into lines you can drag, to fix the ones it got wrong (for example the stone lip of a step taken for a whole step)">✏️ Fix the lines by hand</button></div>
           <div v-if="cps.o.shape === 'folds'" class="cps-row"><span class="hint" style="margin:0">{{ cps.o.folds.top.length - 1 }} {{ cps.o.folds.top.length === 2 ? 'wall' : 'walls' }}</span>
             <button class="ghost small" @click="cpsFold(true)" title="Another corner: splits the widest wall in two, then drag the new points onto the corner">➕ Add a fold</button>
             <button class="ghost small" :disabled="cps.o.folds.top.length <= 2" @click="cpsFold(false)">➖ Remove a fold</button></div>
@@ -9099,7 +9106,8 @@
           <div class="paint-slider"><span class="paint-sl-name">Photo's shading</span><span class="paint-sl-end">None</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.shade" @input="cpsSetO('shade', +$event.target.value)" title="The photo's shadows and texture showing through, as if it were painted on"><span class="paint-sl-end">Strong</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Worn paint</span><span class="paint-sl-end">Fresh</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.wear" @input="cpsSetO('wear', +$event.target.value)" title="The ground showing through the paint in its dark grain"><span class="paint-sl-end">Worn</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>
-          <div class="hint" v-if="cps.o.shape === 'folds'">Tip: put the ▾ points on the roofline and the ▴ points at the foot of the walls, the middle pair exactly on the building's corner. Each wall's true width comes from its perspective, so the picture isn't stretched on the side facing away.</div>
+          <div class="hint" v-if="cps.o.shape === 'draw'">Tip: put each pair of points on a step edge, alternating the front edge of a step and its foot, from the bottom up. Slide the left points along the joints between the slabs (front to back), so each plane is a true rectangle: the grid squares then look square on every step. The real depth of each step comes from its perspective.</div>
+          <div class="hint" v-else-if="cps.o.shape === 'folds'">Tip: put the ▾ points on the roofline and the ▴ points at the foot of the walls, the middle pair exactly on the building's corner. Each wall's true width comes from its perspective, so the picture isn't stretched on the side facing away.</div>
           <div class="hint" v-else-if="cps.o.shape !== 'flat'">Tip: on stairs, put the top corners at the back of the top step and the bottom corners at the foot of the bottom step, along the sides of the flight. It finds every step edge between them and folds the picture over each one.</div>
         </template>
         <template v-else>

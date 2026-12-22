@@ -48,6 +48,9 @@ def test_stairs_fold_per_step():
     # 🏢 round a building: walls between top/bottom points, true widths from perspective; offered in Text & balloons
     assert "function foldsModel" in eng and "focalOf(" in eng and "trueAspect(" in eng
     assert "cpsFold(" in tool and "cpsWrap(" in tool and html.count("cpsWrap('folds'") == 2
+    # ✏️ planes drawn by hand (a line on each step edge), a perspective grid, the found steps turned into lines
+    assert "function drawGrid" in eng and 'o.shape === "draw"' in eng
+    assert "cpsStep(" in tool and "cpsStepsToLines(" in tool and "cpsShape('draw')" in html and "cpsSetO('showGrid'" in html
     paint = (R / "paint_engine.js").read_text()
     assert 'id: "outline"' in paint and 'look.kind === "outline"' in paint and "opts.split" in paint
     flow = (R / "flow.js").read_text()
