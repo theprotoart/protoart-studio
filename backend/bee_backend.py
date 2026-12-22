@@ -3352,6 +3352,10 @@ def friendly_error(e):
         name = os.path.basename(str(getattr(e, "filename", "") or "")) or "a file it needs"
         return (f"The app couldn't find {name}. If it's on an external drive, check the drive is connected, then try "
                 "again.")
+    if ("shapes cannot be multiplied" in low or "size mismatch" in low or "must match the size of tensor" in low):
+        # (a LoRA or add-on made for another model or size: a 4B Klein LoRA on 9B crashed with "mat1 and mat2 shapes…")
+        return ("A LoRA or add-on you picked doesn't fit this model (it was made for a different model or size). "
+                "Turn the LoRAs off, or pick ones made for this model, and try again.")
     first = str(e).strip().splitlines()[0][:200] if str(e).strip() else type(e).__name__
     return f"Something went wrong: {first}. (Details are in Settings → Backend log.)"
 

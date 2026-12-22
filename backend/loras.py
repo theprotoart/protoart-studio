@@ -197,6 +197,79 @@ def clip_skip_from_meta(meta):
     return v if 1 < v <= 12 else None
 
 
+# ⚡ what each LoRA file is, kept on disk between runs (path -> [mtime, size, row facts]): opening the app used to
+# read every LoRA's header again (48–72 s on an 8 GB Mac with LoRAs on an external drive); now a file that hasn't
+# changed costs one stat. Only the facts the list needs are kept, not the LoRA's whole metadata.
+_ROW_CACHE = None
+_ROW_DIRTY = False
+ROW_CACHE_VERSION = 1
+
+
+def _row_cache_file():
+    try:
+        import paths
+        return Path(paths.HOME) / "lora_list_cache.json"
+    except Exception:
+        return None
+
+
+def _row_cache():
+    global _ROW_CACHE
+    if _ROW_CACHE is None:
+        _ROW_CACHE = {}
+        f = _row_cache_file()
+        try:
+            if f and f.is_file():
+                data = json.loads(f.read_text())
+                if data.get("v") == ROW_CACHE_VERSION:
+                    _ROW_CACHE = data.get("rows") or {}
+        except (OSError, ValueError):
+            _ROW_CACHE = {}
+    return _ROW_CACHE
+
+
+def save_row_cache():
+    """Write the LoRA facts to disk (after a scan that learned something new)."""
+    global _ROW_DIRTY
+    if not _ROW_DIRTY:
+        return
+    f = _row_cache_file()
+    if not f:
+        return
+    try:
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"v": ROW_CACHE_VERSION, "rows": _ROW_CACHE}))
+        tmp.replace(f)
+        _ROW_DIRTY = False
+    except OSError:
+        pass
+
+
+def _row_facts(p, st):
+    """The list's facts about one LoRA file: from the disk cache when the file hasn't changed, else its header."""
+    global _ROW_DIRTY
+    cache, key = _row_cache(), str(p)
+    c = cache.get(key)
+    if c and c[0] == st.st_mtime and c[1] == st.st_size:
+        return c[2]
+    family, is_lora, meta, _st = _file_info(p)
+    facts = {"family": family, "is_lora": is_lora}
+    if str(meta.get("beestudio_family") or "").lower() in FAMILIES:
+        facts["family_own"] = True
+    cs = clip_skip_from_meta(meta)
+    if cs:
+        facts["clip_skip"] = cs
+    if family in ("sdxl", "unknown"):
+        fl = flavor_from_meta(meta, p.stem)
+        if fl:
+            facts["flavor"] = fl
+    if nsfw.name_flag(p.stem) or nsfw.meta_flag(meta):
+        facts["nsfw_auto"] = True
+    cache[key] = [st.st_mtime, st.st_size, facts]
+    _ROW_DIRTY = True
+    return facts
+
+
 def scan(lora_dir, only_loras=False):
     """only_loras: skip files that aren't LoRAs (for shared folders that also hold checkpoints)."""
     out = []
@@ -207,26 +280,20 @@ def scan(lora_dir, only_loras=False):
         if p.name.startswith("._"):
             continue  # macOS resource-fork files on external drives
         try:
-            family, is_lora, meta, st = _file_info(p)
+            st = p.stat()
+            facts = _row_facts(p, st)
         except OSError:
             continue
+        family, is_lora = facts["family"], facts["is_lora"]
         if family == "embedding":
             continue  # Settings → Embeddings lists these
         if only_loras and (not is_lora or st.st_size > 2_500_000_000):
             continue
         row = {"name": p.stem, "file": str(p), "family": family, "size_mb": round(st.st_size / 1e6, 1),
                "added": added_time(st)}
-        if str(meta.get("beestudio_family") or "").lower() in FAMILIES:
-            row["family_own"] = True  # made in this app (Train): it knows its type for sure
-        cs = clip_skip_from_meta(meta)
-        if cs:
-            row["clip_skip"] = cs
-        if family in ("sdxl", "unknown"):
-            fl = flavor_from_meta(meta, p.stem)
-            if fl:
-                row["flavor"] = fl
-        if nsfw.name_flag(p.stem) or nsfw.meta_flag(meta):
-            row["nsfw_auto"] = True  # content filter: name or training tags say NSFW
+        for k in ("family_own", "clip_skip", "flavor", "nsfw_auto"):  # (made here / trained CLIP skip / Pony… / NSFW)
+            if facts.get(k):
+                row[k] = facts[k]
         out.append(row)
     return out
 
@@ -262,6 +329,7 @@ def all_loras(lora_dir):
     """Your LoRA folders and DiffusionBee's, with each folder's assigned type applied (Settings → LoRA folders)."""
     # LoRAs the app uses by itself (Expand's outpaint LoRA) aren't for picking in Create
     out = [r for r in _all_loras(lora_dir) if not _internal(r)]
+    save_row_cache()
     if FOLDER_FAMILY or NAME_FAMILY or NAME_FLAVOR:
         for row in out:
             fl = NAME_FLAVOR.get(row["name"])

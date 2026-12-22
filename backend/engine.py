@@ -7,6 +7,7 @@ be mixed with individual weights and swapped without reloading the base model.
 import gc
 import math
 import json
+import platform
 import os
 import sys
 import random
@@ -1330,17 +1331,50 @@ class Engine:
         t = self.torch()
         return "mps" if t.backends.mps.is_available() else "cpu"
 
-    def system_info(self):
-        info = {"ram_gb": total_ram_gb(), "free_disk_gb": free_disk_gb(paths.HOME),
-                "data_dir": str(paths.HOME), "loras_dir": str(paths.LORAS_DIR),
-                "models_dir": str(paths.MODELS_DIR), "fast_ip": fast_ip_checked()}  # (🖼 on the fast engine)
+    _torch_warm = None  # 🔥 the background import of PyTorch: None (not started), "busy", "ok" or an error message
+
+    def _warm_torch(self):
         try:
             t = self.torch()
             import diffusers
-            info.update(device=self.device(), torch=t.__version__, diffusers=diffusers.__version__,
-                        ernie_supported=hasattr(diffusers, "ErnieImagePipeline"))
+            info = {"device": self.device(), "torch": t.__version__, "diffusers": diffusers.__version__,
+                    "ernie_supported": hasattr(diffusers, "ErnieImagePipeline")}
+            try:  # (remembered: the next start shows the versions at once)
+                (paths.HOME / "torch_info.json").write_text(json.dumps(info))
+            except OSError:
+                pass
+            Engine._torch_warm = "ok"
         except Exception as e:  # torch missing or broken install
-            info.update(device="unavailable", error=str(e))
+            Engine._torch_warm = str(e) or e.__class__.__name__
+
+    def system_info(self):
+        """The Mac's facts for the window. ⚡ Answers at once: importing PyTorch from cold took 15–46 s on an 8 GB Mac
+        and the first screen waited for it just to show version numbers. Now that import starts in the background
+        (the first picture is quicker for it too) and the versions come from last time until it's done."""
+        info = {"ram_gb": total_ram_gb(), "free_disk_gb": free_disk_gb(paths.HOME),
+                "data_dir": str(paths.HOME), "loras_dir": str(paths.LORAS_DIR),
+                "models_dir": str(paths.MODELS_DIR), "fast_ip": fast_ip_checked()}  # (🖼 on the fast engine)
+        if Engine._torch_warm == "ok" or "diffusers" in sys.modules and "torch" in sys.modules:
+            try:
+                t = self.torch()
+                import diffusers
+                info.update(device=self.device(), torch=t.__version__, diffusers=diffusers.__version__,
+                            ernie_supported=hasattr(diffusers, "ErnieImagePipeline"))
+            except Exception as e:  # torch missing or broken install
+                info.update(device="unavailable", error=str(e))
+            return info
+        if Engine._torch_warm not in (None, "busy"):  # (the background import failed: say so, as before)
+            info.update(device="unavailable", error=Engine._torch_warm)
+            return info
+        if Engine._torch_warm is None:
+            Engine._torch_warm = "busy"
+            threading.Thread(target=self._warm_torch, daemon=True, name="torch-warm").start()
+        try:
+            info.update(json.loads((paths.HOME / "torch_info.json").read_text()))
+        except (OSError, ValueError):
+            info.update(device="mps" if platform.machine() == "arm64" and sys.platform == "darwin" else "cpu",
+                        torch="…", diffusers="…", ernie_supported=True)
+        info["warming"] = True
         return info
 
     def list_models(self):

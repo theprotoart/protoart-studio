@@ -469,9 +469,57 @@ def scan_model_dirs():
     return list(found)
 
 
+_SCAN_DISK = {"loaded": False, "dirty": False}  # ⚡ the scan's findings kept on disk between runs (like the LoRA list)
+
+
+def _scan_disk_file():
+    try:
+        import paths
+        from pathlib import Path
+        return Path(paths.HOME) / "model_scan_cache.json"
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _scan_disk_load():
+    """What earlier runs found in your model folders (path, modified time, size → the model): a checkpoint that hasn't
+    changed isn't opened again when the app starts (on an external drive that took many seconds)."""
+    if _SCAN_DISK["loaded"]:
+        return
+    _SCAN_DISK["loaded"] = True
+    f = _scan_disk_file()
+    try:
+        if f and f.is_file():
+            data = json.loads(f.read_text())
+            if data.get("v") == 1:
+                for k, v in (data.get("found") or {}).items():
+                    path, mt, size = k.rsplit("|", 2)
+                    _scan_cache.setdefault((path, float(mt), int(size)), v)
+    except (OSError, ValueError):
+        pass
+
+
+def _scan_disk_save():
+    if not _SCAN_DISK["dirty"]:
+        return
+    f = _scan_disk_file()
+    if not f:
+        return
+    try:
+        rows = {f"{k[0]}|{k[1]}|{k[2]}": v for k, v in _scan_cache.items() if len(k) == 3 and isinstance(k[0], str)}
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"v": 1, "found": rows}))
+        tmp.replace(f)
+        _SCAN_DISK["dirty"] = False
+    except (OSError, TypeError, ValueError):
+        pass
+
+
 def _scan_dirs():
     from pathlib import Path
+    _scan_disk_load()
     found = []
+    has_index = {}  # (a folder holding a diffusers model: asked once per folder, not once per file in it)
     for d in MODEL_DIRS:
         root = Path(d)
         if not root.is_dir():
@@ -482,7 +530,12 @@ def _scan_dirs():
             except Exception:
                 pass
         for f in root.rglob("*.safetensors"):
-            if f.name.startswith("._") or "model_index.json" in [x.name for x in f.parent.parent.glob("model_index.json")]:
+            if f.name.startswith("._"):
+                continue
+            pp = f.parent.parent
+            if pp not in has_index:
+                has_index[pp] = (pp / "model_index.json").exists()
+            if has_index[pp]:
                 continue
             # the app's own downloads (a Hugging Face cache inside the downloads folder) and one part of a model split
             # into several files (…-00001-of-00003) aren't models of yours: MOSS-Image Base's parts showed up as one
@@ -498,10 +551,12 @@ def _scan_dirs():
                         _scan_cache[key] = inspect_local(f)
                     except Exception:
                         _scan_cache[key] = None
+                    _SCAN_DISK["dirty"] = True
                 if _scan_cache[key]:
                     found.append(dict(_scan_cache[key], source_dir=str(root)))
             except OSError:
                 continue
+    _scan_disk_save()
     found += _klein_in_lora_dirs({f.get("path") for f in found})
     found += klein_readers()
     return found
