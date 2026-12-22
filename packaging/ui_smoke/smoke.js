@@ -858,6 +858,29 @@ const CHECK = `
         if (/Find /.test([...document.querySelectorAll("button")].map((b) => b.innerText).filter((t) => /🔍 Find/.test(t)).join(" "))) window.__errors.push("i2i-fix-feet: limbs shouldn't offer Find");
         vm.hfPickPart("feet");
         document.querySelector(".hf-parts")?.scrollIntoView({ block: "start" }); }],
+      ["home-paint", async (vm) => {  // 🖌 Paint: on Home, opens empty, a photo in → the looks fill with it, a slider repaints, the window as you see it
+        vm.error = ""; vm.tab = "home"; vm.ptext = null;
+        await new Promise((r) => setTimeout(r, 80));
+        if (!/Paint a photo/.test(document.querySelector(".home-cards")?.innerText || "")) window.__errors.push("home-paint: no Home card");
+        await vm.paintOpen("");
+        await new Promise((r) => setTimeout(r, 60));
+        if (!document.querySelector(".paint-empty")) window.__errors.push("home-paint: no empty state");
+        const pc = document.createElement("canvas"); pc.width = 600; pc.height = 800;  // (a made-up photo: a sky, a sun, a figure)
+        const g = pc.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 800);
+        gr.addColorStop(0, "#f7a65b"); gr.addColorStop(0.6, "#8a5bc2"); gr.addColorStop(1, "#2b2340"); g.fillStyle = gr; g.fillRect(0, 0, 600, 800);
+        g.fillStyle = "#ffd36b"; g.beginPath(); g.arc(420, 220, 90, 0, 7); g.fill();
+        g.fillStyle = "#2a7a6a"; g.fillRect(200, 380, 200, 420); g.fillStyle = "#c98a5a"; g.beginPath(); g.arc(300, 320, 70, 0, 7); g.fill();
+        const blob = await new Promise((ok) => pc.toBlob(ok, "image/jpeg", 0.9));
+        const f = new File([blob], "photo.jpg", { type: "image/jpeg" });
+        await vm.paintPickFile({ target: { files: [f] } });
+        for (let i = 0; i < 80 && Object.keys(vm.paint.thumbs).length < vm.PAINT_LOOKS.length; i++) await new Promise((r) => setTimeout(r, 100));
+        if (Object.keys(vm.paint.thumbs).length < vm.PAINT_LOOKS.length) window.__errors.push("home-paint: thumbnails missing " + Object.keys(vm.paint.thumbs).length + " name=" + vm.paint.name + " msg=" + vm.paint.msg + " err=" + vm.error + " logic=" + !!window.PaintLogic);
+        vm.paintPick("watercolor"); vm.paintSet("brush", 1.3);
+        for (let i = 0; i < 40 && vm.paint.busy; i++) await new Promise((r) => setTimeout(r, 100));
+        const cv = document.querySelector(".paint-canvas");
+        if (!cv || cv.width < 100) window.__errors.push("home-paint: nothing painted");
+        if (!vm.QUICK_TOOLS.some((q) => q.id === "paint")) window.__errors.push("home-paint: no Tools tile");
+        vm.paintPick("oil"); for (let i = 0; i < 40 && vm.paint.busy; i++) await new Promise((r) => setTimeout(r, 100)); }],
       ["create-size-ideal", async (vm) => {  // ★ Create → Size: Small / Medium / Large with the makers' size marked
         if (vm.error) window.__errors.push("create-size-ideal: error showing at the start: " + vm.error);
         vm.tab = "create"; vm.cfOpen && vm.cfOpen("size");

@@ -586,6 +586,10 @@
               <button class="link small" :disabled="styleRun.stop" @click="runStyles()">{{ styleRun.stop ? 'stopping after this one…' : 'stop after this one' }}</button>
             </template>
           </div>
+          <div v-if="zstyle.applied && paintLookFor(zstyle.applied.name)" class="row small paint-hook">
+            <span class="hint">🖌 Have a photo? This look can be painted onto it in a second, no AI:</span>
+            <button class="ghost small" @click="paintOpen('', paintLookFor(zstyle.applied.name))">🖌 Paint a photo as {{ paintLookLabel(paintLookFor(zstyle.applied.name)).toLowerCase() }}</button>
+          </div>
           <div class="zstyle-grid">
             <button class="zcard none" :class="{on: !zstyle.applied}" @click="applyZStyle('')" title="No style: your prompt as written"><span class="zcard-pic"><b>No Style</b></span><span class="zcard-name">none</span></button>
             <div v-for="S in zstyleList()" :key="S.cat + '/' + S.name" class="zcard" :class="{on: zstyle.applied && zstyle.applied.name === S.name && (!zstyle.applied.cat || zstyle.applied.cat === S.cat)}"
@@ -679,6 +683,10 @@
               </select>
               <button class="link small" :disabled="!atlasUsable(f.id)" @click="atlasRoll(f.id)" title="A random pick from this menu">🎲</button>
             </div>
+          </div>
+          <div v-if="paintLookFor(atlas.v.medium)" class="row small paint-hook">
+            <span class="hint">🖌 Have a photo? {{ atlas.v.medium }} can be painted onto it in a second, no AI:</span>
+            <button class="ghost small" @click="paintOpen('', paintLookFor(atlas.v.medium))">🖌 Paint a photo as {{ paintLookLabel(paintLookFor(atlas.v.medium)).toLowerCase() }}</button>
           </div>
           <div class="atlas-preview" :class="{empty: !atlasText()}">{{ atlasText() || 'Pick a look, a few menus, or press 🎲 Surprise me: the prompt shows here as you go.' }}</div>
           <div class="row small">
@@ -2159,6 +2167,12 @@
               <div v-if="n.pads" class="hint">From the workflow: ← {{ n.pads.left }} · ↑ {{ n.pads.top }} · → {{ n.pads.right }} · ↓ {{ n.pads.bottom }} px (pick Sides or By to change it)</div>
               <textarea v-model="n.prompt" rows="2" @change="flowSave" placeholder="What's in the new part (optional)"></textarea>
             </template>
+            <template v-else-if="n.type === 'paint'">
+              <select v-model="n.look" @change="flowSave" title="The look this step paints (no AI, a second or two)">
+                <option v-for="l in PAINT_LOOKS" :key="l.id" :value="l.id">{{ l.icon }} {{ l.label }}</option>
+              </select>
+              <div class="hint">{{ (PAINT_LOOKS.find((l) => l.id === (n.look || 'oil')) || {}).tip }}. To fine-tune the strokes, 🖌 Paint the picture in its own window.</div>
+            </template>
             <template v-else-if="n.type === 'relight'">
               <textarea v-model="n.prompt" rows="2" @change="flowSave" :placeholder="'The light, e.g. sunset from the left' + (post.relight.prompt ? ' (empty: ' + post.relight.prompt + ')' : '')"></textarea>
               <div class="hint">Tools → Relight's other settings.</div>
@@ -2852,6 +2866,7 @@
         <button v-if="!selectMode" class="to-i2i card-trash" @click.stop="askDelete([r.id])" title="Delete this picture (asks first)">🗑</button>
         <div v-if="!selectMode" class="tile-acts">
           <button class="to-i2i" @click.stop="useAsStart(r)" title="Send to Image to image">🖼 Img2img</button>
+          <button class="to-i2i" @click.stop="paintOpen(r.path)" title="🖌 Paint: turn this picture into a painting or drawing (oil, watercolour, pencil, comic…), instantly">🖌 Paint</button>
           <button class="to-i2i" @click.stop="useForAngles(r)" title="See this picture from other angles, make a turnaround or an expression sheet (Image to image → 📷 Camera angle, FLUX.2 Klein)">📷 Angles</button>
           <button v-if="r.prompt" class="to-i2i" @click.stop="reusePrompt(r)" title="Reuse this picture's prompt in Create (keeps your current model and settings)">↺ Prompt</button>
           <button class="to-i2i" @click.stop="openInTools(r)" title="Send to Tools (enhance, restore faces, depth map, edit…)">🧰 Tools</button>
@@ -3555,6 +3570,7 @@
                 title="Brush real skin texture (pores, fine texture, freckles) onto smooth, waxy-looking skin. Opens Adjust with 🧴 Skin texture on, ready to paint">🧴 Skin texture brush</button>
         <button class="adjust-big" @click="openPuppet(tool.source.image_id != null ? {id: tool.source.image_id, path: tool.source.path} : {path: tool.source.path})"
                 title="Puppet warp: put pins on the picture and drag them to bend a pose, an arm, a tail…">🪡 Puppet warp</button>
+        <button class="adjust-big" @click="paintOpen(tool.source.path)" title="🖌 Paint: turn this picture into a painting or drawing (oil, watercolour, pencil, comic…), instantly, no AI">🖌 Paint it</button>
         <button class="adjust-big" @click="useAsStart(tool.source)" title="Open this picture in Image to image as the starting picture">🖼 Send to Image to image</button>
       </div>
 
@@ -3585,6 +3601,7 @@
           <div v-if="tool.latest.kind !== 'depth'" class="row tool-next">
             <button v-if="!adj.open" @click="openAdjust(tool.latest)">🎚 Adjust the result</button>
             <button v-if="!pw.open" @click="openPuppet(tool.latest)" title="Put pins on the result and drag them to bend it">🪡 Puppet warp the result</button>
+            <button @click="paintOpen(tool.latest.path)" title="🖌 Paint the result: a painting or drawing, instantly">🖌 Paint the result</button>
             <button @click="useAsStart(tool.latest)" title="Open this picture in Image to image as the starting picture">🖼 Send to Image to image</button>
             <button @click="useAsShape(tool.latest)" title="Turn the result into a solid black shape (a cut-out's outline) for Image to image → 🔤 Fill a shape">⬛ Use as a shape</button>
             <button class="ghost" @click="closeAdjust(); openInTools(tool.latest)" title="Make this the picture Tools works on (enhance it again, adjust it, …)">Use as the new original</button>
@@ -5469,6 +5486,7 @@
         <div v-show="i2iGroup() === 'faces' || i2iGroup() === 'people' || (I2I_GROUPS.find((g) => g.id === i2iGroup()) || {modes: []}).modes.length > 1" class="seg i2i-modes">
           <button v-show="inI2iGroup('edit') && !isHeadSwap()" :class="{cant: !!i2iModeWhy('edit'), on: i2iView !== 'canvas' && form.i2i_mode === 'edit'}" @click="pickI2iMode('edit')" :title="i2iModeWhy('edit') ? '⛔ ' + i2iModeWhy('edit') : `Describe a change in words (FLUX.2 Klein): “make the jacket red”, “add a hat”, “make it a watercolour”`">✨ Edit with words</button>
           <button v-show="inI2iGroup('change')" :class="{cant: !!i2iModeWhy('change'), on: i2iView !== 'canvas' && form.i2i_mode === 'change'}" @click="pickI2iMode('change')" :title="i2iModeWhy('change') ? '⛔ ' + i2iModeWhy('change') : `Change the whole picture, keep as much as you like`">🔄 Change it</button>
+          <button v-show="inI2iGroup('change')" @click="paintOpen(form.init_image || '')" title="🖌 Paint: your picture as an oil painting, watercolour, pencil sketch, comic… in a second, no AI (then ✨ refine it with AI if you like)">🖌 Paint it (instant)</button>
           <button v-show="inI2iGroup('detail')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'detail'}" @click="pickI2iMode('detail')" title="More detail and sharpness, the picture kept (like DiffusionBee's Tile): one click, the prompt is ready">🔍 Add detail</button>
           <button v-show="inI2iGroup('hands')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'hands'}" @click="pickI2iMode('hands')" title="Finds each hand (or foot) and draws it again (extra or missing fingers, fused toes, melted hands and feet), or fixes fused arms and legs in a box you draw; the rest of the picture kept">🖐 Fix hands & feet</button>
           <button v-show="inI2iGroup('inpaint')" :class="{cant: !!i2iModeWhy('inpaint'), on: i2iView !== 'canvas' && form.i2i_mode === 'inpaint'}" @click="pickI2iMode('inpaint')" :title="i2iModeWhy('inpaint') ? '⛔ ' + i2iModeWhy('inpaint') : `Paint over a part and redraw only that part`">🖌 Inpaint</button>
@@ -7476,6 +7494,7 @@
         <div v-if="i2iLatest && !i2iRunning" class="row">
           <button class="ghost" @click="useAsStart(i2iLatest)">Use the result as the new picture</button>
           <button class="ghost" @click="openAdjust(i2iLatest)">🎚 Adjust</button>
+          <button class="ghost" @click="paintOpen(i2iLatest.path)" title="🖌 Paint the result: a painting or drawing (oil, watercolour, pencil, comic…), instantly">🖌 Paint</button>
           <button class="ghost" @click="openSkinTexture(i2iLatest)" title="Brush real skin texture onto smooth, waxy-looking skin (opens it in Tools)">🧴 Skin texture</button>
           <button class="ghost" @click="editIn(i2iLatest)">✏️ Edit in {{ editorName() }}</button>
           <button class="ghost" @click="showInFolder(i2iLatest.path)">Show in Finder</button>
@@ -8936,6 +8955,70 @@
         <button class="ghost" :disabled="pcrop.busy" @click="pcrop = null">Cancel</button></div>
     </div>
   </div>
+  <div v-if="paint" class="crop-backdrop paint-backdrop" @keydown.esc="paintClose()" @dragover.prevent="paint.drag = true" @dragleave="paint.drag = false" @drop.prevent="paint.drag = false; paintPickFile($event)">
+    <div class="paint-modal" role="dialog" aria-label="Paint">
+      <div ref="paintView" class="paint-view" :class="{drag: paint.drag}">
+        <template v-if="paint.name">
+          <canvas ref="paintCanvas" class="paint-canvas" v-show="!paint.hold"></canvas>
+          <img v-if="paint.hold" :src="paintOriginal()" class="paint-canvas" alt="the photo before">
+          <div class="paint-badges">
+            <span v-if="paint.busy || paint.msg" class="paint-busy">{{ paint.msg || 'painting…' }}</span>
+            <button class="ghost small paint-hold" @pointerdown="paint.hold = true" @pointerup="paint.hold = false" @pointerleave="paint.hold = false" title="Hold to see the photo as it was">👁 Hold to compare</button>
+          </div>
+        </template>
+        <div v-else class="paint-empty">
+          <div class="paint-empty-big">🖌</div>
+          <h3>Turn a photo into a painting</h3>
+          <p>Drop a photo here, or choose one.</p>
+          <button class="primary" @click="$refs.paintFile.click()">Choose a photo…</button>
+          <p class="hint">{{ paint.msg }}</p>
+        </div>
+        <input ref="paintFile" type="file" accept="image/*,.heic,.heif,.tif,.tiff" hidden @change="paintPickFile">
+      </div>
+      <div class="paint-side">
+        <div class="paint-head"><h3>🖌 Paint</h3><button class="ghost small" @click="paintClose()" title="Close (Esc)">✕</button></div>
+        <p class="hint">A painting or drawing of your photo in a second, no AI. Pick a look; adjust it if you like; save.</p>
+        <div class="paint-step"><b>1</b> Pick a look</div>
+        <div class="paint-looks">
+          <button v-for="l in PAINT_LOOKS" :key="l.id" class="paint-look" :class="{on: paint.look === l.id}" :disabled="!paint.name" @click="paintPick(l.id)" :title="l.tip">
+            <img v-if="paint.thumbs[l.id]" :src="paint.thumbs[l.id]" alt="">
+            <span v-else class="paint-look-ph">{{ l.icon }}</span>
+            <span class="paint-look-name">{{ l.label }}</span>
+          </button>
+        </div>
+        <div class="paint-step"><b>2</b> Adjust <span class="hint">(optional)</span> <button class="link small" :disabled="!paint.name" @click="paintReset()" title="Back to the look's own settings">↺ reset</button></div>
+        <div v-for="sl in PAINT_SIMPLE" :key="sl.k" class="paint-slider">
+          <span class="paint-sl-name">{{ sl.label }}</span>
+          <span class="paint-sl-end">{{ sl.lo }}</span>
+          <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k]" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
+          <span class="paint-sl-end">{{ sl.hi }}</span>
+        </div>
+        <button class="link small" @click="paint.more = !paint.more">{{ paint.more ? '▾ Fewer controls' : '▸ More controls' }}</button>
+        <template v-if="paint.more">
+          <template v-for="sl in PAINT_MORE" :key="sl.k">
+            <div v-if="paintShows(sl)" class="paint-slider">
+              <span class="paint-sl-name">{{ sl.label }}</span>
+              <span class="paint-sl-end">{{ sl.lo }}</span>
+              <input type="range" :min="sl.min" :max="sl.max" :step="sl.step" :value="paint.o[sl.k]" :disabled="!paint.name" @input="paintSet(sl.k, +$event.target.value)">
+              <span class="paint-sl-end">{{ sl.hi }}</span>
+            </div>
+          </template>
+          <div class="paint-slider"><span class="paint-sl-name">Surface</span>
+            <select :value="paint.o.paper" :disabled="!paint.name" @change="paintSet('paper', $event.target.value)">
+              <option v-for="pp in PAINT_PAPERS" :key="pp.id" :value="pp.id">{{ pp.label }}</option>
+            </select>
+            <button class="ghost small" :disabled="!paint.name" @click="paintVary()" title="The same look with the strokes laid down differently">🎲 Another version</button>
+          </div>
+        </template>
+        <div class="paint-keep">
+        <div class="paint-step"><b>3</b> Keep it</div>
+        <button class="primary paint-save" :disabled="!paint.name || paint.saving" @click="paintSave()">{{ paint.saving ? 'Saving…' : paint.saved ? '✓ Saved in the Library' : '💾 Save to the Library' }}</button>
+        <button class="ghost paint-ai" :disabled="!paint.name || paint.saving" @click="paintRefine()" title="Optional: Image to image redraws your painting lightly (30%) with the words for this look: real brush strokes plus AI detail. Takes a few minutes">✨ Make it richer with AI <span class="hint">(optional)</span></button>
+        <button v-if="paint.name" class="link small" @click="$refs.paintFile.click()">Use another photo…</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div v-if="ptext" class="crop-backdrop ptext-backdrop" @keydown.esc="ptext = null">
     <div class="crop-modal ptext-modal" role="dialog" aria-label="Paper lettering">
       <div class="ptext-side">
@@ -9037,6 +9120,7 @@
         <button v-for="c in LIB_COLORS" :key="'cx' + c" class="swatch" :class="['c-' + c, {on: ctx.ids.length === 1 && ctx.r.color === c}]" :title="c" :aria-label="'Tag ' + c" @click="setColor(ctx.ids, c); ctx = null"></button>
         <button class="swatch none" title="No colour tag" aria-label="No colour tag" @click="setColor(ctx.ids, ''); ctx = null">✕</button></span></div>
       <button v-if="ctx.ids.length === 1" @click="useAsStart(ctx.r); ctx = null">🖼 Send to Image to image</button>
+      <button v-if="ctx.ids.length === 1" @click="paintOpen(ctx.r.path); ctx = null">🖌 Paint it (oil, watercolour, pencil…)</button>
       <button v-if="ctx.ids.length === 1" @click="sendToChain(ctx.r); ctx = null">🔗 Send to Chain</button>
       <button v-if="ctx.ids.length === 1" @click="openInTools(ctx.r); ctx = null">🧰 Send to Tools</button>
       <button v-if="ctx.ids.length === 1" @click="showInFolder(ctx.r.path); ctx = null">Show in Finder</button>
@@ -9258,6 +9342,7 @@
           <button @click="openInTools(detail)">🧰 Send to Tools</button>
           <button v-if="detail.kind !== 'video'" @click="gm3OpenWith(detail.path, gm3IsPattern(detail) ? 'all' : 'front')" :title="gm3IsPattern(detail) ? 'This pattern all over a 3D T-shirt, hoodie, pants, shorts, tote or cap (🧥 3D Mockup)' : 'This picture printed on a 3D T-shirt, hoodie, pants, shorts, tote or cap (🧥 3D Mockup). A seamless pattern goes all over'">🧥 On a 3D garment</button>
           <button @click="openAdjust(detail)" title="Opens it in Tools with Lightroom-style light and colour sliders and Color Efex-style filters; saves an adjusted copy">🎚 Adjust</button>
+          <button @click="paintOpen(detail.path)" title="🖌 Paint: turn it into a painting or drawing (oil, watercolour, pencil, comic…), instantly, no AI">🖌 Paint</button>
           <button @click="editIn(detail)" :title="'Open in ' + editorName() + '; saved edits come back to the Library'">✏️ Edit in {{ editorName() }}</button>
           <button @click="pcropOpen(detail)" title="✂ Crop: free, or a shape such as 1:1, 4:5 or 16:9. The cropped copy is saved as a new picture">✂ Crop</button>
           <button @click="perspOpen(detail)" title="📐 Perspective: straighten leaning buildings and walls. The straightened copy is saved as a new picture">📐 Perspective</button>
@@ -9425,6 +9510,8 @@
 <script src="atlas_data.js"></script>
 <script src="atlas.js"></script>
 <script src="paper_text.js"></script>
+<script src="paint_engine.js"></script>
+<script src="paint_tool.js"></script>
 <script src="moodboard.js"></script>
 <script src="app.js"></script>
 </body>

@@ -1995,6 +1995,7 @@ const QUICK_TOOLS = [
   { id: "colorize", icon: "🎨", label: "Colourise", text: "Colour for black-and-white photos", tip: "🎨 Colourise with DDColor" },
   { id: "vectorize", icon: "✒", label: "Vectorize", text: "A scalable SVG", tip: "✒ Vectorize to SVG" },
   { id: "perspective", icon: "📐", label: "Perspective", text: "Straighten buildings and walls", tip: "📐 Perspective: drag guides onto edges that should be straight, or ⚡ Auto" },
+  { id: "paint", icon: "🖌", label: "Paint", text: "Oil, watercolour, pencil, comic…", tip: "🖌 Paint: turn the picture into a painting or drawing in a second, no AI (pick a look, move a slider, save)", free: true },
   { id: "paper_text", icon: "📄", label: "Paper lettering", text: "Your words, cut and folded", tip: "📄 Type words and get them as cut and folded paper (peeled down, folded up, swung open, ribbon, pressed in): no picture needed", free: true },
 ];
 // 📸 Real photo (Create → prompt tools): five habits that make people in pictures look photographed, not drawn (from a
@@ -2023,6 +2024,7 @@ const HOME_CARDS = [
   { tab: "create", icon: "✨", title: "Create", pic: "home/create_mummy.jpg", pos: "50% 22%", text: "Describe a picture and make it. Pick a model, add LoRAs, choose a size." },
   { tab: "i2i", icon: "🖼", title: "Image to image", pic: "home/i2i_after.jpg", before: "home/i2i_before.jpg", pos: "50% 30%", text: "Start from a picture: edit it with words, change its style, grow it on a 🧱 Canvas, or print your design on a product (🛹 Mockup)." },
   { tab: "video", icon: "🎬", title: "Video", pic: "home/video_bear.jpg", video: "home/video_bear.mp4", pos: "50% 40%", text: "Make your photo move, with sound: start or end on your pictures, or a new clip of your character." },
+  { tab: "paint", icon: "🖌", title: "Paint a photo", pic: "home/paint_after.jpg", before: "home/i2i_before.jpg", pos: "50% 30%", text: "Turn any photo into an oil painting, watercolour, pencil sketch or comic in a second. No AI, nothing to set up." },
   { tab: "tools", icon: "🧰", title: "Tools", pic: "home/tools_patchbay.jpg", pos: "50% 50%", text: "Enhance and upscale, restore faces, cut out, relight, film looks, vectorize." },
   { tab: "flow", icon: "🔗", title: "Chain", pic: "home/chain.jpg", pos: "50% 50%", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
   { tab: "train", icon: "🎓", title: "Train", pic: "presets/tf_figurine_desk.jpg", text: "Teach a model a face, a character or a style from your own pictures (a LoRA)." },
@@ -2122,7 +2124,7 @@ const protoartApp = createApp({
   // Packaged app: the page template is compiled at build time (packaging/precompile_template.js),
   // so Vue's runtime-only build runs under a strict Content Security Policy (no eval).
   ...(window.__PROTOART_RENDER__ ? { render: window.__PROTOART_RENDER__ } : {}),
-  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.PerspectiveMixin, window.MoodboardMixin, window.AtlasMixin, window.PaperTextMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
+  mixins: [window.FlowMixin, window.VideoMixin, window.CanvasMixin, window.MockupMixin, window.Depth3DMixin, window.Mockup3DMixin, window.CropMixin, window.PerspectiveMixin, window.MoodboardMixin, window.AtlasMixin, window.PaperTextMixin, window.PaintMixin].filter(Boolean),  // 🔗 Chain tab (flow.js), 🎬 Video tab (video.js), 🧱 Canvas + Image to image choices (i2i_canvas.js)
   data() {
     return {
       facePresets: FACE_PRESETS,
@@ -2512,6 +2514,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.50: swap a character", items: [
+              "<b>🖌 Paint a photo</b> (a new card on Home, ⚡ Quick tools, and 🖌 on every picture): your photo as an oil painting, thick paint, watercolour, pastel, colour pencil, pencil sketch, pen and ink, comic or dots, in a second, no AI. Each look shows on your own photo, four plain sliders (brush size, detail, texture, colour) change it live, 👁 hold to compare, 💾 save. ✨ Make it richer with AI (optional) lets Image to image add AI detail on top of the real brush strokes. Also a 🖌 Paint step in Chain, and a 🖌 button when you pick a painted 🎨 Style or 🧭 Atlas look.",
               "<b>🦶 Fix feet and 🦵 fused arms & legs</b> (Image to image → 🖐 Fix hands & feet, and the Chain step of the same name): pick 🖐 Hands, 🦶 Feet or 🦵 Arms & legs. Feet are found for you (or draw a box round one); for arms and legs, draw a box round the tangle. Each is cut out with room, drawn again with correct anatomy and put back. The newer models are told what to fix and do it best: FLUX.2 Klein (9B first), FLUX 3 Klein and Qwen-Image 2.1. Chain templates: Fix feet (and hands), Fix fused arms or legs. Tip: for full-body pictures on Klein, 8 steps instead of 4 gives fewer fused limbs to begin with.",
               "<b>📄 Paper lettering</b> (Tools → ⚡ Quick tools): type your words and get them as cut and folded paper in five looks: ⤵ Peel down (cut out and folded down, so “ME” folds into “WE”), ⤴ Fold up, 🚪 Swing open (each letter opened like a little door), 🎀 Ribbon fold and ⬇ Pressed in. Pick the colours, how far it folds, the font and the size; 💾 saves it to the Library. Drawn by the app, not AI, so every letter is exactly what you typed.",
               "<b>🎛 ER-SDE everywhere</b>: the sampler Civitai's generator and ComfyUI use (it was MOSS-Image only) is now in the Sampler menu for SD 1.5, SDXL, FLUX, Klein, Z-Image, Qwen, ERNIE and FIBO too. Crisp detail in about 20 steps on SD and SDXL; flow models keep their own step count.",
@@ -3851,6 +3854,13 @@ const protoartApp = createApp({
               "<b>⇕ Verticals</b>: drag the two yellow lines onto edges that should stand upright (the sides of a building, a door frame, a lamp post). <b>⇔ Horizontals</b>: onto edges that should be level (a roof line, a window sill). <b>✥ Both</b>: all four. <b>▭ Rectangle</b>: drag the four corners onto something that's really a rectangle (a window, a painting, a screen) to see it square-on.",
               "<b>👁 Result</b> shows the straightened picture straight away. Lower <b>Intensity</b> to leave a little lean (tall buildings often look more natural at 70–90). <b>✂ Crop to fit</b> (on) cuts the result to the biggest straight-edged rectangle; off keeps the whole picture with see-through corners.",
               "<b>📐 Save the straightened copy</b>: a new picture in the Library (the original stays). From Tools or Image to image it becomes the picture you're working on.",
+            ] },
+            { h: "🖌 Paint a photo: a painting or drawing in a second", items: [
+              "Open it from the <b>🖌 Paint a photo</b> card on Home, ⚡ Quick tools in Tools, or the <b>🖌 Paint</b> button on any picture (in Create, the Library, Image to image, Tools, or right-click). No picture yet? Drop one on the window, or press Choose a photo….",
+              "<b>1 · Pick a look</b>: each tile shows your own photo in that look: oil paint, thick paint, watercolour, pastel, colour pencil, pencil sketch, pen and ink, comic, or dots.",
+              "<b>2 · Adjust</b> (optional): <b>Brush size</b> (small ↔ big), <b>Detail</b> (loose ↔ detailed), <b>Texture</b> (smooth ↔ rough paper or canvas) and <b>Colour</b> (muted ↔ vivid). The picture changes as you move them. <b>▸ More controls</b>: stroke length, how much strokes curve with the shapes, coverage, variation, outlines, the surface, and 🎲 Another version. ↺ reset goes back. Hold <b>👁 Hold to compare</b> to see the photo as it was.",
+              "<b>3 · Keep it</b>: <b>💾 Save to the Library</b> paints it at full size (up to 2400 px). <b>✨ Make it richer with AI</b> (optional, a few minutes) opens it in Image to image with the words for that look and a light redraw (30%): real brush strokes, with AI detail on top. Press the big button there to run it.",
+              "No AI and nothing to download: it's done by the app, so it's instant and works on any Mac. In Chain, the <b>🖌 Paint (no AI)</b> step does the same between other steps; the template <b>Paint it, then let AI refine it</b> is ready-made. Picked a painted 🎨 Style or a painted look in 🧭 Atlas? A 🖌 button paints a photo that way.",
             ] },
             { h: "📄 Paper lettering: your words cut and folded", items: [
               "Tools → ⚡ Quick tools → <b>📄 Paper lettering</b> (no picture needed). Type your words; a new line makes a new line of letters.",
@@ -8892,10 +8902,11 @@ const protoartApp = createApp({
                     vectorize: () => this.toolVectorize(), colorize: () => this.toolColorize(),
                     perspective: () => this.perspOpen(this.tool.source.image_id != null ? { id: this.tool.source.image_id, path: this.tool.source.path } : this.tool.source.path, "tools"),
                     paper_text: () => this.ptextOpen(),
+                    paint: () => this.paintOpen(this.tool.source ? this.tool.source.path : ""),
                     lensblur: () => { this.post.dfxPick = "lens_blur"; return this.toolDepthFx(); } }[id];
       if (!run) return;
       await run();
-      if (!this.error && id !== "perspective" && id !== "paper_text") this.quickLast = q.label;  // (📐 / 📄 open their own window)
+      if (!this.error && !["perspective", "paper_text", "paint"].includes(id)) this.quickLast = q.label;  // (📐 / 📄 open their own window)
     },
     patchSave() {
       saveJSON("protoart.patch", this.patch.cables);
@@ -10086,6 +10097,7 @@ const protoartApp = createApp({
       }
     },
     homeGo(t) {  // 🏠 a Home card: open that part of the app
+      if (t === "paint") return this.paintOpen("");  // (🖌 Paint opens its own window: drop or choose a photo)
       if (t === "i2i") return this.openI2I();
       if (t === "train") return this.openTrain();
       if (t === "library") return this.openLibrary();

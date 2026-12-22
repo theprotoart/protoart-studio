@@ -18,7 +18,7 @@ def test_looks():
 
 def test_wired_up():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
-    assert 'id: "paper_text", icon: "📄"' in app and "paper_text: () => this.ptextOpen()" in app and "window.PaperTextMixin]" in app
+    assert 'id: "paper_text", icon: "📄"' in app and "paper_text: () => this.ptextOpen()" in app and "window.PaperTextMixin" in app
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert '<script src="paper_text.js"></script>' in html and 'ref="ptextCanvas"' in html and "(!tool.source && !q.free)" in html
     be = (ROOT / "backend" / "bee_backend.py").read_text()

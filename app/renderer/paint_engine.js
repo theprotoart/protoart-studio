@@ -1,0 +1,484 @@
+// 🖌 Paint: turn a photo into a painting or drawing instantly, adjustable live. No AI: classic non-photorealistic
+// rendering, written for Protoart Studio from published methods (none of any other app's code or textures):
+//   · painterly strokes that follow the picture's own directions (A. Hertzmann, "Painterly rendering with curved
+//     brush strokes of multiple sizes", SIGGRAPH 1998), coarse to fine, the direction from a smoothed structure tensor
+//   · eXtended Difference-of-Gaussians lines (H. Winnemöller et al., "XDoG", 2012) for ink, pencil and comic outlines
+//   · procedural hatching, halftone, pigment, wet edges, paper grain and canvas weave
+// Fast the way desktop painting filters are: the picture is analysed once (setup: directions, edges, colour layers),
+// the preview is painted at about screen size and a new slider move cancels the old one; only 💾 Save paints at full
+// size. Strokes are native canvas paths (several thin bristle lines each), thousands per frame.
+(function () {
+  // ------------------------------------------------------------------ looks
+  // size: the biggest brush as a share of the picture's long side; layers: brush sizes, coarse → fine (× size);
+  // len: stroke length in brush widths; bristles: thin lines per stroke; alpha: paint opacity; bg: what's under it
+  const LOOKS = [
+    { id: "oil", icon: "🖼", label: "Oil paint", kind: "strokes", tip: "Soft, blended brush strokes that follow the shapes",
+      size: 0.022, layers: [1, 0.5, 0.25], len: 6, curve: 0.6, bristles: 3, alpha: 0.9, bg: "blur", texture: "canvas", tex: 0.35, sat: 0.08, words: "an oil painting with visible, blended brushstrokes on canvas" },
+    { id: "impasto", icon: "🎨", label: "Thick paint", kind: "strokes", tip: "Thick, raised paint you could touch (impasto)",
+      size: 0.03, layers: [1, 0.55, 0.3], len: 4, curve: 0.35, bristles: 3, alpha: 1, bg: "blur", texture: "canvas", tex: 0.25, sat: 0.12, relief: 1, words: "a thick impasto oil painting, heavy palette-knife texture and raised paint" },
+    { id: "watercolor", icon: "💧", label: "Watercolour", kind: "watercolor", tip: "Soft washes of colour that pool at their edges, on white paper",
+      size: 0.006, texture: "paper", tex: 0.55, sat: 0.08, lines: 0.35, words: "a watercolour painting, soft washes and pooled edges on textured paper" },
+    { id: "pastel", icon: "🖍", label: "Pastel", kind: "strokes", tip: "Chalky strokes on toned paper, the paper showing through",
+      size: 0.016, layers: [1, 0.55, 0.3], len: 3, curve: 0.25, bristles: 3, alpha: 0.7, bg: "paper", paper: "#e9e2d3", texture: "paper", tex: 0.7, chalk: true, sat: 0.1, words: "a soft pastel drawing, chalky strokes on toned paper" },
+    { id: "colorpencil", icon: "✏️", label: "Colour pencil", kind: "pencil", tip: "Coloured pencil hatching on white paper", color: true,
+      size: 0.006, texture: "paper", tex: 0.5, sat: 0.15, lines: 0.5, words: "a coloured pencil drawing, fine hatching on white paper" },
+    { id: "sketch", icon: "✎", label: "Pencil sketch", kind: "pencil", tip: "A graphite sketch: outlines and soft shading", color: false,
+      size: 0.006, texture: "paper", tex: 0.45, lines: 0.8, words: "a graphite pencil sketch, outlines and soft shading on paper" },
+    { id: "ink", icon: "🖋", label: "Pen and ink", kind: "ink", tip: "Black ink lines and cross-hatching",
+      size: 0.006, texture: "paper", tex: 0.25, lines: 1, words: "a pen and ink drawing, crisp black lines and cross-hatching" },
+    { id: "comic", icon: "💥", label: "Comic", kind: "comic", tip: "Bold outlines, flat colours and halftone dots",
+      size: 0.008, texture: "none", tex: 0, sat: 0.25, lines: 1, words: "a comic book panel, bold ink outlines, flat colours and halftone dots" },
+    { id: "pointillism", icon: "⚫", label: "Dots", kind: "dots", tip: "Painted with small dots of pure colour (pointillism)",
+      size: 0.007, layers: [1, 0.6], paper: "#f3efe6", texture: "paper", tex: 0.2, sat: 0.25, words: "a pointillist painting made of small dots of pure colour" },
+  ];
+  const PAPERS = [
+    { id: "auto", label: "The look's own" }, { id: "canvas", label: "Canvas" }, { id: "paper", label: "Paper" },
+    { id: "rough", label: "Rough paper" }, { id: "none", label: "None (smooth)" },
+  ];
+  // the settings a beginner sees (0..1 or a multiplier), and the rest under "More controls"
+  const DEFAULTS = { brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7 };
+
+  // ------------------------------------------------------------------ small helpers
+  function rng(seed) { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+  function mkCanvas(w, h) {
+    if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
+    const c = document.createElement("canvas"); c.width = w; c.height = h; return c;
+  }
+  // a fast blur: three box passes (close to a Gaussian), separable, on one float channel
+  function boxBlur(src, w, h, r) {
+    r = Math.max(0, Math.round(r));
+    if (!r) return src.slice();
+    let a = src.slice(), b = new Float32Array(src.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < h; y++) {  // horizontal
+        const o = y * w;
+        let acc = 0;
+        for (let x = -r; x <= r; x++) acc += a[o + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) {
+          b[o + x] = acc / (2 * r + 1);
+          acc += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+        }
+      }
+      for (let x = 0; x < w; x++) {  // vertical
+        let acc = 0;
+        for (let y = -r; y <= r; y++) acc += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) {
+          a[y * w + x] = acc / (2 * r + 1);
+          acc += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
+        }
+      }
+    }
+    return a;
+  }
+  function blurRGB(img, r) {
+    const { w, h, R, G, B } = img;
+    return { w, h, R: boxBlur(R, w, h, r), G: boxBlur(G, w, h, r), B: boxBlur(B, w, h, r) };
+  }
+  // value noise (smooth, tileable enough) for paper, pigment and variation
+  function noiseField(w, h, cell, seed) {
+    const r = rng(seed), gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2, g = new Float32Array(gw * gh);
+    for (let i = 0; i < g.length; i++) g[i] = r();
+    const out = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const fy = y / cell, iy = fy | 0, ty = fy - iy, sy = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < w; x++) {
+        const fx = x / cell, ix = fx | 0, tx = fx - ix, sx = tx * tx * (3 - 2 * tx);
+        const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+        out[y * w + x] = (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
+      }
+    }
+    return out;
+  }
+  function fbm(w, h, cell, seed, oct = 3) {
+    let out = new Float32Array(w * h), amp = 1, tot = 0;
+    for (let o = 0; o < oct; o++) {
+      const n = noiseField(w, h, Math.max(1, cell / (1 << o)), seed + o * 101);
+      for (let i = 0; i < out.length; i++) out[i] += n[i] * amp;
+      tot += amp; amp *= 0.5;
+    }
+    for (let i = 0; i < out.length; i++) out[i] /= tot;
+    return out;
+  }
+
+  // ------------------------------------------------------------------ setup: done once per picture and size
+  // pixels → float channels, luminance, the stroke direction field (smoothed structure tensor) and edge strength
+  function analyse(imageData) {
+    const { width: w, height: h, data } = imageData, n = w * h;
+    const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), L = new Float32Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      R[i] = data[j] / 255; G[i] = data[j + 1] / 255; B[i] = data[j + 2] / 255;
+      L[i] = 0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i];
+    }
+    const side = Math.max(w, h);
+    const Ls = boxBlur(L, w, h, Math.max(1, side / 900));
+    const xx = new Float32Array(n), xy = new Float32Array(n), yy = new Float32Array(n), mag = new Float32Array(n);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = (Ls[i - w + 1] + 2 * Ls[i + 1] + Ls[i + w + 1]) - (Ls[i - w - 1] + 2 * Ls[i - 1] + Ls[i + w - 1]);
+      const gy = (Ls[i + w - 1] + 2 * Ls[i + w] + Ls[i + w + 1]) - (Ls[i - w - 1] + 2 * Ls[i - w] + Ls[i - w + 1]);
+      xx[i] = gx * gx; xy[i] = gx * gy; yy[i] = gy * gy; mag[i] = Math.sqrt(gx * gx + gy * gy);
+    }
+    const sr = Math.max(2, side / 160);  // (directions smoothed over a wide area: strokes flow, not jitter)
+    const Sxx = boxBlur(xx, w, h, sr), Sxy = boxBlur(xy, w, h, sr), Syy = boxBlur(yy, w, h, sr);
+    const ang = new Float32Array(n), coh = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Sxx[i], b = Sxy[i], c = Syy[i];
+      ang[i] = 0.5 * Math.atan2(2 * b, a - c) + Math.PI / 2;  // along the edges, not across them
+      const t = Math.sqrt((a - c) * (a - c) + 4 * b * b);
+      coh[i] = a + c > 1e-6 ? t / (a + c) : 0;
+    }
+    // the picture's own dark and light ends (5th and 95th percentile): drawings shade by these, so a dark photo
+    // doesn't come out as solid black ink
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < n; i++) hist[Math.min(255, (L[i] * 255) | 0)]++;
+    let acc = 0, lo = 0, hi = 255;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc < n * 0.05) lo = v; if (acc < n * 0.95) hi = v; }
+    lo /= 255; hi = Math.max(lo + 0.1, hi / 255);
+    const Ln = new Float32Array(n);
+    for (let i = 0; i < n; i++) Ln[i] = Math.min(1, Math.max(0, (L[i] - lo) / (hi - lo)));
+    return { w, h, R, G, B, L, Ln, ang, coh, mag: boxBlur(mag, w, h, 1), cache: {} };
+  }
+  function layer(A, key, make) { return A.cache[key] || (A.cache[key] = make()); }
+
+  // ------------------------------------------------------------------ colour adjustments
+  function tone(A, r, g, b, opt) {  // saturation ("Colour" slider and the look's own lift)
+    const s = 1 + opt.sat, l = 0.299 * r + 0.587 * g + 0.114 * b;
+    r = l + (r - l) * s; g = l + (g - l) * s; b = l + (b - l) * s;
+    return [Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))];
+  }
+  const hex = (r, g, b) => `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+  function parseHex(h) { const n = parseInt(String(h).slice(1), 16) || 0; return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
+
+  // ------------------------------------------------------------------ strokes (oil, thick paint, pastel, dots)
+  function makeStrokes(A, look, o, scale) {
+    const { w, h } = A, side = Math.max(w, h), r = rng(o.seed);
+    const base = Math.max(1.2, side * look.size * o.brush);
+    const strokes = [];
+    const layers = look.layers;
+    layers.forEach((k, li) => {
+      const R0 = Math.max(1, base * k), ref = layer(A, "ref" + Math.round(R0), () => blurRGB(A, R0 * 0.5));
+      const step = Math.max(1, R0 * (look.kind === "dots" ? 0.62 : 0.75) / o.coverage);
+      // finer layers only where there's detail (edges): the Detail slider sets how much
+      const thr = li === 0 ? -1 : 0.6 * (1 - o.detail) * (li === 1 ? 0.35 : 0.6);
+      for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) {
+        const px = Math.min(w - 1, Math.max(0, x + (r() - 0.5) * step)), py = Math.min(h - 1, Math.max(0, y + (r() - 0.5) * step));
+        const i = (py | 0) * w + (px | 0);
+        if (A.mag[i] < thr) continue;
+        let [cr, cg, cb] = tone(A, ref.R[i], ref.G[i], ref.B[i], o);
+        const v = (r() - 0.5) * 0.12 * o.variation;  // a little colour difference from stroke to stroke
+        cr += v; cg += v; cb += v;
+        if (look.kind === "dots") {  // ⚫ pure colour: a nudge away from grey, and a neighbour hue now and then
+          const j = r();
+          if (j < 0.18 * o.variation) { const t = cr; cr = cg; cg = cb; cb = t; }
+          strokes.push({ dot: true, x: px, y: py, r: R0 * (0.55 + 0.3 * r()), c: [cr, cg, cb] });
+          continue;
+        }
+        const pts = [[px, py]], maxLen = R0 * look.len * o.length;
+        let cx = px, cy = py, pdx = 0, pdy = 0, len = 0;
+        for (let k2 = 0; k2 < 16 && len < maxLen; k2++) {
+          const ii = (cy | 0) * w + (cx | 0);
+          let dx = Math.cos(A.ang[ii]), dy = Math.sin(A.ang[ii]);
+          if (dx * pdx + dy * pdy < 0) { dx = -dx; dy = -dy; }  // (keep going the same way)
+          const c = look.curve * o.curve;  // how much the stroke bends to follow the picture (0: straight)
+          if (k2) { dx = pdx * (1 - c) + dx * c; dy = pdy * (1 - c) + dy * c; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; }
+          const sl = R0 * 0.6;
+          const nx = cx + dx * sl, ny = cy + dy * sl;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) break;
+          const ni = (ny | 0) * w + (nx | 0);
+          const diff = Math.abs(ref.R[ni] - ref.R[i]) + Math.abs(ref.G[ni] - ref.G[i]) + Math.abs(ref.B[ni] - ref.B[i]);
+          if (k2 > 1 && diff > 0.25) break;  // (a stroke stops at a colour edge, as a painter's does)
+          cx = nx; cy = ny; pdx = dx; pdy = dy; len += sl;
+          pts.push([cx, cy]);
+        }
+        strokes.push({ pts, r: R0, c: [cr, cg, cb], layer: li });
+      }
+    });
+    // within each layer a natural order (not rows)
+    for (let i = strokes.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      if (strokes[i].layer === strokes[j].layer) { const t = strokes[i]; strokes[i] = strokes[j]; strokes[j] = t; }
+    }
+    strokes.sort((a, b) => (a.layer || 0) - (b.layer || 0));
+    return strokes;
+  }
+  const tick = () => new Promise((ok) => setTimeout(ok, 0));
+  async function drawStrokes(x, strokes, look, o, scale, height, abort) {
+    const r = rng(o.seed + 5);
+    x.lineCap = "round"; x.lineJoin = "round";
+    let t0 = Date.now();
+    for (let si = 0; si < strokes.length; si++) {
+      const s = strokes[si];
+      if (Date.now() - t0 > 25) {  // (every 25 ms: let the window breathe, and stop if a slider moved again)
+        await tick();
+        if (abort && abort()) return false;
+        t0 = Date.now();
+      }
+      if (s.dot) {
+        x.fillStyle = hex(...s.c);
+        x.beginPath(); x.arc(s.x * scale, s.y * scale, s.r * scale, 0, Math.PI * 2); x.fill();
+        continue;
+      }
+      const bw = s.r * scale, nb = look.bristles;
+      // the stroke's body, then its bristles: thin lines side by side, each a touch lighter or darker
+      x.globalAlpha = look.alpha * 0.85;
+      x.strokeStyle = hex(...s.c);
+      x.lineWidth = bw * 1.1;
+      path(x, s.pts, scale, 0, 0);
+      x.stroke();
+      for (let b = 0; b < nb; b++) {
+        const off = ((b + 0.5) / nb - 0.5) * bw * 0.9, k = (r() - 0.5) * 0.18;
+        x.globalAlpha = look.alpha * (look.chalk ? 0.45 : 0.6);
+        x.strokeStyle = hex(Math.min(1, Math.max(0, s.c[0] + k)), Math.min(1, Math.max(0, s.c[1] + k)), Math.min(1, Math.max(0, s.c[2] + k)));
+        x.lineWidth = Math.max(0.6, bw / nb * 0.9);
+        path(x, s.pts, scale, off, r() * 0.2);
+        x.stroke();
+      }
+      if (height) {  // 🎨 thick paint: each stroke raises the paint where it lies (shaded afterwards)
+        height.globalAlpha = 0.35; height.strokeStyle = "#fff"; height.lineWidth = bw; height.lineCap = "round";
+        path(height, s.pts, scale, 0, 0); height.stroke();
+        height.globalAlpha = 0.25; height.lineWidth = Math.max(0.6, bw / nb);
+        for (let b = 0; b < nb; b++) { path(height, s.pts, scale, ((b + 0.5) / nb - 0.5) * bw * 0.9, 0); height.stroke(); }
+      }
+    }
+    x.globalAlpha = 1;
+    return true;
+  }
+  function path(x, pts, scale, off, wob) {  // a stroke's centre line, moved sideways by off (a bristle)
+    x.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[Math.min(pts.length - 1, i + 1)], pr = pts[Math.max(0, i - 1)];
+      let dx = q[0] - pr[0], dy = q[1] - pr[1];
+      const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;
+      const X = p[0] * scale - dy * off * (1 + wob), Y = p[1] * scale + dx * off * (1 + wob);
+      if (i === 0) x.moveTo(X, Y); else x.lineTo(X, Y);
+    }
+    if (pts.length === 1) x.lineTo(pts[0][0] * scale + 0.5, pts[0][1] * scale);
+  }
+
+  // ------------------------------------------------------------------ lines (XDoG) for ink, pencil, comic, watercolour
+  function xdog(A, sigma, p, eps, phi) {
+    const { w, h, Ln: L } = A;  // (on the levelled picture: a dark photo gives lines, not black patches)
+    return layer(A, `xdog${sigma.toFixed(2)}_${p}_${eps}_${phi}`, () => {
+      const g1 = boxBlur(L, w, h, sigma), g2 = boxBlur(L, w, h, sigma * 1.6), out = new Float32Array(w * h);
+      for (let i = 0; i < out.length; i++) {
+        const d = (1 + p) * g1[i] - p * g2[i];
+        out[i] = d >= eps ? 1 : 1 + Math.tanh(phi * (d - eps));
+      }
+      return out;
+    });
+  }
+
+  // ------------------------------------------------------------------ the textures: canvas weave, paper, rough paper
+  function surface(kind, w, h, scale, seed) {
+    const out = new Float32Array(w * h);
+    if (kind === "canvas") {
+      const n = fbm(w, h, 6 * scale, seed, 2), f = 2 * Math.PI / Math.max(3, 4.5 * scale);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, wx = Math.sin(x * f), wy = Math.sin(y * f);
+        out[i] = 0.5 + 0.25 * (Math.abs(wx) - Math.abs(wy)) * (Math.sin((x + y) * f * 0.5) > 0 ? 1 : -1) + (n[i] - 0.5) * 0.5;
+      }
+    } else if (kind === "paper" || kind === "rough") {
+      const n = fbm(w, h, (kind === "rough" ? 9 : 4) * scale, seed, 4);
+      for (let i = 0; i < out.length; i++) out[i] = n[i];
+    } else out.fill(0.5);
+    return out;
+  }
+  // light from the top left on a height field: a multiplier around 1
+  function emboss(hgt, w, h, amount) {
+    const out = new Float32Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      out[i] = 1 + amount * ((hgt[i - w - 1] - hgt[i + w + 1]) * 1.2);
+    }
+    for (let i = 0; i < w; i++) { out[i] = 1; out[(h - 1) * w + i] = 1; }
+    for (let i = 0; i < h; i++) { out[i * w] = 1; out[i * w + w - 1] = 1; }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ painting a picture
+  // A: analyse() of the picture at work size; outW/outH: the size to paint at (the preview, or the full picture);
+  // abort(): true when a newer slider move came in (the preview stops, nothing half-drawn is shown)
+  async function render(A, lookId, opts, outW, outH, abort) {
+    const look = LOOKS.find((l) => l.id === lookId) || LOOKS[0];
+    const o = Object.assign({}, DEFAULTS, opts || {});
+    o.sat = (look.sat || 0) + o.colour * 0.6;
+    const { w, h } = A, scale = outW / w;
+    const cv = mkCanvas(outW, outH), x = cv.getContext("2d");
+    const tex = o.paper === "auto" ? look.texture : o.paper;
+    const texAmt = (look.tex || 0) * o.texture;
+    const lineAmt = (look.lines || 0) * o.lines;
+    const px = (fn) => {  // a whole-picture pass, pixel by pixel, at the output size (sampling the work size)
+      const img = x.createImageData(outW, outH), d = img.data;
+      for (let Y = 0; Y < outH; Y++) {
+        const sy = Math.min(h - 1, (Y / scale) | 0);
+        for (let X = 0; X < outW; X++) {
+          const i = sy * w + Math.min(w - 1, (X / scale) | 0), j = (Y * outW + X) * 4;
+          const c = fn(i, X, Y);
+          d[j] = c[0] * 255; d[j + 1] = c[1] * 255; d[j + 2] = c[2] * 255; d[j + 3] = 255;
+        }
+      }
+      x.putImageData(img, 0, 0);
+    };
+
+    if (look.kind === "strokes" || look.kind === "dots") {
+      if (look.bg === "blur") {  // under the strokes: the picture, very soft (no white gaps)
+        const b = layer(A, "under" + Math.round(look.size * 1000 * o.brush), () => blurRGB(A, Math.max(w, h) * look.size * o.brush));
+        px((i) => tone(A, b.R[i], b.G[i], b.B[i], o));
+      } else {
+        x.fillStyle = look.paper || "#fbfaf6"; x.fillRect(0, 0, outW, outH);
+      }
+      if (abort && abort()) return null;
+      const strokes = layer(A, `strokes_${look.id}_${o.brush}_${o.detail}_${o.length}_${o.curve}_${o.coverage}_${o.variation}_${o.colour}_${o.seed}`,
+        () => makeStrokes(A, look, o, scale));
+      if (abort && abort()) return null;
+      let H = null;
+      if (look.relief) { H = mkCanvas(outW, outH).getContext("2d"); H.fillStyle = "#000"; H.fillRect(0, 0, outW, outH); }
+      if (!(await drawStrokes(x, strokes, look, o, scale, H, abort))) return null;
+      // the surface: canvas weave or paper (and, for thick paint, the paint's own relief), lit from the top left
+      if (texAmt > 0 || H) {
+        const img = x.getImageData(0, 0, outW, outH), d = img.data;
+        const S = texAmt > 0 ? surface(tex, outW, outH, Math.max(1, outW / 1200), 11) : null;
+        let hgt = null;
+        if (H) {
+          const hd = H.getImageData(0, 0, outW, outH).data; hgt = new Float32Array(outW * outH);
+          for (let i = 0; i < hgt.length; i++) hgt[i] = hd[i * 4] / 255;
+          hgt = boxBlur(hgt, outW, outH, Math.max(1, outW / 900));
+        }
+        const E1 = S ? emboss(S, outW, outH, 0.9 * texAmt) : null, E2 = hgt ? emboss(hgt, outW, outH, 3.2 * look.relief) : null;
+        for (let i = 0, j = 0; i < outW * outH; i++, j += 4) {
+          let k = 1;
+          if (E1) k *= E1[i];
+          if (E2) k *= E2[i];
+          if (look.chalk && S) {  // 🖍 pastel skips the paper's hollows: the paper shows through there
+            const show = Math.max(0, Math.min(1, (0.42 - S[i]) * 2.2 * texAmt));
+            const p = parseHex(look.paper);
+            d[j] = d[j] * (1 - show) + p[0] * 255 * show; d[j + 1] = d[j + 1] * (1 - show) + p[1] * 255 * show; d[j + 2] = d[j + 2] * (1 - show) + p[2] * 255 * show;
+          }
+          d[j] *= k; d[j + 1] *= k; d[j + 2] *= k;
+        }
+        x.putImageData(img, 0, 0);
+      }
+      return cv;
+    }
+
+    const side = Math.max(w, h), S = texAmt > 0 ? layer(A, "surf" + tex, () => surface(tex, w, h, Math.max(1, w / 1200), 11)) : null;
+    const E = S ? layer(A, "emb" + tex + texAmt.toFixed(2), () => emboss(S, w, h, 0.9 * texAmt)) : null;
+    const sz = Math.max(1, side * look.size * o.brush);
+
+    if (look.kind === "watercolor") {  // 💧 washes: simplified colour, pigment that pools at edges, white paper
+      const wash = layer(A, "wash" + sz.toFixed(1), () => blurRGB(A, sz));
+      const lv = 6 + Math.round(o.detail * 8);
+      const pig = layer(A, "pig", () => fbm(w, h, side / 45, 21, 4));
+      const edge = layer(A, "wedge" + sz.toFixed(1) + lv, () => {  // where two washes meet, the pigment gathers
+        const q = new Float32Array(w * h);
+        for (let i = 0; i < q.length; i++) q[i] = Math.round((0.299 * wash.R[i] + 0.587 * wash.G[i] + 0.114 * wash.B[i]) * lv) / lv;
+        const b = boxBlur(q, w, h, Math.max(1, sz * 0.25)), e = new Float32Array(w * h);
+        for (let i = 0; i < q.length; i++) e[i] = Math.min(1, Math.abs(q[i] - b[i]) * 3);
+        return e;
+      });
+      const ln = lineAmt > 0 ? xdog(A, Math.max(1, side / 900), 18, 0.5, 12) : null;
+      px((i) => {
+        let [r, g, b] = tone(A, wash.R[i], wash.G[i], wash.B[i], o);
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        const lq = Math.round(l * lv) / lv, k = l > 0 ? Math.min(1.3, 0.5 + 0.5 * (lq + 0.03) / l) : 1;  // (softly: washes, not posters)
+        r *= k; g *= k; b *= k;
+        // transparent paint: lighter than the photo, thinner in some places, darker where it pools at a wash's edge
+        const dens = 0.72 + 0.35 * (pig[i] - 0.5) * (0.5 + o.variation) + 0.28 * edge[i];
+        r = 1 - (1 - r) * dens; g = 1 - (1 - g) * dens; b = 1 - (1 - b) * dens;
+        const ln2 = A.Ln[i];
+        if (ln2 > 0.88) { const p = Math.min(1, (ln2 - 0.88) * 6); r += (1 - r) * p; g += (1 - g) * p; b += (1 - b) * p; }  // the paper left white
+        if (ln) { const v = 1 - (1 - ln[i]) * lineAmt * 0.35; r *= v; g *= v; b *= v; }  // (a light pencil drawing under the paint)
+        const e = E ? E[i] : 1;
+        return [Math.min(1, r * e), Math.min(1, g * e), Math.min(1, b * e)];
+      });
+      return cv;
+    }
+
+    if (look.kind === "pencil" || look.kind === "ink") {  // ✏️ ✎ 🖋 outlines and hatching on paper
+      const ink = look.kind === "ink";
+      const ln = xdog(A, Math.max(0.8, side / (ink ? 1100 : 1000)) * o.brush, ink ? 20 : 16, ink ? 0.32 : 0.45, ink ? 30 : 9);
+      const Lb = layer(A, "Lb" + Math.round(sz), () => boxBlur(A.Ln, w, h, Math.max(1, sz * 0.6)));
+      const grain = layer(A, "grain", () => fbm(w, h, Math.max(1, side / 500), 33, 3));
+      const sp = Math.max(2.2, side * (ink ? 0.0065 : 0.0045) * o.brush);  // hatching line spacing
+      const col = look.color ? layer(A, "pcol" + Math.round(sz), () => blurRGB(A, sz * 0.8)) : null;
+      px((i, X, Y) => {
+        const xx = X / scale, yy = Y / scale, l = Lb[i];
+        const dark = Math.min(1, Math.max(0, (0.88 - l) * (0.8 + 0.6 * o.detail)));
+        // up to three hatching directions, each starting at a darker tone; pencil lines vary along their length
+        const hatch = (a, start) => {
+          if (dark < start) return 0;
+          const u = (xx * Math.cos(a) + yy * Math.sin(a)) / sp, f = u - Math.floor(u);
+          const wid = ink ? 0.18 + 0.25 * (dark - start) : 0.5;
+          const on = ink ? (f < wid ? 1 : 0) : Math.max(0, 1 - Math.abs(f - 0.5) / wid) * (0.6 + 0.4 * grain[i]);
+          return on * Math.min(1, (dark - start) * (ink ? 6 : 2.5));
+        };
+        const a0 = look.color ? A.ang[i] * 0.3 + 0.8 : 0.78;
+        let cov = Math.max(hatch(a0, ink ? 0.25 : 0.12), hatch(a0 + (ink ? Math.PI / 2 : 0.9), ink ? 0.5 : 0.45), hatch(a0 - 0.6, ink ? 0.72 : 0.75));
+        if (!ink) cov *= 0.55 + 0.45 * o.texture * (grain[i] > 0.45 ? 1 : 0.6);
+        const line = (1 - ln[i]) * lineAmt;
+        const paper = 0.975 * (E ? E[i] : 1);
+        if (look.color) {
+          let [r, g, b] = tone(A, col.R[i], col.G[i], col.B[i], o);
+          const m = Math.min(1, cov * 0.9 + 0.1 * dark);
+          r = paper * (1 - m) + r * m; g = paper * (1 - m) + g * m; b = paper * (1 - m) + b * m;
+          const dl = line * 0.6;
+          return [r * (1 - dl), g * (1 - dl), b * (1 - dl)];
+        }
+        const graphite = ink ? 0.06 : 0.32;
+        const m = Math.min(1, Math.max(cov * (ink ? 1 : 0.6), line));
+        const v = paper * (1 - m) + graphite * m;
+        return [v, v * (ink ? 1 : 0.995), v * (ink ? 1 : 0.985)];
+      });
+      return cv;
+    }
+
+    if (look.kind === "comic") {  // 💥 flat colours, bold outlines, halftone dots in the shadows
+      const flat = layer(A, "flat" + Math.round(sz), () => blurRGB(A, sz * 0.7));
+      const lv = 3 + Math.round(o.detail * 4);
+      const ln = xdog(A, Math.max(1, side / 800) * o.brush, 24, 0.38, 60);
+      const dot = Math.max(3, side * 0.007 * o.brush);
+      px((i, X, Y) => {
+        let [r, g, b] = tone(A, flat.R[i], flat.G[i], flat.B[i], o);
+        const q = (v) => Math.round(v * lv) / lv;
+        r = q(r); g = q(g); b = q(b);
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        // halftone: dots on a 45° grid, bigger where it's darker
+        const xx = X / scale, yy = Y / scale, c = Math.SQRT1_2;
+        const u = (xx * c + yy * c) / dot, v = (-xx * c + yy * c) / dot;
+        const du = u - Math.round(u), dv = v - Math.round(v), dist = Math.sqrt(du * du + dv * dv);
+        const shade = Math.max(0, 0.55 - l) * 1.4;
+        if (dist < shade * 0.7) { r *= 0.35; g *= 0.35; b *= 0.4; }
+        const k = 1 - (1 - ln[i]) * lineAmt;
+        return [r * k, g * k, b * k];
+      });
+      return cv;
+    }
+    px((i) => [A.R[i], A.G[i], A.B[i]]);
+    return cv;
+  }
+
+  // ------------------------------------------------------------------ pictures in and out
+  function loadImage(src) {  // a URL, or a Blob / File (decoded directly: the app's page doesn't allow blob: images)
+    if (typeof Blob !== "undefined" && src instanceof Blob) {
+      return createImageBitmap(src).catch(() => { throw new Error("couldn't open that picture"); });
+    }
+    return new Promise((ok, bad) => {
+      const im = new Image();
+      im.onload = () => ok(im);
+      im.onerror = () => bad(new Error("couldn't open that picture"));
+      im.src = src;
+    });
+  }
+  // the picture's pixels at no more than maxSide on its long side
+  function pixels(im, maxSide) {
+    const k = Math.min(1, maxSide / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height));
+    const w = Math.max(1, Math.round((im.naturalWidth || im.width) * k)), h = Math.max(1, Math.round((im.naturalHeight || im.height) * k));
+    const c = mkCanvas(w, h), x = c.getContext("2d");
+    x.drawImage(im, 0, 0, w, h);
+    return x.getImageData(0, 0, w, h);
+  }
+
+  const Logic = { LOOKS, PAPERS, DEFAULTS, analyse, render, loadImage, pixels, boxBlur, xdog, makeStrokes };
+  if (typeof window !== "undefined") window.PaintLogic = Logic;
+  if (typeof globalThis !== "undefined") globalThis.PaintLogic = Logic;
+})();

@@ -895,7 +895,7 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 /* 📄 Paper lettering */
 .ptext-backdrop { display: flex; align-items: center; justify-content: center; }
 .ptext-modal { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; width: min(1280px, 94vw); max-height: 92vh;
-  background: var(--panel, #1d1e22); border: 1px solid var(--line, #333); border-radius: 12px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  background: #1d1f24; color: #e9e9ec; border: 1px solid #34373e; border-radius: 12px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .ptext-side { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
 .ptext-side h3 { margin: 0 0 4px; }
 .ptext-lbl { font-size: 12px; opacity: .85; display: flex; flex-direction: column; gap: 3px; }
@@ -907,3 +907,38 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .ptext-colors input[type=color] { width: 34px; height: 24px; padding: 0; border: none; background: none; }
 .ptext-view { display: flex; align-items: center; justify-content: center; min-height: 0; }
 .ptext-canvas { max-width: 100%; max-height: 84vh; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5); background: #222; }
+
+/* 🖌 Paint */
+.paint-backdrop { display: flex; align-items: center; justify-content: center; }
+.paint-modal { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; width: min(1400px, 96vw); height: min(900px, 92vh);
+  background: #1d1f24; color: #e9e9ec; border: 1px solid #34373e; border-radius: 12px; padding: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.paint-view { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; background: #151619; border-radius: 10px; overflow: hidden; }
+.paint-view.drag { outline: 3px dashed var(--accent, #e8c66a); }
+.paint-canvas { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.paint-badges { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.paint-badges > * { pointer-events: auto; }
+.paint-busy { background: rgba(0,0,0,.6); color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 12px; }
+.paint-hold { margin-left: auto; background: rgba(0,0,0,.55); }
+.paint-empty { text-align: center; max-width: 360px; }
+.paint-empty-big { font-size: 64px; }
+.paint-side { display: flex; flex-direction: column; gap: 8px; overflow: auto; padding-right: 4px; }
+.paint-head { display: flex; justify-content: space-between; align-items: center; }
+.paint-head h3 { margin: 0; }
+.paint-step { margin-top: 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.paint-step b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent, #e8c66a); color: #111; font-size: 12px; }
+.paint-looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.paint-look { display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 8px; border: 2px solid transparent; background: #232428; color: #eee; }
+.paint-look.on { border-color: var(--accent, #e8c66a); }
+.paint-look img, .paint-look-ph { width: 100%; aspect-ratio: 1; object-fit: cover; display: grid; place-items: center; font-size: 28px; }
+.paint-look-name { font-size: 11.5px; padding: 3px 2px 4px; }
+.paint-slider { display: grid; grid-template-columns: 92px auto minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; }
+.paint-slider select { grid-column: 2 / 4; }
+.paint-sl-name { opacity: .9; }
+.paint-sl-end { font-size: 10.5px; opacity: .75; }
+/* (its own dark colours, whatever the app's theme: easy to read) */
+.paint-modal .hint, .ptext-modal .hint { color: #a3a6ad; text-shadow: none; }
+.paint-modal h3, .ptext-modal h3, .paint-modal label, .ptext-modal label { color: #f1f1f3; text-shadow: none; }
+.paint-step, .paint-slider, .paint-sl-name { color: #e9e9ec; text-shadow: none; }
+.paint-save { font-size: 15px; padding: 10px; }
+.paint-ai .hint { font-size: 11px; }
+.paint-keep { position: sticky; bottom: -1px; margin-top: auto; padding: 8px 0 2px; background: #1d1f24; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #34373e; }

@@ -1,0 +1,209 @@
+// 🖌 Paint: the window (paint_engine.js does the painting). Made for someone who's never used an AI app: pick a
+// photo, tap a look (each shows your own photo in it), move up to four plain sliders, 💾 Save. The picture is
+// analysed once; the preview repaints as a slider moves (a newer move cancels the older one); 💾 paints full size.
+// ✨ Make it richer with AI (optional) sends the painting to Image to image for a light redraw in the same look.
+(function () {
+  const S = { img: null, A: null, At: null, token: 0, timer: null };  // (big arrays kept out of Vue's reach)
+  const PREVIEW = 640, THUMB = 150, FULL = 2400;
+  const SIMPLE = [  // the four sliders everyone sees: plain words at both ends
+    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05 },
+    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1, step: 0.02 },
+    { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 2, step: 0.05 },
+    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02 },
+  ];
+  const MORE = [
+    { k: "length", label: "Stroke length", lo: "Short", hi: "Long", min: 0.4, max: 2, step: 0.05, strokes: true },
+    { k: "curve", label: "Strokes follow the shapes", lo: "Straight", hi: "Curvy", min: 0, max: 1.6, step: 0.05, strokes: true },
+    { k: "coverage", label: "Coverage", lo: "Sparse", hi: "Dense", min: 0.6, max: 1.6, step: 0.05, strokes: true },
+    { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05 },
+    { k: "lines", label: "Outlines", lo: "None", hi: "Strong", min: 0, max: 2, step: 0.05, lines: true },
+  ];
+
+  const Mixin = {
+    data() {
+      let last = {};
+      try { last = JSON.parse(localStorage.getItem("protoart.paint")) || {}; } catch (e) { last = {}; }
+      return {
+        paint: null,  // the window: {path, name, look, o, busy, thumbs, more, hold, msg, saved}
+        paintLast: last,
+        PAINT_LOOKS: (window.PaintLogic || {}).LOOKS || [],
+        PAINT_PAPERS: (window.PaintLogic || {}).PAPERS || [],
+        PAINT_SIMPLE: SIMPLE, PAINT_MORE: MORE,
+      };
+    },
+    methods: {
+      // open the window, with a picture (a path) or empty (then: drop one, or Choose a photo…)
+      async paintOpen(path, look) {
+        const L = window.PaintLogic;
+        const last = this.paintLast || {};
+        this.paint = { path: "", name: "", look: look || last.look || "oil", o: Object.assign({}, L.DEFAULTS, last.o || {}),
+                       busy: false, thumbs: {}, more: false, hold: false, msg: "", saved: null, drag: false };
+        S.img = S.A = S.At = null;
+        if (path) await this.paintLoad(path);
+      },
+      paintClose() { S.token++; S.img = S.A = S.At = null; this.paint = null; },
+      async paintLoad(path) {
+        const p = this.paint;
+        if (!p) return;
+        p.msg = "Opening the picture…";
+        try {
+          const bytes = await this.readImageBytes(path);
+          S.img = await window.PaintLogic.loadImage(new Blob([bytes]));
+          p.path = path; p.name = String(path).split("/").pop(); p.saved = null;
+          await this.paintSetup();
+        } catch (e) {
+          p.msg = "";
+          this.error = "🖌 Paint: couldn't open that picture (" + (e.message || e) + ")";
+        }
+      },
+      async paintPickFile(ev) {  // Choose a photo… / a dropped file: read straight from the file (its path, if it has one, is kept)
+        const f = ev && (ev.target?.files?.[0] || ev.dataTransfer?.files?.[0]);
+        if (ev && ev.target && ev.target.value) ev.target.value = "";
+        if (!f || !this.paint) return;
+        let path = "";
+        try { path = (window.bee && window.bee.pathForFile ? window.bee.pathForFile(f) : f.path) || ""; } catch (e) { path = ""; }
+        try {
+          S.img = await window.PaintLogic.loadImage(f);
+        } catch (e) {
+          return (this.error = "🖌 Paint: that file isn't a picture this window can open (try a JPEG or PNG)");
+        }
+        Object.assign(this.paint, { path, name: f.name, saved: null, thumbs: {} });
+        await this.paintSetup();
+      },
+      async paintSetup() {  // the analysis, once per picture: for the preview and for the look thumbnails
+        const L = window.PaintLogic, p = this.paint;
+        p.msg = "Getting the picture ready…";
+        await new Promise((ok) => setTimeout(ok, 10));
+        const pv = L.pixels(S.img, PREVIEW);
+        S.A = L.analyse(pv);
+        const oc = document.createElement("canvas"); oc.width = pv.width; oc.height = pv.height;  // (👁 the photo, for comparing)
+        oc.getContext("2d").putImageData(pv, 0, 0);
+        S.orig = oc.toDataURL("image/jpeg", 0.88);
+        S.At = L.analyse(L.pixels(S.img, THUMB));
+        p.msg = "";
+        await this.$nextTick();
+        this.paintDraw(true);
+        this.paintThumbs();
+      },
+      async paintThumbs() {  // every look shown on your own photo
+        const L = window.PaintLogic, p = this.paint, token = ++S.thumbToken;
+        for (const lk of L.LOOKS) {
+          if (!this.paint || S.thumbToken !== token || !S.At) return;
+          const cv = await L.render(S.At, lk.id, { seed: 7 }, S.At.w, S.At.h);
+          const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
+          c.getContext("2d").drawImage(cv, 0, 0);
+          p.thumbs = Object.assign({}, p.thumbs, { [lk.id]: c.toDataURL("image/jpeg", 0.8) });
+          await new Promise((ok) => setTimeout(ok, 0));
+        }
+      },
+      paintPick(id) { if (this.paint) { this.paint.look = id; this.paint.saved = null; this.paintDraw(true); } },
+      paintSet(k, v) { if (this.paint) { this.paint.o[k] = v; this.paint.saved = null; this.paintDraw(); } },
+      paintReset() {
+        if (!this.paint) return;
+        this.paint.o = Object.assign({}, window.PaintLogic.DEFAULTS);
+        this.paintDraw(true);
+      },
+      paintVary() { if (this.paint) { this.paint.o.seed = Math.floor(Math.random() * 1e6); this.paintDraw(true); } },
+      paintLook() { return this.PAINT_LOOKS.find((l) => l.id === (this.paint && this.paint.look)) || this.PAINT_LOOKS[0]; },
+      paintShows(sl) {  // a "More controls" slider that this look uses
+        const k = this.paintLook().kind;
+        if (sl.strokes) return k === "strokes" || (sl.k === "coverage" && k === "dots");
+        if (sl.lines) return ["watercolor", "pencil", "ink", "comic"].includes(k);
+        return true;
+      },
+      // the preview: repainted a moment after the last change; a newer change cancels this one
+      paintDraw(now) {
+        clearTimeout(S.timer);
+        S.timer = setTimeout(() => this.paintRender(), now ? 0 : 40);
+      },
+      async paintRender() {
+        const p = this.paint, cv = this.$refs && this.$refs.paintCanvas;
+        if (!p || !S.A || !cv) return;
+        const token = ++S.token;
+        p.busy = true;
+        // painted at the size it's shown (up to 1.8× the analysis: strokes stay crisp on a big screen)
+        const view = this.$refs.paintView, vw = view ? view.clientWidth - 24 : S.A.w, vh = view ? view.clientHeight - 24 : S.A.h;
+        const k = Math.max(0.5, Math.min(1.8, vw / S.A.w, vh / S.A.h));
+        const out = await window.PaintLogic.render(S.A, p.look, p.o, Math.round(S.A.w * k), Math.round(S.A.h * k), () => S.token !== token || !this.paint);
+        if (!out || S.token !== token || !this.paint) return;
+        cv.width = out.width; cv.height = out.height;
+        cv.getContext("2d").drawImage(out, 0, 0);
+        p.busy = false;
+        this.paintLast = { look: p.look, o: Object.assign({}, p.o) };
+        try { localStorage.setItem("protoart.paint", JSON.stringify(this.paintLast)); } catch (e) { /* private window */ }
+      },
+      paintOriginal() {  // 👁 the photo as it was (while the button is held)
+        return S.orig || "";
+      },
+      // 💾 the painting at full size (up to 2400 px on the long side), into the Library
+      async paintSave() {
+        const p = this.paint;
+        if (!p || !S.img || p.saving) return null;
+        p.saving = true;
+        p.msg = "Painting it at full size…";
+        try {
+          const L = window.PaintLogic;
+          await new Promise((ok) => setTimeout(ok, 20));
+          const big = L.analyse(L.pixels(S.img, FULL));
+          const out = await L.render(big, p.look, p.o, big.w, big.h);
+          const c = document.createElement("canvas"); c.width = out.width; c.height = out.height;
+          c.getContext("2d").drawImage(out, 0, 0);
+          const data = c.toDataURL("image/png").split(",")[1];
+          const rec = await call("adjust_save", { data_b64: data, editor: "Paint", path: p.path || undefined,
+                                                  adjust: { look: p.look, ...p.o } });
+          if (Array.isArray(this.session) && rec) this.session.unshift(rec);
+          p.saved = rec;
+          p.msg = "";
+          this.status = `🖌 Saved in the Library: ${this.paintLook().label} (${rec.width}×${rec.height})`;
+          return rec;
+        } catch (e) {
+          p.msg = "";
+          this.error = "🖌 Paint: " + (e.message || e);
+          return null;
+        } finally {
+          p.saving = false;
+        }
+      },
+      // 🎨 🧭 a painted or drawn style → the 🖌 look that paints a photo that way instantly (none for photo, 3D, anime…)
+      paintLookFor(name) {
+        const t = String(name || "").toLowerCase();
+        const map = [[/palette.?knife|impasto|thick paint/, "impasto"], [/watercolou?r|line.and.wash|gouache|ink wash/, "watercolor"],
+                     [/pastel drawing|soft pastel|\bpastel\b(?! (pink|colou?r|gradient|futur))/, "pastel"], [/colou?red pencil|crayon/, "colorpencil"],
+                     [/pencil|graphite|charcoal|sketch/, "sketch"], [/pen and ink|ink line|ballpoint|engraving|etching|woodcut|linocut|ink drawing/, "ink"],
+                     [/comic|halftone|pop art/, "comic"], [/pointill|dots of/, "pointillism"],
+                     [/oil paint|impressionis|plein.air|classical (portrait )?painting|acrylic|fresco|oil on/, "oil"]];
+        const hit = map.find(([re]) => re.test(t));
+        return hit ? hit[1] : "";
+      },
+      paintLookLabel(id) { return ((this.PAINT_LOOKS || []).find((l) => l.id === id) || {}).label || ""; },
+      // 🔗 Chain's 🖌 Paint step: the picture painted at full size, saved, no window
+      async paintHeadless(path, look, o) {
+        const L = window.PaintLogic;
+        const bytes = await this.readImageBytes(path);
+        const im = await L.loadImage(new Blob([bytes]));
+        const A = L.analyse(L.pixels(im, FULL));
+        const out = await L.render(A, look, Object.assign({}, L.DEFAULTS, o || {}), A.w, A.h);
+        const c = document.createElement("canvas"); c.width = out.width; c.height = out.height;
+        c.getContext("2d").drawImage(out, 0, 0);
+        return call("adjust_save", { data_b64: c.toDataURL("image/png").split(",")[1], editor: "Paint", path, adjust: { look, ...(o || {}) } });
+      },
+      // ✨ optional: the painting redrawn lightly by AI with the look's words (Image to image → 🎨 Restyle)
+      async paintRefine() {
+        const p = this.paint;
+        if (!p) return;
+        const rec = p.saved || await this.paintSave();
+        if (!rec) return;
+        const look = this.paintLook();
+        this.paintClose();
+        this.openI2I && this.openI2I();
+        this.form.init_image = rec.path;
+        if (this.pickI2iMode) this.pickI2iMode("change");  // (🎨 Restyle → change: your painting, redrawn lightly)
+        this.form.prompt = look.words;
+        this.form.strength = 0.3;
+        this.status = `✨ Your painting is in Image to image with the words for ${look.label.toLowerCase()} and a light redraw (30%): press the big button to run it. It keeps your strokes and adds AI detail.`;
+      },
+    },
+  };
+  S.thumbToken = 0;
+  if (typeof window !== "undefined") window.PaintMixin = Mixin;
+})();

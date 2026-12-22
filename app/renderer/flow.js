@@ -22,6 +22,7 @@
     { id: "style", icon: "🎨", label: "Style transfer", in: true, out: "picture", group: "change", tip: "Redraws the picture coming in in the style of the picture cabled into Style, keeping what's in it (FLUX.2 Klein, FLUX 3 Klein or MiniMax-H3)" },
     { id: "wrap", icon: "🌀", label: "Wrap onto shape", in: true, out: "picture", group: "change", tip: "Prints the picture cabled into Design onto the picture coming in and bends it with the shape under it, like Photoshop's Displace: a logo on a shirt follows its folds, a label follows a mug's curve. After 🎯 Select (“the shirt”), only there. No AI: lettering stays sharp" },
     { id: "expand", icon: "↔", label: "Expand", in: true, out: "picture", group: "change", tip: "Makes the picture bigger on the sides you pick and fills in the new part (outpainting, FLUX.2 Klein)" },
+    { id: "paint", icon: "🖌", label: "Paint (no AI)", in: true, out: "picture", group: "change", tip: "Turns the picture into a painting or drawing in a second or two, no AI: oil, thick paint, watercolour, pastel, colour pencil, pencil sketch, pen and ink, comic or dots. Put a ✏️ Redraw after it at a light strength for real strokes plus AI detail" },
     { id: "facedetail", icon: "🎭", label: "Face detail", in: true, out: "picture", group: "finish", tip: "Finds each face, redraws it bigger and puts it back (ComfyUI's FaceDetailer): with Z-Image, ERNIE or FLUX.1 (each face cut out, redrawn lightly, stitched back) or an SD 1.5 / SDXL model" },
     { id: "handfix", icon: "🖐", label: "Fix hands & feet", in: true, out: "picture", group: "finish", tip: "Finds each hand (or 🦶 each foot; or 🦵 the arms and legs in the area ▭ marked on the 🖼 step), cuts it out with room around it and draws it again properly (FLUX.2 Klein, FLUX 3 Klein and Qwen-Image 2.1 are told what to fix; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
@@ -354,6 +355,9 @@
               { type: "handfix", part: "hands", strength: 0.5, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "qwen21", "zimage", "ernie", "flux"] }], links: [[0, 1], [1, 2]] },
     { id: "fixlimbs", cat: "fix", icon: "🦵", label: "Fix fused arms or legs", tip: "Arms or legs fused together, an extra leg, a missing arm: press ▭ Mark a face or area… on the 🖼 step and box them with a little room. Only that area is drawn again, with correct anatomy, by FLUX.2 Klein (9B first) or Qwen-Image 2.1, and put back",
       steps: [{ type: "pic", name: "the picture (▭ box the fused arms or legs)" }, { type: "handfix", part: "limbs", strength: 0.6, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "qwen21"] }], links: [[0, 1]] },
+    { id: "paintrefine", cat: "fix", icon: "🖌", label: "Paint it, then let AI refine it", tip: "Your photo painted in a second (no AI: oil by default, pick another look in the 🖌 step), then redrawn lightly (30%) by an AI model with the words for that look: real brush strokes, the photo's faces and layout kept, AI detail on top",
+      steps: [{ type: "pic" }, { type: "paint", look: "oil" }, { type: "redraw", strength: 0.3, prompt: "an oil painting with visible, blended brushstrokes on canvas", prefer: ["zimage", "flux2_klein_mlx_q4", "sdxl", "sd15"] }],
+      links: [[0, 1], [1, 2]] },
     { id: "makefix", cat: "make", icon: "🧑‍🎨", label: "Make it, fix hands and faces, upscale", tip: "A new picture from your words, then its hands are drawn again and its faces get detail before it's enlarged: the usual fix for hands and faces that come out wrong",
       steps: [{ type: "make", prefer: ["zimage", "sdxl", "ernie", "sd15"] }, { type: "handfix", strength: 0.5, prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "zimage", "ernie", "flux"] },
               { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2], [2, 3]] },
@@ -3173,6 +3177,7 @@
           if (n.guideOn) { delete args.pose_image; args.use_init_size = false; }
           return run("generate", extras(args));
         }
+        if (n.type === "paint") return this.paintHeadless(path, n.look || "oil", n.paintOpts || {});  // 🖌 in the window itself, no job
         if (n.type === "redraw") return run("generate", fromPicture({}));
         if (n.type === "hires") {  // enlarged, then a light redraw at the new size
           const dims = await this.flowDims(path);
