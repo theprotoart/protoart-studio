@@ -781,7 +781,7 @@
       const saved = load();
       return {
         flowLooks: (() => { try { const v = JSON.parse(localStorage.getItem("protoart.flowLooks") || "null"); return Array.isArray(v) ? v : []; } catch { return []; } })(),
-        flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineFolder: "", folders: null, folderRename: null, mineRename: null, mineDrag: "", mineOver: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
+        flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineFolder: "", folders: null, folderRename: null, mineRename: null, mineDrag: "", mineDragFolder: "", mineOver: null, mergeAsk: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flowThumbs: {},
@@ -2387,10 +2387,35 @@
         this.flowUi.mineCtx = null;
         this.flowUi.folderRename = { id: f.id, value: f.name };
       },
-      flowMineCenter(e) {  // the middle of a card: drop here = put together in a folder (the edges move it, as before)
+      flowMineCenter(e) {  // the middle third of a card: drop here = put together in a folder (the edges move it)
         const box = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - box.left) / Math.max(1, box.width);
-        return x > 0.28 && x < 0.72;
+        return x > 0.34 && x < 0.66;
+      },
+      // 📁 “Are you sure?” before a drop makes or fills a folder (a drop a little off the edge used to merge two chains
+      // when you only meant to move one). Moving is never asked.
+      flowMergeAskOn() { return loadJSON("protoart.mineAskMerge", true) !== false; },
+      flowMergeAskToggle() { saveJSON("protoart.mineAskMerge", !this.flowMergeAskOn()); this.flowUi.mineCtx = null; },
+      flowMergeAsk(ask) {
+        if (!this.flowMergeAskOn()) return this.flowMergeDo(ask);
+        this.flowUi.mergeAsk = { ...ask, name: ask.fid ? "" : "Folder " + (this.flowFolders().length + 1), never: false };
+      },
+      flowMergeDo(ask) {
+        ask = ask || this.flowUi.mergeAsk;
+        this.flowUi.mergeAsk = null;
+        if (!ask) return;
+        if (ask.never) saveJSON("protoart.mineAskMerge", false);
+        if (ask.fid) return this.flowFolderAdd(ask.fid, ask.from);
+        const id = this.flowFolderMake(ask.from, ask.to);
+        if (ask.name && ask.name.trim()) this.flowFolderRename(id, ask.name);
+      },
+      flowMergeJustMove() {  // ↔ “No, just move it here”
+        const a = this.flowUi.mergeAsk;
+        this.flowUi.mergeAsk = null;
+        if (!a || a.fid) return;
+        if (this.flowFolderOf(a.from)) this.flowFolderTakeOut(a.from);
+        this.flowMineMove(a.from, a.to, false);
+        this.flow.msg = `↔ “${a.from}” moved next to “${a.to}”.`;
       },
       flowMineDragStart(e, c) {
         if (this.flowUi.mineRename) return e.preventDefault();
@@ -2403,15 +2428,15 @@
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         const box = e.currentTarget.getBoundingClientRect();
-        const stack = !this.flowUi.mineFolder && this.flowMineCenter(e);  // (📁 only on the main page)
+        const stack = !this.flowUi.mineFolder && !this.flowUi.mineDragFolder && this.flowMineCenter(e);  // (📁 only on the main page, not for a folder)
         this.flowUi.mineOver = { name: c.name, after: e.clientX > box.left + box.width / 2, stack };
       },
       flowMineDrop(e, c) {
-        const from = this.flowUi.mineDrag, over = this.flowUi.mineOver;
+        const from = this.flowUi.mineDrag, over = this.flowUi.mineOver, dragFolder = this.flowUi.mineDragFolder;
         this.flowMineDragEnd();
         if (!from || from === c.name) return;
         e.preventDefault();
-        if (over && over.name === c.name && over.stack) return this.flowFolderMake(from, c.name);
+        if (over && over.name === c.name && over.stack) return this.flowMergeAsk({ from, to: c.name });
         const fid = this.flowUi.mineFolder;
         if (fid) {  // inside a folder: change the order of its chains
           const list = this.flowFolders().map((f) => ({ ...f, items: f.items.slice() }));
@@ -2424,11 +2449,20 @@
           f.items.splice(j, 0, from);
           return this.flowFoldersSave(list);
         }
+        if (dragFolder) {  // 📁 a whole folder moved: its chains go together, where it was dropped
+          const f = this.flowFolders().find((x) => x.id === dragFolder);
+          if (!f || f.items.includes(c.name)) return;
+          const after = !!(over && over.name === c.name && over.after);
+          const items = after ? f.items.slice().reverse() : f.items;
+          for (const n of items) this.flowMineMove(n, c.name, after);
+          this.flow.msg = `📁 ${f.name} moved.`;
+          return;
+        }
         if (this.flowFolderOf(from)) this.flowFolderTakeOut(from);
         this.flowMineMove(from, c.name, !!(over && over.name === c.name && over.after));
       },
       flowFolderDragOver(e, f) {
-        if (!this.flowUi.mineDrag || f.items.includes(this.flowUi.mineDrag)) return;
+        if (!this.flowUi.mineDrag || this.flowUi.mineDragFolder || f.items.includes(this.flowUi.mineDrag)) return;
         e.preventDefault();
         this.flowUi.mineOver = { name: "📁" + f.id, stack: true };
       },
@@ -2437,10 +2471,11 @@
         this.flowMineDragEnd();
         if (!from) return;
         e.preventDefault();
-        this.flowFolderAdd(f.id, from);
+        this.flowMergeAsk({ from, fid: f.id, folder: f.name });
       },
-      flowFolderDragStart(e, f) {  // a whole folder dragged: moves where it sits (its first chain moves)
+      flowFolderDragStart(e, f) {  // a whole folder dragged: moves where it sits, all its chains together
         this.flowUi.mineDrag = f.items[0];
+        this.flowUi.mineDragFolder = f.id;
         e.dataTransfer.effectAllowed = "move";
         try { e.dataTransfer.setData("text/plain", f.name); } catch {}
       },
@@ -2456,7 +2491,7 @@
         e.preventDefault();
         this.flowFolderTakeOut(from);
       },
-      flowMineDragEnd() { this.flowUi.mineDrag = ""; this.flowUi.mineOver = null; },
+      flowMineDragEnd() { this.flowUi.mineDrag = ""; this.flowUi.mineDragFolder = ""; this.flowUi.mineOver = null; },
       flowMineMove(name, target, after = false) {  // (also what the drop does, so it can be tested)
         const list = this.flow.mine.slice();
         const i = list.findIndex((c) => c.name === name);

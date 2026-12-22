@@ -1814,6 +1814,25 @@
           <button v-if="flowUi.mineFolder && !(flowUi.mineRename && flowUi.mineRename.name === c.name)" class="ghost small flow-tpl-out" @click.stop="flowFolderTakeOut(c.name)" title="Take it out of this folder (back to My chains)">⤴</button>
           <button v-if="!(flowUi.mineRename && flowUi.mineRename.name === c.name)" class="ghost small flow-tpl-del" @click.stop="flowDeleteMine(c)" title="Remove it from My chains">✕</button></div></template>
         </template>
+        <div v-if="flowUi.mergeAsk" class="flow-merge-back" @click.self="flowUi.mergeAsk = null" @keydown.esc="flowUi.mergeAsk = null">
+          <div class="flow-merge-ask" role="dialog" aria-label="Make a folder?">
+            <template v-if="flowUi.mergeAsk.fid">
+              <b>📁 Move “{{ flowUi.mergeAsk.from }}” into {{ flowUi.mergeAsk.folder }}?</b>
+              <p>It will be inside the folder. You can take it out again with ⤴.</p>
+            </template>
+            <template v-else>
+              <b>📁 Put these two chains together in a folder?</b>
+              <p>“{{ flowUi.mergeAsk.from }}” and “{{ flowUi.mergeAsk.to }}” will be in a new folder. Nothing in the chains changes, and you can unstack it any time.</p>
+              <label>Folder name <input v-model="flowUi.mergeAsk.name" maxlength="60" @keydown.enter="flowMergeDo()" aria-label="Folder name"></label>
+            </template>
+            <button class="link small merge-never" role="checkbox" :aria-checked="!!flowUi.mergeAsk.never" @click="flowUi.mergeAsk.never = !flowUi.mergeAsk.never" title="Drops on the middle of a chain then make folders straight away (right-click a chain → 📁 Ask before making folders turns this question back on)">{{ flowUi.mergeAsk.never ? '☑' : '☐' }} Don't ask me again</button>
+            <div class="row">
+              <button class="primary" @click="flowMergeDo()">📁 {{ flowUi.mergeAsk.fid ? 'Move into the folder' : 'Make the folder' }}</button>
+              <button v-if="!flowUi.mergeAsk.fid" class="ghost" @click="flowMergeJustMove()" title="Only change the order: put it just before this chain">↔ No, just move it here</button>
+              <button class="ghost" @click="flowUi.mergeAsk = null">Cancel</button>
+            </div>
+          </div>
+        </div>
         <div v-if="flowUi.mineCtx && flowUi.mineCtx.folder" class="flow-menu flow-ctx flow-mine-ctx" :style="{left: flowUi.mineCtx.x + 'px', top: flowUi.mineCtx.y + 'px'}" @click.stop @contextmenu.prevent.stop>
           <b class="flow-ctx-title">📁 {{ flowUi.mineCtx.folder.name }}</b>
           <button class="flow-menu-item" @click="flowUi.mineFolder = flowUi.mineCtx.folder.id; flowUi.mineCtx = null"><b>📂 Open the folder</b></button>
@@ -1827,6 +1846,7 @@
           <button class="flow-menu-item" :disabled="flow.running || !flow.nodes.length" @click="flowMineAdd(flowUi.mineCtx.c, true)"><b>🔗 Add after my chain</b><small>starts from the last picture of the steps on the canvas</small></button>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowMineAdd(flowUi.mineCtx.c)"><b>＋ Add to the canvas</b><small>under the steps already there, as a workflow of its own</small></button>
           <button class="flow-menu-item" @click="flowMineRenameStart(flowUi.mineCtx.c)"><b>✏️ Rename…</b></button>
+          <button class="flow-menu-item" @click="flowMergeAskToggle()"><b>{{ flowMergeAskOn() ? '☑' : '☐' }} 📁 Ask before making folders</b><small>when a chain is dropped on the middle of another</small></button>
           <button class="flow-menu-item" @click="flowMineDuplicate(flowUi.mineCtx.c)"><b>⧉ Duplicate</b><small>a copy to change</small></button>
           <button class="flow-menu-item" @click="flowMineExport(flowUi.mineCtx.c)"><b>⤓ Save as a file…</b><small>a .json to keep or share (open it again with ⋯ → Open)</small></button>
           <button class="flow-menu-item fn-del" @click="(c => { flowUi.mineCtx = null; flowDeleteMine(c); })(flowUi.mineCtx.c)"><b>🗑 Remove from My chains</b></button>

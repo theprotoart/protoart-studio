@@ -1249,7 +1249,29 @@ const CHECK = `
                                       if (vm.flowMineView().length !== 4) window.__errors.push("mine-folders: unstack");
                                       vm.flowUi.mineFolder = id; vm.flowUi.mineFolder = "";
                                       Object.assign(vm.flow, { mine: was.mine }); Object.assign(vm.flowUi, { folders: was.folders, mineFolder: was.fid }); vm.flow.tpl = false; }],
-      ["seed-lock", async (vm) => { const was = { seed: vm.form.seed, lock: vm.form.seed_lock, locked: vm.form.seed_locked };
+      ["mine-merge-ask", async (vm) => { const was = window.__mineWas = { mine: vm.flow.mine, folders: vm.flowUi.folders, fid: vm.flowUi.mineFolder }; void was;
+                                      try { localStorage.removeItem("protoart.mineAskMerge"); } catch {}
+                                      vm.tab = "flow"; vm.error = ""; vm.flow.tpl = true; vm.flow.tplCat = "mine";
+                                      vm.flow.mine = ["outpainting workflow", "klein9b high res", "Minimax + Flux", "IN paint workflow"].map((n) => ({ name: n, steps: 3, saved: 1797000000 }));
+                                      vm.flowUi.folders = []; vm.flowUi.mineFolder = "";
+                                      vm.flowMergeAsk({ from: "IN paint workflow", to: "outpainting workflow" });  // a drop in a card's middle
+                                      if (!vm.flowUi.mergeAsk || vm.flowFolders().length) window.__errors.push("mine-merge-ask: made a folder without asking");
+                                      vm.flowMergeJustMove();  // ↔ no, just move it
+                                      if (vm.flowFolders().length || vm.flow.mine[0].name !== "IN paint workflow") window.__errors.push("mine-merge-ask: just move " + vm.flow.mine.map((c) => c.name).join());
+                                      vm.flowMergeAsk({ from: "Minimax + Flux", to: "klein9b high res" });
+                                      vm.flowUi.mergeAsk.name = "Klein"; vm.flowMergeDo();
+                                      const f = vm.flowFolders()[0];
+                                      if (!f || f.name !== "Klein" || f.items.length !== 2) window.__errors.push("mine-merge-ask: make " + JSON.stringify(vm.flowFolders()));
+                                      vm.flowMergeAsk({ from: "IN paint workflow", fid: f.id, folder: f.name });
+                                      await vm.$nextTick();  // (the question as it looks: screenshot)
+                                      vm.flowUi.mergeAsk = null;
+                                      if (vm.flowFolders()[0].items.length !== 2) window.__errors.push("mine-merge-ask: cancel still moved");
+                                      const v = vm.flowMineView();
+                                      if (v.length !== 3 || !v.some((x) => x.kind === "folder")) window.__errors.push("mine-merge-ask: view " + JSON.stringify(v.map((x) => x.key)) + " mine " + vm.flow.mine.map((c) => c.name).join("|") + " folders " + JSON.stringify(vm.flowFolders()));
+                                      vm.flowMergeAsk({ from: "outpainting workflow", to: "IN paint workflow" });
+                                      await vm.$nextTick(); }],
+      ["seed-lock", async (vm) => { if (window.__mineWas) { const w = window.__mineWas; window.__mineWas = null;  // (after the 📁 question's screenshot)
+                                     vm.flowUi.mergeAsk = null; vm.flow.tpl = false; vm.flow.mine = w.mine; Object.assign(vm.flowUi, { folders: w.folders, mineFolder: w.fid }); } const was = { seed: vm.form.seed, lock: vm.form.seed_lock, locked: vm.form.seed_locked };
                                    vm.form.seed_lock = false; vm.form.seed = -1; vm.toggleSeedLock();
                                    const s = vm.form.seed;
                                    if (!vm.form.seed_lock || s < 0) window.__errors.push("seed-lock: lock didn't pick a seed");

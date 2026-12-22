@@ -870,6 +870,15 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 /* 📁 folders in My chains */
 .flow-tpl-folder { background: linear-gradient(180deg, rgba(217,180,74,.12), rgba(217,180,74,.04)); }
 .flow-tpl.drop-stack { outline: 2px solid var(--accent, #d9b44a); outline-offset: 2px; transform: scale(.98); }
+.flow-tpl.drop-stack::after { content: "📁 drop to make a folder"; position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 2px 8px; border-radius: 10px; background: #d9b44a; color: #1d1f24; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.flow-tpl-folder.drop-stack::after { content: "📁 drop to put it in"; }
+.flow-merge-back { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+.flow-merge-ask { background: #1d1f24; color: #e9e9ec; border: 1px solid #44464d; border-radius: 12px; padding: 18px 20px; width: min(460px, 92vw); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.flow-merge-ask p { margin: 0; color: #c9c9cf; font-size: 14px; }
+.flow-merge-ask label { display: flex; gap: 8px; align-items: center; color: #e9e9ec; text-transform: none; letter-spacing: 0; font-size: 13px; text-shadow: none; font-family: inherit; margin: 0; }
+.flow-merge-ask .merge-never { align-self: flex-start; color: #c9c9cf; font-size: 13px; }
+.flow-merge-ask input[type=text], .flow-merge-ask label input:not([type]) { flex: 1; }
+.flow-merge-ask .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .flow-folder-bar { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px dashed transparent; }
 .flow-folder-bar.over { border-color: var(--accent, #d9b44a); background: rgba(217,180,74,.08); }
 .flow-tpl-mine .flow-tpl-out { position: absolute; top: 4px; right: 34px; padding: 0 6px; }
