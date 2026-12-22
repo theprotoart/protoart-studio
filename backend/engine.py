@@ -9339,9 +9339,12 @@ class Engine:
                     elif ev.get("type") == "status":
                         self.emit(ev)
 
+                # 🧩 your own FLUX.2 Klein *Base* file (not the 4-step one): it needs real guidance (ComfyUI's Klein Base edit
+                # workflow: guidance 5, 20 steps); the 4-step Kleins and the other edit models keep 1
+                edit_cfg = float((spec.get("defaults") or {}).get("cfg") or 1.0) if spec.get("klein_file") and not h3 else 1.0
                 try:
                     self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": ew,
-                                      "height": eh, "steps": steps, "cfg": 1.0, "seed": seed, "out": str(out),
+                                      "height": eh, "steps": steps, "cfg": edit_cfg, "seed": seed, "out": str(out),
                                       "preview": self.previews, "image_paths": ref_files,
                                       **({"sampler": args["sampler"]} if args.get("sampler") in EDIT_FLOW_SAMPLERS else {}),
                                       "step_reuse": step_reuse(args, steps), **k2req}, on_event=on_event)
@@ -9358,7 +9361,7 @@ class Engine:
                             self.mlx.request({"cmd": "generate", "prompt": prompt + " The whole frame is one single photograph "
                                               "of one moment: one person shown once, no grid, no split, no second view.",
                                               "negative_prompt": None, "width": ew, "height": eh, "steps": steps,
-                                              "cfg": 1.0, "seed": seed, "out": str(out), "preview": self.previews,
+                                              "cfg": edit_cfg, "seed": seed, "out": str(out), "preview": self.previews,
                                               "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             result = Image.open(out).convert("RGB")
                             if comp.panel_seams(result):
@@ -9376,7 +9379,7 @@ class Engine:
                             self.mlx.request({"cmd": "generate", "prompt": prompt + " In full colour, with exactly the colours "
                                               "of the original picture; not black and white, not monochrome, not greyscale.",
                                               "negative_prompt": None, "width": ew, "height": eh, "steps": steps,
-                                              "cfg": 1.0, "seed": seed, "out": str(out), "preview": self.previews,
+                                              "cfg": edit_cfg, "seed": seed, "out": str(out), "preview": self.previews,
                                               "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             again = Image.open(out).convert("RGB")
                             if comp.colourfulness(again) > comp.colourfulness(result):
