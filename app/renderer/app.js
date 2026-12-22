@@ -2044,7 +2044,7 @@ const HOME_CARDS = [
   { tab: "create", icon: "✨", title: "Create", pic: "home/create_mummy.jpg", pos: "50% 22%", text: "Describe a picture and make it. Pick a model, add LoRAs, choose a size." },
   { tab: "i2i", icon: "🖼", title: "Image to image", pic: "home/i2i_after.jpg", before: "home/i2i_before.jpg", pos: "50% 30%", text: "Start from a picture: edit it with words, change its style, grow it on a 🧱 Canvas, or print your design on a product (🛹 Mockup)." },
   { tab: "video", icon: "🎬", title: "Video", pic: "home/video_bear.jpg", video: "home/video_bear.mp4", pos: "50% 40%", text: "Make your photo move, with sound: start or end on your pictures, or a new clip of your character." },
-  { tab: "paint", icon: "🖌", title: "Paint a photo", pic: "home/paint_after.jpg", before: "home/i2i_before.jpg", pos: "50% 30%", text: "Turn any photo into an oil painting, watercolour, pencil sketch or comic in a second. No AI, nothing to set up." },
+  { tab: "paint", icon: "🖌", title: "Paint a photo", pic: "home/paint_after.jpg", before: "home/i2i_before.jpg", pos: "50% 14%", text: "Turn any photo into a graphite drawing, oil painting, watercolour, stencil or comic in a second. No AI, nothing to set up." },
   { tab: "tools", icon: "🧰", title: "Tools", pic: "home/tools_patchbay.jpg", pos: "50% 50%", text: "Enhance and upscale, restore faces, cut out, relight, film looks, vectorize." },
   { tab: "flow", icon: "🔗", title: "Chain", pic: "home/chain.jpg", pos: "50% 50%", text: "Send a picture from one model to the next: make it, add detail, finish it — like a patchbay." },
   { tab: "train", icon: "🎓", title: "Train", pic: "presets/tf_figurine_desk.jpg", text: "Teach a model a face, a character or a style from your own pictures (a LoRA)." },
@@ -2534,6 +2534,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: graphite and charcoal, folders ask first", items: [
+              "<b>🏠 Home</b>: the 🖌 Paint a photo card shows a photo turned into a ✏️ Graphite portrait, and opens Paint on that look.",
               "<b>🖌 Paint: ✏️ Graphite portrait</b> and <b>◼ Charcoal &amp; chalk</b>, finished tonal drawings instead of an outline sketch. The shading is built from fine diagonal hatching (it follows the hair where the picture is strongly lined), crossing in the darks, with the paper's tooth showing. Graphite is on cream paper and fades out towards the edges. Charcoal is on grey toned paper with white chalk on the lights. Sliders: Brush size, Detail, <b>Hatching</b>, <b>Edges</b> (full ↔ faded), Texture; ▸ More controls: Stroke length and Hatch spacing. Saved full size, the strokes are drawn at full detail, crisp rather than enlarged.",
               "<b>Image to image → 🎨 Restyle: ✏️ Graphite portrait</b> and <b>◼ Charcoal &amp; chalk study</b>, the AI versions: a finished academic pencil portrait (soft modelled tones, layered diagonal hatching, hair in long strokes, cream paper, unfinished edges) or an old-master charcoal study with white chalk on grey paper. Drop a drawing you like into “A look to follow” to match its hand. 🖌 Paint it (instant) beside them opens the matching Paint look.",
               "<b>📁 Folders in ⭐ My chains ask first</b>: dropping a chain on the middle of another asks <i>Put these two chains together in a folder?</i>, with a name for it, <b>📁 Make the folder</b>, <b>↔ No, just move it here</b> or Cancel (dropping on a folder asks too). Moving chains around is never asked, and the middle that makes a folder is smaller, with a “📁 drop to make a folder” label while you hover. Tick <b>Don't ask me again</b> to skip the question (right-click a chain → 📁 Ask before making folders turns it back on). Dragging a whole folder now moves all its chains together.",
@@ -10160,7 +10161,7 @@ const protoartApp = createApp({
       }
     },
     homeGo(t) {  // 🏠 a Home card: open that part of the app
-      if (t === "paint") return this.paintOpen("");  // (🖌 Paint opens its own window: drop or choose a photo)
+      if (t === "paint") return this.paintOpen("", "graphite");  // (🖌 Paint opens its own window on ✏️ Graphite, the look its card shows)
       if (t === "i2i") return this.openI2I();
       if (t === "train") return this.openTrain();
       if (t === "library") return this.openLibrary();
