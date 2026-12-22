@@ -146,16 +146,24 @@ SAMPLER_NOTE = {
     "tcd": "for a TCD LoRA (or Hyper-SD): 4–8 steps, guidance 1–2", "tcd_trailing": "for a TCD LoRA: 4–8 steps, guidance 1–2",
     "euler_a_ays": "Align Your Steps: as good in 10 steps as most in 25", "dpmpp_2m_ays": "Align Your Steps: as good in 10 steps as most in 25",
     "dpmpp_sde_ays": "Align Your Steps: 10 steps", "unipc_ays": "Align Your Steps: 10 steps",
-    "euler_a_substep": "for Lightning / Hyper models: under 10 steps", "dpmpp_sde_substep": "for Lightning / Hyper models: under 10 steps",
+    "euler_a_substep": "for Lightning / Hyper models", "dpmpp_sde_substep": "for Lightning / Hyper models",
     "euler_a_trailing": "trailing spacing: for v-prediction models and few steps", "dpmpp_2m_trailing": "trailing spacing: for v-prediction models",
     "dpmpp_sde_trailing": "trailing spacing", "ddim_trailing": "trailing spacing: for v-prediction models", "unipc_trailing": "trailing spacing",
     "pndm": "PLMS: smooth but needs more steps (40–60)", "ddim": "steady and repeatable; 30–50 steps",
     "er_sde": "crisp detail in about 20 steps (as on Civitai)", "plms": "the linear multistep sampler",
+    # (the main picks: what each is best at)
+    "dpmpp_2m_karras": "the all-rounder: fast and clean", "unipc": "quick: good in few steps", "euler_a": "soft and varied (Pony, Illustrious)",
+    "dpmpp_2m_sde_karras": "best detail", "dpmpp_sde_karras": "best detail (2 model calls a step: slower)",
+    "dpmpp_3m_sde_exp": "fine detail at 30+ steps", "dpmpp_2m_sde_exp": "fine detail",
 }
 FLOW_NOTE = {"lcm": "for an LCM-style LoRA or a few-step model; noises again each step", "tcd": "for a TCD-style LoRA or a few-step model",
              "tcd_trailing": "for a TCD-style LoRA or a few-step model", "pndm": "the linear multistep sampler",
              "ddim": "on this model: Euler", "ddim_trailing": "on this model: Euler",
-             "er_sde": "crisp detail, a little noise each step (as on Civitai)"}
+             "er_sde": "crisp detail, a little noise each step (as on Civitai)",
+             # (the main picks: fastest → best quality)
+             "euler_substep": "the fastest", "flow_euler": "the model's own: fast", "unipc": "quick and clean",
+             "dpmpp_2m": "best detail", "euler_a": "livelier skin and texture", "euler_a_substep": "livelier",
+             "dpmpp_2m_substep": "more detail", "dpmpp_sde": "best detail (2 model calls a step: slower)"}
 
 
 def recommended_steps(family, sampler_id, model_default=None):

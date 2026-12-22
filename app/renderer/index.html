@@ -1261,9 +1261,9 @@
           <select title="The sampler: how the picture is worked out step by step. ⚡ ones need fewer steps, ★ ones give the most detail" v-model="form.sampler" @change="onSamplerChange" :disabled="form.fast && currentModel?.fast_mode"
                   :class="{'rec-sampler': samplerIsPick(form.sampler)}">
             <template v-if="samplerPicks().fast.length">
-              <optgroup :label="'⚡ Fastest for ' + pickFor()"><option v-for="s in samplerPicks().fast" :key="'f' + s.id" :value="s.id">{{ s.label }}{{ s.steps ? ' · ~' + s.steps[0] + ' steps' : '' }}</option></optgroup>
-              <optgroup v-if="samplerPicks().qualityOnly.length" :label="'★ Best quality for ' + pickFor()"><option v-for="s in samplerPicks().qualityOnly" :key="'q' + s.id" :value="s.id">{{ s.label }}{{ s.steps ? ' · ~' + s.steps[0] + ' steps' : '' }}</option></optgroup>
-              <optgroup label="All other samplers"><option v-for="s in samplerPicks().rest" :key="s.id" :value="s.id">{{ s.label }}</option></optgroup>
+              <optgroup :label="'⚡ Fastest for ' + pickFor()"><option v-for="s in samplerPicks().fast" :key="'f' + s.id" :value="s.id">{{ samplerOpt(s) }}</option></optgroup>
+              <optgroup v-if="samplerPicks().qualityOnly.length" :label="'★ Best quality for ' + pickFor()"><option v-for="s in samplerPicks().qualityOnly" :key="'q' + s.id" :value="s.id">{{ samplerOpt(s) }}</option></optgroup>
+              <optgroup v-for="g in samplerPicks().restGroups" :key="g.k" :label="g.label"><option v-for="s in g.items" :key="s.id" :value="s.id">{{ samplerOpt(s) }}</option></optgroup>
             </template>
             <template v-else><option v-for="s in samplers" :key="s.id" :value="s.id">{{ s.label }}</option></template>
           </select>
@@ -6942,9 +6942,9 @@
         <label class="i2i-sampler-label">Sampler <span class="hint">· the same as Create's</span></label>
         <select title="The sampler (shared with Create): ⚡ ones need fewer steps, ★ ones give the most detail" v-model="form.sampler" @change="onSamplerChange" class="i2i-sampler" :class="{'rec-sampler': samplerIsPick(form.sampler)}">
           <template v-if="samplerPicks().fast.length">
-            <optgroup :label="'⚡ Fastest for ' + pickFor()"><option v-for="s in samplerPicks().fast" :key="'if' + s.id" :value="s.id">{{ s.label }}{{ s.steps ? ' · ~' + s.steps[0] + ' steps' : '' }}</option></optgroup>
-            <optgroup v-if="samplerPicks().qualityOnly.length" :label="'★ Best quality for ' + pickFor()"><option v-for="s in samplerPicks().qualityOnly" :key="'iq' + s.id" :value="s.id">{{ s.label }}{{ s.steps ? ' · ~' + s.steps[0] + ' steps' : '' }}</option></optgroup>
-            <optgroup label="All other samplers"><option v-for="s in samplerPicks().rest" :key="'ir' + s.id" :value="s.id">{{ s.label }}</option></optgroup>
+            <optgroup :label="'⚡ Fastest for ' + pickFor()"><option v-for="s in samplerPicks().fast" :key="'if' + s.id" :value="s.id">{{ samplerOpt(s) }}</option></optgroup>
+            <optgroup v-if="samplerPicks().qualityOnly.length" :label="'★ Best quality for ' + pickFor()"><option v-for="s in samplerPicks().qualityOnly" :key="'iq' + s.id" :value="s.id">{{ samplerOpt(s) }}</option></optgroup>
+            <optgroup v-for="g in samplerPicks().restGroups" :key="'ir' + g.k" :label="g.label"><option v-for="s in g.items" :key="'ir' + s.id" :value="s.id">{{ samplerOpt(s) }}</option></optgroup>
           </template>
           <template v-else><option v-for="s in samplers" :key="'ia' + s.id" :value="s.id">{{ s.label }}</option></template>
         </select>

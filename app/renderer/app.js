@@ -350,16 +350,18 @@ const QUALITY_NEG = {
 const KROMOSS_TURBO = "opd-priming-8-steps-dmd-lora_cfg-static_46000";  // 🧪 Kromoss's 8-step LoRA (lodestones, Apache-2.0)
 const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for each model type (no sampler in both)
   sd15: { fast: ["unipc", "dpmpp_2m_karras", "dpmpp_2m_ays"], quality: ["dpmpp_sde_karras", "dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp"] },
-  sdxl: { fast: ["dpmpp_2m_karras", "dpmpp_2m_ays", "unipc"], quality: ["dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp", "euler_a"] },
+  sdxl: { fast: ["dpmpp_2m_karras", "dpmpp_2m_ays", "unipc"], quality: ["dpmpp_2m_sde_karras", "er_sde", "dpmpp_3m_sde_exp"] },  // (ER-SDE: crisp in ~20 steps)
   anime_xl: { fast: ["euler_a", "dpmpp_2m_karras", "unipc"], quality: ["dpmpp_2m_sde_karras", "dpmpp_2m_sde_exp", "euler_beta"] },
-  ernie: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "flow_euler_beta"] },
-  // 🎛 the fast engine's flow models: their own Euler, and Draw Things' flow set (Euler A, DPM++ 2M, UniPC, Substep)
-  flux: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
-  flux2: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  ernie: { fast: ["euler_substep", "flow_euler", "unipc"], quality: ["dpmpp_2m", "er_sde", "flow_euler_beta"] },
+  // 🎛 the fast engine's flow models: their own Euler, and Draw Things' flow set. Fastest: Euler Substep (under 10
+  // steps), the model's own Euler, UniPC (a quarter fewer steps); best quality: DPM++ 2M, ER-SDE (crisp, as on
+  // Civitai), Euler A (a little new noise each step: livelier skin and texture)
+  flux: { fast: ["euler_substep", "flow_euler", "unipc"], quality: ["dpmpp_2m", "er_sde", "euler_a"] },
+  flux2: { fast: ["euler_substep", "flow_euler", "unipc"], quality: ["dpmpp_2m", "er_sde", "euler_a"] },
   flux3: { fast: ["flow_euler"], quality: [] },
   ideogram4: { fast: ["flow_euler"], quality: [] },
-  zimage: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
-  qwen21: { fast: ["euler_substep", "flow_euler"], quality: ["dpmpp_2m", "unipc", "euler_a"] },
+  zimage: { fast: ["euler_substep", "flow_euler", "unipc"], quality: ["dpmpp_2m", "er_sde", "euler_a"] },
+  qwen21: { fast: ["euler_substep", "flow_euler", "unipc"], quality: ["dpmpp_2m", "er_sde", "euler_a"] },
   // these run their own sampler (the way each model was made); MiniMax-H3 always uses its own 6-step schedule
   krea2: { fast: ["flow_euler"], quality: [] },
   fibo2: { fast: ["flow_euler"], quality: [] },
@@ -2516,7 +2518,7 @@ const protoartApp = createApp({
               "<b>➕ Add a person to a group picture</b> (Chain → + Add a step → templates, under faces): in the first 🖼 step press ▭ Mark a face or area… and drag a box over the empty space where they should stand (about as tall as the others); put who joins in the second 🖼 step; ▶ Run. Only the boxed area is redrawn, so everyone else stays as they are.",
               "<b>🌙 Moondream 2 reads pictures too</b> (as in Draw Things): pick it under 🖼 From image → Describe → “read by”, or in Settings → Options → Pictures are read by. A small, quick reader (about 3.9 GB the first time) with short, plain descriptions; Qwen3.5 4B stays the most detailed one for 8 GB Macs. Quick (Florence-2) and Danbooru tags are still there.",
               "<b>🎬 Video export format</b> (Settings): 💾 on a clip in the Video tab (or 🎬 Save video as… in its details) saves a copy as H.264, HEVC (about half the size), ProRes 422 or ProRes 4444 for editing (ProRes on Macs with 16 GB or more: the files are about ten times bigger). Its sound is saved beside it as a .wav with the same name.",
-              "<b>🎛 Every sampler from Draw Things' list</b>: UniPC, DPM++ 2M Karras, Euler A, DPM++ SDE Karras, PLMS, DDIM, LCM, TCD and their Trailing, AYS and Substep versions. SD 1.5 and SDXL had them; FLUX, Klein, Z-Image, Qwen, ERNIE and MOSS-Image now list them too, run the way Draw Things runs them on those models (there “Trailing” and “AYS” are the model's own schedule). DPM++ SDE needs two model calls a step, so it's on SD and MOSS-Image only. Each one has its own ★ Recommended steps and guidance (press ★ Recommended under the sampler): for example 10 steps for the AYS ones, 4–8 steps at guidance 1.5 for LCM and TCD, about 20 for ER-SDE on SDXL, and on FLUX, Klein and Z-Image the model's own count (a quarter fewer for DPM++ 2M and UniPC).",
+              "<b>🎛 Every sampler from Draw Things' list</b>: UniPC, DPM++ 2M Karras, Euler A, DPM++ SDE Karras, PLMS, DDIM, LCM, TCD and their Trailing, AYS and Substep versions. SD 1.5 and SDXL had them; FLUX, Klein, Z-Image, Qwen, ERNIE and MOSS-Image now list them too, run the way Draw Things runs them on those models (there “Trailing” and “AYS” are the model's own schedule). DPM++ SDE needs two model calls a step, so it's on SD and MOSS-Image only. The Sampler menu says which to use: ⚡ Fastest and ★ Best quality for your model at the top (on FLUX, Klein, Z-Image and Qwen: Euler Substep, the model's own Euler and UniPC for speed; DPM++ 2M, ER-SDE and Euler A for quality), then the rest grouped by what they're for, each line with its recommended steps and what it's good at. Each one has its own ★ Recommended steps and guidance (press ★ Recommended under the sampler): for example 10 steps for the AYS ones, 4–8 steps at guidance 1.5 for LCM and TCD, about 20 for ER-SDE on SDXL, and on FLUX, Klein and Z-Image the model's own count (a quarter fewer for DPM++ 2M and UniPC).",
               "<b>🧭 Atlas: build a prompt from menus</b> (Create → prompt tools, beside 🎨 Styles): pick who is in it, where it happens and how it looks from menus (about 700 choices), or a whole look in one click (60, from a professional headshot to a tarot card, film noir or a clay scene). It writes sentences for FLUX, Klein, Z-Image, Qwen and the other models that read them, and short tags for SD 1.5 and SDXL. 🎲 Surprise me fills what you haven't picked; “🎲 any” gives a new pick for each picture. ★ Save look keeps your own. Written for the app: no brand, character or artist names.",
               "<b>📐 Perspective</b> (Tools → ⚡ Quick tools, or 📐 Perspective beside ✂ Crop; also Image to image's 📐 straighten, and the Library's picture menu): straighten leaning buildings and walls seen at an angle. Drag the yellow guides onto edges that should be straight: <b>⇕ Verticals</b> (two upright lines), <b>⇔ Horizontals</b> (two level ones), <b>✥ Both</b>, or <b>▭ Rectangle</b> (the four corners of a window, a painting, a sign). <b>⚡ Auto</b> finds the edges for you (Auto correct: verticals, horizontals or both). <b>Intensity</b> goes from none to fully straight, 👁 Result shows it live, and ✂ Crop to fit cuts it to the biggest straight-edged rectangle. Saved as a new picture; the original stays.",
               "<b>🕺 Swap a character</b> (Image to image, its own big card): two clear jobs. <b>🔄 Put this person in that picture</b>: Picture 1 is the picture to change (who goes out: their pose, place, background and light stay), Picture 2 is who goes in (their face, hair, body and outfit). <b>🦴 Copy a pose</b>: Picture 1 is the person, Picture 2 the pose. Under <b>How</b> the way that suits most Macs is picked for you (✨ Standard: no download); the Replace subject LoRA, MiniMax-H3 and “only a painted part” are there too, and ⇄ swaps the two pictures if they went in the wrong way round. Chain → 📚 Templates → Faces &amp; people has the same two as plain two-picture templates. Only people who agreed to it.",
@@ -7567,8 +7569,27 @@ const protoartApp = createApp({
       const fast = p.fast.map((id) => by[id]).filter(Boolean).slice(0, 3);
       const quality = p.quality.map((id) => by[id]).filter(Boolean).filter((x) => !fast.some((f) => f.id === x.id)).slice(0, 3);
       const shown = new Set([...fast, ...quality].map((x) => x.id));
-      return { fast, quality, rest: (this.samplers || []).filter((x) => !shown.has(x.id)),
-               qualityOnly: quality.filter((x) => !fast.some((f) => f.id === x.id)) };
+      const rest = (this.samplers || []).filter((x) => !shown.has(x.id));
+      // 🎛 the rest by what they're for, so each one says when to use it (Draw Things' long list made readable)
+      const kind = (id) => /_substep$/.test(id) ? "few" : /^(lcm|tcd)/.test(id) ? "lora" : /_ays$/.test(id) ? "ays"
+        : /_trailing$/.test(id) ? "trailing" : "other";
+      const LABEL = { few: "⚡ Under 10 steps (Turbo, Lightning, Hyper models)", lora: "🧪 With an LCM or TCD LoRA (4–8 steps, guidance 1–2)",
+                      ays: "📐 Align Your Steps: good in about 10 steps", trailing: "↘ Trailing: for v-prediction models and few steps", other: "All other samplers" };
+      const restGroups = ["few", "ays", "lora", "trailing", "other"].map((k) => ({ k, label: LABEL[k], items: rest.filter((x) => kind(x.id) === k) }))
+        .filter((g) => g.items.length);
+      return { fast, quality, rest, restGroups, qualityOnly: quality.filter((x) => !fast.some((f) => f.id === x.id)) };
+    },
+    samplerSteps(sm) {  // 🎛 the recommended step count shown beside a sampler (SD: its own; flow models: the model's × its factor)
+      if (!sm) return 0;
+      if (sm.steps) return sm.steps[0];
+      const d = Number(this.currentModel?.defaults?.steps) || 0;
+      if (!d) return 0;
+      const n = Math.max(1, Math.round(d * (sm.factor != null ? sm.factor : 1)));
+      return sm.max_steps ? Math.min(n, sm.max_steps) : n;
+    },
+    samplerOpt(sm) {  // the menu line: its name, ~steps, and what it's for
+      const n = this.samplerSteps(sm);
+      return sm.label + (n ? ` · ~${n} steps` : "") + (sm.note ? ` · ${sm.note}` : "");
     },
     pickFor() {
       // name for the sampler picks: Pony / Illustrious models get their own (anime-style SDXL)
