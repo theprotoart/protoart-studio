@@ -89,52 +89,274 @@
     return [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det,
             C / det, -(a * h - b * g) / det, (a * e - b * d) / det];
   }
-  function surface(base, graphic, W, H, o) {
-    const out = mk(W, H), x = out.getContext("2d");
+  // 🧷 The surface model. The 4 corners frame the stairs (or a wall, a road). Inside them it finds each step edge (a
+  // straight line where the light changes the same way all along it), so every tread and every riser is its own flat
+  // plane. The planes are "unfolded" into one flat strip (risers 1 unit tall, treads o.depth units deep), the picture is
+  // laid on that strip, and each plane maps it back with its own perspective: it folds crisply over each step.
+  function lumOf(base, W, H) {
+    const c = mk(W, H), x = c.getContext("2d");
     x.drawImage(base, 0, 0, W, H);
-    if (!graphic) return out;
-    const bd = x.getImageData(0, 0, W, H), B = bd.data;
+    const d = x.getImageData(0, 0, W, H), D = d.data, n = W * H, L = new Float32Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = (0.299 * D[j] + 0.587 * D[j + 1] + 0.114 * D[j + 2]) / 255;
+    return { L, data: d, ctx: x, canvas: c };
+  }
+  function applyH(m, u, v) { const w = m[6] * u + m[7] * v + m[8]; return [(m[0] * u + m[1] * v + m[2]) / w, (m[3] * u + m[4] * v + m[5]) / w]; }
+  function sampleL(L, W, H, x, y) {
+    x = clamp(x, 0, W - 1.001); y = clamp(y, 0, H - 1.001);
+    const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * W + x0;
+    return (L[i] * (1 - fx) + L[i + 1] * fx) * (1 - fy) + (L[i + W] * (1 - fx) + L[i + W + 1] * fx) * fy;
+  }
+  function lineX(p0, p1, x) {  // the point on the line p0–p1 where it crosses the upright line at x
+    const dx = p1[0] - p0[0];
+    if (Math.abs(dx) < 1e-6) return null;
+    const t = (x - p0[0]) / dx;
+    return [x, p0[1] + t * (p1[1] - p0[1])];
+  }
+  function surfaceModel(Lsoft, W, H, o) {
+    const pts = o.corners.map(([u, v]) => [u * W, v * H]);
+    const Hm = squareToQuad(pts);
+    // the quad straightened out: NU columns × NV rows of light (NaN outside the photo)
+    const NU = 56, side = Math.max(Math.hypot(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]), Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]));
+    const NV = Math.round(clamp(side * 1.2, 160, 1100));
+    const R = new Float32Array(NU * NV);
+    for (let r = 0; r < NV; r++) for (let c = 0; c < NU; c++) {
+      const [x, y] = applyH(Hm, (c + 0.5) / NU, (r + 0.5) / NV);
+      R[r * NU + c] = x < 0 || y < 0 || x > W - 1 || y > H - 1 ? NaN : sampleL(Lsoft, W, H, x, y);
+    }
+    // step edges: straight lines across, v = v0 + s·(u − ½), where the light changes the same way all along
+    // (going down the photo: lit tread → shaded riser at a step's nose, riser → the next tread at its foot)
+    const find = o.find == null ? 0.5 : o.find;
+    let edges = [];
+    if (find > 0.001) {
+      const g = 1, D = new Float32Array(NU * NV).fill(NaN);
+      for (let r = g; r < NV - g; r++) for (let c = 0; c < NU; c++) D[r * NU + c] = R[(r + g) * NU + c] - R[(r - g) * NU + c];
+      const best = [new Float32Array(NV), new Float32Array(NV)], bsl = [new Float32Array(NV), new Float32Array(NV)];
+      const maxS = 0.14, nS = 29;
+      for (let r = 0; r < NV; r++) {
+        for (let k = 0; k < nS; k++) {
+          const sl = -maxS + (2 * maxS * k) / (nS - 1);
+          let sum = 0, abs = 0, used = 0;
+          for (let c = 0; c < NU; c++) {
+            const rr = Math.round(r + sl * ((c + 0.5) / NU - 0.5) * NV);
+            if (rr < 0 || rr >= NV) continue;
+            const d = D[rr * NU + c];
+            if (d !== d) continue;
+            sum += d; abs += Math.abs(d); used++;
+          }
+          if (used < NU * 0.4) continue;
+          const sc = (Math.abs(sum) / used) * (Math.abs(sum) / (abs + 1e-6));   // strong, and the same way all along
+          const w = sum > 0 ? 0 : 1;
+          if (sc > best[w][r]) { best[w][r] = sc; bsl[w][r] = sl; }
+        }
+      }
+      let mx = 0; for (let r = 0; r < NV; r++) mx = Math.max(mx, best[0][r], best[1][r]);
+      const thr = mx * (0.5 - 0.42 * find), gap = Math.max(2, Math.round(NV * 0.006)), margin = Math.max(2, Math.round(NV * 0.01));
+      const peaks = (w, t) => {
+        const out = [], S = best[w];
+        for (let r = margin; r < NV - margin; r++) {
+          if (S[r] < t) continue;
+          let ok = true;
+          for (let q = Math.max(0, r - gap); q <= Math.min(NV - 1, r + gap); q++) if (S[q] > S[r] || (S[q] === S[r] && q < r)) { ok = false; break; }
+          if (ok) out.push({ r, w, sc: S[r], sl: bsl[w][r] });
+        }
+        return out;
+      };
+      let cand = peaks(0, thr).concat(peaks(1, thr)).sort((p, q) => p.r - q.r);
+      // two edges the same way in a row: one between them was missed (a thin far-away tread); find it, or drop the weaker
+      const weak = [peaks(0, thr * 0.25), peaks(1, thr * 0.25)];
+      for (let pass = 0; pass < 3; pass++) {
+        const fixed = [];
+        for (let i = 0; i < cand.length; i++) {
+          const e = cand[i], prev = fixed[fixed.length - 1];
+          if (prev && prev.w === e.w) {
+            const mid = weak[1 - e.w].filter((q) => q.r > prev.r + gap && q.r < e.r - gap).sort((p, q) => q.sc - p.sc)[0];
+            if (mid) fixed.push(mid, e);
+            else if (e.sc > prev.sc) fixed[fixed.length - 1] = e;
+          } else fixed.push(e);
+        }
+        cand = fixed;
+      }
+      edges = cand.map((e) => { const v = (e.r + 0.5) / NV; return { a: [v - e.sl / 2, v + e.sl / 2], w: e.w }; });
+    }
+    // which way round: a nose has the lit tread above it (the light falls going down), unless swapped
+    const noseW = o.swap ? 0 : 1;
+    edges.forEach((e) => { e.kind = e.w === noseW ? "nose" : "foot"; });
+    const bounds = [{ a: [0, 0], kind: "side" }].concat(edges, [{ a: [1, 1], kind: "side" }]);
+    // each edge's two ends. A step's foot (and the corners' sides) lies on the corner lines; a nose sits straight
+    // above the foot below it (the riser between them stands upright), not on the corner line
+    bounds.forEach((e) => { e.p = [applyH(Hm, 0, e.a[0]), applyH(Hm, 1, e.a[1])]; });
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const e = bounds[i], below = bounds[i + 1];
+      if (e.kind !== "nose" || below.kind === "nose") continue;
+      const q0 = lineX(e.p[0], e.p[1], below.p[0][0]), q1 = lineX(e.p[0], e.p[1], below.p[1][0]);
+      if (q0 && q1) e.p = [q0, q1];
+    }
+    const planes = [];
+    for (let i = 0; i + 1 < bounds.length; i++) {
+      const top = bounds[i], bot = bounds[i + 1];
+      const q = [top.p[0], top.p[1], bot.p[1], bot.p[0]];
+      const kind = !edges.length ? "flat" : bot.kind === "nose" ? "tread" : bot.kind === "foot" ? "riser" : top.kind === "nose" ? "riser" : "tread";
+      const wpx = (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) + Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1])) / 2;
+      const hpx = Math.hypot((q[2][0] + q[3][0] - q[0][0] - q[1][0]) / 2, (q[2][1] + q[3][1] - q[0][1] - q[1][1]) / 2);
+      const H1 = squareToQuad(q);
+      planes.push({ a: top.a, b: bot.a, quad: q, H: H1, Hi: invert3(H1), kind, wpx, hpx, cut: top.kind === "side" || bot.kind === "side" });
+    }
+    const n = planes.length, depth = o.depth == null ? 1.6 : o.depth;
+    const med = (xs) => { xs = xs.slice().sort((p, q) => p - q); return xs.length ? xs[xs.length >> 1] : 0; };
+    // how long each plane is unfolded: risers 1, treads `depth`; a plane cut by the corners' line, a share of that
+    planes.forEach((p) => {
+      p.len = p.kind === "tread" ? depth : 1;
+      if (p.cut && n > 2) {
+        const ref = med(planes.filter((q) => !q.cut && q.kind === p.kind).map((q) => q.hpx));
+        if (ref > 0) p.len *= clamp(p.hpx / ref, 0.05, 1);
+      }
+    });
+    // how wide the stairs are, in riser heights (from the risers' shape in the photo; a flat surface: its own shape)
+    const ris = planes.filter((p) => p.kind === "riser" && !p.cut).map((p) => p.wpx / Math.max(1, p.hpx));
+    let width = ris.length ? med(ris) : n === 1 ? planes[0].wpx / Math.max(1, planes[0].hpx) : med(planes.map((p) => p.wpx)) / Math.max(1, planes.reduce((s, p) => s + p.hpx, 0)) * planes.reduce((s, p) => s + p.len, 0);
+    let y = 0;
+    for (let i = n - 1; i >= 0; i--) { planes[i].y0 = y; y += planes[i].len; }
+    width = Math.max(0.05, width);
+    planes.forEach((p) => { p.ox = 0; p.ax = width; p.oy = p.y0; p.ay = p.len; });
+    return { kind: "stairs", Hm, Hi: invert3(Hm), planes, edges, lines: edges.map((e) => e.a), width, length: Math.max(0.05, y) };
+  }
+  // 🏢 Corners and walls: points along the top and the bottom of the walls (o.folds.top / .bottom, left to right);
+  // each pair of neighbours is one flat wall, each inner pair a fold (a building's corner). Each wall's true width
+  // (for its height) comes from its perspective: the camera's focal length is found from the walls' right angles.
+  function trueAspect(Hq, W, H, f) {
+    const cx = W / 2, cy = H / 2;
+    const k = (hx, hy, hz) => Math.hypot((hx - cx * hz) / f, (hy - cy * hz) / f, hz);
+    return k(Hq[0], Hq[3], Hq[6]) / Math.max(1e-9, k(Hq[1], Hq[4], Hq[7]));
+  }
+  function focalOf(Hq, W, H) {  // from the wall's corners being right angles (none if it's seen straight on)
+    const cx = W / 2, cy = H / 2, a = [Hq[0] - cx * Hq[6], Hq[3] - cy * Hq[6], Hq[6]], b = [Hq[1] - cx * Hq[7], Hq[4] - cy * Hq[7], Hq[7]];
+    if (Math.abs(a[2] * b[2]) < 1e-12) return 0;
+    const f2 = -(a[0] * b[0] + a[1] * b[1]) / (a[2] * b[2]);
+    return f2 > 0 ? Math.sqrt(f2) : 0;
+  }
+  function foldsModel(W, H, o) {
+    const T = o.folds.top.map(([u, v]) => [u * W, v * H]), B = o.folds.bottom.map(([u, v]) => [u * W, v * H]);
+    const planes = [];
+    for (let i = 0; i + 1 < T.length; i++) {
+      const q = [T[i], T[i + 1], B[i + 1], B[i]], Hq = squareToQuad(q);
+      planes.push({ quad: q, H: Hq, Hi: invert3(Hq), kind: "wall" });
+    }
+    const fs = planes.map((p) => focalOf(p.H, W, H)).filter((f) => f > Math.max(W, H) * 0.3 && f < Math.max(W, H) * 6).sort((a, b) => a - b);
+    const f = fs.length ? fs[fs.length >> 1] : Math.max(W, H) * 1.2;
+    let x = 0;
+    planes.forEach((p) => {
+      const asp = clamp(trueAspect(p.H, W, H, f), 0.05, 20);
+      p.ox = x; p.ax = asp; p.oy = 0; p.ay = 1; x += asp;
+    });
+    // the area the picture may cover: the whole strip of walls
+    return { kind: "folds", planes, edges: [], lines: [], width: Math.max(0.05, x), length: 1, focal: f };
+  }
+  function planeOf(m, px, py) {  // which flat part a photo pixel is on, and where on it (s across, t down)
+    if (m.kind === "folds") {
+      let best = null, bd = Infinity;
+      for (const p of m.planes) {
+        const h = p.Hi, w = h[6] * px + h[7] * py + h[8];
+        const s = (h[0] * px + h[1] * py + h[2]) / w, t = (h[3] * px + h[4] * py + h[5]) / w;
+        if (s >= 0 && s <= 1 && t >= 0 && t <= 1) return [p, s, t];
+        const d = Math.max(0, -s, s - 1) + Math.max(0, -t, t - 1);
+        if (d < bd) { bd = d; best = [p, s, t]; }
+      }
+      return best ? [best[0], best[1], best[2], true] : null;
+    }
+    const [u, v] = applyH(m.Hi, px, py);
+    const p = planeAt(m, u, v), [s, t] = applyH(p.Hi, px, py);
+    return [p, s, t, u < 0 || v < 0 || u > 1 || v > 1];
+  }
+  function flatToImage(m, X, Y) {  // (X across in 0..width, Y up in 0..length) → photo pixels
+    const P = m.planes;
+    let p;
+    if (m.kind === "folds") p = P.find((q) => X >= q.ox && X <= q.ox + q.ax) || (X < 0 ? P[0] : P[P.length - 1]);
+    else p = P.find((q) => Y >= q.oy && Y <= q.oy + q.ay) || (Y < 0 ? P[P.length - 1] : P[0]);
+    return applyH(p.H, (X - p.ox) / p.ax, 1 - (Y - p.oy) / p.ay);
+  }
+  function imageToFlat(m, px, py) {
+    const r = planeOf(m, px, py);
+    if (!r) return [0, 0];
+    const [p, s, t] = r;
+    return [p.ox + s * p.ax, p.oy + (1 - t) * p.ay];
+  }
+  function planeAt(m, u, v) {
+    const P = m.planes;
+    for (let i = 0; i < P.length; i++) { const b = P[i].b; if (v <= b[0] + (b[1] - b[0]) * u) return P[i]; }
+    return P[P.length - 1];
+  }
+  function drawSteps(x, m, W) {  // the found step edges as dashed lines (the preview only): yellow noses, blue feet
+    x.save(); x.lineWidth = Math.max(1, W / 450); x.setLineDash([W / 120, W / 160]);
+    m.edges.forEach((e) => { x.strokeStyle = e.kind === "nose" ? "rgba(255,210,60,.95)" : "rgba(80,200,255,.95)"; x.beginPath(); x.moveTo(e.p[0][0], e.p[0][1]); x.lineTo(e.p[1][0], e.p[1][1]); x.stroke(); });
+    x.restore();
+  }
+  function surface(base, graphic, W, H, o, model) {
+    const { L, data: bd, ctx: x, canvas: out } = lumOf(base, W, H);
+    const r = Math.max(1, Math.round(Math.max(W, H) / 500));
+    const Ls = boxBlur(L, W, H, r);
+    const m = model || modelFor(L, W, H, o);
+    if (!graphic) { if (o.showSteps) drawSteps(x, m, W); return out; }
+    const B = bd.data;
     const gw = graphic.width, gh = graphic.height, gc = mk(gw, gh).getContext("2d");
     gc.drawImage(graphic, 0, 0);
     const G = gc.getImageData(0, 0, gw, gh).data;
-    // the photo's light and dark, softened: it bends the graphic (displacement) and shades it
-    const n = W * H, L = new Float32Array(n);
-    for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = (0.299 * B[j] + 0.587 * B[j + 1] + 0.114 * B[j + 2]) / 255;
-    const r = Math.max(1, Math.round(Math.max(W, H) / 400)), r2 = Math.max(2, Math.round(Math.max(W, H) / 160));
-    const Ls = boxBlur(boxBlur(L, W, H, r), W, H, r);
-    const Lb = boxBlur(boxBlur(L, W, H, r2), W, H, r2);  // (bending follows the big shapes, the steps, not the grain)
-    const pts = o.corners.map(([u, v]) => [u * W, v * H]);
-    const Hm = squareToQuad(pts), Hi = invert3(Hm);
+    const pts = m.kind === "folds" ? [].concat(...m.planes.map((p) => p.quad)) : o.corners.map(([u, v]) => [u * W, v * H]);
     let minX = W, minY = H, maxX = 0, maxY = 0;
     for (const [px, py] of pts) { minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py); }
-    const pad = Math.ceil(Math.max(W, H) * 0.12 * (o.bend || 0)) + 2;
-    minX = clamp(Math.floor(minX) - pad, 0, W - 1); maxX = clamp(Math.ceil(maxX) + pad, 0, W - 1);
-    minY = clamp(Math.floor(minY) - pad, 0, H - 1); maxY = clamp(Math.ceil(maxY) + pad, 0, H - 1);
-    // the shading reference: the photo's middle light inside the quad
-    let sum = 0, cnt = 0;
-    for (let y = minY; y <= maxY; y += 3) for (let xx = minX; xx <= maxX; xx += 3) { sum += Ls[y * W + xx]; cnt++; }
-    const Lref = Math.max(0.08, sum / Math.max(1, cnt));
-    const bend = (o.bend || 0) * Math.max(W, H) * 0.12, shadeAmt = o.shade == null ? 0.7 : o.shade, op = o.opacity == null ? 1 : o.opacity;
+    minX = clamp(Math.floor(minX), 0, W - 1); maxX = clamp(Math.ceil(maxX), 0, W - 1);
+    minY = clamp(Math.floor(minY), 0, H - 1); maxY = clamp(Math.ceil(maxY), 0, H - 1);
+    // the paint's light: the photo's light over its well-lit parts (so paint on a riser in shade is darker)
+    const hist = [];
+    for (let y = minY; y <= maxY; y += 3) for (let xx = minX; xx <= maxX; xx += 3) hist.push(Ls[y * W + xx]);
+    hist.sort((p, q) => p - q);
+    const Lref = Math.max(0.08, hist.length ? hist[Math.floor(hist.length * 0.8)] : 0.5);
+    const shadeAmt = o.shade == null ? 0.8 : o.shade, op = o.opacity == null ? 1 : o.opacity;
+    // where the picture sits on the unfolded strip
+    const at = o.at || [0.5, 0.5], size = (o.size == null ? 0.8 : o.size) * m.width, turn = ((o.turn || 0) * Math.PI) / 180;
+    const cx = at[0] * m.width, cy = at[1] * m.length, gW = size, gH = (size * gh) / gw, cs = Math.cos(turn), sn = Math.sin(turn);
+    const wear = o.wear == null ? 0.35 : o.wear;
     for (let y = minY; y <= maxY; y++) {
       for (let xx = minX; xx <= maxX; xx++) {
-        const i = y * W + xx;
-        const dsp = (Lb[i] - Lref) * bend;  // (lighter treads and darker risers push it different ways: it breaks at each step)
-        const X = xx, Y = y - dsp;
-        const den = Hi[6] * X + Hi[7] * Y + Hi[8];
-        const u = (Hi[0] * X + Hi[1] * Y + Hi[2]) / den, v = (Hi[3] * X + Hi[4] * Y + Hi[5]) / den;
-        if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
-        const gx = Math.min(gw - 1, (u * gw) | 0), gy = Math.min(gh - 1, (v * gh) | 0), k = (gy * gw + gx) * 4;
-        const a = G[k + 3] / 255 * op;
-        if (a <= 0) continue;
-        const shade = Math.pow(clamp(L[i] / Lref, 0.15, 1.3), shadeAmt);  // the photo's shadows and texture come through
-        const j = i * 4;
-        B[j] = B[j] * (1 - a) + Math.min(255, G[k] * shade) * a;
-        B[j + 1] = B[j + 1] * (1 - a) + Math.min(255, G[k + 1] * shade) * a;
-        B[j + 2] = B[j + 2] * (1 - a) + Math.min(255, G[k + 2] * shade) * a;
+        const r0 = planeOf(m, xx + 0.5, y + 0.5);
+        if (!r0 || r0[3]) continue;   // (outside the corners)
+        const [p, s, t] = r0;
+        const fx = p.ox + s * p.ax - cx, fy = p.oy + (1 - t) * p.ay - cy;   // on the unfolded strip, from the picture's centre
+        const gx = ((fx * cs + fy * sn) / gW + 0.5) * gw - 0.5;            // turned (counter-clockwise), up the stairs = up the picture
+        const gy = (0.5 - (-fx * sn + fy * cs) / gH) * gh - 0.5;
+        if (gx < -1 || gy < -1 || gx > gw || gy > gh) continue;
+        // bilinear, with see-through outside the picture (soft, clean edges)
+        const x0 = Math.floor(gx), y0 = Math.floor(gy), ax = gx - x0, ay = gy - y0;
+        let cr = 0, cg = 0, cb = 0, ca = 0;
+        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+          const sx = x0 + dx, sy = y0 + dy;
+          if (sx < 0 || sy < 0 || sx >= gw || sy >= gh) continue;
+          const wgt = (dx ? ax : 1 - ax) * (dy ? ay : 1 - ay), k = (sy * gw + sx) * 4, al = (G[k + 3] / 255) * wgt;
+          cr += G[k] * al; cg += G[k + 1] * al; cb += G[k + 2] * al; ca += al;
+        }
+        if (ca <= 0.002) continue;
+        cr /= ca; cg /= ca; cb /= ca;
+        const i = y * W + xx, j = i * 4;
+        // the photo's shadows and texture come through; worn paint lets a little of the ground show in its dark grain
+        const rel = L[i] / Lref, shade = Math.pow(clamp(rel, 0.12, 1.25), shadeAmt);
+        const grain = clamp((L[i] - Ls[i]) * 6, -1, 1);
+        const a = ca * op * (1 - wear * clamp(-grain, 0, 1) * 0.8);
+        B[j] = B[j] * (1 - a) + Math.min(255, cr * shade) * a;
+        B[j + 1] = B[j + 1] * (1 - a) + Math.min(255, cg * shade) * a;
+        B[j + 2] = B[j + 2] * (1 - a) + Math.min(255, cb * shade) * a;
       }
     }
     x.putImageData(bd, 0, 0);
+    if (o.showSteps) drawSteps(x, m, W);
     return out;
+  }
+  function surfaceModelFor(base, W, H, o) {  // the model alone (for the window's handles and step count)
+    const { L } = lumOf(base, W, H);
+    const r = Math.max(1, Math.round(Math.max(W, H) / 500));
+    return modelFor(L, W, H, o);
+  }
+  function modelFor(L, W, H, o) {
+    if (o.shape === "folds" && o.folds && o.folds.top && o.folds.top.length >= 2) return foldsModel(W, H, o);
+    return surfaceModel(L, W, H, o.shape === "flat" ? Object.assign({}, o, { find: 0 }) : o);
   }
   function boxBlur(src, w, h, r) {  // one box pass across and down (running sums)
     r = Math.max(1, Math.round(r));
@@ -160,10 +382,18 @@
     const lines = String(o.text || "").split("\n").filter((l) => l.trim()).slice(0, 4);
     if (!lines.length) lines.push(" ");
     const tw = Math.max(...lines.map((l) => c0.measureText(l).width));
-    const c = mk(tw + pad * 2, lines.length * size * 1.1 + pad * 1.4), x = c.getContext("2d");
-    if (o.band && o.band !== "none") { x.fillStyle = o.band; x.fillRect(0, 0, c.width, c.height); }
+    const bh = lines.length * size * 1.1 + pad * 1.4, head = o.arrow ? bh * 1.15 : 0;   // ➜ an arrow: the band ends in a point
+    const c = mk(tw + pad * 2 + head, o.arrow ? bh * 1.9 : bh), x = c.getContext("2d");
+    const top = (c.height - bh) / 2;
+    if (o.band && o.band !== "none") {
+      x.fillStyle = o.band;
+      if (o.arrow) {
+        x.beginPath(); x.moveTo(0, top); x.lineTo(c.width - head, top); x.lineTo(c.width - head, 0); x.lineTo(c.width, c.height / 2);
+        x.lineTo(c.width - head, c.height); x.lineTo(c.width - head, top + bh); x.lineTo(0, top + bh); x.closePath(); x.fill();
+      } else x.fillRect(0, 0, c.width, c.height);
+    }
     x.font = font; x.fillStyle = o.ink || "#ffffff"; x.textBaseline = "middle"; x.textAlign = "center";
-    lines.forEach((l, i) => x.fillText(l, c.width / 2, pad * 0.7 + size * 1.1 * (i + 0.5)));
+    lines.forEach((l, i) => x.fillText(l, (c.width - head) / 2, top + pad * 0.7 + size * 1.1 * (i + 0.5)));
     return c;
   }
 
@@ -275,5 +505,5 @@
     return out;
   }
 
-  window.ComposeLogic = { BLENDS, FADES, PALETTES: Object.keys(PALETTES), doubleExposure, surface, wordsPicture, fireTrail, squareToQuad, invert3, mk };
+  window.ComposeLogic = { BLENDS, FADES, PALETTES: Object.keys(PALETTES), doubleExposure, surface, surfaceModelFor, flatToImage, imageToFlat, wordsPicture, fireTrail, squareToQuad, invert3, mk };
 })();

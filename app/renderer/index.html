@@ -4997,6 +4997,12 @@
               <button class="chip tx-quick-words" :disabled="!tool.source" @click="txQuick('text', false)" title="Words straight on the picture, in any font, size and colour, with effects">✏️ Words</button>
               <button v-for="k in ProtoText.SHAPES" :key="'q' + k[0]" class="chip" :disabled="!tool.source" @click="txQuick(k[0], false)" :title="k[2] + ' (with a text inside it), straight on the picture'">{{ k[1] }}</button>
             </div>
+            <label>Wrap onto the photo <span class="hint">· in perspective, folded over its edges</span></label>
+            <div class="chips">
+              <button class="chip" :disabled="!tool.source" @click="cpsWrap('folds', tool.source && tool.source.path)" title="Words or a picture wrapped round the corner of a building, a box or a pillar">🏢 Round a building</button>
+              <button class="chip" :disabled="!tool.source" @click="cpsWrap('stairs', tool.source && tool.source.path)" title="Words or a picture painted down a flight of stairs, folded over every step">🪜 Down the stairs</button>
+              <button class="chip" :disabled="!tool.source" @click="cpsWrap('flat', tool.source && tool.source.path)" title="Words or a picture on a wall, a floor, a road or a billboard, in perspective">▭ On a wall or floor</button>
+            </div>
           </div>
           <label class="tx-replace-head">Replace words already in the picture <span class="hint">· optional</span></label>
           <div class="tx-steps">
@@ -6637,6 +6643,12 @@
             <div class="chips tx-shape-picks">
               <button class="chip tx-quick-words" :disabled="!form.init_image" @click="txQuick('text', true)" title="Words straight on the picture, in any font, size and colour, with effects">✏️ Words</button>
               <button v-for="k in ProtoText.SHAPES" :key="'q' + k[0]" class="chip" :disabled="!form.init_image" @click="txQuick(k[0], true)" :title="k[2] + ' (with a text inside it), straight on the picture'">{{ k[1] }}</button>
+            </div>
+            <label>Wrap onto the photo <span class="hint">· in perspective, folded over its edges</span></label>
+            <div class="chips">
+              <button class="chip" :disabled="!form.init_image" @click="cpsWrap('folds', form.init_image)" title="Words or a picture wrapped round the corner of a building, a box or a pillar">🏢 Round a building</button>
+              <button class="chip" :disabled="!form.init_image" @click="cpsWrap('stairs', form.init_image)" title="Words or a picture painted down a flight of stairs, folded over every step">🪜 Down the stairs</button>
+              <button class="chip" :disabled="!form.init_image" @click="cpsWrap('flat', form.init_image)" title="Words or a picture on a wall, a floor, a road or a billboard, in perspective">▭ On a wall or floor</button>
             </div>
           </div>
           <label class="tx-replace-head">Replace words already in the picture <span class="hint">· optional</span></label>
@@ -8993,6 +9005,7 @@
           <svg v-if="cps.mode !== 'double'" class="cps-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
             <path v-if="cps.mode === 'fire'" :d="cpsCurve()" class="cps-curve" vector-effect="non-scaling-stroke"></path>
             <polygon v-if="cps.mode === 'surface'" :points="cpsQuad()" class="cps-quad" vector-effect="non-scaling-stroke"></polygon>
+            <line v-for="(l, i) in cpsFoldLines()" :key="'fold' + i" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2" class="cps-quad cps-fold" vector-effect="non-scaling-stroke"></line>
           </svg>
           <button v-for="h in cpsHandles()" :key="h.id" class="cps-handle" :class="'h-' + h.id" :style="{left: (h.x * 100) + '%', top: (h.y * 100) + '%'}"
                   @pointerdown="cpsHandleDown($event, h)" :title="'Drag: ' + h.label" :aria-label="'Drag ' + h.label">{{ h.label.length <= 2 ? h.label : '' }}</button>
@@ -9016,13 +9029,17 @@
             <button class="ghost small" @click="cpsFromLibrary('top')">📚 Library</button>
             <label class="ghost small btn-like">📁 Mac<input type="file" accept="image/*" hidden @change="cpsPickFile($event, 'top')"></label></div>
           <template v-if="cps.mode === 'surface'">
+            <div class="seg cps-shape"><button :class="{on: cps.o.shape === 'stairs' || !cps.o.shape}" @click="cpsShape('stairs')" title="Stairs: drag 4 corners round the flight; it finds every step and folds over each one">🪜 Stairs</button>
+              <button :class="{on: cps.o.shape === 'folds'}" @click="cpsShape('folds')" title="Round the corner of a building, a box, a pillar: points along the top and bottom of the walls; each fold is a corner">🏢 Corners &amp; walls</button>
+              <button :class="{on: cps.o.shape === 'flat'}" @click="cpsShape('flat')" title="One flat surface in perspective: a wall, a floor, a road, a billboard">▭ Flat</button></div>
             <div class="seg"><button :class="{on: cps.o.useWords}" @click="cpsSetO('useWords', true)">🔤 Words</button>
               <button :class="{on: !cps.o.useWords}" @click="cpsSetO('useWords', false)">🖼 A picture</button></div>
             <template v-if="cps.o.useWords">
               <textarea rows="2" :value="cps.o.text" @input="cpsSetO('text', $event.target.value)" placeholder="GO THIS WAY ➜" aria-label="The words"></textarea>
               <div class="cps-row"><label>Band <input type="color" :value="cps.o.band === 'none' ? '#000000' : cps.o.band" @input="cpsSetO('band', $event.target.value)"></label>
                 <button class="link small" @click="cpsSetO('band', cps.o.band === 'none' ? '#c81e1e' : 'none')">{{ cps.o.band === 'none' ? 'add a band' : 'no band' }}</button>
-                <label>Letters <input type="color" :value="cps.o.ink" @input="cpsSetO('ink', $event.target.value)"></label></div>
+                <label>Letters <input type="color" :value="cps.o.ink" @input="cpsSetO('ink', $event.target.value)"></label>
+                <button class="ghost small" :class="{on: cps.o.arrow}" @click="cpsSetO('arrow', !cps.o.arrow)" title="The band ends in an arrow point">➜ Arrow</button></div>
             </template>
             <div v-else class="cps-pick"><span>The picture to place (a PNG with see-through parts is best): <i>{{ cps.topName || 'none yet' }}</i></span>
               <button class="ghost small" @click="cpsFromLibrary('top')">📚 Library</button>
@@ -9042,7 +9059,7 @@
         </template>
 
         <!-- 2 · drag and adjust -->
-        <div class="paint-step"><b>2</b> {{ cps.mode === 'surface' ? 'Drag the 4 corners onto the surface' : cps.mode === 'fire' ? 'Drag the 3 points to bend the flames' : 'Drag ✥ to move the top picture' }}</div>
+        <div class="paint-step"><b>2</b> {{ cps.mode === 'surface' ? (cps.o.shape === 'folds' ? 'Drag the ▾ points along the top of the walls and the ▴ points along the bottom (the middle ones onto the corner), then ✥ to move it' : 'Drag the 4 corners round the stairs (or surface), then ✥ to move it') : cps.mode === 'fire' ? 'Drag the 3 points to bend the flames' : 'Drag ✥ to move the top picture' }}</div>
         <template v-if="cps.mode === 'double'">
           <div class="paint-slider"><span class="paint-sl-name">Blend</span><select :value="cps.o.blend" @change="cpsSetO('blend', $event.target.value)">
             <option v-for="b in CPS_BLENDS" :key="b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></div>
@@ -9067,10 +9084,23 @@
           </div>
         </template>
         <template v-else-if="cps.mode === 'surface'">
-          <div class="paint-slider"><span class="paint-sl-name">Bend over steps</span><span class="paint-sl-end">Flat</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.bend" @input="cpsSetO('bend', +$event.target.value)" title="How much it breaks over the edges of steps, bricks and bumps (from the photo's light and dark)"><span class="paint-sl-end">Bent</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Size</span><span class="paint-sl-end">Small</span><input type="range" min="0.1" max="2" step="0.01" :value="cps.o.size" @input="cpsSetO('size', +$event.target.value)" title="How big the picture or words are, across the stairs. Drag ✥ on the picture to move them"><span class="paint-sl-end">Big</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Turn</span><span class="paint-sl-end">↺</span><input type="range" min="-180" max="180" step="1" :value="cps.o.turn" @input="cpsSetO('turn', +$event.target.value)" @dblclick="cpsSetO('turn', 0)" title="Turn it on the steps (90 = pointing straight up the stairs). Double-click: straight"><span class="paint-sl-end">↻ {{ cps.o.turn }}°</span></div>
+          <div v-if="cps.o.shape === 'folds'" class="cps-row"><span class="hint" style="margin:0">{{ cps.o.folds.top.length - 1 }} {{ cps.o.folds.top.length === 2 ? 'wall' : 'walls' }}</span>
+            <button class="ghost small" @click="cpsFold(true)" title="Another corner: splits the widest wall in two, then drag the new points onto the corner">➕ Add a fold</button>
+            <button class="ghost small" :disabled="cps.o.folds.top.length <= 2" @click="cpsFold(false)">➖ Remove a fold</button></div>
+          <template v-if="cps.o.shape !== 'folds' && cps.o.shape !== 'flat'">
+          <div class="paint-slider"><span class="paint-sl-name">Finding steps</span><span class="paint-sl-end">Off</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.find" @input="cpsSetO('find', +$event.target.value)" title="How hard it looks for step edges inside the corners. Off: one flat surface (a wall, a road). More: finds fainter, thinner steps"><span class="paint-sl-end">Keen</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Step depth</span><span class="paint-sl-end">Shallow</span><input type="range" min="0.5" max="4" step="0.05" :value="cps.o.depth" @input="cpsSetO('depth', +$event.target.value)" title="How deep each step is compared to how tall (usually about 1.5 to 2). Changes how much of the picture lands on the tops of the steps"><span class="paint-sl-end">Deep</span></div>
+          <div class="cps-row"><span class="hint" style="margin:0">{{ cps.o.find > 0 ? (cps.steps ? cps.steps + ' step edges found' : 'No steps found: one flat surface') : 'Flat surface' }}</span>
+            <button class="ghost small" @click="cpsSetO('showSteps', !cps.o.showSteps)" title="Show the step edges it found as dashed lines (yellow: a step's front edge, blue: its foot). Never in the saved picture">{{ cps.o.showSteps ? '🙈 Hide lines' : '👁 Show lines' }}</button>
+            <button v-if="cps.steps" class="ghost small" @click="cpsSetO('swap', !cps.o.swap)" title="If the picture lands wrongly (squashed on the fronts, stretched on the tops), the tops and fronts of the steps are mixed up: swap them">⇅ Swap tops / fronts</button></div>
+          </template>
           <div class="paint-slider"><span class="paint-sl-name">Photo's shading</span><span class="paint-sl-end">None</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.shade" @input="cpsSetO('shade', +$event.target.value)" title="The photo's shadows and texture showing through, as if it were painted on"><span class="paint-sl-end">Strong</span></div>
+          <div class="paint-slider"><span class="paint-sl-name">Worn paint</span><span class="paint-sl-end">Fresh</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.wear" @input="cpsSetO('wear', +$event.target.value)" title="The ground showing through the paint in its dark grain"><span class="paint-sl-end">Worn</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>
-          <div class="hint">Tip: put the corners where the corners of the surface would be (on stairs, follow the outer edges of the flight).</div>
+          <div class="hint" v-if="cps.o.shape === 'folds'">Tip: put the ▾ points on the roofline and the ▴ points at the foot of the walls, the middle pair exactly on the building's corner. Each wall's true width comes from its perspective, so the picture isn't stretched on the side facing away.</div>
+          <div class="hint" v-else-if="cps.o.shape !== 'flat'">Tip: on stairs, put the top corners at the back of the top step and the bottom corners at the foot of the bottom step, along the sides of the flight. It finds every step edge between them and folds the picture over each one.</div>
         </template>
         <template v-else>
           <div class="paint-slider"><span class="paint-sl-name">Size</span><span class="paint-sl-end">Small</span><input type="range" min="0.1" max="0.9" step="0.01" :value="cps.o.size" @input="cpsSetO('size', +$event.target.value)"><span class="paint-sl-end">Big</span></div>

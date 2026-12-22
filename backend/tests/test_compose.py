@@ -31,8 +31,23 @@ def test_no_name_collisions():
 
 def test_engine_and_templates():
     eng = (R / "compose_engine.js").read_text()
-    for fn in ("doubleExposure", "surface", "fireTrail", "wordsPicture", "squareToQuad"):
+    for fn in ("doubleExposure", "surface", "fireTrail", "wordsPicture", "squareToQuad", "surfaceModelFor", "flatToImage", "imageToFlat"):
         assert fn in eng
+
+
+def test_stairs_fold_per_step():
+    """🧷 stairs: each tread and riser is its own plane (step edges found), unfolded, noses upright over the feet."""
+    eng = (R / "compose_engine.js").read_text()
+    assert 'e.kind = e.w === noseW ? "nose" : "foot"' in eng and "lineX(" in eng and "o.arrow" in eng
+    assert "bend" not in eng.split("function surfaceModel")[1].split("function wordsPicture")[0]
+    tool = (R / "compose_tool.js").read_text()
+    assert "flatToImage" in tool and "imageToFlat" in tool and "S.preModel" in tool
+    html = (R / "index.html").read_text()
+    for k in ("'find'", "'depth'", "'swap'", "'wear'", "'arrow'", "'showSteps'"):
+        assert "cpsSetO(" + k in html, k
+    # 🏢 round a building: walls between top/bottom points, true widths from perspective; offered in Text & balloons
+    assert "function foldsModel" in eng and "focalOf(" in eng and "trueAspect(" in eng
+    assert "cpsFold(" in tool and "cpsWrap(" in tool and html.count("cpsWrap('folds'") == 2
     paint = (R / "paint_engine.js").read_text()
     assert 'id: "outline"' in paint and 'look.kind === "outline"' in paint and "opts.split" in paint
     flow = (R / "flow.js").read_text()

@@ -1270,9 +1270,22 @@ const CHECK = `
       ["compose-surface", async (vm) => {
         const c = document.createElement("canvas"); c.width = 700; c.height = 800; const x = c.getContext("2d");
         for (let i = 0; i < 8; i++) { x.fillStyle = "#9a9a9a"; x.fillRect(0, i * 100, 700, 70); x.fillStyle = "#5c5c5c"; x.fillRect(0, i * 100 + 70, 700, 30); }
-        vm.cpsOpen("surface", ""); vm.cpsSet("base", await createImageBitmap(c), "", "stairs.jpg"); vm.cps.o.useWords = true; vm.cps.o.text = "GO THIS WAY ➜";
+        vm.cpsOpen("surface", ""); vm.cpsSet("base", await createImageBitmap(c), "", "stairs.jpg"); vm.cps.o.useWords = true; vm.cps.o.text = "GO THIS WAY"; vm.cps.o.arrow = true; vm.cpsDraw();
         await new Promise((r) => setTimeout(r, 500));
-        if (vm.cpsHandles().length !== 4) window.__errors.push("compose-surface: corners " + vm.cpsHandles().length); }],
+        const hs = vm.cpsHandles();
+        if (hs.length !== 5 || !vm.cps.steps) window.__errors.push("compose-surface: handles " + hs.length + ", steps " + vm.cps.steps); }],
+      ["compose-building", async (vm) => {
+        const c = document.createElement("canvas"); c.width = 800; c.height = 900; const x = c.getContext("2d");
+        x.fillStyle = "#bcd"; x.fillRect(0, 0, 800, 900);
+        x.fillStyle = "#9a9a9a"; x.beginPath(); x.moveTo(150, 200); x.lineTo(400, 120); x.lineTo(400, 780); x.lineTo(150, 720); x.fill();
+        x.fillStyle = "#6c6c6c"; x.beginPath(); x.moveTo(400, 120); x.lineTo(650, 200); x.lineTo(650, 720); x.lineTo(400, 780); x.fill();
+        vm.cpsWrap("folds", ""); await vm.$nextTick(); vm.cpsSet("base", await createImageBitmap(c), "", "building.jpg");
+        vm.cps.o.folds = { top: [[0.19, 0.22], [0.5, 0.133], [0.81, 0.22]], bottom: [[0.19, 0.8], [0.5, 0.867], [0.81, 0.8]] };
+        vm.cps.o.useWords = true; vm.cps.o.text = "WRAPPED"; vm.cps.o.arrow = false; vm.cpsDraw();
+        await new Promise((r) => setTimeout(r, 500));
+        if (vm.cps.o.shape !== "folds" || vm.cpsHandles().length !== 7 || vm.cpsFoldLines().length !== 1) window.__errors.push("compose-building: " + vm.cps.o.shape + " " + vm.cpsHandles().length);
+        vm.cpsFold(true); if (vm.cps.o.folds.top.length !== 4) window.__errors.push("compose-building: add fold");
+        vm.cpsFold(false); }],
       ["mine-merge-ask", async (vm) => { vm.cps && vm.cpsClose(); const was = window.__mineWas = { mine: vm.flow.mine, folders: vm.flowUi.folders, fid: vm.flowUi.mineFolder }; void was;
                                       try { localStorage.removeItem("protoart.mineAskMerge"); } catch {}
                                       vm.tab = "flow"; vm.error = ""; vm.flow.tpl = true; vm.flow.tplCat = "mine";

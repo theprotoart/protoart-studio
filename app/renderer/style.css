@@ -983,3 +983,6 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .btn-like { display: inline-flex; align-items: center; cursor: pointer; }
 .cps-row input[type=color] { width: 36px; height: 24px; padding: 0; border: 1px solid #44464d; border-radius: 4px; background: none; -webkit-appearance: none; appearance: none; }
 .cps-modal .btn-like { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 4px 10px; border: 1px solid #44464d; border-radius: 6px; color: #e9e9ec; }
+.cps-fold { fill: none; stroke: #ffcf4d; stroke-dasharray: 3 3; }
+.cps-shape { margin-bottom: 6px; }
+.paint-side > * { flex-shrink: 0; }  /* (a short screen scrolls the panel instead of squashing its rows) */
