@@ -451,7 +451,7 @@ class SamplerTests(unittest.TestCase):
         import engine
         import preview
         flux = {k: v for k, v in engine.MODELS.items() if v["family"] == "flux"}
-        self.assertEqual(len(flux), 5)  # Schnell 3/4/8-bit + Dev + 🖌 Fill
+        self.assertEqual(len(flux), 6)  # Schnell 3/4/8-bit + Dev 8-bit + 🧱 Dev 4-bit + 🖌 Fill
         for k, v in flux.items():
             self.assertEqual(v["engine"], "mlx")
             if k.startswith("flux_schnell"):

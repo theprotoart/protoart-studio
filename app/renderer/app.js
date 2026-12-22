@@ -2368,7 +2368,7 @@ const protoartApp = createApp({
       confirmDel: null,   // {ids, count, versions, include_versions}
       imagesDir: { path: "", default: "" },
       moveExisting: true,
-      opts: Object.assign({ texture_vae: true, ultraflux_vae: false, low_memory: false, force_load: false, trash: false, image_format: "png", jpeg_quality: 92, video_format: "h264",
+      opts: Object.assign({ texture_vae: true, ultraflux_vae: false, h3_full: false, low_memory: false, force_load: false, trash: false, image_format: "png", jpeg_quality: 92, video_format: "h264",
                             auto_triggers: true, previews: true, editor: "PhotoCraft", embed_meta: "details",
                             // speed: get a model ready before you press Generate ("last" = the one you last used)
                             preload_start: "last", preload_on_pick: true,
@@ -2523,7 +2523,7 @@ const protoartApp = createApp({
           sections: [
             { h: "1.6.50: swap a character", items: [
               "<b>🏷 Logo on a product</b> and <b>🛋 Person into a room</b> (Image to image → ✨ Edit with words → 🧩 Two pictures → one): a product photo and a logo give the product in the logo's colours with the logo printed on it; a person and a room give the person sitting in that room, in its light. Like ComfyUI's FLUX.2 Klein edit templates, on FLUX.2 Klein (4B or 9B) in 4 steps. Your own FLUX.2 Klein <i>Base</i> file now edits with its own guidance, as those templates do.",
-              "<b>FLUX.2 Klein Base</b> to download for Macs with more memory (📦 Models): <b>Klein 4B Base</b> (16 GB and up, ~7.8 GB, free for any use) and <b>Klein 9B Base</b> (24 GB and up, ~9.5 GB, non-commercial; accept its licence on huggingface.co and save a token in Settings → Models first). These are the full models before they were sped up to 4 steps: finer detail and more variety, at about 24 steps (several times slower). Both make pictures in Create and edit in ✨ Edit with words; Klein LoRAs made for “Base” fit them best. The first use makes a fast-engine copy once (a few minutes).",
+              "<b>🧱 Full models for Macs with more memory</b> (📦 Models, and a line under the model in Create offers the full version of the model you picked when it fits your Mac): <b>Z-Image Base</b>, <b>ERNIE-Image Base</b>, <b>FLUX.2 Klein 4B Base</b> and <b>FLUX 3 Image Klein Base</b> (16 GB and up), <b>FLUX.1 Dev 4-bit</b> (16 GB; until now only 8-bit on 32 GB), <b>FLUX.2 Klein 9B Base</b> (32 GB) and <b>Krea 2 Raw</b> (48 GB). These are the models before they were sped up into their Turbo / 4-step versions: finer detail, more variety and a negative prompt that works, at 25-50 steps with real guidance (several times slower). LoRAs trained on Base fit them best. <b>MiniMax-H3-Image</b> gets <b>🧱 Full 8-bit model</b> (Create, under ⚡ Speed, on 32 GB Macs): it reads the 8-bit files downloaded at set-up instead of the 4-bit copy, nothing more to download. MOSS-Image's full models were already there (best quality, 50 steps; and Base).",
               "<b>⚡ Faster start</b>: on 8 GB Macs the app opened with an empty LoRA list for up to a minute. It now remembers your LoRAs and model files between runs, and loads its AI engine in the background, so the window is ready in seconds. A LoRA that doesn't fit the model now says so in plain words.",
               "<b>🖌 Paint a photo</b> (a new card on Home, ⚡ Quick tools, and 🖌 on every picture): your photo as an oil painting, thick paint, watercolour, pastel, colour pencil, pencil sketch, pen and ink, comic or dots, in a second, no AI. Each look shows on your own photo, four plain sliders (brush size, detail, texture, colour) change it live, 👁 hold to compare, 💾 save. ✨ Make it richer with AI (optional) lets Image to image add AI detail on top of the real brush strokes. Also a 🖌 Paint step in Chain, and a 🖌 button when you pick a painted 🎨 Style or 🧭 Atlas look.",
               "<b>🦶 Fix feet and 🦵 fused arms & legs</b> (Image to image → 🖐 Fix hands & feet, and the Chain step of the same name): pick 🖐 Hands, 🦶 Feet or 🦵 Arms & legs. Feet are found for you (or draw a box round one); for arms and legs, draw a box round the tangle. Each is cut out with room, drawn again with correct anatomy and put back. The newer models are told what to fix and do it best: FLUX.2 Klein (9B first), FLUX 3 Klein and Qwen-Image 2.1. Chain templates: Fix feet (and hands), Fix fused arms or legs. Tip: for full-body pictures on Klein, 8 steps instead of 4 gives fewer fused limbs to begin with.",
@@ -3822,10 +3822,15 @@ const protoartApp = createApp({
               "If the result still has a seam, try another seed: each one fills the space differently." ] },
             { h: "The Image to image layout", items: [
               "From the top: <b>1 · Picture</b> (your picture, then <b>four big choices</b>: ✨ Edit with words (Edit with words, Text &amp; balloons, Camera angle), 🎨 Restyle (Change it, Relight, Face swap), 🩹 Fix and extend (🔍 Add detail, Inpaint, Expand, Remove, Peel layers) and 🧩 Combine (Combine, 🛹 Mockup), and a wide <b>🧱 Canvas</b> button under them; the modes of the one you pick show under them), then <b>Sampler, steps &amp; guidance</b> and <b>LoRAs</b> (both fold up; hidden when FLUX.2 Klein does the work), <b>2 · ControlNet</b> and <b>3 · Prompt</b>. The preview and results are on the right. <b>Basic</b> (the switch at the top, the same as Create's) hides Sampler, steps &amp; guidance, LoRAs and the ControlNet note." ] },
+            { h: "🧱 Full models (Base) on Macs with more memory", items: [
+              "Most fast models are a sped-up (Turbo / distilled) version of a full model. On a Mac with enough memory you can use the full one: pick a model in Create, and if its full version fits your Mac a line under the model says so: press <b>Use the full model</b> (it downloads the first time you press Generate). Or find them in 📦 Models (names with <b>Base</b>, <b>Raw</b> or <b>Dev</b>).",
+              "Which need what: Z-Image Base, ERNIE-Image Base, FLUX.2 Klein 4B Base, FLUX 3 Image Klein Base and FLUX.1 Dev 4-bit on 16 GB; FLUX.2 Klein 9B Base on 32 GB; Krea 2 Raw on 48 GB. MiniMax-H3-Image: tick <b>🧱 Full 8-bit model</b> under ⚡ Speed (32 GB). MOSS-Image: “best quality (50 steps)”.",
+              "Full models take 25-50 steps with Guidance about 4 (set for you when you pick one), so a picture takes several times as long. In return: finer detail, more variety from seed to seed, and the negative prompt works. LoRAs made on a Base model fit them best. Use <b>⚡ Use the fast version</b> to go back.",
+            ] },
             { h: "🧩 Two pictures → one: a logo on a product, a person into a room", items: [
               "Image to image → ✨ Edit with words → <b>🧩 Two pictures → one</b>. Pick <b>🏷 Logo on a product</b>: drop the product photo (a plain bag, mug or shirt on a simple background works best) on 1 and your logo on 2 (a logo on a plain coloured square: that colour becomes the product's colour). Press ✨ Edit.",
               "<b>🛋 Person into a room</b>: the person on 1, the room on 2 (an empty set with a chair works best). Add how they sit or stand after the prompt (“sitting on the chair, hands in her lap”).",
-              "FLUX.2 Klein 4B is quick (4 steps); 9B is sharper. On a Mac with 16 GB or more, <b>Klein 4B Base</b> (24 GB: 9B Base) from 📦 Models gives the finest result, several times slower: pick it in the model menu above (More FLUX.2 Klein models).",
+              "On a Mac with 16 GB or more, <b>FLUX.2 Klein 4B Base</b> (32 GB: 9B Base) from 📦 Models gives the finest edits, several times slower: pick it in the model menu above (More FLUX.2 Klein models).",
               "FLUX.2 Klein 4B is quick (4 steps); 9B is sharper. If it's not right, press ✨ Edit again for another try (each try is different), or add a few words to say what to change.",
             ] },
             { h: "🧱 Canvas: grow a picture frame by frame", items: [
@@ -8683,6 +8688,21 @@ const protoartApp = createApp({
     ramBlockText(m) {
       return `Not available on this Mac: ${m.label} needs ${m.low_memory_min_ram_gb && m.low_memory_min_ram_gb < m.min_ram_gb ? m.low_memory_min_ram_gb : m.min_ram_gb} GB of memory and this Mac has ${this.sys.ram_gb || "less"} GB. ` +
         "(Settings → Options → “Load anyway” lets you try it, but it may be very slow or stop part-way.)";
+    },
+    // 🧱 Full (Base) models: the line under Create's model. On a Turbo / 4-step model whose full version fits this Mac it
+    // offers that version (picked at once; downloaded on the first Generate); on a full model it says what to expect.
+    fullModelNote() {
+      const m = this.currentModel;
+      if (!m) return null;
+      if (m.full_of) {
+        const t = this.models.find((x) => x.id === m.full_of);
+        return { text: `🧱 Full model: about ${m.defaults?.steps || 28} steps with Guidance ${m.defaults?.cfg || 4}. Finer detail, more variety and a negative prompt that works; several times slower than ${t ? t.label.split(" · ")[0] : "its fast version"}.`,
+                 pick: t && !this.ramBlocked(t) ? t : null, pickLabel: "⚡ Use the fast version" };
+      }
+      const full = this.models.find((x) => x.full_of === m.id && !this.ramBlocked(x));
+      if (!full) return null;
+      return { text: `🧱 This Mac can run the full version, ${full.label.split(" · ")[0]}: finer detail, more variety, several times slower${this.isInstalled(full) ? "" : ` (${Math.round(full.download_gb)} GB download)`}.`,
+               pick: full, pickLabel: "Use the full model" };
     },
     selectModel(id) {
       if (this.form.model === id) return;

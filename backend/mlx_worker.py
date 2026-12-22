@@ -1428,7 +1428,7 @@ class Worker:
             missing = getattr(m, "text_encoder", None) is None
         elif self.family == "flux3":
             neg = None  # FLUX 3 Image Klein is distilled: no negative prompt or guidance (mflux ignores it)
-            cfg = None
+            cfg = cfg if cfg > 1.0 and "base" in str((self.key or (None, ""))[1] or "") else None  # (its Base: real guidance)
             cache_key = a["prompt"]  # its own prompt_cache is keyed by the prompt
             missing = getattr(m, "text_encoder", None) is None
         elif self.family == "zimage":

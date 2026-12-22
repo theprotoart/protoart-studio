@@ -15,25 +15,43 @@ def test_recipes_listed_without_lora():
 
 
 def test_base_klein_edit_uses_its_guidance():
-    assert 'edit_cfg = float((spec.get("defaults") or {}).get("cfg") or 1.0) if spec.get("klein_file")' in ENGINE
+    assert 'if spec.get("family") == "flux2" and not h3 and not krea else 1.0)' in ENGINE
     assert '"cfg": edit_cfg' in ENGINE
 
 
-def test_klein_base_download_entry():
+FULL = {"flux2_klein_base4b_mlx_q4": "flux2-klein-base-4b", "flux2_klein_base9b_mlx_q4": "flux2-klein-base-9b",
+        "zimage_base_mlx_q4": "z-image", "ernie_base_mlx_q4": "ernie-image", "flux3_klein_base_mlx_q4": "flux3-image-klein-base",
+        "flux_dev_mlx_q4": "dev", "krea2_raw_mlx_q4": "krea-2-raw"}
+
+
+def test_full_models_listed_for_bigger_macs():
     import sys
     sys.path.insert(0, str(ROOT / "backend"))
     import engine
-    sp = engine.MODELS["flux2_klein_base4b_mlx_q4"]
-    assert sp["min_ram_gb"] >= 16 and sp["license"] == "Apache-2.0" and sp["defaults"]["cfg"] > 1
-    assert sp["klein_base_hf"][0] == "Comfy-Org/flux2-klein"
-    got = engine.all_models()["flux2_klein_base4b_mlx_q4"]
-    if not got.get("klein_file"):  # (not downloaded here): not offered as ready
-        assert engine.Engine.spec_cached(engine.Engine.__new__(engine.Engine), got) is False
+    import mlx_worker
+    fams = {"flux2": "flux2", "zimage": "zimage", "ernie": "ernie", "flux3": "flux3", "flux": "flux", "krea2": "krea2"}
+    for mid, base in FULL.items():
+        sp = engine.MODELS[mid]
+        assert sp["mlx_base"] == base and sp["mlx_repo"].startswith("mflux-community/")
+        assert sp["min_ram_gb"] >= 16 and sp["defaults"]["cfg"] > 1 and sp["defaults"]["steps"] >= 25
+        assert sp["full_of"] in engine.MODELS and engine.MODELS[sp["full_of"]]["family"] == sp["family"]
+        assert mlx_worker._family(base) == fams[sp["family"]]
+    assert engine.MODELS["flux2_klein_base9b_mlx_q4"]["min_ram_gb"] >= 32
+    assert engine.MODELS["krea2_raw_mlx_q4"]["min_ram_gb"] >= 48
+    rows = {r["id"]: r for r in engine.list_models()} if hasattr(engine, "list_models") else None
+    if rows:
+        assert rows["zimage_base_mlx_q4"]["full_of"] == "zimage_turbo_mlx_q4"
 
 
-def test_klein_base9b_entry():
+def test_h3_full_and_moss_full():
     import sys
     sys.path.insert(0, str(ROOT / "backend"))
     import engine
-    sp = engine.MODELS["flux2_klein_base9b_mlx_q4"]
-    assert sp["min_ram_gb"] >= 24 and sp["gated"] and sp["klein_size"] == "9b" and sp["mlx_base"] == "flux2-klein-9b"
+    import h3_engine
+    assert engine.MODELS["moss_mlx"]["full_of"] == "moss_turbo_mlx"
+    f = h3_engine.files()
+    assert h3_engine._paths(False)["dit"] == f["dit"]
+    seen = []
+    p = h3_engine._paths(True, seen.append)
+    assert p["dit"] == (f["dit_int8"] if h3_engine.downloaded() else f["dit"])
+    assert 'full=bool(getattr(self, "h3_full", False)) and total_ram_gb() >= 32' in ENGINE

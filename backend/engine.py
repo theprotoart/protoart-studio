@@ -100,7 +100,7 @@ MODELS = {
         "mlx_patterns": ["*.json", "*.jinja", "LICENSE", "NOTICE", "scheduler/*", "text_encoder/*", "tokenizer/*",
                          "transformer/*", "vae/*"],
         "download_gb": 12.1, "engine_gb": 1.0, "min_ram_gb": 8, "license": "Apache-2.0",
-        "defaults": {"width": 1024, "height": 1024, "steps": 50, "cfg": 3.0},
+        "full_of": "moss_turbo_mlx", "defaults": {"width": 1024, "height": 1024, "steps": 50, "cfg": 3.0},
     },
     "moss_base_mlx": {  # 🧬 for LoRAs trained on MOSS-Image Base (Civitai's trainer): its own picture model, the reader
         # and decoder of the copy above; converted once into the app's format (moss_ckpt, folder of parts)
@@ -190,29 +190,56 @@ MODELS = {
         "download_gb": 4.6, "engine_gb": 1.5, "min_ram_gb": 8, "license": "Apache-2.0",
         "defaults": {"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0},
     },
-    # FLUX.2 [klein] 4B *Base* (Black Forest Labs, Apache-2.0): the same 4B model before it was distilled to 4 steps, so
-    # it uses real guidance (two passes a step) and 20-50 steps: finer detail and more variety, ~5-10x slower. For Macs
-    # with 16 GB+. Downloaded as Comfy-Org's single bf16 file (the one ComfyUI's Klein Base workflows use, ~7.8 GB), then
-    # made into a 4-bit fast-engine copy once (klein_ckpt.py, as your own Klein files are), with the ready-made Klein 4B's
-    # text reader and picture decoder (mlx_repo: downloaded too when it isn't on this Mac).
+    # 🧱 Full ("Base") models for Macs with more memory: the models before they were distilled into their Turbo / 4-step
+    # versions. Real guidance (two passes a step) and 25-50 steps: finer detail, more variety, a negative prompt that
+    # works, and the best fit for LoRAs trained on Base; several times slower. All are mflux-community's ready-made 4-bit
+    # fast-engine copies (mflux 0.24 runs each by its base name), so nothing is converted on the Mac.
     "flux2_klein_base4b_mlx_q4": {
-        "label": "FLUX.2 Klein 4B Base · 4-bit · ⚡ fast engine (full quality, slower; 16 GB+)", "family": "flux2",
-        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "ar9av/FLUX.2-klein-4B-mflux-4bit",
-        "mlx_revision": "86214a1c1caaea43b7c25b452b74ec08cd33d3e7", "mlx_base": "flux2-klein-4b", "klein_size": "4b",
-        "klein_base_hf": ("Comfy-Org/flux2-klein", "split_files/diffusion_models/flux-2-klein-base-4b.safetensors"),
-        "download_gb": 7.8, "engine_gb": 1.5, "min_ram_gb": 16, "license": "Apache-2.0",
-        "defaults": {"width": 1024, "height": 1024, "steps": 24, "cfg": 4.0},
+        "label": "FLUX.2 Klein 4B Base · 4-bit · ⚡ fast engine (full model, slower; 16 GB+)", "family": "flux2",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/flux-2-klein-base-4b-mflux-q4",
+        "mlx_revision": "f69aa0b43285d0db24695ba68faabbdb1a0ad016", "mlx_base": "flux2-klein-base-4b", "klein_size": "4b",
+        "full_of": "flux2_klein_mlx_q4", "download_gb": 4.6, "engine_gb": 1.5, "min_ram_gb": 16, "license": "Apache-2.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 28, "cfg": 4.0},
     },
-    # FLUX.2 [klein] 9B *Base*: the 9B before distilling (non-commercial, gated: accept its licence on huggingface.co and
-    # save a token in Settings → Models). Black Forest Labs' own fp8 file (~9.5 GB), made into a 4-bit copy once like the
-    # 4B Base, with the ready-made Klein 9B's text reader and picture decoder. Two passes a step at 9B: Macs with 24 GB+.
+    # (9B Base at 4-bit peaked at ~22 GB at 512 px with plain mflux: 32 GB Macs)
     "flux2_klein_base9b_mlx_q4": {
-        "label": "FLUX.2 Klein 9B Base · 4-bit · ⚡ fast engine (full quality, slowest; 24 GB+; non-commercial)", "family": "flux2",
-        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/flux2-klein-9b-mflux-q4",
-        "mlx_revision": "fcbc7528d6b4193cca919390a2a8b5b59e601f65", "mlx_base": "flux2-klein-9b", "klein_size": "9b",
-        "klein_base_hf": ("black-forest-labs/FLUX.2-klein-base-9b-fp8", "flux-2-klein-base-9b-fp8.safetensors"),
-        "download_gb": 9.5, "engine_gb": 1.5, "min_ram_gb": 24, "license": "FLUX Non-Commercial", "gated": True,
-        "defaults": {"width": 1024, "height": 1024, "steps": 24, "cfg": 4.0},
+        "label": "FLUX.2 Klein 9B Base · 4-bit · ⚡ fast engine (full model, slowest; 32 GB+; non-commercial)", "family": "flux2",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/flux-2-klein-base-9b-mflux-q4",
+        "mlx_base": "flux2-klein-base-9b", "klein_size": "9b", "full_of": "flux2_klein9b_mlx_q4",
+        "download_gb": 9.5, "engine_gb": 1.5, "min_ram_gb": 32, "license": "FLUX Non-Commercial",
+        "defaults": {"width": 1024, "height": 1024, "steps": 28, "cfg": 4.0},
+    },
+    "zimage_base_mlx_q4": {
+        "label": "Z-Image Base · 4-bit · ⚡ fast engine (full model, slower; 16 GB+)", "family": "zimage",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/z-image-base-mflux-q4", "mlx_base": "z-image",
+        "full_of": "zimage_turbo_mlx_q4", "download_gb": 6.0, "engine_gb": 1.5, "min_ram_gb": 16, "license": "Apache-2.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 28, "cfg": 4.0},
+    },
+    "ernie_base_mlx_q4": {
+        "label": "ERNIE-Image Base · 4-bit · ⚡ fast engine (full model, slower; 16 GB+)", "family": "ernie",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/ernie-image-base-mflux-q4", "mlx_base": "ernie-image",
+        "full_of": "ernie_turbo_mlx_q4", "download_gb": 6.2, "engine_gb": 1.5, "min_ram_gb": 16, "license": "Apache-2.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 50, "cfg": 4.0},
+    },
+    "flux3_klein_base_mlx_q4": {
+        "label": "FLUX 3 Image Klein Base · 4-bit · ⚡ fast engine (full model, slower; 16 GB+)", "family": "flux3",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/flux-3-image-klein-base-mflux-q4",
+        "mlx_base": "flux3-image-klein-base", "full_of": "flux3_klein_mlx_q4", "download_gb": 5.3, "engine_gb": 1.5,
+        "min_ram_gb": 16, "license": "FLUX Kommunity (non-commercial; commercial pictures under US$5M revenue)",
+        "defaults": {"width": 1024, "height": 1024, "steps": 50, "cfg": 4.0},
+    },
+    "flux_dev_mlx_q4": {
+        "label": "FLUX.1 Dev · 4-bit · ⚡ fast engine (full model of Schnell; 16 GB+, non-commercial)", "family": "flux",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/flux-1-dev-mflux-q4", "mlx_base": "dev",
+        "full_of": "flux_schnell_mlx_q4", "download_gb": 9.6, "engine_gb": 1.5, "min_ram_gb": 16,
+        "license": "FLUX.1 [dev] Non-Commercial", "defaults": {"width": 1024, "height": 1024, "steps": 25, "cfg": 3.5},
+    },
+    # Krea 2 Raw: Krea 2 before its Turbo distillation (12B). 15.8 GB at 4-bit, with guidance: 48 GB Macs.
+    "krea2_raw_mlx_q4": {
+        "label": "Krea 2 Raw · 4-bit · ⚡ fast engine (full model, slowest; 48 GB+)", "family": "krea2",
+        "quant": "Q4 MLX", "engine": "mlx", "mlx_repo": "mflux-community/krea-2-raw-mflux-q4", "mlx_base": "krea-2-raw",
+        "full_of": "krea2_turbo_mlx_q4", "download_gb": 15.8, "engine_gb": 1.5, "min_ram_gb": 48, "license": "Krea 2 Community",
+        "defaults": {"width": 1024, "height": 1024, "steps": 30, "cfg": 4.0},
     },
     # FLUX 3 Image Klein (Black Forest Labs, 5.6B + Qwen3-VL-4B text encoder, FLUX.2 VAE): makes pictures and edits
     # them with up to 10 reference pictures; reads layout boxes in the prompt and spells text well. Distilled: 16
@@ -1220,23 +1247,8 @@ def klein_size_fit(loras, base):
     return kept, skipped
 
 
-def _klein_base_file(spec):
-    """🧩 FLUX.2 Klein 4B Base's downloaded file, or None (looked up in the downloads, never fetched here)."""
-    try:
-        from huggingface_hub import try_to_load_from_cache
-        p = try_to_load_from_cache(*spec["klein_base_hf"])
-        return p if isinstance(p, str) and os.path.exists(p) else None
-    except Exception:  # noqa: BLE001
-        return None
-
-
 def all_models():
     m = dict(MODELS)
-    for mid, sp in MODELS.items():  # (a downloaded Klein Base file is used like your own Klein file: its 4-bit copy)
-        if sp.get("klein_base_hf"):
-            f = _klein_base_file(sp)
-            if f:
-                m[mid] = dict(sp, klein_file=f)
     m.update(_custom_models())
     for lm in list(model_hub.LOCAL_MODELS) + model_hub.scan_model_dirs():  # your own files/folders (offline)
         if lm.get("path") and not os.path.exists(lm["path"]):
@@ -1456,6 +1468,7 @@ class Engine:
              # 🧩 🔤 your own Klein file or text reader: it edits pictures like the ready-made Klein (Chain's ✏️ step too)
              "klein": v.get("klein_size") or ({"flux2-klein-4b": "4b", "flux2-klein-9b": "9b"}.get(v.get("mlx_base") or "")),
              "own_file": str(v.get("klein_file") or v.get("qwen21_file") or v.get("klein_te") or "") or None,
+             "full_of": v.get("full_of"),  # 🧱 a full (Base) model: the Turbo / 4-step model it is the full version of
              "can_keep": bool(":" in k and k.startswith("local:") and str(v.get("file") or "").lower().endswith(".safetensors")
                               and str(os.path.realpath(str(v.get("file")))).startswith("/Volumes/"))}
             for k, v in all_models().items() if not v.get("kept_as")
@@ -1570,8 +1583,6 @@ class Engine:
                 jobs.append(lambda: snapshot_download(spec["moss_base_repo"], allow_patterns=["transformer/*", "LICENSE*", "README.md"]))
             if spec.get("moss_file_hf"):  # 🧪 Kromoss's picture model: one file (~10 GB)
                 jobs.append(lambda: hf_hub_download(*spec["moss_file_hf"]))
-            if spec.get("klein_base_hf"):  # 🧩 FLUX.2 Klein 4B Base: its one file (~7.8 GB); the 4-bit copy is made on first use
-                jobs.append(lambda: hf_hub_download(*spec["klein_base_hf"]))
         elif spec.get("gguf_file"):
             jobs.append(lambda: hf_hub_download(spec["gguf_repo"], spec["gguf_file"]))
             jobs.append(lambda: snapshot_download(spec["repo"], ignore_patterns=["transformer/*", "pe/*", "pe_tokenizer/*"]))
@@ -1704,8 +1715,6 @@ class Engine:
         if spec.get("family") == "anima":
             import anima
             return anima.is_cached(bool(spec.get("anima_turbo")))
-        if spec.get("klein_base_hf") and not spec.get("klein_file"):  # 🧩 Klein 4B Base: its file isn't downloaded yet
-            return False
         if spec.get("klein_file"):  # 🧩 your Klein checkpoint: its 4-bit copy is made on first use
             return os.path.exists(spec["klein_file"])
         if spec.get("qwen21_file"):  # 🧩 your Qwen-Image 2.1 model: the same
@@ -3412,10 +3421,13 @@ class Engine:
                            "step": min(steps, ev["step"]), "steps": total})
             elif ev.get("type") == "preview":
                 self.emit({"type": "preview", "image": image, "src": ev["src"]})
+            elif ev.get("type") == "status":
+                self.emit(ev)
 
         try:
             return h3_engine.picture(py, prompt, out, width, height, seed, refs, on_event, self.cancel_event, ref_sides,
-                                     loras=loras, steps=steps, preview=getattr(self, "previews", False), sampler=sampler)
+                                     loras=loras, steps=steps, preview=getattr(self, "previews", False), sampler=sampler,
+                                     full=bool(getattr(self, "h3_full", False)) and total_ram_gb() >= 32)
         except h3_engine.Cancelled:
             raise Cancelled()
         except h3_engine.H3Error as e:
@@ -9382,9 +9394,11 @@ class Engine:
                     elif ev.get("type") == "status":
                         self.emit(ev)
 
-                # 🧩 your own FLUX.2 Klein *Base* file (not the 4-step one): it needs real guidance (ComfyUI's Klein Base edit
-                # workflow: guidance 5, 20 steps); the 4-step Kleins and the other edit models keep 1
-                edit_cfg = float((spec.get("defaults") or {}).get("cfg") or 1.0) if spec.get("klein_file") and not h3 else 1.0
+                # 🧱 a FLUX.2 Klein *Base* (the ready-made one, or your own file): it needs real guidance (ComfyUI's Klein
+                # Base edit workflow: guidance 5); the 4-step Kleins (guidance 1 in their defaults) and the other edit
+                # models keep 1
+                edit_cfg = (float((spec.get("defaults") or {}).get("cfg") or 1.0)
+                            if spec.get("family") == "flux2" and not h3 and not krea else 1.0)
                 try:
                     self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": ew,
                                       "height": eh, "steps": steps, "cfg": edit_cfg, "seed": seed, "out": str(out),

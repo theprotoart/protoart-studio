@@ -334,9 +334,23 @@ def mp_side(path, megapixels):
     return max(256, min(short, int(side) // 32 * 32))
 
 
+def _paths(full, on_event=lambda ev: None):
+    """The files a picture reads: the 4-bit copy, or (🧱 full) the 8-bit files when they're all still downloaded."""
+    f = files()
+    if full:
+        if downloaded():
+            return dict(f, dit=f["dit_int8"], text=f["text_int8"])
+        on_event({"type": "status", "msg": "MiniMax-H3-Image: the full 8-bit files aren't in the downloads folder any more, "
+                                           "so the 4-bit copy is used."})
+    return f
+
+
 def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_event=lambda ev: None,
-            cancel_event=None, ref_sides=None, loras=None, steps=6, preview=False, embedding=None, sampler="euler"):
-    """One picture -> out (PNG). refs: reference pictures (Edit: "<Picture 1>" is the first); ref_sides: the short side
+            cancel_event=None, ref_sides=None, loras=None, steps=6, preview=False, embedding=None, sampler="euler",
+            full=False):
+    """One picture -> out (PNG). full: 🧱 the full 8-bit model, read from the downloaded INT8 ConvRot files themselves
+    (h3-image-mlx reads them as they are, W8A8) instead of the 4-bit copy: finer detail, about twice as much to read
+    from the drive each step (for Macs with 32 GB+, where most of it stays in memory between steps). refs: reference pictures (Edit: "<Picture 1>" is the first); ref_sides: the short side
     each goes in at (each costs as much work as the picture drawn: (side/32)² tokens). Returns the timings."""
     if not ready():
         raise H3Error("MiniMax-H3-Image isn't on this Mac yet.")
@@ -357,7 +371,7 @@ def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_e
             "sampler": sampler if sampler in SAMPLERS else "euler",
             "preview": bool(preview),  # live preview after each step (once its colours are learned: h3_worker)
             "preview_factors": str(paths.HOME / "h3_preview_colours.json"),
-            "paths": {k: str(v) for k, v in files().items()}}))
+            "paths": {k: str(v) for k, v in _paths(full, on_event).items()}}))
         stages = ["text", *(["refs"] if refs else []), "dit", "vae"]
         if embedding is not None:  # 🧪 an embedding made another way (Labs → Plato's Key test): no prompt reader, no cache
             shutil.copy(embedding, work / "embedding.safetensors")

@@ -384,6 +384,7 @@
         </div>
         <div v-if="localErr" class="hint warn add-model-msg">{{ localErr }} <button class="link" @click="localErr = ''">ok</button></div>
         <div v-if="localOk" class="ok-box add-model-msg">{{ localOk }} <button class="link" @click="localOk = ''">ok</button></div>
+        <div v-if="fullModelNote()" class="hint full-model-note">{{ fullModelNote().text }} <button v-if="fullModelNote().pick" class="link" @click="useModel(fullModelNote().pick)">{{ fullModelNote().pickLabel }}</button></div>
         <div class="model-filter">
           <button v-for="f in modelFilters" :key="f.id" class="chip" :class="{on: modelFilter===f.id}"
                   @click="pickModelFilter(f.id)" :title="typeDefault(f.id) ? 'Shows this type and picks its default model' : ''">{{ f.label }} <small>{{ f.count }}</small></button>
@@ -1241,7 +1242,9 @@
           <div class="seg mod-seg h3-sampler">
             <button :class="{on: form.h3_sampler !== 'lcm'}" @click="form.h3_sampler = ''">Euler</button>
             <button :class="{on: form.h3_sampler === 'lcm'}" @click="form.h3_sampler = 'lcm'">LCM (ComfyUI's)</button>
-          </div></template>
+          </div>
+          <label v-if="(sys.ram_gb || 0) >= 32" class="check" title="MiniMax-H3-Image from its full 8-bit files (the ones downloaded at set-up) instead of the 4-bit copy made from them: finer detail and truer colours, about twice as much to read each step. Nothing extra to download. For Macs with 32 GB or more, where most of the model stays in memory between steps">
+            <input type="checkbox" v-model="opts.h3_full" @change="saveOpts"> 🧱 <b>Full 8-bit model</b>: finer detail, slower</label></template>
         </div>
         <div v-if="family === 'h3' && form.h3_speed" class="span2 hint h3-speed-note">⚡ {{ form.h3_speed === 'fast' ? 'Draft' : 'Balanced' }} draws at 2048 (🧠 Best quality), the size its speed-up is made for; smaller, it uses ★ Best's 6 steps.</div>
         <div v-if="sizeWarning()" class="span2 size-warn">⚠ {{ sizeWarning() }}</div>
