@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.51 (not released yet: test builds)
+- Image to image Recolour: the live colour is drawn in the big Preview too (until a result is saved; a change shows it again); the picture's crop / straighten / remove links spaced; the smoke test brings its own picture (it borrowed an earlier test's).
 - Image to image: 🔍 Add detail takes your own LoRAs for its engine (Z-Image / FLUX.1 / SD; detail_upscale passes them to the fast engine); Add detail and Face swap can hand an edit-model LoRA (Klein, Qwen-Image 2.1, FLUX 3, MOSS, MiniMax-H3, Krea 2) to ✨ Edit with words, set up with the matching edit model, written words and, for a swap, the face photo as picture 2.
 - Chain, Create, Image to image and Edit with words: LoRAs can be reordered (▲ ▼); Chain: a step's LoRAs and their weight saved as the default (☆ / ★, ↺), shared with Create's saved LoRA weights; a LoRA added to a step starts at its saved weight.
 - Home: Create's card shows the prompt ("a sleeping fox, cozy warm scene") on masking tape over the fox it made, in place of the mummy picture.

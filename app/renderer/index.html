@@ -7571,6 +7571,8 @@
               <img :src="livePreview.src"><figcaption><span class="live-dot"></span> live preview</figcaption></figure>
             <figure v-else class="waiting"><div class="spinner"></div><figcaption>{{ progressText }}</figcaption></figure>
           </template>
+          <figure v-else-if="gmPainting() && form.init_image && (gmLive.i2i || !i2iLatest)" class="zoom-fig"><canvas ref="gmPreviewLive" class="gm-preview-live" :style="zoomStyle('i2i')" @vue:mounted="$nextTick(() => gmapPaintDraw())"></canvas>
+            <figcaption>🌈 live colour · press 🌈 Recolour to save it</figcaption></figure>
           <template v-else-if="i2iLatest">
             <figure v-if="i2iCompare && form.init_image" class="zoom-fig"><img :src="fileUrl(form.init_image)" :style="zoomStyle('i2i')"><figcaption>original</figcaption></figure>
             <figure class="zoom-fig" @click="zoomJustPanned() || zoom.i2i.z > 1 || openDetail(i2iLatest)" :class="{covered: covered(i2iLatest)}"><img :src="fileUrl(i2iLatest.path)" :style="zoomStyle('i2i')" :title="zoom.i2i.z > 1 ? 'Drag to move around' : 'Open full size'"><span v-if="covered(i2iLatest)" class="nsfw-cover">NSFW · hidden</span>

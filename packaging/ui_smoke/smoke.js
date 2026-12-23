@@ -444,11 +444,22 @@ const CHECK = `
         await wait(500); }],
       ["i2i-recolor-live", async (vm) => {  // 🌈 Image to image: the colour shows live on the picture (its own settings)
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        if (!vm._gaPatched) {  // its own grey test picture (it used to borrow the one an earlier test set up)
+          const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#888"; g.fillRect(0, 0, 400, 300);
+          const url = c.toDataURL(), oldUrl = vm.fileUrl; vm.fileUrl = (p) => (p === "/tmp/ga.png" ? url : oldUrl(p)); vm._gaPatched = true;
+        }
         vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/ga.png"; vm.pickI2iMode("recolor"); vm.gmI2i.useColour = true; vm.gmI2i.colour = "#0000d0"; vm.gmI2i.amount = 1; vm.gmI2i.blend = "map";
         await wait(700);
         const live = vm.$refs.gmPaintLive; if (!live) { window.__errors.push("i2i-recolor-live: no live colour"); return; }
         const p = Array.from(live.getContext("2d").getImageData(live.width / 2, live.height / 2, 1, 1).data.slice(0, 3));
-        if (!(p[2] > p[0] + 30)) window.__errors.push("i2i-recolor-live: not blue " + p); }],
+        if (!(p[2] > p[0] + 30)) window.__errors.push("i2i-recolor-live: not blue " + p);
+        const big = vm.$refs.gmPreviewLive; if (!big || !big.width) { window.__errors.push("i2i-recolor-live: the Preview doesn't show it"); return; }
+        const q = Array.from(big.getContext("2d").getImageData(big.width / 2, big.height / 2, 1, 1).data.slice(0, 3));
+        if (!(q[2] > q[0] + 30)) window.__errors.push("i2i-recolor-live: Preview not blue " + q);
+        vm.session = [{ id: 99, _tab: "i2i", path: "/tmp/ga.png", width: 400, height: 300, settings: {} }, ...(vm.session || [])]; await wait(200);
+        if (vm.$refs.gmPreviewLive) window.__errors.push("i2i-recolor-live: the saved result is hidden by the live colour");
+        vm.gmI2i.colour = "#d00000"; await wait(500); if (!vm.$refs.gmPreviewLive) window.__errors.push("i2i-recolor-live: live colour didn't come back after a change");
+        vm.session = vm.session.filter((r) => r.id !== 99); vm.gmI2i.colour = "#0000d0"; await wait(300); }],
       ["mask-tabs-apart", async (vm) => {  // a selection painted in Tools must not show up in Image to image (same picture)
         const c = document.createElement("canvas"); c.width = 400; c.height = 300; c.getContext("2d").fillStyle = "#888"; c.getContext("2d").fillRect(0, 0, 400, 300);
         const url = c.toDataURL(), oldUrl = vm.fileUrl; if (!vm._mtPatched) { vm.fileUrl = (p) => (p === "/tmp/mt.png" ? url : oldUrl(p)); vm._mtPatched = true; }

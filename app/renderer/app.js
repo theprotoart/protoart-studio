@@ -2449,7 +2449,7 @@ const protoartApp = createApp({
         { label: "Creative", c: 0.55, r: 0.45, tip: "Lots of new texture and detail; may change small things" },
       ],
       livePreview: null,
-      gmLive: { on: false },  // 🌈 Gradient map's live preview on the Tools picture
+      gmLive: { on: false, i2i: true },  // 🌈 Gradient map's live preview on the Tools picture (i2i: Image to image's Preview shows it, until a result comes)
       gmI2i: { preset: "red", colour: "#b0151f", useColour: false, lift: 0.35, contrast: 0, amount: 1, blend: "map", reverse: false },  // (Image to image's own)
       // Adjust (sliders + filters after generating): {open, rec, p, before, busy, msg, error, openFilter, size}
       adj: { open: false, rec: null, p: null, before: false, busy: false, msg: "", error: "", openFilter: "", openLayer: "", size: null,
@@ -2547,6 +2547,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>🌈 Recolour shows live in the big Preview</b> (Image to image → Restyle → 🌈 Recolour): the new colour shows on the large picture as you change it, not only on the small one; once you press 🌈 Recolour the saved result shows there, and changing a setting brings the live colour back. The ✂ crop · 📐 straighten · remove links under the picture are spaced apart again.",
               "<b>🧬 Your own LoRAs in Image to image's Add detail and Face swap</b>: <b>🔍 Add detail</b> has a <b>Your LoRAs</b> list for the model its way runs on (Z-Image for 🧱 Z-Image Tile and ⚡ Z-Image redraw, FLUX.1 for the 🔷 FLUX.1 upscaler, your SD model for 🎨 SD Tile), ★ detail LoRAs first. A detail or face-swap LoRA made for an edit model, as in many client workflows (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2; e.g. <i>HighDetail_Real HD 2k</i>): pick it under <b>🧬 A detail LoRA for…</b> (Add detail) or <b>🧬 Swap with your own face-swap LoRA</b> (Face swap), and ✨ Edit with words is set up with it, on the edit model of its type, with the words written (and, for a swap, the face photo as picture 2); check the words and press ✨ Edit.",
               "<b>🔗 Chain LoRAs, your way</b>: in a step's LoRAs, <b>▲ ▼</b> move a LoRA up or down (and now in Create's, Image to image's and Edit with words' LoRA lists too), and <b>☆ make … its default</b> saves its weight, as in Create: the same saved weight is used whenever you add that LoRA, in Chain or in Create, and <b>↺</b> puts it back after you've changed it.",
               "<b>✨ Create's Home card</b>: the words you type, on a strip of masking tape like Create's prompt box, over the picture they made (a sleeping fox), so it's clear at a glance what Create does.",
@@ -6384,6 +6385,7 @@ const protoartApp = createApp({
   },
 
   watch: {
+    i2iLatest(n, o) { if (n && n !== o) this.gmLive.i2i = false; },  // 🌈 a new result: the Preview shows it, not the live colour
     "form.seed"(v) {  // 🔒 a locked seed only changes when you type a new one
       const f = this.form;
       if (f.seed_lock && !this.seedTyping && +v !== +f.seed_locked) this.$nextTick(() => { if (f.seed_lock) f.seed = f.seed_locked; });
@@ -17168,6 +17170,7 @@ const protoartApp = createApp({
     },
     gmapLiveOn() {  // a change in the module (or the painting): show it on the picture
       if (this.tab === "i2i") {
+        this.gmLive.i2i = true;  // (a change: the big Preview shows it live again)
         if (this.gmPainting()) { cancelAnimationFrame(this._gmF); this._gmF = requestAnimationFrame(() => this.gmapPaintDraw()); }
         return;
       }
@@ -17270,10 +17273,13 @@ const protoartApp = createApp({
       const path = this.tab === "i2i" ? this.form.init_image : this.tool.source && this.tool.source.path;
       if (!path) return;
       const r = await this.gmapRender(path);
-      const cv = this.$refs.gmPaintLive;
-      if (!r || !cv) return;
-      if (cv.width !== r.pic.W || cv.height !== r.pic.H) { cv.width = r.pic.W; cv.height = r.pic.H; }
-      cv.getContext("2d").drawImage(r.out, 0, 0);
+      if (!r) return;
+      // the small picture (under the paint) and, in Image to image, the big Preview beside it
+      for (const cv of [this.$refs.gmPaintLive, this.tab === "i2i" ? this.$refs.gmPreviewLive : null]) {
+        if (!cv) continue;
+        if (cv.width !== r.pic.W || cv.height !== r.pic.H) { cv.width = r.pic.W; cv.height = r.pic.H; }
+        cv.getContext("2d").drawImage(r.out, 0, 0);
+      }
     },
     gmapAddArea() {  // 🎨 a new colour area (eyes, lips, a logo…): its own painting, colour, opacity and blending mode
       const g = this.post.gradmap, id = Date.now().toString(36);
