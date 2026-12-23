@@ -618,9 +618,11 @@ class JobQueue:
                 self._waiting.remove(j)
                 emit({"type": "result", "id": j["id"], "data": {"skipped": "replaced"}})
             r = self.running
-            if not preload and r and r["cmd"] == "preload" and _engine is not None and (
+            if not preload and r and r["cmd"] == "preload" and (
                     r.get("model") != model if model is not None else 0 < _ram_gb() < 12):
-                _engine.cancel_event.set()
+                r["stop"] = True  # (the engine may still be starting up: the worker checks this once it has one)
+                if _engine is not None:
+                    _engine.cancel_event.set()
             self._broadcast()
 
     def close(self):
@@ -3764,6 +3766,9 @@ def main():
         eng = None
         try:
             eng = engine()
+            with jobs._cv:  # a preload stopped by a new job while the engine was still starting (first job after launch)
+                if job.get("stop"):
+                    eng.cancel_event.set()
             eng.current_job = mid
             jobclock.start(mid, kind, a)  # ⏱ where this job's time goes (job_report at the end)
             eng._cut_describe = a.get("describe")  # ✂️ Smart cut-out: what to cut out
