@@ -695,6 +695,14 @@ const CHECK = `
                                       if (!a.loras || a.loras[0].name !== "my_headswap_klein" || a.edit_model !== "flux2_klein_mlx_q4" || a.recipe !== "head_swap") window.__errors.push("i2i-headswap-own: " + JSON.stringify(a));
                                       await new Promise((ok) => setTimeout(ok, 600)); if (!vm.loras.some((l) => l.name === "my_headswap_klein")) vm.loras = [...vm.loras, { name: "my_headswap_klein", family: "flux2", family_name: "FLUX.2 Klein" }]; await vm.$nextTick();
                                       const r = document.querySelector(".recipe-own"); if (!r) window.__errors.push("i2i-headswap-own: no LoRA menu"); else r.scrollIntoView({ block: "center" }); }],
+      ["lora-type-fix", async (vm) => { vm.error = ""; vm.tab = "i2i";
+                                      vm.loras = [...(vm.loras || []).filter((l) => !/^my_headswap/.test(l.name)), { name: "my_headswap_klein", key: "lora:my_headswap_klein", family: "sdxl", family_name: "SDXL" }];
+                                      vm.pickHeadSwap(); await vm.$nextTick();
+                                      const b = document.querySelector(".recipe-own .lt-link"); if (!b) { window.__errors.push("lora-type-fix: no link by the head-swap LoRA menu"); return; }
+                                      b.click(); await new Promise((ok) => setTimeout(ok, 600));
+                                      if (!vm.loras.some((l) => l.name === "my_headswap_klein")) vm.loras = [...vm.loras, { name: "my_headswap_klein", key: "lora:my_headswap_klein", family: "sdxl", family_name: "SDXL" }];
+                                      vm.ltFix.q = "headswap"; vm.ltFix.name = "my_headswap_klein"; await vm.$nextTick();
+                                      if (!document.querySelector(".lt-win .lt-types")) window.__errors.push("lora-type-fix: no type buttons"); }],
       ["chain-lora-slider", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("edit", { x: 40, y: 40 }, false);
                                       n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }];

@@ -2488,6 +2488,7 @@
                   <option value="">＋ LoRA…</option>
                   <option v-for="l in flowLoraOptions(n)" :key="l.name" :value="l.name">{{ l.name }}</option>
                 </select>
+                <button class="link small lt-link" @pointerdown.stop @click="ltFixOpen('', ((models.find((m) => m.id === n.model) || {}).family) || '')" title="Your LoRA isn't in the list, or is listed under the wrong model type? Set the model it was made for">🏷 wrong type?</button>
               </div>
               <div v-if="n.type === 'style'" class="fn-scale"><span>Style</span>
                 <div class="seg mod-seg"><button v-for="o in [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['strong', 'Strong']]" :key="o[0]" :class="{on: (n.styleAmount || 'balanced') === o[0]}" @click="n.styleAmount = o[0]; flowSave()"
@@ -5953,7 +5954,8 @@
                 <option value="">{{ editRecipe().by }} (built in)</option>
                 <optgroup :label="ownEditLoras().length ? 'Your own' : 'Your own: none for edit models yet (drop a .safetensors on the window)'">
                   <option v-for="l in ownEditLoras()" :key="'ro' + l.name" :value="l.name">{{ l.name }} · {{ l.family_name || l.family }}</option></optgroup>
-              </select></div>
+              </select>
+              <button class="link small lt-link" @click="ltFixOpen(recipeOwnLora(editRecipe()) ? recipeOwnLora(editRecipe()).name : '', editLoraFamily() || 'flux2')" title="Your LoRA isn't in the list, or is listed under the wrong model type? Set the model it was made for">🏷 Not listed, or the wrong type?</button></div>
             <div v-if="recipeOwnLora(editRecipe())" class="hint">🧬 Your LoRA <b>{{ recipeOwnLora(editRecipe()).name }}</b> on {{ ((models.find((m) => m.id === editModelForLora(recipeOwnLora(editRecipe()))) || {}).label || 'the edit model of its type (download it in 📦 Models)').split(' · ')[0] }}, with the recipe's words below (change them to your LoRA's trigger words if it has any). Only use people who have given their permission.</div>
             <div v-if="editRecipe().files && !recipeOwnLora(editRecipe())" class="hint">LoRA: {{ editRecipe().by }} · {{ editRecipe().licence }}{{ recipeIs9b(editRecipe(), editRecipeFile()) ? ' · the 9B version' : '' }}</div>
             <div v-if="editRecipe().alt && !recipeOwnLora(editRecipe())" class="row recipe-version"><span class="hint">Version</span>
@@ -6199,6 +6201,7 @@
             <option value="">{{ detLoraChoices().length ? '＋ LoRA…' : 'No ' + (det.loras.length ? 'more ' : '') + ({zimage: 'Z-Image', flux: 'FLUX.1', sd15: 'SD 1.5', sdxl: 'SDXL'}[detEngineFamily()] || '') + ' LoRAs on this Mac' }}</option>
             <option v-for="l in detLoraChoices()" :key="l.name" :value="l.name">{{ isDetailLora(l.name) ? '★ ' : '' }}{{ l.name }}</option>
           </select>
+          <button class="link small lt-link" @click="ltFixOpen('', detEngineFamily())" title="Your LoRA isn't in the list, or is listed under the wrong model type? Set the model it was made for">🏷 Not listed, or the wrong type?</button>
           <details class="own-lora" :open="!!i2iOwnLora.detail">
             <summary>🧬 A detail LoRA for FLUX.2 Klein or another edit model?</summary>
             <div class="hint">A LoRA made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2), as in many client workflows: it runs in ✨ Edit with words, on the edit model of its type, with the words written for you.</div>
@@ -6209,6 +6212,7 @@
               </select>
               <button class="ghost small" :disabled="!i2iOwnLora.detail" @click="i2iLoraToEdit('detail')">✨ Use it with Edit with words</button>
             </div>
+            <button class="link small lt-link" @click="ltFixOpen(i2iOwnLora.detail, 'flux2')" title="Your LoRA isn't in the list, or is listed under the wrong model type? Set the model it was made for">🏷 Not listed, or the wrong type?</button>
           </details>
         </template>
         <template v-else-if="form.i2i_mode === 'mockup'">
@@ -6644,6 +6648,7 @@
               </select>
               <button class="ghost small" :disabled="!i2iOwnLora.swap" @click="i2iLoraToEdit('swap')">✨ Swap with Edit with words</button>
             </div>
+            <button class="link small lt-link" @click="ltFixOpen(i2iOwnLora.swap, 'flux2')" title="Your LoRA isn't in the list, or is listed under the wrong model type? Set the model it was made for">🏷 Not listed, or the wrong type?</button>
           </details>
         </template>
         <template v-else-if="form.i2i_mode === 'relight'">
@@ -7161,7 +7166,7 @@
             <option value="">{{ editLoraOptions().length ? '＋ LoRA for this edit model…' : 'No ' + (editLoraFamily() === 'flux2' ? 'FLUX.2 Klein' : editLoraFamily() === 'h3' ? 'MiniMax-H3' : editLoraFamily() === 'moss' ? 'MOSS-Image' : 'FLUX 3') + ' LoRAs to add' }}</option>
             <option v-for="l in editLoraOptions()" :key="l.name" :value="l.name">{{ l.name }}</option>
           </select>
-          <p class="hint">A LoRA made for Klein 9B needs Klein 9B as the edit model (4B can't hold it). A recipe's own LoRA is added first.</p>
+          <p class="hint">A LoRA made for Klein 9B needs Klein 9B as the edit model (4B can't hold it). A recipe's own LoRA is added first. <button class="link small lt-link" @click="ltFixOpen('', editLoraFamily())" title="Your LoRA isn't in the list, or is listed under the wrong model type? Set the model it was made for">🏷 Not listed, or the wrong type?</button></p>
         </div>
         <p v-else class="hint">This edit model takes no LoRAs here.</p>
       </div>
@@ -8975,6 +8980,28 @@
     </div>
   </div>
   <!-- ✂ Crop window -->
+  <!-- 🏷 Fix a LoRA's type (opened from the places that list LoRAs) -->
+  <div v-if="ltFix" class="crop-backdrop" @click.self="ltFix = null" @keydown.esc="ltFix = null">
+    <div class="crop-card lt-win" role="dialog" aria-label="Fix a LoRA's type">
+      <div class="mb-head"><b>🏷 Fix a LoRA's type</b> <span class="hint">the model a LoRA was made for decides where it's listed</span>
+        <span class="spacer"></span><button class="ghost small" @click="ltFix = null" aria-label="Close">✕</button></div>
+      <p class="hint">A LoRA taken for the wrong type (say, a FLUX.2 Klein LoRA read as SDXL) isn't listed where you need it. Find it, then pick the model it was made for{{ ltFix.want ? ' (here: ' + (FAMILY_LABEL[ltFix.want] || ltFix.want) + ')' : '' }}. Its page on Civitai or Hugging Face says which.</p>
+      <input v-model="ltFix.q" placeholder="Search your LoRAs by name…" aria-label="Search your LoRAs" @input="ltFix.msg = ''">
+      <div class="lt-list">
+        <button v-for="l in ltFixList()" :key="'lt' + l.name" class="lt-item" :class="{on: ltFix.name === l.name}" @click="ltFix.name = l.name; ltFix.msg = ''">
+          <span class="nm">{{ l.name }}</span><span class="hint">{{ l.family ? (FAMILY_LABEL[l.family] || l.family) : 'type unknown' }}{{ typeLocked(l) ? ' · 🔒 set by you' : '' }}</span></button>
+        <p v-if="!ltFixList().length" class="hint">No LoRA by that name.</p>
+      </div>
+      <template v-if="ltFixLora()">
+        <label>{{ ltFixLora().name }} was made for</label>
+        <div class="lt-types">
+          <button v-for="t in loraTypeChoices" :key="'ltt' + t.id" class="ghost small" :class="{on: (ltFixLora().flavor && t.flavor ? ltFixLora().flavor === t.id : !t.flavor && (ltFixLora().family || '') === t.id && (t.id || !typeLocked(ltFixLora()))), want: t.id && t.id === ltFix.want}" @click="ltFixSet(t.id)">{{ t.label }}</button>
+        </div>
+        <label class="check" title="Also move the file into that type's LoRA folder, when you have one set for it (Settings → LoRA folders)"><input type="checkbox" v-model="loraFix.move"> Move the file into that type's folder</label>
+      </template>
+      <p v-if="ltFix.msg" class="hint ok">{{ ltFix.msg }}</p>
+    </div>
+  </div>
   <div v-if="dt.open" class="crop-backdrop" @click.self="dt.open = false" @keydown.esc="dt.open = false">
     <div class="crop-card dt-win" role="dialog" aria-label="From Draw Things">
       <div class="mb-head"><b>🎨 From Draw Things</b> <span class="hint">what's in Draw Things' models folder, and how to have the same here</span>

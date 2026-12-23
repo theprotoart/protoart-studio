@@ -2504,6 +2504,7 @@ const protoartApp = createApp({
       folders: [],         // Settings → Moved a folder?: your folders and whether each is there
       relinkMsg: "",
       loraFix: { q: "", move: true, msg: "", unknownOnly: false, showAll: false },  // Settings → Fix a LoRA's type
+      ltFix: null,  // 🏷 the small "Fix a LoRA's type" window, opened where LoRAs are picked: {q, name, want (the type the place needs), msg}
       favModels: loadJSON("protoart.favModels", []),
       favLoras: loadJSON("protoart.favLoras", []),    // ★ favourite LoRAs (by name; files never touched)
       loraFavOnly: false,  // ★ favourite models (kept on this Mac; files are never touched)
@@ -2547,6 +2548,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>🏷 Not listed, or the wrong type?</b>: beside every place you pick LoRAs for a model in Image to image (🧑 Head swap's LoRA menu, Edit with words, 🔍 Add detail, the 🧬 LoRA boxes in Add detail and Face swap) and in Chain steps, a link opens a small <b>Fix a LoRA's type</b> window: find your LoRA, see the type it was taken for, and click the model it was really made for (the one that place needs is outlined). It's then listed in the right places straight away; a type you set stays set (changing it here unlocks it first), and the file can move into that type's LoRA folder.",
               "<b>🧬 Your own head-swap LoRA</b> (Image to image → Face &amp; head swap → 🧑 Head swap, and the other swap recipes with a LoRA): a <b>LoRA</b> menu under the recipe: its own (BFS, built in) or one of yours made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2). Yours runs on the edit model of its type with the recipe's words (change them to your LoRA's trigger words if it has any); the choice is remembered for each recipe.",
               "<b>🌈 Recolour shows live in the big Preview</b> (Image to image → Restyle → 🌈 Recolour): the new colour shows on the large picture as you change it, not only on the small one; once you press 🌈 Recolour the saved result shows there, and changing a setting brings the live colour back. The ✂ crop · 📐 straighten · remove links under the picture are spaced apart again.",
               "<b>🧬 Your own LoRAs in Image to image's Add detail and Face swap</b>: <b>🔍 Add detail</b> has a <b>Your LoRAs</b> list for the model its way runs on (Z-Image for 🧱 Z-Image Tile and ⚡ Z-Image redraw, FLUX.1 for the 🔷 FLUX.1 upscaler, your SD model for 🎨 SD Tile), ★ detail LoRAs first. A detail or face-swap LoRA made for an edit model, as in many client workflows (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2; e.g. <i>HighDetail_Real HD 2k</i>): pick it under <b>🧬 A detail LoRA for…</b> (Add detail) or <b>🧬 Swap with your own face-swap LoRA</b> (Face swap), and ✨ Edit with words is set up with it, on the edit model of its type, with the words written (and, for a swap, the face photo as picture 2); check the words and press ✨ Edit.",
@@ -8384,6 +8386,22 @@ const protoartApp = createApp({
       } catch (e) {
         this.error = e.message;
       }
+    },
+    // 🏷 Fix a LoRA's type, right where you pick LoRAs (a LoRA taken for the wrong model type doesn't show up there)
+    ltFixOpen(name = "", want = "") { this.ltFix = { q: name || "", name: name || "", want: want || "", msg: "" }; },
+    ltFixList() {
+      const q = (this.ltFix && this.ltFix.q || "").trim().toLowerCase();
+      const all = (this.loras || []).filter((l) => !q || [l.name, l.file].some((v) => typeof v === "string" && v.toLowerCase().includes(q)));
+      return all.slice(0, 80);
+    },
+    ltFixLora() { return this.ltFix && this.ltFix.name ? (this.loras || []).find((l) => l.name === this.ltFix.name) || null : null; },
+    async ltFixSet(family) {
+      const l = this.ltFixLora();
+      if (!l) return;
+      if (this.typeLocked(l)) { this.typeLocks = { ...this.typeLocks, [l.key]: false }; saveJSON("protoart.typeLocks", this.typeLocks); }  // (changing it here unlocks it first)
+      await this.setLoraFamily(l, family);
+      const t = family ? FAMILY_LABEL[family] || FAMILY_LABEL[(TYPE_FLAVORS.find((x) => x.id === family) || {}).id] || family : "automatic";
+      if (this.ltFix) this.ltFix.msg = `✓ ${l.name} is now ${family ? "a " + (LORA_TYPE_LABEL[family] || t) : "set automatically"} LoRA` + (this.ltFix.want && family && family !== this.ltFix.want ? " (not the type this place uses, so it won't be listed here)" : "");
     },
     fixLoraType(name, unknownOnly) {
       // from Create's LoRA list: open Settings at "Fix a LoRA's type" with this name filled in

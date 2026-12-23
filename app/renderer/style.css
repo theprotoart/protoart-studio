@@ -1001,3 +1001,12 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 
 .recipe-own { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .recipe-own select { flex: 1; min-width: 0; }
+
+.crop-card.lt-win { width: min(600px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 8px; color: #e9e9ec; background: #1d1f24; }
+.lt-list { overflow: auto; max-height: 34vh; display: flex; flex-direction: column; gap: 3px; border: 1px solid rgba(255,255,255,.08); border-radius: 6px; padding: 4px; }
+.lt-item { display: flex; justify-content: space-between; gap: 10px; text-align: left; background: rgba(255,255,255,.04); border: 1px solid transparent; border-radius: 5px; padding: 5px 8px; color: inherit; min-height: 0; height: auto; box-shadow: none; }
+.lt-item.on { border-color: var(--accent, #e8b84a); background: rgba(232,184,74,.12); }
+.lt-item .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-types { display: flex; flex-wrap: wrap; gap: 4px; }
+.lt-types .want { box-shadow: 0 0 0 1px rgba(232,184,74,.6); }
+.lt-link { font-size: 11px; }

@@ -689,3 +689,11 @@ def test_head_swap_own_lora():
     assert "const own = this.recipeOwnLora(r);" in app and "setRecipeOwn(r, name)" in app
     assert "!this.recipeOwnLora(rec) && !this.editRecipeLora(rec)" in app
     assert "setRecipeOwn(editRecipe(), $event.target.value)" in html
+
+
+def test_fix_lora_type_where_picked():
+    """🏷 a LoRA taken for the wrong type can be fixed right where LoRAs are picked."""
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert "ltFixOpen(name" in app and "async ltFixSet(family)" in app
+    assert html.count("ltFixOpen(") >= 6 and 'v-for="t in loraTypeChoices"' in html  # (a computed list, not a call)
