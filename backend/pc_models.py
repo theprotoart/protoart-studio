@@ -1,80 +1,78 @@
-"""🖥 Protoart Studio PC: the models that run on an NVIDIA card through PyTorch (diffusers), in place of the Mac's MLX
-copies. Listed only on the PC edition (platform_info.IS_PC); the Mac app never sees them.
+"""🖥 Protoart Studio PC: which models the PC lists, and how.
 
-SD 1.5, SDXL, ERNIE-Image and Anima already run on PyTorch and work on the PC as they are. Added here:
-  FLUX.2 Klein 4B (black-forest-labs/FLUX.2-klein-4B, Apache-2.0) and Z-Image Turbo (Tongyi-MAI/Z-Image-Turbo,
-  Apache-2.0), in bf16, with diffusers' own pipelines. Cards with less than 16 GB of video memory run them with
-  model CPU offload (only the part working sits on the card).
+The PC keeps the Mac's model ids (so presets, chains, Edit with words, Add detail, Expand… all refer to the same
+models), but every "fast engine" model runs on the NVIDIA card through pc_worker.py (diffusers), from the model makers'
+own files instead of the Mac's MLX copies. for_edition() rewrites the list for the PC:
+  - a fast-engine model whose base diffusers can run: kept, its download pointed at the original repo, labelled "NVIDIA"
+  - the Mac's size variants of one model (3-bit / 4-bit / 8-bit copies, Krea 2's small copy): one entry on the PC
+  - MiniMax-H3-Image: routed to its own PC module (pc_h3.py); MOSS-Image (its own MLX engine): hidden for now
+SD 1.5, SDXL, ERNIE (PyTorch) and Anima already run on PyTorch and are unchanged.
 """
-import time
+import pc_worker
 
-SPECS = {
-    "flux2_klein_pc": {
-        "label": "FLUX.2 Klein 4B · NVIDIA", "family": "flux2", "engine": "torch", "pc_torch": "flux2",
-        "repo": "black-forest-labs/FLUX.2-klein-4B", "license": "Apache-2.0", "source": "Black Forest Labs",
-        "defaults": {"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0},
-        "min_ram_gb": 16, "vram_gb": 8, "download_gb": 16,  # (about: the 4B transformer and Qwen3-4B reader in bf16)
-    },
-    "zimage_turbo_pc": {
-        "label": "Z-Image Turbo · NVIDIA", "family": "zimage", "engine": "torch", "pc_torch": "zimage",
-        "repo": "Tongyi-MAI/Z-Image-Turbo", "license": "Apache-2.0", "source": "Tongyi-MAI",
-        "defaults": {"width": 1024, "height": 1024, "steps": 9, "cfg": 1.0},
-        "min_ram_gb": 16, "vram_gb": 8, "download_gb": 21,  # (about: the 6B transformer and Qwen3-4B reader in bf16)
-    },
-}
+# rough download sizes of the original (bf16) repos, GB (shown before a download; the real size comes from the files)
+SIZES = {"schnell": 34, "dev": 34, "krea-dev": 34, "flux2-klein-4b": 16, "flux2-klein-9b": 30, "flux2-klein-9b-kv": 30,
+         "flux2-klein-base-4b": 16, "flux2-klein-base-9b": 30, "flux3-image-klein": 20, "flux3-image-klein-base": 20,
+         "z-image-turbo": 21, "z-image": 21, "ernie-image-turbo": 22, "ernie-image": 22, "qwen-image-2.1": 33,
+         "qwen-image-2.1-turbo": 33, "krea-2": 40, "krea-2-raw": 40, "fibo2": 26, "fibo2-edit-turbo": 26,
+         "ideogram-4-fp8": 18}
+# video memory (GB) each wants on the card before model offloading kicks in; under it, it still runs (offloaded)
+VRAM = {"flux": 24, "flux2": 13, "flux3": 16, "zimage": 16, "ernie": 16, "qwen21": 24, "krea2": 24, "fibo2": 20,
+        "ideogram4": 16}
+# Mac-only size variants of one model: on the PC they're the same original files, so they're listed once (the others
+# stay usable by their id, for saved presets and chains, but aren't shown: `kept_as` hides them from the list)
+DUPLICATES = {"flux_schnell_mlx_q3": "flux_schnell_mlx_q4", "flux_schnell_mlx_q8": "flux_schnell_mlx_q4",
+              "flux_dev_mlx_q4": "flux_dev_mlx_q8", "ideogram4_mlx_q3": "ideogram4_mlx_q4",
+              "krea2_turbo_mlx_mixed": "krea2_turbo_mlx_q4"}
+LABEL_TAILS = (" · 4-bit · ⚡ fast engine", " · 4-bit · fast engine", " · ⚡ fast engine", " · fast engine", " · 4-bit",
+               " · 3-bit", " · 8-bit")
 
-PIPELINES = {"flux2": "Flux2KleinPipeline", "zimage": "ZImagePipeline"}
+
+def _pc_label(label):
+    """"FLUX.2 Klein 4B (newest, for 8 GB Macs) · 4-bit · ⚡ fast engine" -> "FLUX.2 Klein 4B (newest) · NVIDIA"."""
+    import re
+    out = str(label)
+    for t in LABEL_TAILS:
+        out = out.replace(t, "")
+    out = re.sub(r"(,|;)?\s*(for )?\d+ GB(\+| Macs)(,|;)?", lambda m: "," if m.group(1) and m.group(4) else "", out)
+    out = re.sub(r"\(\s*[,;]?\s*", "(", out)
+    out = re.sub(r"\s*[,;]?\s*\)", ")", out).replace(" ()", "").replace("()", "")
+    return out.strip() + " · NVIDIA"
 
 
 def mac_only(spec):
-    """True for models that need the Mac's fast engine (MLX) or its own workers: hidden on the PC."""
-    return bool(spec.get("engine") in ("mlx", "h3") or spec.get("moss") or spec.get("h3") or spec.get("mlx_base")
-                or spec.get("flux_fill") and spec.get("engine") == "mlx")
+    """Models the PC can't run yet: MOSS-Image (its own MLX engine), and your own files the Mac converts with MLX."""
+    return bool(spec.get("moss") or spec.get("klein_file") or spec.get("qwen21_file") or spec.get("klein_te")
+                or (spec.get("engine") == "mlx" and spec.get("mlx_base") not in pc_worker.BASES
+                    and not spec.get("flux_fill")))
 
 
-def for_edition(models, is_pc):
-    """The model table this edition shows: the PC drops Mac-only models and adds its own; the Mac is unchanged."""
-    if not is_pc:
-        return models
-    out = {k: v for k, v in models.items() if not mac_only(v)}
-    out.update(SPECS)
+def to_pc(mid, spec):
+    """One Mac model as the PC runs it (None: not on the PC)."""
+    if mac_only(spec):
+        return None
+    if spec.get("h3"):  # MiniMax-H3-Image: diffusers' own pipeline (pc_h3.py)
+        return dict(spec, label=_pc_label(spec["label"]), pc=True, pc_h3=True)
+    if spec.get("engine") != "mlx":
+        return spec
+    base = spec.get("mlx_base")
+    fam, repo, _cls = pc_worker.FILL if spec.get("flux_fill") else pc_worker.BASES[base]
+    out = dict(spec, label=_pc_label(spec["label"]), pc=True, mlx_repo=repo, mlx_revision=None, mlx_quantize=None,
+               mlx_patterns=None, mlx_save_copy=False, krea2_mixed=False,
+               download_gb=SIZES.get(base, spec.get("download_gb")), engine_gb=0, vram_gb=VRAM.get(fam, 16),
+               min_ram_gb=max(16, int(spec.get("min_ram_gb") or 16)))
+    if mid in DUPLICATES:
+        out["kept_as"] = DUPLICATES[mid]
     return out
 
 
-def load(spec, device, dtype, vram_gb=0, emit=lambda ev: None):
-    """The diffusers pipeline for a PC model, on the card (or offloaded on cards with less video memory)."""
-    import diffusers
-    cls = getattr(diffusers, PIPELINES[spec["pc_torch"]], None)
-    if cls is None:
-        raise RuntimeError(f"This diffusers version has no {PIPELINES[spec['pc_torch']]}: update the app.")
-    pipe = cls.from_pretrained(spec["repo"], torch_dtype=dtype)
-    if device == "cuda" and vram_gb and vram_gb < 16:
-        pipe.enable_model_cpu_offload()
-        emit({"type": "status", "msg": f"{spec['label']}: {vram_gb:.0f} GB on the graphics card, so only the working "
-                                       "part is kept there (a little slower)."})
-    else:
-        pipe.to(device)
-    return pipe
-
-
-def generate(pipe, spec, prompt, width, height, steps, cfg, seed, device, on_step=lambda i, n: None, cancel=None):
-    """One picture (PIL) from a PC model."""
-    import torch
-    g = torch.Generator(device="cpu" if device == "mps" else device).manual_seed(int(seed) % 2**32)
-
-    def cb(p, i, t, kw):
-        on_step(i + 1, steps)
-        if cancel is not None and cancel.is_set():
-            p._interrupt = True
-        return kw
-
-    kw = dict(prompt=prompt, width=int(width), height=int(height), num_inference_steps=int(steps), generator=g,
-              callback_on_step_end=cb)
-    if spec["pc_torch"] == "zimage":
-        kw["guidance_scale"] = 0.0 if float(cfg) <= 1.0 else float(cfg)  # (Turbo: no guidance)
-    else:
-        kw["guidance_scale"] = float(cfg)
-    t0 = time.time()
-    img = pipe(**kw).images[0]
-    print(f"[timing] {spec['label']}: {time.time() - t0:.1f}s for {steps} steps at {width}x{height}", flush=True)
-    return img
+def for_edition(models, is_pc):
+    """The model table this edition shows: the Mac's unchanged; the PC's rewritten as above."""
+    if not is_pc:
+        return models
+    out = {}
+    for k, v in models.items():
+        p = to_pc(k, v)
+        if p is not None:
+            out[k] = p
+    return out

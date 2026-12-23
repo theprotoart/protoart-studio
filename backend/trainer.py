@@ -471,6 +471,10 @@ def train(engine, args, emit, cancel_event, lora_dir):
         raise TrainError(f"'{resume['name']}' was made for a different kind of model. "
                          "Pick a base model of the same kind it was trained on.")
     import mlx_train
+    import platform_info
+    if platform_info.IS_PC and spec and mlx_train.kind_of(spec):  # 🖥 the Mac trains these with MLX (mflux's trainer)
+        raise TrainError(f"LoRA training for {spec['label'].split(' · ')[0]} isn't on Protoart Studio PC yet: train "
+                         "SD 1.5 or SDXL LoRAs here (on the graphics card), or train this one on a Mac.")
     if spec and mlx_train.kind_of(spec):
         # ERNIE, FLUX.2 Klein and Z-Image Turbo on the fast engine: QLoRA on the 4-bit model (mflux's trainer)
         import paths as _paths

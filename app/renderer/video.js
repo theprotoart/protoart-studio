@@ -264,8 +264,9 @@
       },
       vidSetupReady() {
         const m = this.vidMore();
-        if (m) return !!(m.fits && (m.licence !== "LTX-2 Community License" || this.vid.st.more.ltx_accepted) && (m.engine !== "ltx" || this.vid.st.more.ffmpeg));
-        const st = this.vid.st; return !!(st && st.accepted && st.reader_ready);
+        const pc = this.isPC && this.isPC();  // 🖥 the PC fetches the models as they load (no set-up step, no ffmpeg)
+        if (m) return !!(m.fits && (m.licence !== "LTX-2 Community License" || this.vid.st.more.ltx_accepted) && (pc || m.engine !== "ltx" || this.vid.st.more.ffmpeg));
+        const st = this.vid.st; return !!(st && st.accepted && (st.reader_ready || pc));
       },
       // 🎬 LTX and Wan (video_more.py): Macs with more memory
       vidModels() { return (this.vid.st && this.vid.st.more && this.vid.st.more.models) || []; },

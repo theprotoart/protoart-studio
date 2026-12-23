@@ -23,6 +23,14 @@ MARKER = VENV / ".protoart-installed"
 MFLUX_SPEC = "mflux==0.24.0"  # exact tested version (0.24: Qwen-Image 2.1 Turbo, Krea 2 ControlNet, newer FLUX.2 conversions)
 INSTALL_GB = 1.5
 
+# 🖥 Protoart Studio PC: the same "fast engine" protocol, served by pc_worker.py (diffusers on the NVIDIA card) in the
+# app's own Python (its PyTorch is installed on first run, pc_setup.py). Everything that asks the fast engine for a
+# picture, an edit, an inpaint or an upscale works on the PC through it.
+import platform_info as _pi  # noqa: E402
+PC = _pi.IS_PC
+if PC:
+    PY = Path(sys.executable)
+
 
 class EngineError(Exception):
     pass
@@ -50,10 +58,14 @@ class CancelledError(Exception):
 
 
 def supported():
+    if PC:
+        return True
     return sys.platform == "darwin" and platform.machine() == "arm64"
 
 
 def installed():
+    if PC:
+        return True
     # PY is a link to the Python the environment was made with; if that Python was removed, reinstall
     return PY.exists() and MARKER.exists() and os.path.exists(os.path.realpath(PY))
 
@@ -68,10 +80,12 @@ class MlxEngine:
         self.q = queue.Queue()
         self.err_tail = ""
         self.python = PY                          # a subclass (MOSS-Image) runs its own worker in its own Python
-        self.worker_script = HERE / "mlx_worker.py"
+        self.worker_script = HERE / ("pc_worker.py" if PC else "mlx_worker.py")
 
     # ------------------------------------------------------------- install
     def install(self):
+        if PC:  # (PyTorch for the card is set up by pc_setup.py; diffusers ships with the app)
+            return
         if not supported():
             raise EngineError("The fast engine needs a Mac with Apple Silicon (M1 or newer).")
         if installed():
@@ -125,6 +139,8 @@ class MlxEngine:
                   file=sys.stderr, flush=True)
 
     def mflux_version(self):
+        if PC:
+            return (99, 99)  # (the PC has no mflux: every model it lists runs on diffusers)
         try:
             have = MARKER.read_text().strip()
         except OSError:
@@ -158,7 +174,8 @@ class MlxEngine:
         env = dict(os.environ, PYTHONUNBUFFERED="1")
         self.proc = subprocess.Popen([str(self.python), str(self.worker_script)], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                     cwd=str(HERE), env=env, bufsize=1)
+                                     cwd=str(HERE), env=env, bufsize=1, encoding="utf-8",
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         proc = self.proc
 
         def read_out():
@@ -193,6 +210,8 @@ class MlxEngine:
             self.frozen = False
             return
         if on == self.frozen:
+            return
+        if PC and not hasattr(signal, "SIGSTOP"):  # Windows: no freezing; Pause waits at the next step instead
             return
         try:
             os.kill(p.pid, signal.SIGSTOP if on else signal.SIGCONT)

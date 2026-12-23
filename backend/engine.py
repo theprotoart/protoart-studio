@@ -1542,7 +1542,7 @@ class Engine:
         if model_id not in models:
             raise UserError(f"Unknown model: {model_id}")
         spec = models[model_id]
-        if spec.get("flux_fill"):  # 🖌 FLUX.1 Fill: BFL's originals, then the shrunk copy made on this Mac
+        if spec.get("flux_fill") and not spec.get("pc"):  # 🖌 FLUX.1 Fill: BFL's originals, then the shrunk copy made on this Mac
             if self.spec_cached(spec):
                 return {"model": model_id, "already": True}
             self._flux_fill_prepare(spec)
@@ -1727,7 +1727,7 @@ class Engine:
         if spec.get("krea2_mixed"):  # 🪶 Krea 2's small copy, made by Download (in the folder chosen for it)
             import krea2_mixed
             return krea2_mixed.is_copy(self.krea2_mixed_dirs()[1])
-        if spec.get("flux_fill"):  # 🖌 FLUX.1 Fill's shrunk copy, made by Download
+        if spec.get("flux_fill") and not spec.get("pc"):  # 🖌 FLUX.1 Fill's shrunk copy, made by Download
             import flux_fill_copy
             return flux_fill_copy.is_copy(self.flux_fill_dir())
         if self.local_copy(spec):
@@ -1876,17 +1876,6 @@ class Engine:
         import diffusers
         device = self.device()
 
-        if spec.get("pc_torch"):  # 🖥 Protoart Studio PC: FLUX.2 Klein / Z-Image with diffusers on the NVIDIA card
-            import pc_models
-            import platform_info
-            vram = (platform_info.gpu_info() or {}).get("vram_gb") or 0
-            self.pipe = pc_models.load(spec, device, platform_info.half_dtype(t, device), vram, emit=self.emit)
-            self.family = family
-            self.loaded_key = key
-            print(f"[timing] loaded {model_id} in {time.time() - load_started:.1f}s", flush=True)
-            jobclock.loading(time.time() - load_started, model_id)
-            self.emit({"type": "status", "msg": f"{spec['label']} loaded"})
-            return
         if family == "anima":
             import anima
             turbo = bool(spec.get("anima_turbo"))
@@ -2387,48 +2376,6 @@ class Engine:
         record = self._people_check(self._content_check(record, img), img)
         self.emit({"type": "image", "record": record})
         return [record]
-
-    def _generate_pc(self, args, model_id, spec, prompts, originals, width, height, steps, cfg, seeds, force=False):
-        """🖥 Protoart Studio PC: FLUX.2 Klein / Z-Image with diffusers on the NVIDIA card (pc_models.py)."""
-        import pc_models
-        if args.get("loras"):
-            self.emit({"type": "status", "msg": f"LoRAs aren't used with {spec['label']} on the PC yet: making the "
-                                                "picture without them."})
-        self.load(model_id, force=force)
-        device = self.device()
-        results, n = [], len(prompts)
-        for i in range(n):
-            self.wait_if_paused()
-            if self.cancel_event.is_set():
-                raise Cancelled()
-            started = time.time()
-
-            def on_step(step, total, _i=i):
-                self.wait_if_paused()
-                if self.cancel_event.is_set():
-                    raise Cancelled()
-                self.emit({"type": "progress", "image": _i + 1, "images": n, "step": min(step, steps), "steps": steps})
-
-            self.emit({"type": "status", "msg": f"Generating image {i + 1} of {n} ({spec['label']})…"})
-            image = pc_models.generate(self.pipe, spec, prompts[i], width, height, steps, cfg, seeds[i], device,
-                                       on_step=on_step, cancel=self.cancel_event)
-            if self.cancel_event.is_set():
-                raise Cancelled()
-            secs = time.time() - started
-            settings = {"model": model_id, "prompt": prompts[i], "width": image.width, "height": image.height,
-                        "steps": steps, "cfg": cfg, "sampler": "flow_euler", "seed": seeds[i], "seconds": round(secs, 1),
-                        "loras": [], "device": device}
-            if originals[i] != prompts[i]:
-                settings["original_prompt"] = originals[i]
-            path = self._save(image, settings)
-            settings.update(look_info(args))
-            record = self.library.add_image(path, settings, kind="generated")
-            record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
-            record = self._people_check(self._content_check(record, image), image)
-            results.append(record)
-            self.emit({"type": "image", "record": record})
-        self.release_memory()
-        return results
 
     def _generate_anima(self, args, model_id, spec, prompts, negatives, originals, width, height, steps, cfg, seeds,
                         init_image, strength, force=False):
@@ -2933,90 +2880,101 @@ class Engine:
         self.enhancer = None
         self.drop_helpers()
         try:
-            if fast:
-                import h3_tiny
-                if not (h3_tiny.ready() and hve.vae_ready()):
+            import mlx_engine as _me
+            if _me.PC:  # 🖥 Protoart Studio PC: MiniMax-H3 through diffusers' own pipeline on the NVIDIA card (pc_h3.py)
+                import pc_h3
+                decoder, precision = None, "bf16"
+                net.set_online(True)
+                try:
+                    res = pc_h3.clip(prompt, width, height, seconds, seed, on_event, self.cancel_event, refs=refs,
+                                     first=first, last=last, loras=vloras, fast=fast or quick3)
+                finally:
+                    net.set_online(False)
+            else:
+                if fast:
+                    import h3_tiny
+                    if not (h3_tiny.ready() and hve.vae_ready()):
+                        if net.strict:
+                            raise UserError("🎬 ⚡ Fast draft isn't on this Mac yet: turn off Strict offline (Settings → "
+                                            "Privacy) for the one-time download (about 18 GB, plus the decoders).")
+                        net.set_online(True)
+                        try:
+                            hve.download(on_event, self.cancel_event, only_decoders=True)
+                            h3_tiny.download(on_event, self.cancel_event)
+                        finally:
+                            net.set_online(False)
+                    if not h3_tiny.four_path().exists():
+                        self.emit({"type": "status", "msg": "🎬 Making ⚡ Fast draft's quicker 4-bit copy (one time)…"})
+                        h3_tiny.make_four(py, on_event, self.cancel_event)
+                elif not hve.ready():
                     if net.strict:
-                        raise UserError("🎬 ⚡ Fast draft isn't on this Mac yet: turn off Strict offline (Settings → "
-                                        "Privacy) for the one-time download (about 18 GB, plus the decoders).")
+                        raise UserError("🎬 The video model isn't on this Mac yet: turn off Strict offline (Settings → "
+                                        "Privacy) for the one-time download (about 29 GB).")
                     net.set_online(True)
                     try:
-                        hve.download(on_event, self.cancel_event, only_decoders=True)
-                        h3_tiny.download(on_event, self.cancel_event)
+                        hve.download(on_event, self.cancel_event)
                     finally:
                         net.set_online(False)
-                if not h3_tiny.four_path().exists():
-                    self.emit({"type": "status", "msg": "🎬 Making ⚡ Fast draft's quicker 4-bit copy (one time)…"})
-                    h3_tiny.make_four(py, on_event, self.cancel_event)
-            elif not hve.ready():
-                if net.strict:
-                    raise UserError("🎬 The video model isn't on this Mac yet: turn off Strict offline (Settings → "
-                                    "Privacy) for the one-time download (about 29 GB).")
-                net.set_online(True)
-                try:
-                    hve.download(on_event, self.cancel_event)
-                finally:
-                    net.set_online(False)
-            precision = hve.precision_for(str(args.get("h3_precision") or "4bit"), total_ram_gb())  # 🧱 / 🧱🧱
-            if not fast and precision != str(args.get("h3_precision") or "4bit"):
-                self.emit({"type": "status", "msg": f"🎬 This Mac doesn't have the memory for that copy of the video "
-                                                    f"model, so the {precision} one draws."})
-            if not fast and precision == "bf16" and not hve.bf16_ready():
-                if net.strict:
-                    raise UserError("🎬 🧱🧱 Full BF16 isn't on this Mac yet: turn off Strict offline (Settings → Privacy) "
-                                    "for the one-time download (about 40 GB), or pick another quality.")
-                self.emit({"type": "status", "msg": "🎬 Downloading the full BF16 video model (one time, about 40 GB)…"})
-                net.set_online(True)
-                try:
-                    hve.download_bf16(on_event, self.cancel_event)
-                finally:
-                    net.set_online(False)
-            dec_kind = str(args.get("h3_decoder") or "")  # ⚡ Sol-H3-VAE / ✨ CrispVAE for the last stage (16 GB+)
-            decoder = None
-            if dec_kind:
-                import h3_fast_vae
-                if dec_kind not in h3_fast_vae.DECODERS:
-                    dec_kind = ""
-                elif total_ram_gb() < h3_fast_vae.MIN_RAM:
-                    self.emit({"type": "status", "msg": f"🎬 The other video decoders need {h3_fast_vae.MIN_RAM} GB or "
-                                                        "more: the usual decoder is used."})
-                    dec_kind = ""
-            if dec_kind:
-                if not h3_fast_vae.ready(dec_kind):
+                precision = hve.precision_for(str(args.get("h3_precision") or "4bit"), total_ram_gb())  # 🧱 / 🧱🧱
+                if not fast and precision != str(args.get("h3_precision") or "4bit"):
+                    self.emit({"type": "status", "msg": f"🎬 This Mac doesn't have the memory for that copy of the video "
+                                                        f"model, so the {precision} one draws."})
+                if not fast and precision == "bf16" and not hve.bf16_ready():
                     if net.strict:
-                        raise UserError(f"🎬 {h3_fast_vae.DECODERS[dec_kind]['label']} isn't on this Mac yet: turn off "
-                                        "Strict offline (Settings → Privacy) for the one-time download, or pick the usual decoder.")
-                    self.emit({"type": "status", "msg": f"🎬 Downloading {h3_fast_vae.DECODERS[dec_kind]['label']} "
-                                                        f"(one time, about {h3_fast_vae.DECODERS[dec_kind]['gb']} GB)…"})
+                        raise UserError("🎬 🧱🧱 Full BF16 isn't on this Mac yet: turn off Strict offline (Settings → Privacy) "
+                                        "for the one-time download (about 40 GB), or pick another quality.")
+                    self.emit({"type": "status", "msg": "🎬 Downloading the full BF16 video model (one time, about 40 GB)…"})
                     net.set_online(True)
                     try:
-                        h3_fast_vae.download(dec_kind, on_event, self.cancel_event)
-                    except h3_fast_vae.DecoderError as e:
-                        raise UserError(str(e))
-                    except h3_engine.Cancelled:
-                        raise
-                    except Exception as e:  # noqa: BLE001
-                        raise UserError(f"Couldn't download the video decoder ({str(e)[:200]}). Check the internet "
-                                        "connection and try again: it carries on where it stopped.")
+                        hve.download_bf16(on_event, self.cancel_event)
                     finally:
                         net.set_online(False)
-                decoder = h3_fast_vae.request(dec_kind)
-            if not fast and precision == "4bit" and not hve.four_ready():
-                hve.make_four(py, on_event, self.cancel_event)
-            if quick3 and not hve.fast3_ready():
-                if net.strict:
-                    raise UserError("🎬 ⚡ 3 steps isn't on this Mac yet: turn off Strict offline (Settings → Privacy) "
-                                    "for the one-time download (182 MB).")
-                self.emit({"type": "status", "msg": "🎬 Downloading the 3-step adapter (one time, 182 MB)…"})
-                net.set_online(True)
-                try:
-                    hve.download_fast3(on_event, self.cancel_event)
-                finally:
-                    net.set_online(False)
-            res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
-                           refs=refs, first=first, fast=fast, enlarge="steppe" if steppe else enlarge, last=last, quick3=quick3, cont=cont,
-                           loras=vloras, speed_lora=speed_lora, refmods=refmods,
-                           precision="4bit" if fast else precision, decoder=decoder)
+                dec_kind = str(args.get("h3_decoder") or "")  # ⚡ Sol-H3-VAE / ✨ CrispVAE for the last stage (16 GB+)
+                decoder = None
+                if dec_kind:
+                    import h3_fast_vae
+                    if dec_kind not in h3_fast_vae.DECODERS:
+                        dec_kind = ""
+                    elif total_ram_gb() < h3_fast_vae.MIN_RAM:
+                        self.emit({"type": "status", "msg": f"🎬 The other video decoders need {h3_fast_vae.MIN_RAM} GB or "
+                                                            "more: the usual decoder is used."})
+                        dec_kind = ""
+                if dec_kind:
+                    if not h3_fast_vae.ready(dec_kind):
+                        if net.strict:
+                            raise UserError(f"🎬 {h3_fast_vae.DECODERS[dec_kind]['label']} isn't on this Mac yet: turn off "
+                                            "Strict offline (Settings → Privacy) for the one-time download, or pick the usual decoder.")
+                        self.emit({"type": "status", "msg": f"🎬 Downloading {h3_fast_vae.DECODERS[dec_kind]['label']} "
+                                                            f"(one time, about {h3_fast_vae.DECODERS[dec_kind]['gb']} GB)…"})
+                        net.set_online(True)
+                        try:
+                            h3_fast_vae.download(dec_kind, on_event, self.cancel_event)
+                        except h3_fast_vae.DecoderError as e:
+                            raise UserError(str(e))
+                        except h3_engine.Cancelled:
+                            raise
+                        except Exception as e:  # noqa: BLE001
+                            raise UserError(f"Couldn't download the video decoder ({str(e)[:200]}). Check the internet "
+                                            "connection and try again: it carries on where it stopped.")
+                        finally:
+                            net.set_online(False)
+                    decoder = h3_fast_vae.request(dec_kind)
+                if not fast and precision == "4bit" and not hve.four_ready():
+                    hve.make_four(py, on_event, self.cancel_event)
+                if quick3 and not hve.fast3_ready():
+                    if net.strict:
+                        raise UserError("🎬 ⚡ 3 steps isn't on this Mac yet: turn off Strict offline (Settings → Privacy) "
+                                        "for the one-time download (182 MB).")
+                    self.emit({"type": "status", "msg": "🎬 Downloading the 3-step adapter (one time, 182 MB)…"})
+                    net.set_online(True)
+                    try:
+                        hve.download_fast3(on_event, self.cancel_event)
+                    finally:
+                        net.set_online(False)
+                res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
+                               refs=refs, first=first, fast=fast, enlarge="steppe" if steppe else enlarge, last=last, quick3=quick3, cont=cont,
+                               loras=vloras, speed_lora=speed_lora, refmods=refmods,
+                               precision="4bit" if fast else precision, decoder=decoder)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -3073,6 +3031,9 @@ class Engine:
         mid = args["model"]
         m = vm.MODELS[mid]
         ram = vm.ram_gb()
+        import platform_info
+        if platform_info.IS_PC:  # 🖥 LTX-2.3 / Wan 2.2 on the NVIDIA card (pc_video.py): 32 GB of memory or more
+            m = dict(m, min_ram_gb=32)
         if ram < m["min_ram_gb"]:
             raise UserError(f"🎬 {m['label']} needs a Mac with {m['min_ram_gb']} GB of memory or more; this one has "
                             f"{ram:.0f} GB. MiniMax H3 runs on this Mac.")
@@ -3121,7 +3082,16 @@ class Engine:
                     vm.download(mid, on_event, self.cancel_event)
                 finally:
                     net.set_online(False)
-            res = vm.clip(mid, prompt, width, height, seconds, seed, work, on_event, self.cancel_event, quality, first, last)
+            if platform_info.IS_PC:
+                import pc_video
+                net.set_online(True)
+                try:
+                    res = pc_video.clip(mid, prompt, width, height, seconds, seed, work, on_event, self.cancel_event,
+                                        quality, first, last)
+                finally:
+                    net.set_online(False)
+            else:
+                res = vm.clip(mid, prompt, width, height, seconds, seed, work, on_event, self.cancel_event, quality, first, last)
         except vm.Cancelled:
             shutil.rmtree(work, ignore_errors=True)
             raise Cancelled()
@@ -3134,7 +3104,11 @@ class Engine:
         dst_video, dst_poster, dst_audio = day / f"{stem}.mp4", day / f"{stem}.png", day / f"{stem}.wav"
         shutil.move(res["video"], dst_video)
         vm.poster(dst_video, dst_poster)
-        audio = vm.split_audio(dst_video, dst_audio) if m["audio"] else None
+        if res.get("audio_wav") and os.path.exists(res["audio_wav"]):  # (🖥 the PC's clip comes with its sound as a .wav)
+            shutil.move(res["audio_wav"], dst_audio)
+            audio = str(dst_audio)
+        else:
+            audio = vm.split_audio(dst_video, dst_audio) if m["audio"] else None
         shutil.rmtree(work, ignore_errors=True)
         secs = time.time() - t0
         print(f"[timing] 🎬 {mid}: {secs:.0f}s for {seconds:g} s at {res['width']}x{res['height']}", flush=True)
@@ -3668,7 +3642,9 @@ class Engine:
         self.unload()  # only one big model at a time (it needs under 2 GB itself, but the others are big)
         self.enhancer = None
         self.drop_helpers()
-        self._h3_prepare(spec)
+        import mlx_engine as _me
+        if not _me.PC:  # (🖥 the PC fetches MiniMax's own files as it loads them: pc_h3.py)
+            self._h3_prepare(spec)
         refs = []
         if args.get("init_image"):
             refs.append(pictures.prepare(args["init_image"]))
@@ -3706,9 +3682,18 @@ class Engine:
             if h3_steps == 6 and self._h3_steps(args) < 6 and i == 0:
                 self.emit({"type": "status", "msg": "MiniMax-H3-Image: ⚡ Draft / Balanced need pictures of about 2048 px "
                            "(they speckle smaller): drawing with ★ Best's 6 steps"})
-            timings = self._h3_picture(p_run, out, draw_w, draw_h, img_seed, refs, i + 1, n,
-                                       ref_sides=self._h3_ref_sides(refs, draw_w, draw_h) if refs else None,
-                                       loras=h3_loras, steps=h3_steps, sampler=args.get("h3_sampler") or "euler")
+            if _me.PC:  # 🖥 diffusers' MiniMax-H3-Image pipeline on the NVIDIA card
+                import net
+                import pc_h3
+                net.set_online(True)
+                try:
+                    timings = pc_h3.picture(p_run, out, draw_w, draw_h, img_seed, refs, h3_loras, on_event=self.emit)
+                finally:
+                    net.set_online(False)
+            else:
+                timings = self._h3_picture(p_run, out, draw_w, draw_h, img_seed, refs, i + 1, n,
+                                           ref_sides=self._h3_ref_sides(refs, draw_w, draw_h) if refs else None,
+                                           loras=h3_loras, steps=h3_steps, sampler=args.get("h3_sampler") or "euler")
             image = Image.open(out).convert("RGB")
             if upscaled and image.width * 1.15 < width:
                 image = self._h3_enlarge(image, (width, height))
@@ -4216,7 +4201,9 @@ class Engine:
                                 "📦 Models first (about 36 GB, then about 10 GB for the copy, in the folder you choose)."
                                 + (" Its folder isn't there: is its drive connected?" if self.krea2_mixed_dirs()[2] else ""))
             spec = dict(spec, mlx_repo=str(copy), mlx_revision=None)
-        if spec.get("flux_fill"):  # 🖌 FLUX.1 Fill's shrunk copy: made by Download in 📦 Models (one time)
+        if spec.get("flux_fill") and mlx_engine.PC:  # 🖥 PC: FLUX.1 Fill as it is (diffusers' FluxFillPipeline)
+            variant = "fill"
+        elif spec.get("flux_fill"):  # 🖌 FLUX.1 Fill's shrunk copy: made by Download in 📦 Models (one time)
             import flux_fill_copy
             copy = self.flux_fill_dir()
             if not flux_fill_copy.is_copy(copy):
@@ -6179,9 +6166,6 @@ class Engine:
         if spec.get("engine") == "mlx":
             return self._keep_from(keep, self._generate_mlx(args, model_id, spec, prompts, negatives, width, height,
                                                             steps, cfg, n, seed, originals, force=force))
-        if spec.get("pc_torch"):  # 🖥 PC edition: FLUX.2 Klein / Z-Image on the NVIDIA card
-            return self._keep_from(keep, self._generate_pc(args, model_id, spec, prompts, originals, width, height,
-                                                           steps, cfg, seeds, force=force))
         if family == "anima":
             return self._keep_from(keep, self._generate_anima(args, model_id, spec, prompts, negatives, originals, width,
                                                               height, steps, cfg, seeds, init_image, strength, force=force))

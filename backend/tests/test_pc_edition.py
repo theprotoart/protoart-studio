@@ -25,17 +25,38 @@ def test_edition_switch():
     assert _edition("mac") == ["mac", "Protoart", "Studio", "Mac", "False"]
 
 
-def test_pc_list_drops_mac_only_models_and_adds_its_own():
+def test_pc_list_keeps_the_mac_ids_on_diffusers():
     import engine
+    import pc_worker
     mac = pc_models.for_edition(engine.MODELS, False)
-    assert mac is engine.MODELS and "flux2_klein_pc" not in mac  # the Mac app is unchanged
+    assert mac is engine.MODELS  # the Mac app is unchanged
     pc = pc_models.for_edition(engine.MODELS, True)
-    assert {"sd15", "sdxl_int8", "anima_turbo", "flux2_klein_pc", "zimage_turbo_pc"} <= set(pc)
-    for gone in ("zimage_turbo_mlx_q4", "flux2_klein_mlx_q4", "h3_image", "moss_turbo_mlx", "flux_fill_mlx"):
-        assert gone not in pc
-    assert all(v.get("engine") not in ("mlx", "h3") for v in pc.values())
-    for k, v in pc_models.SPECS.items():
-        assert v["license"] == "Apache-2.0" and v["repo"] and v["family"] in ("flux2", "zimage")
+    for kept in ("sd15", "sdxl_int8", "anima_turbo", "zimage_turbo_mlx_q4", "flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4",
+                 "flux3_klein_mlx_q4", "qwen21_turbo_mlx_q4", "krea2_turbo_mlx_q4", "fibo2_turbo_mlx_q4",
+                 "ideogram4_mlx_q4", "ernie_turbo_mlx_q4", "flux_fill_mlx", "flux_schnell_mlx_q4", "h3_image"):
+        assert kept in pc, kept
+    for gone in ("moss_turbo_mlx", "kromoss_mlx"):
+        assert gone not in pc, gone
+    for twin in ("flux_schnell_mlx_q3", "krea2_turbo_mlx_mixed", "ideogram4_mlx_q3", "flux_dev_mlx_q4"):
+        assert pc[twin]["kept_as"] in pc and not pc[pc[twin]["kept_as"]].get("kept_as")  # usable, listed once
+    assert "flux_dev_mlx_q8" in pc and not pc["flux_dev_mlx_q8"].get("kept_as")  # (Add detail's FLUX.1 upscaler model)
+    z = pc["zimage_turbo_mlx_q4"]
+    assert z["mlx_repo"] == "Tongyi-MAI/Z-Image-Turbo" and z["label"].endswith("· NVIDIA") and z["pc"]
+    assert "4-bit" not in z["label"] and not z.get("mlx_quantize") and not z.get("mlx_patterns")
+    assert pc["flux_fill_mlx"]["mlx_repo"] == "black-forest-labs/FLUX.1-Fill-dev"
+    assert pc["h3_image"].get("pc_h3")
+    for v in pc.values():  # every fast-engine model on the PC has a diffusers route
+        if v.get("engine") == "mlx" and not v.get("flux_fill"):
+            assert v["mlx_base"] in pc_worker.BASES
+
+
+def test_the_pc_runs_the_fast_engine_protocol_with_pc_worker():
+    env = dict(os.environ, PROTOART_EDITION="pc")
+    out = subprocess.run([sys.executable, "-c", "import mlx_engine as m, sys; e = m.MlxEngine(None, None); "
+                          "print(m.supported(), m.installed(), e.worker_script.name, str(m.PY) == sys.executable, "
+                          "e.mflux_version()[0])"],
+                         cwd=str(R / "backend"), env=env, capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["True", "True", "pc_worker.py", "True", "99"]
 
 
 def test_all_models_follows_the_edition():
@@ -43,11 +64,11 @@ def test_all_models_follows_the_edition():
     old = platform_info.IS_PC
     try:
         platform_info.IS_PC = True
-        ids = set(engine.all_models())
-        assert "zimage_turbo_pc" in ids and "zimage_turbo_mlx_q4" not in ids
+        m = engine.all_models()
+        assert m["zimage_turbo_mlx_q4"]["mlx_repo"] == "Tongyi-MAI/Z-Image-Turbo" and "moss_turbo_mlx" not in m
         platform_info.IS_PC = False
-        ids = set(engine.all_models())
-        assert "zimage_turbo_mlx_q4" in ids and "zimage_turbo_pc" not in ids
+        m = engine.all_models()
+        assert m["zimage_turbo_mlx_q4"]["mlx_repo"].startswith("mflux-community/") and "moss_turbo_mlx" in m
     finally:
         platform_info.IS_PC = old
 
@@ -71,20 +92,61 @@ class _FakePipe:
         from PIL import Image
         self.calls.append(kw)
         for i in range(kw["num_inference_steps"]):
-            kw["callback_on_step_end"](self, i, 0, {})
+            if "callback_on_step_end" in kw:
+                kw["callback_on_step_end"](self, i, 0, {})
         return type("O", (), {"images": [Image.new("RGB", (kw["width"], kw["height"]))]})()
 
 
-def test_generate_calls_the_pipeline_the_way_each_model_wants():
-    steps = []
-    p = _FakePipe()
-    img = pc_models.generate(p, pc_models.SPECS["zimage_turbo_pc"], "a fox", 64, 32, 3, 1.0, 7, "cpu",
-                             on_step=lambda i, n: steps.append(i))
-    assert img.size == (64, 32) and steps == [1, 2, 3]
-    assert p.calls[0]["guidance_scale"] == 0.0 and p.calls[0]["num_inference_steps"] == 3
-    pc_models.generate(p, pc_models.SPECS["flux2_klein_pc"], "a fox", 64, 64, 4, 1.0, 7, "cpu")
-    assert p.calls[1]["guidance_scale"] == 1.0
-    stop = threading.Event()
-    stop.set()
-    pc_models.generate(p, pc_models.SPECS["flux2_klein_pc"], "a fox", 64, 64, 2, 1.0, 7, "cpu", cancel=stop)
-    assert getattr(p, "_interrupt", False)  # Stop interrupts diffusers at the next step
+def test_pc_worker_turns_the_mac_requests_into_diffusers_calls(tmp_path):
+    import pc_worker
+    from PIL import Image
+    w = pc_worker.Worker()
+    sent = []
+    old = pc_worker.send
+    pc_worker.send = sent.append
+    try:
+        w.pipe, w.family, w.cls, w.repo, w.key = _FakePipe(), "zimage", "ZImagePipeline", "Tongyi-MAI/Z-Image-Turbo", ("k",)
+        pic = tmp_path / "a.png"
+        Image.new("RGB", (64, 64)).save(pic)
+        base = {"prompt": "a fox", "width": 64, "height": 32, "steps": 3, "cfg": 1.0, "seed": 7}
+        w.generate(dict(base, out=str(tmp_path / "o1.png")))
+        c = w.pipe.calls[-1]
+        assert c["guidance_scale"] == 0.0 and c["num_inference_steps"] == 3 and (tmp_path / "o1.png").exists()
+        assert [m["step"] for m in sent if m.get("type") == "progress"] == [1, 2, 3]
+        # 🖼 image to image: the Mac keeps `image_strength` of the picture, diffusers adds `strength` of noise
+        made = {}
+        w._from_pipe = lambda name: made.setdefault(name, _FakePipe())
+        w.generate(dict(base, out=str(tmp_path / "o2.png"), init_image=str(pic), image_strength=0.7))
+        c = made["ZImageImg2ImgPipeline"].calls[-1]
+        assert abs(c["strength"] - 0.3) < 1e-9 and c["image"].size == (64, 32)
+        # ✏️ edit with words on Klein: the pictures go in as `image`
+        w.family = "flux2"
+        w.generate(dict(base, out=str(tmp_path / "o3.png"), image_paths=[str(pic), str(pic)], negative_prompt="x", cfg=4))
+        c = w.pipe.calls[-1]
+        assert isinstance(c["image"], list) and len(c["image"]) == 2 and "negative_prompt" not in c
+        # 🖌 inpaint: the painted area on Klein's inpaint pipeline
+        w.generate(dict(base, out=str(tmp_path / "o4.png"), init_image=str(pic), mask_path=str(pic), image_strength=0.2))
+        assert "mask_image" in made["Flux2KleinInpaintPipeline"].calls[-1]
+        # a model diffusers can't run says so plainly
+        try:
+            w.load({"base": "moss-image", "label": "MOSS-Image"})
+            raise AssertionError("loaded a model with no PC route")
+        except RuntimeError as e:
+            assert "doesn't run on the PC yet" in str(e)
+    finally:
+        pc_worker.send = old
+
+
+def test_pc_video_and_h3_are_wired():
+    src = (R / "backend" / "engine.py").read_text()
+    assert "pc_h3.clip(prompt" in src and "pc_h3.picture(p_run" in src and "pc_video.clip(mid" in src
+    import pc_video
+    assert set(pc_video.PC_MODELS) == {"ltx23_q4", "wan22_5b"}
+    import video_more
+    old = platform_info.IS_PC
+    try:
+        platform_info.IS_PC = True
+        ids = [c["id"] for c in video_more.choices(64)]
+        assert ids == ["ltx23_q4", "wan22_5b"] and video_more.ready("ltx23_q4") and not video_more.needs_ffmpeg("ltx23_q4")
+    finally:
+        platform_info.IS_PC = old

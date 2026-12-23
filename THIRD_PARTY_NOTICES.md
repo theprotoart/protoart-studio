@@ -176,3 +176,5 @@ Always check the model's own page for the current terms before using results com
 | Electron for Windows (win32-x64) | MIT | Bundled in the PC zip, SHA-256-checked at build time |
 | PyTorch and torchvision, CUDA 12.8 builds ([pytorch.org](https://pytorch.org)) | BSD-3-Clause (with the NVIDIA CUDA runtime libraries under NVIDIA's own licence) | Not bundled: installed on the PC the first time the app opens, from PyTorch's own index |
 | colorama, tzdata | BSD-3-Clause; Apache-2.0 | Bundled in the PC zip (Windows needs them) |
+| diffusers 0.43.0, transformers 5.27.1, huggingface_hub 2.7.0, kernels, hf-xet, tomlkit ([Hugging Face](https://github.com/huggingface)) | Apache-2.0 (tomlkit MIT) | Bundled in the PC zip: newer than the Mac's pins, for the PC's diffusers pipelines (FLUX 3, MiniMax-H3, Krea 2, Qwen-Image 2.1, LTX-2.3…) |
+| Model weights on the PC (FLUX.1 / FLUX.2 / FLUX 3, Z-Image, ERNIE, Qwen-Image 2.1, Krea 2, FIBO 2.0, Ideogram 4, MiniMax-H3, LTX-2.3, Wan 2.2) | each model's own licence (as listed in the app) | Not bundled: downloaded from the makers' Hugging Face pages on the PC when first used |

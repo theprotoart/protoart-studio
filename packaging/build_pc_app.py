@@ -38,6 +38,11 @@ ELECTRON_SHA = {"44.7.0": "eee30dc8fa1f5ea95490e59f44e46ea68dd24c6e93d22facf70fe
 # Not on the PC: PyTorch (installed on first run) and Mac-only libraries
 SKIP = {"torch", "torchvision", "mlx", "mlx-metal", "mflux"}
 EXTRA = ["colorama==0.4.6", "tzdata"]  # (Windows needs them: click's colours, time zones)
+# 🖥 The PC runs every model through diffusers' own pipelines (FLUX 3, MiniMax-H3, Krea 2, Qwen-Image 2.1, LTX-2.3…),
+# which need a newer diffusers than the Mac's pinned commit (the Mac runs most of them with MLX instead): these pins
+# replace the lock file's for the PC.
+PC_PINS = {"diffusers": "diffusers==0.43.0", "transformers": "transformers==5.27.1", "huggingface_hub": "huggingface_hub==2.7.0",
+           "hf_xet": "hf-xet==1.8.2", "kernels": "kernels==0.19.3", "tomlkit": "tomlkit==0.15.3"}
 
 
 def step(t):
@@ -80,13 +85,15 @@ def requirements():
         line = line.split("#")[0].strip()
         if not line:
             continue
+        name = re.split(r"[=<>!~ @]", line)[0].strip().lower().replace("-", "_")
+        if name in PC_PINS:
+            continue
         if " @ git+" in line:
             git.append(line)
             continue
-        name = re.split(r"[=<>!~ ]", line)[0].lower()
         if name not in SKIP:
             pins.append(line)
-    return pins + EXTRA, git
+    return pins + EXTRA + list(PC_PINS.values()), git
 
 
 def main():
@@ -119,6 +126,8 @@ def main():
     pins, git = requirements()
     site = res / "python" / "Lib" / "site-packages"
     wheels = CACHE / "git-wheels"
+    shutil.rmtree(wheels, ignore_errors=True)  # (fresh each build: only this build's versions; pip's own cache keeps the downloads)
+    shutil.rmtree(CACHE / "win-wheels", ignore_errors=True)
     wheels.mkdir(parents=True, exist_ok=True)
     for g in git:  # diffusers / refiners at their pinned commits: pure Python, so the wheel built here is the same
         subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "-q", "-w", str(wheels), g.split(" @ ", 1)[1]],

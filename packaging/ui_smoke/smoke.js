@@ -1271,7 +1271,6 @@ const CHECK = `
                                        vm.sys = { ...vm.sys, edition: "pc" }; await vm.$nextTick();
                                        const brand = document.querySelector(".brand-text span")?.textContent || "";
                                        if (!/PA-1 PC/.test(brand)) window.__errors.push("pc-edition: brand says " + brand);
-                                       if ([...document.querySelectorAll("nav button")].some((b) => /^Video$/.test(b.textContent.trim()))) window.__errors.push("pc-edition: Video tab shown on the PC");
                                        vm.status = "Size set to Medium for this Mac"; await vm.$nextTick();
                                        if (!/this PC/.test(vm.status)) window.__errors.push("pc-edition: status still says " + vm.status);
                                        vm.sys = { ...old, edition: "mac" }; await vm.$nextTick();

@@ -94,11 +94,22 @@ def ram_gb():
         return 8.0
 
 
+def _pc():
+    import platform_info
+    return platform_info.IS_PC
+
+
 def choices(ram=None):
     """The Video tab's model menu: [{id, label, fits, why, ...}], MiniMax H3 first (it's in engine.make_video)."""
     ram = ram_gb() if ram is None else ram
     out = []
+    pc = _pc()
     for mid, m in MODELS.items():
+        if pc:  # 🖥 the PC: LTX-2.3 and Wan 2.2 through diffusers (pc_video.py); LTX-2.5 isn't in diffusers' plain pipelines yet
+            import pc_video
+            if mid not in pc_video.PC_MODELS:
+                continue
+            m = dict(m, label=m["label"].replace(" · 4-bit", "").replace(" · 8-bit", "") + " · NVIDIA", min_ram_gb=32)
         fits = ram >= m["min_ram_gb"]
         out.append({"id": mid, "label": m["label"], "engine": m["engine"], "audio": m["audio"], "fits": fits,
                     "download_gb": m["download_gb"], "min_ram_gb": m["min_ram_gb"], "note": m["note"],
@@ -201,6 +212,8 @@ def repos(mid):
 
 
 def ready(mid):
+    if _pc():  # (🖥 diffusers fetches the files as the model loads)
+        return True
     return installed(MODELS[mid]["engine"]) and all(_local(r) for r in repos(mid))
 
 
@@ -294,7 +307,7 @@ def set_ffmpeg(path):
 
 
 def needs_ffmpeg(mid):
-    return MODELS[mid]["engine"] == "ltx"
+    return MODELS[mid]["engine"] == "ltx" and not _pc()  # (🖥 the PC writes the clip itself)
 
 
 def status():

@@ -22,10 +22,14 @@ def folder():
 
 
 def add_to_path():
-    """Called first thing on the PC: the installed PyTorch is importable from here on."""
+    """Called first thing on the PC: the installed PyTorch is importable from here on, in this process and in every
+    helper process it starts (the PC's fast engine, pc_worker.py, and the others inherit PYTHONPATH)."""
     d = str(folder())
     if os.path.isdir(d) and d not in sys.path:
         sys.path.insert(0, d)
+    parts = [p for p in (os.environ.get("PYTHONPATH") or "").split(os.pathsep) if p]
+    if d not in parts:
+        os.environ["PYTHONPATH"] = os.pathsep.join([d] + parts)
 
 
 def status():

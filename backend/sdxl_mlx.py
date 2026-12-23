@@ -20,6 +20,8 @@ class SdxlMlxEngine(mlx_engine.MlxEngine):
 def why_not(args, used):
     """None when the fast engine can make this picture; else why not (for the Backend log).
     used: the extras switched on for this picture (name -> truthy), worked out by engine.generate."""
+    if mlx_engine.PC:  # 🖥 Protoart Studio PC: SD 1.5 / SDXL run on the NVIDIA card with PyTorch
+        return "the PC runs SD 1.5 / SDXL with PyTorch on its graphics card"
     if os.environ.get("PROTOART_NO_SDXL_MLX"):
         return "turned off (PROTOART_NO_SDXL_MLX)"
     if not mlx_engine.supported() or not mlx_engine.installed():
