@@ -653,6 +653,11 @@ const CHECK = `
                                       vm.cfolds = { ...vm.cfolds, pm: false };
                                       vm.form.photomaker = { images: ["/x/a.jpg", "/x/b.jpg"], style: 20 };
                                       setTimeout(() => { const e = document.querySelector(".pm-sec"); if (e) e.scrollIntoView(); }, 150); }],
+      ["create-lora-order", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.opts.ui_mode = "advanced";
+                                      vm.form.loras = [{ name: "a_lora", weight: 1 }, { name: "b_lora", weight: 0.7 }, { name: "c_lora", weight: 0.5 }];
+                                      vm.loraMove(vm.form.loras, 2, -1); if (vm.form.loras.map((l) => l.name).join() !== "a_lora,c_lora,b_lora") window.__errors.push("create-lora-order");
+                                      await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300)); const r = document.querySelector(".lora-active"); if (r) r.scrollIntoView({ block: "center" }); else window.__errors.push("create-lora-order: no rows");
+                                      if (vm.error) window.__errors.push("create-lora-order error: " + vm.error); }],
       ["chain-lora-slider", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("edit", { x: 40, y: 40 }, false);
                                       n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }];

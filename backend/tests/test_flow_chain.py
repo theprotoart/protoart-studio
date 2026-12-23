@@ -662,3 +662,11 @@ def test_step_loras_reorder_and_saved_weight():
     assert "flowLoraMove(n, i, d)" in flow and "this.loraDefaultWeight(name)" in flow
     assert "flowLoraMove(n, li, -1)" in html and "flowLoraMove(n, li, 1)" in html
     assert "setLoraDefaultWeight(l.name, l.weight)" in html.split('class="fn-loras"')[1].split("</select>")[0]
+
+
+def test_create_loras_reorder():
+    """▲ ▼ in Create's / Image to image's / Edit with words' LoRA lists too."""
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert "loraMove(list, i, d)" in app
+    assert html.count("loraMove(form.loras, i, -1)") == 2 and "loraMove(form.edit_loras, li, 1)" in html

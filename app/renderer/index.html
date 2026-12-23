@@ -987,7 +987,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
-          <button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button>
+          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button></span>
         </div>
         <div class="lora-default-row">
           <button class="link small-link" :class="{on: loraDefaultWeight(l.name) === l.weight}" @click="setLoraDefaultWeight(l.name, l.weight)"
@@ -7113,7 +7113,7 @@
             <span class="l-name" :title="l.name">{{ l.name }}</span>
             <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" :aria-label="'Strength of ' + l.name">
             <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="edit-lora-num" title="Strength: 1 = full, 0 = off">
-            <button class="link small" @click="form.edit_loras.splice(li, 1)" title="Take this LoRA off">✕</button>
+            <span class="lora-tail"><template v-if="form.edit_loras.length > 1"><button class="link small lora-mv" :disabled="li === 0" @click="loraMove(form.edit_loras, li, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="link small lora-mv" :disabled="li === form.edit_loras.length - 1" @click="loraMove(form.edit_loras, li, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="link small" @click="form.edit_loras.splice(li, 1)" title="Take this LoRA off">✕</button></span>
           </div>
           <select v-model="editLoraPick" @change="editLoraAdd(editLoraPick)" :disabled="!editLoraOptions().length"
                   :title="editLoraOptions().length ? 'Your LoRAs made for this edit model' : 'No more LoRAs of this edit model\'s type on this Mac'">
@@ -7132,7 +7132,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num">
-          <button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button>
+          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button></span>
         </div>
         <div class="lora-search-row">
           <input class="lora-search" v-model="i2iLora.q" @focus="i2iLora.open = true"

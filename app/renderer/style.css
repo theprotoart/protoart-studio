@@ -986,3 +986,7 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .cps-fold { fill: none; stroke: #ffcf4d; stroke-dasharray: 3 3; }
 .cps-shape { margin-bottom: 6px; }
 .paint-side > * { flex-shrink: 0; }  /* (a short screen scrolls the panel instead of squashing its rows) */
+
+.lora-tail { display: inline-flex; align-items: center; gap: 1px; }
+.lora-tail .lora-mv { font-size: 9px; padding: 2px 4px; min-width: 0; }
+.lora-tail .lora-mv:disabled { opacity: .3; }
