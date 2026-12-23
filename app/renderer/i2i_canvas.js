@@ -165,7 +165,8 @@
         i2iChar: "",  // 🕺 Swap a character: "swap" (this person in that picture) or "pose" (copy a pose), else ""
         i2iMix: false,  // 🧩 Combine → Mix two pictures: Edit with words' two-picture recipes, shown under Combine
         hf: { part: "hands", model: "", amount: 0.5, shape: false, prompt: HAND_PROMPT, boxes: [], picks: [], for: "", busy: false, draw: false, drag: null },  // 🖐 Fix hands (🦶 feet, 🦵 limbs)
-        det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false },  // 🔍 Add detail
+        det: { how: "ztile", size: 1, amount: "medium", prompt: DETAIL_PROMPT, dl: false, loras: [] },  // 🔍 Add detail (loras: your own, for its engine)
+        i2iOwnLora: { detail: "", swap: "" },  // 🧬 a LoRA for an edit model, picked in Add detail / Face swap to use with ✨ Edit with words
         cnv: { w: 0, h: 0, fx: 0, fy: 0, side: 0, strength: 0.6, busy: false, undo: 0, msg: "", engine: CanvasLogic.loadEngine(), magnet: true },
       };
     },
@@ -300,6 +301,8 @@
           return (this.error = `🔷 The FLUX.1 upscaler needs FLUX.1 Dev, which needs a ${DetailLogic.FLUXUP_RAM} GB Mac: use 🧱 Tile or ⚡ Z-Image here.`);
         if (d.how !== "tile") {
           const [cmd, args] = DetailLogic.fastJob(d, f.init_image, f.seed);
+          const mine = this.detLorasFor();
+          if (mine.length) args.loras = mine;
           return this.runJob(cmd, args);
         }
         if (!["sd15", "sdxl"].includes(this.family))
@@ -312,6 +315,7 @@
         const args = JSON.parse(JSON.stringify(f));
         delete args.cc; delete args.hires; delete args.outpaint; delete args.inpaint;
         this.cleanExtras(args);
+        args.loras = this.detLorasFor();  // (the card's own LoRAs, not Image to image's list)
         Object.assign(args, { i2i_mode: "change", fast: false, prompt: d.prompt, init_image: f.init_image, control_image: f.init_image,
                               control: { ...ts.control, type: t.id }, strength: ts.strength, steps: ts.steps, use_init_size: false,
                               width: r8(size[0]), height: r8(size[1]) });
@@ -414,6 +418,71 @@
         if (this.isCharSwap()) this.leaveCharSwap();
         this.i2iView = "i2i";
         this.setI2iMode(g.modes[0]);
+      },
+      // 🧬 Your own LoRAs in 🔍 Add detail: the ones made for the model its "How" runs on (Z-Image, FLUX.1, or your SD model)
+      detEngineFamily() { return { ztile: "zimage", fast: "zimage", fluxup: "flux" }[this.det.how] || this.family; },
+      detLoraChoices() {
+        const fam = this.detEngineFamily(), have = new Set((this.det.loras || []).map((l) => l.name));
+        const list = (this.loras || []).filter((l) => l.family === fam && !have.has(l.name) && !(this.hideNsfw && l.nsfw) && !(this.opts.hide_people && l.people));
+        return [...list.filter((l) => this.isDetailLora(l.name)), ...list.filter((l) => !this.isDetailLora(l.name))];
+      },
+      detLoraAdd(name) {
+        if (!name) return;
+        const l = (this.loras || []).find((x) => x.name === name);
+        this.det.loras = [...(this.det.loras || []), { name, weight: this.loraDefaultWeight(name) ?? ((l && (l.strength || l.weight)) || 0.8) }];
+      },
+      detLorasFor() {  // the card's LoRAs that fit the chosen engine, for the job
+        const fam = this.detEngineFamily();
+        return (this.det.loras || []).filter((l) => l.on !== false && (this.loras || []).some((x) => x.name === l.name && x.family === fam))
+          .map((l) => ({ name: l.name, weight: Number(l.weight) }));
+      },
+      detLorasOff() {  // ones you added that don't fit the engine picked now (kept, not used)
+        const fam = this.detEngineFamily();
+        return (this.det.loras || []).filter((l) => !(this.loras || []).some((x) => x.name === l.name && x.family === fam));
+      },
+      // 🧬 A LoRA for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS, MiniMax-H3, Krea 2), as client workflows
+      // use them for detail or face swaps: run through ✨ Edit with words, with the edit model of its type
+      ownEditLoras() {
+        const fams = ["flux2", "qwen21", "flux3", "moss", "h3", "krea2"];
+        return (this.loras || []).filter((l) => fams.includes(l.family) && !(this.hideNsfw && l.nsfw) && !(this.opts.hide_people && l.people));
+      },
+      editModelForLora(l) {  // the edit model of the LoRA's type that's on this Mac, or ""
+        const have = (id) => { const m = (this.models || []).find((x) => x.id === id); return m && this.isInstalled(m) ? id : ""; };
+        if (l.family === "flux2") return (/9b/i.test(l.name) && have("flux2_klein9b_mlx_q4")) || have("flux2_klein_mlx_q4") || have("flux2_klein9b_mlx_q4");
+        if (l.family === "qwen21") return have("qwen21_turbo_mlx_q4");
+        if (l.family === "flux3") return have("flux3_klein_mlx_q4");
+        if (l.family === "moss") return have("moss_mlx");
+        if (l.family === "h3") return have("h3_image");
+        if (l.family === "krea2") return KREA2_EDIT_IDS.map(have).find(Boolean) || "";
+        return "";
+      },
+      async i2iLoraToEdit(kind) {  // 🔍 detail or 🔁 face swap with your own edit LoRA: set ✨ Edit with words up, you press ✨ Edit
+        const name = this.i2iOwnLora[kind], l = (this.loras || []).find((x) => x.name === name), f = this.form;
+        if (!l) return (this.error = "Pick your LoRA first.");
+        const model = this.editModelForLora(l);
+        if (!model) return (this.error = `${name} is a ${l.family_name || l.family} LoRA: download that model in 📦 Models to use it here.`);
+        const face = f.swap && f.swap.face;
+        if (kind === "swap") {
+          if (!face) return (this.error = "Add the photo of the face to use first (Face to use).");
+          if (!loadJSON("protoart.swapConsent", false)) {
+            const yes = await this.confirmAsk("Face swap: before you start",
+              "Only swap faces of people who have given you permission, never public figures, and never to deceive or harm anyone. Every result is checked: explicit results aren't saved."
+              + "\n\nBy pressing I agree, you confirm you'll use it this way. You won't be asked again.", "I agree");
+            if (!yes) return (this.status = "Face swap not started.");
+            saveJSON("protoart.swapConsent", true);
+          }
+        }
+        this.pickI2iMode("edit");
+        if (f.edit_recipe) this.pickEditRecipe(f.edit_recipe);  // (no recipe: your own words)
+        f.edit_model = model;
+        f.edit_loras = [{ name, weight: this.loraDefaultWeight(name) ?? ((l.strength || l.weight) || 1.0) }];
+        if (kind === "swap") {
+          f.edit_refs = [face];
+          f.prompt = "Replace the face of the person in picture 1 with the face of the person in picture 2. Keep picture 1's hair, head shape, pose, expression, skin tone, lighting and background exactly the same.";
+        } else {
+          f.prompt = "Add fine, sharp, realistic detail and texture to the whole picture. Keep everything else exactly the same: the people, faces, colours, light and composition.";
+        }
+        this.status = `✨ Edit with words is set up with ${name} on ${(this.models.find((m) => m.id === model) || {}).label || model}: check the words, then press ✨ Edit`;
       },
       pickI2iMode(m) {
         this.i2iView = "i2i";

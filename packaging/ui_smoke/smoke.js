@@ -658,6 +658,23 @@ const CHECK = `
                                       vm.loraMove(vm.form.loras, 2, -1); if (vm.form.loras.map((l) => l.name).join() !== "a_lora,c_lora,b_lora") window.__errors.push("create-lora-order");
                                       await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300)); const r = document.querySelector(".lora-active"); if (r) r.scrollIntoView({ block: "center" }); else window.__errors.push("create-lora-order: no rows");
                                       if (vm.error) window.__errors.push("create-lora-order error: " + vm.error); }],
+      ["i2i-detail-loras", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.opts.ui_mode = "advanced";
+                                      vm.loras = [...(vm.loras || []).filter((l) => !/^HighDetail|^zit_detail/.test(l.name)),
+                                                  { name: "zit_detail_v2", family: "zimage", family_name: "Z-Image" },
+                                                  { name: "HighDetail_Real HD 2k", family: "flux2", family_name: "FLUX.2 Klein" }];
+                                      vm.form.init_image = "/x/pic.jpg"; vm.pickI2iMode("detail"); vm.det.how = "ztile"; vm.det.loras = [];
+                                      vm.detLoraAdd("zit_detail_v2"); await vm.$nextTick();
+                                      if (vm.detLorasFor().length !== 1) window.__errors.push("i2i-detail-loras: " + JSON.stringify(vm.detLorasFor()));
+                                      if (!vm.ownEditLoras().some((l) => l.name === "HighDetail_Real HD 2k")) window.__errors.push("i2i-detail-loras: own edit LoRA");
+                                      vm.i2iOwnLora.detail = "HighDetail_Real HD 2k"; await vm.$nextTick();
+                                      const c = document.querySelector(".own-lora"); if (!c) window.__errors.push("i2i-detail-loras: no own-lora box"); else c.scrollIntoView({ block: "center" }); }],
+      ["i2i-swap-lora", async (vm) => { vm.error = ""; vm.tab = "i2i";
+                                      vm.loras = [...(vm.loras || []).filter((l) => !/^HighDetail/.test(l.name)), { name: "HighDetail_Real HD 2k", family: "flux2", family_name: "FLUX.2 Klein" }];
+                                      if (!(vm.models || []).some((m) => m.id === "flux2_klein_mlx_q4")) vm.models = [...vm.models, { id: "flux2_klein_mlx_q4", family: "flux2", engine: "mlx", label: "FLUX.2 Klein 4B", cached: true, downloaded: true }]; vm.pickI2iMode("faceswap"); vm.i2iOwnLora.swap = "HighDetail_Real HD 2k"; await vm.$nextTick();
+                                      const c = [...document.querySelectorAll(".own-lora")].pop(); if (!c) window.__errors.push("i2i-swap-lora: no box"); else c.scrollIntoView({ block: "center" });
+                                      const k = (vm.models || []).find((m) => m.id === "flux2_klein_mlx_q4"); vm.form.swap.face = "/x/face.jpg"; localStorage.setItem("protoart.swapConsent", "true");
+                                      await vm.i2iLoraToEdit("swap");
+                                      if (vm.form.i2i_mode !== "edit" || vm.form.edit_model !== "flux2_klein_mlx_q4" || (vm.form.edit_refs || [])[0] !== "/x/face.jpg" || !(vm.form.edit_loras || []).some((l) => l.name === "HighDetail_Real HD 2k")) window.__errors.push("i2i-swap-lora: set up " + vm.error); }],
       ["chain-lora-slider", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("edit", { x: 40, y: 40 }, false);
                                       n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }];

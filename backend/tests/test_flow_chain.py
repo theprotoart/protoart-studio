@@ -670,3 +670,13 @@ def test_create_loras_reorder():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert "loraMove(list, i, d)" in app
     assert html.count("loraMove(form.loras, i, -1)") == 2 and "loraMove(form.edit_loras, li, 1)" in html
+
+
+def test_i2i_own_loras_detail_and_swap():
+    """🧬 Add detail takes your LoRAs for its engine; Add detail / Face swap hand an edit-model LoRA to Edit with words."""
+    cv = (ROOT / "app" / "renderer" / "i2i_canvas.js").read_text()
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    eng = (ROOT / "backend" / "engine.py").read_text()
+    assert "detLorasFor()" in cv and "args.loras = mine" in cv and "i2iLoraToEdit(kind)" in cv and "f.edit_refs = [face]" in cv
+    assert "i2iLoraToEdit('detail')" in html and "i2iLoraToEdit('swap')" in html
+    assert "self._mlx_load(spec, mine, extra_loras=loras)" in eng

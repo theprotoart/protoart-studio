@@ -6180,6 +6180,28 @@
           <label>Prompt <button class="link" @click="det.prompt = DetailLogic.PROMPT" title="The detail prompt that works best">reset</button></label>
           <textarea v-model="det.prompt" rows="2" class="det-prompt" placeholder="highly detailed, sharp focus…"></textarea>
           <div class="hint">Tip: add what the picture is made of (“detailed fur, embroidered fabric”), not the scene.</div>
+          <label>Your LoRAs <span class="hint">· for {{ {zimage: 'Z-Image', flux: 'FLUX.1', sd15: 'SD 1.5', sdxl: 'SDXL'}[detEngineFamily()] || 'this model' }}, e.g. a detail LoRA (★ detail LoRAs first)</span></label>
+          <div v-for="(l, i) in det.loras" :key="'dl' + l.name" class="lora-row" :class="{off: detLorasOff().includes(l)}">
+            <span class="l-name" :title="detLorasOff().includes(l) ? l.name + ': not for the engine picked now, so it isn\'t used' : l.name">{{ l.name }}</span>
+            <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" :aria-label="'Strength of ' + l.name">
+            <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="edit-lora-num" title="Strength: 1 = full, 0 = off">
+            <span class="lora-tail"><template v-if="det.loras.length > 1"><button class="link small lora-mv" :disabled="i === 0" @click="loraMove(det.loras, i, -1)" aria-label="Move up">▲</button><button class="link small lora-mv" :disabled="i === det.loras.length - 1" @click="loraMove(det.loras, i, 1)" aria-label="Move down">▼</button></template><button class="link small" @click="det.loras.splice(i, 1)" title="Take this LoRA off">✕</button></span>
+          </div>
+          <select @change="detLoraAdd($event.target.value); $event.target.value = ''" :disabled="!detLoraChoices().length" aria-label="Add a LoRA">
+            <option value="">{{ detLoraChoices().length ? '＋ LoRA…' : 'No ' + (det.loras.length ? 'more ' : '') + ({zimage: 'Z-Image', flux: 'FLUX.1', sd15: 'SD 1.5', sdxl: 'SDXL'}[detEngineFamily()] || '') + ' LoRAs on this Mac' }}</option>
+            <option v-for="l in detLoraChoices()" :key="l.name" :value="l.name">{{ isDetailLora(l.name) ? '★ ' : '' }}{{ l.name }}</option>
+          </select>
+          <details class="own-lora" :open="!!i2iOwnLora.detail">
+            <summary>🧬 A detail LoRA for FLUX.2 Klein or another edit model?</summary>
+            <div class="hint">A LoRA made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2), as in many client workflows: it runs in ✨ Edit with words, on the edit model of its type, with the words written for you.</div>
+            <div class="row">
+              <select v-model="i2iOwnLora.detail" aria-label="Your LoRA">
+                <option value="">{{ ownEditLoras().length ? 'Pick your LoRA…' : 'No LoRAs for edit models yet (📦 Models → LoRAs, or drop a .safetensors on the window)' }}</option>
+                <option v-for="l in ownEditLoras()" :key="l.name" :value="l.name">{{ l.name }} · {{ l.family_name || l.family }}</option>
+              </select>
+              <button class="ghost small" :disabled="!i2iOwnLora.detail" @click="i2iLoraToEdit('detail')">✨ Use it with Edit with words</button>
+            </div>
+          </details>
         </template>
         <template v-else-if="form.i2i_mode === 'mockup'">
           <template v-if="mock.torn">
@@ -6603,6 +6625,17 @@
             <input ref="swapFilesPick" type="file" multiple accept="video/mp4,video/quicktime,.mp4,.mov,.m4v,image/*,.heic,.heif,.tif,.tiff" hidden @change="onSwapFiles">
             <div class="hint">Each video is changed frame by frame (its sound is kept) and saved to the Library; a picture is saved like a single swap. Uses <i>All faces</i> or <i>The main face</i> from above. On this Mac a video takes roughly a second or two a frame, so a 10-second clip is a few minutes; Tidy the new face makes it slower.</div>
             <button class="primary" :disabled="!form.swap.face || !(form.swap.files || []).length" @click="swapFilesRun">🔁 Swap in {{ (form.swap.files || []).length }} file{{ (form.swap.files || []).length === 1 ? '' : 's' }}</button>
+          </details>
+          <details class="own-lora" :open="!!i2iOwnLora.swap">
+            <summary>🧬 Swap with your own face-swap LoRA</summary>
+            <div class="hint">A LoRA made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2), as in many client workflows: it runs in ✨ Edit with words, on the edit model of its type, with the words written for you.</div>
+            <div class="row">
+              <select v-model="i2iOwnLora.swap" aria-label="Your LoRA">
+                <option value="">{{ ownEditLoras().length ? 'Pick your LoRA…' : 'No LoRAs for edit models yet (📦 Models → LoRAs, or drop a .safetensors on the window)' }}</option>
+                <option v-for="l in ownEditLoras()" :key="l.name" :value="l.name">{{ l.name }} · {{ l.family_name || l.family }}</option>
+              </select>
+              <button class="ghost small" :disabled="!i2iOwnLora.swap" @click="i2iLoraToEdit('swap')">✨ Swap with Edit with words</button>
+            </div>
           </details>
         </template>
         <template v-else-if="form.i2i_mode === 'relight'">

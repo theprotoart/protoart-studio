@@ -990,3 +990,8 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .lora-tail { display: inline-flex; align-items: center; gap: 1px; }
 .lora-tail .lora-mv { font-size: 9px; padding: 2px 4px; min-width: 0; }
 .lora-tail .lora-mv:disabled { opacity: .3; }
+
+.own-lora { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
+.own-lora summary { cursor: pointer; font-weight: 600; }
+.own-lora .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.own-lora select { flex: 1; min-width: 0; }

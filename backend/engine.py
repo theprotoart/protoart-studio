@@ -10090,7 +10090,8 @@ class Engine:
         ys, xs = tiled._starts(H, tile, stride), tiled._starts(W, tile, stride)
         boxes = [(x, y, x + tile, y + tile) for y in ys for x in xs]
         loras = [(flow_dpo, 0.6)] if flow_dpo else []
-        self._mlx_load(spec, [], extra_loras=loras)
+        mine = [l for l in (args.get("loras") or []) if isinstance(l, dict) and l.get("name") and l.get("on", True) is not False]
+        self._mlx_load(spec, mine, extra_loras=loras)  # (🧬 your own Z-Image / FLUX.1 LoRAs too, e.g. a detail LoRA)
         tile_file = self._ztile_file() if ztile else None
         if fluxup:
             self._fluxup_files()
