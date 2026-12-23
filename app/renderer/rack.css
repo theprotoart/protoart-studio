@@ -3031,6 +3031,11 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-node.tall { display: flex; flex-direction: column; }
 .flow-node.tall > .fn-body { flex: 1 1 auto; }
 .flow-node.tall > .fn-body > textarea { flex: 1 1 auto; min-height: 60px; resize: none; }
+/* ↕ the grab bar under a step's words box: drag it down and the box (and the step) gets taller */
+.fn-grip { flex: none; align-self: center; width: 64px; height: 12px; margin: -3px auto 1px; cursor: ns-resize; border-radius: 6px; touch-action: none;
+  background: linear-gradient(180deg, transparent 3px, rgba(185, 180, 170, .55) 3px 4px, transparent 4px 7px, rgba(185, 180, 170, .55) 7px 8px, transparent 8px); }
+.fn-grip:hover { background-color: rgba(var(--accent-rgb, 232,184,74), .18);
+  background-image: linear-gradient(180deg, transparent 3px, var(--accent, #e8b84a) 3px 4px, transparent 4px 7px, var(--accent, #e8b84a) 7px 8px, transparent 8px); }
 .flow-node.tall .fn-thumb { max-height: max(180px, calc(var(--fn-w, 240px) * .75), calc(var(--fn-h, 0px) - 260px)); }
 .fn-thumb.result { cursor: zoom-in; }
 /* a step's picture (live preview while it works, then its result) sits on top, its words and LoRAs under it */
