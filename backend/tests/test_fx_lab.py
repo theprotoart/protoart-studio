@@ -138,7 +138,7 @@ def test_wired_up():
     assert styles.count('"cat": "Effects"') == 24 and "'Effects', 'Library']" in html
     for gone in ('label: "🧍 Turnaround sheet"', 'label: "📖 Comic panel"', 'label: "🌴 Crime-game art"'):
         assert gone not in app, gone   # duplicates of 🎭 Transform looks
-    for t in ("tf_fx_sparkler", "tf_fx_glass"):
+    for t in ("tf_fx_sparkler", "tf_fx_glass", "tf_fx_fire"):
         assert (ROOT / "app" / "renderer" / "assets" / "presets" / f"{t}.jpg").exists()
 
 
