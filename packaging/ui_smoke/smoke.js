@@ -703,6 +703,18 @@ const CHECK = `
                                       if (!vm.loras.some((l) => l.name === "my_headswap_klein")) vm.loras = [...vm.loras, { name: "my_headswap_klein", key: "lora:my_headswap_klein", family: "sdxl", family_name: "SDXL" }];
                                       vm.ltFix.q = "headswap"; vm.ltFix.name = "my_headswap_klein"; await vm.$nextTick();
                                       if (!document.querySelector(".lt-win .lt-types")) window.__errors.push("lora-type-fix: no type buttons"); }],
+      ["sampler-groups-amodal", async (vm) => { vm.error = ""; vm.tab = "i2i";
+                                      const fake = [{ id: "flow_euler", label: "The model's own", default: true }, { id: "euler_a", label: "Euler A (Euler Ancestral)" }, { id: "dpmpp_2m", label: "DPM++ 2M", note: "best detail" },
+                                                    { id: "unipc", label: "UniPC", factor: 0.75 }, { id: "euler_substep", label: "Euler Substep (under 10 steps)", note: "the fastest" }, { id: "er_sde", label: "ER-SDE" }, { id: "dpmpp_2m_ays", label: "DPM++ 2M AYS" }, { id: "ddim", label: "DDIM" }];
+                                      vm.flowSamplerCache = { ...vm.flowSamplerCache, "flux2|mlx": fake };
+                                      const g = vm.stepSamplerMenu(fake, { id: "flux2_klein9b_mlx_q4", family: "flux2", defaults: { steps: 4 } });
+                                      if (!g.length || !/Fastest for FLUX.2 Klein/.test(g[0].label) || g[0].items[0].id !== "euler_substep") window.__errors.push("sampler groups: " + JSON.stringify(g.map((x) => x.label)));
+                                      vm.form.init_image = "/x/pic.jpg"; vm.pickI2iMode("edit"); vm.pickEditRecipe("tf_amodal"); await vm.$nextTick();
+                                      const a = vm.recipeEditArgs(); if (a.recipe !== "tf_amodal" || a.edit_model !== "flux2_klein9b_mlx_q4") window.__errors.push("amodal args " + JSON.stringify(a));
+                                      if (!/amodal segmentation mask of/.test(vm.form.prompt || "")) window.__errors.push("amodal prompt: " + vm.form.prompt);
+                                      const sel = document.querySelector(".i2i-sampler"); if (sel) sel.scrollIntoView({ block: "center" });
+                                      const og = sel ? [...sel.querySelectorAll("optgroup")].map((o) => o.label + ": " + [...o.querySelectorAll("option")].map((x) => x.textContent).join(" | ")) : [];
+                                      if (!og.length || !/⚡ Fastest/.test(og[0])) window.__errors.push("i2i sampler menu: " + JSON.stringify(og)); }],
       ["chain-lora-slider", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("edit", { x: 40, y: 40 }, false);
                                       n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }];

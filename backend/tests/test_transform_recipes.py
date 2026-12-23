@@ -16,7 +16,7 @@ def _nostyle():
 
 def test_presets():
     ids = [p[0] for p in _presets()]
-    assert len(ids) == 78 and len(set(ids)) == 78  # 7 former quick edits + ↔ expand the background + 🎨 style transfer + 27 looks + 27 ✨ photo effects (✏️ graphite, ◼ charcoal too) (🔥 fire, ❄ glamour) + 🍬 sweet treat + 11 🛠 restore & technical (🖌 remove what you paint) + 🔬 Ultra-detail + 🔤 Fill a shape + 🌀 Hidden picture
+    assert len(ids) == 79 and len(set(ids)) == 79  # 🫥 find hidden parts (amodal mask) + 7 former quick edits + ↔ expand the background + 🎨 style transfer + 27 looks + 27 ✨ photo effects (✏️ graphite, ◼ charcoal too) (🔥 fire, ❄ glamour) + 🍬 sweet treat + 11 🛠 restore & technical (🖌 remove what you paint) + 🔬 Ultra-detail + 🔤 Fill a shape + 🌀 Hidden picture
     for pid, slots, prompt in _presets():
         assert 'kind: "style"' in slots or pid in _nostyle(), pid
         for ph in re.findall(r"\[[A-Z0-9 ]+\]", prompt):

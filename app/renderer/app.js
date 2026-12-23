@@ -1082,6 +1082,15 @@ const EDIT_RECIPES = [
               options: [["edit", "✨ Edit model", ""], ["sdxl", "🖌 SDXL · InstantStyle", ""], ["face", "👤 Keep the face", ""]] }],
     prompt: "Style transfer: redraw Picture 1 in the style of the style reference, keeping the content and characteristics of Picture 1.\nTake from the style reference only its style: the medium (paint, ink, pencil, 3D, photo), the brushwork or line, the way shapes are simplified, the colour palette, the lighting and the finish. Never copy its subject, its people, its objects or its layout.\nIf the style is three-dimensional (stop-motion clay, plasticine, felt, plastic toys, a 3D render), the result is three-dimensional too: real sculpted volumes with the material's own texture (fingerprints and tool marks on clay), physical studio light with soft shadows, and a shallow depth of field, as a photo of a handmade model; never a flat drawing or 2D cartoon.\nFrom Picture 1 keep everything that is there: the same people with the same faces, identity and expressions, the same clothes, objects, background and composition.",
     licence: "no LoRA: the edit model alone" },
+  // 🫥 Hidden parts (amodal segmentation): a mask of the whole of something, parts hidden behind other things included
+  // (nomadoor's FLUX.2 Klein 9B Schematic LoRA, trained on 9B Base; experimental by its author's own account)
+  { id: "tf_amodal", label: "🫥 Find hidden parts (mask)", group: "transform", sec: "fix", by: "nomadoor · FLUX.2 Klein 9B Schematic LoRA (Hugging Face)", files: null, p1: "the picture",
+    nostyle: true, base9: true, weight: 1.0,
+    tip: "Draws a mask of the whole of something, including the parts hidden behind other things (a person behind a table, a cup behind a hand): the model works out what's out of sight. Say what to outline. Made for FLUX.2 Klein 9B Base (a 32 GB+ Mac): it uses that when it's on this Mac, otherwise the fast Klein 9B, which its author says may not behave as well. Experimental, and best on one clear subject.",
+    slots: [{ id: "target", kind: "item", label: "What to outline (hidden parts too)", ph: "[TARGET]", dflt: "the person" }],
+    prompt: "Generate an amodal segmentation mask of [TARGET] in the input image.",
+    licence: "FLUX Non-Commercial (the LoRA and the model)",
+    files: { "9b": { hf: { repo: "nomadoor/flux-2-klein-9B-schematic-lora", file: "loras/flux2-klein-schematic-amodal-segmentation-lora.safetensors" }, name: "flux2-klein-schematic-amodal-segmentation-lora", mb: 80 } } },
   { id: "tf_outfit", label: "👗 Change outfit", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
     nostyle: true, head: "Picture 1 is the reference photo of the person.",
     tip: "Try clothes on the person: drop separate pieces in their own boxes (a jacket, trousers, shoes, a hat or bag), or a whole outfit, as pictures, words or both (FLUX.2 Klein takes 3 pictures, Qwen-Image 2.1 5, MiniMax-H3 up to 15: type the rest). Only the pieces you add change; their face, hair and the background stay the same. 🧍 Keep the pose fits the clothes to their pose; 👗 Stronger transfer copies the clothes more exactly (the pose may change a little). Qwen-Image 2.1 copies clothes best.",
@@ -2548,6 +2557,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>🫥 Find hidden parts (mask)</b> (Image to image → ✨ Edit with words → 🛠 recipes, and in Chain): a mask of the whole of something, including the parts hidden behind other things (a person behind a table, a cup behind a hand), with nomadoor's FLUX.2 Klein 9B Schematic LoRA (downloaded the first time, FLUX non-commercial). Say what to outline. It's made for FLUX.2 Klein 9B Base (32 GB+ Macs) and uses it when it's on the Mac, otherwise the fast Klein 9B, which may not behave as well; experimental, best on one clear subject. <b>Sampler menus in Chain steps and Image to image's edit</b> are now grouped like Create's: ⚡ Fastest and ★ Best quality for the model, then the rest by what they're for, each with its ~steps.",
               "<b>🏷 Not listed, or the wrong type?</b>: beside every place you pick LoRAs for a model in Image to image (🧑 Head swap's LoRA menu, Edit with words, 🔍 Add detail, the 🧬 LoRA boxes in Add detail and Face swap) and in Chain steps, a link opens a small <b>Fix a LoRA's type</b> window: find your LoRA, see the type it was taken for, and click the model it was really made for (the one that place needs is outlined). It's then listed in the right places straight away; a type you set stays set (changing it here unlocks it first), and the file can move into that type's LoRA folder.",
               "<b>🧬 Your own head-swap LoRA</b> (Image to image → Face &amp; head swap → 🧑 Head swap, and the other swap recipes with a LoRA): a <b>LoRA</b> menu under the recipe: its own (BFS, built in) or one of yours made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2). Yours runs on the edit model of its type with the recipe's words (change them to your LoRA's trigger words if it has any); the choice is remembered for each recipe.",
               "<b>🌈 Recolour shows live in the big Preview</b> (Image to image → Restyle → 🌈 Recolour): the new colour shows on the large picture as you change it, not only on the small one; once you press 🌈 Recolour the saved result shows there, and changing a setting brings the live colour back. The ✂ crop · 📐 straighten · remove links under the picture are spaced apart again.",
@@ -7662,13 +7672,16 @@ const protoartApp = createApp({
     samplerPicks() {
       // {fast: [samplers], quality: [samplers], rest: [samplers]} for the chosen model, only ones it offers
       const fam = this.currentFlavor && this.family === "sdxl" ? "anime_xl" : this.family;
+      return this.samplerPicksFor(fam, this.samplers || []);
+    },
+    samplerPicksFor(fam, list) {  // (the same groups for any model's sampler list: Create, a Chain step, Image to image's edit)
       const p = SAMPLER_PICKS[fam] || { fast: [], quality: [] };
-      const by = Object.fromEntries((this.samplers || []).map((x) => [x.id, x]));
+      const by = Object.fromEntries((list || []).map((x) => [x.id, x]));
       // the top three of each, so the choice stays simple; the others are under "All other samplers"
       const fast = p.fast.map((id) => by[id]).filter(Boolean).slice(0, 3);
       const quality = p.quality.map((id) => by[id]).filter(Boolean).filter((x) => !fast.some((f) => f.id === x.id)).slice(0, 3);
       const shown = new Set([...fast, ...quality].map((x) => x.id));
-      const rest = (this.samplers || []).filter((x) => !shown.has(x.id));
+      const rest = (list || []).filter((x) => !shown.has(x.id));
       // 🎛 the rest by what they're for, so each one says when to use it (Draw Things' long list made readable)
       const kind = (id) => /_substep$/.test(id) ? "few" : /^(lcm|tcd)/.test(id) ? "lora" : /_ays$/.test(id) ? "ays"
         : /_trailing$/.test(id) ? "trailing" : "other";
@@ -7678,16 +7691,16 @@ const protoartApp = createApp({
         .filter((g) => g.items.length);
       return { fast, quality, rest, restGroups, qualityOnly: quality.filter((x) => !fast.some((f) => f.id === x.id)) };
     },
-    samplerSteps(sm) {  // 🎛 the recommended step count shown beside a sampler (SD: its own; flow models: the model's × its factor)
+    samplerSteps(sm, model) {  // 🎛 the recommended step count shown beside a sampler (SD: its own; flow models: the model's × its factor)
       if (!sm) return 0;
       if (sm.steps) return sm.steps[0];
-      const d = Number(this.currentModel?.defaults?.steps) || 0;
+      const d = Number((model || this.currentModel)?.defaults?.steps) || 0;
       if (!d) return 0;
       const n = Math.max(1, Math.round(d * (sm.factor != null ? sm.factor : 1)));
       return sm.max_steps ? Math.min(n, sm.max_steps) : n;
     },
-    samplerOpt(sm) {  // the menu line: its name, ~steps, and what it's for
-      const n = this.samplerSteps(sm);
+    samplerOpt(sm, model) {  // the menu line: its name, ~steps, and what it's for
+      const n = this.samplerSteps(sm, model);
       return sm.label + (n ? ` · ~${n} steps` : "") + (sm.note ? ` · ${sm.note}` : "");
     },
     pickFor() {
@@ -13174,6 +13187,13 @@ const protoartApp = createApp({
     i2iSamplers() {  // 🎛 the samplers Image to image's edit model offers (as a Chain step's: flowSamplers)
       return this.flowSamplers ? this.flowSamplers({ type: "edit", model: this.editModelId() }) : [];
     },
+    stepSamplerMenu(list, model) {  // 🎛 a Chain step's / Image to image edit's samplers grouped as Create's: ⚡ fastest, ★ best quality, the rest by use
+      const m = model || {}, fam = m.family || (/^flux2_/.test(m.id || "") ? "flux2" : /^qwen21_/.test(m.id || "") ? "qwen21" : "");
+      const g = this.samplerPicksFor(fam, (list || []).filter((x) => !x.default));
+      const name = (FAMILY_LABEL[fam] && { flux2: "FLUX.2 Klein" }[fam]) || FAMILY_LABEL[fam] || "this model";
+      return [g.fast.length && { k: "f", label: "⚡ Fastest for " + name, items: g.fast }, g.qualityOnly.length && { k: "q", label: "★ Best quality for " + name, items: g.qualityOnly },
+              ...g.restGroups].filter(Boolean);
+    },
     h3EditArgs() {  // MiniMax-H3-Image's edit size (768 / 896 / 1024) and how big the extra pictures go in
       // on a Mac under 16 GB an edit has no ⚡ speed (it needs a 2048 work size, which runs out of memory there)
       return { h3_side: this.form.h3_side || "", h3_ref_detail: !!this.form.h3_ref_detail, h3_speed: this.h3SpeedEdit() ? this.form.h3_speed || "" : "",
@@ -13613,6 +13633,10 @@ const protoartApp = createApp({
         return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: this.form.edit_model, krea2_kind: "identity" };
       if (r.h3) return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "h3_image",  // 🕺 MiniMax-H3's own
                          pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" };
+      if (r.base9) {  // 🫥 a LoRA trained on Klein 9B Base: the Base model when it's on this Mac, else the fast 9B
+        const base = (this.models || []).find((m) => m.id === "flux2_klein_base9b_mlx_q4");
+        return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: base && this.isInstalled(base) ? base.id : "flux2_klein9b_mlx_q4" };
+      }
       return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
                edit_model: this.recipeIs9b(r, file) ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" };
     },

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.51 (not released yet: test builds)
+- Edit recipe 🫥 Find hidden parts (tf_amodal): nomadoor's Klein 9B Schematic amodal-segmentation LoRA (FLUX non-commercial, downloaded from Hugging Face), "Generate an amodal segmentation mask of [TARGET] in the input image."; base9 recipes run on Klein 9B Base when installed, else the fast 9B. Chain step and Image to image edit sampler menus grouped as Create's (samplerPicksFor, stepSamplerMenu; samplerOpt/samplerSteps take the step's model).
 - 🏷 Fix a LoRA's type from where LoRAs are picked (Head swap's LoRA menu, Edit with words, Add detail, the own-LoRA boxes, Chain steps): a small window (ltFix) with search, the current type, the type buttons (the one the place needs outlined) and Move into that type's folder; uses setLoraFamily, unlocking a locked type first.
 - Image to image: a recipe with its own LoRA (🧑 Head swap, character swap…) can use your own LoRA instead (LoRA menu; remembered per recipe in protoart.recipeOwn): it runs on the edit model of its type, and the recipe's LoRA isn't downloaded for it.
 - Image to image Recolour: the live colour is drawn in the big Preview too (until a result is saved; a change shows it again); the picture's crop / straighten / remove links spaced; the smoke test brings its own picture (it borrowed an earlier test's).

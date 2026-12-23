@@ -697,3 +697,13 @@ def test_fix_lora_type_where_picked():
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert "ltFixOpen(name" in app and "async ltFixSet(family)" in app
     assert html.count("ltFixOpen(") >= 6 and 'v-for="t in loraTypeChoices"' in html  # (a computed list, not a call)
+
+
+def test_amodal_recipe_and_step_sampler_menus():
+    """🫥 the amodal-mask recipe (Klein 9B Base when there) + Chain / edit sampler menus grouped as Create's."""
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    bee = (ROOT / "backend" / "bee_backend.py").read_text()
+    assert 'id: "tf_amodal"' in app and "if (r.base9)" in app
+    assert '"loras/flux2-klein-schematic-amodal-segmentation-lora.safetensors"): "flux2"' in bee
+    assert html.count("stepSamplerMenu(") == 2 and "samplerPicksFor(fam, list)" in app

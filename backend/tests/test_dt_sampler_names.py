@@ -67,6 +67,6 @@ def test_menu_recommends_and_groups():
     from pathlib import Path
     js = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
     assert 'flux2: { fast: ["euler_substep", "flow_euler", "unipc"], quality: ["dpmpp_2m", "er_sde", "euler_a"] }' in js
-    assert "restGroups" in js and "📐 Align Your Steps" in js and "🧪 With an LCM or TCD LoRA" in js and "samplerOpt(sm)" in js
+    assert "restGroups" in js and "📐 Align Your Steps" in js and "🧪 With an LCM or TCD LoRA" in js and "samplerOpt(sm" in js
     notes = {x["id"]: x.get("note") for x in samplers.list_for("zimage")}
     assert notes["dpmpp_2m"] == "best detail" and notes["euler_substep"] == "the fastest" and notes["er_sde"]

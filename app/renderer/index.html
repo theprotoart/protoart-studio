@@ -2504,7 +2504,8 @@
               <div v-if="['make', 'redraw', 'hires', 'edit', 'style'].includes(n.type) && flowSamplers(n).length > 1" class="fn-scale fn-sampler" @pointerdown.stop><span>Sampler</span>
                 <select :value="n.sampler || ''" @change="n.sampler = $event.target.value; flowSave()" :disabled="flow.running" title="🎛 How the picture is worked out step by step: the model's own, or another one (as in Create)">
                   <option value="">The model's own</option>
-                  <option v-for="sm in flowSamplers(n).filter((x) => !x.default)" :key="sm.id" :value="sm.id">{{ sm.label }}</option></select></div>
+                  <optgroup v-for="g in stepSamplerMenu(flowSamplers(n), models.find((x) => x.id === n.model) || { id: n.model })" :key="g.k" :label="g.label">
+                    <option v-for="sm in g.items" :key="sm.id" :value="sm.id">{{ samplerOpt(sm, models.find((x) => x.id === n.model)) }}</option></optgroup></select></div>
               <div v-if="n.type === 'edit'" class="fn-sub fn-editpreset" @pointerdown.stop>
                 <select :value="''" @change="flowEditPresetApply(n, $event.target.value); $event.target.value = ''" :disabled="flow.running" title="💾 Load one of your edit presets into this step (model, recipe, words, LoRAs): the same list as Image to image's">
                   <option value="">💾 Edit preset…</option>
@@ -6070,7 +6071,8 @@
             <label title="How the picture is worked out step by step: the model's own, or another one (Draw Things' samplers, as in Create)">🎛 Sampler</label>
             <select class="i2i-sampler" :value="form.edit_sampler || ''" @change="form.edit_sampler = $event.target.value">
               <option value="">The model's own</option>
-              <option v-for="sm in i2iSamplers().filter((x) => !x.default)" :key="sm.id" :value="sm.id">{{ sm.label }}</option></select>
+              <optgroup v-for="g in stepSamplerMenu(i2iSamplers(), models.find((x) => x.id === editModelId()) || { id: editModelId() })" :key="g.k" :label="g.label">
+                <option v-for="sm in g.items" :key="sm.id" :value="sm.id">{{ samplerOpt(sm, models.find((x) => x.id === editModelId())) }}</option></optgroup></select>
           </template>
           <template v-if="!['tf_shape', 'tf_illusion', 'tf_pattern'].includes(form.edit_recipe)">  <!-- 🔤 Fill a shape has its own simple card: none of this -->
           <label v-if="editModelId() !== 'h3_image' && !editModelId().startsWith('krea2_')" class="check" title="After the edit, each face (up to 3) is edited again on its own, close up, with the original face beside it, and blended in: the person stays recognisable (restoring or colouring old photos, changing clothes or the background). Adds about one more edit per face. Not used when you paint an area (the rest stays exactly the same then)">
