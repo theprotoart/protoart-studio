@@ -1024,3 +1024,23 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .vid-models button:disabled { opacity: .45; }
 .vid-more-setup code { font-size: 12px; }
 .vid-models button.on .hint { color: inherit; opacity: .75; }
+
+/* 📐 Size, the simple way: shapes, how big, every size in one list */
+.size-console.size-simple { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; min-width: 0; }
+.size-simple .size-tiers { display: flex; flex-wrap: wrap; align-self: flex-start; }
+.size-simple .size-ideal { margin: 0; }
+.size-shapes { display: flex; flex-wrap: wrap; gap: 4px; }
+.shape-tile { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 52px; padding: 6px 4px 5px;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.18); color: inherit; cursor: pointer; }
+.shape-tile .shape-box { display: block; border: 1.5px solid currentColor; border-radius: 2px; opacity: .75; margin: 0 auto 2px; }
+.shape-tile b { font-size: 11px; line-height: 1; }
+.shape-tile span { font-size: 9px; opacity: .65; white-space: nowrap; }
+.shape-tile.on { border-color: var(--accent, #f0a030); background: rgba(240,160,48,.16); }
+.shape-tile.on .shape-box { opacity: 1; }
+.size-tiers button small { opacity: .6; font-size: 10px; margin-left: 2px; }
+.size-all select { width: 100%; }
+.shape-tile { position: relative; }
+.shape-tile .shape-star { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 10px; color: var(--accent, #f0a030); }
+.shape-swap .swap-icon { font-style: normal; font-size: 18px; line-height: 30px; height: 30px; }
+.shape-swap:disabled { opacity: .4; cursor: default; }
+.size-star-note { margin: -2px 0 0; font-size: 11px; }

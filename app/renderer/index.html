@@ -1184,40 +1184,31 @@
         <label class="span2 cfold-title" @click="cfToggle('size', $event)">Size &amp; steps<span v-if="cfShut('size')" class="cfold-sum">{{ cfSummary('size') }}</span><span class="cfold-chev" aria-hidden="true"></span></label>
         <div class="span2 size-presets">
           <label>Size <span class="hint">{{ familyLabel }}</span></label>
-          <div class="size-console">
-            <rack-switch label="Max size" :spread="sizeTiers.length > 3 ? 170 : 110" :options="sizeTiers.map(t => ({id: t.id, label: t.label, sub: t.side, title: t.side + ' × ' + t.side + ' (keeps the current shape)' + (t.ideal ? ' · ★ the size its makers recommend' : '')}))"
-                         :model-value="currentTier" @update:model-value="id => applyTier(sizeTiers.find(t => t.id === id))"
-                         off-label="custom size"></rack-switch>
-            <p v-if="idealTier" class="hint size-ideal" :title="'Small is quicker; Large has more detail but takes longer; well past ★ some models repeat or stretch things'">★ <b>Ideal for {{ familyLabel }}: {{ idealTier.label.replace(' ★', '') }} ({{ idealTier.side }})</b>, the size its makers recommend. Small is quicker, Large more detailed but slower.</p>
-            <div class="size-side">
-          <div class="aspect-cards" role="group" aria-label="Shape">
-            <button v-for="c in aspectCards" :key="c.label" class="aspect-card" :class="{on: c.on}" @click="applySizePreset(c.p)" :title="c.p.label + ': ' + c.w + ' × ' + c.h">
-              <i class="aspect-shape" :style="{width: (c.w >= c.h ? 26 : Math.round(26 * c.w / c.h)) + 'px', height: (c.h >= c.w ? 26 : Math.round(26 * c.h / c.w)) + 'px'}"></i>
-              <b>{{ c.label }}</b><span>{{ c.w }}×{{ c.h }}</span></button>
-            <button class="aspect-card" :class="{on: !aspectCards.some(c => c.on), open: sizeMore}" @click="sizeMore = !sizeMore; saveJSONPublic('protoart.sizeMore', sizeMore)"
-                    :title="sizeMore ? 'Hide the other shapes' : 'Every shape for this model: portrait, landscape, wide, tall, at each size'">
-              <i class="aspect-shape more"></i>
-              <b>{{ aspectCards.some(c => c.on) ? 'More' : aspectText.split(' ')[0] }}</b><span>{{ aspectCards.some(c => c.on) ? '•••' : form.width + '×' + form.height }}</span></button>
-          </div>
-          <div v-if="sizeMore" class="shape-grid" :style="{gridTemplateColumns: '4.6em repeat(' + Math.max(1, sizeGrid.cols) + ', minmax(0, 1fr))'}">
-            <span class="shape-row">Square</span>
-            <div class="shape-squares" :style="{gridColumn: 'span ' + Math.max(1, sizeGrid.cols)}">
-              <button v-for="p in sizeGrid.squares" :key="'sq' + p.tier" class="chip" :class="{on: form.width===p.w && form.height===p.h, fav: p.label.startsWith('★')}"
-                      @click="applySizePreset(p)" :title="p.label + ': ' + p.w + ' × ' + p.h">{{ p.short }}</button>
+          <div class="size-console size-simple">
+            <div class="size-shapes" role="group" aria-label="Shape">
+              <button v-for="t in shapeTiles" :key="'sh' + t.label" class="shape-tile" :class="{on: t.on}" @click="pickShape(t)"
+                      :title="t.name + ' ' + t.label + ': ' + t.w + ' × ' + t.h + (t.star ? ' · ★ a size its makers recommend' : '')">
+                <i class="shape-box" :style="{width: (t.r >= 1 ? 30 : Math.round(30 * t.r)) + 'px', height: (t.r <= 1 ? 30 : Math.round(30 / t.r)) + 'px'}"></i>
+                <b>{{ t.label }}</b><span>{{ t.w }}×{{ t.h }}</span><em v-if="t.star" class="shape-star" aria-label="recommended">★</em></button>
+              <button class="shape-tile shape-swap" @click="swapSize" :disabled="form.width === form.height"
+                      :title="form.width === form.height ? 'Square: nothing to turn' : 'Turn the picture: ' + form.width + ' × ' + form.height + ' becomes ' + form.height + ' × ' + form.width + (form.height > form.width ? ' (landscape)' : ' (portrait)')">
+                <i class="swap-icon">⇄</i><b>Turn</b><span>{{ form.height > form.width ? 'to landscape' : form.width > form.height ? 'to portrait' : 'square' }}</span></button>
             </div>
-            <template v-for="b in sizeGrid.blocks" :key="'sb' + b.name">
-              <span class="shape-head" :style="{gridColumn: 'span ' + (Math.max(1, sizeGrid.cols) + 1)}">{{ b.name }}</span>
-              <template v-for="r in b.rows" :key="r.key">
-                <span class="shape-row">{{ r.label }}</span>
-                <template v-for="(p, i) in r.cells" :key="r.key + i">
-                  <button v-if="p" class="chip" :class="{on: form.width===p.w && form.height===p.h, fav: p.label.startsWith('★'), long: String(p.short).length > 6}"
-                          @click="applySizePreset(p)" :title="p.label + ': ' + p.w + ' × ' + p.h">{{ String(p.short).length > 6 ? String(p.short).replace('×', '×\u200b') : p.short }}</button>
-                  <span v-else></span>
-                </template>
-              </template>
-            </template>
-          </div>
+            <p class="hint size-star-note">★ = a size its makers recommend for {{ familyLabel }}.</p>
+            <div class="seg size-tiers" role="group" aria-label="How big">
+              <button v-for="t in sizeTiers" :key="'st' + t.id" :class="{on: currentTier === t.id}" @click="pickTier(t)"
+                      :title="'About ' + t.side + ' × ' + t.side + ' worth of pixels, in the shape you picked' + (t.ideal ? ' · ★ the size its makers recommend' : '') + (t.id === 's' ? ' · quickest' : '')">{{ t.label.replace(' ★', '') }}{{ t.ideal ? ' ★' : '' }} <small>{{ t.side }}</small></button>
             </div>
+            <label class="size-all">
+              <select :value="allSizeValue" @change="pickListSize($event.target.value)" title="Every size for this model, grouped by size: ★ the ones its makers recommend">
+                <option value="" disabled>{{ form.width }}×{{ form.height }} ({{ ratioName(form.width, form.height) }}) · custom</option>
+                <option value="custom">Custom… (type the width and height below)</option>
+                <optgroup v-for="g in allSizes" :key="'ag' + g.name" :label="g.name">
+                  <option v-for="o in g.items" :key="'ao' + o.w + 'x' + o.h" :value="o.w + 'x' + o.h">{{ o.star ? '★ ' : '' }}{{ o.w }}×{{ o.h }} ({{ o.ratio }}){{ o.note ? ' · ' + o.note : '' }}</option>
+                </optgroup>
+              </select>
+            </label>
+            <p v-if="idealTier" class="hint size-ideal">★ <b>Best for {{ familyLabel }}: {{ idealTier.label.replace(' ★', '') }} ({{ idealTier.side }})</b>. Smaller is quicker; bigger has more detail but is slower.</p>
           </div>
         </div>
         <div class="span2 size-row">

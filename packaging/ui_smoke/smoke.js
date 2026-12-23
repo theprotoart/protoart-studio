@@ -1214,11 +1214,22 @@ const CHECK = `
       ["i2i-expand-qwen", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png";  // ↔ Qwen-Image 2.1 Expand
                                     vm.form.edit_model = "flux2_klein_mlx_q4"; vm.setI2iMode("outpaint"); vm.form.outpaint_engine = "qwen";
                                     vm.form.outpaint = { left: 128, right: 128, top: 0, bottom: 0 }; }],
-      ["create-shape-cards", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // ▭ shape cards (like Civitai's)
-                                       vm.form.model = "zimage_turbo_mlx_q4"; vm.sizeMore = false;
-                                       const c = vm.aspectCards; if (c.length !== 3 || !c.every((x) => x.w % 8 === 0 && x.h % 8 === 0)) window.__errors.push("create-shape-cards: bad cards");
-                                       vm.applySizePreset(c[2].p); if (!vm.aspectCards[2].on || vm.form.height <= vm.form.width) window.__errors.push("create-shape-cards: 2:3 didn't apply");
-                                       setTimeout(() => { const t = document.querySelector(".aspect-cards"); if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("create-shape-cards: no cards"); }, 80); }],
+      ["create-shape-cards", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = "";
+                                       const m = vm.models.find((x) => x.family === "sdxl"); if (m) vm.form.model = m.id;
+                                       vm.cfolds = { ...vm.cfolds, size: false }; await vm.$nextTick();
+                                       vm.pickTier(vm.sizeTiers.find((t) => t.side === 1024) || vm.sizeTiers[1]);
+                                       const want = ["704x1408", "768x1344", "832x1216", "896x1152", "1024x1024", "1216x832", "1344x768", "1408x704"];
+                                       const all = vm.allSizes.flatMap((g) => g.items.map((o) => o.w + "x" + o.h));
+                                       const miss = want.filter((k) => !all.includes(k)); if (miss.length) window.__errors.push("create-shape-cards: list lacks " + miss.join(", "));
+                                       if (!all.includes("512x512") || !all.includes("256x256")) window.__errors.push("create-shape-cards: no small sizes");
+                                       const tall = vm.shapeTiles.find((t) => t.label === "2:3"); vm.pickShape(tall); await vm.$nextTick();
+                                       if (!(vm.form.width === 832 && vm.form.height === 1216)) window.__errors.push("create-shape-cards: 2:3 gave " + vm.form.width + "x" + vm.form.height);
+                                       if (!vm.shapeTiles.find((t) => t.label === "2:3").on) window.__errors.push("create-shape-cards: 2:3 not lit");
+                                       vm.pickTier(vm.sizeTiers[vm.sizeTiers.length - 1]); await vm.$nextTick();
+                                       if (!(vm.form.height > vm.form.width && vm.form.width > 832)) window.__errors.push("create-shape-cards: Large lost the shape " + vm.form.width + "x" + vm.form.height);
+                                       const sizes = vm.shapeTiles.map((t) => t.w + "x" + t.h); if (new Set(sizes).size !== sizes.length) window.__errors.push("create-shape-cards: two shapes, one size: " + sizes.join(" "));
+                                       vm.pickShape(tall); vm.pickTier(vm.sizeTiers.find((t) => t.side === 1024) || vm.sizeTiers[1]);
+                                       setTimeout(() => { const t = document.querySelector(".size-shapes"); if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("create-shape-cards: no shapes"); }, 80); }],
       ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
                                        vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);
                                        if (!vm.ziRealSkinOn() || !vm.form.prompt.startsWith("a woman in a cafe, ")) window.__errors.push("create-zimage-tips: Real skin didn't add its tags");

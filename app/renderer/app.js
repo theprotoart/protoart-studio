@@ -2557,6 +2557,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>📐 Sizes, simpler</b> (Create → Size & steps): one row of shapes (1:2, 9:16, 2:3, 3:4, 4:5, 1:1, 5:4, 4:3, 3:2, 16:9, 2:1), each drawn with its exact size under it and a ★ on the sizes the model's makers recommend; <b>Small · Medium · Large</b> (and XL where the model goes bigger) keeps the shape and changes how big; <b>⇄ Turn</b> swaps portrait and landscape in one click; and one list has every size, Draw Things style (832×1216 (13:19)), grouped by size, with the tiny 256–640 test sizes and Custom…. Sizes are the model's own where it has them, otherwise multiples of 64 like Draw Things' list (704×1408, 768×1344, 896×1152…).",
               "<b>↶ Undo in the prompt boxes</b>: ⌘Z and Edit → Undo now work while you write a prompt in Create, Image to image and every other text box, a word at a time, and ⇧⌘Z redoes. They also undo the app's own changes to a prompt (🎨 Styles, ✨ Enhance, 🎞 Film looks, presets, ↺ Use again), which used to wipe the box's undo history.",
               "<b>🎬 More video models on Macs with more memory</b>: the Video tab gets a <b>Model</b> row beside MiniMax H3. <b>LTX-2.3</b> (video with sound; 4-bit on 16 GB Macs, 8-bit on 32 GB), <b>Wan 2.2 5B</b> (text or a start picture to 720p, no sound; 32 GB) and <b>LTX-2.5</b>, the newest (4-bit on 64 GB, 8-bit on 96 GB). Each shows only where it fits; the others are dimmed with the memory they need. LTX takes a 🖼 start and a 🏁 end picture, Wan a start picture; ⚡ Fast or 🎯 Best. The first clip downloads the model and installs its engine in its own Python: LTX runs with dgrauet's ltx-2-mlx and Wan with Prince Canuma's mlx-video (both MIT), at pinned versions. LTX is under the LTX-2 Community License (free under US$10 million a year in revenue; accepted in the app first) and needs ffmpeg on the Mac (Homebrew's, or pick the file); Wan is Apache-2.0. MiniMax H3 stays the one for 8 GB Macs, with ⭐ Reference, 🧬 RefMods, LoRAs and ➕ Continue.",
               "<b>🔍 Refiner LoRA in Hi-res fix</b> (Create → Extras → 🔍 Hi-res fix, SD 1.5 and SDXL): <b>＋ Refiner LoRA…</b> adds one of your LoRAs for this model type that is used <b>only while the bigger picture is redrawn</b>, like a refiner: a detail, skin or texture LoRA polishes the picture without changing its first look. Each has its own weight (0.6 to start, or the one you saved with ★). <b>Keep the picture's own LoRAs too</b> (on by default) adds it to them; switched off, only the refiner LoRA is used for the redraw. Afterwards the picture's own LoRAs come back for the next picture. The picture's info lists the refiner LoRA. For other models, or a different model as the refiner, use 🔗 Chain: a 🔍 Hi-res fix or 🔄 Redraw step takes its own LoRAs.",
@@ -6022,7 +6023,7 @@ const protoartApp = createApp({
     idealTier() { return this.sizeTiers.find((t) => t.ideal) || null; },
     currentTier() {
       const side = Math.sqrt(this.form.width * this.form.height);
-      const hit = this.sizeTiers.find((t) => Math.abs(side - t.side) / t.side < 0.06);
+      const hit = this.sizeTiers.find((t) => Math.abs(side - t.side) / t.side < 0.12);
       return hit ? hit.id : null;
     },
     sizePresets() {
@@ -6118,6 +6119,55 @@ const protoartApp = createApp({
       const block = (name) => Object.values(groups[name]).sort((a, b) => order.indexOf(a.tier.id) - order.indexOf(b.tier.id))
         .map((r) => ({ key: name + r.tier.id, label: r.tier.label, cells: r.cells }));
       return { cols: ratios.length, squares, blocks: [{ name: "Portrait", rows: block("Portrait") }, { name: "Landscape", rows: block("Landscape") }].filter((b) => b.rows.length) };
+    },
+    // 📐 Size, the simple way (like Draw Things): a shape, a size (Small / Normal / Large…), or any size from one list
+    sizeShapes() {
+      return [["Tall", "1:2", 1 / 2], ["Phone", "9:16", 9 / 16], ["Portrait", "2:3", 2 / 3], ["Portrait", "3:4", 3 / 4], ["Portrait", "4:5", 4 / 5],
+              ["Square", "1:1", 1], ["Landscape", "5:4", 5 / 4], ["Landscape", "4:3", 4 / 3], ["Landscape", "3:2", 3 / 2],
+              ["Wide", "16:9", 16 / 9], ["Wide", "2:1", 2]].map(([name, label, r]) => ({ name, label, r }));
+    },
+    shapeTiles() {  // each shape at the size you're on (the tier nearest the current picture's pixels)
+      const side = this.sideNow;
+      const cur = this.form.width / this.form.height;
+      const near = this.sizeShapes.reduce((b, t) => (Math.abs(Math.log(t.r / cur)) < Math.abs(Math.log(b.r / cur)) ? t : b));
+      const tiles = this.sizeShapes.map((t) => ({ ...t, ...this.sizeForShape(t.r, side), on: t === near && Math.abs(Math.log(t.r / cur)) < 0.07 }));
+      // two shapes on one size (896 × 1152 is near both 3:4 and 4:5): the nearer keeps it, the other gets its own size
+      const off = (t) => Math.abs(Math.log(t.w / t.h / t.r));
+      for (const t of tiles) {
+        const twin = tiles.find((u) => u !== t && u.w === t.w && u.h === t.h);
+        if (twin && off(t) > off(twin)) Object.assign(t, this.sizeForShape(t.r, side, true), { preset: null });
+      }
+      return tiles;
+    },
+    sideNow() {  // the tier the current size is nearest (its square's side)
+      const side = Math.sqrt(this.form.width * this.form.height);
+      return this.sizeTiers.reduce((b, t) => (Math.abs(Math.log(t.side / side)) < Math.abs(Math.log(b.side / side)) ? t : b), this.sizeTiers[0]).side;
+    },
+    allSizes() {  // 📐 every size for this model, Draw Things style ("832×1216 (13:19)"), grouped by size; ★ = its makers'
+      const seen = new Set(), groups = [];
+      const add = (g, o) => { const k = o.w + "x" + o.h; if (seen.has(k)) return; seen.add(k); g.items.push(o); };
+      const tiny = { name: "Tiny · quick tests", items: [] };
+      for (const side of [256, 384, 512, 640].filter((s) => s < this.sizeTiers[0].side * 0.95))
+        for (const t of this.sizeShapes) { const z = this.sizeForShape(t.r, side, true); add(tiny, { w: z.w, h: z.h, ratio: this.ratioName(z.w, z.h) }); }
+      if (tiny.items.length) groups.push(tiny);
+      for (const tier of this.sizeTiers) {
+        const g = { name: tier.label.replace(" ★", "") + (tier.ideal ? " ★ (best)" : "") + " · about " + tier.side + " px", items: [] };
+        for (const p of this.sizePresets) {  // the model's own sizes that belong to this tier
+          if (Math.abs(Math.log(Math.sqrt(p.w * p.h) / tier.side)) < 0.11) add(g, { w: p.w, h: p.h, star: true, ratio: this.ratioName(p.w, p.h), note: /★/.test(p.label) ? p.label.replace(/^★\s*/, "") : "" });
+        }
+        for (const t of this.sizeShapes) { const z = this.sizeForShape(t.r, tier.side); add(g, { w: z.w, h: z.h, star: z.star, ratio: this.ratioName(z.w, z.h) }); }
+        g.items.sort((a, b) => a.w / a.h - b.w / b.h);
+        if (g.items.length) groups.push(g);
+      }
+      // the model's other own sizes (bigger than Large or in between)
+      const rest = { name: "Other sizes its makers list", items: [] };
+      for (const p of this.sizePresets) add(rest, { w: p.w, h: p.h, star: true, ratio: this.ratioName(p.w, p.h), note: /★/.test(p.label) ? p.label.replace(/^★\s*/, "") : "" });
+      if (rest.items.length) groups.push(rest);
+      return groups;
+    },
+    allSizeValue() {
+      const k = this.form.width + "x" + this.form.height;
+      return this.allSizes.some((g) => g.items.some((o) => o.w + "x" + o.h === k)) ? k : "";
     },
     aspectCards() {  // ▭ the three shapes most pictures use, as cards with their shape drawn (like Civitai's picker), at the current size
       const side = Math.sqrt(this.form.width * this.form.height);
@@ -7546,6 +7596,63 @@ const protoartApp = createApp({
         this.form.model = this.models[0].id;
         await this.onModelChange();
       }
+    },
+    sizeForShape(r, side, plain) {  // a shape at about side × side worth of pixels: the model's own size if it has one there
+      if (!plain) {
+        let best = null, d = Infinity;
+        for (const p of this.sizePresets) {
+          if (Math.abs(Math.log(p.w / p.h / r)) > 0.06) continue;
+          const dd = Math.abs(Math.log(Math.sqrt(p.w * p.h) / side));
+          if (dd < 0.11 && dd < d) { d = dd; best = p; }
+        }
+        if (best) return { w: best.w, h: best.h, star: true, preset: best };
+      }
+      // multiples of 64 like Draw Things' list (896 × 1152, 832 × 1216, 704 × 1408…): of the pairs within 4% of the
+      // shape, the one nearest side × side pixels; multiples of 16 if no 64 pair is close enough
+      const search = (m, tol) => {
+        let best = null, d = Infinity;
+        const target = side * side;
+        for (let w = m * 4; w <= side * 3; w += m) {
+          for (const h of [Math.floor(w / r / m) * m, Math.ceil(w / r / m) * m]) {
+            if (h < m * 4 || Math.abs(Math.log(w / h / r)) > tol) continue;
+            const dd = Math.abs(Math.log((w * h) / target));
+            if (dd < d) { d = dd; best = { w, h }; }
+          }
+        }
+        return best && d < 0.15 ? best : null;
+      };
+      const z = search(64, 0.03) || search(16, 0.015) || { w: Math.round(side * Math.sqrt(r) / 16) * 16, h: Math.round(side / Math.sqrt(r) / 16) * 16 };
+      return { w: z.w, h: z.h, star: false };
+    },
+    ratioName(w, h) {  // 832 × 1216 -> "13:19" (as Draw Things shows them)
+      const g = (a, b) => (b ? g(b, a % b) : a), k = g(w, h);
+      return `${w / k}:${h / k}`;
+    },
+    pickShape(t) {
+      const z = this.shapeTiles.find((u) => u.label === t.label) || this.sizeForShape(t.r, this.sideNow);
+      this.applySizePreset(z.preset || { w: z.w, h: z.h, label: "" });
+    },
+    pickTier(t) {
+      const r = this.form.width / this.form.height || 1;
+      const shape = this.sizeShapes.reduce((b, s) => (Math.abs(Math.log(s.r / r)) < Math.abs(Math.log(b.r / r)) ? s : b));
+      if (Math.abs(Math.log(shape.r / r)) < 0.07) {  // a shape from the row: its size at this tier
+        const r0 = this.form.width / this.form.height;
+        this.applySizePreset(this.sizeForShape(shape.r, t.side).preset || { ...this.sizeForShape(shape.r, t.side), label: "" });
+        const tile = this.shapeTiles.find((u) => u.label === shape.label);  // (the twin rule above can give it another size)
+        if (tile && Math.abs(Math.log(tile.w / tile.h / r0)) < Math.abs(Math.log(this.form.width / this.form.height / r0))) this.applySizePreset(tile.preset || { w: tile.w, h: tile.h, label: "" });
+        return;
+      }
+      this.applyTier(t);  // an odd shape of your own: the same shape, scaled
+    },
+    pickListSize(v) {
+      if (v === "custom") {
+        this.$nextTick(() => { const el = document.querySelector(".size-row input"); if (el) { el.focus(); el.select(); } });
+        return;
+      }
+      const [w, h] = String(v).split("x").map(Number);
+      if (!w || !h) return;
+      const p = this.sizePresets.find((q) => q.w === w && q.h === h);
+      this.applySizePreset(p || { w, h, label: "" });
     },
     applySizePreset(p) {
       this.form.width = p.w;
