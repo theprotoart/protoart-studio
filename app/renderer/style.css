@@ -1010,3 +1010,5 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .lt-types { display: flex; flex-wrap: wrap; gap: 4px; }
 .lt-types .want { box-shadow: 0 0 0 1px rgba(232,184,74,.6); }
 .lt-link { font-size: 11px; }
+
+.zstyle-libcat { max-width: 220px; }

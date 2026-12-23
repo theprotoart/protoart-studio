@@ -570,8 +570,10 @@
         </div>
         <div v-if="ptool === 'zstyle'" class="wild-panel ptool-panel zstyle-panel">
           <div class="zstyle-top">
-            <div class="seg zstyle-tabs"><button v-for="c in ['Popular', 'All', 'Favourites', 'Photo', 'Illustration', 'Art', 'Design', 'Wild', 'Effects']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''">{{ {Popular: '★ Popular', Favourites: '♥ Favourites'}[c] || c }}</button></div>
-            <input v-model="zstyle.q" type="search" placeholder="Search styles…" class="zstyle-search">
+            <div class="seg zstyle-tabs"><button v-for="c in ['Popular', 'All', 'Favourites', 'Photo', 'Illustration', 'Art', 'Design', 'Wild', 'Effects', 'Library']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''" :title="c === 'Library' ? 'About 2,200 more styles in ' + (LIB_CATS().length) + ' categories (lighting, mood, camera, places, horror, fantasy, art movements…), from the SDXL Prompt Styler packs, tidied for FLUX.2 Klein and Z-Image' : ''">{{ {Popular: '★ Popular', Favourites: '♥ Favourites', Library: '📚 Library'}[c] || c }}</button></div>
+            <select v-if="zstyle.cat === 'Library' && !zstyle.q" v-model="zstyle.lcat" class="zstyle-libcat" aria-label="Library category">
+              <option v-for="c in LIB_CATS()" :key="'lc' + c[0]" :value="c[0]">{{ c[0] }} ({{ c[1] }})</option></select>
+            <input v-model="zstyle.q" type="search" :placeholder="zstyle.cat === 'Library' ? 'Search the library…' : 'Search styles…'" class="zstyle-search">
             <button v-if="stylePrev.busy || zstyleList().some((S) => !stylePic(S))" class="ghost small zstyle-prev-btn" @click="makeStylePreviews(true)"
                     :title="stylePrev.busy ? 'Stop after the picture being made' : 'Draw the missing preview pictures for the styles in this tab: the same corgi on a grassy hill in each, with the model picked in Create (Z-Image Turbo suits most styles). They run one after another in the queue'">{{ stylePrev.busy ? '■ Stop previews (' + stylePrev.done + ' of ' + stylePrev.total + ')' : '🐶 Make previews (' + zstyleList().filter((S) => !stylePic(S)).length + ' missing)' }}</button>
           </div>
@@ -605,7 +607,7 @@
           </div>
           <div class="hint"><template v-if="zstyleTagForm()"><b>For this model (SD reads only 77 tokens):</b> a short form goes after your words and its negative into the negative prompt. </template><template v-else>Wraps your prompt in the style's description. </template>Click another to swap, the same one again to take it off.
 
-            · Styles from <a href="#" @click.prevent="openLink('zpower')">ZImagePowerNodes</a> (Martin Rizzo, MIT) and our own.</div>
+            · Styles from <a href="#" @click.prevent="openLink('zpower')">ZImagePowerNodes</a> (Martin Rizzo, MIT) and our own; 📚 Library from the SDXL Prompt Styler packs (twri, wolfden and Three Headed Monkey, MIT), tidied for the new models.</div>
         </div>
         <div v-if="ptool === 'saved'" class="wild-panel ptool-panel">
           <div class="row small prompt-presets">
@@ -8215,6 +8217,7 @@
       <li><b>Create:</b> pick a model, type what you want to see, press <b>Generate</b> (⌘↵). The first time, the model downloads once.</li>
       <li>Add <b>LoRAs</b> for a style or character (their trigger words are added for you) and pick a <b>size</b> with the Max size switch. Turn the knobs (drag or scroll), or click the amber number under a knob to type an exact value.</li>
       <li>Your images appear on the right and are saved in the <b>Library</b>.</li>
+      <li><b>🎨 Styles</b> wrap your prompt in a look: pick a card, click it again to take it off. The <b>📚 Library</b> tab has about 2,200 more (lighting, mood, camera, time of day, places, horror, fantasy, art movements, crafts…): choose a category from its menu or search them. A library style's negative words are added only for models that read a negative (SD 1.5, SDXL, or a CFG above 1.5).</li>
     </ol>
 
     <h2>The tabs <span class="hint">click one to learn more</span></h2>
@@ -9778,6 +9781,7 @@
 <script src="puppet.js"></script>
 <script src="tag_dictionary.js"></script>
 <script src="zimage_styles.js"></script>
+<script src="style_library.js"></script>
 <script src="style_tags.js"></script>
 <script src="style_thumbs.js"></script>
 <script src="gender_swap.js"></script>

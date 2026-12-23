@@ -2557,6 +2557,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>📚 Style library</b> (Create → 🎨 Styles → <b>📚 Library</b>): about 2,200 more styles in 46 categories (lighting, mood, camera, time of day, focus, places, architecture, fashion, horror, fantasy settings, mythical creatures, art movements, crafts, music, sports, Celtic and Nordic art…), picked from a category menu or found by search; the main search finds them too, after ours. They come from the SDXL Prompt Styler packs (twri, wolfden and Three Headed Monkey, MIT), cleaned up for FLUX.2 Klein, Z-Image and the other new models: SDXL weight brackets and filler words are gone, copies are merged, artist names are left out and brand or franchise names are replaced by plain descriptions. Their negative words go in only for models that read a negative. They can be ♥ favourited, previewed with 🐶 Make previews and ▶ Run like the others.",
               "<b>🫥 Find hidden parts (mask)</b> (Image to image → ✨ Edit with words → 🛠 recipes, and in Chain): a mask of the whole of something, including the parts hidden behind other things (a person behind a table, a cup behind a hand), with nomadoor's FLUX.2 Klein 9B Schematic LoRA (downloaded the first time, FLUX non-commercial). Say what to outline. It's made for FLUX.2 Klein 9B Base (32 GB+ Macs) and uses it when it's on the Mac, otherwise the fast Klein 9B, which may not behave as well; experimental, best on one clear subject. <b>Sampler menus in Chain steps and Image to image's edit</b> are now grouped like Create's: ⚡ Fastest and ★ Best quality for the model, then the rest by what they're for, each with its ~steps.",
               "<b>🏷 Not listed, or the wrong type?</b>: beside every place you pick LoRAs for a model in Image to image (🧑 Head swap's LoRA menu, Edit with words, 🔍 Add detail, the 🧬 LoRA boxes in Add detail and Face swap) and in Chain steps, a link opens a small <b>Fix a LoRA's type</b> window: find your LoRA, see the type it was taken for, and click the model it was really made for (the one that place needs is outlined). It's then listed in the right places straight away; a type you set stays set (changing it here unlocks it first), and the file can move into that type's LoRA folder.",
               "<b>🧬 Your own head-swap LoRA</b> (Image to image → Face &amp; head swap → 🧑 Head swap, and the other swap recipes with a LoRA): a <b>LoRA</b> menu under the recipe: its own (BFS, built in) or one of yours made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2). Yours runs on the edit model of its type with the recipe's words (change them to your LoRA's trigger words if it has any); the choice is remembered for each recipe.",
@@ -4794,7 +4795,7 @@ const protoartApp = createApp({
       pairOver: "",  // ➕ the two-picture layout's drop box under the pointer  // ✨ a recommended LoRA (Flow-DPO) downloading
       fiboWords: "",  // ✍️ FIBO caption: your own words, to put back (↩ my words)
       rf: { folder: "", out: "", colour: "keep", seedvr2: false, trim: true, msg: "" },  // 📁 Restore a folder
-      zstyle: { applied: null, cat: "Popular", q: "" },  // 🎨 Styles (ZImagePowerNodes templates + ours): the grid's tab and search
+      zstyle: { applied: null, cat: "Popular", q: "", lcat: "Classic looks" },  // (lcat: 📚 Library's category)  // 🎨 Styles (ZImagePowerNodes templates + ours): the grid's tab and search
       styleFavs: loadJSON("protoart.styleFavs", []),     // ♥ favourite styles ("cat-name" ids, kept on this Mac)
       stylePics: {},                                     // 🐶 the corgi preview made on this Mac for each style {id: path}
       stylePrev: { busy: false, stop: false, done: 0, total: 0, v: 0 },
@@ -16876,11 +16877,21 @@ const protoartApp = createApp({
       this.form.prompt = ex.text;
       this.film.applied = null;
     },
-    zstyleList() {  // 🎨 the styles in the picked tab (All, ★ Popular, ♥ Favourites or a category), or matching the search
+    LIB_CATS() { return window.LIB_STYLE_CATS || []; },  // 📚 [category, count] for the Library's menu
+    libStyles() {  // 📚 the style library (style_library.js: ~2,200 styles from the SDXL Prompt Styler packs, cleaned up), marked lib
+      const L = window.LIB_STYLES || [];
+      if (L.length && !L[0].lib) L.forEach((S) => { S.lib = true; });
+      return L;
+    },
+    zstyleList() {  // 🎨 the styles in the picked tab (All, ★ Popular, ♥ Favourites, 📚 Library or a category), or matching the search
       const every = window.Z_STYLES || [], q = (this.zstyle.q || "").trim().toLowerCase(), c = this.zstyle.cat;
-      if (c === "Favourites" && !q) return every.filter((S) => this.styleFavs.includes(this.styleId(S)));  // (yours, even retired)
+      const lib = this.libStyles();
+      if (c === "Favourites" && !q) return [...every, ...lib].filter((S) => this.styleFavs.includes(this.styleId(S)));  // (yours, even retired)
       const all = every.filter((S) => !this.styleRetired(S));
-      if (q) return all.filter((S) => S.name.toLowerCase().includes(q) || this.zstyleLabel(S).toLowerCase().includes(q) || S.cat.toLowerCase() === q);
+      if (q && c === "Library") return lib.filter((S) => S.name.toLowerCase().includes(q) || S.cat.toLowerCase().includes(q)).slice(0, 300);
+      if (q) return [...all.filter((S) => S.name.toLowerCase().includes(q) || this.zstyleLabel(S).toLowerCase().includes(q) || S.cat.toLowerCase() === q),
+                     ...lib.filter((S) => S.name.toLowerCase().includes(q)).slice(0, 200)];  // (the library's after ours)
+      if (c === "Library") return lib.filter((S) => S.cat === this.zstyle.lcat);
       if (c === "All") return all;
       if (c === "Popular") return all.filter((S) => STYLE_POPULAR.includes(S.cat + "/" + S.name));
       if (c === "Favourites") return all.filter((S) => this.styleFavs.includes(this.styleId(S)));
@@ -16891,7 +16902,7 @@ const protoartApp = createApp({
       const id = this.styleId(S);
       return !this.stylePics[id] && !(window.STYLE_THUMBS || []).includes(id);
     },
-    styleId(S) { return (S.cat + "-" + S.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); },
+    styleId(S) { return ((S.lib ? "lib-" : "") + S.cat + "-" + S.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); },
     styleFav(S) {  // ♥ on a card: add or take it out of Favourites
       const id = this.styleId(S), f = this.styleFavs;
       this.styleFavs = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
@@ -16906,6 +16917,7 @@ const protoartApp = createApp({
       try { this.stylePics = (await call("style_previews")) || {}; } catch { this.stylePics = {}; }
     },
     stylePromptFor(S, subject, family) {  // a style on a prompt, the way applyZStyle puts it (for the previews)
+      if (S.lib) return { prompt: S.pre + subject + S.post, negative_prompt: SD_FAMILIES.includes(family) ? S.neg || "" : "" };
       const tags = SD_FAMILIES.includes(family) && (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
       if (tags) return { prompt: subject + ", " + tags[0], negative_prompt: tags[1] };
       return { prompt: S.pre + subject + (S.post ? "\n" + S.post.trim() : ""), negative_prompt: "" };
@@ -17011,6 +17023,7 @@ const protoartApp = createApp({
       return SD_FAMILIES.includes(this.family);
     },
     zstyleTip(S) {
+      if (S.lib) return ("📚 " + S.cat + ": " + S.pre + "(your prompt)" + S.post).replace(/\s+/g, " ").trim().slice(0, 300) + (S.neg ? "\nNegative (models that read one): " + S.neg.slice(0, 120) : "");
       const t = this.zstyleTagForm() && (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
       return t ? `For this model: "…, ${t[0]}" (negative: ${t[1]})` : (S.pre + "…" + S.post).replace(/\s+/g, " ").trim().slice(0, 300);
     },
@@ -17033,7 +17046,7 @@ const protoartApp = createApp({
       }
       if (!name || (a && a.name === name && (!cat || a.cat === cat))) return;
       const all = window.Z_STYLES || [];
-      const S = all.find((x) => x.name === name && (!cat || x.cat === cat));
+      const S = all.find((x) => x.name === name && (!cat || x.cat === cat)) || this.libStyles().find((x) => x.name === name && (!cat || x.cat === cat));
       if (!S) return;
       if (!f.prompt.trim()) { this.error = "Type what the picture shows first, then pick a style."; return; }
       let cap = null;
@@ -17049,6 +17062,15 @@ const protoartApp = createApp({
         f.prompt = JSON.stringify(cap, null, 1);
         this.zstyle.applied = { name, cat: S.cat, pre: "", post: "", caption: keep };
         this.status = `🎨 ${this.zstyleLabel(S)} set in the caption's style (style_medium, artistic_style)`;
+        return;
+      }
+      if (S.lib) {  // 📚 a library style: your words between its own; its negative only where the model reads one
+        const readsNeg = SD_FAMILIES.includes(this.family) || Number(f.cfg) > 1.5;
+        const neg = readsNeg && S.neg ? ((f.negative_prompt || "").trim() ? ", " : "") + S.neg : "";
+        f.prompt = S.pre + f.prompt.trim() + S.post;
+        if (neg) f.negative_prompt = (f.negative_prompt || "").trim() + neg;
+        this.zstyle.applied = { name, cat: S.cat, pre: S.pre, post: S.post, neg, lib: true };
+        this.status = `🎨 ${S.name} (📚 ${S.cat}) on the prompt` + (neg ? ", with its negative" : "");
         return;
       }
       const tags = this.zstyleTagForm() && (window.STYLE_TAGS || {})[S.cat + "/" + S.name];
