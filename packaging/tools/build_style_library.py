@@ -57,7 +57,9 @@ RENAME = [
     (r"lord of the rings", "epic fantasy saga"), (r"unreal engine( \d)?", "real-time 3D render"),
     (r"octane( render)?", "3D render"), (r"world cup", "international football tournament"),
     (r"\b(salvador )?dal[ií]'?s?\b", "surrealist"), (r"rumiko takahashi|yoshihiro togashi|tomomi mochizuki|tsutomu shibayama", "1980s manga artists"),
-    (r"\btesla\b(?!punk)", "electrical"), (r"\bsub anaheim\b", "Sub Orange Grove"),
+    (r"\btesla\b(?!punk)", "electrical"), (r"\btwin peaks\b", "small-town surreal mystery"), (r"Roy Lichtenstein, Andy Warhol", "comic-panel pop"),
+    (r"\bOBEY posters", "propaganda-style posters"), (r"iconic Great Wave", "iconic breaking waves"), (r"Van Gogh Museum", "museums"),
+    (r"often for Pre-Raphaelites, Turner,", "often for Pre-Raphaelites, misty seascapes,"), (r"often for Rembrandt,", "often for golden chiaroscuro,"), (r"david lynch's creation", "dreamlike unease"),
 ]
 CAMERA = [  # the Camera file: each make and model → the kind of camera it is
     (r"gopro|hero\d", "Action camera"), (r"hasselblad|gfx|645|pentax 645", "Medium-format camera"),
@@ -67,8 +69,40 @@ CAMERA = [  # the Camera file: each make and model → the kind of camera it is
     (r"eos r|\bz ?\d|alpha|a7|a6\d|x-t|x-s|x-e|lumix (g|s)|e-m|om-|eos m|zv|nex|gh\d", "Mirrorless camera"),
     (r"eos|\bd\d{2,4}|rebel|k-\d|pentax|dslr|a99|a77", "DSLR camera"),
 ]
-DROP_NAME = re.compile(r"klimt|fragonard|hate crime|tortur|erotic|naturist|boudoir|hentai|\bsex|nude|naked|^use these|^enhance$|^sai-enhance$|^sai-base$|girlz", re.I)
-ADULT = re.compile(r"\b(nude|naked|nsfw|erotic\w*|porn|lingerie|topless|nipple|seductive|sensual|fetish|bdsm|hentai|cleavage)\b", re.I)
+# blanks and copies of the original pack's (enhance = the Classic looks one); two left out for good: explicit sex mixed with
+# schoolgirl / youthful cues (kjkjkjj, jinxed), which no switch makes OK
+DROP_NAME = re.compile(r"^use these|^enhance$|^sai-enhance$|^sai-base$|^kjkjkjj|^jinxed", re.I)
+# adult and gory styles stay, marked nsfw: they show only while Hide NSFW is off
+ADULT = re.compile(r"\b(nude|naked|nsfw|erotic\w*|eroticism|porn\w*|lingerie|topless|nipples?|seductive|sensual|fetish\w*|bdsm|hentai|cleavage|"
+                   r"boudoir|naturist|sex|sexual\w*|fuck\w*|breasts|tits|torture|tortured (?!souls)\w+|mutilat\w*|viscera|gore)\b", re.I)
+# a sexual style may never carry a sign of youth
+YOUTH = re.compile(r"\b(school|schoolgirl|uniform|teen\w*|young|youth|loli\w*|child\w*|kid|kids|minor|girlish|petite|underage|as-young\w*)\b", re.I)
+SEXUAL = re.compile(r"\b(nude|naked|erotic\w*|eroticism|porn\w*|lingerie|topless|nipples?|seductive|sensual|fetish\w*|bdsm|hentai|boudoir|naturist|sex|sexual\w*|fuck\w*|breasts|tits)\b", re.I)
+# (base name, lower case) → a rewrite: a plain name and, where the source was test junk or named an artist, a clean prompt
+RW = {
+    "lynching": ("Medical torture", "Horror", "{prompt}, medical torture, a grim surgical theatre, rusted instruments, restraints, horror", True),
+    "twin peaks": ("Small-town surreal mystery", "Film & animation", "Small-town surreal mystery {prompt}, often for mystery, dreamlike unease, red curtains, damp pine forests, surreal imagery", False),
+    "valve": ("Narrative game CGI", "Games", None, False),
+    "wallace and gromit": ("British claymation comedy", "Film & animation", None, False),
+    "hate crime": ("Haunted site of past violence", "Horror", "{prompt}, haunting scene of past violence, an empty place that still remembers, cold light, eerie stillness", False),
+    "gustav klimt": ("Gilded Secession portrait", "Art movements", "{prompt} in decadent ornamental patterning, gold leaf, mandala-like designs, flat jewel-like mosaic backgrounds", False),
+    "jean-honore fragonard": ("Rococo romance painting", "Art movements", "{prompt} in playful romance, Rococo delights, breezy brushwork, pastel gardens, pleasure-seeking aristocrats", False),
+    "girlz": ("Gothic dress portrait", "Fashion", "{prompt}, gothic dress, facing the camera, detailed CGI character render, delicate hands, parted lips, close up", False),
+    "gayz": ("1980s anime screencap", "Film & animation", "{prompt}, 1980s anime screencap, hand-painted cel animation, clean lines, highly detailed keyframe, simple background, intricately detailed eyes", False),
+    "getting there": ("1980s anime screencap", "Film & animation", None, False),
+    "greatz": ("1980s anime screencap", "Film & animation", None, False),
+    "gsssggg": ("1980s anime, sunny day", "Film & animation", "{prompt}, 1980s anime screencap, bright sunny day, simple background, intricately detailed eyes and face, soft cel shading", False),
+    "coolio": ("Hand-painted 3D anime", "Film & animation", "{prompt}, hand-painted textures on a high-resolution 3D anime model, keyframe, intricately detailed eyes, red lips, close up", False),
+    "hoop": ("Anime profile portrait", "Film & animation", "{prompt}, face turned to the side, coat hanging over the arms, anime screencap, clean edges, hyper-detailed side of the face", False),
+    "mkkk": ("Bright anime character art", "Film & animation", "{prompt}, high-quality digital anime artwork, brightly coloured hair, anime character design, soft features, vibrant anime colours, keyframe", False),
+    "stfhgff": ("Elderly portrait photo", "Photo looks", "Photograph of {prompt}, subject in focus, an elderly face, natural light, fine skin detail", False),
+    "fine": ("Fine art black and white photography", "Photo looks", None, False),
+    "provocative": ("Provocative surreal photography", "Photo looks", None, False),
+    "elegant": ("Elegant erotic photography", "Photo looks", None, True),
+    "glamorous": ("Glamorous erotic photography", "Photo looks", None, True),
+    "intimate": ("Intimate naturist photography", "Photo looks", None, True),
+    "kool": ("1980s anime, adult tentacle", "Film & animation", "{prompt}, tentacle hentai, adult characters, 1980s anime screencap, clean lines, blu-ray remaster, intricately detailed eyes", True),
+}
 JUNK = [r"<[^>]*>", r"\bRTX\b,?", r"Ray Tracing On,?", r"\b\d{3,4} ?x ?\d{3,4}( pixels)?,?", r"\b(4|8|16)k( resolution)?\b,?",
         r"\(f_stop [\d.]+\),?", r"\(focal_length [\d.]+\),?", r"trending on artstation,?", r"\bartstation\b,?", r"\bdeviantart\b,?",
         r"Excrement and ", r"\bExcrement\b,?"]
@@ -97,14 +131,56 @@ def tidy_name(n, file):
     return re.sub(r"\s{2,}", " ", n.replace("_", " ")).strip(" -")
 
 def main():
-    out, seen_prompt, seen_name, dropped = [], set(), set(), collections.Counter()
+    out, seen_prompt, seen_name, dropped = [], {}, {}, collections.Counter()
+    # 🎨 the artists file, renamed: each artist's look in plain words (packaging/tools/artist_looks.txt); same look → one style
+    import unicodedata
+    ACATS = {"P": "Painters' looks", "I": "Illustration & comics looks", "F": "Photographers' looks",
+             "S": "Sculpture, design & architecture looks", "D": "Digital & concept art looks"}
+    GENERIC = re.compile(r"^(fantasy|digital|painterly|realist|landscape|portrait|illustration|concept|art|painting|figure|cover|"
+                         r"character|environment|surreal|abstract|expressive|dark|ethereal|colourful|bright|fantasy card|fantasy cover|editorial)"
+                         r"(\s+(fantasy|digital|painterly|realist|landscape|portrait|illustration|concept|art|painting|figure|cover|character|environment|card|game|photography|photo|figure painting))*$", re.I)
+    looks, ALOOK = {}, {}
+    for ln in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "artist_looks.txt"), encoding="utf-8"):
+        if not ln.strip() or ln.startswith("#"): continue
+        artist, c, look, words = [x.strip() for x in ln.split("|", 3)]
+        ALOOK.setdefault(unicodedata.normalize("NFC", artist).lower(), None)
+        if GENERIC.match(look) or len(words.split()) < 3:
+            dropped["artists too plain to describe (left out)"] += 1; continue
+        if look.lower() in looks:
+            ALOOK[unicodedata.normalize("NFC", artist).lower()] = looks[look.lower()]
+            dropped["artists sharing a look (merged)"] += 1; continue
+        cat = ACATS[c]
+        if c == "P":  # (670 painters: split by era)
+            t = look + " " + words
+            if re.search(r"renaissance|baroque|rococo|gothic altar|medieval|flemish|dutch golden|dutch|venetian|mannerist|neoclassical|academic|victorian|"
+                         r"pre-raphaelite|romantic|hudson river|biedermeier|18th|17th|old.master|court|altarpiece|fresco|still life|chiaroscuro|barbizon|salon|veduta|regency|colonial", t, re.I):
+                cat = "Painters' looks: old masters to 1800s"
+            elif re.search(r"impressionis|expressionis|cubis|fauv|symbolis|surreal|futuris|pointill|nabis|brücke|blue rider|art deco|modernis|precisionis|"
+                           r"abstract|abstraction|colour field|color field|suprematis|constructivis|new objectivity|magic realism|ashcan|regionalis|naive|tonalist|"
+                           r"luminist|secession|art nouveau|vorticist|rayonism|dada|purism|cobra|op art|pop art|metaphysical|neo-", t, re.I):
+                cat = "Painters' looks: modern movements"
+            else:
+                cat = "Painters' looks: contemporary & other"
+        S = {"name": look, "cat": cat, "pre": "", "post": ", " + words, "neg": "", "aka": []}
+        if ADULT.search(look + " " + words): S["nsfw"] = True
+        looks[look.lower()] = S
+        ALOOK[unicodedata.normalize("NFC", artist).lower()] = S
+    art = json.load(open(os.path.join(SRC, "sdxl_styles_artists.json"), encoding="utf-8"))
+    described = {unicodedata.normalize("NFC", ln.split("|")[0].strip()) for ln in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "artist_looks.txt"), encoding="utf-8") if "|" in ln}
+    dropped["artists not described (writers, film makers, others)"] += sum(1 for x in art if s(x.get("prompt")) and unicodedata.normalize("NFC", s(x.get("name")).strip()) not in described)
     for f, cat0 in FILES:
         for x in json.load(open(os.path.join(SRC, f"sdxl_styles_{f}.json"), encoding="utf-8")):
             raw_name, prompt, neg = s(x.get("name")), s(x.get("prompt")), s(x.get("negative_prompt"))
             if not prompt.strip() or raw_name.lower().startswith("none") or raw_name == "No option":
                 continue
-            if DROP_NAME.search(raw_name) or ADULT.search(raw_name + " " + prompt):
-                dropped["left out (adult / hateful / junk)"] += 1; continue
+            base = re.sub(r"^(mh|misc)[- ]", "", raw_name).split("_")[0].strip().lower()
+            if DROP_NAME.search(base):
+                dropped["left out (blank, copies, or sex with youthful cues)"] += 1; continue
+            rw = RW.get(base)
+            if rw and rw[2]: prompt = rw[2]
+            nsfw = bool(rw[3]) if rw else bool(ADULT.search(raw_name + " " + prompt))
+            if nsfw and SEXUAL.search(raw_name + " " + prompt) and YOUTH.search(raw_name + " " + prompt):
+                dropped["left out (blank, copies, or sex with youthful cues)"] += 1; continue
             cat = cat0
             name_part = raw_name
             if cat is None:  # Mile High / misc / original: the category from the name's prefix or suffix
@@ -118,24 +194,53 @@ def main():
                     name_part = parts[0] if len(parts) > 1 and parts[0] else raw_name
             name = tidy_name(name_part, f)
             name = name[:1].upper() + name[1:]
+            if rw: name, cat = rw[0], rw[1]
+            al = False if rw else ALOOK.get(unicodedata.normalize("NFC", re.sub(r"^(mh|misc)[- ]", "", raw_name).split("_")[0].strip()).lower(), False)
+            if al is None:  # (an artist we left out: the style goes too)
+                dropped["artists not described (writers, film makers, others)"] += 1; continue
+            if al:
+                name, cat = al["name"], al["cat"]; al["used"] = True
+            if re.match(r"(Sub|Under|Underground) ", name):  # the 400 underground-city styles: their own category
+                name, cat = re.sub(r"^(Sub|Under|Underground) ", "Underground ", name), "Underground cities"
+                prompt = re.sub(r"^\W*(Sub|Under|Underground) ", "Underground ", prompt.strip())
             p, n = tidy(prompt), tidy(neg)
             if not p or not name:
                 continue
             key = re.sub(r"[^a-z0-9]+", " ", p.lower().replace("{prompt}", " ")).strip()
             nkey = (cat, name.lower())
             if key in seen_prompt or nkey in seen_name:
-                dropped["duplicates"] += 1; continue
-            seen_prompt.add(key); seen_name.add(nkey)
+                first = seen_prompt.get(key) or seen_name.get(nkey)
+                alt = tidy_name(re.sub(r"^[A-Za-z]+-", "", raw_name).split("_")[0], f)
+                alt = re.sub(r"\b(Uncategorized|Variant)\b", "", alt).strip(" -")
+                if first and not rw and not RW.get(first["name"].lower()) and first["name"] not in {v[0] for v in RW.values()} and len(alt) > 2 and alt.lower() not in (first["name"].lower(), *[x.lower() for x in first["aka"]]) and alt.lower() not in first["name"].lower():
+                    first["aka"].append(alt)  # (its other names: still found by search)
+                dropped["duplicates (word-for-word the same prompt)"] += 1; continue
             if "{prompt}" in p:
                 pre, post = p.split("{prompt}", 1)
                 pre, post = pre.rstrip(" ,") + (" " if pre.strip() else ""), post.lstrip(" ")
-                post = ("" if not post.strip() else (post if post[0] in ".,;" else ", " + post))
+                post = ("" if not post.strip() else (post if post[0] in ".,;" else (" " if re.match(r"(in|with|by|as|on|under|of)\b", post) else ", ") + post))
                 post = post.replace("{prompt}", "")
             else:
                 pre, post = "", ". " + p
             if cat == "Horror" and not SPOOKY.search(name + " " + p):
                 cat = "More looks"  # (the horror file is mostly a copy of the mixed one: only the spooky ones are Horror)
-            out.append({"name": name, "cat": cat, "pre": pre, "post": post.rstrip(" ,"), "neg": n})
+            S = {"name": name, "cat": cat, "pre": pre, "post": post.rstrip(" ,"), "neg": n, "aka": []}
+            if nsfw: S["nsfw"] = True
+            seen_prompt[key] = S; seen_name[nkey] = S
+            out.append(S)
+    for S in looks.values():
+        if not S.pop("used", False): out.append(S)
+    # no artist's name anywhere: not in a style's words, nor among the old names search knows
+    full = sorted({k for k in ALOOK if len(k.split()) > 1 or "." in k}, key=len, reverse=True)
+    NAMES = re.compile(r"\b(" + "|".join(re.escape(k) for k in full) + r")('s)?\b", re.I)
+    for S in out:
+        for k in ("pre", "post", "neg"):
+            t = re.sub(r"\bH\.P\. Lovecraft\b", "cosmic horror", S[k])
+            t = NAMES.sub("", t)
+            S[k] = re.sub(r"\s+([,.])", r"\1", re.sub(r"[ \t]{2,}", " ", t)).lstrip() if k != "pre" else re.sub(r"[ \t]{2,}", " ", t).lstrip()
+        S["name"] = re.sub(r"\bH\.P\. Lovecraft\b", "Cosmic horror", S["name"])
+        S["aka"] = [a for a in S["aka"] if not NAMES.search(a) and a.lower() not in ALOOK]
+    for S in out: S.pop("used", None)
     MERGE = {"Portraits": "Art movements", "Fantasy": "Fantasy settings", "Gothic": "Gothic revival", "Occult": "Horror", "Nature & landscape": "Environment",
              "Sculpture": "Art movements", "Tattoo art": "Art movements", "Digital media": "Art movements", "Lifestyle": "More looks",
              "Animation": "Classic looks", "Folk art": "Irish folk art" if False else "Culture"}
@@ -154,10 +259,6 @@ def main():
     for S in out:
         if S["cat"] == "More looks":
             S["cat"] = next((c for r, c in SORT if re.search(r, S["name"], re.I)), "More looks")
-    JUNK_NAMES = {"stfhgff", "gayz", "hoop", "coolio", "greatz", "gsssggg", "jinxed", "mkkk", "getting there", "kjkjkjj", "fine", "provocative"}
-    n0 = len(out)
-    out[:] = [S for S in out if S["name"].lower() not in JUNK_NAMES and not re.match(r"(Sub|Under|Underground) ", S["name"])]  # (test names; the Sub/Under city triplets)
-    dropped["left out (adult / hateful / junk)"] += n0 - len(out)
     for S in out:  # RuleOfThirds → Rule of thirds
         if re.fullmatch(r"[A-Z][a-z]+(?:[A-Z][a-z]+)+", S["name"]):
             w = re.findall(r"[A-Z][a-z]+", S["name"]); S["name"] = " ".join([w[0]] + [x.lower() for x in w[1:]])
@@ -166,18 +267,25 @@ def main():
     for S in out:  # (sorting can put two of the same name in one category: the first stays)
         k = (S["cat"], S["name"].lower())
         if k not in seen2: seen2.add(k); kept.append(S)
-    dropped["duplicates"] += len(out) - len(kept); out[:] = kept
+    dropped["duplicates (word-for-word the same prompt)"] += len(out) - len(kept); out[:] = kept
     # the Camera file: a dozen kinds of camera, not a hundred models
     cams, keep = set(), []
     for S in out:
         if S["cat"] == "Camera":
-            if S["name"] in cams: dropped["duplicates"] += 1; continue
+            if S["name"] in cams: dropped["camera models folded into their kind"] += 1; continue
             cams.add(S["name"]); S["pre"] = "Photograph of "
             S["post"] = ", taken with " + ("an " if S["name"][0].lower() in "aeiou" else "a ") + S["name"].lower()
         keep.append(S)
     out = sorted(keep, key=lambda S: (S["cat"], S["name"].lower()))
-    banned = re.compile(r"ghibli|disney|pixar|aardman|laika|zelda|\bmario\b|pok[eé]mon|minecraft|\bgta\b|street ?fighter|vogue|hogwarts|gotham|\bcanon\b|nikon|\bsony\b|fujifilm|leica|hasselblad|(?<!mount )olympus|panasonic|gopro|rumiko|togashi|\bdal[ií]\b|hentai|erotic|klimt|fragonard", re.I)
-    bad = [S for S in out if banned.search(S["name"] + " " + S["pre"] + " " + S["post"])]
+    banned = re.compile(r"ghibli|disney|pixar|aardman|laika|zelda|\bmario\b|pok[eé]mon|minecraft|\bgta\b|street ?fighter|vogue|hogwarts|gotham|\bcanon\b|nikon|\bsony\b|fujifilm|leica|hasselblad|(?<!mount )olympus|panasonic|gopro|rumiko|togashi|\bdal[ií]\b|hentai|erotic|klimt|fragonard|"
+                        r"rembrandt|picasso|van gogh|monet|warhol|banksy|mucha|lichtenstein|vermeer|caravaggio|michelangelo|basquiat|kahlo|hokusai|"
+                        r"\bescher|magritte|matisse|pollock|rothko|giger|frazetta|rockwell|moebius|miyazaki|\bobey\b|\bvalve\b|gromit|\bturner\b|rutkowski", re.I)
+    for S in out:
+        if not S["aka"]: del S["aka"]
+    sfw_only = re.compile(r"hentai|erotic", re.I)  # (words only an NSFW style may use)
+    bad = [S for S in out if banned.search(re.sub(sfw_only, "", S["name"] + " " + S["pre"] + " " + S["post"]) if S.get("nsfw") else S["name"] + " " + S["pre"] + " " + S["post"])
+           or (not S.get("nsfw") and SEXUAL.search(S["name"] + " " + S["pre"] + " " + S["post"]))
+           or (S.get("nsfw") and SEXUAL.search(S["name"] + " " + S["pre"] + " " + S["post"]) and YOUTH.search(S["name"] + " " + S["pre"] + " " + S["post"]))]
     assert not bad, [b["name"] for b in bad[:10]]
     cats = collections.Counter(S["cat"] for S in out)
     lic = open(os.path.join(SRC, "LICENSE"), encoding="utf-8").read().strip().replace("*/", "* /")
@@ -187,7 +295,8 @@ def main():
             " * cleaned for FLUX.2 Klein / Z-Image (no SDXL weights or filler). The original licence, in full:\n *\n"
             + "\n".join(" * " + ln if ln else " *" for ln in lic.splitlines()) + "\n */\n")
     js = head + "window.LIB_STYLES = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    js += "window.LIB_STYLE_CATS = " + json.dumps(sorted(cats.items()), ensure_ascii=False) + ";\n"
+    safe = collections.Counter(S["cat"] for S in out if not S.get("nsfw"))
+    js += "window.LIB_STYLE_CATS = " + json.dumps([[c, n, safe[c]] for c, n in sorted(cats.items())], ensure_ascii=False) + ";  // [category, all, without NSFW]\n"
     open(OUT, "w", encoding="utf-8").write(js)
     print(len(out), "styles in", len(cats), "categories ·", dict(dropped), "·", os.path.getsize(OUT) // 1024, "KB")
     print(sorted(cats.items(), key=lambda kv: -kv[1]))

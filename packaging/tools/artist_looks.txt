@@ -1,0 +1,1835 @@
+# 📚 The artists file of the SDXL Prompt Styler packs, renamed: each artist → a category (P painting, I illustration & comics,
+# F photography, S sculpture, design & architecture, D digital & concept art), a plain name for the look and the words that
+# describe it. Artist names stay in this build file only; the app shows the look. Artists we couldn't describe are left out.
+A.J.Casson|P|Ontario village landscape|simplified Canadian landscapes, clean flat planes, muted greens and greys, small white villages
+Aaron Douglas|P|Harlem Renaissance silhouettes|flat silhouetted figures, concentric rings of light, muted purples and ochres, Art Deco rhythm
+Aaron Horkey|I|Ornate pen-and-ink poster|hyper-detailed pen and ink, ornate natural-history linework, screen-printed poster, limited palette
+Aaron Jasinski|P|Whimsical retro-pop painting|whimsical figures, retro pop palette, musical motifs, soft geometric backgrounds
+Aaron Siskind|F|Abstract texture photography|black and white close-ups of peeling paint and walls, flat abstract textures, graphic contrast
+Abbott Fuller Graves|P|Sunlit garden painting|sunlit flower gardens, impressionist brushwork, colonial houses, bright summer colour
+Abbott Handerson Thayer|P|Angelic winged portrait|idealized women with wings, luminous white drapery, soft academic brushwork
+Abdel Hadi Al Gazzar|P|Egyptian surreal folk painting|Egyptian folk surrealism, dense symbolic figures, earthy colours, mystical everyday life
+Abed Abdi|P|Galilee village painting|expressive Middle Eastern village scenes, earthy tones, bold dark outlines
+Abigail Larson|I|Gothic storybook illustration|spooky gothic illustration, pale slender figures, ink and watercolour, Victorian darkness
+Abraham Mintchine|P|Expressionist Paris painting|thick expressive brushwork, melancholic figures, rich reds and blues, School of Paris
+Abraham Pether|P|Moonlit landscape painting|moonlit landscapes, glowing full moon, silhouetted ruins, Romantic night scene
+Abram Efimovich Arkhipov|P|Russian peasant realism|Russian peasant women in red, plein-air realism, bright folk costume
+Adam Elsheimer|P|Small nocturne on copper|tiny luminous night scenes, starry skies, torchlight, jewel-like detail on copper
+Adam Hughes|I|Glamour comic cover|polished glamour comic cover art, elegant pin-up figures, soft rendered colour
+Adam Martinakis|D|Fragmenting 3D figure|digital 3D sculpture, figures breaking into shards, surreal minimal space
+Adam Paquette|D|Painterly fantasy environment|epic fantasy environment concept, painterly light, vast mountains and ruins
+Adi Granov|D|Sleek armour concept art|sleek metallic armour design, photoreal digital painting, technical sci-fi hero
+Adolf Hirémy-Hirschl|P|Symbolist underworld painting|Symbolist allegory, pale souls, the river of the dead, haunting academic painting
+Adolph Gottlieb|P|Abstract bursts and pictographs|floating discs over explosive brush marks, abstract expressionism, bold colour fields
+Adolph Menzel|P|19th-century Berlin interior|intimate realist interiors, flickering light, precise gouache detail
+Adonna Khare|I|Giant graphite animal mural|huge graphite drawings, animals stacked in dreamlike scenes, delicate shading
+Adriaen van Ostade|P|Dutch tavern genre scene|Dutch Golden Age peasants in taverns, brown interiors, warm candlelit genre painting
+Adriaen van Outrecht|P|Dutch kitchen still life|Dutch Golden Age still life, game, fruit and copper pots, dark background
+Adrian Ghenie|P|Smeared dark history painting|smeared and dragged paint, dark historical interiors, distorted faces
+Adrian Paul Allinson|P|Stylised English landscape|stylised rolling English landscapes, rhythmic simplified forms, 1930s palette
+Adrian Smith|D|Grim dark-fantasy warrior art|grim dark fantasy, heavily armoured warriors, gritty detailed digital painting
+Adrian Tomine|I|Quiet clean-line comic|clean ligne-claire comic art, quiet urban figures, flat muted colours
+Adrianus Eversen|P|Dutch canal townscape|sunny Dutch canal streets, brick houses, fine detailed townscape
+Afarin Sajedi|P|Surreal portrait with symbols|surreal female portraits, pale skin, symbolic marks on the face, muted tones
+Affandi|P|Thick-impasto expressionism|paint squeezed straight from the tube, swirling expressive impasto, raw energy
+Aggi Erguna|D|Ethereal fantasy portrait|soft ethereal fantasy portrait, glowing pastel light, delicate digital painting
+Agnes Cecile|P|Dripping watercolour portrait|loose watercolour portraits, drips and splashes, expressive faces dissolving into paint
+Agnes Lawrence Pelton|P|Luminous spiritual abstraction|glowing transcendental abstraction, soft luminous forms, desert light
+Agnes Martin|P|Pale grid minimalism|pale hand-drawn grids and stripes, minimalist, soft washed colour
+Agostino Arrivabene|P|Dark visionary oil painting|dark visionary mythology, meticulous old-master technique, decay and beauty
+Agostino Tassi|P|Baroque ceiling landscape|Baroque landscape and illusionistic architecture, seaports, warm light
+Ai Weiwei|S|Mass conceptual installation|conceptual installation, thousands of repeated objects, political minimalism
+Ai Yazawa|I|Shoujo fashion manga|stylish shoujo manga, punk fashion, slender long-legged figures, clean ink
+Akihiko Yoshida|D|Soft JRPG character art|delicate JRPG character design, muted watercolour tones, ornate costumes
+Akira Toriyama|I|Bright adventure manga|bold clean manga linework, rounded expressive characters, bright adventure colours
+Akos Major|F|Minimal architectural photography|minimalist architecture photography, clean geometry, calm empty spaces
+Akseli Gallen-Kallela|P|Finnish national-romantic epic|Finnish mythology, bold outlines, flat colour, national romanticism
+Al Capp|I|Hillbilly newspaper strip|classic newspaper comic strip, exaggerated rural caricature, bold ink
+Al Feldstein|I|1950s horror comic|1950s horror comic art, lurid colours, ghoulish narrators, bold ink
+Al Williamson|I|Classic sci-fi comic inking|elegant classic sci-fi adventure comics, fine detailed inking, spaceships
+Alain Laboile|F|Wild family black-and-white photography|black and white photographs of children playing outdoors, rural freedom, natural light
+Alan Bean|P|Textured moon painting|lunar landscapes, astronauts on the moon, heavily textured paint
+Alan Davis|I|Dynamic superhero comic|clean dynamic superhero comic art, elegant anatomy, bright colours
+Alan Kenny|P|Moody figure painting|moody figurative painting, soft atmospheric light
+Alan Lee|I|Misty fantasy watercolour|misty fantasy watercolour, delicate pencil, ancient forests and ruins
+Alan Parry|P|Wildlife watercolour|detailed wildlife watercolour, birds and animals, natural habitat
+Alan Schaller|F|High-contrast street monochrome|high-contrast black and white street photography, deep shadows, lone figures in light
+Alasdair McLellan|F|Youthful fashion photography|naturalistic fashion photography, British youth culture, soft colour
+Alastair Magnaldo|F|Surreal photo manipulation|surreal photo manipulation, dreamlike landscapes, impossible scenes
+Alayna Lemmer|P|Painterly figure study|soft painterly figurative art, warm skin tones, loose edges
+Albert Benois|P|Russian watercolour landscape|delicate watercolour landscapes, misty Russian seasons
+Albert Bierstadt|P|Hudson River grandeur|vast luminous American West landscapes, golden light, towering mountains
+Albert Bloch|P|Blue Rider expressionism|German expressionist colour, mystical figures, bold simplified forms
+Albert Dubois-Pillet|P|Neo-impressionist dots|neo-impressionist dotted brushwork, river scenes, divided colour
+Albert Eckhout|P|17th-century Brazil ethnographic painting|17th-century ethnographic figures, tropical fruits, precise Dutch realism
+Albert Edelfelt|P|Nordic naturalism|Nordic naturalism, soft daylight, fishermen and coastal life
+Albert Gleizes|P|Cubist rhythm painting|cubist composition, interlocking planes, rhythmic geometry
+Albert Goodwin|P|Luminous watercolour sunset|luminous watercolour, glowing sunsets, hazy golden atmosphere
+Albert Joseph Moore|P|Aesthetic Movement classical women|languid classical women, decorative drapery, harmonious pale colour
+Albert Koetsier|P|Dutch riverside village|Dutch riverside villages, still water, soft impressionist light
+Albert Kotin|P|Gestural abstraction|gestural abstract expressionism, energetic brush marks
+Albert Lynch|P|Belle Époque portrait|Belle Époque women, delicate pastel colour, elegant gowns
+Albert Marquet|P|Calm Fauvist harbour|calm harbour and river views, simplified Fauvist colour, grey blues
+Albert Pinkham Ryder|P|Dark moonlit seascape|dark moody moonlit seascapes, thick cracked glazes, visionary
+Albert Robida|I|Belle Époque future engraving|Victorian-era visions of the future, airships, busy engraved cityscapes
+Albert Servaes|P|Flemish expressionist religious|dark Flemish expressionism, rough peasants, religious themes
+Albert Tucker|P|Australian modernist grotesque|crude angular figures, Australian outback, harsh modernist colour
+Albert Watson|F|Iconic studio portrait|dramatic studio portrait photography, sculpted light, strong graphic composition
+Alberto Biasi|S|Optical kinetic art|op art, kinetic lines, shifting optical patterns
+Alberto Burri|P|Burnt sacking abstraction|burnt plastic and torn sacking, textured material abstraction, earthy reds and blacks
+Alberto Giacometti|S|Thin elongated figure sculpture|thin elongated bronze figures, rough surfaces, existential solitude
+Alberto Magnelli|P|Hard-edge abstract shapes|hard-edged abstract shapes, interlocking forms, earthy colour
+Alberto Seveso|F|Ink in water photography|swirling coloured ink clouds in water, high-speed photography, black background
+Alberto Sughi|P|Lonely urban figure painting|isolated figures in bars and rooms, existential realism, muted palette
+Alberto Vargas|I|Airbrushed pin-up|airbrushed 1940s pin-up illustration, idealized glamour, soft gradients
+Albrecht Anker|P|Swiss village genre painting|gentle Swiss village children, warm realist light
+Albrecht Durer|I|Renaissance engraving|Northern Renaissance engraving, precise crosshatching, intricate detail
+Alec Soth|F|Quiet American road photography|large-format American road photography, quiet portraits, soft overcast colour
+Alejandro Burdisio|D|Retro-futurist cityscape|retro-futuristic cityscapes, Soviet sci-fi architecture, nostalgic warm light
+Alejandro Jodorowsky|I|Psychedelic mystical surrealism|psychedelic mystical surrealism, tarot symbols, bizarre spiritual imagery
+Aleksey Savrasov|P|Russian early spring|Russian early spring landscapes, rooks, melting snow, lyrical realism
+Aleksi Briclot|D|Dark fantasy concept painting|dark fantasy digital painting, sharp armour, dramatic contrast
+Alena Aenami|D|Dreamy sunset vista|dreamy digital landscape, glowing sunsets, soft gradients, lonely figures
+Alessandro Allori|P|Mannerist portrait|Florentine Mannerist portraits, porcelain skin, rich fabrics
+Alessandro Barbucci|I|Bouncy European cartoon comic|lively European comic style, expressive cartoon characters, bright colour
+Alessandro Gottardo|I|Minimal conceptual illustration|minimal conceptual illustration, tiny figures, flat colour, lots of space
+Alessio Albi|F|Painterly fine-art portrait|painterly fine-art portrait photography, muted tones, soft melancholic light
+Alex Alemany|P|Surreal realist painting|surreal hyperrealist painting, dreamlike symbolism
+Alex Andreev|D|Surreal sci-fi dreamscape|surreal sci-fi dreamscapes, giant creatures in pale skies, soft haze
+Alex Colville|P|Magic-realist stillness|magic realism, still precise figures, tense quiet scenes, smooth tempera
+Alex Figini|D|Soft sci-fi landscape|soft-lit sci-fi landscape, atmospheric haze
+Alex Garant|P|Multi-eyed pop-surreal portrait|pop surrealist portraits with repeated eyes, overlapping images, vivid patterns
+Alex Grey|P|Visionary anatomy|visionary art, translucent bodies showing energy, chakras and nerves, cosmic light
+Alex Gross|P|Pop-surreal consumer painting|pop surrealism, consumer culture satire, smooth oil painting
+Alex Hirsch|I|Mystery-town cartoon|quirky TV cartoon style, mystery town, bright flat colour, eerie fun
+Alex Horley|D|Muscular fantasy painting|muscular fantasy characters, bold painterly digital art
+Alex Howitt|D|Clean digital illustration|clean digital illustration, crisp shapes, bright colour
+Alex Katz|P|Flat pop portrait|flat simplified pop portraits, bold colour fields, cool detachment
+Alex Maleev|I|Gritty noir comic|gritty noir comic art, photographic shadows, muted textured colour
+Alex Petruk|D|Fantasy architecture concept|fantasy architecture concept art, intricate structures, warm light
+Alex Prager|F|Staged cinematic photography|staged cinematic photography, saturated 1960s colour, tense crowd scenes
+Alex Ross|I|Painted photoreal superhero|photorealistic gouache superhero painting, heroic lighting, classic grandeur
+Alex Russell Flint|P|Contemporary classical figure|contemporary classical realist figures, soft light, calm water
+Alex Schomburg|I|Golden-age pulp cover|golden-age pulp sci-fi covers, airbrushed rockets and robots
+Alex Timmermans|F|Wet-plate collodion photography|wet-plate collodion photographs, silvery tones, theatrical staged scenes
+Alex Toth|I|Economical comic linework|economical bold comic linework, strong spotting of blacks, mid-century adventure
+Alexander Archipenko|S|Cubist sculpture|cubist sculpture, concave and convex forms, abstracted bodies
+Alexander Bogen|P|Expressive forest painting|expressive forest and partisan scenes, dark energetic lines
+Alexander Jansson|I|Whimsical storybook digital painting|whimsical storybook illustration, crooked houses, cosy magical light
+Alexander Kanoldt|P|New Objectivity still life|New Objectivity still life, crisp hard edges, cool sober colour
+Alexander McQueen|S|Dark couture fashion|dark avant-garde couture, dramatic silhouettes, gothic romance
+Alexander Millar|P|Cheerful flat-cap workers|cheerful working men in flat caps, loose painterly northern streets
+Alexander Milne Calder|S|Classical monumental sculpture|classical monumental architectural sculpture
+Alexandr Averin|P|Impressionist seaside children|impressionist seaside scenes, children in white, sunny beaches
+Alexandre Antigna|P|French social realism|French social realism, poor families, dramatic Romantic light
+Alexandre Benois|I|Russian ballet stage design|Russian ballet stage design, theatrical 18th-century nostalgia, delicate watercolour
+Alexandre Cabanel|P|Academic Salon mythology|French academic Salon painting, idealized porcelain figures, mythological drama
+Alexandre Calame|P|Alpine storm painting|dramatic Swiss Alpine landscapes, storms, pine trees
+Alexandre Jacovleff|P|Expedition portrait drawing|precise sanguine portraits, exotic expedition scenes, elegant line
+Alexandre-Évariste Fragonard|P|French Romantic history scene|French Romantic history painting, theatrical figures
+Alexei Harlamoff|P|Sweet academic child portrait|academic portraits of peasant girls, soft glowing skin, warm brown tones
+Alexej von Jawlensky|P|Bold expressionist head|expressionist abstracted heads, thick dark outlines, glowing colour
+Alexey Kurbatov|D|Grim surreal sci-fi drawing|grim surreal sci-fi drawings, mechanical decay
+Alexis Gritchenko|P|Cubo-futurist city|cubo-futurism, fractured planes, vibrant Mediterranean colour
+Alfred Augustus Glendening|P|Victorian rural landscape|Victorian rural landscapes, haystacks, soft golden light
+Alfred Cheney Johnston|F|1920s glamour portrait|1920s showgirl glamour photography, soft focus, satin and pearls
+Alfred Eisenstaedt|F|Classic photojournalism|classic mid-century photojournalism, candid moments, black and white
+Alfred Guillou|P|Breton coastal realism|Breton fishermen and coastal life, naturalist realism
+Alfred Heber Hutty|I|Southern etching|fine etchings of the American South, live oaks, quiet streets
+Alfred Henry Maurer|P|Modernist sad faces|modernist elongated heads, intense colour, cubist touches
+Alfred Kelsner|P|Romantic landscape painting|romantic landscape, soft atmospheric colour
+Alfred Kubin|I|Dark symbolist ink drawing|dark symbolist pen drawings, nightmarish creatures, grainy ink
+Alfred Munnings|P|Horse and racecourse painting|horses and racecourses, lively impressionist brushwork, English countryside
+Alfred Parsons|P|English garden watercolour|English cottage gardens, flowers, delicate watercolour
+Alfred Sisley|P|Impressionist riverbank|impressionist river and village scenes, soft skies, gentle light
+Alfred Stevens|P|Elegant Parisian interior|elegant Parisian women in interiors, rich silks, Second Empire realism
+Alfredo Jaar|S|Conceptual light installation|conceptual installation, light boxes, political text and images
+Alice Bailly|P|Woollen cubist painting|cubist and futurist fragments, bright rhythmic colour
+Alice Neel|P|Expressive candid portrait|expressive frank portraits, blue outlines, awkward honest poses
+Alice Pasquini|P|Tender street-art mural|street art murals, tender everyday figures, loose colourful lines
+Alice Rahon|P|Poetic surrealist abstraction|poetic surrealist abstraction, scratched textures, small mythic figures
+Alison Bechdel|I|Graphic memoir comic|graphic memoir comic, clean detailed linework, grey-green wash
+Aliza Razell|F|Nordic dream photography|ethereal Nordic fine-art photography, pale figures in snow, dreamlike mist
+Allen Williams|I|Eerie creature graphite|eerie graphite creature drawings, elongated faces, soft smudged shadow
+Allie Brosh|I|Crude MS Paint comic|deliberately crude MS Paint style cartoon, simple shapes, funny expressions
+Allison Bechdel|I|Graphic memoir comic|graphic memoir comic, clean detailed linework, grey-green wash
+Alma Thomas|P|Mosaic colour-field dabs|abstract colour field, rhythmic mosaic-like dabs of bright colour
+Alois Arnegger|P|Alpine village landscape|sunny Alpine village landscapes, snowy peaks, bright realism
+Alphonse Mucha|I|Art Nouveau poster|Art Nouveau poster, flowing hair, ornamental halo, pastel colours, decorative frames
+Alphonse Osbert|P|Symbolist twilight muse|symbolist twilight, solitary muses, misty blue and gold landscapes
+Alpo Jaakola|P|Finnish naive expressionism|Finnish naive expressionism, bold colour, primitive figures
+Alson Skinner Clark|P|American impressionist|American impressionism, sunlit landscapes, broken brushwork
+Alvar Aalto|S|Organic Nordic modernism|organic Nordic modernist architecture and furniture, bent wood, soft curves
+Alvaro Siza|S|White minimalist architecture|white minimalist architecture, sculptural concrete, sharp shadows
+Alvin Langdon Coburn|F|Pictorialist city photography|pictorialist photogravure, misty city views, soft tones
+Alyssa Monks|P|Painting through wet glass|photoreal figures behind steamy wet glass, water droplets, painterly blur
+Amadou Opa Bathily|P|Colourful West African portrait|vibrant West African portraits, bold patterns
+Amanda Clark|P|Mystical floral painting|mystical figures among flowers, soft symbolic light
+Amanda Sage|P|Visionary mischtechnik painting|visionary mixed-technique painting, glowing figures, sacred geometry
+Amandine Van Ray|D|Romantic fantasy portrait|romantic fantasy portraiture, soft glow, delicate digital painting
+Ambrosius Benson|P|Flemish Renaissance panel|Flemish Renaissance panel painting, serene Madonnas, crisp detail
+Ambrosius Bosschaert|P|Dutch flower still life|Dutch Golden Age flower bouquets, insects, jewel-like detail, dark niche
+Amedee Ozenfant|P|Purist still life|Purism, clean outlined bottles and guitars, calm muted colour
+Amedeo Modigliani|P|Elongated almond-eyed portrait|elongated necks and faces, almond eyes without pupils, warm flat colour
+Amiet Cuno|P|Swiss post-impressionist colour|Swiss post-impressionism, vivid colour, simplified landscape
+Aminollah Rezaei|P|Persian pop caricature|Persian pop art caricature, quirky figures, warm colour
+Amir Zand|D|Neon sci-fi concept art|neon sci-fi concept art, vast cities, cinematic glow
+Amy Earles|P|Folk fable painting|quirky folk-art fables, flat stylized animals, muted colour
+Amy Judd|P|Woman-with-birds painting|women with birds and feathers, dreamy dark backgrounds
+Amy Sillman|P|Messy abstract figuration|energetic messy abstract painting, awkward shapes, bright colour
+Amédée Guillemin|I|19th-century astronomy engraving|19th-century astronomy illustration, planets and comets, engraved plates
+Anato Finnstark|D|Epic fantasy creature painting|epic fantasy digital painting, giant creatures, dramatic sky
+Anatoly Metlan|P|Palette-knife cityscape|vivid palette-knife city scenes, thick impasto colour
+Anders Zorn|P|Swedish bravura portrait|bravura portrait painting, limited ochre-red-black palette, glowing skin, water reflections
+Ando Fuchs|P|Rural gouache painting|rural gouache scenes, soft colour
+Andre De Dienes|F|1950s pin-up photography|1950s pin-up photography, sunny outdoor glamour
+Andre Derain|P|Fauvist landscape|Fauvism, wild unnatural colour, bold brushstrokes
+Andre Kertesz|F|Poetic modernist photography|poetic modernist black and white photography, unusual angles, shadows
+Andre Kohn|P|Impressionist city figures|impressionist figures in cafés and rain, loose expressive brushwork
+Andre-Charles Boulle|S|Baroque marquetry furniture|Baroque brass and tortoiseshell marquetry, ornate gilt furniture
+Andrea Kowch|P|Eerie Americana painting|eerie rural Americana, solemn women, birds and wind-swept fields
+Andrea Mantegna|P|Early Renaissance foreshortening|early Renaissance, stone-like figures, dramatic foreshortening, classical ruins
+Andreas Achenbach|P|Stormy coast painting|stormy seas and Dutch coasts, Düsseldorf realism
+Andreas Franke|F|Underwater shipwreck photo collage|staged photo collage inside shipwrecks, faded colour, underwater scenes
+Andreas Gursky|F|Vast detailed large-format photography|vast large-format photographs, repeated patterns, crowds and supermarkets seen from above
+Andreas Levers|F|Moody landscape photography|moody landscape photography, night lights, soft mist
+Andreas Rocha|D|Atmospheric fantasy landscape|atmospheric digital fantasy landscape, soft light rays, misty ruins
+Andreas Vesalius|I|Renaissance anatomical woodcut|Renaissance anatomical woodcuts, flayed figures posed in landscapes
+Andrei Markin|P|Lush impressionist harbour|lush impressionist harbour and garden scenes
+Andrew Atroshenko|P|Romantic dancer painting|romantic dancers, flowing movement, soft impressionist colour
+Andrew Ferez|D|Surreal fragmented figure|surreal digital art, figures breaking into fragments
+Andrew Macara|P|Sunny figures on a beach|small figures on sunny beaches and parks, bright naive colour
+Andrew Robinson|P|Sports realism|realist painting
+Andrew Whem|P|Fantasy landscape painting|bright fantasy landscape, soft painterly colour
+Andrew Wyeth|P|Quiet rural tempera|quiet rural realism, dry tempera, muted browns and greys, lonely farmhouses
+Andrey Remnev|P|Russian icon surrealism|Russian icon-like surrealism, flat colour, stylized figures in folk dress
+Andréi Arinouchkine|D|Dark fantasy portrait|dark fantasy portrait, painterly digital
+Android Jones|D|Psychedelic electro-visionary|electro-visionary digital art, psychedelic colour, sacred geometry, glowing energy
+Andrzej Sykut|D|Detailed 3D creature render|detailed 3D sci-fi and creature renders
+André Lhote|P|Cubist figure composition|structured cubist figures, warm colour, geometric planes
+André Masson|P|Automatic surrealist drawing|surrealist automatic drawing, tangled lines, violent energy
+Andy Fairhurst|D|Cinematic sci-fi painting|cinematic digital painting, sci-fi atmosphere, warm glow
+Andy Goldsworthy|S|Ephemeral land art|ephemeral land art, arranged leaves, stones and ice in nature
+Andy Kehoe|P|Glowing enchanted forest|glowing enchanted forests, tiny spirits, layered resin depth
+Andy Warhol|P|Pop art silkscreen|pop art silkscreen, repeated images, flat bright colours
+Angela Barrett|I|Delicate storybook illustration|delicate storybook illustration, soft detailed colour
+Angela Sung|D|Painterly game environment|painterly game environment concept, soft colour
+Angus McKie|I|1970s airbrushed spaceship|1970s airbrushed science-fiction spaceships, bold graphic colour
+Anish Kapoor|S|Mirror-polished void sculpture|mirror-polished curved sculpture, deep pigment voids, monumental minimalism
+Anita Malfatti|P|Brazilian modernist expressionism|Brazilian modernist expressionism, vivid colour, distorted figures
+Anja Millen|P|Warm figurative painting|warm figurative painting, soft light
+Anja Percival|I|Animal etching|delicate animal etchings and drypoint
+Anka Zhuravleva|F|Surreal fine-art photography|surreal fine-art photography, floating figures, soft dreamy light
+Ann Stookey|P|Colourful abstract painting|colourful abstract painting
+Anna Ancher|P|Skagen sunlit interior|Skagen painters, sunlight through windows on quiet interiors, Danish realism
+Anna Bocek|P|Pastel cityscape|soft painterly cityscape
+Anna Dittmann|D|Ethereal flowing portrait|ethereal digital portraits, flowing hair dissolving into patterns, soft pastels
+Anna Razumovskaya|P|Elegant painted women|elegant women, loose painterly backgrounds, romantic colour
+Anna and Elena Balbusso|I|Decorative folk-modern illustration|decorative modern illustration, folk patterns, limited palette
+Anne Bachelier|P|Romantic surreal painting|romantic surreal painting, delicate figures in fantastical costumes
+Anne Brigman|F|Pictorialist figures in nature|pictorialist photography, figures among gnarled trees, soft focus
+Anne Dewailly|P|Expressive bright portrait|expressive bright portraits
+Anne Packard|P|Coastal painting|soft coastal paintings, Cape Cod horizons, muted blue
+Anne Rothenstein|P|Dreamlike muted figures|dreamlike muted figurative painting, flat silhouettes
+Anne Stokes|I|Gothic fantasy illustration|gothic fantasy illustration, dragons, vampires, bold colour
+Anne Sudworth|P|Glowing pastel trees|glowing moonlit trees in pastel, mystical light
+Anne Truitt|S|Painted minimalist column|minimalist painted columns, flat colour planes
+Anne-Louis Girodet|P|Romantic neoclassical painting|neoclassical painting with Romantic moonlight, smooth idealized bodies
+Anni Albers|S|Bauhaus textile pattern|Bauhaus weaving, geometric textile patterns
+Annibale Carracci|P|Baroque fresco|early Baroque fresco, muscular classical figures, rich colour
+Annick Bouvattier|P|Colourful jungle animals|colourful jungle animal paintings, decorative leaves
+Annie Soudain|P|Watercolour flowers|loose watercolour flowers and still life
+Annie Swynnerton|P|Luminous figure painting|luminous symbolist figures, soft colour
+Ansel Adams|F|Grand landscape monochrome|dramatic black and white landscape photography, full tonal range, mountains and sky
+Anselm Kiefer|P|Monumental scorched landscape|monumental scorched landscapes, thick lead, straw and ash, sombre history
+Antanas Sutkus|F|Lithuanian humanist photography|humanist black and white street portraits, Soviet-era everyday life
+Anthony Gerace|D|Torn-paper collage|torn paper collage, layered vintage textures
+Anthony Thieme|P|Sunny harbour impressionism|sunny harbours and boats, impressionist colour
+Anthony van Dyck|P|Baroque aristocratic portrait|Baroque aristocratic portrait, elegant silks, refined poses
+Anto Carte|P|Belgian symbolist realism|Belgian symbolist realism, stylized peasants, muted earth tones
+Antoine Blanchard|P|Belle Époque Paris street|Paris Belle Époque street scenes, wet boulevards, warm shop lights
+Antoine Verney-Carron|D|Bright cartoon concept art|bright cartoon concept art, playful shapes
+Anton Corbijn|F|Grainy rock portrait|grainy high-contrast black and white music portraits, moody
+Anton Domenico Gabbiani|P|Florentine Baroque painting|Florentine late Baroque, soft cherubs, warm colour
+Anton Fadeev|D|Dreamy fantasy landscape|dreamy painterly landscapes, glowing skies
+Anton Mauve|P|Hague School grey landscape|Hague School, grey-green landscapes, shepherds and sheep, soft atmosphere
+Anton Otto Fischer|I|Seafaring illustration|seafaring adventure illustration, ships and stormy oceans
+Anton Pieck|I|Nostalgic Dutch street drawing|nostalgic Dutch street scenes, cosy shops, warm detailed watercolour and ink
+Anton Raphael Mengs|P|Neoclassical portrait|neoclassical portrait, smooth idealized figures, cool clarity
+Anton Semenov|D|Creepy surreal digital art|creepy surreal digital art, dark fairy-tale horror
+Antonello da Messina|P|Renaissance oil portrait|early Renaissance oil portrait, dark background, crisp three-quarter face
+Antoni Gaudi|S|Organic Modernisme architecture|organic Catalan Modernisme architecture, mosaic tiles, flowing curved forms
+Antonio Canova|S|Neoclassical marble sculpture|smooth neoclassical marble sculpture, idealized graceful figures
+Antonio Donghi|P|Magic-realist Roman figures|magic realism, still doll-like figures, smooth clear colour
+Antonio J. Manzanedo|D|Atmospheric creature concept|atmospheric creature and environment concept art
+Antonio Mancini|P|Thick impasto portrait|thick impasto portraits, glittering surfaces, street children
+Antonio Mora|F|Blended portrait-landscape|double-exposure portraits merged with landscapes, black and white
+Antonio Roybal|P|Pueblo pottery painting|Pueblo pottery designs, Southwestern geometric patterns
+Antony Gormley|S|Iron body-cast sculpture|cast iron body sculptures, solitary standing figures, landscapes
+Apollinary Vasnetsov|P|Old Moscow historical scene|historical reconstructions of medieval Moscow, wooden towns, soft colour
+Apollonia Saintclair|I|Sensual ink drawing|precise black ink drawings, sensual surreal scenes, minimal
+Aquirax Uno|I|Japanese psychedelic poster|Japanese psychedelic poster art, flowing lines, retro colour
+Archibald Thorburn|P|Game-bird watercolour|game birds in watercolour, Scottish moorland, naturalist detail
+Aries Moross|D|Bold graphic lettering|bold colourful graphic lettering and pattern
+Arik Brauer|P|Fantastic realism|Vienna fantastic realism, jewel colours, mythic folk worlds
+Aristarkh Lentulov|P|Russian cubo-futurist colour|cubo-futurist Russian churches, bright fragmented colour
+Aristide Maillol|S|Classical bronze woman|calm classical bronze female sculpture, rounded volumes
+Arkhyp Kuindzhi|P|Glowing moonlit landscape|glowing moonlight and sunsets, luminous contrasts, Ukrainian landscapes
+Armand Guillaumin|P|Vivid impressionist landscape|vivid impressionist landscapes, intense violets and oranges
+Armand Point|P|Symbolist Renaissance revival|symbolist Renaissance revival, decorative women, gold
+Arnold Bocklin|P|Symbolist isle of the dead|Symbolist mythology, cypresses and island tombs, dark brooding colour
+Arnold Böcklin|P|Symbolist isle of the dead|Symbolist mythology, cypresses and island tombs, dark brooding colour
+Aron Demetz|S|Carved wooden figure|carved wooden figures, raw resin and charred surfaces
+Aron Wiesenfeld|P|Lonely girl in wilderness|lonely figures in wild landscapes, muted colour, quiet mystery
+Arshile Gorky|P|Biomorphic abstraction|biomorphic abstract shapes, thin washes, lyrical colour
+Art Fitzpatrick|I|Vintage car advertisement|1950s-60s car advertisement illustration, glamorous gouache
+Art Frahm|I|Comic pin-up mishap|1950s comic pin-up illustration, glossy colour
+Art Spiegelman|I|Stark graphic novel|stark black and white graphic novel, heavy scratchy ink
+Artem Chebokha|D|Glowing sci-fi fantasy|glowing sci-fi fantasy digital art, cosmic light
+Artemisia Gentileschi|P|Baroque dramatic chiaroscuro|dramatic Baroque chiaroscuro, strong women, rich fabrics, dark background
+Artgerm|D|Glossy comic pin-up portrait|glossy digital comic pin-up, flawless skin, big eyes, vivid colour
+Arthur Adams|I|Detailed cartoon superhero|very detailed bouncy superhero comic art, fine linework
+Arthur Boyd|P|Australian mythic landscape|Australian mythic landscapes, expressive figures, bush
+Arthur Dove|P|Organic American abstraction|organic American abstraction, natural forms, earthy rhythm
+Arthur Garfield Dove|P|Organic American abstraction|organic American abstraction, natural forms, earthy rhythm
+Arthur Hacker|P|Victorian rainy street|Victorian street scenes in rain, soft grey light
+Arthur Hughes|P|Pre-Raphaelite romance|Pre-Raphaelite romance, purple and green palette, tender lovers
+Arthur Lismer|P|Canadian wilderness|Canadian wilderness, bold rhythmic trees, Group of Seven colour
+Arthur Rackham|I|Fairy-tale ink and wash|fairy-tale ink and wash illustration, twisted trees, muted earthy colour, gnarled creatures
+Arthur Radebaugh|I|Mid-century future vision|mid-century futuristic airbrush, streamlined cars and cities
+Arthur Sarnoff|I|Mid-century commercial illustration|mid-century commercial illustration, glamour and dogs
+Arthur Stanley Wilkinson|P|English watercolour village|English watercolour village scenes, gentle light
+Arthur Streeton|P|Australian impressionist heat|Australian impressionism, hot blue skies, golden fields
+Arthur Tress|F|Surreal staged monochrome|surreal staged black and white photography, dreams and theatre
+Arthur Wardle|P|Animal painting|animal painting, dogs and big cats
+Artur Bordalo|S|Trash-animal sculpture|giant animal sculptures made from colourful trash
+Arturo Souto|P|Spanish expressionist scene|expressive Spanish figurative painting
+Artus Scheiner|I|Bohemian fairy-tale illustration|Bohemian fairy-tale illustration, decorative Art Nouveau
+Ary Scheffer|P|Romantic literary painting|Romantic literary scenes, pale figures, sombre colour
+Asaf Hanuka|I|Moody comic illustration|moody comic illustration, cinematic shadows, rich colour
+Asger Jorn|P|CoBrA abstraction|CoBrA expressionism, wild child-like figures, raw colour
+Asher Brown Durand|P|Hudson River forest|Hudson River School forests, detailed trees, golden light
+Ashley Willerton|P|Wild bright landscape|bright expressive landscape
+Ashley Wood|I|Loose mecha painting|loose sketchy painting of mecha and girls, muted grey with red
+Atay Ghailan|D|Cosy lo-fi scene|cosy painterly lo-fi scenes, warm sunset light, soft shapes
+Atelier Olschinsky|D|Layered urban collage|layered urban photo collage, geometric overlays, muted colour
+Atey Ghailan|D|Cosy lo-fi scene|cosy painterly lo-fi scenes, warm sunset light, soft shapes
+Aubrey Beardsley|I|Black-and-white Art Nouveau ink|black and white Art Nouveau ink, sinuous lines, decadent stylized figures
+Audrey Kawasaki|P|Art Nouveau girl on wood|delicate Art Nouveau-style figures painted on wood grain, muted tones
+August Friedrich Schenck|P|Animals in snow|sheep and animals in snow, melancholic realism
+August Macke|P|Bright expressionist promenade|bright expressionist colour, people in parks, simplified forms
+August Sander|F|Typological portrait|straightforward black and white portraits of people by profession, 1920s Germany
+August von Pettenkofen|P|Hungarian village scene|small Hungarian village scenes, sunlit dust
+Auguste Herbin|P|Geometric colour abstraction|geometric abstraction, flat circles and triangles, bright colour
+Auguste Mambour|P|Belgian expressionist|Belgian expressionist, sculptural figures
+Auguste Toulmouche|P|Second Empire lady|elegant Second Empire ladies in satin, interiors
+Augustus Edwin Mulready|P|Victorian street urchins|Victorian street children, sentimental realism
+Augustus John|P|Bold Edwardian portrait|bold Edwardian portraits, confident brushwork, gypsy and bohemian sitters
+Austin Osman Spare|I|Occult automatic drawing|occult automatic drawing, writhing figures, fine pencil, sigils
+Axel Törneman|P|Swedish expressionist night|Swedish expressionism, nightlife and cafés, vivid colour
+Ayami Kojima|D|Gothic vampire painting|gothic vampire character painting, pale androgynous figures, ornate dark detail
+Ayan Nag|D|Moody sci-fi environment|moody sci-fi environment concept, haze and scale
+Aykut Aydogdu|D|Surreal digital character|surreal digital characters, soft colour, strange proportions
+Bakemono Zukushi|I|Edo-period yokai scroll|Edo-period Japanese yokai scroll painting, playful monsters, ink and wash
+Balthus|P|Enigmatic still interior|still enigmatic interiors, chalky muted colour, frozen poses
+Banksy|S|Stencil street art|black stencil street art, satirical message, spray paint on a wall
+Barbara Hepworth|S|Pierced organic sculpture|smooth pierced abstract sculpture, strings and hollows, stone and bronze
+Barbara Kruger|D|Bold text over photo|black and white photo with bold white Futura text on red bars
+Barbara Stauffacher Solomon|D|Supergraphics|bold supergraphics, giant stripes and arrows on walls, primary colours
+Barbara Takenaga|P|Radiating dot pattern|radiating dotted patterns, cosmic swirls, bright on dark
+Barclay Shaw|I|Airbrushed sci-fi book cover|airbrushed science-fiction book covers, glossy metal, cosmic colour
+Barkley L. Hendricks|P|Cool full-length portrait|full-length contemporary portraits on flat colour backgrounds, stylish sitters
+Barnett Newman|P|Colour field with zips|large flat colour fields divided by thin vertical stripes
+Barry McGee|P|Droopy-face street painting|street art, droopy cartoon faces, geometric patterns, bottles
+Barry Windsor Smith|I|Ornate sword-and-sorcery comic|ornate sword-and-sorcery comic art, fine detailed linework, Pre-Raphaelite touch
+Bart Sears|I|Hyper-muscular comic|hyper-muscular 1990s comic art, dynamic exaggerated anatomy
+Barthel Bruyn the Elder|P|German Renaissance portrait|German Renaissance portrait, precise detail, plain backgrounds
+Barthel Bruyn the Younger|P|German Renaissance portrait|German Renaissance portrait, precise detail, plain backgrounds
+Bartolome Esteban Murillo|P|Soft Spanish Baroque|soft Spanish Baroque, tender religious scenes, street children, warm haze
+Basil Gogos|I|Painted monster portrait|vividly coloured painted monster portraits, classic movie monsters, wild complementary colour
+Bastien Lecouffe-Deharme|D|Dark fantasy illustration|dark fantasy digital illustration, textured, eerie figures
+Bayard Wu|D|Epic Chinese fantasy painting|epic Chinese fantasy digital painting, swirling robes, dramatic battles
+Beatrix Potter|I|Gentle animal watercolour|gentle watercolour animals in clothes, English countryside, soft detail
+Beauford Delaney|P|Luminous yellow abstraction|luminous expressionist colour, glowing yellows, thick paint
+Becky Cloonan|I|Expressive indie comic|expressive brushy indie comic art, flowing hair, strong blacks
+Beeple|D|Surreal dystopian 3D render|surreal 3D render, giant figures in landscapes, dystopian satire, cinematic lighting
+Bella Kotak|F|Fairy-tale fine-art photography|fairy-tale fine-art portrait photography, flowers, soft romantic light
+Ben Aronson|P|Painterly urban light|painterly city scenes, strong light and shadow, thick paint
+Ben Goossens|D|Surreal photo collage|surreal photo collage, impossible landscapes
+Ben Hatke|I|Cheerful kids' graphic novel|cheerful kids' graphic novel, adventure, warm colour
+Ben Nicholson|P|White relief abstraction|white relief abstraction, circles and rectangles, calm modernism
+Ben Quilty|P|Thick smeared impasto|thick smeared impasto portraits, raw energy
+Ben Shahn|I|Social realist line|social realist painting, scratchy expressive line, political
+Ben Templesmith|I|Scratchy horror comic|scratchy grungy horror comic art, splattered textures, washed colour
+Ben Wooten|P|Fantasy painting|fantasy painting, soft colour
+Benedetto Caliari|P|Venetian Renaissance|Venetian Renaissance, rich colour, grand architecture
+Benedick Bana|D|Hyperreal sci-fi portrait|hyperreal 3D sci-fi portrait, metallic detail
+Benoit B. Mandelbrot|D|Fractal|infinite fractal patterns, spirals within spirals, mathematical colour
+Berend Strik|S|Embroidered photograph|embroidered photographs, stitched colour over images
+Bernard Aubertin|P|Monochrome red texture|monochrome red textured surfaces, nails and fire
+Bernard Buffet|P|Spiky black-outline painting|spiky black outlines, angular gaunt figures, muted grey
+Bernardo Bellotto|P|Detailed city veduta|detailed 18th-century city views, crisp light, architecture
+Bernardo Strozzi|P|Genoese Baroque|Genoese Baroque, rich warm colour, loose brushwork
+Berndnaut Smilde|F|Indoor cloud|a single cloud floating inside an empty room, photographed
+Bernie Wrightson|I|Gothic horror pen-and-ink|gothic horror pen and ink, dense crosshatching, monsters
+Bert Hardy|F|Postwar British photojournalism|postwar British black and white photojournalism, everyday people
+Bert Stern|F|1960s celebrity portrait|1960s celebrity fashion photography, playful glamour
+Berthe Morisot|P|Soft impressionist domestic|soft impressionist domestic scenes, feathery brushwork, pale light
+Bertil Nilsson|F|Dancer in nature photography|dancers and acrobats in nature, balanced bodies, outdoor photography
+Bess Hamiti|D|Surreal photo manipulation|surreal photo manipulation, dreamy colour
+Beth Conklin|P|Dreamy figurative painting|dreamy figurative painting
+Bettina Rheims|F|Provocative studio portrait|provocative studio portraiture, bold colour
+Bhupen Khakhar|P|Indian narrative painting|Indian narrative painting, flat colour, everyday figures, naive perspective
+Bijou Karman|I|Retro gouache portrait|retro gouache portraits, warm pastel colour, 1970s mood
+Bill Brandt|F|Surreal distorted monochrome|high-contrast black and white, distorted wide-angle figures, surreal
+Bill Brauer|P|Classical figure painting|classical figurative painting, soft light
+Bill Carman|P|Quirky surreal painting|quirky surreal small paintings, odd creatures
+Bill Durgin|F|Abstract body photography|abstract body photography, sculptural forms
+Bill Gekas|F|Old-master child portrait|old-master style portrait photography, dark backgrounds, painterly light
+Bill Henson|F|Dark cinematic twilight photography|dark cinematic twilight photography, deep shadows
+Bill Jacklin|P|Atmospheric crowd painting|atmospheric crowds in city light, soft hazy paint
+Bill Medcalf|P|Painterly figure|painterly figurative painting
+Bill Sienkiewicz|I|Expressive mixed-media comic|expressive mixed-media comic art, collage, splatter, distorted figures
+Bill Traylor|P|Outsider silhouette drawing|outsider art, flat silhouetted figures and animals on cardboard
+Bill Viola|F|Slow-motion video still|slow-motion video still, figures in water and light, spiritual
+Bill Ward|I|Mid-century cartoon pin-up|mid-century cartoon pin-up, bold brush ink
+Bill Watterson|I|Classic newspaper strip|classic newspaper strip, expressive brush ink, boy and tiger in the woods
+Billy Childish|P|Raw expressionist painting|raw expressionist painting, bold lines
+Bjarke Ingels|S|Playful bold architecture|playful bold contemporary architecture, sloping green roofs
+Blek Le Rat|S|Stencil street art|black stencil street art, satirical message, spray paint on a wall
+Bo Bartlett|P|Epic American realism|epic American realism, dreamlike narrative
+Bo Chen|D|Fantasy character art|fantasy character digital art
+Bob Byerley|P|Western painting|Western landscape painting
+Bob Eggleton|I|Kaiju and dragon painting|painterly kaiju, dragons and space, dramatic scale
+Bob Ross|P|Wet-on-wet landscape|wet-on-wet landscape, happy little trees, snowy mountains, calm lake
+Bojan Jevtic|D|Fantasy illustration|fantasy digital illustration
+Bojan Koturanovic|D|Colourful character art|colourful digital character art
+Bordalo II|S|Trash-animal sculpture|giant animal sculptures made from colourful trash
+Boris Grigoriev|P|Russian modernist portrait|angular Russian modernist portraits, sharp lines
+Boris Groh|D|Painterly fantasy|painterly digital fantasy
+Boris Kustodiev|P|Russian merchant festival|colourful Russian merchant life, festivals, plump figures, folk brightness
+Boris Vallejo|I|Muscular fantasy airbrush|muscular heroic fantasy, glossy airbrushed bodies, dragons and swords
+Botero|P|Voluminous figure painting|voluminous rounded figures, smooth colour, gentle humour
+Brad Kunkle|P|Gold-leaf figure painting|realist figures with gold and silver leaf patterns
+Brad Rigney|D|Dark fantasy creature|dark fantasy creature digital painting
+Brandon Mably|S|Bold knitwear colour|bold patchwork colour, knit pattern design
+Brandon Woelfel|F|Fairy-light night portrait|night portrait photography, fairy lights, pink-blue bokeh
+Brenda Zlamany|P|Precise portrait|precise realist portraiture
+Brent Cotton|P|Western landscape|warm Western landscape painting, soft light
+Brent Heighton|P|Watercolour street|loose watercolour street scenes
+Brett Weston|F|Abstract nature monochrome|abstract black and white nature close-ups, sharp detail
+Brett Whiteley|P|Sinuous Australian line|sinuous Australian painting, harbour views, ultramarine
+Brian Bolland|I|Precise clean comic|precise clean comic art, crisp linework, polished faces
+Brian Despain|P|Melancholy robot painting|melancholy robots in sepia worlds, retro sci-fi
+Brian Froud|I|Faerie folk sketch|earthy faerie and goblin illustration, mossy whimsical creatures
+Brian Kesinger|I|Steampunk watercolour|steampunk watercolour, octopus companions, Victorian whimsy
+Brian M. Viveros|P|Smoking soldier-girl painting|tough warrior women with cigarettes, smooth surreal realism
+Brian Mashburn|P|Atmospheric landscape|atmospheric quiet landscape painting
+Brian Oldham|P|Bright cityscape|bright painterly cityscape
+Brian Stelfreeze|I|Graphic comic cover|graphic bold comic covers, strong design
+Brian Sum|D|Sci-fi concept design|sci-fi concept design, clean industrial
+Briana Mora|D|Dark surreal digital|dark surreal digital art
+Brice Marden|P|Calligraphic line abstraction|calligraphic looping line abstraction, muted grounds
+Bridget Bate Tichenor|P|Mexican magic realism|Mexican magic realism, masked figures, jewel colour
+Bridget Riley|P|Op-art stripes|op art, wavy black and white stripes, optical vibration
+Briton Rivière|P|Victorian animal narrative|Victorian animal narrative painting, dogs and lions
+Brooke DiDonato|F|Surreal suburban photography|surreal suburban photography, hidden figures, pastel colour
+Brooke Shaden|F|Dark fairy-tale photography|dark fairy-tale fine-art photography, square frames, painterly textures
+Brothers Hildebrandt|I|1970s fantasy calendar painting|1970s fantasy painting, vivid saturated colour, heroic scenes
+Bruce Munro|S|Field of lights|vast installations of glowing lights across landscapes
+Bruce Nauman|S|Neon text installation|neon text and conceptual installation
+Bruce Pennington|I|Cosmic sci-fi cover|cosmic science-fiction book covers, strange planets, glowing colour
+Bruce Timm|I|Streamlined animated superhero|streamlined animated superhero style, angular jaws, flat shadows
+Bruno Catalano|S|Fragmented traveller sculpture|bronze figure sculptures with missing middles, travellers with suitcases
+Bruno Munari|S|Playful modernist design|playful modernist design and books, simple shapes
+Bruno Walpoth|S|Carved wood portrait|delicately carved wooden figures, quiet young faces
+Bryan Hitch|I|Widescreen cinematic comic|widescreen cinematic comic art, detailed realism
+Butcher Billy|D|Pop-culture mashup poster|pop art mashup posters, halftone and bold colour
+C. R. W. Nevinson|P|Vorticist war painting|vorticist war painting, angular soldiers, grey steel
+Cagnaccio Di San Pietro|P|Cold magic realism|cold magic realism, glossy porcelain figures
+Camille Corot|P|Silvery pastoral landscape|silvery feathery trees, soft pastoral landscapes, misty light
+Camille Pissarro|P|Impressionist village road|impressionist village roads and boulevards, soft broken colour
+Camille Walala|S|Bold Memphis pattern|bold Memphis-style geometric patterns, bright colour, facades
+Canaletto|P|Venetian veduta|detailed Venetian canal views, crisp architecture, bright sky
+Candido Portinari|P|Brazilian modernist workers|Brazilian modernism, heavy-limbed workers, earthy colour
+Carel Willink|P|Dutch magic realism|Dutch magic realism, ominous skies, classical buildings, smooth paint
+Carl Barks|I|Classic duck comic|classic funny-animal adventure comic, clean line, treasure hunts
+Carl Gustav Carus|P|Romantic moonlit landscape|German Romantic landscape, moonlight, solitary figures
+Carl Holsoe|P|Quiet Danish interior|quiet Danish interiors, sunlit doorways, women reading
+Carl Larsson|I|Swedish home watercolour|cheerful Swedish home life watercolour, bright interiors, outlined forms
+Carl Spitzweg|P|Biedermeier humour|Biedermeier genre humour, bookworms and poets, warm light
+Carlo Crivelli|P|Ornate Renaissance altarpiece|ornate Renaissance altarpiece, gold, fruit garlands, crisp detail
+Carlos Schwabe|I|Symbolist death illustration|symbolist illustration, angels of death, ethereal lines
+Carmen Saldana|I|Soft children's illustration|soft textured children's illustration, warm colour
+Carne Griffiths|P|Ink and tea portrait|portraits in ink, tea and alcohol, flowing botanical lines
+Carrie Mae Weems|F|Staged kitchen-table photography|staged black and white photography, kitchen table, quiet stories
+Casey Weldon|P|Pop-surreal four-eyed portrait|pop surreal portraits with doubled eyes, glossy colour
+Caspar David Friedrich|P|Romantic wanderer above the mist|German Romantic landscape, lone figure seen from behind, mist and mountains, sublime
+Cassius Marcellus Coolidge|P|Dogs playing poker|anthropomorphic dogs playing cards, warm lamplight, kitsch
+Catherine Hyde|P|Moonlit animal painting|moonlit hares and wildlife, soft magical landscapes
+Catrin Welz-Stein|D|Surreal vintage collage|surreal vintage collage, whimsical dreamy figures
+Cedric Peyravernay|D|Painterly game character|painterly game character portraits, textured strokes
+Chad Knight|D|3D surreal sculpture render|3D surreal sculpture renders, giant figures in landscapes
+Chantal Joffe|P|Loose expressive portrait|loose expressive portraits of women, flat colour
+Charles Addams|I|Macabre gag cartoon|macabre gag cartoon, gothic family, ink wash
+Charles Angrand|P|Neo-impressionist rural|neo-impressionist rural scenes, conté drawings
+Charles Blackman|P|Dreamy Australian schoolgirl series|dreamy Australian modernism, faceless figures, flowers
+Charles Camoin|P|Fauvist Mediterranean|fauvist Mediterranean scenes, warm colour
+Charles Dana Gibson|I|Edwardian society pen drawing|turn-of-the-century pen and ink society women, elegant line
+Charles E. Burchfield|P|Visionary watercolour nature|visionary watercolour nature, vibrating lines, singing insects
+Charles Gwathmey|S|Modernist white villa|modernist geometric architecture, white volumes
+Charles Le Brun|P|French Baroque grandeur|French Baroque grandeur, palace ceilings, heroic history
+Charles Liu|D|Atmospheric concept art|atmospheric digital concept art
+Charles Schridde|I|Mid-century modern ad|mid-century modern advertising illustration, sleek homes
+Charles Schulz|I|Simple round-head comic strip|simple newspaper comic strip, round-headed kids, minimal line
+Charles Spencelayh|P|Detailed Victorian old man|detailed cluttered interiors with old men, photographic realism
+Charles Vess|I|Folkloric fantasy illustration|folkloric fantasy illustration, lush leafy ink and colour
+Charles-Francois Daubigny|P|Barbizon river|Barbizon riverbanks, calm water, soft greens
+Charlie Bowater|D|Fantasy character portrait|fantasy character portraits, digital painting, rich colour
+Charline von Heyl|P|Bold abstract painting|bold contemporary abstract painting, clashing patterns
+Chaïm Soutine|P|Writhing expressionist|writhing expressionism, distorted figures and landscapes, raw red
+Chesley Bonestell|P|Classic space art|classic space art, realistic planets, rockets on alien surfaces
+Chiharu Shiota|S|Red thread web installation|room filled with webs of red or black thread, suspended objects
+Ching Yeh|D|Fantasy illustration|fantasy digital illustration
+Chris Cunningham|F|Unsettling music-video still|unsettling surreal video still, distorted bodies, cold light
+Chris Foss|I|Bulky striped spaceship|huge bulky spaceships with hazard stripes, 1970s sci-fi paperback
+Chris Leib|D|Surreal oversized landscape|surreal digital landscapes, giant objects
+Chris Mars|P|Grotesque surreal painting|grotesque surreal faces, murky dreamlike colour
+Chris Moore|I|Sci-fi book cover|sci-fi book cover painting, sleek machines
+Chris Ofili|P|Glittering layered collage painting|glittering layered painting, dots, collage, rich colour
+Chris Saunders|D|Fantasy illustration|fantasy digital illustration
+Chris Turnham|I|Retro screen-print poster|retro screen-printed poster, flat limited colour, mid-century shapes
+Chris Uminga|P|Creepy-cute painting|creepy-cute character painting, big eyes
+Chris Van Allsburg|I|Mysterious picture-book drawing|mysterious picture-book drawing, soft charcoal shading, eerie stillness
+Chris Ware|I|Precise diagrammatic comic|precise diagrammatic comic layouts, tiny panels, muted flat colour
+Christian Dimitrov|D|Fantasy illustration|fantasy digital illustration
+Christian Grajewski|D|Fantasy landscape|fantasy digital landscape
+Christophe Vacher|P|Fantasy cloud landscape|fantasy cloudscapes, glowing skies, painterly
+Christopher Balaskas|D|Retro sci-fi landscape|retro sci-fi landscapes, vast planets, soft colour
+Christopher Jin Baron|D|Expressive figure painting|expressive digital figure painting
+Chuck Close|P|Gridded giant portrait|huge portrait made of a grid of small colourful cells
+Cicely Mary Barker|I|Flower fairy watercolour|delicate flower fairy watercolour, botanical detail
+Cindy Sherman|F|Staged self-portrait character|staged self-portrait photography, characters and film stills
+Claire Hummel|D|Historical costume illustration|historical costume fantasy illustration
+Clara Miller Burd|I|Early 1900s storybook|early 1900s storybook illustration, soft pastel children
+Clara Peeters|P|Early Dutch banquet still life|early Dutch banquet still life, silver, cheese, reflections
+Clarence Holbrook Carter|P|Precisionist surreal|precisionist surreal painting, clean shapes
+Claude Cahun|F|Surrealist gender portrait|surrealist self-portrait photography, masks and doubles
+Claude Monet|P|Impressionist water lilies|impressionist water lilies, shimmering reflections, broken colour, soft light
+Clemens Ascher|D|Minimal pastel digital scene|minimal pastel digital scenes, geometric surreal
+Cliff Chiang|I|Clean bold comic|clean bold comic art, simple shapes, flat colour
+Clive Madgwick|P|English country landscape|English country landscape, rural realism
+Clovis Trouille|P|Provocative surreal painting|provocative surreal painting, glossy colour, anticlerical satire
+Clyde Caldwell|I|1980s fantasy game cover|1980s fantasy game cover painting, sorceresses, dragons
+Coby Whitmore|I|Mid-century romance illustration|mid-century magazine romance illustration, stylish couples
+Coles Phillips|I|Fadeaway girl illustration|fadeaway illustration, figure blending into background, Art Deco
+Colin Geller|D|Fantasy environment|fantasy environment digital art
+Conor Harrington|P|Baroque-meets-graffiti|Baroque figures merged with graffiti drips
+Conrad Roset|I|Watercolour fashion figure|loose watercolour figures, slender women, pastel washes
+Constant Permeke|P|Flemish expressionist|heavy Flemish expressionism, earthy peasants, dark tones
+Constantin Brancusi|S|Smooth abstract sculpture|smooth polished abstract sculpture, essential forms
+Cory Arcangel|D|Glitch video art|glitch art, hacked video game imagery, gradients
+Cory Loftis|I|Animation character design|lively animation character design, appealing shapes
+Costa Dvorezky|P|Sensual figure painting|painterly figure painting, soft warm skin
+Craig Davison|P|Nostalgic Americana|nostalgic small-town Americana, warm light
+Craig Mullins|D|Painterly digital speed-paint|painterly digital speed-paint, broad strokes, atmospheric light
+Craig Wylie|P|Large photoreal portrait|large photoreal portrait painting
+Craola|P|Whimsical creature painting|whimsical creature paintings, warm storybook colour
+Cuno Amiet|P|Swiss post-impressionist colour|Swiss post-impressionism, vivid colour, simplified landscape
+Cyril Rolando|D|Dreamy surreal digital|dreamy surreal digital art, glowing colour, whimsical scenes
+Dain Yoon|S|Illusion face painting|optical illusion face painting, eyes painted on skin
+Dale Chihuly|S|Colourful blown-glass installation|large colourful blown-glass installations, organic tendrils
+Damien Hirst|S|Spots and specimens|conceptual art, rows of coloured spots, specimens in vitrines
+Dan Flavin|S|Fluorescent tube installation|coloured fluorescent light tube installation
+Dan Mumford|I|Neon line-art poster|detailed neon-coloured line-art poster, cosmic horror, glowing linework
+Dan Witz|P|Trompe-l'oeil street painting|trompe l'oeil street paintings, hidden figures behind grates
+Daniel Buren|S|Stripe installation|vertical stripes in situ installation, architectural colour
+Daniel Clowes|I|Deadpan alt comic|deadpan alternative comic art, flat colour, awkward figures
+Daniel Garber|P|American impressionist river|Pennsylvania impressionist rivers, dappled light
+Daniel Merriam|P|Whimsical watercolour fantasy|whimsical surreal watercolour fantasy, floating architecture
+Daniel Ridgway Knight|P|French peasant girl realism|French peasant women in gardens, sunny realist painting
+Daniela Uhlig|D|Stylish digital portrait|stylish digital portraits, warm colour
+Dante Gabriel Rossetti|P|Pre-Raphaelite beauty|Pre-Raphaelite women, heavy hair, jewel colours, sensuous symbolism
+Dao Le Trong|D|Dreamy surreal digital|dreamy surreal digital painting
+Dariusz Zawadzki|P|Biomechanical surreal|biomechanical surrealism, decaying figures, sepia detail
+Darwyn Cooke|I|Retro mid-century comic|retro mid-century comic art, bold shapes, clean noir
+Daryl Mandryk|D|Sci-fi character concept|sci-fi character concept art, armour detail
+Dave Dorman|I|Painted sci-fi cover|painted sci-fi covers, heroic figures, glowing colour
+Dave Gibbons|I|Precise nine-panel comic|precise clean comic art, rigid panel grid
+Dave McKean|I|Mixed-media collage comic|dark mixed-media collage comic covers, photography and paint
+David A. Hardy|P|Classic space art|classic space art, realistic planets, rockets on alien surfaces
+David Aja|I|Graphic minimal comic|graphic minimalist comic design, limited palette
+David B. Mattingly|I|Sci-fi paperback cover|sci-fi paperback cover painting, glossy detail
+David Bomberg|P|Angular vorticist|angular vorticist and expressionist landscape
+David Burdeny|F|Minimal long-exposure seascape|minimal long-exposure seascapes, calm, pale
+David Burliuk|P|Russian futurist|Russian futurism, bright primitive colour
+David Choe|P|Raw graffiti painting|raw energetic graffiti-style painting
+David Driskell|P|African-American modernist collage|modernist collage painting, African motifs
+David Finch|I|Dark detailed superhero comic|dark detailed superhero comic art, heavy shadows
+David Hockney|P|Bright pool painting|bright flat colour, California swimming pools, clean light
+David Inshaw|P|English magic-realist landscape|English magic realism, rounded trees, quiet mystery
+David Ligare|P|Neoclassical sunlit realism|neoclassical figures in bright Mediterranean light
+David McClellan|D|Surreal digital|surreal digital art
+David Palumbo|P|Dark fantasy painting|dark fantasy figure painting, moody colour
+David Shrigley|I|Wonky deadpan drawing|wonky deadpan black ink drawings with handwritten text
+David Spriggs|S|Layered transparent installation|layered transparent images forming 3D forms
+David Teniers the Younger|P|Flemish peasant genre|Flemish peasant genre, taverns, brown tones
+David Wiesner|I|Wordless surreal picture book|wordless surreal picture book, realistic watercolour
+Dean Cornwell|I|Golden-age illustration|golden-age American illustration, bold heroic figures
+Dean Ellis|I|Sci-fi cover painting|sci-fi cover painting, bold abstract shapes
+Debbie Criswell|P|Fantasy painting|whimsical fantasy painting
+Derek Boshier|P|British pop art|British pop art, flat colour, consumer imagery
+Desmond Morris|P|Biomorphic surrealist|biomorphic surrealism, strange organisms
+Diane Arbus|F|Square-format oddity portrait|square black and white portraits, direct flash, unusual people
+Diane Dillon|I|Elegant stylized book illustration|elegant stylized book illustration, rich patterns
+Dick Bickenbach|I|Mid-century TV cartoon|mid-century TV cartoon design, flat shapes
+Diego Dayer|D|Surreal digital|surreal digital art
+Diego Rivera|P|Mexican mural|Mexican muralism, rounded figures, workers and history, earthy colour
+Diego Velázquez|P|Spanish court portrait|Spanish Golden Age court portrait, loose silvery brushwork, dark backgrounds
+Dmitry Kustanovich|D|Atmospheric concept art|atmospheric digital concept art
+Don Bluth|I|Classic hand-drawn animation|classic hand-drawn animated feature, rich painted backgrounds, expressive animals
+Don Maitz|I|Swashbuckling fantasy painting|swashbuckling fantasy painting, pirates, warm light
+Donald Judd|S|Minimalist boxes|minimalist repeated metal boxes, clean industrial forms
+Donato Giancola|P|Classical fantasy painting|classical oil fantasy painting, heroic figures, Renaissance light
+Dora Carrington|P|Bloomsbury landscape|Bloomsbury painting, rolling landscapes, soft colour
+Dora Maar|F|Surrealist photomontage|surrealist photomontage, black and white
+Dorina Costras|P|Gold leaf portrait|portraits with gold leaf patterns
+Dorothea Tanning|P|Surreal interior doorways|surreal interiors, open doors, billowing figures
+Dorothy Lathrop|I|Delicate animal book drawing|delicate pencil animal book illustration
+Doug Chiang|D|Sci-fi vehicle design|sci-fi vehicle and world design, sleek silhouettes
+Douglas Smith|I|Scratchboard illustration|scratchboard illustration, fine white lines
+Dr. Seuss|I|Rhyming-book cartoon|whimsical children's book cartoon, wobbly architecture, curly trees, bold colour
+Dunkelbunt Hundertwasser”|S|Colourful wavy architecture|colourful wavy architecture, spirals, onion domes, trees on roofs
+Dustin Nguyen|I|Soft watercolour comic|soft watercolour comic art, gentle colour
+Duy Huynh|P|Floating dreamy figures|dreamy figures floating with umbrellas, soft surreal
+E. H. Shepard|I|Classic bear-book pencil|gentle pencil and watercolour animal book illustration, English woods
+Earl Norem|I|Painted action-figure art|painted action-figure packaging art, muscular heroes
+Ed Benedict|I|Mid-century TV cartoon|mid-century TV cartoon design, flat shapes
+Ed Binkley|D|Fantasy creature art|fantasy creature digital art
+Ed Emshwiller|I|1950s sci-fi magazine|1950s sci-fi magazine illustration
+Ed Freeman|F|Surreal desert photography|surreal desert photography, isolated buildings
+Ed Mell|P|Faceted Southwest landscape|faceted angular Southwest landscapes, bold clouds
+Ed Roth|I|Hot-rod monster cartoon|hot-rod monster cartoon, bulging eyes, custom cars
+Eddie Campbell|I|Loose sketchy comic|loose sketchy comic art
+Eddie Mendoza|D|Cinematic concept art|cinematic digital concept art, vibrant light
+Edgar Degas|P|Impressionist ballet dancer|impressionist ballet dancers, pastel, off-centre views
+Edmund Dulac|I|Jewelled fairy-tale watercolour|jewelled fairy-tale watercolour, Oriental romance, deep blues
+Edmund Leighton|P|Chivalric romance painting|chivalric romance painting, knights and ladies, polished detail
+Edouard Manet|P|Modern-life painting|modern-life realism, flat bold blacks, loose brushwork
+Edouard Riou|I|Adventure engraving|19th-century adventure novel engraving, dramatic scenes
+Eduardo Kobra|S|Kaleidoscope portrait mural|giant kaleidoscopic colourful geometric portrait murals
+Edvard Munch|P|Anxious expressionist|anxious expressionism, swirling sky, haunted figures
+Edward Atkinson Hornel|P|Decorative girls among flowers|decorative girls among flowers, jewel-like impasto
+Edward Burne-Jones|P|Pre-Raphaelite legend|late Pre-Raphaelite legend, pale long figures, dreamy muted colour
+Edward Gorey|I|Gothic crosshatch whimsy|gothic Edwardian crosshatched ink, morbid whimsy
+Edward Hopper|P|Lonely American realism|lonely American realism, empty diners, hard sunlight, quiet figures
+Edward John Poynter|P|Victorian classical scene|Victorian classical scenes, marble and water
+Edward Julius Detmold|I|Detailed nature illustration|detailed nature and animal illustration, decorative
+Edward Lear|I|Nonsense ink drawing|playful nonsense ink drawings
+Edward Robert Hughes|P|Ethereal pre-Raphaelite night|ethereal late Pre-Raphaelite, night sky, translucent watercolour
+Edward Steichen|F|Pictorialist glamour photography|pictorialist and glamour photography, soft dramatic light
+Edward Weston|F|Sculptural still-life photography|sharp sculptural black and white still life, peppers and shells
+Edwin Austin Abbey|I|Historical pen illustration|historical pen illustration, Shakespearean scenes
+Edwin Deakin|P|Californian mission landscape|Californian missions, warm landscape
+Edwin Henry Landseer|P|Victorian animal painting|Victorian animal painting, noble stags and dogs
+Eero Saarinen|S|Sweeping modernist architecture|sweeping curved modernist architecture and furniture
+Egon Schiele|P|Contorted expressionist figure|contorted expressionist figures, wiry nervous lines, raw colour
+Eiichiro Oda|I|Rubbery pirate manga|exuberant manga, stretchy exaggerated characters, bold adventure
+Eileen Agar|P|Playful surrealist collage|playful surrealist painting and collage
+El Greco|P|Elongated Mannerist spiritual|elongated flame-like figures, stormy skies, spiritual Mannerism
+Elaine de Kooning|P|Gestural portrait|gestural expressionist portraits
+Eleanor Vere Boyle|I|Victorian children's illustration|Victorian children's illustration
+Elenore Abbott|I|Golden-age fairy-tale|golden-age fairy-tale illustration, soft colour
+Eliott Lilly|D|Dark concept art|dark gritty concept art
+Elizabeth Gadd|F|Epic landscape self-portrait|epic landscape photography with a small figure, dreamy light
+Elizabeth Shippen Green|I|Golden-age decorative|golden-age decorative illustration
+Ellen Gallagher|P|Layered collage pattern|layered collage, repeated small marks
+Ellen Jewett|S|Surreal animal sculpture|surreal animal sculptures with plants and buildings growing on them
+Elliot Lilly|D|Dark concept art|dark gritty concept art
+Elsa Beskow|I|Scandinavian storybook|Scandinavian storybook, forest children, gentle colour
+Emil Alzamora|S|Stretched figure sculpture|stretched and warped human figure sculpture
+Emil Ferris|I|Ballpoint notebook comic|ballpoint pen notebook comic, monsters, dense hatching
+Emil Nolde|P|Blazing expressionist colour|blazing expressionist colour, flowers and seas, watercolour
+Emilia Wilk|D|Whimsical fantasy|whimsical digital fantasy
+Emily Kame Kngwarreye|P|Aboriginal dot abstraction|Aboriginal contemporary abstraction, layered dots and lines
+Emma Geary|D|Fantasy portrait|fantasy digital portrait
+Emmanuel Shiu|D|Cinematic sci-fi concept|cinematic sci-fi concept art
+Emmanuelle Moureaux|S|Colour-layer installation|hundreds of layers of coloured paper or numbers, rainbow installation
+Emory Douglas|I|Revolutionary poster art|bold revolutionary poster art, thick outlines, flat colour
+Enki Bilal|I|Grey dystopian comic|grey-blue dystopian European comic, painted textures
+Ephraim Moses Lilien|I|Jugendstil ink|Jugendstil ink illustration, decorative borders
+Eric Fischl|P|Suburban psychodrama|suburban psychological painting, beaches, loose paint
+Eric Wallis|D|Fantasy illustration|fantasy digital illustration
+Eric Zener|P|Underwater swimmer realism|photoreal swimmers underwater, bubbles, blue light
+Erich Heckel|P|Die Brücke woodcut|Die Brücke expressionism, angular woodcut forms
+Erin Hanson|P|Open-impressionist landscape|bold mosaic-like impasto landscapes, bright colour, Southwest
+Ernest Crichlow|P|Social realist|social realist painting
+Ernie Barnes|P|Elongated neo-mannerist figure|elongated energetic figures, closed eyes, dance and sport
+Ernst Fuchs|P|Fantastic realist visionary|Vienna fantastic realism, glowing mystical figures, jewel detail
+Ernst Haas|F|Colour motion photography|colour motion photography, blurred movement, saturated
+Ernst Haeckel|I|Natural-history plate|symmetrical natural-history plates, radiolarians and jellyfish, intricate detail
+Ernst Ludwig Kirchner|P|Expressionist street scene|expressionist city streets, jagged figures, acid colour
+Esao Andrews|P|Surreal decaying fantasy|surreal decaying fantasy, muted colour, melting forms
+Etel Adnan|P|Small bright colour landscape|small bright abstract landscapes, flat colour blocks
+Ethan Van Sciver|I|Detailed superhero comic|detailed superhero comic art
+Etienne Hebinger|D|Painterly concept art|painterly digital concept art
+Ettore Sottsass|S|Memphis design|Memphis design, playful postmodern furniture, bright patterns
+Ettore Tito|P|Venetian genre|Venetian genre painting, lively water
+Eugene Delacroix|P|Romantic drama|French Romanticism, dramatic movement, rich colour, exotic subjects
+Eugene von Guerard|P|Colonial Australian landscape|colonial Australian landscape, detailed wilderness
+Eugène Grasset|I|Art Nouveau decorative|Art Nouveau decorative design, outlined figures
+Evelyn De Morgan|P|Symbolist Pre-Raphaelite|symbolist Pre-Raphaelite, allegory, luminous colour
+Everett Raymond Kinstler|P|Painterly portrait|painterly society portraiture
+Evgeni Gordiets|P|Lyrical figure painting|lyrical painterly figures
+Ewald Rübsamen|D|Surreal digital landscape|surreal digital landscape
+Eyvind Earle|P|Stylized serigraph landscape|stylized serigraph landscapes, flat layered trees and hills, rich jewel colour
+F Scott Hess|P|Narrative realism|narrative contemporary realism, theatrical light
+Fabian Perez|P|Smoky tango figures|smoky tango and nightclub figures, dark backgrounds, red accents
+Fabio Hurtado|P|Lyrical figure painting|lyrical expressive figure painting
+Fairfield Porter|P|Sunny American domestic|sunny American domestic scenes, loose flat colour
+Faith 47|P|Poetic street mural|poetic large street murals, muted colour, animals and figures
+Faith Ringgold|S|Story quilt|painted story quilts, bright figures, patterned borders
+Fang Lijun|P|Cynical-realist bald heads|cynical realism, bald grinning figures, bright skies
+Farel Dalrymple|I|Delicate indie comic|delicate detailed indie comic art
+Fenghua Zhong|D|Painterly Chinese fantasy|painterly Chinese fantasy environment
+Ferdinand Hodler|P|Rhythmic symbolist figure|rhythmic symbolist figures, parallel forms, Swiss lakes
+Ferdinand Knab|P|Romantic ruin landscape|romantic landscapes with classical ruins
+Ferdinand Van Kessel|P|Flemish animal painting|Flemish animal painting, detailed creatures
+Fernand Khnopff|P|Belgian symbolist enigma|Belgian symbolist enigma, cool pale women, silence
+Fernand Toussaint|P|Belle Époque elegant lady|elegant Belle Époque ladies, flowers, loose paint
+Fernando Herenu|D|Fantasy illustration|fantasy digital illustration
+Filip Hodas|D|Pop-culture 3D decay|3D renders of decaying giant objects in landscapes, soft pastel light
+Filippino Lippi|P|Florentine Renaissance grace|graceful Florentine Renaissance figures, fluttering drapery
+Filippo Balbi|P|Italian academic painting|Italian academic painting
+Flora Borsi|F|Surreal self-portrait photo|surreal self-portrait photo manipulation, colour blocks
+Ford Madox Brown|P|Pre-Raphaelite narrative|Pre-Raphaelite narrative, sharp detail, bright daylight
+Francesca Woodman|F|Blurred ghostly self-portrait|blurred black and white figures in decaying rooms, ghostly
+Francis Bacon|P|Distorted screaming figure|distorted twisting figures, smeared flesh, caged spaces, flat colour
+Francis Coates Jones|P|American aesthetic genre|gentle American aesthetic genre painting
+Francis Picabia|P|Dada machine drawing|Dada machine drawings, overlapping transparencies
+Francisco De Goya|P|Dark Spanish romanticism|dark Spanish romanticism, black paintings, nightmares
+Francisco Martín|D|Fantasy illustration|fantasy digital illustration
+Frank Auerbach|P|Thick impasto city|very thick impasto, scraped paint, London streets
+Frank Frazetta|P|Savage fantasy painting|savage barbarian fantasy painting, dynamic muscular figures, dark earthy colour
+Frank Gehry|S|Deconstructed metal architecture|deconstructivist architecture, curving titanium sheets
+Frank Holl|P|Victorian social realism|Victorian social realism, poverty and sorrow
+Frank Lloyd Wright|S|Prairie organic architecture|organic Prairie architecture, low horizontal lines, stone and wood
+Frank Miller|I|Stark noir comic|stark black and white noir comic, heavy shadows, rain, splashes of red
+Frank Stella|P|Shaped geometric canvas|shaped geometric canvases, stripes and protractors
+Frank Tinsley|I|Retro-future technology|retro-future technology illustration
+Frank Xavier Leyendecker|I|Golden-age magazine cover|golden-age magazine cover illustration
+Franklin Booth|I|Fine pen-line engraving|fine pen line illustration resembling engraving, grand architecture
+Franz Marc|P|Coloured animal expressionism|blue horses and coloured animals, prismatic expressionism
+Franz Sedlacek|P|Eerie magic-realist landscape|eerie magic-realist landscapes, ghostly figures
+Franz Xaver Winterhalter|P|Royal court portrait|royal court portraits, voluminous gowns, sweet elegance
+Frederic Church|P|Luminous grand landscape|luminous grand landscapes, volcanoes, rainbows, dramatic skies
+Frederic Remington|P|Old West action|Old West action, cowboys and horses, dust and sun
+Frederick Lord Leighton|P|Victorian classical glamour|Victorian classical glamour, glowing orange drapery
+Frederick McCubbin|P|Australian bush impressionism|Australian bush impressionism, pioneers, dappled light
+Frida Kahlo|P|Mexican folk self-portrait|Mexican folk self-portraiture, flowers, monkeys, symbolic surreal elements
+Frits Van den Berghe|P|Flemish expressionist dream|Flemish expressionist dreams, dark surreal colour
+Gabriel Dawe|S|Rainbow thread installation|rainbow thread installation, prism-like colour
+Gabriele Münter|P|Blue Rider landscape|Blue Rider landscapes, bold outlines, flat colour
+Gaetano Pesce|S|Resin postmodern design|colourful resin postmodern design, blobby forms
+Galan Pang|D|Fantasy concept art|fantasy concept art
+Gareth Pugh|S|Avant-garde geometric fashion|avant-garde geometric fashion, black and white sculptural forms
+Gary Larson|I|Single-panel absurd cartoon|single-panel absurd cartoon, cows and scientists, simple line
+Gaston Bussière|P|Symbolist mythic women|symbolist mythic women, glowing colour, flowers
+Gediminas Pranckevicius|D|Whimsical surreal fantasy|whimsical surreal fantasy, tiny figures, giant animals
+Genndy Tartakovsky|I|Angular action animation|angular stylized action animation, bold shapes
+Geof Darrow|I|Hyper-detailed mayhem comic|hyper-detailed comic art, overwhelming clutter and action
+Georg Jensen|S|Silver Art Nouveau design|silver Art Nouveau design, organic curves
+Georg Karl Pfahler|P|Hard-edge colour|hard-edge colour abstraction
+George Ault|P|Precisionist night|precisionist night scenes, simple buildings, quiet
+George Cruikshank|I|Georgian caricature etching|Georgian caricature etching, crowded satire
+George Dionysus Ehret|I|Botanical plate|precise botanical plates, flowers and leaves
+George Frederic Watts|P|Symbolist allegory|symbolist allegory, misty glowing figures
+George French Angas|P|Colonial watercolour|colonial expedition watercolour
+George Grosz|P|Satirical Weimar caricature|satirical Weimar caricature, grotesque city figures
+George Herriman|I|Surreal desert comic strip|surreal desert comic strip, cat and mouse, shifting backgrounds
+George Inness|P|Tonalist landscape|tonalist landscape, soft golden haze
+George Luks|P|Ashcan School|Ashcan School city realism, loose dark paint
+George Stubbs|P|Anatomical horse painting|anatomically precise horses, elegant plain backgrounds
+George Tooker|P|Eerie tempera bureaucracy|eerie egg-tempera scenes, identical anxious figures
+Georges Rouault|P|Stained-glass expressionist|thick black outlines like stained glass, jewel colour
+Georges Seurat|P|Pointillist park|pointillism, tiny dots of pure colour, calm park scenes
+Georges de La Tour|P|Candlelit Baroque|candlelit Baroque, single flame, smooth geometric figures
+Georgia O’Keeffe|P|Magnified flower painting|magnified flowers, smooth gradients, desert bones and hills
+Gerald Brom|P|Gothic dark fantasy|gothic dark fantasy painting, pale demons, muted palette
+Gerda Wegener|I|Art Deco fashion illustration|Art Deco fashion illustration, elegant women, flat colour
+Gerhard Munthe|I|Norwegian folk-pattern design|Norwegian folk-pattern decorative design
+Gerhard Richter|P|Blurred photo painting and squeegee abstract|blurred photo-painting, squeegee-dragged colour abstraction
+Gertrude Abercrombie|P|Dreamlike lonely surrealism|dreamlike lonely surrealism, small figures, moons
+Giacomo Balla|P|Futurist motion|futurism, repeated forms showing speed and motion
+Gianluca Foli|I|Watercolour fashion sketch|watercolour fashion sketch
+Gifford Beal|P|American impressionist|American impressionism, lively crowds
+Gil Elvgren|I|Classic pin-up|classic 1950s pin-up illustration, bright cheerful glamour
+Gilbert Stuart|P|American founding portrait|early American portraits, loose luminous faces
+Giorgio De Chirico|P|Metaphysical piazza|metaphysical painting, empty arcaded piazzas, long shadows, statues
+Giotto Di Bondone|P|Early Renaissance fresco|early Renaissance fresco, solid simple figures, blue skies
+Giovanni Battista Bracelli|I|Geometric figure etching|geometric figure etchings, bodies made of objects
+Giovanni Battista Gaulli|P|Baroque ceiling|Baroque ceiling, swirling clouds and figures
+Giovanni Battista Piranesi|I|Imaginary prison etching|vast imaginary prison etchings, ruins, dramatic architecture
+Giovanni Battista Venanzi|P|Classical painting|classical painting
+Giovanni da Udina|P|Renaissance grotesque|Renaissance grotesque ornament, garlands
+Giuseppe Arcimboldo|P|Fruit-and-vegetable portrait|portraits made entirely of fruit, vegetables and flowers
+Giuseppe de Nittis|P|Belle Époque street|Belle Époque street impressionism
+Gjon Mili|F|Light-painting photography|stroboscopic light-painting photography, motion trails
+Glen Orbik|I|Pulp paperback painting|pulp crime paperback cover painting
+Glenn Fabry|I|Painted comic cover|painted gritty comic covers
+Gloria Stoll Karn|I|Pulp cover|vintage pulp magazine cover
+Go Nagai|I|Classic super-robot manga|classic 1970s super robot manga, bold lines
+Gordon Browne|I|Victorian book illustration|Victorian book illustration
+Gordon Parks|F|Humanist documentary colour|humanist documentary photography, rich colour and black and white
+Goro Fujita|D|Cosy storybook digital painting|cosy storybook digital painting, warm light
+Grace Cossington Smith|P|Australian modernist light|Australian modernism, short bright strokes, sunlit interiors
+Grace Popp|D|Fantasy illustration|fantasy digital illustration
+Grandma Moses|P|Folk-art country life|naive folk art, bustling country life, seasons
+Grant Wood|P|Regionalist rolling hills|American regionalism, stylized rolling hills, stern farm folk
+Grayson Perry|S|Decorated ceramic vase|ornately decorated ceramic vases and tapestries, satire
+Greg Girard|F|Neon night city photography|neon-lit night city photography, Asian megacities
+Greg Hildebrandt|I|1970s fantasy calendar painting|1970s fantasy painting, vivid saturated colour, heroic scenes
+Greg Rutkowski|D|Epic fantasy digital painting|epic fantasy digital painting, dramatic light, painterly brushwork, castles and dragons
+Greg Simkins|P|Surreal pop creature|surreal pop creatures, detailed whimsical worlds
+Gregory Crewdson|F|Cinematic suburban twilight|cinematic staged suburban twilight photography, eerie light
+Guerrilla Girls|D|Activist poster|activist poster design, bold text
+Guido Borelli Da Caluso|P|Italian landscape|Italian landscape painting
+Guido Crepax|I|Stylish 1960s Italian comic|stylish 1960s Italian comic, elegant fragmented panels
+Guillermo del Toro|D|Dark fairy-tale creature design|dark fairy-tale creature design, amber light, gothic machinery
+Guo Pei|S|Embroidered imperial couture|lavish embroidered imperial couture, gold thread
+Gustaf Tenggren|I|Golden-age storybook|golden-age storybook illustration, warm colour, Nordic charm
+Gustave Buchet|P|Purist still life|purist still life
+Gustave Courbet|P|French realism|French realism, rugged landscapes, earthy tones
+Gustave Doré|I|Epic Bible engraving|epic black and white engravings, Bible and Inferno, vast dramatic scenes
+Gustave Moreau|P|Jewelled symbolist myth|jewelled symbolist mythology, intricate gold detail
+Gustave Van de Woestijne|P|Flemish symbolist|Flemish symbolist, solemn figures
+Guy Billout|I|Surreal minimalist illustration|surreal minimalist illustration, airbrushed flat colour
+Gwen John|P|Quiet muted interior|quiet muted interiors and women, chalky tones
+Gwenda Morgan|I|Wood engraving|wood engraving, countryside
+H. R. (Hans Ruedi) Giger|P|Biomechanical airbrush|biomechanical airbrushed horror, monochrome alien anatomy and machinery
+H.P. Lovecraft|I|Cosmic horror|cosmic horror, tentacled elder beings, dark seas, eldritch dread
+Haddon Sundblom|I|Classic holiday advertisement|warm classic holiday advertisement painting, rosy cheeks
+Hajime Sorayama|D|Chrome robot airbrush|chrome robot airbrush, glossy reflective metal
+Hal Foster|I|Classic adventure strip|classic medieval adventure strip, detailed ink
+Hale Woodruff|P|Mural painting|modernist mural painting, history
+Hannah Hoch|D|Dada photomontage|Dada photomontage, cut-up magazine images
+Hans Arnold|I|Swedish whimsical illustration|Swedish whimsical fantasy illustration, trolls
+Hans Baldung|P|German Renaissance macabre|German Renaissance, death and the maiden, crisp detail
+Hans Baluschek|P|Berlin working class|Berlin working-class realism
+Hans Bellmer|S|Uncanny doll|uncanny jointed doll photography, disturbing surrealism
+Harold McCauley|I|Pulp pin-up|1940s pulp pin-up illustration
+Haroon Mirza|S|Sound and light installation|sound and light installation
+Harriet Backer|P|Norwegian interior light|Norwegian interiors, rich light and colour
+Harry Clarke|I|Stained-glass illustration|intricate stained-glass style illustration, decadent detail, deep blues
+Hasui Kawase|I|Shin-hanga woodblock|shin-hanga Japanese woodblock print, rain and snow, quiet temples
+Hayao Miyazaki|I|Hand-painted Japanese anime film|hand-painted Japanese anime film, lush skies, gentle countryside, warm detail
+Hayv Kahraman|P|Iraqi stylized women|stylized women, Persian miniature influence, pale skin
+Hein Gorny|F|New Objectivity photography|New Objectivity photography, patterns and objects
+Heinrich Kley|I|Satirical pen drawing|satirical pen drawings, elephants and devils, lively line
+Heinrich Lefler|I|Viennese decorative illustration|Viennese Secession decorative illustration
+Heinz Edelmann|I|Psychedelic 1960s design|psychedelic 1960s pop animation design, flat bright colour
+Helen Frankenthaler|P|Soak-stain colour field|soak-stain colour field, thin washes of colour
+Helene Knoop|P|Contemporary figure|contemporary figure painting
+Helene Schjerfbeck|P|Pared-down Finnish portrait|pared-down Finnish portraits, faded colour, simplified faces
+Helio Oiticica|S|Colour environment|colour environments, suspended panels
+Helmut Newton|F|Bold black-and-white fashion|bold black and white fashion photography, strong women, hard flash
+Hendrick Avercamp|P|Dutch winter ice scene|Dutch winter ice-skating scenes, many small figures
+Hendrick Cornelisz Vroom|P|Dutch marine battle|Dutch marine painting, ships at sea
+Hendrick Goltzius|I|Mannerist engraving|Mannerist engraving, swelling muscular lines
+Hendrik Kerstens|F|Dutch-master photo portrait|photographic portraits lit like Dutch masters, everyday objects as headdress
+Henri De Toulouse Lautrec|I|Montmartre cabaret poster|Montmartre cabaret poster, flat colour, bold outlines, dancers
+Henri Fantin Latour|P|Dark flower still life|dark velvety flower still life
+Henri Matisse|P|Fauvist cut-out colour|flat joyful colour, paper cut-outs, decorative patterns
+Henri Rousseau|P|Naive jungle painting|naive jungle painting, dense leaves, wide-eyed animals
+Henri-Edmond Cross|P|Mosaic neo-impressionism|neo-impressionist mosaic strokes, Mediterranean colour
+Henriette Grindat|F|Surreal 1950s photography|surreal 1950s black and white photography
+Henry Asencio|P|Expressive figure|expressive painterly figure, warm colour
+Henry Fuseli|P|Romantic nightmare|Romantic nightmare painting, dramatic darkness, demons
+Henry Moore|S|Reclining organic sculpture|large reclining organic bronze figures with holes
+Henry Moret|P|Breton coast|Breton coast, synthetist colour
+Henry Ossawa Tanner|P|Glowing biblical scene|glowing biblical scenes, blue-gold light
+Henry Raleigh|I|Society magazine illustration|1920s society magazine illustration
+Herbert List|F|Metaphysical photography|metaphysical black and white photography, classical ruins
+Herve Groussin|D|Illustration|digital illustration
+Hervé Guibert|F|Intimate black-and-white|intimate black and white photography, quiet rooms
+Hethe Srodawa|D|Fantasy concept|fantasy concept art
+Hieronymus Bosch|P|Teeming hellscape|teeming fantastical hellscapes, strange hybrid creatures
+Hikari Shimoda|P|Glossy cosmic child|glossy pop paintings, cosmic eyes, superhero costumes
+Hilma AF Klint|P|Spiritual geometric abstraction|spiritual geometric abstraction, spirals, pastel symbols
+Hirohiko Araki|I|Posing fashion manga|flamboyant posing manga, fashion, bold colour, dramatic sound effects
+Hiroshi Nagai|I|City-pop pool illustration|city-pop illustration, pools and palms, clean flat colour, blue skies
+Hiroshi Sugimoto|F|Minimal seascape long exposure|minimal seascapes, horizon halves, long exposure black and white
+Hiroshi Yoshida|I|Shin-hanga landscape print|Japanese woodblock landscape, soft gradients, mountains and water
+Honor C. Appleton|I|Edwardian children's book|Edwardian children's book illustration, gentle colour
+Honoré Daumier|I|Satirical lithograph|satirical lithograph caricature
+Hope Gangloff|P|Busy patterned portrait|busy patterned portraits, bright colour
+Horace Vernet|P|Military history painting|French military history painting
+Howard Chandler Christy|I|Patriotic glamour|patriotic glamour illustration
+Howard Finster|P|Visionary folk art|visionary folk art, text-covered paintings
+Howard Hodgkin|P|Thick framed colour|thick abstract colour, brushstrokes over painted frames
+Howard Pyle|I|Golden-age pirate|golden-age pirate and adventure illustration
+Hsiao-Ron Cheng|D|Soft pastel portrait|soft pastel digital portraits, dreamy
+Hubert Robert|P|Painter of ruins|romantic architectural ruins, overgrown classical columns
+Hugh Ferriss|I|Shadowy skyscraper rendering|shadowy charcoal skyscraper renderings, dramatic setback towers
+Hugh Kretschmer|F|Surreal conceptual photography|surreal conceptual photography
+Hyacinthe Rigaud|P|Baroque royal portrait|Baroque royal portrait, ermine and velvet
+Iain Faulkner|P|Contemporary realist|contemporary realist painting, soft light
+Ian McQue|D|Rusty flying ship|rusty flying ships, sketchy industrial fantasy
+Ian Miller|I|Gothic pen-and-ink|gothic pen-and-ink, twisted towers
+Ida Rentoul Outhwaite|I|Australian fairy|Australian fairy illustration, delicate line
+Igor Morski|D|Surreal digital|surreal conceptual digital art
+Igor Wolski|D|Surreal scene|surreal digital scene
+Igor Zenin|D|Surreal art|surreal digital art
+Ilya Kuvshinov|D|Clean anime girl portrait|clean anime-style portraits, big eyes, soft shading, pastel colour
+Ilya Repin|P|Russian realist epic|Russian realism, expressive faces, dramatic narrative
+Incarcerated Jerkfaces|P|Cartoon graffiti|cartoon graffiti characters
+Ingrid Baars|F|Fine-art portrait|fine-art portrait photography
+Inio Asano|I|Detailed melancholy manga|detailed melancholic manga, photoreal backgrounds
+Irma Stern|P|South African expressionist|South African expressionist portraits, bold colour
+Iryna Yermolova|P|Feminine impressionist|feminine impressionist figures, flowers
+Isaac Cordal|S|Tiny figure sculpture|tiny cement figure sculptures in city spaces
+Isaac Levitan|P|Russian mood landscape|Russian mood landscapes, quiet rivers and birches
+Ismail Inceoglu|D|Painterly sci-fi landscape|painterly sci-fi landscapes, lonely figures, glowing colour
+Issac Levitan|P|Russian mood landscape|Russian mood landscapes, quiet rivers and birches
+Istvan Banyai|I|Zooming picture book|graphic zooming picture book, flat retro colour
+Itō Jakuchū|P|Edo bird and flower|Edo-period bird and flower painting, roosters, vivid detail
+Ivan Aivazovsky|P|Romantic glowing seascape|Romantic seascapes, translucent waves, glowing moonlight, shipwrecks
+Ivan Albright|P|Decaying magic realism|obsessively detailed decay, wrinkled skin, magic realism
+Ivan Bilibin|I|Russian fairy-tale border|Russian fairy-tale illustration, ornamental borders, folk patterns
+Ivan Shishkin|P|Russian forest realism|Russian forest realism, tall pines, sunlit clearings
+Iwan Baan|F|Architecture in context photography|architecture photography with people in context
+J. J. Grandville|I|Anthropomorphic caricature|anthropomorphic animal caricature engraving
+J.C. Leyendecker|I|Golden-age magazine cover|golden-age magazine cover illustration, crisp chiselled men, painterly
+J.M.W. Turner|P|Luminous swirling storm|luminous swirling storms and sunsets, dissolving forms
+JC Leyendecker|I|Golden-age magazine cover|golden-age magazine cover illustration, crisp chiselled men, painterly
+Jacek Yerka|P|Surreal detailed landscape|surreal detailed landscapes, buildings merging with nature
+Jack Butler Yeats|P|Irish expressionist|Irish expressionism, thick colour
+Jack Davis|I|Zany caricature|zany caricature cartoon
+Jack Gaughan|I|Sci-fi pulp|sci-fi pulp illustration
+Jack Kirby|I|Cosmic superhero comic|cosmic superhero comic, crackling energy dots, blocky machinery
+Jackson Pollock|P|Drip painting|drip painting, all-over splatters and tangled lines
+Jacob Hashimoto|S|Layered kite installation|layered small kite installations
+Jacob Lawrence|P|Flat narrative modernism|flat narrative modernism, bold shapes, migration series
+Jacob van Ruisdael|P|Dutch Golden Age landscape|Dutch Golden Age landscape, cloudy skies, windmills
+Jacques Le Moyne|I|Early botanical watercolour|early botanical watercolour
+Jacques Nathan-Garamond|I|Mid-century French poster|mid-century French poster design
+Jake Parker|I|Cute adventure comic|cute adventure comic, robots
+Jakub Różalski|P|Mechs in rural fields|giant mechs in rural Eastern European fields, painterly realism
+James Abbott McNeill Whistler|P|Tonal nocturne|tonal nocturnes, misty river, harmony in grey and blue
+James C Christensen|P|Whimsical fantasy|whimsical fantasy, odd characters, fish floating
+James Ensor|P|Carnival mask|carnival masks, crowded grotesque colour
+James Gilleard|D|Flat geometric scene|flat geometric digital scenes, bold colour
+James Gillray|I|Georgian satire|Georgian satirical caricature
+James Gurney|P|Dinosaur civilization|realist fantasy painting, dinosaurs living with people
+James Jean|P|Flowing ornamental fantasy|flowing ornamental fantasy, delicate line, swirling figures
+James Montgomery Flagg|I|Patriotic poster|patriotic recruiting poster illustration
+James Paick|D|Epic environment concept|epic environment concept art
+James Stokoe|I|Hyper-detailed sci-fi comic|hyper-detailed sci-fi comic, dense lines, vivid colour
+James Thomas Watts|P|Victorian woodland|Victorian woodland landscapes
+James Tissot|P|Victorian society scene|Victorian society scenes, fashionable dresses, crisp detail
+James Turrell|S|Light space installation|immersive light installation, glowing coloured spaces, skyspace
+Jamie Baldridge|F|Surreal storytelling photo|surreal storytelling photography
+Jamie Hawkesworth|F|Soft documentary portrait|soft documentary portrait photography
+Jamie Hewlett|I|Punk cartoon band art|punk cartoon art, angular characters, gritty bright colour
+Jamie McKelvie|I|Clean pop comic|clean pop comic art, stylish characters
+Jamini Roy|P|Bengal folk painting|Bengal folk painting, bold outlines, almond eyes
+Jan Brett|I|Bordered picture book|detailed picture book with decorative borders
+Jan Luyken|I|Dutch etching|Dutch etching
+Jan Pietersz Saenredam|P|Dutch church interior|pale Dutch church interiors, white walls
+Jan Van Eyck|P|Flemish oil detail|Flemish oil painting, microscopic detail, jewel colour
+Jan van Kessel the Elder|P|Insect still life|insects and small creatures on panels
+Jane Graverol|P|Belgian surrealism|Belgian surrealism
+Jane Newland|I|Fashion illustration|fashion illustration
+Janek Sedlar|D|Painterly concept|painterly concept art
+Jasmine Becket-Griffith|P|Big-eyed fairy|big-eyed fairy painting
+Jason A. Engle|D|Fantasy card art|fantasy card art
+Jason Chan|D|Fantasy illustration|fantasy illustration
+Jason Edmiston|P|Retro pop poster painting|retro pop culture poster painting
+Jasper Johns|P|Encaustic flag and targets|encaustic flags and targets, textured wax
+Jaume Plensa|S|Wire-letter head sculpture|giant heads made from wire letters or marble
+Jaya Suberg|F|Painterly fine-art photo|painterly fine-art photography
+Jean Arp|S|Smooth biomorphic form|smooth biomorphic shapes, organic abstraction
+Jean Auguste Dominique Ingres|P|Smooth neoclassical portrait|smooth neoclassical portraits, flawless skin, precise line
+Jean Bourdichon|P|Illuminated manuscript|illuminated manuscript, gold and miniature scenes
+Jean Delville|P|Esoteric symbolist|esoteric symbolist, swirling bodies, mystic light
+Jean Dubuffet|P|Art brut scribble|art brut, crude scribbled figures, cell-like patterns
+Jean Fouquet|P|Medieval French miniature|medieval French miniature painting
+Jean Giraud|I|Clean-line sci-fi comic|clean-line sci-fi desert comic, vast landscapes, pastel colour
+Jean Jullien|I|Playful brush cartoon|playful thick brush cartoon, simple humour
+Jean Marc Nattier|P|Rococo portrait|Rococo portrait, powdered ladies, soft blue
+Jean Metzinger|P|Cubist portrait|cubist portraits, fractured planes
+Jean Nouvel|S|Light-filtering architecture|light-filtering contemporary architecture, patterned screens
+Jean-Antoine Watteau|P|Rococo fête galante|Rococo fête galante, silk-clad lovers in parks
+Jean-Baptiste Monge|I|Goblin storybook|whimsical goblin and fairy storybook, earthy detail
+Jean-François Millet|P|Peasant realism|peasant realism, gleaners in fields, evening light
+Jean-Honoré Fragonard|P|Rococo romance painting|playful romance, Rococo delights, breezy brushwork, pastel gardens
+Jean-Louis Prevost|P|Floral still life|delicate floral still life
+Jean-Léon Gérôme|P|Academic orientalist|polished academic history painting, orientalist scenes
+Jean-Michel Basquiat|P|Neo-expressionist crown|raw neo-expressionist scribbles, crowns, skulls, words
+Jean-Paul Riopelle|P|Mosaic palette-knife abstraction|thick palette-knife mosaic abstraction
+Jeanloup Sieff|F|Elegant black-and-white|elegant black and white wide-angle photography
+Jeannette Guichard-Bunel|P|Cubist figure|cubist-inspired figures
+Jed Henry|I|Ukiyo-e video game parody|ukiyo-e woodblock style with playful game characters
+Jef Wu|D|Fantasy concept|fantasy concept art
+Jeff Easley|I|1980s fantasy game painting|1980s fantasy role-playing painting, dragons
+Jeff Kinney|I|Stick-figure diary doodle|stick-figure diary doodle cartoon
+Jeff Koons|S|Shiny balloon sculpture|giant shiny metallic balloon-animal sculpture
+Jeff Legg|P|Classical still life|classical realist still life
+Jeff Lemire|I|Scratchy melancholy comic|scratchy melancholy comic art, watercolour
+Jeff Simpson|D|Character art|digital character art
+Jeff Wall|F|Staged lightbox photo|large staged photographs, cinematic everyday scenes
+Jeffrey Catherine Jones|P|Romantic fantasy painting|romantic painterly fantasy, soft light
+Jeffrey Smith art|P|Brooding Victorian portrait|brooding Victorian-style portraits, dark tones
+Jeffrey T. Larson|P|Classical realist|classical realist interior painting
+Jenny Saville|P|Monumental flesh painting|monumental fleshy figure painting, thick paint
+JennyBird Alcantara|P|Whimsical dark doll painting|whimsical dark doll-like figures
+Jeremiah Ketner|P|Pastel cute character|pastel cute character painting
+Jeremy Geddes|P|Floating astronaut realism|hyperrealist floating astronauts, exploding debris, pale light
+Jeremy Lipking|P|Western realism|realist painting of the American West, soft light
+Jeremy Mann|P|Moody rainy city|moody rainy city scenes, smeared lights, dark paint
+Jerry Pinkney|I|Lush watercolour picture book|lush detailed watercolour picture book, animals
+Jerzy Duda-Gracz|P|Grotesque Polish satire|grotesque Polish satire, crowded figures
+Jesper Ejsing|D|Bright fantasy card art|bright fantasy card art, chunky creatures
+Jessica Rossier|D|Dark surreal landscape|dark surreal digital landscape, monumental structures
+Jessica Woulfe|D|Pastel cute illustration|pastel cute illustration
+Jessie Willcox Smith|I|Golden-age childhood|golden-age illustration of childhood, warm soft colour
+Jhonen Vasquez|I|Spiky goth cartoon|spiky goth cartoon, manic characters
+Jillian Tamaki|I|Delicate ink and colour|delicate ink comic art with limited colour
+Jim Burns|I|Glossy sci-fi cover|glossy sci-fi book cover painting
+Jim Davis|I|Lazy cat comic strip|newspaper strip cartoon, round shapes
+Jim Lee|I|1990s superhero comic|1990s superhero comic art, dense hatching, dynamic poses
+Jim Mahfood|I|Hip-hop comic|loose hip-hop comic art, splatter, bold colour
+Jim Woodring|I|Wobbly surreal comic|wobbly surreal wordless comic, strange creatures
+Jimmy Ernst|P|Linear abstraction|linear surreal abstraction
+Jimmy Lawlor|P|Abstract painting|abstract painting
+Joachim Brohm|F|Topographic colour photography|topographic colour photography, ordinary places
+Joan Miró|P|Playful surreal symbols|playful surreal symbols, stars and eyes, primary colours
+Joan Tuset|P|Bright figure painting|bright modern figure painting
+Joanna Kustra|F|Dreamy fine-art photo|dreamy fine-art photography
+Joao Ruas|P|Dark mystical painting|dark mystical painting, delicate figures
+Joaquín Sorolla|P|Sunlit Spanish beach|dazzling sunlit Spanish beaches, white linen, sea spray
+Joe Bowler|I|Mid-century portrait illustration|mid-century romance illustration
+Joe De Mers|I|Mid-century pin-up|mid-century pin-up illustration
+Joe Fenton|I|Dense ink detail|dense detailed ink drawing, dark whimsy
+Joe Jusko|I|Painted fantasy hero|painted fantasy heroes
+Joe Madureira|I|Manga-influenced comic|manga-influenced comic art, dynamic chunky shapes
+Joe Webb|D|Vintage collage|small vintage collage, surreal juxtapositions
+Joel Meyerowitz|F|Colour street photography|colour street photography, Cape Cod light
+Joel Sternfeld|F|American colour landscape|American colour landscape photography
+Joey Chou|I|Cute mid-century style|cute mid-century style illustration, simple shapes
+Johannes Itten|P|Colour-theory abstraction|colour-theory abstraction, geometric colour
+Johannes Vermeer|P|Dutch window-light interior|quiet Dutch interior, soft window light from the left, pearl highlights
+Johannes Voss|D|Fantasy illustration|fantasy illustration
+Johfra Bosschart|P|Esoteric zodiac surrealism|esoteric surrealism, zodiac, fine detail
+John Anster Fitzgerald|P|Victorian fairy painting|Victorian fairy painting, dream scenes
+John Atherton|P|Precisionist surreal|precisionist surreal painting
+John Atkinson Grimshaw|P|Moonlit Victorian street|moonlit Victorian streets, wet cobbles, glowing gas lamps
+John Bauer|I|Swedish troll forest|Swedish troll forest illustration, misty pines
+John Berkey|P|Loose sci-fi spaceship|loose painterly sci-fi spaceships, bright speckled lights
+John Blanche|I|Grimdark gothic sketch|grimdark gothic sketchy art, spiky armour
+John Bratby|P|Kitchen-sink realism|kitchen-sink realism, thick paint, clutter
+John Cassaday|I|Cinematic comic|cinematic clean comic art
+John Constable|P|English countryside sky|English countryside, cloudy skies, haywains
+John Currin|P|Mannerist pin-up satire|Mannerist satirical figure painting
+John Duncan|P|Celtic symbolist|Celtic symbolism, flowing robes
+John Frederick Kensett|P|Luminist coast|luminist coastal calm
+John French Sloan|P|Ashcan city life|Ashcan city life, rooftops
+John Harris|P|Vast sci-fi atmosphere|vast hazy sci-fi structures, epic scale
+John Howe|I|Epic fantasy watercolour|epic fantasy watercolour, mountains and dragons
+John Hoyland|P|Bold colour abstraction|bold colour abstraction
+John James Audubon|I|Life-size bird plate|natural-history bird plate, life-size birds
+John Kenn Mortensen|I|Post-it monster doodle|monster doodles on sticky notes, ballpoint
+John La Farge|P|Stained glass|opalescent stained glass
+John Lavery|P|Edwardian society|Edwardian society painting, fluent brushwork
+John Martin|P|Apocalyptic sublime|apocalyptic sublime, tiny figures, vast destruction
+John Perceval|P|Australian expressionist|Australian expressionism, swirling colour
+John Philip Falter|I|Americana magazine cover|Americana magazine cover illustration
+John Salminen|P|Watercolour city|detailed watercolour city scenes
+John Singer Sargent|P|Bravura society portrait|bravura society portrait, fluid confident brushwork, glowing whites
+John Singleton Copley|P|Colonial portrait|colonial American portrait, sharp realism
+John Stezaker|D|Cut collage portrait|collages of old film stills, cut faces
+John Totleben|I|Swampy horror ink|swampy detailed horror ink
+John Whitcomb|I|Mid-century glamour|mid-century glamour illustration
+John Wilhelm|D|Playful family photo manipulation|playful photo manipulation of family life
+John William Waterhouse|P|Pre-Raphaelite enchantress|Pre-Raphaelite mythic women, lakes and flowers, rich colour
+Jon Klassen|I|Deadpan textured picture book|deadpan textured picture book, muted colour, simple shapes
+Jon McCoy|D|Fantasy illustration|fantasy digital illustration
+Jon Whitcomb|I|Mid-century glamour|mid-century glamour illustration
+Jordan Grimmer|D|Epic misty environment|epic misty fantasy environment, cool atmosphere
+Jorge Jacinto|D|Painterly sci-fi landscape|painterly sci-fi landscape, bright skies
+Josan Gonzalez|I|Dense cyberpunk line art|dense detailed cyberpunk line art, pastel colour
+Josef Albers|P|Nested squares|nested coloured squares, colour interaction
+Joseph Cornell|S|Shadow-box assemblage|shadow-box assemblage, found objects, nostalgic mystery
+Joseph Ducreux|P|18th-century expressive self-portrait|18th-century expressive character portrait, pointing, smirking
+Joseph Lorusso|P|Warm intimate figures|warm intimate figures, loose paint
+Joseph Mallord William Turner|P|Luminous swirling storm|luminous swirling storms and sunsets, dissolving forms
+Joseph Stella|P|Futurist bridge|futurist bridges and cities, radiating lines
+Josephine Wall|P|Fantasy goddess|fantasy goddess painting, flowing nature forms
+Josh Kao|D|Fantasy illustration|fantasy digital illustration
+Josh Keyes|P|Surreal ecological cross-section|surreal ecological scenes, animals in flooded cities, cross-sections
+José Clemente Orozco|P|Mexican expressionist mural|Mexican expressionist murals, fiery colour, struggle
+Jovana Rikalo|F|Minimal dreamy photo|minimal dreamy fine-art photography
+Juan Gris|P|Synthetic cubism|synthetic cubism, crisp planes, still life
+Judy Chicago|S|Feminist ceramic pattern|feminist art, ceramic plates, symmetrical patterns
+Juergen Teller|F|Raw flash fashion photo|raw unpolished fashion photography, harsh flash
+Jules Bastien-Lepage|P|French naturalist peasant|French naturalism, peasants in fields, grey light
+Julia Contacessi|P|Painterly portrait|painterly portrait
+Julian Calle|D|Fantasy concept|fantasy concept art
+Juliana Huxtable|D|Afrofuturist collage|afrofuturist digital collage, saturated colour
+Julie Bell|P|Glossy fantasy figure|glossy metallic fantasy figure painting
+Julie Blackmon|F|Chaotic family tableau|chaotic staged family scenes, bright colour
+Julie Mehretu|P|Layered architectural abstraction|layered architectural line abstraction, maps
+Julien Delval|D|Fantasy illustration|fantasy illustration
+Julius Horsthuis|D|Fractal architecture|3D fractal architecture, infinite temples
+Jun Kaneko|S|Painted dango ceramic|large painted ceramic forms, dots and stripes
+Junji Ito|I|Spiral horror manga|black and white horror manga, spirals, intricate unsettling linework
+Justin Gerard|I|Storybook fantasy watercolour|storybook fantasy watercolour and oil, warm light
+Józef Mehoffer|P|Polish Art Nouveau|Polish Art Nouveau, decorative stained glass colour
+Kadir Nelson|P|Heroic warm portrait|heroic warm realist portraits, deep colour
+Kaethe Butcher|I|Delicate ink figure|delicate ink line figures, lace
+Kapwani Kiwanga|S|Colour installation|colour-field installation
+Karel Appel|P|CoBrA child-like|CoBrA expressionism, wild child-like figures, raw colour
+Karel Thole|I|Surreal sci-fi cover|surreal sci-fi cover painting
+Karen Wallis|D|Fantasy illustration|fantasy illustration
+Karl Blossfeldt|F|Botanical close-up photography|black and white botanical close-ups, plant forms as architecture
+Karl Schmidt-Rottluff|P|Die Brücke woodcut|Die Brücke expressionism, angular woodcut forms
+Karol Bak|P|Ornate mystical figure|ornate mystical figures, gold and flowing hair
+Kasia Nowowiejska|D|Fantasy portrait|fantasy portrait
+Kate Beaton|I|Loose history comic|loose funny history comic
+Kate Greenaway|I|Victorian children in bonnets|Victorian children in bonnets, soft pastel watercolour
+Kathryn Morris Trotter|P|Painterly figure|painterly figure painting
+Kati Horna|F|Surrealist photography|surrealist black and white photography, masks
+Katsuhiro Otomo|I|Detailed cyberpunk manga|detailed cyberpunk manga, exploding cities, motorcycles
+Katsushika Hokusai|I|Ukiyo-e great wave|ukiyo-e woodblock print, great waves, Mount Fuji, Prussian blue
+Kawanabe Kyōsai|I|Edo caricature ink|Edo-period caricature ink, skeletons and demons
+Kaws|S|Cartoon vinyl figure|cartoon vinyl toy sculpture, crossed-out eyes
+Kay Nielsen|I|Elegant fairy-tale illustration|elegant fairy-tale illustration, flowing lines, decorative patterns
+Kay Sage|P|Surreal architectural void|surreal architectural voids, draped forms, grey
+Kazimir Malevich|P|Suprematist shapes|suprematism, floating geometric shapes on white
+Kehinde Wiley|P|Portrait on floral pattern|vivid portraits against ornate floral wallpaper backgrounds
+Keith Haring|P|Bold outlined pop figure|bold outlined dancing figures, radiant lines, flat bright colour
+Keith Negley|I|Textured editorial illustration|textured editorial illustration
+Keith Parkinson|I|Fantasy game painting|fantasy role-playing painting
+Kelly Freas|I|Classic sci-fi magazine|classic sci-fi magazine cover painting, humour
+Kelly Mckernan|P|Watercolour mystical portrait|watercolour mystical portraits, gold accents
+Kelly Vivanco|P|Whimsical girl painting|whimsical figure painting
+Ken Fairclough|D|Environment concept|environment concept art
+Ken Kelly|I|Barbarian fantasy painting|barbarian fantasy painting, muscular figures
+Ken Sugimori|I|Monster-catching game art|creature game art, simple watercolour-like shading
+Kengo Kuma|S|Wooden lattice architecture|wooden lattice architecture, layered timber
+Kenne Gregoire|P|Sweet realist|sweet realist painting
+Kent Monkman|P|Romantic history reversal|grand Romantic history painting with revisionist twist
+Kentaro Miura|I|Dark medieval manga|dark medieval fantasy manga, dense crosshatching, enormous swords
+Kevin Gnutzmans|D|Fantasy environment|fantasy environment art
+Kevin Sloan|P|Surreal animal allegory|surreal animal allegories, crisp realism
+Kilian Eng|I|Retro sci-fi line art|retro sci-fi geometric line art, pastel gradients, alien landscapes
+Kim Jung Gi|I|Dense freehand ink drawing|dense freehand ink drawing, crowds and vehicles, perspective mastery
+Kim Keever|F|Coloured ink in water landscape|landscapes made from coloured ink in water tanks
+Kitagawa Utamaro|I|Ukiyo-e beauty print|ukiyo-e beauty print, elegant women, fine lines
+Kitty Lange Kielland|P|Norwegian landscape|Norwegian moorland landscapes
+Klaus Burgle|I|1950s future city|1950s future city illustration
+Klaus Janson|I|Gritty comic inks|gritty comic inks
+Klaus Wittmann|D|Fantasy illustration|fantasy illustration
+Kobayashi Kiyochika|I|Meiji light woodblock|Meiji-era woodblock, night light and shadows
+Konstantin Korovin|P|Russian impressionist|Russian impressionism, lively colour
+Konstantin Yuon|P|Russian winter town|Russian winter towns, bright colour
+Koson Ohara|I|Bird and flower woodblock|Japanese bird and flower woodblock, soft colour
+Krenz Cushart|D|Anime digital painting|anime-style digital painting, rich detail
+Kris Kuksi|S|Baroque miniature assemblage|intricate Baroque miniature assemblage, tiny figures
+Kuang Hong|D|Dark fantasy concept|dark fantasy concept art, ornate creatures
+Kunisada|I|Kabuki woodblock|ukiyo-e kabuki actor print, bold patterns
+Kuno Veeber|P|Estonian modernist|Estonian modernism
+Kurzgesagt|D|Flat vector science explainer|flat vector science explainer art, rounded shapes, bright gradients, space
+Käthe Kollwitz|I|Social expressionist print|stark expressionist charcoal and print, grief and poverty
+L. Birge Harrison|P|Tonalist snow|tonalist snowy twilight
+Lady Pink|P|Graffiti mural|colourful graffiti mural
+Larry Elmore|I|Classic fantasy game painting|classic fantasy role-playing painting, dragons and knights
+Larry Poons|P|Dot and drip abstraction|abstract dots and poured colour
+Larry Sultan|F|Suburban family photo|suburban family colour photography
+Laurel Burch|I|Whimsical bright cats|whimsical bright cats, gold outlines
+Laurent Grasso|S|Conceptual installation|conceptual installation
+Laurie Greasley|I|Retro sci-fi digital|retro sci-fi digital illustration, flat colour
+Laurie Lipton|I|Obsessive pencil macabre|obsessively detailed black and white pencil, macabre satire
+Lawren Harris|P|Simplified northern landscape|simplified northern landscapes, icebergs, smooth forms
+Lee Krasner|P|Gestural abstraction|gestural abstraction, rhythmic marks
+Lee Madgwick|P|Lonely house surreal|surreal lonely houses in landscapes, crisp detail
+Lee Quinones|P|Graffiti mural|colourful graffiti mural
+Leiji Matsumoto|I|Space-opera manga|space-opera manga, slender figures, starships
+Leon Kossoff|P|Thick impasto city|very thick impasto, scraped paint, London streets
+Leonardo Da Vinci|P|Renaissance sfumato|Renaissance sfumato, soft smoky shading, mysterious smile
+Leonetto Cappiello|I|Belle Époque poster|bold Belle Époque advertising poster, single figure on black
+Leonid Afremov|P|Palette-knife night colour|colourful palette-knife night scenes, glowing reflections
+Leonora Carrington|P|Mystical surrealist|mystical surrealist animals and figures
+Les Edwards|I|Horror fantasy cover|horror and fantasy cover painting
+Lesley Vance|P|Abstract still-life swirl|abstract swirling forms
+Leticia Gillett|D|Fantasy portrait|fantasy portrait
+Liam Wong|F|Neon night city|neon-lit cyberpunk night city photography, teal and magenta
+Liang Mark|D|Atmospheric concept|atmospheric concept art
+Lisa Frank|I|Rainbow neon animal|rainbow neon animals, glittery 1990s school-folder art
+Lisa Keene|P|Glowing fantasy|glowing fantasy landscape
+Liu Ye|P|Cute innocent figure painting|clean cute figures, flat colour, quiet humour
+Liubov Sergeevna Popova|P|Constructivist abstraction|constructivist abstraction, overlapping planes
+Lois van Baarle|D|Flowing digital portrait|flowing digital portraits, warm colour, loose strokes
+Loish|D|Flowing digital portrait|flowing digital portraits, warm colour, loose strokes
+Lorena Alvarez Gómez|I|Dreamy children's illustration|dreamy children's illustration, rich colour
+Lorenz Hideyoshi|D|Detailed anime fantasy|detailed anime fantasy digital painting
+Loretta Lux|F|Painterly child portrait|painterly digital portrait photography, pale colour
+Lori Earley|P|Doll-like portrait|doll-like porcelain portraits
+Louis Comfort Tiffany|S|Tiffany stained glass|opalescent stained glass lamps, floral
+Louis Glackens|I|Cartoon satire|early cartoon satire
+Louis Icart|I|Art Deco drypoint etching|Art Deco drypoint etching, elegant women, greyhounds
+Louis Janmot|P|Mystical Lyon school|mystical religious painting
+Louis Rhead|I|Art Nouveau poster|Art Nouveau poster
+Louis Wain|I|Psychedelic cat|psychedelic patterned cats, vivid colour
+Louise Bourgeois|S|Giant spider sculpture|giant spider sculptures, fabric and bronze
+Louise Dahl-Wolfe|F|Mid-century colour fashion|mid-century colour fashion photography, sunlight
+Lovis Corinth|P|German impressionist|German impressionism, vigorous brushwork
+Luca Boni|P|Painterly portrait|painterly portrait
+Lucas Cranach the Elder|P|German Renaissance court|German Renaissance court, pale slender figures, black backgrounds
+Lucian Freud|P|Heavy flesh realism|heavy realist flesh painting, thick paint
+Lucy Madox Brown|P|Pre-Raphaelite|Pre-Raphaelite painting
+Ludwig Mies van der Rohe|S|Glass-and-steel modernism|glass and steel modernism, open plan, less is more
+Luis Royo|I|Dark fantasy pin-up|dark fantasy illustration, gothic heroines, soft shading
+Luisa Russo|D|Portrait|digital portrait
+Lynd Ward|I|Woodcut novel|woodcut wordless novel, black and white
+Lynda Barry|I|Collage notebook comic|collage notebook comic, doodles
+Lynda Benglis|S|Poured latex sculpture|poured latex sculpture, bright colour
+Lyonel Feininger|P|Crystalline cubist|crystalline cubist churches, prismatic light
+Lyubov Popova|P|Constructivist abstraction|constructivist abstraction, overlapping planes
+László Moholy-Nagy|F|Bauhaus photogram|Bauhaus photogram, light and geometry
+M.C. Escher|I|Impossible tessellation|impossible architecture and tessellations, black and white lithograph
+M.W. Kaluta|I|Art Nouveau fantasy ink|art nouveau fantasy ink, ornate
+Mab Graves|P|Big-eyed doll|big-eyed doll-like characters, pastel
+Maginel Wright Enright Barney|I|Early 1900s children's illustration|early 1900s children's illustration
+Magnus Enckell|P|Finnish symbolist|Finnish symbolist painting
+Makoto Shinkai|D|Luminous anime sky|luminous anime skies, glittering light, detailed cityscapes, lens flare
+Malcolm Liepke|P|Painterly intimate figure|painterly intimate figures, warm skin
+Man Ray|F|Solarized surrealist|solarized surrealist photography, rayographs
+Mandy Disher|P|Abstract florals|abstract florals
+Mao Hamaguchi|P|Delicate Japanese figure|delicate Japanese figure painting
+Marat Latypov|D|Colourful character|colourful digital character
+Marc Chagall|P|Floating dream village|floating lovers over villages, dreamy blues, fiddlers and goats
+Marc Davis|I|Classic animation character|classic animation character design
+Marc Samson|D|Fantasy illustration|fantasy illustration
+Marc Simonetti|D|Epic fantasy city|epic fantasy city and throne, dramatic light
+Marcin Jakubowski|D|Painterly sci-fi|painterly sci-fi
+Marco Mazzoni|I|Coloured pencil flower face|coloured pencil faces covered in flowers and birds
+Marcus Selmer|F|19th-century portrait|19th-century portrait photography
+Marek Okon|D|Epic dark fantasy|epic dark fantasy digital painting
+Margaret Brundage|I|Pulp weird-tales pastel|pulp weird-tales pastel cover
+Margaret Macdonald Mackintosh|S|Glasgow-style decoration|Glasgow-style decorative gesso, elongated figures, roses
+Margaret Mee|I|Rainforest botanical|rainforest botanical watercolour
+Margaux Valonia|D|Fantasy portrait|fantasy portrait
+Maria Kreyn|P|Classical figure|classical figure painting, baroque light
+Maria Pascual Alberich|I|Classic storybook|classic Spanish storybook illustration
+Maria Sibylla Merian|I|Insect metamorphosis plate|natural-history plates, butterflies and plants
+Marianne North|P|Botanical travel painting|botanical travel painting, lush plants
+Marianne von Werefkin|P|Expressionist colour|expressionist colour, blue roads
+Marie Guillemine Benoist|P|Neoclassical portrait|neoclassical portrait
+Marie Spartali Stillman|P|Pre-Raphaelite watercolour|Pre-Raphaelite watercolour
+Marina Abramović|F|Performance art photo|performance art documentation, stark staging
+Marius Borgeaud|P|Quiet Breton interior|quiet Breton interiors, flat colour
+Marjane Satrapi|I|Bold black-and-white memoir|bold black and white graphic memoir, simple shapes
+Mark Arian|P|Abstract figure|abstract figure painting
+Mark Briscoe|P|Realist portrait|realist portrait
+Mark Brooks|I|Polished comic cover|polished digital comic cover
+Mark Keathley|P|Fantasy cottage|fantasy cottage painting
+Mark Lovett|P|Realist|realist painting
+Mark Rothko|P|Floating colour rectangles|soft floating rectangles of deep colour, meditative
+Mark Ryden|P|Pop-surreal kitsch|pop surrealism, porcelain children, meat and kitsch, pastel
+Mark Seliger|F|Celebrity portrait|polished celebrity portrait photography
+Marsden Hartley|P|Bold American modernist|bold American modernism, emblems
+Martin Ansin|I|Art Deco screen-print poster|Art Deco screen-printed movie poster, limited palette
+Martin Deschambault|D|Environment concept|environment concept art
+Martin John Heade|P|Hummingbird and orchid|hummingbirds and orchids, marsh skies
+Martin Johnson Heade|P|Hummingbird and orchid|hummingbirds and orchids, marsh skies
+Martin Kippenberger|P|Ironic expressionist|ironic expressionism
+Martine Johanna|P|Stylish female portrait|stylish elongated female figures
+Martiros Saryan|P|Armenian bright landscape|Armenian bright flat landscapes
+Mary Blair|I|Mid-century colour concept|mid-century animation concept art, bold flat colour, whimsical shapes
+Mary Cassatt|P|Mother and child impressionism|impressionist mothers and children, pastel
+Masaaki Sasamoto|D|Fantasy|fantasy digital art
+Masamune Shirow|I|Cyberpunk mecha manga|cyberpunk mecha manga, tech detail
+Mat Collishaw|S|Uncanny installation|uncanny photographic installation
+Mati Klarwein|P|Psychedelic album painting|psychedelic album-cover painting, dense symbolic colour
+Matias Hannecke|D|Fantasy|fantasy digital art
+Matt Bors|I|Editorial cartoon|editorial cartoon
+Matt Groening|I|Yellow-skin TV cartoon|simple TV cartoon style, yellow characters, overbite
+Matthias Grünewald|P|Gothic altarpiece|late Gothic altarpiece, intense colour
+Matthias Jung|D|Surreal house collage|surreal architecture collages, floating houses
+Matti Suuronen|S|Futuro house|retro UFO-shaped capsule house
+Maurice Sendak|I|Crosshatched creature picture book|crosshatched picture book, wild creatures, warm colour
+Max Beckmann|P|Black-outlined expressionism|thick black outlines, crowded allegory
+Max Dupain|F|Australian modernist photo|Australian modernist black and white photography
+Max Ernst|P|Surrealist frottage|surrealist frottage and decalcomania, strange forests
+Max Pechstein|P|Die Brücke colour|Die Brücke colour, bathers
+Max Weber|P|Cubist city|American cubist city
+Maxfield Parrish|P|Luminous cobalt-sky fantasy|luminous cobalt skies, glowing figures, classical columns
+Maximilian Pirner|P|Symbolist|symbolist painting
+Maximilien Luce|P|Neo-impressionist industry|neo-impressionist industrial scenes
+Maxwell Boas|D|Fantasy|fantasy digital art
+Mead Schaeffer|I|Adventure illustration|adventure book illustration
+Meryl McMaster|F|Costumed landscape portrait|costumed self-portraits in landscapes
+Michael Carson|P|Fashionable figure|fashionable painterly figures
+Michael Cheval|P|Absurdist surreal|absurdist surreal painting
+Michael Deforge|I|Wobbly surreal comic|wobbly surreal comic, flat colour
+Michael Heizer|S|Massive land art|massive land art, earth and rock
+Michael Hutter|P|Grotesque surreal|grotesque surreal painting
+Michael Parkes|P|Magic-realist fantasy|magic realist fantasy, angels and cats
+Michael Sowa|P|Absurd animal painting|absurd gentle animal painting
+Michael Whelan|P|Luminous sci-fi cover|luminous sci-fi and fantasy cover painting
+Michal Karcz|D|Surreal landscape|surreal digital landscape
+Michal Lisowski|D|Fantasy|fantasy digital art
+Michelangelo Buonarroti|P|High Renaissance muscular|High Renaissance muscular figures, sculptural fresco
+Michelangelo Merisi Da Caravaggio|P|Stark Baroque chiaroscuro|stark chiaroscuro, figures in black darkness, raw realism
+Mickalene Thomas|P|Rhinestone collage portrait|rhinestone collage portraits, patterned interiors
+Miho Hirano|P|Floral dreamy portrait|floral dreamy portraits, soft pastel
+Mikalojus Konstantinas Ciurlionis|P|Musical symbolist|musical symbolist painting, cosmic
+Mike Campau|D|Hyperreal CGI|hyperreal CGI scenes
+Mike Deodato|I|Dark realistic comic|dark realistic comic art
+Mike Mayhew|I|Photoreal comic|photoreal comic art
+Mike Mignola|I|Heavy-black graphic comic|heavy black shadows, blocky shapes, gothic folklore comic
+Mike Winkelmann (Beeple)|D|Surreal dystopian 3D render|surreal 3D render, giant figures in landscapes, dystopian satire, cinematic lighting
+Mike Worrall|P|Surreal landscape|surreal landscape painting
+Mikhail Larionov|P|Rayonism|rayonism, crossing light rays
+Mikhail Nesterov|P|Spiritual Russian landscape|spiritual Russian landscape, monks, birches
+Mikhail Vrubel|P|Mosaic Russian symbolism|mosaic Russian symbolism, demon, crystalline brushwork
+Mikko Lagerstedt|F|Nordic night photography|moody Nordic night photography, lone figure, blue
+Milo Manara|I|Sensual European comic|sensual European comic art, fine line
+Milton Avery|P|Flat soft colour|flat soft colour shapes, quiet beaches
+Milton Caniff|I|Adventure newspaper strip|adventure newspaper strip, brush shadows
+Milton Glaser|D|Psychedelic graphic design|1960s graphic design, bold colour, rainbow hair
+Miriam Schapiro|S|Femmage collage|pattern-and-decoration fabric collage
+Moebius|I|Clean-line sci-fi comic|clean-line sci-fi desert comic, vast landscapes, pastel colour
+Mordecai Ardon|P|Mystical abstraction|mystical abstraction
+Mort Kunstler|P|Historical battle|historical battle painting
+Muxxi|D|Cute anime|cute anime digital art
+Méret Oppenheim|S|Surreal fur object|surreal object, fur-lined teacup
+NC Wyeth|I|Golden-age adventure painting|golden-age adventure painting, pirates, bold light
+Nagel Patrick|I|1980s pop woman|1980s flat pop women, black hair, white skin
+Nan Goldin|F|Intimate snapshot colour|intimate saturated snapshot photography, flash
+Naoki Urasawa|I|Realistic seinen manga|realistic seinen manga
+Naoko Takeuchi|I|Magical-girl manga|magical-girl manga, long legs, sparkles, pastel
+Naomi Okubo|P|Patterned identity painting|patterned identity painting
+Naoto Hattori|P|Surreal tiny creature|surreal tiny creatures, big eyes
+Natalia Goncharova|P|Russian neo-primitivism|Russian neo-primitivism, bold colour
+Nathan Coley|S|Illuminated text sign|illuminated text sculpture
+Nathan Wirth|F|Long-exposure seascape|long-exposure black and white seascape
+Neil Boyle|I|Western illustration|western illustration
+Neil Welliver|P|Maine woods|Maine woods, crisp patterned trees
+Nele Zirnite|D|Fantasy|fantasy digital art
+Ni Chuanjing|P|Chinese realist|Chinese realist painting
+Nicholas Roerich|P|Himalayan mystical|Himalayan mystical landscapes, glowing flat colour
+Nick Knight|F|Avant-garde fashion photo|avant-garde fashion photography, digital manipulation
+Nick Sharratt|I|Bold children's book|bold flat children's book illustration
+Nick Silva|D|Fantasy|fantasy digital art
+Nicola Samori|P|Peeling old-master|old-master figures with peeled and flayed paint
+Nicolas Delort|I|Scratchboard fantasy|scratchboard fantasy poster
+Nicolas Mignard|P|French classical|French classical painting
+Nicolas de Stael|P|Slab-colour abstraction|slab-like palette-knife colour abstraction
+Nikolai Ge|P|Russian religious drama|Russian religious drama
+Nikolina Petolas|F|Fine-art photography|fine-art photography
+Noah Bradley|D|Epic fantasy landscape|epic fantasy landscape, tiny figures
+Nobuyoshi Araki|F|Raw Japanese photography|raw Japanese diaristic photography
+Noelle Stevenson|I|Cute adventure comic|cute adventure comic
+Noriyoshi Ohrai|I|Epic painted movie poster|epic painted movie poster collage
+Norman Ackroyd|I|Etched coastline|aquatint etched coastlines, moody seas
+Norman Bluhm|P|Gestural abstraction|gestural abstraction
+Norman Foster|S|High-tech architecture|high-tech architecture, glass domes, steel
+Norman Rockwell|I|Americana magazine cover|warm nostalgic Americana magazine cover, everyday humour
+OSGEMEOS|P|Yellow-faced street mural|yellow-skinned figures in giant colourful street murals
+Octavio Ocampo|P|Metamorphic double image|metamorphic double images, faces made of scenes
+Odd Nerdrum|P|Timeless primitive figures|timeless primitive figures, warm golden old-master light
+Odilon Redon|P|Dreamy pastel symbolist|dreamy pastel symbolism, floating eyes and flowers
+Ogawa Kazumasa|F|Hand-coloured Meiji photo|hand-coloured Meiji-era photography
+Ohara Koson|I|Bird and flower woodblock|Japanese bird and flower woodblock, soft colour
+Olafur Eliasson|S|Immersive light and weather|immersive light installation, artificial sun, mist
+Oleg Oprisco|F|Surreal film portrait|surreal medium-format film portrait, muted colour
+Olga Skomorokhova|D|Fantasy|fantasy digital art
+Olivier Bonhomme|I|Psychedelic editorial|psychedelic editorial illustration, texture
+Olivier Valsecchi|F|Dust-cloud figure photo|figures exploding in dust clouds, black background
+Ollie Hoff|D|Fantasy|fantasy digital art
+Os Gemeos|P|Yellow-faced street mural|yellow-skinned figures in giant colourful street murals
+Osamu Tezuka|I|Classic big-eyed manga|classic big-eyed manga, rounded cartoon figures
+Oskar Fischinger|D|Abstract visual music|abstract visual music animation
+Oskar Kokoschka|P|Nervous expressionist portrait|nervous expressionist portraits
+Ossip Zadkine|S|Cubist wood sculpture|cubist wood sculpture
+Otto Dix|P|Biting New Objectivity|biting New Objectivity portraits, war and cabaret
+Otto Marseus van Schrieck|P|Forest-floor still life|dark forest-floor still life, snakes, moths
+Pablo Picasso|P|Cubist portrait|cubist portrait, fractured face, multiple viewpoints
+Pamela Colman Smith|I|Tarot card illustration|classic tarot card illustration, bold outlines
+Paolo Roversi|F|Ethereal soft fashion|ethereal soft-focus fashion photography, long exposure
+Paolo Veronese|P|Venetian feast|Venetian feast scenes, silvery colour, architecture
+Pascal Blanche|D|Stylized sci-fi|stylized sci-fi digital art, bold shapes
+Pascale Campion|I|Warm cosy illustration|warm cosy digital illustration
+Patrice Murciano|P|Colourful pop portrait|colourful pop portrait
+Patricia Polacco|I|Warm folk picture book|warm folk picture book
+Patrick Brown|D|Fantasy|fantasy digital art
+Patrick Caulfield|P|Flat outlined interior|flat outlined interiors, bold colour
+Patrick Dougherty|S|Woven sapling sculpture|giant woven sapling sculptures
+Patrick Heron|P|Colour-field forms|vibrant colour-field forms
+Patrick Woodroffe|I|Fantastic album art|fantastic album-cover art, detailed creatures
+Paul Barson|P|Painterly figure|painterly figure
+Paul Chadeisson|D|Brutalist sci-fi concept|brutalist sci-fi concept architecture
+Paul Corfield|P|Landscape|landscape painting
+Paul Cézanne|P|Post-impressionist structure|post-impressionist structure, apples and mountains, constructive strokes
+Paul Delvaux|P|Dreamlike classical night|dreamlike classical nights, pale figures, trains
+Paul Gauguin|P|Tahitian synthetism|Tahitian synthetism, flat colour, bold outlines
+Paul Gustav Fischer|P|Danish city|Danish city scenes
+Paul Henry|P|Irish west landscape|Irish west landscapes, cottages and clouds
+Paul Klee|P|Playful little symbols|playful small symbols, colour grids, childlike signs
+Paul Laffoley|P|Visionary diagram|visionary diagram painting
+Paul Lehr|I|Surreal sci-fi cover|surreal sci-fi cover painting
+Paul Ranson|P|Nabis decorative|Nabis decorative painting
+Paul Strand|F|Straight modernist photography|straight modernist black and white photography
+Paul Wonner|P|Bay Area still life|Bay Area figurative still life
+Paula Modersohn-Becker|P|Early expressionist figure|early expressionist figures, simple forms
+Paulus Potter|P|Dutch cattle|Dutch cattle landscape
+Pawel Kuczynski|I|Satirical surreal illustration|satirical surreal illustration, social critique
+Peter Andrew Jones|I|Fantasy cover|fantasy cover painting
+Peter Bagge|I|Rubbery alt comic|rubbery alternative comic
+Peter De Seve|I|Caricature character design|caricature character design, watercolour
+Peter Doig|P|Dreamy hazy landscape|dreamy hazy landscapes, canoes, snow
+Peter Elson|I|Glossy space-craft cover|glossy spacecraft cover painting
+Peter Gric|P|Biomechanical surreal|biomechanical surreal architecture
+Peter Holme III|D|Fantasy|fantasy digital art
+Peter Howson|P|Brutal expressionist|brutal expressionist figures
+Peter Kemp|P|Painterly|painterly figure
+Peter Max|P|Cosmic pop|cosmic pop art, rainbow colour
+Peter Mohrbacher|D|Ethereal angel|ethereal angels, glowing gold and pastel
+Peter Paul Rubens|P|Baroque fleshy drama|Baroque drama, fleshy figures, swirling movement
+Peter Sculthorpe|P|Realist landscape|realist landscape
+Peter Wileman|P|Atmospheric marine|atmospheric marine painting, glowing light
+Peter Zumthor|S|Atmospheric stone architecture|atmospheric minimal stone architecture, thermal baths
+Phil Foglio|I|Lively fantasy comic|lively fantasy comic
+Phil Jimenez|I|Detailed superhero comic|detailed superhero comic
+Phil Koch|P|Landscape|landscape painting
+Phil Noto|I|Retro painted comic cover|retro painted comic cover, soft colour
+Philip Guston|P|Cartoon-like late figuration|cartoonish pink figures, hoods and shoes
+Philippe Druillet|I|Psychedelic sci-fi comic|psychedelic cosmic sci-fi comic, vast architecture
+Philippe Parreno|S|Conceptual installation|conceptual installation
+Pierre Bonnard|P|Nabis colourful interior|glowing colourful interiors, bath scenes, warm light
+Pierre Puvis de Chavannes|P|Pale classical mural|pale flat classical murals
+Pierre-Auguste Renoir|P|Joyful impressionist|joyful impressionist figures, dappled light
+Piet Hein Eek|S|Scrapwood furniture|scrapwood furniture design
+Piet Mondrian|P|Primary-colour grid|black grid lines, red, yellow and blue rectangles
+Pieter Aertsen|P|Market still life|market still life with figures
+Pieter Bruegel The Elder|P|Flemish peasant panorama|busy Flemish peasant panoramas, winter hunters, many small figures
+Pieter Claesz|P|Monochrome banquet still life|monochrome banquet still life, glass and pewter
+Pieter Jansz Saenredam|P|Dutch church interior|pale Dutch church interiors, white walls
+Pieter de Hooch|P|Dutch courtyard light|Dutch courtyards and doorways, warm light
+Piotr Jabłoński|D|Surreal sci-fi|surreal sci-fi digital art
+Pipilotti Rist|S|Colourful video installation|immersive colourful video installation
+Pixar|D|3D animated feature|3D animated feature film look, soft lighting, appealing characters
+Pixar Concept Artists|D|Animated feature concept art|animated feature concept art, painterly colour keys
+Posuka Demizu|I|Detailed whimsical anime illustration|detailed whimsical anime illustration, flowers
+Qian Xuan|P|Chinese bird and flower|Chinese bird-and-flower painting, fine line
+Qing Han|D|Ethereal portrait|ethereal digital portrait
+Quentin Blake|I|Scratchy watercolour cartoon|scratchy loose pen and watercolour cartoon
+Quentin Tarantino|F|Gritty 1970s exploitation film still|gritty 1970s exploitation film still, saturated colour, low angles, film grain
+Quint Buchholz|I|Quiet surreal book illustration|quiet surreal book illustration, soft light, floating objects
+RETNA (Marquis Lewis)|P|Calligraphic glyph mural|calligraphic glyph mural, dense script patterns
+RHADS|D|Glowing painterly sky|glowing painterly digital landscape, dramatic clouds, saturated sky
+ROA|P|Monochrome animal mural|giant black and white animal murals, anatomical detail
+Rafael Albuquerque|I|Kinetic brush comic|kinetic brushy comic art
+Rafał Olbiński|P|Surreal poster painting|surreal poster painting, sky-coloured figures, poetic visual puns
+Raina Telgemeier|I|Bright middle-grade comic|bright clean middle-grade comic
+Raja Ravi Varma|P|Indian academic myth|Indian academic painting, mythological women, rich silks
+Ralph Horsley|I|Fantasy game art|fantasy role-playing illustration
+Ralph McQuarrie|D|Classic space-opera concept painting|classic space-opera concept painting, matte skies, sleek ships
+Ralph Steadman|I|Splattered ink caricature|wild splattered ink caricature, chaotic gonzo energy
+Ramon Casas|P|Modernista elegance|Catalan Modernista elegance, poster women
+Randolph Caldecott|I|Victorian picture book|lively Victorian picture-book line, hunting scenes
+Raphael|P|High Renaissance harmony|High Renaissance harmony, serene Madonnas, balanced composition
+Raphael Lacoste|D|Atmospheric environment painting|atmospheric environment painting, light shafts, vast scale
+Raphaelle Peale|P|American still life|early American still life, sharp detail
+Ravi Zupa|I|Ornate revolutionary collage|ornate collage, Baroque and revolutionary imagery
+Ray Caesar|D|Uncanny porcelain doll|uncanny porcelain-skinned figures, 3D Victorian surreal
+Ray Donley|P|Dark baroque figure|dark baroque figures
+Raymond Briggs|I|Soft crayon picture book|soft crayon picture book, gentle snowy scenes
+Raymond Duchamp-Villon|S|Cubist sculpture|cubist sculpture, mechanical horse forms
+Raymond Leech|P|Coastal impressionism|coastal impressionism, boats and harbours
+Raymond Swanland|D|Explosive fantasy painting|explosive fantasy digital painting, swirling energy
+Rayner Alencar|D|Fantasy|fantasy digital art
+Rebeca Saray|F|Fantasy portrait photo|colourful fantasy portrait photography
+Rebecca Guay|P|Lyrical fantasy watercolour|lyrical fantasy watercolour, gold
+Rebecca Louise Law|S|Suspended flower installation|thousands of dried flowers suspended from the ceiling
+Rebecca Sugar|I|Soft pastel cartoon|soft pastel TV cartoon, rounded shapes
+Reginald Marsh|P|Bustling Coney Island crowd|bustling Coney Island crowds, tempera
+Rembrandt Van Rijn|P|Golden chiaroscuro portrait|warm golden chiaroscuro portrait, glowing face from darkness, rich browns
+Remedios Varo|P|Mystical alchemical surrealism|mystical alchemical surrealism, elongated figures, fine detail
+Rene Laloux|I|1970s surreal animation|1970s surreal animated film, blue giants, flat colour
+Rene Magritte|P|Deadpan surrealism|deadpan surrealism, bowler hats, clouds, impossible objects
+René Lalique|S|Art Nouveau glass and jewellery|Art Nouveau glass and jewellery, dragonflies, frosted glass
+Reylia Slaby|D|Ethereal fantasy|ethereal fantasy digital art
+Rich Davies|D|Fantasy|fantasy digital art
+Richard Burlet|D|Fantasy|fantasy digital art
+Richard Corben|I|Airbrushed horror comic|airbrushed voluminous horror comic art, bold colour
+Richard Dadd|P|Obsessive fairy painting|obsessively detailed fairy painting, tiny figures in grass
+Richard Deacon|S|Curving abstract sculpture|curving abstract sculpture, wood and steel ribbons
+Richard Diebenkorn|P|Ocean Park abstraction|abstract coastal planes, soft geometric colour fields
+Richard Doyle|I|Victorian fairyland|Victorian fairyland illustration, elves and processions
+Richard Eurich|P|English coastal|English coastal painting
+Richard Hamilton|D|British pop collage|British pop collage, consumer interiors
+Richard Lindner|P|Hard pop figures|hard-edged pop figures, corsets and colour
+Richard McGuire|I|Time-layered panel|layered time panels, flat colour, same room across centuries
+Richard Misrach|F|Desert colour photography|large-format desert colour photography, pale light
+Richard S. Johnson|P|Romantic figure|romantic figure painting
+Richard Scarry|I|Busy animal town|busy animal town picture book, labelled things
+Rick Guidice|D|1970s space colony|1970s space colony illustration, torus habitats
+Rob Gonsalves|P|Magic-realist illusion|magic realism, optical illusions blending scenes
+Rob Liefeld|I|Extreme 1990s comic|extreme 1990s comic art, pouches and huge guns
+Robby Cavanaugh|D|Fantasy|fantasy digital art
+Robert Antoine Pinchon|P|Normandy post-impressionist|Normandy post-impressionist landscape
+Robert Chew|D|Fantasy|fantasy digital art
+Robert Childress|P|Realist|realist painting
+Robert Crumb|I|Underground crosshatch comic|underground crosshatched comic, lumpy figures
+Robert Farkas|D|Fantasy|fantasy digital art
+Robert Hagan|P|Sunlit outdoor impressionism|sunlit outdoor impressionism, beaches
+Robert Irwin|S|Light and space|light and space installation, scrims
+Robert M Cunningham|I|Mid-century minimal illustration|mid-century minimal illustration
+Robert Maguire|I|Pulp paperback|pulp paperback cover
+Robert McCall|P|Optimistic space future|optimistic space-age future painting, astronauts, stations
+Robert Mcginnis|I|Sleek pulp spy cover|sleek 1960s pulp and spy cover painting, elegant women
+Robert Motherwell|P|Black ovals elegy|black ovals and bars, abstract expressionist elegy
+Robert Neubecker|I|Editorial illustration|editorial illustration
+Robert Rauschenberg|D|Combine collage|combine painting, silkscreen collage
+Robert S. Duncanson|P|Hudson River pastoral|Hudson River pastoral landscapes
+Robert Stivers|F|Mysterious dark photography|mysterious dark black and white photography
+Robert Vonnoh|P|Poppy-field impressionism|poppy-field impressionism
+Robert William Hume|P|Victorian rural|Victorian rural landscape
+Robert Williams|P|Lowbrow hot-rod surreal|lowbrow hot-rod surrealism, cartoon chaos
+Roberto Ferri|P|Neo-Baroque figure|neo-Baroque figures, Caravaggesque light, contorted bodies
+Roberto Matta|P|Cosmic surrealist space|cosmic surrealist spaces, morphing forms
+Roberto Parada|P|Caricature painting|realist caricature painting
+Rockwell Kent|I|Stark woodcut adventure|stark woodcut-style adventure, heroic figures, arctic light
+Rodney Matthews|I|Twisted fantasy album art|twisted fantasy album art, spiky towers
+Rodríguez ARS|D|Fantasy|fantasy digital art
+Roger Ballen|F|Disturbing outsider black-and-white|disturbing outsider black and white photography, drawings on walls
+Roger Dean|I|Floating-island album art|floating rock islands, organic landscapes, flowing album-cover lettering
+Roger de La Fresnaye|P|Cubist colour|cubist colour figures
+Rolf Armstrong|I|Pastel calendar pin-up|pastel calendar pin-up
+Romero Britto|P|Bold pop pattern|bold colourful pop art, black outlines, patterns
+Ron Mueck|S|Hyperreal giant figure|hyperreal oversized human sculpture
+Ron Walotsky|I|Surreal sci-fi cover|surreal sci-fi cover painting
+Ronald Balfour|I|Art Nouveau book|Art Nouveau book illustration
+Ross Tran|D|Vibrant anime portrait|vibrant painterly digital portraits, bold colour
+Roy Gjertson|P|Coastal painting|coastal landscape painting
+Roy Lichtenstein|P|Ben-Day dot comic panel|pop art comic panel, Ben-Day dots, thick outlines, primary colour
+Roz Chast|I|Anxious scribble cartoon|anxious wobbly cartoon, handwritten text
+Ruan Jia|D|Epic painterly fantasy|epic painterly fantasy, ornate armour, glowing atmosphere
+Rudolf Freund|I|Wildlife illustration|wildlife illustration
+Rufino Tamayo|P|Mexican modernist|Mexican modernism, textured colour
+Rumiko Takahashi|I|1980s rom-com manga|1980s romantic-comedy manga, rounded faces, clean line
+Russ Mills|D|Fragmented portrait|fragmented mixed-media portrait, line and colour splashes
+Russell Ayto|I|Quirky picture book|quirky picture book
+Ruth Bernhard|F|Luminous figure study|luminous black and white figure study
+Ruxing Gao|D|Painterly portrait|painterly digital portrait
+Ryan Hewett|P|Fractured abstract portrait|fractured abstract portraits, bold palette-knife colour
+Ryan McGinley|F|Joyful youth photography|joyful free-spirited outdoor colour photography
+Ryan Stegman|I|Dynamic comic|dynamic comic art
+Ryohei Hase|D|Dark surreal creature|dark surreal creature digital art
+Sacha Goldberger|F|Grandmother superhero photo|staged portraits, classical lighting, playful costumes
+Sailor Moon|I|Magical-girl manga|magical-girl manga, long legs, sparkles, pastel
+Sakai Hōitsu|P|Rinpa gold screen|Rinpa school, gold-leaf screens, seasonal flowers
+Sally Mann|F|Southern collodion|Southern wet-plate black and white, haunting light
+Salomon van Ruysdael|P|Dutch river landscape|Dutch river landscape
+Salvador Dali|P|Melting surrealism|surrealism, melting forms, long shadows, dream desert
+Sam Bosma|I|Retro adventure illustration|retro adventure illustration, flat colour
+Sam Kieth|I|Wild expressive comic|wild expressive comic
+Sam Spratt|D|Hyperreal painted portrait|hyperreal painted portraits
+Samuel Earp|D|Fantasy|fantasy digital art
+Samuel Melton Fisher|P|Edwardian figure|Edwardian figure painting
+Samuel and Joseph Newsom|S|Victorian ornate house|ornate Victorian Queen Anne house architecture
+Sandra Chevrier|P|Comic-mask portrait|portraits covered by comic book panels
+Sandro Botticelli|P|Early Renaissance grace|early Renaissance grace, flowing hair, flowers, tempera
+Sandy Skoglund|F|Surreal monochrome installation photo|staged surreal rooms filled with one coloured object
+Saner Edgar|P|Mexican mask mural|Mexican mask mural, folk colour
+Sanford Kossin|I|Sci-fi paperback|sci-fi paperback illustration
+Sangyeob Park|D|Dark fantasy|dark fantasy digital art
+Santiago Calatrava|S|Skeletal white architecture|skeletal white architecture, soaring ribs
+Santiago Caruso|I|Dark symbolist|dark symbolist illustration
+Sara Wollfalk|D|Fantasy|fantasy digital art
+Sarah Lucas|S|Provocative found-object sculpture|provocative found-object sculpture
+Satoshi Kon|I|Reality-bending anime|reality-bending anime, realistic detail
+Saturno Butto|P|Dark religious surreal|dark religious surreal painting
+Saul Bass|D|Minimal title-sequence graphic|minimal mid-century graphic design, cut-paper shapes, bold title type
+Saul Steinberg|I|Witty line drawing|witty single-line drawings
+Saul Tepper|I|Golden-age illustration|golden-age illustration
+Scarlett Hooft Graafland|F|Surreal landscape installation photo|surreal staged landscape photography, colourful props
+Scott Brundage|I|Editorial illustration|editorial illustration
+Scott Listfield|P|Lone astronaut in modern life|lone astronaut wandering ordinary places, flat colour
+Scott Naismith|P|Vivid landscape|vivid colourful landscape painting
+Sean Scully|P|Soft stripe blocks|soft blocks of stripes, layered colour
+Sean Yoro|P|Mural on water|murals painted on water surfaces
+Seb Mckinnon|D|Moody dark fantasy|moody dark fantasy, muted colour, silhouettes
+Sebastian Errazuriz|S|Conceptual design|conceptual design objects
+Serge Marshennikov|P|Soft realist figure|soft realist figures, white linen, window light
+Shaddy Safadi|D|Environment concept|environment concept art
+Shaun Tan|I|Surreal migrant picture book|surreal picture book, strange creatures, muted colour
+Shawn Coss|I|Dark ink illustration|dark ink illustration, inktober horror
+Sheilah Beckett|I|Golden-book illustration|classic children's golden-book illustration
+Shepard Fairey|D|Stencil propaganda poster|stencil propaganda poster, red, beige and blue, halftone
+Sherree Valentine Daines|P|Impressionist society|impressionist society gatherings
+Shin Jeongho|D|Fantasy|fantasy digital art
+Shinji Aramaki|D|Mecha anime design|mecha anime design
+Shintaro Kago|I|Grotesque surreal manga|grotesque surreal manga, body horror
+Shohei Otomo|I|Ballpoint neo-Japan|ballpoint pen neo-Japanese satire
+Shotaro Ishinomori|I|Classic tokusatsu manga|classic hero manga
+Shusei Nagaoko|I|Retro airbrush album art|retro airbrush album art, cosmic
+Sidney Nolan|P|Australian bush legend|Australian bush legend, flat painted figures
+Silvestro Lega|P|Macchiaioli sunlit|Macchiaioli sunlit scenes
+Simeon Solomon|P|Aesthetic symbolist|aesthetic symbolist painting
+Simon Birch|P|Bold contemporary painting|bold contemporary painting
+Simon Bisley|I|Heavy-metal painted comic|heavy-metal painted comic art, brutal energy
+Simon Stalenhag|D|Nordic sci-fi rural|Nordic rural landscapes with giant machines, retro-futurism, painterly
+Simone Martini|P|Sienese Gothic gold|Sienese Gothic painting, gold backgrounds, elegant line
+Sir James Guthrie|P|Glasgow Boys naturalism|Glasgow Boys naturalism
+Siya Oum|D|Painterly portrait|painterly digital portrait
+Skottie Young|I|Chibi cartoon comic|chibi cartoon comic, exaggerated cute characters
+Slim Aarons|F|Jet-set poolside photography|jet-set poolside colour photography, sunny luxury
+Sofonisba Anguissola|P|Renaissance portrait|Renaissance portrait, intimate
+Sonia Delaunay|P|Simultaneous colour discs|simultaneous colour discs, rhythmic abstraction
+Sou Fujimoto|S|Cloud-like lattice architecture|cloud-like lattice architecture, white grids
+Sparth|D|Minimal sci-fi architecture|minimal sci-fi architecture, bold shapes, vast scale
+Squeak Carnwath|P|Text-and-pattern painting|text-and-pattern painting
+Stan And Jan Berenstain|I|Classic bear family book|classic children's book, bear family, warm colour
+Stanislav Poltavsky|D|Fantasy|fantasy digital art
+Stanisław Szukalski|S|Monumental mythic sculpture|monumental mythic sculpture, tense detail
+Stanley Donwood|I|Dark album-art linocut|dark album-art cityscapes, linocut textures
+Stephan Martiniere|D|Futuristic city|futuristic city concept, dense glowing towers
+Stephen Gammell|I|Nightmare horror-book art|nightmarish horror-book ink and watercolour, dripping forms
+Stephen Oakley|P|Realist still life|realist still life
+Stephen Shore|F|Everyday American colour|everyday American colour photography, deadpan
+Stevan Dohanos|I|Americana cover|Americana magazine cover
+Steve Argyle|D|Fantasy card art|fantasy card art
+Steve Dillon|I|Clean expressive comic|clean expressive comic
+Steve Ditko|I|Mystical 1960s comic|mystical 1960s comic, strange dimensions
+Steve Henderson|P|Romantic impressionist|romantic impressionist figures
+Steve Lieber|I|Crime comic|crime comic art
+Steve McCurry|F|Vivid documentary portrait|vivid documentary portrait photography, saturated colour, piercing eyes
+Steven Belledin|D|Fantasy card art|fantasy card art
+Storm Thorgerson|F|Surreal album-cover photo|surreal album-cover photography, real staged impossibilities
+Stuart Davis|P|Jazzy American cubism|jazzy American cubism, bold colour, lettering
+Stuart Haygarth|S|Found-object chandelier|found-object chandeliers
+Stuart Immonen|I|Clean dynamic comic|clean dynamic comic
+Studio Ghibli|I|Hand-painted Japanese anime film|hand-painted Japanese anime film, lush skies, gentle countryside, warm detail
+Sue Bryce|F|Glamour portrait|soft glamour portrait photography
+Susan Luo|D|Fantasy portrait|fantasy portrait
+Susan Seddon Boulet|P|Shamanic animal spirit|shamanic animal-spirit painting, oil pastel glow
+Sven Nordqvist|I|Busy cosy farm|busy cosy farm picture book, tiny details
+Syd Mead|D|Visual futurist|visual futurism, glossy vehicles, gouache future cities
+Sydney Edmunds|D|Fantasy|fantasy digital art
+Sydney Prior Hall|P|Victorian reportage|Victorian reportage painting
+Tadao Ando|S|Bare concrete and light|bare concrete architecture, slits of light, calm minimalism
+Taiyō Matsumoto|I|Loose energetic manga|loose energetic manga
+Takashi Murakami|P|Superflat smiling flowers|superflat pop, smiling flowers, bright colour
+Takato Yamamoto|I|Heisei aestheticism|delicate dark ukiyo-e inspired ink, pale figures
+Takeshi Obata|I|Refined detailed manga|refined detailed manga
+Tamara Lempicka|P|Art Deco glamour portrait|Art Deco glamour portrait, metallic smooth forms, sharp shadows
+Tan Zhi Hui|D|Fantasy|fantasy digital art
+Tara McPherson|P|Pop-surreal girl|pop surrealist girls, glossy colour
+Tari Márk Dávid|D|Fantasy|fantasy digital art
+Tatsuro Kiuchi|I|Soft textured illustration|soft textured illustration, warm light
+Ted Nasmith|P|Luminous fantasy landscape|luminous detailed fantasy landscapes
+Ted Wallace|P|Expressive figure|expressive figure painting
+Teophilus Tetteh|P|African portrait|African contemporary portrait
+Terada Katsuya|I|Sketchy dynamic drawing|sketchy dynamic drawing
+Teresa Ramos|D|Fantasy|fantasy digital art
+Terry Oakes|I|Fantasy cover|fantasy cover painting
+Terry Redlin|P|Nostalgic wildlife twilight|nostalgic wildlife twilight scenes, warm cabin lights
+Tex Avery|I|Wild slapstick cartoon|wild slapstick classic cartoon
+Theo van Rysselberghe|P|Belgian pointillism|Belgian pointillism, sunlit coast
+Thomas Allom|I|Topographical engraving|topographical travel engraving
+Thomas Benjamin Kennington|P|Victorian social|Victorian social painting
+Thomas Blackshear|P|Glowing figure painting|glowing inspirational figure painting
+Thomas Cole|P|Hudson River allegory|Hudson River allegory, epic wilderness
+Thomas Dodd|F|Painterly fine-art photo|painterly fine-art photography
+Thomas Eakins|P|American realist|American realism, rowers, anatomical
+Thomas Gainsborough|P|Feathery English portrait|feathery English portrait in a landscape
+Thomas Moran|P|Grand Western landscape|grand Western landscapes, canyons, golden light
+Thomas Rowlandson|I|Georgian caricature|Georgian caricature, rounded comic figures
+Thomas Saliot|P|Muted fashion figure|muted fashion figure painting
+Thomas Struth|F|Museum and crowd photography|large-format crowd and museum photography
+Thomas Visscher|D|Fantasy|fantasy digital art
+Thomas W Schaller|P|Architectural watercolour|architectural watercolour, light and shadow
+Thornton Oakley|I|Industrial illustration|industrial illustration
+Théodore Géricault|P|Romantic drama|French Romanticism, dramatic movement, rich colour, exotic subjects
+Tibor Nagy|D|Fantasy|fantasy digital art
+Till Freitag|P|Bright abstraction|bright abstraction
+Tim Burton|I|Spindly gothic whimsy|spindly gothic whimsy, striped stockings, big sad eyes, curly hills
+Tim Doyle|I|Screen-print pop poster|screen-printed pop culture poster
+Tim Hildebrandt|I|1970s fantasy calendar painting|1970s fantasy painting, vivid saturated colour, heroic scenes
+Tim White|I|Sci-fi cover|sci-fi cover painting, airbrush
+Tintoretto|P|Venetian dramatic Mannerism|Venetian Mannerist drama, dark dynamic figures
+Titian|P|Venetian colour|Venetian Renaissance colour, warm glowing flesh, rich reds
+Todd McFarlane|I|Gritty 1990s horror-hero comic|gritty 1990s comic art, flowing capes, chains, heavy detail
+Todd Schorr|P|Cartoon pop surrealism|cartoon pop surrealism, dense characters
+Toei Animations|I|Classic 1980s TV anime|classic 1980s TV anime, cel shading, bold colour
+Tokujin Yoshioka|S|Crystal and light design|crystal and light design, transparent forms
+Tom Bagshaw|D|Dark pale portrait|dark pale beautiful portraits, eerie
+Tom Hammick|I|Dreamy woodcut|dreamy woodcut landscapes
+Tom Lovell|I|Historical Western|historical Western illustration
+Tom Roberts|P|Australian impressionist|Australian impressionism, sheep shearers
+Tom Thomson|P|Canadian wild tree|Canadian wilderness, bold rhythmic trees, Group of Seven colour
+Tom Whalen|I|Retro geometric poster|retro geometric poster
+Tomasz Alen Kopera|P|Surreal dreamscape|surreal dreamscapes, floating forms, glowing colour
+Tomer Hanuka|I|Moody comic illustration|moody comic illustration, cinematic shadows, rich colour
+Tomi Ungerer|I|Sharp satirical children's|sharp satirical children's illustration
+Tomma Abts|P|Small geometric abstraction|small precise geometric abstraction
+Tomokazu Matsuyama|P|Pop collage painting|pop collage painting, East-West mash
+Tony DiTerlizzi|I|Field-guide fantasy|field-guide fantasy creatures, Victorian detail
+Tony Moore|I|Zombie comic|horror comic art
+Toshiharu Mizutani|D|Fantasy|fantasy digital art
+Toumas Korpi|D|Fantasy landscape|fantasy landscape
+Tove Jansson|I|Nordic round-creature ink|gentle Nordic ink illustration, round creatures, valley
+Tracey Emin|S|Neon handwriting|neon handwritten text, confessional
+Travis Louie|P|Victorian monster portrait|Victorian-style monochrome portraits of monsters
+Tristan Eaton|P|Pop collage mural|pop collage mural, layered characters
+Tsutomu Nihei|I|Megastructure manga|vast megastructure manga, sketchy ink
+Tyler Edlin|D|Fantasy concept|fantasy concept art
+Tyler Shields|F|Provocative colour photo|provocative saturated colour photography
+Tyler West|D|Fantasy|fantasy digital art
+Ub Iwerks|I|Rubber-hose cartoon|1930s rubber-hose cartoon, black and white
+Uemura Shoen|P|Bijin-ga painting|Japanese bijin-ga painting, elegant women in kimono
+Ul Di Rico|D|Fairy-tale digital|fairy-tale digital painting
+Umberto Boccioni|S|Futurist dynamism|futurist dynamism, figures in motion
+Utagawa Hiroshige|I|Ukiyo-e travel landscape|ukiyo-e travel landscape, rain and snow, blue gradients
+Valerie Hegarty|S|Decaying art object|decaying sculpted art objects
+Vhils|S|Carved-wall portrait|portraits carved into walls
+Victo Ngai|I|Intricate flowing illustration|intricate flowing illustration, patterns, rich colour
+Victor Adame Minguez|P|Graphic portrait|graphic portrait painting
+Victor Brauner|P|Totemic surrealism|totemic surrealism
+Victor Medina|D|Fantasy|fantasy digital art
+Victor Moscoso|D|Psychedelic concert poster|psychedelic concert poster, vibrating colour, warped lettering
+Victor Nizovtsev|P|Fairy-tale painting|colourful fairy-tale painting, mermaids
+Victor Vasarely|P|Op-art bulge|op-art bulging grids, colour illusion
+Victoria Crowe|P|Contemplative landscape|contemplative landscape
+Viktor Vasnetsov|P|Russian fairy-tale epic|Russian fairy-tale and epic painting, knights
+Viktoria Gavrilenko|D|Fantasy|fantasy digital art
+Vincent Di Fate|I|Sci-fi technical art|sci-fi technical art, spacecraft
+Vincent Tanguay|D|Fantasy|fantasy digital art
+Vincent Van Gogh|P|Swirling post-impressionism|swirling thick brushstrokes, vivid yellows and blues, starry night energy
+Virgil Finlay|I|Stippled pulp illustration|stippled pulp sci-fi illustration, fine detail
+Vittorio Matteo Corcos|P|Belle Époque portrait|Belle Époque portrait, soft
+Vivian Maier|F|Mid-century street candid|mid-century street candid photography, square format
+Viviane Sassen|F|Graphic shadow fashion photo|graphic shadow-play fashion photography, bold colour
+Vivienne Westwood|S|Punk tartan fashion|punk tartan fashion, corsets
+Vladimir Kush|P|Metaphorical surreal realism|metaphorical surreal realism, butterfly sails
+W. Heath Robinson|I|Contraption cartoon|absurd contraption cartoon, string and pulleys
+W.W. Denslow|I|Early 1900s fantasy book|early 1900s fantasy book illustration, flat colour
+Wadim Kashin|D|Glowing city sketch|glowing city sketches, warm light
+Walt Disney|I|Classic animated feature|classic hand-drawn animated feature, rounded appealing characters, storybook colour
+Walt Kelly|I|Swamp comic strip|swamp comic strip, lush brush ink
+Walter Crane|I|Victorian decorative picture book|Victorian decorative picture book, flat colour, borders
+Walter Kim|D|Fantasy|fantasy digital art
+Walter Langley|P|Newlyn fishing|Newlyn fishing village realism
+Walter Percy Day|P|Matte painting|matte painting landscapes
+Wangechi Mutu|D|Afrofuturist collage|afrofuturist collage, hybrid figures
+Wassily Kandinsky|P|Abstract musical composition|abstract musical composition, circles, lines, vivid colour
+Wayne Barlowe|I|Alien and hell beast|alien and hellish beast illustration, otherworldly anatomy
+Wendy Froud|S|Faerie doll sculpture|faerie doll sculpture, earthy textures
+Wes Anderson|F|Symmetrical pastel film still|perfectly symmetrical pastel film still, centered framing, whimsical retro
+Wilfredo Lam|P|Afro-Cuban cubist jungle|Afro-Cuban cubist jungle, masks and leaves
+Will Barnet|P|Quiet flat-shape figures|quiet flat-shape figures, cats
+Will Eisner|I|Expressive noir comic|expressive noir comic, rain and city
+Willem de Kooning|P|Aggressive gestural abstraction|aggressive gestural abstract expressionism
+Willem van Haecht|P|Art gallery interior|crowded painting-gallery interior
+William Blake|I|Visionary relief print|visionary relief print, muscular spirits, flowing line
+William Eggleston|F|Saturated everyday colour|saturated everyday colour photography, Southern US
+William Etty|P|Academic figure painting|academic figure painting
+William Gropper|P|Social satire|social satire painting
+William Henry Hunt|P|Watercolour still life|watercolour bird's nest still life
+William Hogarth|I|Moral satire engraving|moral satire engraving, crowded scenes
+William Holman Hunt|P|Pre-Raphaelite intense detail|Pre-Raphaelite intense colour and detail
+William Kentridge|I|Charcoal erasure animation|charcoal erasure animation drawing
+William Morris|S|Arts and Crafts pattern|Arts and Crafts pattern, interlaced leaves and birds
+William S. Burroughs|D|Cut-up collage|cut-up collage, shotgun art
+William Steig|I|Wobbly picture book|wobbly gentle picture book
+William Stout|I|Dinosaur illustration|dinosaur and prehistoric illustration
+William Wegman|F|Posed dog photography|posed dog portrait photography, deadpan
+William Zorach|S|Carved stone figure|carved stone figure
+William-Adolphe Bouguereau|P|Academic idealized figure|academic idealized figures, porcelain skin, soft light
+Wim Crouwel|D|Grid typography poster|grid-based modernist typography poster
+Wim Wenders|F|Road-movie colour photo|road-movie colour photography, empty landscapes
+Winslow Homer|P|Dramatic sea and watercolour|dramatic sea and watercolour, fishermen
+Winsor McCay|I|Art Nouveau dream comic|Art Nouveau dream comic strip, giant architecture
+Wojciech Ostrycharz|D|Fantasy|fantasy digital art
+Wolf Kahn|P|Glowing colour landscape|glowing colour landscapes, barns and trees
+Wolfgang Tillmans|F|Casual intimate photography|casual intimate contemporary photography
+Worthington Whittredge|P|Hudson River forest interior|Hudson River forest interior
+Yaacov Agam|S|Kinetic op art|kinetic op art, shifting colour
+Yang Jialun|D|Fantasy|fantasy digital art
+Yanjun Cheng|D|Pastel dreamy portrait|pastel dreamy digital portraits
+Yasuo Kuniyoshi|P|Melancholy modernist|melancholy American modernism
+Yasushi Nirasawa|D|Biomechanical creature|biomechanical creature design
+Yasutomo Oka|P|Japanese figure painting|Japanese figure painting
+Yayi Morales|D|Fantasy|fantasy digital art
+Yayoi Kusama|S|Polka-dot infinity|endless polka dots, infinity mirror rooms, pumpkins
+Yiannis Moralis|P|Greek modernist|Greek modernism, geometric figures
+Yinka Shonibare|S|Batik-fabric Victorian figure|headless Victorian figures in Dutch-wax batik fabric
+Yohann Schepacz|D|Fantasy|fantasy digital art
+Yoji Shinkawa|I|Brushy mecha ink|brushy ink mecha and soldier designs, splashes
+Yoshitaka Amano|I|Ethereal flowing fantasy|ethereal flowing fantasy, delicate line, pale watercolour, ornate figures
+Yoshiyuki Tomino|I|Real-robot anime|real-robot anime design
+Yue Minjun|P|Laughing figure pop|grinning laughing figures, bright pink, cynical realism
+Yuri Ivanovich Pimenov|P|Soviet modern life|Soviet modern-life painting, fresh colour
+Yuumei|D|Emotional environmental art|emotional environmental digital art, soft light
+Yves Klein|P|International Klein blue|deep ultramarine monochrome, body prints
+Yves Tanguy|P|Biomorphic surreal plain|biomorphic surreal plains, smooth objects
+Zack Snyder|F|Desaturated epic film still|desaturated epic film still, slow-motion, high contrast
+Zaha Hadid|S|Fluid parametric architecture|fluid parametric architecture, sweeping curves
+Zanele Muholi|F|High-contrast self-portrait|high-contrast black and white self-portrait, props as headwear
+Zdzisław Beksiński|P|Dystopian surreal decay|dystopian surreal decay, skeletal forms, golden haze
+Zeen Chin|D|Fantasy|fantasy digital art
+Zhang Kechun|F|Muted Chinese landscape|muted pastel Chinese landscape photography
+Zhelong Xu|D|3D fantasy render|3D fantasy render
+Zhichao Cai|D|Fantasy|fantasy digital art
+Zinaida Serebriakova|P|Russian warm intimate|warm intimate Russian painting
+teamLab|S|Immersive digital installation|immersive digital art installation, flowing light
+theCHAMBA|D|Fantasy|fantasy digital art
+tokyogenso|D|Dreamy Japanese digital|dreamy Japanese digital art
+Élisabeth Vigée Le Brun|P|Rococo portrait|Rococo portrait, soft natural grace
+Émile Bernard|P|Cloisonnism|cloisonnism, flat colour, dark outlines
+Émile Gallé|S|Art Nouveau glass|Art Nouveau cameo glass, plants and insects
+Étienne-Louis Boullée|S|Visionary neoclassical architecture|visionary neoclassical architecture, vast domes
+“Friedensreich Regentag|S|Colourful wavy architecture|colourful wavy architecture, spirals, onion domes, trees on roofs
+Gustav Klimt|P|Gilded Secession portrait|decadent ornamental patterning, gold leaf, mandala-like designs, flat jewel-like mosaic backgrounds
+# (artist-named styles in the other packs, not in the artists file)
+Cai Guo-Qiang|S|Gunpowder and firework art|gunpowder drawings and fireworks, explosive light, flowing smoke
+Caravaggio|P|Stark Baroque chiaroscuro|stark chiaroscuro, figures in black darkness, raw realism
+Cecily Brown|P|Lush gestural figuration|lush painterly fields, half-hidden figures, gestural energy
+Charles Ray|S|Uncanny mannequin sculpture|uncanny hyperreal mannequins, unsettling scale
+Diego Velazquez|P|Spanish court portrait|Spanish Golden Age court portrait, loose silvery brushwork, dark backgrounds
+Ed Ruscha|P|Deadpan word painting|deadpan words over gradient skies, highways, cinematic flatness
+El Anatsui|S|Shimmering bottle-cap tapestry|shimmering metal tapestries from bottle caps, folded grids
+Francisco Goya|P|Dark Spanish romanticism|dark Spanish romanticism, black paintings, nightmares
+Gabriel Orozco|S|Poetic everyday intervention|poetic everyday objects, subtle interventions
+Georg Baselitz|P|Upside-down expressionism|upside-down figures, rough expressive paint
+Georgia O'Keeffe|P|Magnified flower painting|magnified flowers, smooth gradients, desert bones and hills
+Glenn Ligon|P|Stencilled text painting|stencilled text smudging into darkness
+Jean-Honore Fragonard|P|Rococo romance painting|playful romance, Rococo delights, breezy brushwork, pastel gardens
+Jenny Holzer|S|LED truism sign|scrolling LED text signs, truisms, projected words
+John Baldessari|D|Dot-covered faces collage|photos with faces covered by coloured dots, wry text
+Kara Walker|I|Cut-paper silhouette tableau|black cut-paper silhouettes, antebellum tableaux
+Kerry James Marshall|P|Deep-black figure painting|very dark-skinned figures, flat patterns, art-historical scenes
+Kiki Smith|S|Mythic feminine sculpture|mythic feminine figures, folklore, delicate materials
+Mark Bradford|P|Layered paper-map abstraction|layered sanded paper, dense map-like grids
+Mark Grotjahn|P|Radiating butterfly stripes|radiating coloured stripes and bands, optical vibration
+Martin Puryear|S|Handcrafted wood form|handcrafted wooden organic abstract forms
+Maurizio Cattelan|S|Absurd provocative sculpture|absurd provocative hyperreal sculpture, dark humour
+Michelangelo|P|High Renaissance muscular|High Renaissance muscular figures, sculptural fresco
+Mona Hatoum|S|Menacing domestic object|menacing domestic objects, charged minimalism
+Neo Rauch|P|Enigmatic socialist-realist dream|enigmatic narrative painting, socialist-realist figures, dream logic
+Nicole Eisenman|P|Raw carnivalesque figures|raw carnivalesque figures, bold colour, humour
+Paul Cezanne|P|Post-impressionist structure|post-impressionist structure, apples and mountains, constructive strokes
+Rachel Whiteread|S|Cast negative space|casts of the space inside rooms and stairs, ghostly solids
+Rashid Johnson|S|Ritual-material installation|shea butter, plants and mirrored tiles, ritual materials
+Rembrandt|P|Golden chiaroscuro portrait|warm golden chiaroscuro portrait, glowing face from darkness, rich browns
+Richard Serra|S|Towering steel curves|towering curved weathering-steel walls, massive scale
+Richard Tuttle|S|Humble poetic object|humble poetic small objects, wire and cloth
+Robert Gober|S|Uncanny everyday object|uncanny cast everyday objects, sinks and legs
+Sarah Sze|S|Fragile object constellation|fragile constellations of everyday objects, precarious balance
+Shirin Neshat|F|Calligraphy-covered portrait|black and white portraits overlaid with Persian calligraphy
+Tamara de Lempicka|P|Art Deco glamour portrait|Art Deco glamour portrait, metallic smooth forms, sharp shadows
+Vija Celmins|P|Meticulous ocean and stars|meticulous grey oceans, starfields and spiderwebs

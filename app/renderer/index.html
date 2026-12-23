@@ -570,7 +570,7 @@
         </div>
         <div v-if="ptool === 'zstyle'" class="wild-panel ptool-panel zstyle-panel">
           <div class="zstyle-top">
-            <div class="seg zstyle-tabs"><button v-for="c in ['Popular', 'All', 'Favourites', 'Photo', 'Illustration', 'Art', 'Design', 'Wild', 'Effects', 'Library']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''" :title="c === 'Library' ? 'About 2,200 more styles in ' + (LIB_CATS().length) + ' categories (lighting, mood, camera, places, horror, fantasy, art movements…), from the SDXL Prompt Styler packs, tidied for FLUX.2 Klein and Z-Image' : ''">{{ {Popular: '★ Popular', Favourites: '♥ Favourites', Library: '📚 Library'}[c] || c }}</button></div>
+            <div class="seg zstyle-tabs"><button v-for="c in ['Popular', 'All', 'Favourites', 'Photo', 'Illustration', 'Art', 'Design', 'Wild', 'Effects', 'Library']" :key="c" :class="{on: zstyle.cat === c && !zstyle.q}" @click="zstyle.cat = c; zstyle.q = ''" :title="c === 'Library' ? 'About 3,850 more styles in ' + (LIB_CATS().length) + ' categories (lighting, mood, camera, places, horror, fantasy, art movements, artists\' looks in plain words…), from the SDXL Prompt Styler packs, tidied for FLUX.2 Klein and Z-Image' : ''">{{ {Popular: '★ Popular', Favourites: '♥ Favourites', Library: '📚 Library'}[c] || c }}</button></div>
             <select v-if="zstyle.cat === 'Library' && !zstyle.q" v-model="zstyle.lcat" class="zstyle-libcat" aria-label="Library category">
               <option v-for="c in LIB_CATS()" :key="'lc' + c[0]" :value="c[0]">{{ c[0] }} ({{ c[1] }})</option></select>
             <input v-model="zstyle.q" type="search" :placeholder="zstyle.cat === 'Library' ? 'Search the library…' : 'Search styles…'" class="zstyle-search">
@@ -8217,7 +8217,7 @@
       <li><b>Create:</b> pick a model, type what you want to see, press <b>Generate</b> (⌘↵). The first time, the model downloads once.</li>
       <li>Add <b>LoRAs</b> for a style or character (their trigger words are added for you) and pick a <b>size</b> with the Max size switch. Turn the knobs (drag or scroll), or click the amber number under a knob to type an exact value.</li>
       <li>Your images appear on the right and are saved in the <b>Library</b>.</li>
-      <li><b>🎨 Styles</b> wrap your prompt in a look: pick a card, click it again to take it off. The <b>📚 Library</b> tab has about 2,200 more (lighting, mood, camera, time of day, places, horror, fantasy, art movements, crafts…): choose a category from its menu or search them. A library style's negative words are added only for models that read a negative (SD 1.5, SDXL, or a CFG above 1.5).</li>
+      <li><b>🎨 Styles</b> wrap your prompt in a look: pick a card, click it again to take it off. The <b>📚 Library</b> tab has about 3,850 more (lighting, mood, camera, time of day, places, horror, fantasy, art movements, crafts, and artists' looks described in plain words): choose a category from its menu or search them. A library style's negative words are added only for models that read a negative (SD 1.5, SDXL, or a CFG above 1.5). Adult and gory library styles show only while Hide NSFW is off.</li>
     </ol>
 
     <h2>The tabs <span class="hint">click one to learn more</span></h2>

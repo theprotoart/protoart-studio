@@ -2557,7 +2557,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
-              "<b>📚 Style library</b> (Create → 🎨 Styles → <b>📚 Library</b>): about 2,200 more styles in 46 categories (lighting, mood, camera, time of day, focus, places, architecture, fashion, horror, fantasy settings, mythical creatures, art movements, crafts, music, sports, Celtic and Nordic art…), picked from a category menu or found by search; the main search finds them too, after ours. They come from the SDXL Prompt Styler packs (twri, wolfden and Three Headed Monkey, MIT), cleaned up for FLUX.2 Klein, Z-Image and the other new models: SDXL weight brackets and filler words are gone, copies are merged, artist names are left out and brand or franchise names are replaced by plain descriptions. Their negative words go in only for models that read a negative. They can be ♥ favourited, previewed with 🐶 Make previews and ▶ Run like the others.",
+              "<b>📚 Style library</b> (Create → 🎨 Styles → <b>📚 Library</b>): about 3,850 more styles in 54 categories, picked from a category menu or found by search (the main search finds them too, after ours). Lighting, mood, camera, time of day, focus, places, architecture, fashion, horror, fantasy settings, mythical creatures, art movements, crafts, music, sports, Celtic and Nordic art, <b>Underground cities</b>, and about 1,560 <b>artists' looks</b> (painters from old masters to today, illustration and comics, photographers, sculpture and design, digital and concept art), each described in plain words instead of an artist's name, which also suits FLUX.2 Klein and Z-Image better. They come from the SDXL Prompt Styler packs (twri, wolfden and Three Headed Monkey, MIT), cleaned up for the new models: SDXL weight brackets and filler words are gone, copies are merged (a name a style had in the packs still finds it in search), and brand or franchise names are replaced by plain descriptions. <b>Adult and gory styles</b> (boudoir, erotic and naturist photography, torture and gore horror) show only while <b>Hide NSFW</b> is off. A style's negative words go in only for models that read a negative. Library styles can be ♥ favourited, previewed with 🐶 Make previews and ▶ Run like the others.",
               "<b>🫥 Find hidden parts (mask)</b> (Image to image → ✨ Edit with words → 🛠 recipes, and in Chain): a mask of the whole of something, including the parts hidden behind other things (a person behind a table, a cup behind a hand), with nomadoor's FLUX.2 Klein 9B Schematic LoRA (downloaded the first time, FLUX non-commercial). Say what to outline. It's made for FLUX.2 Klein 9B Base (32 GB+ Macs) and uses it when it's on the Mac, otherwise the fast Klein 9B, which may not behave as well; experimental, best on one clear subject. <b>Sampler menus in Chain steps and Image to image's edit</b> are now grouped like Create's: ⚡ Fastest and ★ Best quality for the model, then the rest by what they're for, each with its ~steps.",
               "<b>🏷 Not listed, or the wrong type?</b>: beside every place you pick LoRAs for a model in Image to image (🧑 Head swap's LoRA menu, Edit with words, 🔍 Add detail, the 🧬 LoRA boxes in Add detail and Face swap) and in Chain steps, a link opens a small <b>Fix a LoRA's type</b> window: find your LoRA, see the type it was taken for, and click the model it was really made for (the one that place needs is outlined). It's then listed in the right places straight away; a type you set stays set (changing it here unlocks it first), and the file can move into that type's LoRA folder.",
               "<b>🧬 Your own head-swap LoRA</b> (Image to image → Face &amp; head swap → 🧑 Head swap, and the other swap recipes with a LoRA): a <b>LoRA</b> menu under the recipe: its own (BFS, built in) or one of yours made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2). Yours runs on the edit model of its type with the recipe's words (change them to your LoRA's trigger words if it has any); the choice is remembered for each recipe.",
@@ -16877,20 +16877,26 @@ const protoartApp = createApp({
       this.form.prompt = ex.text;
       this.film.applied = null;
     },
-    LIB_CATS() { return window.LIB_STYLE_CATS || []; },  // 📚 [category, count] for the Library's menu
-    libStyles() {  // 📚 the style library (style_library.js: ~2,200 styles from the SDXL Prompt Styler packs, cleaned up), marked lib
+    LIB_CATS() {  // 📚 [category, count] for the Library's menu (NSFW styles counted only while Hide NSFW is off)
+      const off = this.hideNsfw || this.opts.sfw_mode;
+      return (window.LIB_STYLE_CATS || []).map(([c, n, sfw]) => [c, off ? sfw : n]).filter((c) => c[1] > 0);
+    },
+    libStyles() {  // 📚 the style library (style_library.js, from the SDXL Prompt Styler packs, cleaned up), marked lib; NSFW ones only while Hide NSFW is off
       const L = window.LIB_STYLES || [];
       if (L.length && !L[0].lib) L.forEach((S) => { S.lib = true; });
-      return L;
+      return this.hideNsfw || this.opts.sfw_mode ? L.filter((S) => !S.nsfw) : L;
+    },
+    libMatch(S, q) {  // 📚 search: the name, its category, or a name it had in the original packs (so old workflows' names still find it)
+      return S.name.toLowerCase().includes(q) || S.cat.toLowerCase().includes(q) || (S.aka || []).some((a) => a.toLowerCase().includes(q));
     },
     zstyleList() {  // 🎨 the styles in the picked tab (All, ★ Popular, ♥ Favourites, 📚 Library or a category), or matching the search
       const every = window.Z_STYLES || [], q = (this.zstyle.q || "").trim().toLowerCase(), c = this.zstyle.cat;
       const lib = this.libStyles();
       if (c === "Favourites" && !q) return [...every, ...lib].filter((S) => this.styleFavs.includes(this.styleId(S)));  // (yours, even retired)
       const all = every.filter((S) => !this.styleRetired(S));
-      if (q && c === "Library") return lib.filter((S) => S.name.toLowerCase().includes(q) || S.cat.toLowerCase().includes(q)).slice(0, 300);
+      if (q && c === "Library") return lib.filter((S) => this.libMatch(S, q)).slice(0, 300);
       if (q) return [...all.filter((S) => S.name.toLowerCase().includes(q) || this.zstyleLabel(S).toLowerCase().includes(q) || S.cat.toLowerCase() === q),
-                     ...lib.filter((S) => S.name.toLowerCase().includes(q)).slice(0, 200)];  // (the library's after ours)
+                     ...lib.filter((S) => S.name.toLowerCase().includes(q) || (S.aka || []).some((a) => a.toLowerCase().includes(q))).slice(0, 200)];  // (the library's after ours)
       if (c === "Library") return lib.filter((S) => S.cat === this.zstyle.lcat);
       if (c === "All") return all;
       if (c === "Popular") return all.filter((S) => STYLE_POPULAR.includes(S.cat + "/" + S.name));
@@ -17064,6 +17070,7 @@ const protoartApp = createApp({
         this.status = `🎨 ${this.zstyleLabel(S)} set in the caption's style (style_medium, artistic_style)`;
         return;
       }
+      if (S.lib && S.nsfw && (this.hideNsfw || this.opts.sfw_mode)) return;  // (an NSFW library style can't go on while NSFW is hidden)
       if (S.lib) {  // 📚 a library style: your words between its own; its negative only where the model reads one
         const readsNeg = SD_FAMILIES.includes(this.family) || Number(f.cfg) > 1.5;
         const neg = readsNeg && S.neg ? ((f.negative_prompt || "").trim() ? ", " : "") + S.neg : "";
