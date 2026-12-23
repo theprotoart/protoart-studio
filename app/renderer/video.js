@@ -299,7 +299,7 @@
       },
       vidMoreSizeName(w, h) { return w === h ? `${w}` : `${w}×${h}`; },
       // ➕ Continue a clip: the next part starts where it ends (its last ~0.9 s of motion and sound carry on), at its size
-      vidCanContinue(r) { return !!(r.settings && r.settings.latents && r.settings.enlarge_how !== "steppe"); },
+      vidCanContinue(r) { return !!(r.settings && (r.settings.latents || r.settings.pc_continue) && r.settings.enlarge_how !== "steppe"); },  // (🖥 the PC continues from the clip itself)
       vidContinue(r) {
         const s = r.settings || {};
         this.vid.cont = r;

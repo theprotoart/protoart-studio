@@ -472,9 +472,17 @@ def train(engine, args, emit, cancel_event, lora_dir):
                          "Pick a base model of the same kind it was trained on.")
     import mlx_train
     import platform_info
-    if platform_info.IS_PC and spec and mlx_train.kind_of(spec):  # 🖥 the Mac trains these with MLX (mflux's trainer)
-        raise TrainError(f"LoRA training for {spec['label'].split(' · ')[0]} isn't on Protoart Studio PC yet: train "
-                         "SD 1.5 or SDXL LoRAs here (on the graphics card), or train this one on a Mac.")
+    import pc_train
+    if platform_info.IS_PC and spec and pc_train.arch_for(spec) and spec.get("family") not in ("sd15", "sdxl"):
+        # 🖥 the newer models on the NVIDIA card: Ostris's AI Toolkit (the Mac trains them with MLX, mflux's trainer)
+        try:
+            res = pc_train.train(spec, items, _caption_for, args, name, final_path, emit, cancel_event)
+            forget_stop(name)
+            return res
+        except pc_train.Cancelled:
+            raise _Cancelled()
+        except pc_train.TrainError as e:
+            raise TrainError(str(e))
     if spec and mlx_train.kind_of(spec):
         # ERNIE, FLUX.2 Klein and Z-Image Turbo on the fast engine: QLoRA on the 4-bit model (mflux's trainer)
         import paths as _paths

@@ -35,8 +35,9 @@ def test_pc_list_keeps_the_mac_ids_on_diffusers():
                  "flux3_klein_mlx_q4", "qwen21_turbo_mlx_q4", "krea2_turbo_mlx_q4", "fibo2_turbo_mlx_q4",
                  "ideogram4_mlx_q4", "ernie_turbo_mlx_q4", "flux_fill_mlx", "flux_schnell_mlx_q4", "h3_image"):
         assert kept in pc, kept
-    for gone in ("moss_turbo_mlx", "kromoss_mlx"):
-        assert gone not in pc, gone
+    assert "kromoss_mlx" not in pc
+    assert pc["moss_mlx"]["mlx_repo"] == "OpenMOSS-Team/MOSS-Image-SFT" and not pc["moss_mlx"]["moss"]
+    assert pc["moss_base_mlx"]["mlx_base"] == "moss-image-base" and pc["moss_turbo_mlx"]["kept_as"] == "moss_mlx"
     for twin in ("flux_schnell_mlx_q3", "krea2_turbo_mlx_mixed", "ideogram4_mlx_q3", "flux_dev_mlx_q4"):
         assert pc[twin]["kept_as"] in pc and not pc[pc[twin]["kept_as"]].get("kept_as")  # usable, listed once
     assert "flux_dev_mlx_q8" in pc and not pc["flux_dev_mlx_q8"].get("kept_as")  # (Add detail's FLUX.1 upscaler model)
@@ -65,7 +66,7 @@ def test_all_models_follows_the_edition():
     try:
         platform_info.IS_PC = True
         m = engine.all_models()
-        assert m["zimage_turbo_mlx_q4"]["mlx_repo"] == "Tongyi-MAI/Z-Image-Turbo" and "moss_turbo_mlx" not in m
+        assert m["zimage_turbo_mlx_q4"]["mlx_repo"] == "Tongyi-MAI/Z-Image-Turbo" and "kromoss_mlx" not in m
         platform_info.IS_PC = False
         m = engine.all_models()
         assert m["zimage_turbo_mlx_q4"]["mlx_repo"].startswith("mflux-community/") and "moss_turbo_mlx" in m
@@ -141,12 +142,59 @@ def test_pc_video_and_h3_are_wired():
     src = (R / "backend" / "engine.py").read_text()
     assert "pc_h3.clip(prompt" in src and "pc_h3.picture(p_run" in src and "pc_video.clip(mid" in src
     import pc_video
-    assert set(pc_video.PC_MODELS) == {"ltx23_q4", "wan22_5b"}
+    assert set(pc_video.PC_MODELS) == {"ltx23_q4", "wan22_5b", "ltx25_q4"}
     import video_more
     old = platform_info.IS_PC
     try:
         platform_info.IS_PC = True
-        ids = [c["id"] for c in video_more.choices(64)]
-        assert ids == ["ltx23_q4", "wan22_5b"] and video_more.ready("ltx23_q4") and not video_more.needs_ffmpeg("ltx23_q4")
+        by = {c["id"]: c for c in video_more.choices(48)}
+        assert set(by) == {"ltx23_q4", "wan22_5b", "ltx25_q4"} and not by["ltx25_q4"]["fits"] and by["wan22_5b"]["fits"]
+        assert True and video_more.ready("ltx23_q4") and not video_more.needs_ffmpeg("ltx23_q4")
     finally:
         platform_info.IS_PC = old
+
+
+def test_pc_h3_continue_joins_the_clips(tmp_path):
+    import wave
+    import numpy as np
+    import pc_h3
+    from PIL import Image
+    frames = [Image.new("RGB", (64, 32), (i * 20, 0, 0)) for i in range(5)]
+    pc_h3._write_mp4(frames, tmp_path / "a.mp4")
+    pc_h3._write_mp4(frames[::-1], tmp_path / "b.mp4")
+    last = pc_h3._last_frame(tmp_path / "a.mp4")
+    assert last.size == (64, 32)
+    n = pc_h3._join(tmp_path / "a.mp4", tmp_path / "b.mp4", tmp_path / "ab.mp4")
+    assert n == 9  # 5 + 5, less the new part's first frame (the same picture as the clip's last)
+    pc_h3._write_wav(np.zeros((2, 4800), np.float32), 48000, tmp_path / "a.wav")
+    pc_h3._write_wav(np.zeros((2, 4800), np.float32), 48000, tmp_path / "b.wav")
+    pc_h3._join_wav(tmp_path / "a.wav", tmp_path / "b.wav", tmp_path / "ab.wav")
+    with wave.open(str(tmp_path / "ab.wav")) as w:
+        assert w.getnframes() == 4800 + 4800 - 2000 and w.getnchannels() == 2
+
+
+def test_pc_training_uses_ai_toolkit(tmp_path):
+    import json
+    import pc_train
+    assert len(pc_train.AITK["commit"]) == 40
+    assert pc_train.arch_for({"family": "flux2", "mlx_base": "flux2-klein-9b"})[0] == "flux2_klein_9b"
+    assert pc_train.arch_for({"family": "flux2", "mlx_base": "flux2-klein-4b"})[0] == "flux2_klein_4b"
+    assert pc_train.arch_for({"family": "zimage"})[0] == "zimage" and pc_train.arch_for({"family": "moss"})[0] == "moss_image"
+    assert pc_train.arch_for({"family": "sd15"}) is None  # (SD 1.5 / SDXL: the app's own PyTorch trainer)
+    (tmp_path / "requirements_base.txt").write_text(
+        "torch==2.6\ntorchao==0.10.0\ngit+https://github.com/huggingface/diffusers.git@c943837899b16cbae2f619b8dd4f7bb6f07dd81a\n"
+        "#comment\npeft==0.18.1\n")
+    (tmp_path / "requirements.txt").write_text("-r requirements_base.txt\nscipy==1.12.0\n")
+    r = pc_train._requirements(tmp_path)
+    assert "torch==2.6" not in r and "torchao==0.10.0" in r and "scipy==1.12.0" in r and "peft==0.18.1" in r
+    assert "diffusers @ https://github.com/huggingface/diffusers/archive/c943837899b16cbae2f619b8dd4f7bb6f07dd81a.zip" in r
+    cfg = pc_train.job_config("me", "zimage", "Tongyi-MAI/Z-Image-Turbo", tmp_path / "d", tmp_path / "o", 800, 1e-4, 16,
+                              1024, "ohwx")
+    p = cfg["config"]["process"][0]
+    assert p["model"]["arch"] == "zimage" and p["train"]["steps"] == 800 and p["network"]["linear"] == 16
+    assert p["datasets"][0]["caption_ext"] == "txt" and p["train"]["disable_sampling"]
+    json.dumps(cfg)  # (written as JSON, which AI Toolkit's YAML reader reads)
+    src = (R / "backend" / "trainer.py").read_text()
+    assert "pc_train.train(spec, items, _caption_for" in src
+    m = pc_train.STEP_RE.search("training:  12%|█▏        | 96/800 [01:02<07:40,  1.53it/s, lr: 1.0e-04 loss: 3.1e-01]")
+    assert m and m.group(1) == "96" and m.group(2) == "800"

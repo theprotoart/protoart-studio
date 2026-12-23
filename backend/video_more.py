@@ -109,7 +109,8 @@ def choices(ram=None):
             import pc_video
             if mid not in pc_video.PC_MODELS:
                 continue
-            m = dict(m, label=m["label"].replace(" · 4-bit", "").replace(" · 8-bit", "") + " · NVIDIA", min_ram_gb=32)
+            m = dict(m, label=m["label"].replace(" · 4-bit", "").replace(" · 8-bit", "") + " · NVIDIA",
+                     min_ram_gb=pc_video.PC_MODELS[mid].get("min_ram_gb", 32))
         fits = ram >= m["min_ram_gb"]
         out.append({"id": mid, "label": m["label"], "engine": m["engine"], "audio": m["audio"], "fits": fits,
                     "download_gb": m["download_gb"], "min_ram_gb": m["min_ram_gb"], "note": m["note"],

@@ -2561,7 +2561,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
-              "<b>🖥 Protoart Studio PC</b>: a Windows version for PCs with an NVIDIA graphics card, made from the same code as this app (now <b>Protoart Studio Mac</b>: the badge says PA-1 Mac). It has the same models as the Mac, each running on the graphics card from its maker's own files: FLUX.1, FLUX.2 Klein, FLUX 3 Klein, Z-Image, ERNIE, Qwen-Image 2.1, Krea 2, FIBO 2.0, Ideogram 4, MiniMax-H3 pictures and clips, LTX-2.3 and Wan 2.2 video, SD 1.5, SDXL and Anima, with edits, inpainting, Expand and your LoRAs. A few Mac extras come later (MOSS-Image, LTX-2.5, SeedVR2, Steppe, LoRA training for the newer models). Nothing changes on your Mac",
+              "<b>🖥 Protoart Studio PC</b>: a Windows version for PCs with an NVIDIA graphics card, made from the same code as this app (now <b>Protoart Studio Mac</b>: the badge says PA-1 Mac). It has the same models as the Mac, each running on the graphics card from its maker's own files: FLUX.1, FLUX.2 Klein, FLUX 3 Klein, Z-Image, ERNIE, Qwen-Image 2.1, Krea 2, FIBO 2.0, Ideogram 4, MiniMax-H3 pictures and clips, LTX-2.3 and Wan 2.2 video, SD 1.5, SDXL and Anima, with edits, inpainting, Expand and your LoRAs. MOSS-Image, LTX-2.5, 🌾 Steppe, ✍️ FIBO captions, ✂️ see-through pictures, ➕ continuing clips, 🧬 RefMods and LoRA training for every newer model are there too (only 🌱 SeedVR2 is still Mac-only). Nothing changes on your Mac",
               "<b>🎬 ⚡ Faster and ✨ Crisp video decoders</b> (🎬 Video → MiniMax H3 → <b>Decoder</b>, Macs with 16 GB+): the last stage of a clip, where it's turned into frames, can now use <b>⚡ Faster</b> (NVIDIA's Sol-H3-VAE, a smaller decoder close to the standard one) or <b>✨ Crisp</b> (CrispVAE by indhic-ai: Sol fine-tuned to bring back skin pores, hair and fabric; crisper, not closer to the standard look). Each is downloaded the first time (about 3.3 GB / 1.7 GB) and runs on your Mac's GPU; the sound is unchanged. Their quoted speed-ups were measured on an NVIDIA card: how much quicker they are on a Mac depends on the Mac",
               "<b>🧱🧱 MiniMax-H3 at full BF16 on Macs with 64 GB+</b>: the original, uncompressed weights, not only the 4-bit and 8-bit copies. Create → MiniMax-H3-Image → under ⚡ Speed, tick <b>🧱🧱 Full BF16 (original)</b> (the 40 GB picture model and the 52 GB BF16 prompt reader, about 92 GB downloaded the first time you make a picture with it). 🎬 Video → MiniMax H3 gets a <b>Model copy</b> row on 32 GB+ Macs: 4-bit (quickest), <b>🧱 8-bit</b> (the files you already have, read as they are; 32 GB+) and <b>🧱🧱 Full BF16</b> (64 GB+; about 40 GB the first time, checked before it's used). Smaller copies are kept, and a Mac without the memory uses the next one down",
               "<b>📐 Each model starts on its own ★ size</b>: picking a model in Create now sets its recommended (★) size in the shape you were on, with its own steps and guidance: MOSS-Image, MiniMax-H3 (1088 × 1456 for a portrait), Z-Image (832 × 1248), ERNIE (848 × 1264)… and the stars in the size row are that model's. Macs with less memory start one size down. <b>★ Use it</b> beside “Best for …” puts the ★ size back any time",
@@ -3897,7 +3897,8 @@ const protoartApp = createApp({
               "<b>What it is</b>: the same app for Windows 10 / 11 PCs with an NVIDIA graphics card (GeForce GTX 10-series or newer, an up-to-date driver). Same tabs, same models, same Library; the badge says <b>PA-1 PC</b> (the Mac's says PA-1 Mac). Unzip it anywhere and open “Protoart Studio PC.exe”.",
               "<b>First start</b>: press <b>⬇ Set it up now</b> on the banner: the NVIDIA engine (PyTorch with CUDA, about 3 GB) is downloaded once, then the engine restarts.",
               "<b>Models</b>: each runs from its maker's own files on the graphics card (labelled “· NVIDIA”), downloaded the first time you use it; gated ones (FLUX.1 Dev / Fill, FLUX.2 Klein 9B…) need their licence accepted on Hugging Face and your token in Settings. On cards with less video memory than a model wants, only the part working is kept on the card (slower, but it runs). MiniMax-H3 needs a PC with 64 GB of memory; LTX-2.3 and Wan 2.2 video 32 GB.",
-              "<b>Not on the PC yet</b>: MOSS-Image, LTX-2.5, SeedVR2, 🌾 Steppe, see-through Klein pictures, ➕ continuing a MiniMax H3 clip, RefMods, and LoRA training for the newer models (SD 1.5 and SDXL LoRAs train on the PC). Where you'd use one, the app says it isn't on the PC yet."] },
+              "<b>Training on the PC</b>: SD 1.5 and SDXL train with the app's own trainer; FLUX.2 Klein, FLUX 3 Klein, Z-Image, ERNIE, Qwen-Image 2.1, Krea 2, MOSS-Image and Ideogram 4 with Ostris's AI Toolkit, set up the first time you train one (about 6 GB, its own folder). 🎬 ➕ Continue starts the new part from the clip's last frame; 🧬 RefMods go in as their pictures.",
+              "<b>Not on the PC yet</b>: 🌱 SeedVR2 (Tools → upscalers): the app says so where you'd use it; Real-ESRGAN and the other upscalers work."] },
             { h: "🧱 Full models (Base) on Macs with more memory", items: [
               "Most fast models are a sped-up (Turbo / distilled) version of a full model. On a Mac with enough memory you can use the full one: pick a model in Create, and if its full version fits your Mac a line under the model says so: press <b>Use the full model</b> (it downloads the first time you press Generate). Or find them in 📦 Models (names with <b>Base</b>, <b>Raw</b> or <b>Dev</b>).",
               "Which need what: Z-Image Base, ERNIE-Image Base, FLUX.2 Klein 4B Base, FLUX 3 Image Klein Base and FLUX.1 Dev 4-bit on 16 GB; FLUX.2 Klein 9B Base on 32 GB; Krea 2 Raw on 48 GB. MiniMax-H3-Image: tick <b>🧱 Full 8-bit model</b> under ⚡ Speed (32 GB), or <b>🧱🧱 Full BF16 (original)</b> for the uncompressed model (64 GB; about 92 GB to download once). 🎬 Video's MiniMax H3: <b>Model copy</b> → 🧱 8-bit (32 GB) or 🧱🧱 Full BF16 (64 GB; about 40 GB once). MOSS-Image: “best quality (50 steps)”.",
@@ -5326,12 +5327,16 @@ const protoartApp = createApp({
         { name: "Pony (tag prompts)", models: by((m) => sdKind(m) === "Pony") },
         { name: "Animagine (tag prompts)", models: by((m) => sdKind(m) === "Animagine") },
         { name: "SDXL", models: by((m) => m.family === "sdxl" && sdKind(m) === "SDXL") },
-        { name: "FLUX.2 Klein · ⚡ fast engine", models: by((m) => m.family === "flux2" && m.engine === "mlx") },
-        { name: "Z-Image Turbo · ⚡ fast engine", models: by((m) => m.family === "zimage" && m.engine === "mlx") },
-        { name: "Krea 2 · ⚡ fast engine (32 GB+)", models: by((m) => m.family === "krea2" && m.engine === "mlx" && !m.krea2_mixed) },
-        { name: "ERNIE · ⚡ fast engine (4-bit: trains on smaller Macs)", models: by((m) => m.family === "ernie" && m.engine === "mlx") },
+        { name: this.isPC() ? "FLUX.2 Klein · NVIDIA" : "FLUX.2 Klein · ⚡ fast engine", models: by((m) => m.family === "flux2" && m.engine === "mlx") },
+        { name: this.isPC() ? "Z-Image Turbo · NVIDIA" : "Z-Image Turbo · ⚡ fast engine", models: by((m) => m.family === "zimage" && m.engine === "mlx") },
+        { name: this.isPC() ? "Krea 2 · NVIDIA" : "Krea 2 · ⚡ fast engine (32 GB+)", models: by((m) => m.family === "krea2" && m.engine === "mlx" && !m.krea2_mixed) },
+        { name: this.isPC() ? "ERNIE · NVIDIA" : "ERNIE · ⚡ fast engine (4-bit: trains on smaller Macs)", models: by((m) => m.family === "ernie" && m.engine === "mlx") },
         { name: "ERNIE (full precision: 32 GB+)", models: by((m) => m.family === "ernie" && m.engine !== "mlx") },
-        { name: "Other", models: by((m) => !["sd15", "sdxl", "ernie", "flux2", "zimage", "krea2"].includes(m.family)) },
+        ...(this.isPC() ? [{ name: "FLUX 3 Klein · NVIDIA", models: by((m) => m.family === "flux3") },
+                           { name: "Qwen-Image 2.1 · NVIDIA", models: by((m) => m.family === "qwen21") },
+                           { name: "MOSS-Image · NVIDIA", models: by((m) => m.family === "moss") },
+                           { name: "Ideogram 4 · NVIDIA", models: by((m) => m.family === "ideogram4") }] : []),
+        { name: "Other", models: by((m) => !["sd15", "sdxl", "ernie", "flux2", "zimage", "krea2", ...(this.isPC() ? ["flux3", "qwen21", "moss", "ideogram4"] : [])].includes(m.family)) },
       ].filter((g) => g.models.length);
     },
     trainKinds() {
@@ -5489,6 +5494,8 @@ const protoartApp = createApp({
           if (m.family !== "sd15" || m.engine === "mlx") return "embeddings: SD 1.5 only for now";
           return "";
         }
+        // 🖥 the PC: the newer models train on the graphics card with AI Toolkit (pc_train.py)
+        if (this.isPC() && m.pc && ["flux2", "flux3", "zimage", "ernie", "qwen21", "krea2", "moss", "ideogram4"].includes(m.family)) return "";
         // fast engine: trains on the 4-bit model (mflux's trainer)
         if (m.family === "krea2" && m.engine === "mlx") return m.krea2_mixed ? "the 8 GB mixed copy can't learn: use Krea 2 · 4-bit (32 GB+)" : "";
         if (m.own_file && m.family === "qwen21") return "Qwen-Image 2.1 has no LoRA trainer on a Mac yet";
@@ -6854,6 +6861,12 @@ const protoartApp = createApp({
         const sysAgain = (n) => { if (this.sys && this.sys.warming && n < 12) setTimeout(() => call("system_info").then((r) => { if (r) this.sys = r; sysAgain(n + 1); }).catch(() => {}), 10000); };
         sysAgain(0);
         if (this.isPC()) this.pcSetupCheck();  // 🖥 PC: is the NVIDIA engine here yet?
+        if (this.isPC()) {  // 🖥 PC wording everywhere, as the page changes (a few times a second at most)
+          let due = null;
+          const run = () => { due = null; try { this.pcWords(); } catch (e) { /* (a node gone mid-walk) */ } };
+          new MutationObserver(() => { if (!due) due = setTimeout(run, 250); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+          run();
+        }
         if (this.extrasNew) setTimeout(() => { if (!this.status || /^Ready/.test(this.status)) this.status = `🔔 ${this.extrasNew} new download${this.extrasNew > 1 ? "s" : ""} available for your models: see 📦 Models`; }, 2500);
         // 1.6.31 builds set a 2048 work size with ⚡ Draft in Image to image; under 16 GB that runs out of memory
         if (!this.h3SpeedEdit() && this.form.h3_side === "2048" && this.form.h3_speed) { this.form.h3_side = ""; this.form.h3_speed = ""; }
@@ -7671,6 +7684,17 @@ const protoartApp = createApp({
       } catch (e) {
         this.error = "Couldn't set up the NVIDIA engine: " + (e && e.message ? e.message : e);
       } finally { this.pcSetupBusy = false; }
+    },
+    pcWords(root) {  // 🖥 Protoart Studio PC: what the app's own text says about "this Mac" reads "this PC" (text and tips)
+      const fix = (t) => t.replace(/\b(this|This|your|Your|a|A|the|The|bigger|smaller|other) Mac\b/g, "$1 PC")
+        .replace(/\b(\d+ GB\+? )Macs\b/g, "$1PCs").replace(/\bMacs with\b/g, "PCs with").replace(/\bon a Mac\b/g, "on a PC");
+      const walk = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (/Mac/.test(n.nodeValue) && !/Protoart Studio Mac|MacPorts|macOS/.test(n.nodeValue)) { const v = fix(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+      }
+      for (const el of (root || document.body).querySelectorAll("[title*='Mac'], [placeholder*='Mac']")) {
+        for (const at of ["title", "placeholder"]) { const v = el.getAttribute(at); if (v && /Mac/.test(v)) { const w = fix(v); if (w !== v) el.setAttribute(at, w); } }
+      }
     },
     isPC() { return (this.sys && this.sys.edition ? this.sys.edition : EDITION_NOW) === "pc"; },  // 🖥 Protoart Studio PC
     machineWord() { return this.isPC() ? "PC" : "Mac"; },  // "this Mac" / "this PC" in what the app says

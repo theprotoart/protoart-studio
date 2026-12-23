@@ -12,6 +12,10 @@ from pathlib import Path
 PC_MODELS = {
     "ltx23_q4": {"kind": "ltx", "fast": "diffusers/LTX-2.3-Distilled-Diffusers", "best": "diffusers/LTX-2.3-Diffusers"},
     "wan22_5b": {"kind": "wan", "fast": "Wan-AI/Wan2.2-TI2V-5B-Diffusers", "best": "Wan-AI/Wan2.2-TI2V-5B-Diffusers"},
+    # LTX-2.5: Lightricks' own diffusers pack (the distilled model; its sampling schedule is in the repo, so no step
+    # count is passed). The full model (transformer_full/) isn't fetched: ~72 GB instead of ~110 GB. 64 GB+ PCs.
+    "ltx25_q4": {"kind": "ltx", "fast": "Lightricks/LTX-2.5-Diffusers", "best": "Lightricks/LTX-2.5-Diffusers",
+                 "own_schedule": True, "min_ram_gb": 64},
 }
 _pipe = {}
 
@@ -85,11 +89,13 @@ def clip(mid, prompt, width, height, seconds, seed, work, on_event, cancel_event
         repo = m["best" if quality == "best" else "fast"]
         cls = "LTX2ImageToVideoPipeline" if first else "LTX2Pipeline"
         pipe = _load(cls, repo, on_event)
-        steps = 40 if quality == "best" else 8
+        steps = 8 if m.get("own_schedule") else 40 if quality == "best" else 8
         kw = dict(prompt=prompt, width=int(width), height=int(height), num_frames=frames, frame_rate=float(fps),
-                  num_inference_steps=steps, generator=gen)
-        if quality != "best":
-            kw["guidance_scale"] = 1.0
+                  generator=gen)
+        if not m.get("own_schedule"):
+            kw["num_inference_steps"] = steps
+            if quality != "best":
+                kw["guidance_scale"] = 1.0
         if first:
             kw["image"] = Image.open(first).convert("RGB")
     else:

@@ -64,6 +64,9 @@ BASES = {
     "fibo2": ("fibo2", "briaai/Fibo-2.0-dev", "BriaFiboPipeline"),
     "fibo2-edit-turbo": ("fibo2", "briaai/Fibo-2.0-edit-turbo", "BriaFiboEditPipeline"),
     "ideogram-4-fp8": ("ideogram4", "ideogram-ai/ideogram-4-fp8", "Ideogram4Pipeline"),
+    # MOSS-Image: OpenMOSS's own diffusers pipeline, bundled in its repos (pipeline_moss_image.py, Apache-2.0)
+    "moss-image-sft": ("moss", "OpenMOSS-Team/MOSS-Image-SFT", "custom:pipeline_moss_image"),
+    "moss-image-base": ("moss", "OpenMOSS-Team/MOSS-Image-Base", "custom:pipeline_moss_image"),
 }
 FILL = ("flux", "black-forest-labs/FLUX.1-Fill-dev", "FluxFillPipeline")
 REDUX = "black-forest-labs/FLUX.1-Redux-dev"
@@ -136,6 +139,9 @@ class Worker:
         modular = cls.endswith("ModularPipeline")
         if modular:  # (FLUX 3: diffusers' modular pipeline; its own offloading, ComponentsManager)
             pipe = modular_pipeline(repo, dt, dev)
+        elif cls.startswith("custom:"):  # (MOSS-Image: the pipeline its makers ship in the repo)
+            pipe = diffusers.DiffusionPipeline.from_pretrained(repo, custom_pipeline=cls.split(":", 1)[1],
+                                                               trust_remote_code=True, torch_dtype=dt)
         else:
             pipe = getattr(diffusers, cls).from_pretrained(repo, torch_dtype=dt)
         for i, (f, scale) in enumerate(loras):  # 🎚 your LoRAs, each at its weight
@@ -221,6 +227,11 @@ class Worker:
             kw["pooled_prompt_embeds"] = outs[0].pooled_prompt_embeds
             kw.pop("prompt", None)
         t0 = time.time()
+        if a.get("rgba") and self.family == "flux2":  # ✂️ see-through: the final latents through the alpha branch
+            lat = pipe(**kw, callback_on_step_end=cb, output_type="latent").images
+            img = self._rgba(a["rgba"], lat)
+            img.save(a["out"])
+            return a["out"]
         if self.cls and self.cls.endswith("ModularPipeline"):
             img = pipe(**kw, output="images")
             img = img[0] if isinstance(img, (list, tuple)) else img
@@ -230,6 +241,24 @@ class Worker:
               flush=True)
         img.save(a["out"])
         return a["out"]
+
+    def _rgba(self, rgba, latents):
+        """✂️ AlphaAnything's alpha branch beside the FLUX.2 decoder (alpha_torch.py) -> an RGBA picture."""
+        import json as _json
+        import numpy as np
+        import torch
+        from PIL import Image
+        from safetensors.torch import load_file
+        import alpha_torch
+        dev = _device(torch)
+        if getattr(self, "_alpha_key", None) != rgba["alpha"]:
+            cfg = _json.loads(open(rgba["config"]).read())
+            self._alpha, self._alpha_key = alpha_torch.AlphaBranch(load_file(rgba["alpha"]), cfg, dev), rgba["alpha"]
+        vae = self.pipe.vae
+        rgb, alpha = alpha_torch.decode_rgba(vae, latents.to(next(vae.parameters()).device), self._alpha)
+        rgb = ((rgb[0].permute(1, 2, 0) + 1.0) * 127.5).round().clamp(0, 255).byte().cpu().numpy()
+        al = (alpha[0, 0] * 255.0).round().clamp(0, 255).byte().cpu().numpy()
+        return Image.fromarray(np.dstack([rgb, al]), "RGBA")
 
     def control_generate(self, a):
         """🧱 Z-Image Tile / depth and the FLUX.1 upscaler (the Mac's ControlNet steps for Add detail and Fix hands): on the
@@ -244,6 +273,102 @@ class Worker:
         g.pop("image_paths", None)
         g.pop("mask_path", None)
         return self.generate(g)
+
+
+FIBO_VLM = "briaai/FIBO-vlm"  # ✍️ the Mac's caption writer (mflux's FiboVLM loads the same model): a Qwen3-VL fine-tune
+
+
+def fibo_caption(a):
+    """✍️ FIBO 2.0's JSON caption of plain words (or of a picture, 🔁 Remix), by Bria's FIBO-vlm with transformers.
+    The message layout ("<generate>" / "<inspire>" before the words) and sampling (top-p 0.9, temperature 0.2) follow
+    mflux's FiboVLM (MIT), as the Mac uses it."""
+    import torch
+    import net
+    from transformers import AutoModelForImageTextToText, AutoProcessor
+    net.set_online(bool(a.get("allow_download")))
+    send({"type": "status", "msg": "✍️ Loading FIBO-vlm, the caption writer (the first time it downloads ~8 GB)…"})
+    dt = _dtype(torch)
+    proc = AutoProcessor.from_pretrained(FIBO_VLM)
+    model = AutoModelForImageTextToText.from_pretrained(FIBO_VLM, torch_dtype=dt,
+                                                        device_map="auto" if torch.cuda.is_available() else None)
+    words = str(a.get("prompt") or "").strip()
+    if a.get("image"):
+        from PIL import Image
+        im = Image.open(a["image"]).convert("RGB")
+        im.thumbnail((1024, 1024))
+        content = [{"type": "image", "image": im}, {"type": "text", "text": "<inspire>" + (f"\n{words}" if words else "")}]
+    else:
+        content = [{"type": "text", "text": f"<generate>\n{words}"}]
+    msgs = [{"role": "user", "content": content}]
+    inputs = proc.apply_chat_template(msgs, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt")
+    inputs = {k: (v.to(model.device) if hasattr(v, "to") else v) for k, v in inputs.items()}
+    torch.manual_seed(int(a.get("seed") or 42))
+    send({"type": "status", "msg": "✍️ FIBO-vlm is writing the caption…"})
+    with torch.no_grad():
+        out = model.generate(**inputs, max_new_tokens=4096, do_sample=True, top_p=0.9, temperature=0.2)
+    text = proc.batch_decode(out[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)[0]
+    del model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    try:
+        return "\n" + json.dumps(json.loads(text), indent=2, ensure_ascii=False) + "\n"
+    except ValueError:
+        return text
+
+
+def steppe(worker, a):
+    """🌾 2× (or 4×) bigger with Steppe in FLUX.2's latent space, with TensorForger's own PyTorch code (vendor/steppe,
+    MIT): FLUX.2 VAE encode -> 2×2 packed, batch-norm normalized (as diffusers' Klein pipeline does) -> Steppe ->
+    back -> decode."""
+    import numpy as np
+    import torch
+    import diffusers
+    from PIL import Image
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor"))
+    import steppe as st
+    dev, dt = _device(torch), _dtype(torch)
+    vae = getattr(worker.pipe, "vae", None) if worker.family == "flux2" else None
+    if vae is None or not hasattr(vae, "bn"):
+        key = a.get("vae_repo")
+        if getattr(worker, "_vae_key", None) != key:
+            send({"type": "status", "msg": "Loading the picture decoder…"})
+            worker._vae = diffusers.AutoencoderKLFlux2.from_pretrained(a.get("vae_repo") or BASES["flux2-klein-4b"][1],
+                                                                       subfolder="vae", torch_dtype=dt).to(dev)
+            worker._vae_key = key
+        vae = worker._vae
+    if getattr(worker, "_steppe_file", None) != a["file"]:
+        send({"type": "status", "msg": "Loading Steppe…"})
+        worker._steppe, worker._steppe_file = st.load_upscaler_file(a["file"], dtype=dt), a["file"]
+        worker._steppe.model.to(dev)
+    img = Image.open(a["image"]).convert("RGB")
+    w0, h0 = img.size
+    w16, h16 = max(16, round(w0 / 16) * 16), max(16, round(h0 / 16) * 16)
+    src = img if (w16, h16) == (w0, h0) else img.resize((w16, h16), Image.LANCZOS)
+    x = torch.from_numpy(np.asarray(src, dtype=np.float32) / 127.5 - 1.0).permute(2, 0, 1)[None].to(dev, vae.dtype)
+    times = max(1, min(2, int(a.get("times") or 1)))
+    send({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": times + 2})
+    pipe_cls = diffusers.Flux2KleinPipeline
+    with torch.no_grad():
+        lat = vae.encode(x).latent_dist.mode()
+        lat = pipe_cls._patchify_latents(lat)
+        mean = vae.bn.running_mean.view(1, -1, 1, 1).to(lat.device, lat.dtype)
+        std = torch.sqrt(vae.bn.running_var.view(1, -1, 1, 1) + vae.config.batch_norm_eps).to(lat.device, lat.dtype)
+        z = ((lat - mean) / std).float()
+        send({"type": "progress", "image": 1, "images": 1, "step": 1, "steps": times + 2})
+        for i in range(times):
+            if cancel.is_set():
+                raise Cancelled()
+            settings = st.UpscaleSettings(hff=float(a.get("hff", 0.9)))
+            torch.manual_seed(int(a.get("seed") or 0) + i)
+            z = worker._steppe.upscale(z.to(dt), settings, device=dev).float()
+            send({"type": "progress", "image": 1, "images": 1, "step": 2 + i, "steps": times + 2})
+        z = z.to(dev, vae.dtype) * std + mean
+        z = pipe_cls._unpatchify_latents(z)
+        out = vae.decode(z, return_dict=False)[0]
+    pic = ((out[0].float().clamp(-1, 1) + 1) * 127.5).permute(1, 2, 0).round().byte().cpu().numpy()
+    Image.fromarray(pic).save(a["out"])
+    return a["out"]
 
 
 def _peak_gb():
@@ -300,9 +425,13 @@ def main():
                 send({"type": "done", "path": worker.generate(msg), "peak_gb": _peak_gb()})
             elif cmd == "control_generate":
                 send({"type": "done", "path": worker.control_generate(msg), "peak_gb": _peak_gb()})
+            elif cmd == "fibo_caption":  # ✍️ FIBO 2.0's caption writer
+                send({"type": "done", "caption": fibo_caption(msg)})
+            elif cmd == "steppe":  # 🌾 2× / 4× bigger in FLUX.2's latent space
+                send({"type": "done", "path": steppe(worker, msg), "peak_gb": _peak_gb()})
             elif cmd == "ping":
                 send({"type": "done"})
-            else:  # 🌱 SeedVR2, 🌾 Steppe, ✍️ FIBO captions… (Mac-only steps for now)
+            else:  # 🌱 SeedVR2 (Mac-only for now)
                 send({"type": "error", "msg": f"This step ({cmd}) isn't on Protoart Studio PC yet."})
         except Cancelled:
             send({"type": "error", "cancelled": True, "msg": "Stopped"})

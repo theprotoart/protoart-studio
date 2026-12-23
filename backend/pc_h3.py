@@ -104,20 +104,117 @@ def _write_wav(audio, rate, path):
         w.writeframes(pcm.tobytes())
 
 
-def clip(prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, refs=(), first=None,
-         last=None, loras=(), fast=False):
-    """One clip with sound -> {"dir", "video", "audio", "poster", "timings", …} like h3_video_engine.clip."""
+def _refmod_pictures(pipe, refmods):
+    """🧬 RefMods are a picture already turned into the video VAE's latents; diffusers' pipeline takes reference
+    pictures, so on the PC each RefMod is decoded back to its picture (the pipeline's own video VAE) and goes in as a
+    reference picture, repeated `copies` times. -> [PIL images]"""
+    import numpy as np
+    import torch
     from PIL import Image
-    workflow = "ref2va" if refs else None
+    from safetensors.numpy import load_file
+    import h3_refmod
+    vae = pipe.vae
+    dev = next(vae.parameters()).device
+    mean = torch.tensor(vae.config.latents_mean, device=dev).view(1, -1, 1, 1, 1)
+    std = torch.tensor(vae.config.latents_std, device=dev).view(1, -1, 1, 1, 1)
+    pm = torch.tensor(pipe.pixel_mean, device=dev).view(1, -1, 1, 1, 1)
+    ps = torch.tensor(pipe.pixel_std, device=dev).view(1, -1, 1, 1, 1)
+    out = []
+    for m in refmods or []:
+        z = h3_refmod.block(load_file(m["path"]).get("latent"), m.get("strength", 1.0))
+        if z is None:
+            continue
+        lat = torch.from_numpy(z)[None, :, None].to(dev, next(vae.parameters()).dtype) * std + mean
+        with torch.no_grad():
+            vid = vae.decode(lat, return_dict=False)[0]
+        frame = (vid.float() * ps + pm).clamp(0, 1)[0, :, 0].permute(1, 2, 0).cpu().numpy()
+        pic = Image.fromarray((frame * 255 + 0.5).astype(np.uint8))
+        out += [pic] * max(1, min(h3_refmod.MAX_COPIES, int(m.get("copies") or 1)))
+    return out
+
+
+def _last_frame(video):
+    import cv2
+    cap = cv2.VideoCapture(str(video))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    if n > 1:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, n - 1)
+    ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        raise H3PcError("The clip to continue couldn't be read back.")
+    from PIL import Image
+    return Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+
+
+def _join(before, after, out):
+    """The clip so far, then the new part without its first frame (the same picture as the clip's last)."""
+    import cv2
+    caps = [cv2.VideoCapture(str(before)), cv2.VideoCapture(str(after))]
+    w, h = int(caps[0].get(cv2.CAP_PROP_FRAME_WIDTH)), int(caps[0].get(cv2.CAP_PROP_FRAME_HEIGHT))
+    for codec in ("avc1", "mp4v"):
+        vw = cv2.VideoWriter(str(out), cv2.VideoWriter_fourcc(*codec), FPS, (w, h))
+        if vw.isOpened():
+            break
+    n = 0
+    for k, cap in enumerate(caps):
+        first = True
+        while True:
+            ok, f = cap.read()
+            if not ok:
+                break
+            if k == 1 and first:
+                first = False
+                continue
+            if (f.shape[1], f.shape[0]) != (w, h):
+                f = cv2.resize(f, (w, h))
+            vw.write(f)
+            n += 1
+        cap.release()
+    vw.release()
+    return n
+
+
+def _join_wav(before, after, out):
+    with wave.open(str(before)) as a, wave.open(str(after)) as b:
+        params = a.getparams()
+        da, db = a.readframes(a.getnframes()), b.readframes(b.getnframes())
+        skip = int(round(b.getframerate() / FPS)) * b.getsampwidth() * b.getnchannels()  # (the dropped frame's sound)
+    with wave.open(str(out), "wb") as w:
+        w.setparams(params)
+        w.writeframes(da + db[skip:])
+
+
+def clip(prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, refs=(), first=None,
+         last=None, loras=(), fast=False, refmods=(), cont=None):
+    """One clip with sound -> {"dir", "video", "audio", "poster", "timings", …} like h3_video_engine.clip.
+    refs: ⭐ reference pictures (Ref2VA); refmods: 🧬 RefMods (as their pictures); cont: ➕ continue this clip
+    ({"video", "audio"}): the new part starts from its last frame and is joined after it."""
+    from PIL import Image
+    from diffusers.modular_pipelines.minimax_h3.references import MiniMaxH3ImageReference
+    workflow = "ref2va" if refs or refmods else None
     pipe = _load(VIDEO_REPO, workflow, loras, on_event)
-    frames = int(round(float(seconds) * FPS)) + 1
+    seconds = max(5.0, min(15.0, float(seconds)))  # (MiniMax-H3's own range on diffusers: 5 to 15 s)
+    frames = int(round(seconds * FPS)) + 1
     kw = dict(prompt=prompt, height=int(height), width=int(width), num_frames=frames, generator=_gen(seed))
+    if cont:
+        first = None
+        kw["image"] = _last_frame(cont["video"])
     if first:
         kw["image"] = Image.open(first).convert("RGB")
     if last:
         kw["last_image"] = Image.open(last).convert("RGB")
-    if refs:
-        kw["references"] = [Image.open(r).convert("RGB") for r in refs]
+    pics = [Image.open(r).convert("RGB") for r in refs or []]
+    if refmods:
+        on_event({"type": "status", "msg": "🧬 Reading the RefMods…"})
+        mods = _refmod_pictures(pipe, refmods)
+        # <Subject k> in the words is the k-th RefMod: here it's a picture after the ⭐ references
+        import re
+        prompt = re.sub(r"<Subject (\d+)>", lambda m: f"<Picture {len(pics) + int(m.group(1))}>", prompt)
+        kw["prompt"] = prompt
+        pics += mods
+    if pics:
+        kw["references"] = [MiniMaxH3ImageReference(image=p) for p in pics[:9]]
     on_event({"type": "stage", "stage": "dit"})
     t0 = time.time()
     res = pipe(**kw, output=["videos", "audio", "sampling_rate"])
@@ -127,14 +224,22 @@ def clip(prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_
     work = Path(tempfile.mkdtemp(prefix="h3pc-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").exists() else None))
     vids = res["videos"]
     video = vids[0] if isinstance(vids, (list, tuple)) and vids and isinstance(vids[0], (list, tuple)) else vids
-    n, arr = _write_mp4(video, work / "video.mp4")
+    n, arr = _write_mp4(video, work / "part.mp4")
     Image.fromarray(arr[len(arr) // 2]).save(work / "poster.png")
     audio = res.get("audio")
     if audio is not None:
-        _write_wav(audio[0] if getattr(audio, "ndim", 0) == 3 else audio, res.get("sampling_rate") or 48000, work / "audio.wav")
+        _write_wav(audio[0] if getattr(audio, "ndim", 0) == 3 else audio, res.get("sampling_rate") or 48000, work / "part.wav")
     else:
-        shutil.copyfile(Path(__file__).with_name("silence.wav"), work / "audio.wav") if Path(__file__).with_name("silence.wav").exists() \
-            else _write_wav([[0.0] * 4800], 48000, work / "audio.wav")
+        _write_wav([[0.0] * 4800], 48000, work / "part.wav")
+    if cont and cont.get("video") and Path(cont["video"]).exists():  # ➕ the clip so far, then this part
+        n = _join(cont["video"], work / "part.mp4", work / "video.mp4")
+        if cont.get("audio") and Path(cont["audio"]).exists():
+            _join_wav(cont["audio"], work / "part.wav", work / "audio.wav")
+        else:
+            shutil.copyfile(work / "part.wav", work / "audio.wav")
+    else:
+        shutil.move(str(work / "part.mp4"), work / "video.mp4")
+        shutil.move(str(work / "part.wav"), work / "audio.wav")
     return {"dir": str(work), "video": str(work / "video.mp4"), "audio": str(work / "audio.wav"),
-            "poster": str(work / "poster.png"), "latents": "", "base": "",
+            "poster": str(work / "poster.png"), "latents": "", "base": str(work / "part.mp4") if cont else "",
             "timings": {"dit": round(t_dit, 1), "frames": n}, "guards": [], "prompt_used": prompt}

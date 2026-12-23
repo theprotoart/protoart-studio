@@ -1271,6 +1271,8 @@ const CHECK = `
                                        vm.sys = { ...vm.sys, edition: "pc" }; await vm.$nextTick();
                                        const brand = document.querySelector(".brand-text span")?.textContent || "";
                                        if (!/PA-1 PC/.test(brand)) window.__errors.push("pc-edition: brand says " + brand);
+                                       vm.pcWords(); const left = (document.body.innerText.match(/\b(this|your) Mac\b/g) || []).length;
+                                       if (left) window.__errors.push("pc-edition: " + left + " 'this Mac' left on the page");
                                        vm.status = "Size set to Medium for this Mac"; await vm.$nextTick();
                                        if (!/this PC/.test(vm.status)) window.__errors.push("pc-edition: status still says " + vm.status);
                                        vm.sys = { ...old, edition: "mac" }; await vm.$nextTick();

@@ -40,17 +40,32 @@ def _pc_label(label):
     return out.strip() + " · NVIDIA"
 
 
+MOSS = {"moss_mlx": ("moss-image-sft", 24), "moss_base_mlx": ("moss-image-base", 24)}  # id -> (PC base, download GB)
+MOSS_TWINS = {"moss_turbo_mlx": "moss_mlx"}  # (the Mac's Turbo adapters are MLX files: on the PC, the SFT model)
+
+
 def mac_only(spec):
-    """Models the PC can't run yet: MOSS-Image (its own MLX engine), and your own files the Mac converts with MLX."""
-    return bool(spec.get("moss") or spec.get("klein_file") or spec.get("qwen21_file") or spec.get("klein_te")
+    """Models the PC can't run yet: Kromoss (one MLX-converted file), and your own files the Mac converts with MLX."""
+    return bool((spec.get("moss") and spec.get("moss_file_hf")) or spec.get("klein_file") or spec.get("qwen21_file")
+                or spec.get("klein_te")
                 or (spec.get("engine") == "mlx" and spec.get("mlx_base") not in pc_worker.BASES
-                    and not spec.get("flux_fill")))
+                    and not spec.get("flux_fill") and not spec.get("moss")))
 
 
 def to_pc(mid, spec):
     """One Mac model as the PC runs it (None: not on the PC)."""
     if mac_only(spec):
         return None
+    if spec.get("moss"):  # MOSS-Image: OpenMOSS's own pipeline through the PC's fast engine (pc_worker)
+        own = MOSS.get(mid) or MOSS.get(MOSS_TWINS.get(mid, ""))
+        if not own:
+            return None
+        out = dict(spec, label=_pc_label(spec["label"]), pc=True, moss=False, moss_turbo=False, moss_base=False,
+                   engine="mlx", mlx_base=own[0], mlx_repo=pc_worker.BASES[own[0]][1], mlx_revision=None,
+                   download_gb=own[1], vram_gb=16, min_ram_gb=16)
+        if mid in MOSS_TWINS:
+            out["kept_as"] = MOSS_TWINS[mid]
+        return out
     if spec.get("h3"):  # MiniMax-H3-Image: diffusers' own pipeline (pc_h3.py)
         return dict(spec, label=_pc_label(spec["label"]), pc=True, pc_h3=True)
     if spec.get("engine") != "mlx":

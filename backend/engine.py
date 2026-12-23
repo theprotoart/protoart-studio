@@ -2817,13 +2817,14 @@ class Engine:
         last = args.get("last") or None  # 🏁 End on this picture
         cont = args.get("continue") or None  # ➕ continue this clip (its settings: latents, base video, audio, size)
         if cont:
-            if not isinstance(cont, dict) or not cont.get("latents"):
+            import mlx_engine as _me0
+            if not isinstance(cont, dict) or not (cont.get("latents") or (_me0.PC and cont.get("video"))):
                 raise UserError("🎬 Video: that clip can't be continued (it was made before ➕ Continue existed).")
             if cont.get("enlarge_how") == "steppe":
                 raise UserError("🎬 Video: a clip enlarged with 🌾 Steppe can't be continued (it has no copy at its made "
                                 "size): make it again with Real-ESRGAN enlarging, or without enlarging, to continue it.")
             width, height = int(cont.get("width") or width), int(cont.get("height") or height)
-            cont = {"latents": cont["latents"], "video": cont.get("base_video") or cont.get("video"),
+            cont = {"latents": cont.get("latents"), "video": cont.get("base_video") or cont.get("video"),
                     "audio": cont.get("audio"), "parts": int(cont.get("parts") or 1)}
         self._video_check = False
         vloras, speed_lora, lora_info = self._video_loras(args, fast=fast, quick3=quick3,
@@ -2887,7 +2888,8 @@ class Engine:
                 net.set_online(True)
                 try:
                     res = pc_h3.clip(prompt, width, height, seconds, seed, on_event, self.cancel_event, refs=refs,
-                                     first=first, last=last, loras=vloras, fast=fast or quick3)
+                                     first=first, last=last, loras=vloras, fast=fast or quick3, refmods=refmods,
+                                     cont=cont)
                 finally:
                     net.set_online(False)
             else:
@@ -3021,6 +3023,7 @@ class Engine:
                     **{k: str(v) for k, v in keep.items()},
                     "frames": res["timings"].get("frames"), "stages": res["timings"],
                     **({"loras": lora_info} if lora_info else {}),
+                    **({"pc_continue": True} if _me.PC else {}),
                     "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}
         return self.library.add_image(str(dst["poster"]), settings, kind="video")
 
@@ -3032,8 +3035,11 @@ class Engine:
         m = vm.MODELS[mid]
         ram = vm.ram_gb()
         import platform_info
-        if platform_info.IS_PC:  # 🖥 LTX-2.3 / Wan 2.2 on the NVIDIA card (pc_video.py): 32 GB of memory or more
-            m = dict(m, min_ram_gb=32)
+        if platform_info.IS_PC:  # 🖥 LTX-2.3 / LTX-2.5 / Wan 2.2 on the NVIDIA card (pc_video.py): 32 / 64 GB or more
+            import pc_video
+            if mid not in pc_video.PC_MODELS:
+                raise UserError(f"🎬 {m['label']} isn't on Protoart Studio PC: pick LTX-2.3, LTX-2.5 or Wan 2.2.")
+            m = dict(m, min_ram_gb=pc_video.PC_MODELS[mid].get("min_ram_gb", 32))
         if ram < m["min_ram_gb"]:
             raise UserError(f"🎬 {m['label']} needs a Mac with {m['min_ram_gb']} GB of memory or more; this one has "
                             f"{ram:.0f} GB. MiniMax H3 runs on this Mac.")
