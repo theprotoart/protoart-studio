@@ -5947,14 +5947,22 @@
               </button>
               <button v-if="maskIsFor('i2i', form.init_image)" class="link" @click="maskClear()">✕ clear the box</button>
             </div>
-            <div v-if="editRecipe().files" class="hint">LoRA: {{ editRecipe().by }} · {{ editRecipe().licence }}{{ recipeIs9b(editRecipe(), editRecipeFile()) ? ' · the 9B version' : '' }}</div>
-            <div v-if="editRecipe().alt" class="row recipe-version"><span class="hint">Version</span>
+            <div v-if="editRecipe().files" class="row recipe-own"><span class="hint">LoRA</span>
+              <select :value="recipeOwnLora(editRecipe()) ? recipeOwnLora(editRecipe()).name : ''" @change="setRecipeOwn(editRecipe(), $event.target.value)"
+                      title="The recipe's own LoRA, or one of yours made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2): yours runs on the edit model of its type, with the recipe's words">
+                <option value="">{{ editRecipe().by }} (built in)</option>
+                <optgroup :label="ownEditLoras().length ? 'Your own' : 'Your own: none for edit models yet (drop a .safetensors on the window)'">
+                  <option v-for="l in ownEditLoras()" :key="'ro' + l.name" :value="l.name">{{ l.name }} · {{ l.family_name || l.family }}</option></optgroup>
+              </select></div>
+            <div v-if="recipeOwnLora(editRecipe())" class="hint">🧬 Your LoRA <b>{{ recipeOwnLora(editRecipe()).name }}</b> on {{ ((models.find((m) => m.id === editModelForLora(recipeOwnLora(editRecipe()))) || {}).label || 'the edit model of its type (download it in 📦 Models)').split(' · ')[0] }}, with the recipe's words below (change them to your LoRA's trigger words if it has any). Only use people who have given their permission.</div>
+            <div v-if="editRecipe().files && !recipeOwnLora(editRecipe())" class="hint">LoRA: {{ editRecipe().by }} · {{ editRecipe().licence }}{{ recipeIs9b(editRecipe(), editRecipeFile()) ? ' · the 9B version' : '' }}</div>
+            <div v-if="editRecipe().alt && !recipeOwnLora(editRecipe())" class="row recipe-version"><span class="hint">Version</span>
               <div class="seg">
                 <button :class="{on: !recipeAlt[editRecipe().id]}" @click="setRecipeAlt(editRecipe(), false)" title="The file used so far">Standard</button>
                 <button :class="{on: !!recipeAlt[editRecipe().id]}" @click="setRecipeAlt(editRecipe(), true)" :title="editRecipe().alt.tip">{{ editRecipe().alt.label }}</button>
               </div>
               <span class="hint" :title="editRecipeFile().hf ? editRecipeFile().hf.file : ''">{{ editRecipeFile().name }}</span></div>
-            <div v-if="editRecipe().files" class="row">
+            <div v-if="editRecipe().files && !recipeOwnLora(editRecipe())" class="row">
               <label class="check" title="The recipe's own LoRA (on unless you untick it): off runs the recipe's words alone on the same model"><input type="checkbox" :checked="!recipeLoraOff(editRecipe())" @change="setRecipeLoraOn(editRecipe(), $event.target.checked)"> 🎚 Use its LoRA</label>
               <span v-if="recipeLoraOff(editRecipe())" class="hint">off: the words alone</span>
               <span v-else-if="editRecipeLora()" class="hint ok">✓ Downloaded</span>

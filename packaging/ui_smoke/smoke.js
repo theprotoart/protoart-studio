@@ -686,6 +686,15 @@ const CHECK = `
                                       const k = (vm.models || []).find((m) => m.id === "flux2_klein_mlx_q4"); vm.form.swap.face = "/x/face.jpg"; localStorage.setItem("protoart.swapConsent", "true");
                                       await vm.i2iLoraToEdit("swap");
                                       if (vm.form.i2i_mode !== "edit" || vm.form.edit_model !== "flux2_klein_mlx_q4" || (vm.form.edit_refs || [])[0] !== "/x/face.jpg" || !(vm.form.edit_loras || []).some((l) => l.name === "HighDetail_Real HD 2k")) window.__errors.push("i2i-swap-lora: set up " + vm.error); }],
+      ["i2i-headswap-own", async (vm) => { vm.error = ""; vm.tab = "i2i";
+                                      vm.loras = [...(vm.loras || []).filter((l) => !/^my_headswap/.test(l.name)), { name: "my_headswap_klein", family: "flux2", family_name: "FLUX.2 Klein" }];
+                                      if (!(vm.models || []).some((m) => m.id === "flux2_klein_mlx_q4")) vm.models = [...vm.models, { id: "flux2_klein_mlx_q4", family: "flux2", engine: "mlx", label: "FLUX.2 Klein 4B", cached: true }];
+                                      vm.form.init_image = "/x/pic.jpg"; vm.pickHeadSwap(); await vm.$nextTick();
+                                      vm.setRecipeOwn(vm.editRecipe(), "my_headswap_klein"); await vm.$nextTick();
+                                      const a = vm.recipeEditArgs();
+                                      if (!a.loras || a.loras[0].name !== "my_headswap_klein" || a.edit_model !== "flux2_klein_mlx_q4" || a.recipe !== "head_swap") window.__errors.push("i2i-headswap-own: " + JSON.stringify(a));
+                                      await new Promise((ok) => setTimeout(ok, 600)); if (!vm.loras.some((l) => l.name === "my_headswap_klein")) vm.loras = [...vm.loras, { name: "my_headswap_klein", family: "flux2", family_name: "FLUX.2 Klein" }]; await vm.$nextTick();
+                                      const r = document.querySelector(".recipe-own"); if (!r) window.__errors.push("i2i-headswap-own: no LoRA menu"); else r.scrollIntoView({ block: "center" }); }],
       ["chain-lora-slider", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("edit", { x: 40, y: 40 }, false);
                                       n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }];

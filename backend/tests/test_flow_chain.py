@@ -680,3 +680,12 @@ def test_i2i_own_loras_detail_and_swap():
     assert "detLorasFor()" in cv and "args.loras = mine" in cv and "i2iLoraToEdit(kind)" in cv and "f.edit_refs = [face]" in cv
     assert "i2iLoraToEdit('detail')" in html and "i2iLoraToEdit('swap')" in html
     assert "self._mlx_load(spec, mine, extra_loras=loras)" in eng
+
+
+def test_head_swap_own_lora():
+    """🧬 a recipe's own LoRA (BFS head swap…) can be swapped for yours, on the edit model of its type."""
+    app = (ROOT / "app" / "renderer" / "app.js").read_text()
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert "const own = this.recipeOwnLora(r);" in app and "setRecipeOwn(r, name)" in app
+    assert "!this.recipeOwnLora(rec) && !this.editRecipeLora(rec)" in app
+    assert "setRecipeOwn(editRecipe(), $event.target.value)" in html

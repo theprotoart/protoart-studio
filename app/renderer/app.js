@@ -2547,6 +2547,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>🧬 Your own head-swap LoRA</b> (Image to image → Face &amp; head swap → 🧑 Head swap, and the other swap recipes with a LoRA): a <b>LoRA</b> menu under the recipe: its own (BFS, built in) or one of yours made for an edit model (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2). Yours runs on the edit model of its type with the recipe's words (change them to your LoRA's trigger words if it has any); the choice is remembered for each recipe.",
               "<b>🌈 Recolour shows live in the big Preview</b> (Image to image → Restyle → 🌈 Recolour): the new colour shows on the large picture as you change it, not only on the small one; once you press 🌈 Recolour the saved result shows there, and changing a setting brings the live colour back. The ✂ crop · 📐 straighten · remove links under the picture are spaced apart again.",
               "<b>🧬 Your own LoRAs in Image to image's Add detail and Face swap</b>: <b>🔍 Add detail</b> has a <b>Your LoRAs</b> list for the model its way runs on (Z-Image for 🧱 Z-Image Tile and ⚡ Z-Image redraw, FLUX.1 for the 🔷 FLUX.1 upscaler, your SD model for 🎨 SD Tile), ★ detail LoRAs first. A detail or face-swap LoRA made for an edit model, as in many client workflows (FLUX.2 Klein, Qwen-Image 2.1, FLUX 3, MOSS-Image, MiniMax-H3, Krea 2; e.g. <i>HighDetail_Real HD 2k</i>): pick it under <b>🧬 A detail LoRA for…</b> (Add detail) or <b>🧬 Swap with your own face-swap LoRA</b> (Face swap), and ✨ Edit with words is set up with it, on the edit model of its type, with the words written (and, for a swap, the face photo as picture 2); check the words and press ✨ Edit.",
               "<b>🔗 Chain LoRAs, your way</b>: in a step's LoRAs, <b>▲ ▼</b> move a LoRA up or down (and now in Create's, Image to image's and Edit with words' LoRA lists too), and <b>☆ make … its default</b> saves its weight, as in Create: the same saved weight is used whenever you add that LoRA, in Chain or in Create, and <b>↺</b> puts it back after you've changed it.",
@@ -4818,6 +4819,7 @@ const protoartApp = createApp({
       embeddings: [],
       vaes: [],
       recipeAlt: loadJSON("protoart.recipeAlt", {}),
+      recipeOwn: loadJSON("protoart.recipeOwn", {}),  // 🧬 a recipe's LoRA swapped for your own (head swap, character swap…): {recipe id: LoRA name}
       recipeLoraOffs: loadJSON("protoart.recipeLoraOff", {}),  // 🎚 recipes whose own LoRA you turned off
       realLight: "sun",  // 📸 Real photo: the kind of light  // 🔀 recipes set to their alternative LoRA version ({id: true})
       ipStatus: null,  // Image prompt: which adapter files are already downloaded (ip_status)
@@ -13402,6 +13404,19 @@ const protoartApp = createApp({
       return (r && r.alt && (this.recipeAlt || {})[r.id] && r.alt.files) || (r && r.files) || {};
     },
     recipeIs9b(r, file) { return !!file && (file === (r.files || {})["9b"] || file === ((r.alt || {}).files || {})["9b"]); },
+    recipeOwnLora(r) {  // 🧬 your own LoRA picked for this recipe (if it's still on this Mac)
+      const name = r && (this.recipeOwn || {})[r.id];
+      return name ? (this.loras || []).find((l) => l.name === name) || null : null;
+    },
+    setRecipeOwn(r, name) {
+      const next = { ...this.recipeOwn };
+      if (name) next[r.id] = name; else delete next[r.id];
+      this.recipeOwn = next;
+      saveJSON("protoart.recipeOwn", next);
+      const l = name && (this.loras || []).find((x) => x.name === name);
+      if (l && !this.editModelForLora(l)) this.status = `${name} is a ${l.family_name || l.family} LoRA: download that model in 📦 Models to use it.`;
+      else this.status = name ? `${r.label} uses your ${name} instead of its own LoRA` : `${r.label} uses its own LoRA again`;
+    },
     setRecipeAlt(r, on) {  // 🔀 Version: Standard / Alternative (kept on this Mac, for Image to image and Chain)
       this.recipeAlt = { ...(this.recipeAlt || {}), [r.id]: !!on };
       saveJSON("protoart.recipeAlt", this.recipeAlt);
@@ -13411,13 +13426,13 @@ const protoartApp = createApp({
     setRecipeLoraOn(r, on) {  // 🎚 a recipe's own LoRA on (the default) or off, kept on this Mac (Image to image and Chain)
       this.recipeLoraOffs = { ...(this.recipeLoraOffs || {}), [r.id]: !on };
       saveJSON("protoart.recipeLoraOff", this.recipeLoraOffs);
-      if (on && !this.editRecipeLora(r) && this.editRecipe() && this.editRecipe().id === r.id) this.downloadEditRecipe();
+      if (on && !this.recipeOwnLora(r) && !this.editRecipeLora(r) && this.editRecipe() && this.editRecipe().id === r.id) this.downloadEditRecipe();
     },
     recipeAutoGet() {  // ⤓ the picked recipe's LoRA fetched straight away (unless it's turned off or already here)
       const r = this.editRecipe();
       // (not before your LoRA list is read: on an 8 GB Mac that takes up to a minute after opening, and a recipe
       // picked in that time went to Civitai / Hugging Face again for a LoRA already on this Mac)
-      if (r && r.files && this.lorasReady && !this.recipeLoraOff(r) && this.editRecipeFile(r) && !this.editRecipeLora(r) && !this.recipeBusy) this.downloadEditRecipe();
+      if (r && r.files && this.lorasReady && !this.recipeLoraOff(r) && !this.recipeOwnLora(r) && this.editRecipeFile(r) && !this.editRecipeLora(r) && !this.recipeBusy) this.downloadEditRecipe();
     },
     editRecipeLora(r = this.editRecipe()) {  // that LoRA in your LoRA list, if it's downloaded (any letter case)
       const f = this.editRecipeFile(r), want = f && f.name.toLowerCase();
@@ -13565,6 +13580,12 @@ const protoartApp = createApp({
       const r = this.editRecipe();
       if (!r) return {};
       if (!r.files) return { recipe: r.id };  // no LoRA: the edit model you picked
+      const own = this.recipeOwnLora(r);  // 🧬 your own LoRA in place of the recipe's, on the edit model of its type
+      if (own) {
+        const m = this.editModelForLora(own) || this.editModelId();
+        return { recipe: r.id, loras: [{ name: own.name, weight: this.loraDefaultWeight(own.name) ?? (r.weight || 1.0) }], edit_model: m,
+                 ...(own.family === "krea2" ? { krea2_kind: "identity" } : {}) };
+      }
       const off = this.recipeLoraOff(r);  // 🎚 its LoRA turned off: the recipe's words alone, on the same model
       const l = off ? null : this.editRecipeLora(r), file = this.editRecipeFile(r);
       const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
@@ -15323,7 +15344,7 @@ const protoartApp = createApp({
         if (rec && !rec.slots) {  // 🧬 / 🔁 two-picture recipes
           if (!(f.edit_refs || []).length) return (this.error = `${rec.label} needs a second picture: add it under “More pictures”.`);
           if (rec.files && !this.recipeLoraOff(rec) && !this.lorasReady) await this.refreshLoras().catch(() => {});  // (read it first)
-          if (rec.files && !this.recipeLoraOff(rec) && !this.editRecipeLora(rec)) {  // ⤓ fetched now, then on with the edit
+          if (rec.files && !this.recipeLoraOff(rec) && !this.recipeOwnLora(rec) && !this.editRecipeLora(rec)) {  // ⤓ fetched now, then on with the edit (not when you picked your own)
             await this.downloadEditRecipe();
             if (!this.editRecipeLora(rec)) return (this.error = `${rec.label} needs its LoRA: ${this.recipeMsg || "it couldn't be downloaded"} (or untick 🎚 Use its LoRA to run without it).`);
           }
