@@ -696,7 +696,8 @@ section.cfold.shut > label:first-child > button.onoff { display: inline-block; }
 .addon-module input[type="text"] { width: 100%; }
 /* 🔥 fast engine / 🐌 standard engine, in the queue */
 .job-engine { margin-right: 6px; font-size: 1.05em; }
-.job-engine { text-shadow: none !important; filter: none !important; }
+.job-engine { text-shadow: none !important; }
+.job-engine:not(.flame-blue):not(.flame-yellow):not(.flame-red) { filter: none !important; }  /* (the 🔥 colours below must win over a theme's glow) */
 
 /* 📚 pick a picture from the Library for a recipe's box */
 .tf-lib { position: absolute; top: 3px; left: 3px; padding: 0 5px; font-size: 12px; line-height: 18px; border-radius: 8px; background: rgba(0,0,0,.65); color: #fff; border: 0; }
@@ -858,9 +859,9 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .lora-row.off .lora-name, .lora-row.off input[type=range], .lora-row.off .num { opacity: .4; }
 
 /* 🔥 the queue's flame: blue almost done / quick, yellow half way, red a long way to go */
-.job-engine.flame-blue { filter: hue-rotate(195deg) saturate(1.6) brightness(1.15); }
-.job-engine.flame-yellow { filter: hue-rotate(28deg) saturate(1.4) brightness(1.25); }
-.job-engine.flame-red { filter: hue-rotate(-18deg) saturate(1.8); }
+.job-engine.flame-blue { filter: hue-rotate(195deg) saturate(1.6) brightness(1.15) !important; }
+.job-engine.flame-yellow { filter: hue-rotate(28deg) saturate(1.4) brightness(1.25) !important; }
+.job-engine.flame-red { filter: hue-rotate(-18deg) saturate(1.8) !important; }
 /* 🔒 seed lock */
 .seed-lock { background: none; border: 1px solid transparent; font-size: 16px; padding: 2px 6px; cursor: pointer; opacity: .55; }
 .seed-lock.on { opacity: 1; border-color: var(--accent, #d9b44a); border-radius: 6px; }

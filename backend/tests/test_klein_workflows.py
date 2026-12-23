@@ -54,4 +54,4 @@ def test_h3_full_and_moss_full():
     seen = []
     p = h3_engine._paths(True, seen.append)
     assert p["dit"] == (f["dit_int8"] if h3_engine.downloaded() else f["dit"])
-    assert 'full=bool(getattr(self, "h3_full", False)) and total_ram_gb() >= 32' in ENGINE
+    assert 'full = bool(getattr(self, "h3_full", False)) and ram >= 32' in ENGINE and 'full = "bf16"' in ENGINE

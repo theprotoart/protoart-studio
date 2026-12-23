@@ -37,6 +37,13 @@ FAST3 = {"repo": "Kijai/MiniMax-H3_comfy", "revision": "098f8c48fccead9a93191c16
          "file": "loras/minimax_h3_taomate_3step_lora_avg_rank_19_bf16.safetensors", "bytes": 181697688,
          "sha256": "de9663d974a884b477556748239c6f28239f7ca1825be270f98f023ff5dab6a7", "steps": 3,
          "page": "https://huggingface.co/TaoLiveAIGC/TaoMate-H3"}
+# 🧱🧱 Full BF16: the video model's original, unquantized weights (Comfy-Org's pruned BF16 repack, the same pixels as
+# MiniMax's 66 GB BF16 file), read as they are, for Macs with 64 GB+. Pinned to the commit that added it; checked by
+# SHA-256 once downloaded (a "<file>.ok" note beside it). The turbo LoRA and decoders are the ones above.
+BF16 = {"path": "diffusion_models/minimax_h3_fl2va_pruned_bf16.safetensors",
+        "revision": "692fad86c2884d799044955bfdcd9a5bdccd98a9",
+        "sha256": "a32572fb90b5508b201ec7c2eddcc184b13ddfd3c6f6d2cf06a0b46535d541b4", "gb": 40.2}
+PRECISIONS = {"4bit": 0, "8bit": 32, "bf16": 64}  # 🧱 which copy of the video model draws, and the memory each needs (GB)
 LICENCE_NAME = "MiniMax H3 Community License"
 LICENCE_URL = "https://huggingface.co/MiniMaxAI/MiniMax-H3"
 SIZES = [(480, 480), (640, 640), (768, 768), (864, 480), (1024, 576), (1344, 768), (480, 864), (576, 1024),
@@ -56,7 +63,72 @@ def downloads():
 def files():
     d = downloads()
     dit, vae, audio, lora = (d / p for p, _ in FILES)
-    return {"dit": dit, "vae": vae, "audio_vae": audio, "lora": lora}
+    return {"dit": dit, "vae": vae, "audio_vae": audio, "lora": lora, "dit_bf16": d / BF16["path"]}
+
+
+def bf16_ready():
+    p = files()["dit_bf16"]
+    return p.exists() and p.with_name(p.name + ".ok").exists()
+
+
+def precision_for(asked, ram_gb):
+    """The copy that draws: what was asked, if this Mac has the memory for it (else the next one down)."""
+    order = ["bf16", "8bit", "4bit"]
+    asked = asked if asked in PRECISIONS else "4bit"
+    for p in order[order.index(asked):]:
+        if ram_gb >= PRECISIONS[p]:
+            return p
+    return "4bit"
+
+
+def download_bf16(on_event, cancel_event=None):
+    """🧱🧱 the original BF16 video model (about 40 GB), resumable, then checked against its SHA-256."""
+    import hashlib
+    import urllib.request
+    if not licence_accepted():
+        raise VideoError(f"Accept the {LICENCE_NAME} first.")
+    if bf16_ready():
+        return
+    dest = files()["dit_bf16"]
+    url = f"https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/{BF16['revision']}/{BF16['path']}"
+    if not dest.exists():
+        req = urllib.request.Request(url, headers={"User-Agent": "ProtoartStudio", "Range": "bytes=0-0"})
+        with urllib.request.urlopen(req, timeout=60) as r:  # the size, from the server ("bytes 0-0/<total>")
+            size = int((r.headers.get("Content-Range") or "/0").rsplit("/", 1)[-1] or 0)
+        if size < 30e9:
+            raise VideoError("Couldn't find the size of the full BF16 video model; try again later.")
+        if h3_engine.free_gb(dest.parent if dest.parent.exists() else downloads()) < size / 2**30 + 2:
+            raise VideoError(f"🧱🧱 Full BF16 needs about {size / 1e9:.0f} GB free in the downloaded-models folder.")
+        got, last = [0], [0.0]
+
+        def tick(n):
+            got[0] += n
+            if time.time() - last[0] > 1.5:
+                last[0] = time.time()
+                on_event({"type": "download", "done": got[0], "total": size})
+
+        try:
+            h3_engine._fetch(url, dest, size, tick, cancel_event)
+        except h3_engine.Cancelled:
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise VideoError(f"Couldn't download the full BF16 video model ({str(e)[:200]}). Check the internet "
+                             "connection and try again: it carries on where it stopped.")
+    on_event({"type": "verify"})
+    h, n = hashlib.sha256(), 0
+    with open(dest, "rb") as fh:
+        while True:
+            if cancel_event is not None and cancel_event.is_set():
+                raise h3_engine.Cancelled()
+            b = fh.read(16 << 20)
+            if not b:
+                break
+            h.update(b)
+            n += len(b)
+    if h.hexdigest() != BF16["sha256"]:
+        raise VideoError(f"The full BF16 video model ({dest.name}) didn't match its checksum, so it isn't used. "
+                         "Move it out of the downloads folder and try again.")
+    dest.with_name(dest.name + ".ok").write_text(json.dumps({"sha256": BF16["sha256"], "bytes": n}))
 
 
 def _licence_file():
@@ -91,7 +163,8 @@ def status():
     return {"accepted": licence_accepted(), "ready": ready(), "download_gb": round(need / 1e9, 1), "four": four_ready(),
             "reader_ready": h3_engine.ready(), "downloads": str(downloads()), "licence": LICENCE_NAME,
             "url": LICENCE_URL, "sizes": SIZES, "lengths": LENGTHS, "steps": STEPS, "fast": _fast_status(),
-            "fast3": {"ready": fast3_ready(), "download_mb": round(FAST3["bytes"] / 1e6), "steps": FAST3["steps"]}}
+            "fast3": {"ready": fast3_ready(), "download_mb": round(FAST3["bytes"] / 1e6), "steps": FAST3["steps"]},
+            "precision": {"bf16_ready": bf16_ready(), "bf16_gb": BF16["gb"], "min_ram": PRECISIONS}}
 
 
 def _fast_status():
@@ -250,7 +323,7 @@ def star_prompt(prompt, refs):
 
 def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
          refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False, cont=None, loras=(), speed_lora=None,
-         refmods=()):
+         refmods=(), precision="4bit"):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
     refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
@@ -294,8 +367,17 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
         if not fast3_ready():
             raise VideoError("⚡ 3 steps' adapter isn't on this Mac yet.")
     sched = None
-    if not fast and four_ready():  # ⚡ the 4-bit copy and the LoRA on this Mac's drive: much less to read every step
+    if not fast and precision == "bf16":  # 🧱🧱 the original BF16 weights (64 GB+ Macs)
+        if not bf16_ready():
+            raise VideoError("🧱🧱 The full BF16 video model isn't on this Mac yet.")
+        f = {**f, "dit": f["dit_bf16"]}
+    elif not fast and precision != "8bit" and four_ready():  # ⚡ the 4-bit copy and the LoRA on this Mac's drive: much less to read every step
         f = {**f, **four_files()}
+    if not fast and precision in ("8bit", "bf16"):  # the finer prompt reader too, when it's here
+        if precision == "bf16" and h3_engine.bf16_downloaded():
+            hf = {**hf, "text": hf["text_bf16"]}
+        elif h3_engine._have(h3_engine.FILES[1]):
+            hf = {**hf, "text": hf["text_int8"]}
     if quick3 and not fast:  # the 3-step adapter in place of the 8-step turbo LoRA, on its own schedule
         f = {**f, "lora": fast3_path()}
         steps, sched = FAST3["steps"], "fast3"

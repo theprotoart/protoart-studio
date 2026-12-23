@@ -155,7 +155,7 @@ def test_video_engine_files_and_licence(tmp_path):
             with open(f, "wb") as fh:
                 fh.truncate(b)
         assert hve.ready() and hve.status()["download_gb"] == 0
-        assert set(hve.files()) == {"dit", "vae", "audio_vae", "lora"}
+        assert set(hve.files()) == {"dit", "vae", "audio_vae", "lora", "dit_bf16"}  # (🧱🧱 the BF16 one: only when asked)
     finally:
         paths.HOME, paths.hub_cache = old_home, old_hub
 

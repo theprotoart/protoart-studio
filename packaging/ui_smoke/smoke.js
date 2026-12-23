@@ -1230,6 +1230,40 @@ const CHECK = `
                                        const sizes = vm.shapeTiles.map((t) => t.w + "x" + t.h); if (new Set(sizes).size !== sizes.length) window.__errors.push("create-shape-cards: two shapes, one size: " + sizes.join(" "));
                                        vm.pickShape(tall); vm.pickTier(vm.sizeTiers.find((t) => t.side === 1024) || vm.sizeTiers[1]);
                                        setTimeout(() => { const t = document.querySelector(".size-shapes"); if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("create-shape-cards: no shapes"); }, 80); }],
+      ["create-model-star-sizes", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 📐 each model starts on its own ★ size, in your shape
+                                       vm.sys = { ...vm.sys, ram_gb: 64 }; const got = {}; const extra = [];
+                                       for (const [id, family] of [["h3_image", "h3"], ["ernie_turbo_mlx_q4", "ernie"]]) if (!vm.models.some((m) => m.id === id)) extra.push({ id, label: id, family, engine: "mlx", downloaded: true, installed: true, enough_ram: true, defaults: { width: 1024, height: 1024, steps: 8, cfg: 1 } });
+                                       vm.models.push(...extra);
+                                       for (const id of ["moss_base_mlx", "h3_image", "zimage_turbo_mlx_q4", "ernie_turbo_mlx_q4", "qwen21_turbo_mlx_q4", "sdxl"]) {
+                                         if (!vm.models.some((m) => m.id === id)) continue;
+                                         vm.form.width = 832; vm.form.height = 1216; vm.selectModel(id); await new Promise((r) => setTimeout(r, 60));
+                                         got[id] = vm.form.width + "x" + vm.form.height;
+                                         if (!(vm.form.height > vm.form.width)) window.__errors.push("create-model-star-sizes: " + id + " lost the portrait shape: " + got[id]);
+                                         const tile = vm.allSizes.flatMap((g) => g.items).find((o) => o.w === vm.form.width && o.h === vm.form.height); if (id !== "qwen21_turbo_mlx_q4" && (!tile || !tile.star)) window.__errors.push("create-model-star-sizes: " + id + " isn't on a ★ size: " + got[id]);
+                                         if (vm.currentTier !== (vm.idealTier || {}).id) window.__errors.push("create-model-star-sizes: " + id + " isn't on its ★ tier: " + got[id]);
+                                       }
+                                       if (got.h3_image && got.h3_image !== "1088x1456") window.__errors.push("create-model-star-sizes: MiniMax-H3 gave " + got.h3_image);
+                                       if (got.ernie_turbo_mlx_q4 && got.ernie_turbo_mlx_q4 !== "848x1264") window.__errors.push("create-model-star-sizes: ERNIE gave " + got.ernie_turbo_mlx_q4);
+                                       if (got.zimage_turbo_mlx_q4 && got.zimage_turbo_mlx_q4 !== "832x1248") window.__errors.push("create-model-star-sizes: Z-Image gave " + got.zimage_turbo_mlx_q4);
+                                       if (Object.keys(got).length < 6) window.__errors.push("create-model-star-sizes: only tried " + JSON.stringify(got));
+                                       vm.models.splice(0, vm.models.length, ...vm.models.filter((m) => !extra.includes(m))); vm.selectModel("sdxl");
+                                       vm.cfolds = { ...vm.cfolds, size: false }; setTimeout(() => { const t = document.querySelector(".size-shapes"); if (t) t.scrollIntoView({ block: "center" }); }, 80); }],
+      ["queue-flame-colour", async (vm) => { vm.error = ""; vm.tab = "create";  // 🔥 the queue's flame really changes colour
+                                       vm.jobEngines = { ...vm.jobEngines, 9101: "mlx", 9102: "mlx" };
+                                       vm.queue = [{ id: 9101, cmd: "generate", model: "zimage_turbo_mlx_q4", steps: 9, state: "running", prompt: "a fox" },
+                                                   { id: 9102, cmd: "generate", model: "zimage_turbo_mlx_q4", steps: 9, state: "queued", prompt: "a cat" }];
+                                       await vm.$nextTick(); await new Promise((r) => setTimeout(r, 60));
+                                       const els = [...document.querySelectorAll(".job-engine")];
+                                       if (!els.length) { window.__errors.push("queue-flame-colour: no flame in the queue"); return; }
+                                       const f = els.map((e) => e.className + " → " + getComputedStyle(e).filter);
+                                       if (!els.some((e) => /hue-rotate/.test(getComputedStyle(e).filter))) window.__errors.push("queue-flame-colour: no flame is coloured: " + f.join(" | "));
+                                       const q = document.querySelector(".job-engine"); if (q) q.scrollIntoView({ block: "center" }); }],
+      ["video-h3-copy", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video"; vm.sys = { ...vm.sys, ram_gb: 64 };  // 🧱 Model copy row on big Macs
+                                       vm.vid.model = "h3"; vm.vid.quality = "best"; vm.vid.h3prec = "bf16"; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 60));
+                                       const row = document.querySelector(".vid-h3prec");
+                                       if (!row || row.querySelectorAll("button").length !== 3) { window.__errors.push("video-h3-copy: no Model copy row with 3 choices"); return; }
+                                       if (!/BF16/.test(row.querySelector("button.on")?.textContent || "")) window.__errors.push("video-h3-copy: Full BF16 not lit");
+                                       row.scrollIntoView({ block: "center" }); }],
       ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
                                        vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);
                                        if (!vm.ziRealSkinOn() || !vm.form.prompt.startsWith("a woman in a cafe, ")) window.__errors.push("create-zimage-tips: Real skin didn't add its tags");

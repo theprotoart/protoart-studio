@@ -28,6 +28,14 @@ MANIFEST = json.loads((HERE / "vendor" / "h3_image_mlx" / "weights.json").read_t
 FILES = MANIFEST["files"]  # dit, text encoder, vae, tokenizer, vae config (in that order)
 DOWNLOAD_GB = sum(f["bytes"] for f in FILES) / 2**30  # ~45.9 GiB (49.3 GB)
 FOUR_GB = 27.0  # the 4-bit copy on this Mac's drive
+# 🧱🧱 Full BF16: the original, unquantized weights (Comfy-Org's pruned BF16 repack of MiniMax's own BF16 DiT, the same
+# pixels as the full 66 GB DiT, and the BF16 Qwen3-VL-32B prompt reader), read by h3-image-mlx's own BF16 path. Macs with
+# 64 GB+ (the 40 GB DiT stays in memory between steps from 96 GB). The VAE and tokenizer are the ones above.
+BF16_MANIFEST = json.loads((HERE / "vendor" / "h3_image_mlx" / "weights-bf16.json").read_text())
+BF16_FILES = BF16_MANIFEST["files"][:2]  # dit, text encoder
+BF16_GB = sum(f["bytes"] for f in BF16_FILES) / 2**30  # ~85.4 GiB (91.7 GB)
+BF16_MIN_RAM = 64
+BF16_ROOMY_RAM = 96
 LICENCE_NAME = "MiniMax-H3-Image Community License"
 LICENCE_URL = "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE"
 EXCLUDED = "the United States, the European Union, the United Kingdom and the Republic of Korea"
@@ -57,7 +65,8 @@ def four():
 def files():
     dit, text, vae, tok, cfg = (downloads() / f["path"] for f in FILES)
     return {"dit_int8": dit, "text_int8": text, "vae": vae, "tokenizer": tok, "vae_config": cfg,
-            "dit": four() / "dit-4bit.safetensors", "text": four() / "text-4bit.safetensors"}
+            "dit": four() / "dit-4bit.safetensors", "text": four() / "text-4bit.safetensors",
+            "dit_bf16": downloads() / BF16_FILES[0]["path"], "text_bf16": downloads() / BF16_FILES[1]["path"]}
 
 
 # ------------------------------------------------------------------------------------------------------ licence
@@ -91,6 +100,11 @@ def downloaded():
     return all(_have(f) for f in FILES)
 
 
+def bf16_downloaded():
+    """🧱🧱 the original BF16 files are all here (whole: right size)."""
+    return all(_have(f) for f in BF16_FILES)
+
+
 def small_files_here():
     f = files()
     return all(f[k].exists() for k in ("vae", "tokenizer", "vae_config"))
@@ -108,7 +122,9 @@ def status():
         e is FILES[0] and f["dit"].exists() or e is FILES[1] and f["text"].exists())) / 2**30
     return {"accepted": licence_accepted(), "ready": ready(), "download_gb": round(need_dl, 1),
             "four_gb": 0 if f["dit"].exists() and f["text"].exists() else FOUR_GB,
-            "downloads": str(downloads()), "four": str(four())}
+            "downloads": str(downloads()), "four": str(four()),
+            "bf16": {"ready": bf16_downloaded(), "min_ram": BF16_MIN_RAM, "roomy_ram": BF16_ROOMY_RAM,
+                     "download_gb": round(sum(e["bytes"] for e in BF16_FILES if not _have(e)) / 2**30, 1)}}
 
 
 def free_gb(p):
@@ -146,14 +162,18 @@ def _fetch(url, dest, size, on_bytes, cancel_event):
     part.replace(dest)
 
 
-def download(on_event, cancel_event=None):
+def download(on_event, cancel_event=None, precision="int8"):
     """The 8-bit files (pinned revisions), from Hugging Face or, if that fails, the same files on ModelScope. Files the
-    4-bit copy was already made from aren't needed again."""
+    4-bit copy was already made from aren't needed again. precision "bf16": 🧱🧱 the original BF16 DiT and prompt reader
+    instead (pinned the same way, checked by size), plus any small file still missing."""
     if not licence_accepted():
         raise H3Error(f"Accept the {LICENCE_NAME} first.")
     f = files()
-    todo = [e for e in FILES if not _have(e) and not (e is FILES[0] and f["dit"].exists())
-            and not (e is FILES[1] and f["text"].exists())]
+    if precision == "bf16":
+        todo = [e for e in BF16_FILES + FILES[2:] if not _have(e)]
+    else:
+        todo = [e for e in FILES if not _have(e) and not (e is FILES[0] and f["dit"].exists())
+                and not (e is FILES[1] and f["text"].exists())]
     total = sum(e["bytes"] - _part_size(e) for e in todo)
     if not todo:
         return
@@ -335,11 +355,18 @@ def mp_side(path, megapixels):
 
 
 def _paths(full, on_event=lambda ev: None):
-    """The files a picture reads: the 4-bit copy, or (🧱 full) the 8-bit files when they're all still downloaded."""
+    """The files a picture reads: the 4-bit copy, or (🧱 full) the 8-bit files when they're all still downloaded, or
+    (full="bf16", 🧱🧱) the original BF16 files."""
     f = files()
+    if full == "bf16":
+        if bf16_downloaded():
+            return dict(f, dit=f["dit_bf16"], text=f["text_bf16"], precision="bf16")
+        on_event({"type": "status", "msg": "MiniMax-H3-Image: the full BF16 files aren't in the downloads folder, "
+                                           "so a smaller copy is used."})
+        full = True
     if full:
         if downloaded():
-            return dict(f, dit=f["dit_int8"], text=f["text_int8"])
+            return dict(f, dit=f["dit_int8"], text=f["text_int8"], precision="int8")
         on_event({"type": "status", "msg": "MiniMax-H3-Image: the full 8-bit files aren't in the downloads folder any more, "
                                            "so the 4-bit copy is used."})
     return f
@@ -364,6 +391,7 @@ def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_e
     timings = {}
     with tempfile.TemporaryDirectory(prefix="h3-", dir=str(paths.HOME / "tmp") if (paths.HOME / "tmp").exists() else None) as tmp:
         work = Path(tmp)
+        pp = _paths(full, on_event)
         (work / "request.json").write_text(json.dumps({
             "prompt": prompt, "width": width, "height": height, "seed": int(seed) % 2**31, "refs": refs, "ref_sides": sides,
             "loras": [[str(f), float(w)] for f, w in (loras or [])],  # your MiniMax-H3 LoRAs: (file, strength)
@@ -371,7 +399,8 @@ def picture(python, prompt, out, width=1024, height=1024, seed=42, refs=(), on_e
             "sampler": sampler if sampler in SAMPLERS else "euler",
             "preview": bool(preview),  # live preview after each step (once its colours are learned: h3_worker)
             "preview_factors": str(paths.HOME / "h3_preview_colours.json"),
-            "paths": {k: str(v) for k, v in _paths(full, on_event).items()}}))
+            "precision": pp.pop("precision", ""),  # "bf16": 🧱🧱 the original weights (h3-image-mlx's BF16 path)
+            "paths": {k: str(v) for k, v in pp.items()}}))
         stages = ["text", *(["refs"] if refs else []), "dit", "vae"]
         if embedding is not None:  # 🧪 an embedding made another way (Labs → Plato's Key test): no prompt reader, no cache
             shutil.copy(embedding, work / "embedding.safetensors")

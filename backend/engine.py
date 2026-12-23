@@ -2850,6 +2850,8 @@ class Engine:
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 1e6), "steps": int(tot / 1e6)})
                 self.emit({"type": "status", "msg": f"🎬 Downloading the video model (one time): {ev['done'] / 1e9:.1f} of "
                                                     f"{tot / 1e9:.1f} GB"})
+            elif ev.get("type") == "verify":
+                self.emit({"type": "status", "msg": "🎬 Checking the full BF16 video model's download (a few minutes, once)…"})
             elif ev.get("type") == "convert":
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 2**20),
                            "steps": max(1, int(ev["total"] / 2**20))})
@@ -2899,7 +2901,21 @@ class Engine:
                     hve.download(on_event, self.cancel_event)
                 finally:
                     net.set_online(False)
-            if not fast and not hve.four_ready():
+            precision = hve.precision_for(str(args.get("h3_precision") or "4bit"), total_ram_gb())  # 🧱 / 🧱🧱
+            if not fast and precision != str(args.get("h3_precision") or "4bit"):
+                self.emit({"type": "status", "msg": f"🎬 This Mac doesn't have the memory for that copy of the video "
+                                                    f"model, so the {precision} one draws."})
+            if not fast and precision == "bf16" and not hve.bf16_ready():
+                if net.strict:
+                    raise UserError("🎬 🧱🧱 Full BF16 isn't on this Mac yet: turn off Strict offline (Settings → Privacy) "
+                                    "for the one-time download (about 40 GB), or pick another quality.")
+                self.emit({"type": "status", "msg": "🎬 Downloading the full BF16 video model (one time, about 40 GB)…"})
+                net.set_online(True)
+                try:
+                    hve.download_bf16(on_event, self.cancel_event)
+                finally:
+                    net.set_online(False)
+            if not fast and precision == "4bit" and not hve.four_ready():
                 hve.make_four(py, on_event, self.cancel_event)
             if quick3 and not hve.fast3_ready():
                 if net.strict:
@@ -2913,7 +2929,8 @@ class Engine:
                     net.set_online(False)
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
                            refs=refs, first=first, fast=fast, enlarge="steppe" if steppe else enlarge, last=last, quick3=quick3, cont=cont,
-                           loras=vloras, speed_lora=speed_lora, refmods=refmods)
+                           loras=vloras, speed_lora=speed_lora, refmods=refmods,
+                           precision="4bit" if fast else precision)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -3398,6 +3415,34 @@ class Engine:
         except h3_engine.H3Error as e:
             raise UserError(str(e))
 
+    def _h3_get_bf16(self):
+        """🧱🧱 Full BF16: MiniMax-H3-Image's original BF16 DiT and prompt reader (about 92 GB), downloaded once
+        (resumable, pinned, checked by size). The 4-bit copy and the 8-bit files are kept."""
+        import h3_engine
+        import net
+        if h3_engine.bf16_downloaded():
+            return
+
+        def on_event(ev):
+            if ev.get("type") == "download":
+                tot = max(1, ev["total"])
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 1e6), "steps": int(tot / 1e6)})
+                self.emit({"type": "status", "msg": f"Downloading MiniMax-H3-Image's full BF16 files (one time): "
+                                                    f"{ev['done'] / 1e9:.1f} of {tot / 1e9:.1f} GB"})
+
+        if not net.is_online() and net.strict:
+            raise UserError("🧱🧱 Full BF16 isn't on this Mac yet: turn off Strict offline (Settings → Privacy) for the "
+                            "one-time download (about 92 GB), or switch Full BF16 off.")
+        net.set_online(True)
+        try:
+            h3_engine.download(on_event, self.cancel_event, precision="bf16")
+        except h3_engine.Cancelled:
+            raise Cancelled()
+        except h3_engine.H3Error as e:
+            raise UserError(str(e))
+        finally:
+            net.set_online(False)
+
     def _family_loras(self, args, family, type_name):
         """[(file, strength)] for the LoRAs in args, all checked to be of this model family (.safetensors)."""
         out = []
@@ -3509,10 +3554,15 @@ class Engine:
             elif ev.get("type") == "status":
                 self.emit(ev)
 
+        ram = total_ram_gb()
+        full = bool(getattr(self, "h3_full", False)) and ram >= 32
+        if getattr(self, "h3_bf16", False) and ram >= h3_engine.BF16_MIN_RAM:  # 🧱🧱 the original BF16 weights
+            self._h3_get_bf16()
+            full = "bf16"
         try:
             return h3_engine.picture(py, prompt, out, width, height, seed, refs, on_event, self.cancel_event, ref_sides,
                                      loras=loras, steps=steps, preview=getattr(self, "previews", False), sampler=sampler,
-                                     full=bool(getattr(self, "h3_full", False)) and total_ram_gb() >= 32)
+                                     full=full)
         except h3_engine.Cancelled:
             raise Cancelled()
         except h3_engine.H3Error as e:

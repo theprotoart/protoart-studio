@@ -1208,7 +1208,7 @@
                 </optgroup>
               </select>
             </label>
-            <p v-if="idealTier" class="hint size-ideal">★ <b>Best for {{ familyLabel }}: {{ idealTier.label.replace(' ★', '') }} ({{ idealTier.side }})</b>. Smaller is quicker; bigger has more detail but is slower.</p>
+            <p v-if="idealTier" class="hint size-ideal">★ <b>Best for {{ familyLabel }}: {{ idealTier.label.replace(' ★', '') }} ({{ idealTier.side }})</b>. Smaller is quicker; bigger has more detail but is slower. <button class="link small size-star-btn" @click="useStarSize" title="Pick this model's ★ recommended size, in the shape you're on">★ Use it</button></p>
           </div>
         </div>
         <div class="span2 size-row">
@@ -1238,7 +1238,9 @@
             <button :class="{on: form.h3_sampler === 'lcm'}" @click="form.h3_sampler = 'lcm'">LCM (ComfyUI's)</button>
           </div>
           <label v-if="(sys.ram_gb || 0) >= 32" class="check" title="MiniMax-H3-Image from its full 8-bit files (the ones downloaded at set-up) instead of the 4-bit copy made from them: finer detail and truer colours, about twice as much to read each step. Nothing extra to download. For Macs with 32 GB or more, where most of the model stays in memory between steps">
-            <input type="checkbox" v-model="opts.h3_full" @change="saveOpts"> 🧱 <b>Full 8-bit model</b>: finer detail, slower</label></template>
+            <input type="checkbox" v-model="opts.h3_full" @change="saveOpts"> 🧱 <b>Full 8-bit model</b>: finer detail, slower</label>
+          <label v-if="(sys.ram_gb || 0) >= 64" class="check h3-bf16" title="MiniMax-H3-Image's original, uncompressed BF16 weights (the 40 GB picture model and the 52 GB BF16 prompt reader): the exact model MiniMax released, with no 8-bit or 4-bit rounding. A one-time download of about 92 GB the first time you use it (your 4-bit and 8-bit files are kept). For Macs with 64 GB or more; from 96 GB the whole picture model stays in memory between steps">
+            <input type="checkbox" v-model="opts.h3_bf16" @change="saveOpts"> 🧱🧱 <b>Full BF16 (original)</b>: no compression, 64 GB+<template v-if="(sys.ram_gb || 0) < 96"> (slower under 96 GB)</template></label></template>
         </div>
         <div v-if="family === 'h3' && form.h3_speed" class="span2 hint h3-speed-note">⚡ {{ form.h3_speed === 'fast' ? 'Draft' : 'Balanced' }} draws at 2048 (🧠 Best quality), the size its speed-up is made for; smaller, it uses ★ Best's 6 steps.</div>
         <div v-if="sizeWarning()" class="span2 size-warn">⚠ {{ sizeWarning() }}</div>
@@ -2695,6 +2697,15 @@
             :title="'The same original model in 3 steps instead of 8 (TaoMate\'s 3-step adapter): about 2½× quicker to draw; the sound can come out a little thinner' + (vid.st && vid.st.fast3 && !vid.st.fast3.ready ? ' · ' + vid.st.fast3.download_mb + ' MB the first time' : '')">🚀 3 steps</button>
           <button :class="{on: vid.quality === 'fast'}" @click="vidQuality('fast')"
             :title="'H3-Tiny: a smaller version for a quick look at an idea; stiffer motion (6 steps)' + (vid.st && vid.st.fast && !vid.st.fast.ready ? ' · about ' + vid.st.fast.download_gb + ' GB the first time' : '')">⚡ Fast draft</button>
+        </div></div>
+      <div v-if="!vidMore() && vid.quality !== 'fast' && (sys.ram_gb || 0) >= 32" class="vid-row vid-h3prec"><span class="vid-label">Model copy</span>
+        <div class="seg mod-seg">
+          <button :class="{on: !vid.h3prec || vid.h3prec === '4bit'}" @click="vid.h3prec = '4bit'; vidSave()"
+            title="The 4-bit copy made on your Mac: the least to read each step, the quickest">4-bit</button>
+          <button :class="{on: vid.h3prec === '8bit'}" @click="vid.h3prec = '8bit'; vidSave()"
+            title="🧱 The 8-bit files downloaded at set-up, read as they are (and the 8-bit prompt reader): finer detail and truer colours, about twice as much to read each step. Nothing extra to download. 32 GB+ Macs">🧱 8-bit</button>
+          <button v-if="(sys.ram_gb || 0) >= 64" :class="{on: vid.h3prec === 'bf16'}" @click="vid.h3prec = 'bf16'; vidSave()"
+            :title="'🧱🧱 The original, uncompressed BF16 video model (no 8-bit or 4-bit rounding), with the BF16 prompt reader if you have it from Create. 64 GB+ Macs (quickest from 96 GB)' + (vid.st && vid.st.precision && !vid.st.precision.bf16_ready ? ' · about ' + vid.st.precision.bf16_gb + ' GB the first time' : '')">🧱🧱 Full BF16</button>
         </div></div>
       <div class="vid-row"><span class="vid-label">Picture <span class="hint">(optional)</span></span>
         <div class="vid-pics">

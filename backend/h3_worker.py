@@ -346,7 +346,7 @@ def stage(name, work):
 
         try:
             z, _ = denoise(p["dit"], e["embedding"], req["width"], req["height"], req["seed"], False, zs, e["tags"],
-                           progress=progress)
+                           progress=progress, precision="bf16" if req.get("precision") == "bf16" else None)
         finally:
             if live:
                 live.close()
