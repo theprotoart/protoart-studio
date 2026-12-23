@@ -2930,6 +2930,19 @@ section.cfold > label:first-child:hover .cfold-chev, .i2ifold > h3:hover .cfold-
 .home-card:hover .home-ba::after { left: 25%; }
 .home-ba-tag { position: absolute; bottom: 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; background: rgba(0,0,0,.6); color: #fff; padding: 3px 8px; border-radius: 4px; z-index: 1; }
 .home-ba-tag.l { left: 8px; } .home-ba-tag.r { right: 8px; }
+/* ✨ Create's card: the words you type, on a strip of masking tape like Create's prompt box, over the picture they made */
+.home-pp { position: relative; overflow: hidden; }
+.home-pp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s ease; }
+.home-pp-tape { position: absolute; left: 5%; top: 6%; max-width: 62%; z-index: 1; color: #14163a; font: 15px/1.3 var(--f-marker);
+  padding: 7px 12px 6px; transform: rotate(-2.2deg); transform-origin: left center; transition: transform .4s ease;
+  background: var(--tex-tape, none) 0 0 / 512px 128px, linear-gradient(180deg, #ecdcaf, #e1cf9c);
+  clip-path: polygon(1% 0, 99% 2%, 100% 30%, 99% 60%, 100% 100%, 0 98%, 1% 66%, 0 33%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); text-shadow: 0 0 .5px rgba(20, 22, 58, .6); }
+.home-pp-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 3px; vertical-align: -2px; background: #14163a; animation: home-pp-blink 1s steps(1) infinite; }
+@keyframes home-pp-blink { 50% { opacity: 0; } }
+.home-card:hover .home-pp img { transform: scale(1.04); }
+.home-card:hover .home-pp-tape { transform: rotate(-1deg) translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .home-pp-caret { animation: none; } .home-pp img, .home-pp-tape { transition: none; } }
 .home-name { font-size: 16px; font-weight: 600; padding: 10px 14px 2px; }
 .home-text { font-size: 13px; color: #b9b4aa; padding: 0 14px 14px; line-height: 1.4; white-space: normal; }
 .home-foot { margin-top: 22px; }

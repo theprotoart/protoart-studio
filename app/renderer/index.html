@@ -1663,6 +1663,11 @@
           <img :src="'assets/' + c.before" alt="" class="home-ba-before" :style="{ objectPosition: c.pos }" loading="lazy">
           <span class="home-ba-tag l">Before</span><span class="home-ba-tag r">After</span>
         </span>
+        <span v-else-if="c.prompt" class="home-pic home-pp">
+          <img :src="'assets/' + c.pic" alt="" :style="{ objectPosition: c.pos }" loading="lazy">
+          <span class="home-pp-tape">{{ c.prompt }}<i class="home-pp-caret"></i></span>
+          <span class="home-ba-tag l">Your words</span><span class="home-ba-tag r">The picture</span>
+        </span>
         <video v-else-if="c.video" :src="'assets/' + c.video" :poster="'assets/' + c.pic" class="home-pic" muted loop playsinline preload="none" :style="{ objectPosition: c.pos || '50% 50%' }"></video>
         <img v-else :src="'assets/' + c.pic" alt="" class="home-pic" :style="{ objectPosition: c.pos || '50% 50%' }" loading="lazy">
         <span class="home-name">{{ c.icon }} {{ c.title }}</span>
