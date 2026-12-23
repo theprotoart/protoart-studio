@@ -989,7 +989,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
-          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button></span>
+          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="form.loras.splice(i,1)" title="Remove" aria-label="Remove">✕</button></span>
         </div>
         <div class="lora-default-row">
           <button class="link small-link" :class="{on: loraDefaultWeight(l.name) === l.weight}" @click="setLoraDefaultWeight(l.name, l.weight)"
@@ -2636,7 +2636,7 @@
 
   <!-- 🎬 Video: MiniMax-H3 clips with sound (video.js, backend/h3_video_engine.py) -->
   <main v-if="tab==='video'" class="video-tab">
-    <section v-if="vid.st && (!vid.st.accepted || !vid.st.reader_ready || !vid.st.ready)" class="card vid-setup">
+    <section v-if="vid.st && !vidMore() && (!vid.st.accepted || !vid.st.reader_ready || !vid.st.ready)" class="card vid-setup">
       <h3>🎬 Set up video (one time)</h3>
       <p class="hint">MiniMax-H3 makes short clips <b>with sound</b> (voices, music, sound effects) from a description. It is
         big and slow on a small Mac: a 5-second clip takes about an hour on an 8 GB Mac (less with ⚡ Fast draft or a small size enlarged 2×), minutes on a big one.</p>
@@ -2652,7 +2652,34 @@
           {{ vid.st.download_gb }} GB, downloaded with your first clip into the downloaded-models folder.</template><template v-else> is on this Mac.</template></li>
       </ol>
     </section>
+    <!-- 🎬 LTX / Wan (backend/video_more.py): set up, one time -->
+    <section v-if="vidMore() && !vidMore().ready" class="card vid-setup vid-more-setup">
+      <h3>🎬 Set up {{ vidMore().label.split(' · ')[0] }} (one time)</h3>
+      <p class="hint">{{ vidMore().note }} About {{ vidMore().download_gb }} GB is downloaded with your first clip, and its engine
+        ({{ vidMore().code }}) installs itself in its own Python, a few minutes.<template v-if="vidMore().streams"> On this Mac its
+        weights are read from the drive as it goes (it fits, but slower than on a Mac with more memory).</template></p>
+      <ol class="vid-steps">
+        <li v-if="vidMore().licence === 'LTX-2 Community License'" :class="{done: vid.st.more.ltx_accepted}">{{ vid.st.more.ltx_accepted ? '✓' : '1.' }}
+          <label class="check"><input type="checkbox" :checked="vid.st.more.ltx_accepted" @change="vidAcceptLtx($event.target.checked)">
+            I accept the <a :href="vid.st.more.ltx_licence.url" target="_blank">{{ vid.st.more.ltx_licence.name }}</a></label>
+          <span class="hint">It is {{ vid.st.more.ltx_licence.short }}; above that, a paid licence from Lightricks. Its text reader is Google's Gemma 3 (Gemma Terms of Use).</span></li>
+        <li v-else class="done">✓ <a :href="vidMore().licence_url" target="_blank">{{ vidMore().licence }}</a>: {{ vidMore().licence_short }}.</li>
+        <li v-if="vidMore().engine === 'ltx'" :class="{done: !!vid.st.more.ffmpeg}">{{ vid.st.more.ffmpeg ? '✓' : '2.' }}
+          <template v-if="vid.st.more.ffmpeg">ffmpeg: <span class="hint">{{ vid.st.more.ffmpeg }}</span></template>
+          <template v-else><b>ffmpeg</b>, which LTX writes its clips with, isn't on this Mac. Install it with Homebrew
+            (<code>brew install ffmpeg</code>) and press ↻, or <button class="ghost small" @click="vidPickFfmpeg">choose your ffmpeg file…</button>
+            <button class="link small" @click="vidRefresh">↻ look again</button></template></li>
+      </ol>
+      <input ref="vidFfmpeg" type="file" style="display:none" @change="vidFfmpegPicked">
+    </section>
     <section class="card vid-form">
+      <div v-if="vidModels().length" class="vid-row vid-model-row"><span class="vid-label">Model</span>
+        <div class="seg mod-seg vid-models">
+          <button :class="{on: !vidMore()}" @click="vidPickModel('h3')" title="MiniMax H3: video with sound; runs on every Mac (8 GB too), with ⭐ Reference, 🧬 RefMods, LoRAs and ➕ Continue">MiniMax H3</button>
+          <button v-for="m in vidModels()" :key="m.id" :class="{on: vid.model === m.id}" :disabled="!m.fits" @click="vidPickModel(m.id)"
+            :title="m.fits ? m.note + ' · ' + m.download_gb + ' GB the first time · ' + m.licence + (m.streams ? ' · on this Mac its weights are read from the drive as it goes (slower)' : '') : m.label + ': ' + m.why">{{ m.label.split(' · ')[0] }} <span class="hint">{{ m.label.split(' · ')[1] }}{{ m.fits ? '' : ' · ' + m.min_ram_gb + ' GB+' }}</span></button>
+        </div>
+        <div v-if="vidModels().some((m) => !m.fits)" class="hint">Dimmed ones need a Mac with more memory (this one has {{ vid.st.more.ram_gb }} GB).</div></div>
       <div v-if="vid.cont" class="vid-cont">
         <img v-if="vid.cont.path" :src="fileUrl(vid.cont.path)" alt="">
         <div><b>➕ Continuing</b> “{{ (vid.cont.prompt || '').slice(0, 70) }}{{ (vid.cont.prompt || '').length > 70 ? '…' : '' }}”
@@ -2662,7 +2689,14 @@
       <label class="vid-label" for="vid-prompt">{{ vid.cont ? 'What happens next' : 'Describe the clip' }}</label>
       <textarea id="vid-prompt" v-model="vid.prompt" rows="4" @change="vidSave()"
         placeholder="What happens and how the camera moves, the light and the style, and what it sounds like: “she says …” in quotes, music, sounds."></textarea>
-      <div class="vid-row"><span class="vid-label">Quality</span>
+      <div v-if="vidMore()" class="vid-row"><span class="vid-label">Quality</span>
+        <div class="seg mod-seg">
+          <button :class="{on: vid.mquality !== 'best'}" @click="vid.mquality = 'fast'; vidSave()"
+            :title="vidMore().engine === 'ltx' ? 'The distilled pipeline: made at half size, enlarged and refined, no guidance: several times quicker' : '30 steps instead of 50: about 40% quicker, still clean'">⚡ Fast</button>
+          <button :class="{on: vid.mquality === 'best'}" @click="vid.mquality = 'best'; vidSave()"
+            :title="vidMore().engine === 'ltx' ? 'The full model in two stages with guidance: finer detail and steadier motion, several times slower' : 'Wan\'s own 50 steps'">🎯 Best</button>
+        </div></div>
+      <div v-if="!vidMore()" class="vid-row"><span class="vid-label">Quality</span>
         <div class="seg mod-seg">
           <button :class="{on: vid.quality !== 'fast' && vid.quality !== 'fast3'}" @click="vidQuality('best')"
             title="The original MiniMax-H3 model: livelier, more natural motion (8 steps)">🎯 Best motion</button>
@@ -2674,7 +2708,7 @@
       <div class="vid-row"><span class="vid-label">Picture <span class="hint">(optional)</span></span>
         <div class="vid-pics">
           <div v-for="slot in [['star', '⭐ Reference', 'Who or what the clip is about (your cat, a person, a product) in a new scene: the picture itself isn’t in the clip. Call it “Picture 1” in the description if you like.'], ['first', '🖼 Start from this picture', 'The clip starts from this picture and it comes to life: describe what happens next. The Size is set to the picture’s shape by itself.'], ['last', '🏁 End on this picture', 'The clip ends on this picture. With a start picture too, the clip makes the motion from one to the other.']]" :key="slot[0]"
-               v-show="!(vid.cont && slot[0] === 'first')" class="vid-pic" :class="{on: vid[slot[0]]}" :title="slot[2]"
+               v-show="!(vid.cont && slot[0] === 'first') && !(vidMore() && (slot[0] === 'star' || (slot[0] === 'last' && vidMore().engine !== 'ltx')))" class="vid-pic" :class="{on: vid[slot[0]]}" :title="slot[2]"
                @dragover.prevent @drop.prevent="vidDrop(slot[0], $event)">
             <img v-if="vid[slot[0]]" :src="fileUrl(vid[slot[0]])" alt="">
             <div class="vid-pic-text">
@@ -2688,9 +2722,9 @@
           <input ref="vidPic" type="file" accept="image/*" style="display:none" @change="vidPicPicked">
           <div v-if="(vid.first || vid.last) && vid.sizeMsg" class="hint">✓ {{ vid.sizeMsg }}</div>
           <div v-if="vid.first && vid.last" class="hint">The clip moves from the start picture to the end picture: describe what happens in between.</div>
-          <div class="hint vid-pics-note">They go together: a 🖼 start picture and a ⭐ Reference of the person in it (a close-up) keeps their face the same as they move. Each picture adds a little time.</div>
+          <div v-if="!vidMore()" class="hint vid-pics-note">They go together: a 🖼 start picture and a ⭐ Reference of the person in it (a close-up) keeps their face the same as they move. Each picture adds a little time.</div>
         </div></div>
-      <div class="vid-row vid-mods-row"><span class="vid-label">🧬 RefMods <span class="hint">(optional)</span></span>
+      <div v-if="!vidMore()" class="vid-row vid-mods-row"><span class="vid-label">🧬 RefMods <span class="hint">(optional)</span></span>
         <div class="vid-mods" @dragover.prevent @drop.prevent="vidModPicked($event)">
           <div class="hint">A person or a thing as a small ready-made file (MiniMax-H3 RefMods, 1-2 MB .safetensors) instead of a picture. Call them <b>&lt;Subject 1&gt;</b>, <b>&lt;Subject 2&gt;</b>… in the description, in this order. Use only people who agreed to it.</div>
           <div v-for="(m, i) in vid.mods" :key="m.path" class="vid-mod">
@@ -2712,7 +2746,16 @@
           <div v-if="vid.mods.length && vid.quality === 'fast'" class="hint">⚡ Fast draft can't use RefMods: pick 🎯 Best motion or 🚀 3 steps.</div>
           <div v-if="vid.modMsg" class="hint">{{ vid.modMsg }}</div>
         </div></div>
-      <div class="vid-row"><span class="vid-label">Size</span>
+      <div v-if="vidMore()" class="vid-row"><span class="vid-label">Size</span>
+        <div class="seg mod-seg">
+          <button v-for="z in vidMore().sizes" :key="'ms' + z[0] + 'x' + z[1]" :class="{on: vid.msize === z[0] + 'x' + z[1]}"
+            @click="vid.msize = z[0] + 'x' + z[1]; vidSave()">{{ vidMoreSizeName(z[0], z[1]) }}</button>
+        </div></div>
+      <div v-if="vidMore()" class="vid-row"><span class="vid-label">Length</span>
+        <div class="seg mod-seg">
+          <button v-for="l in vidMore().lengths" :key="'ml' + l" :class="{on: vid.mseconds === l}" @click="vid.mseconds = l; vidSave()">{{ l }} s</button>
+        </div></div>
+      <div v-if="!vidMore()" class="vid-row"><span class="vid-label">Size</span>
         <div class="vid-sizes">
           <div v-for="g in ['Square', 'Wide', 'Tall', 'Photo']" :key="g" class="seg mod-seg">
             <button v-for="z in VideoLogic.SIZES.filter((x) => x.group === g)" :key="z.w + 'x' + z.h"
@@ -2720,18 +2763,18 @@
               :title="(z.tip ? z.tip + ' · ' : '') + (vidFits(z.w, z.h, 2) ? '' : 'Too big for this Mac\'s memory')">{{ g === 'Square' ? z.w : z.w + '×' + z.h }}</button>
           </div>
         </div></div>
-      <div class="vid-row"><span class="vid-label">Length</span>
+      <div v-if="!vidMore()" class="vid-row"><span class="vid-label">Length</span>
         <div class="seg mod-seg">
           <button v-for="l in VideoLogic.LENGTHS" :key="l.s" :class="{on: vid.seconds === l.s}" @click="vidLength(l.s)"
             :disabled="!vidFits(vidWH().w, vidWH().h, l.s)" :title="vidFits(vidWH().w, vidWH().h, l.s) ? l.tip : 'Too long at this size for this Mac\'s memory: pick a smaller size'">{{ l.s }} s</button>
         </div></div>
-      <div class="vid-row"><span class="vid-label">Enlarge</span>
+      <div v-if="!vidMore()" class="vid-row"><span class="vid-label">Enlarge</span>
         <label class="check" title="Every frame is made twice as big after (Real-ESRGAN x2plus, a minute or two). Pick a small size and enlarge it: about half the time of making it big, with a little less fine detail"><input type="checkbox" v-model="vid.enlarge" @change="vidSave()">
           🔍 Enlarge 2× after<span class="hint" v-if="vid.enlarge"> · the clip comes out at {{ vidWH().w * 2 }}×{{ vidWH().h * 2 }}</span></label>
         <div v-if="vid.enlarge && !vid.quality.startsWith('fast')" class="seg vid-enlarge-how" title="How the clip is made bigger">
           <button :class="{on: vid.enlargeHow !== 'steppe'}" @click="vid.enlargeHow = 'esrgan'; vidSave()" title="Real-ESRGAN on every finished frame: sharpens what's there, ➕ Continue still works">Real-ESRGAN</button>
           <button :class="{on: vid.enlargeHow === 'steppe'}" @click="vid.enlargeHow = 'steppe'; vidSave()" title="🌾 Steppe-H3-Video (TensorForger; MiniMax H3 licence): a small model made for H3 doubles the clip before it's turned into video, so the decoder draws the bigger frames itself: finer, steadier detail. ~0.5 GB once. ➕ Continue doesn't work on these clips">🌾 Steppe (sharper)</button></div></div>
-      <div class="vid-row vid-loras"><span class="vid-label">LoRAs</span>
+      <div v-if="!vidMore()" class="vid-row vid-loras"><span class="vid-label">LoRAs</span>
         <div class="vid-lora-list">
           <div v-for="(l, i) in vid.loras" :key="'vl' + l.name" class="vid-lora">
             <span class="vid-lora-name" :title="l.name">{{ vidLoraIsSpeed(l.name) ? '⚡ ' : '' }}{{ l.name }}</span>
@@ -2751,7 +2794,9 @@
         </div></div>
       <div class="vid-row"><span class="vid-label">Seed</span>
         <input class="vid-seed" type="number" v-model="vid.seed" placeholder="random" title="The same seed and description make the same clip"></div>
-      <p class="hint">⏱ About {{ VideoLogic.say(vidMinutes()) }} on this Mac · 24 frames a second, sound included ·
+      <p v-if="vidMore()" class="hint">⏱ {{ vidMore().label }} · 24 frames a second{{ vidMore().audio ? ', sound included' : ', no sound' }} ·
+        {{ vidMore().licence }}{{ vidMore().streams ? ' · read from the drive as it goes on this Mac (slower)' : '' }}</p>
+      <p v-else class="hint">⏱ About {{ VideoLogic.say(vidMinutes()) }} on this Mac · 24 frames a second, sound included ·
         {{ vid.quality === 'fast' ? VideoLogic.FAST_STEPS + ' steps (⚡ Fast draft)' : vid.quality === 'fast3' ? VideoLogic.FAST3_STEPS + ' steps (🚀)' : VideoLogic.STEPS + ' steps (turbo)' }}{{ vid.k ? '' : ' · the estimate gets closer after your first clip' }}</p>
       <div class="vid-go">
         <button class="primary" @click="makeVideo" :disabled="!vid.prompt.trim() || !vidSetupReady() || vid.busy">{{ vid.cont ? '🎬 Make the next part' : '🎬 Make video' }}</button>
@@ -2791,7 +2836,7 @@
           <audio v-if="r.settings && r.settings.audio" :src="fileUrl(r.settings.audio)" preload="auto"></audio>
           <p class="vid-prompt" :title="r.prompt">{{ r.prompt }}</p>
           <div class="vid-actions">
-            <span class="hint">{{ r.settings?.quality === 'fast' ? '⚡ ' : r.settings?.quality === 'fast3' ? '🚀 ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ (r.settings?.parts || 1) > 1 ? ' (' + r.settings.parts + ' parts)' : '' }}{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
+            <span class="hint">{{ r.settings?.video_model ? r.settings.video_model.split(' · ')[0] + ' · ' : '' }}{{ r.settings?.quality === 'fast' ? '⚡ ' : r.settings?.quality === 'fast3' ? '🚀 ' : '' }}{{ r.width }}×{{ r.height }}{{ r.settings?.enlarge ? ' (enlarged)' : '' }} · {{ r.settings?.clip_seconds }} s{{ (r.settings?.parts || 1) > 1 ? ' (' + r.settings.parts + ' parts)' : '' }}{{ r.settings?.refs?.length ? ' · ⭐' : '' }}{{ r.settings?.first ? ' · 🖼' : '' }}{{ r.settings?.last ? ' · 🏁' : '' }} · seed {{ r.seed }}</span>
             <button class="ghost" @click="vidUse(r)" title="Put this clip's description, size, length and seed back in the form">↺ Use again</button>
             <button v-if="vidCanContinue(r)" class="ghost" @click="vidContinue(r)" title="Make the next part: it starts where this clip ends (the motion and the sound carry on) and is joined on, for a longer video">➕ Continue</button>
             <button class="ghost" @click="saveVideoAs(r)" :title="'Save a copy of the clip where you choose, as ' + videoFormatName() + ' (Settings → Video export format), with its sound beside it'">💾</button>
@@ -7198,7 +7243,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num">
-          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost" @click="form.loras.splice(i,1)" title="Remove">✕</button></span>
+          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="form.loras.splice(i,1)" title="Remove" aria-label="Remove">✕</button></span>
         </div>
         <div class="lora-search-row">
           <input class="lora-search" v-model="i2iLora.q" @focus="i2iLora.open = true"

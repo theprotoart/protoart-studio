@@ -687,6 +687,27 @@ const CHECK = `
                                       if (h && !(h.loras || []).some((l) => l.name === "detail_tweaker_xl" && l.weight === 0.6)) window.__errors.push("create-hires-lora args: " + JSON.stringify(args.hires));
                                       setTimeout(() => { const e = document.querySelector(".hires-loras"); if (e) e.scrollIntoView({ block: "center" }); else window.__errors.push("create-hires-lora: no picker (family " + vm.family + ")"); }, 120);
                                       if (vm.error) window.__errors.push("create-hires-lora error: " + vm.error); }],
+      ["video-more-models", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "video";
+        await new Promise((r) => setTimeout(r, 300));
+        const L = { name: "LTX-2 Community License", url: "https://github.com/Lightricks/LTX-2/blob/main/LICENSE", short: "free for people and companies with under US$10 million a year in revenue" };
+        const mk = (id, label, eng, gb, min, fits, streams) => ({ id, label, engine: eng, audio: eng === "ltx", fits, download_gb: gb, min_ram_gb: min, streams, ready: false,
+          note: label, sizes: eng === "ltx" ? [[768, 512], [512, 768], [640, 640], [1024, 576]] : [[1280, 704], [704, 1280]], lengths: eng === "ltx" ? [2, 4, 5, 8, 10] : [2, 3, 5],
+          licence: eng === "ltx" ? L.name : "Apache-2.0", licence_short: eng === "ltx" ? L.short : "free to use, also commercially", licence_url: L.url,
+          code: eng === "ltx" ? "dgrauet/ltx-2-mlx (MIT)" : "Blaizzy/mlx-video by Prince Canuma (MIT)", why: fits ? "" : "needs a Mac with " + min + " GB of memory or more (this one has 36 GB)" });
+        vm.vid.st = { ...(vm.vid.st || {}), accepted: true, reader_ready: true, ready: true, sizes: [], lengths: [2, 5],
+          more: { models: [mk("ltx23_q4", "LTX-2.3 · 4-bit · video with sound", "ltx", 19, 16, true, false), mk("ltx23_q8", "LTX-2.3 · 8-bit · video with sound", "ltx", 34, 32, true, true),
+                           mk("wan22_5b", "Wan 2.2 5B · 8-bit · 720p, no sound", "wan", 18, 32, true, false), mk("ltx25_q4", "LTX-2.5 · 4-bit · video with sound", "ltx", 47, 64, false, false),
+                           mk("ltx25_q8", "LTX-2.5 · 8-bit · video with sound (best)", "ltx", 75, 96, false, false)],
+                  ltx_accepted: false, ltx_licence: L, ffmpeg: null, ram_gb: 36 } };
+        vm.vid.prompt = "The laundry flutters gently in a breeze, a pigeon lands on the cobblestones, birdsong";
+        vm.vidPickModel("ltx23_q8"); await vm.$nextTick();
+        if (vm.vidSetupReady()) window.__errors.push("video-more: ready without the licence and ffmpeg");
+        if (document.querySelector(".vid-mods-row") || document.querySelector(".vid-loras")) window.__errors.push("video-more: H3-only rows still shown");
+        vm.vidPickModel("wan22_5b"); await vm.$nextTick();
+        if (!vm.vidSetupReady()) window.__errors.push("video-more: Wan should be ready to go (Apache, no ffmpeg)");
+        vm.vidPickModel("ltx23_q8"); await vm.$nextTick();
+        setTimeout(() => { const e = document.querySelector(".vid-more-setup"); if (e) e.scrollIntoView({ block: "start" }); else window.__errors.push("video-more: no setup card"); }, 100);
+        if (vm.error) window.__errors.push("video-more error: " + vm.error); }],
       ["i2i-detail-loras", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.opts.ui_mode = "advanced";
                                       vm.loras = [...(vm.loras || []).filter((l) => !/^HighDetail|^zit_detail/.test(l.name)),
                                                   { name: "zit_detail_v2", family: "zimage", family_name: "Z-Image" },

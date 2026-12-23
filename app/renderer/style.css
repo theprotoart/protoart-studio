@@ -990,6 +990,7 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .lora-tail { display: inline-flex; align-items: center; gap: 1px; }
 .lora-tail .lora-mv { font-size: 9px; padding: 2px 4px; min-width: 0; }
 .lora-tail .lora-mv:disabled { opacity: .3; }
+.lora-tail .lora-x { font-size: 11px; padding: 2px 6px; min-width: 0; min-height: 0; line-height: 1.2; margin-left: 3px; }  /* (the same small size as ▲▼) */
 
 .own-lora { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
 .own-lora summary { cursor: pointer; font-weight: 600; }
@@ -1018,3 +1019,8 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .hires-lora { display: flex; align-items: center; gap: 6px; }
 .hires-lora-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .hires-lora input[type=range] { width: 110px; }
+
+.vid-models .hint { font-size: 11px; opacity: .8; }
+.vid-models button:disabled { opacity: .45; }
+.vid-more-setup code { font-size: 12px; }
+.vid-models button.on .hint { color: inherit; opacity: .75; }

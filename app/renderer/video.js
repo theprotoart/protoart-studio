@@ -97,6 +97,9 @@
                enlargeHow: s.enlargeHow === "steppe" ? "steppe" : "esrgan",  // 🔍 Real-ESRGAN after, or 🌾 Steppe-H3-Video before the decoder
                star: s.star || "", first: s.first || "", last: s.last || "", picFor: "", sizeMsg: "",
                cont: null,  // ➕ the clip this one continues (its Library record)
+               // 🎬 the model: "h3" (MiniMax H3) or one of video_more's (LTX, Wan) on Macs with more memory, with its own
+               // size, length and quality (so MiniMax H3's stay as they were)
+               model: s.model || "h3", msize: s.msize || "", mseconds: +s.mseconds || 5, mquality: s.mquality === "best" ? "best" : "fast",
                mods: Array.isArray(s.mods) ? s.mods : [],  // 🧬 RefMods in this clip: [{path, name, strength, copies}]
                modList: null, modMsg: "",  // 🧬 the RefMods folder's files (refmod_list)
                loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "",
@@ -137,6 +140,7 @@
       vidSave() {
         const v = this.vid;
         save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge, enlargeHow: v.enlargeHow,
+                    model: v.model, msize: v.msize, mseconds: v.mseconds, mquality: v.mquality,
                     star: v.star, first: v.first, last: v.last, loras: v.loras, mods: v.mods, hideUpTo: v.hideUpTo, hidden: v.hidden.slice(-300) });
       },
       // Your clips: ✕ Clear clips / ✕ on one clip take them off this screen (like Create's ✕ Clear results); the files
@@ -258,7 +262,41 @@
         return Logic.minutes(w, h, this.vid.seconds + (this.vid.cont ? 22 / 24 : 0), this.vid.k, this.sys.ram_gb || 8,
           { fast: this.vid.quality === "fast", fast3: this.vid.quality === "fast3", enlarge: this.vid.enlarge, picture: !!(this.vid.star || this.vid.first || this.vid.last) });
       },
-      vidSetupReady() { const st = this.vid.st; return !!(st && st.accepted && st.reader_ready); },
+      vidSetupReady() {
+        const m = this.vidMore();
+        if (m) return !!(m.fits && (m.licence !== "LTX-2 Community License" || this.vid.st.more.ltx_accepted) && (m.engine !== "ltx" || this.vid.st.more.ffmpeg));
+        const st = this.vid.st; return !!(st && st.accepted && st.reader_ready);
+      },
+      // 🎬 LTX and Wan (video_more.py): Macs with more memory
+      vidModels() { return (this.vid.st && this.vid.st.more && this.vid.st.more.models) || []; },
+      vidMore() {  // the picked LTX / Wan model ({id, label, fits, sizes, lengths, …}), or null for MiniMax H3
+        if (this.vid.model === "h3") return null;
+        return this.vidModels().find((m) => m.id === this.vid.model) || null;
+      },
+      vidPickModel(id) {
+        const v = this.vid;
+        v.model = id;
+        const m = this.vidMore();
+        if (m) {
+          v.cont = null;  // (➕ Continue is MiniMax H3's)
+          if (!m.sizes.some(([w, h]) => `${w}x${h}` === v.msize)) v.msize = `${m.sizes[0][0]}x${m.sizes[0][1]}`;
+          if (!m.lengths.includes(v.mseconds)) v.mseconds = m.lengths.includes(5) ? 5 : m.lengths[0];
+          if (m.engine !== "ltx") v.last = "";
+        }
+        this.vidSave();
+      },
+      vidMoreWH() { const [w, h] = (this.vid.msize || "768x512").split("x").map(Number); return { w, h }; },
+      async vidAcceptLtx(on) { this.vid.st = await call("video_status", { accept_ltx: !!on }); },
+      vidPickFfmpeg() { this.$refs.vidFfmpeg && this.$refs.vidFfmpeg.click(); },
+      async vidFfmpegPicked(e) {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!f) return;
+        const st = await call("video_status", { ffmpeg: window.bee.pathForFile(f) });
+        this.vid.st = st;
+        this.vid.msg = st.error || (st.more && st.more.ffmpeg ? "✓ Using " + st.more.ffmpeg : "");
+      },
+      vidMoreSizeName(w, h) { return w === h ? `${w}` : `${w}×${h}`; },
       // ➕ Continue a clip: the next part starts where it ends (its last ~0.9 s of motion and sound carry on), at its size
       vidCanContinue(r) { return !!(r.settings && r.settings.latents && r.settings.enlarge_how !== "steppe"); },
       vidContinue(r) {
@@ -281,8 +319,10 @@
         this.vid.msg = jobs.length ? "■ Stopping…" : "";
       },
       async makeVideo() {
-        const { w, h } = this.vidWH();
         if (!this.vid.prompt.trim()) return;
+        const more = this.vidMore();
+        if (more) return this.makeVideoMore(more);
+        const { w, h } = this.vidWH();
         this.vidSave();
         const mins = this.vidMinutes();
         if (mins > 30 && !(await this.confirmAsk(`This clip takes about ${Logic.say(mins)} on this Mac`,
@@ -309,6 +349,22 @@
           this.vid.busy = false;
         }
       },
+      async makeVideoMore(m) {  // 🎬 an LTX or Wan clip: the picture (start / end) and the words, no MiniMax H3 extras
+        const v = this.vid, { w, h } = this.vidMoreWH();
+        this.vidSave();
+        v.busy = true;
+        v.msg = "";
+        try {
+          const rec = await this.runJob("make_video", { model: m.id, prompt: v.prompt.trim(), width: w, height: h, seconds: v.mseconds,
+            seed: v.seed === "" ? null : +v.seed, quality: v.mquality, first: v.first || null, last: m.engine === "ltx" ? (v.last || null) : null });
+          if (rec && rec.id != null) {
+            this.status = "🎬 Clip done: it's below and in the Library";
+            await this.vidRefresh();
+          }
+        } finally {
+          v.busy = false;
+        }
+      },
       vidLearn(rec) {  // remember how long this Mac really took a step, so the next estimate is closer
         const s = rec.settings || {};
         const dit = s.stages && s.stages.dit;
@@ -322,6 +378,18 @@
       vidUse(r) {
         const s = r.settings || {}, v = this.vid;
         v.prompt = r.prompt || "";
+        if (s.video_model && this.vidModels().some((m) => m.id === s.model)) {  // an LTX / Wan clip: back to its model
+          v.model = s.model;
+          v.msize = `${r.width}x${r.height}`;
+          v.mseconds = s.part_seconds || v.mseconds;
+          v.mquality = s.quality === "best" ? "best" : "fast";
+          v.seed = r.seed ?? "";
+          v.first = s.first || "";
+          v.last = s.last || "";
+          this.vidSave();
+          return;
+        }
+        v.model = "h3";
         if (s.made_width || r.width) v.size = `${s.made_width || r.width}x${s.made_height || r.height}`;
         if (s.clip_seconds) v.seconds = s.clip_seconds;
         v.seed = r.seed ?? "";

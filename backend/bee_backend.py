@@ -270,7 +270,10 @@ def job_label(cmd, a):
         return "🧪 Plato's Key test (Labs)"
     if cmd == "make_video":
         p = (a.get("prompt") or "").strip().replace("\n", " ")
-        return f"🎬 Video {a.get('width')}×{a.get('height')}, {a.get('seconds')} s · " + (p[:60] + ("…" if len(p) > 60 else ""))
+        import video_more
+        m = video_more.MODELS.get(a.get("model") or "")
+        return (f"🎬 Video{' · ' + m['label'].split(' · ')[0] if m else ''} {a.get('width')}×{a.get('height')}, {a.get('seconds')} s · "
+                + (p[:60] + ("…" if len(p) > 60 else "")))
     if cmd == "compare":
         import grid
         p = ((a.get("base") or {}).get("prompt") or "").strip().replace("\n", " ")
@@ -660,7 +663,15 @@ def handle_quick(cmd, a):
         import h3_video_engine
         if "accept" in a:
             h3_video_engine.accept_licence(bool(a["accept"]))
-        return h3_video_engine.status()
+        import video_more  # 🎬 LTX and Wan on Macs with more memory
+        if "accept_ltx" in a:
+            video_more.accept_licence(bool(a["accept_ltx"]))
+        if "ffmpeg" in a:
+            try:
+                video_more.set_ffmpeg(a["ffmpeg"] or None)
+            except video_more.VideoError as e:
+                return {**h3_video_engine.status(), "more": video_more.status(), "error": str(e)}
+        return {**h3_video_engine.status(), "more": video_more.status()}
     if cmd == "list_models":
         if a.get("fresh"):  # just moved a model to the Trash (or added one): look in the folders again now
             model_hub._dirs_result["at"] = 0

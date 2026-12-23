@@ -2789,9 +2789,12 @@ class Engine:
         import h3_engine
         import h3_video_engine as hve
         import net
+        import video_more
         prompt = (args.get("prompt") or "").strip()
         if not prompt:
             raise UserError("🎬 Video: describe the clip first (what happens, what it sounds like).")
+        if (args.get("model") or "h3") in video_more.MODELS:  # 🎬 LTX or Wan (Macs with more memory)
+            return self._make_video_more(args, prompt)
         width, height = int(args.get("width") or 480), int(args.get("height") or 480)
         seconds = float(args.get("seconds") or 5)
         seed = int(args["seed"]) if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)
@@ -2957,6 +2960,88 @@ class Engine:
                     **({"loras": lora_info} if lora_info else {}),
                     "licence": "Powered by MiniMax H3 (MiniMax H3 Community License)"}
         return self.library.add_image(str(dst["poster"]), settings, kind="video")
+
+    def _make_video_more(self, args, prompt):
+        """🎬 One LTX or Wan clip (video_more.py), saved in the Library like a MiniMax H3 clip."""
+        import net
+        import video_more as vm
+        mid = args["model"]
+        m = vm.MODELS[mid]
+        ram = vm.ram_gb()
+        if ram < m["min_ram_gb"]:
+            raise UserError(f"🎬 {m['label']} needs a Mac with {m['min_ram_gb']} GB of memory or more; this one has "
+                            f"{ram:.0f} GB. MiniMax H3 runs on this Mac.")
+        if not vm.licence_accepted(mid):
+            raise UserError(f"🎬 Accept the {vm.LTX_LICENCE['name']} first (the card above the Video form).")
+        if args.get("refs") or args.get("refmods") or args.get("continue"):
+            raise UserError(f"🎬 {m['label']} doesn't take ⭐ Reference pictures, 🧬 RefMods or ➕ Continue (those are "
+                            f"MiniMax H3's): take them off, or switch to MiniMax H3.")
+        if vm.needs_ffmpeg(mid) and not vm.ffmpeg():
+            raise UserError("🎬 LTX writes its clip with ffmpeg, which isn't on this Mac. Install it with Homebrew "
+                            "(brew install ffmpeg), or pick your ffmpeg file in the Video tab, then try again.")
+        width, height = vm.fit_size(mid, int(args.get("width") or m["sizes"][0][0]), int(args.get("height") or m["sizes"][0][1]))
+        seconds = float(args.get("seconds") or 5)
+        seed = int(args["seed"]) if args.get("seed") not in (None, "", -1) else random.randint(0, 2**31 - 1)
+        quality = "best" if args.get("quality") == "best" else "fast"
+        first, last = args.get("first") or None, args.get("last") or None
+        t0 = time.time()
+
+        def on_event(ev):
+            if ev.get("type") == "download":
+                tot = max(1, ev["total"])
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": int(ev["done"] / 1e6), "steps": int(tot / 1e6)})
+                self.emit({"type": "status", "msg": f"🎬 Downloading {m['label'].split(' · ')[0]} (one time): "
+                                                    f"{ev['done'] / 1e9:.1f} of {tot / 1e9:.1f} GB"})
+            elif ev.get("type") == "stage" and ev.get("stage") == "install":
+                self.emit({"type": "status", "msg": f"🎬 Installing the {vm.ENGINES[ev['engine']]['name']} video engine "
+                                                    "(one time, a few minutes)…"})
+            elif ev.get("type") == "phase":
+                self.emit({"type": "status", "msg": f"🎬 {m['label'].split(' · ')[0]}: {ev['label']}…"})
+            elif ev.get("type") == "step":
+                self.emit({"type": "progress", "image": 1, "images": 1, "step": ev["step"], "steps": ev["steps"]})
+                self.emit({"type": "status", "msg": f"🎬 {m['label'].split(' · ')[0]}: step {ev['step']} of {ev['steps']}"})
+
+        self.unload()
+        self.enhancer = None
+        self.drop_helpers()
+        work = paths.HOME / "tmp" / f"video_more_{int(t0)}"
+        try:
+            if not vm.ready(mid):
+                if net.strict:
+                    raise UserError(f"🎬 {m['label']} isn't on this Mac yet: turn off Strict offline (Settings → Privacy) "
+                                    f"for the one-time setup (about {m['download_gb']} GB).")
+                net.set_online(True)
+                try:
+                    vm.install(m["engine"], on_event, self.cancel_event)
+                    vm.download(mid, on_event, self.cancel_event)
+                finally:
+                    net.set_online(False)
+            res = vm.clip(mid, prompt, width, height, seconds, seed, work, on_event, self.cancel_event, quality, first, last)
+        except vm.Cancelled:
+            shutil.rmtree(work, ignore_errors=True)
+            raise Cancelled()
+        except vm.VideoError as e:
+            shutil.rmtree(work, ignore_errors=True)
+            raise UserError(f"🎬 {e}")
+        day = paths.IMAGES_DIR / datetime.now().strftime("%Y-%m-%d")
+        day.mkdir(parents=True, exist_ok=True)
+        stem = f"{datetime.now().strftime('%H%M%S')}_{_slug(prompt)}_{seed}_video"
+        dst_video, dst_poster, dst_audio = day / f"{stem}.mp4", day / f"{stem}.png", day / f"{stem}.wav"
+        shutil.move(res["video"], dst_video)
+        vm.poster(dst_video, dst_poster)
+        audio = vm.split_audio(dst_video, dst_audio) if m["audio"] else None
+        shutil.rmtree(work, ignore_errors=True)
+        secs = time.time() - t0
+        print(f"[timing] 🎬 {mid}: {secs:.0f}s for {seconds:g} s at {res['width']}x{res['height']}", flush=True)
+        lic = m["licence"]
+        settings = {"model": mid, "video_model": m["label"], "prompt": prompt, "negative_prompt": "",
+                    "width": res["width"], "height": res["height"], "made_width": res["width"], "made_height": res["height"],
+                    "quality": quality, "first": first, "last": last, "seed": seed, "seconds": round(secs, 1),
+                    "video": str(dst_video), **({"audio": audio} if audio else {}),
+                    "clip_seconds": round(res["frames"] / vm.FPS, 1), "part_seconds": seconds, "parts": 1, "fps": vm.FPS,
+                    "frames": res["frames"], "cfg": 1.0, "sampler": "flow",
+                    "licence": f"{m['label'].split(' · ')[0]} ({lic['name']}); run with {vm.ENGINES[m['engine']]['code']}"}
+        return self.library.add_image(str(dst_poster), settings, kind="video")
 
     def _depth_of(self, image, model=None):
         """🌊 The picture's depth (Depth Anything V2; near = 1) as float32 H × W, 0..1."""
