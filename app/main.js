@@ -229,7 +229,8 @@ function createWindow() {
       items.push({ label: "Learn Spelling", click: () => win.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord) });
       items.push({ type: "separator" });
     }
-    if (params.isEditable) items.push({ role: "undo", enabled: !!f.canUndo }, { role: "redo", enabled: !!f.canRedo }, { type: "separator" },
+    if (params.isEditable) items.push({ label: "Undo", click: () => win.webContents.send("menu:action", "undo") },
+                                      { label: "Redo", click: () => win.webContents.send("menu:action", "redo") }, { type: "separator" },
                                       { role: "cut", enabled: !!f.canCut });
     items.push({ role: "copy", enabled: !!f.canCopy });
     if (params.isEditable) items.push({ role: "paste", enabled: !!f.canPaste }, { type: "separator" }, { role: "selectAll" });
@@ -827,7 +828,11 @@ function setAppMenu() {
       { type: "separator" }, { role: "quit" }] }] : []),
     { label: "File", submenu: [isMac ? { role: "close" } : { role: "quit" }] },
     { label: "Edit", submenu: [  // keeps ⌘C / ⌘V / ⌘A / ⌘Z working in the prompt boxes
-      { role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" },
+      // ↶ Undo / Redo go to the page (renderer/text_undo.js keeps each prompt box's history, also through the app's
+      // own changes to it: Styles, Enhance, presets); elsewhere it falls back to the page's own undo
+      { label: "Undo", accelerator: "CmdOrCtrl+Z", click: () => send("menu:action", "undo") },
+      { label: "Redo", accelerator: "Shift+CmdOrCtrl+Z", click: () => send("menu:action", "redo") },
+      { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" },
       { role: "pasteAndMatchStyle" }, { role: "delete" }, { role: "selectAll" }] },
     { label: "View", submenu: view },
     { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, ...(isMac ? [{ type: "separator" }, { role: "front" }] : [{ role: "close" }])] },

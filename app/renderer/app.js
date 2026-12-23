@@ -2557,6 +2557,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>↶ Undo in the prompt boxes</b>: ⌘Z and Edit → Undo now work while you write a prompt in Create, Image to image and every other text box, a word at a time, and ⇧⌘Z redoes. They also undo the app's own changes to a prompt (🎨 Styles, ✨ Enhance, 🎞 Film looks, presets, ↺ Use again), which used to wipe the box's undo history.",
               "<b>🎬 More video models on Macs with more memory</b>: the Video tab gets a <b>Model</b> row beside MiniMax H3. <b>LTX-2.3</b> (video with sound; 4-bit on 16 GB Macs, 8-bit on 32 GB), <b>Wan 2.2 5B</b> (text or a start picture to 720p, no sound; 32 GB) and <b>LTX-2.5</b>, the newest (4-bit on 64 GB, 8-bit on 96 GB). Each shows only where it fits; the others are dimmed with the memory they need. LTX takes a 🖼 start and a 🏁 end picture, Wan a start picture; ⚡ Fast or 🎯 Best. The first clip downloads the model and installs its engine in its own Python: LTX runs with dgrauet's ltx-2-mlx and Wan with Prince Canuma's mlx-video (both MIT), at pinned versions. LTX is under the LTX-2 Community License (free under US$10 million a year in revenue; accepted in the app first) and needs ffmpeg on the Mac (Homebrew's, or pick the file); Wan is Apache-2.0. MiniMax H3 stays the one for 8 GB Macs, with ⭐ Reference, 🧬 RefMods, LoRAs and ➕ Continue.",
               "<b>🔍 Refiner LoRA in Hi-res fix</b> (Create → Extras → 🔍 Hi-res fix, SD 1.5 and SDXL): <b>＋ Refiner LoRA…</b> adds one of your LoRAs for this model type that is used <b>only while the bigger picture is redrawn</b>, like a refiner: a detail, skin or texture LoRA polishes the picture without changing its first look. Each has its own weight (0.6 to start, or the one you saved with ★). <b>Keep the picture's own LoRAs too</b> (on by default) adds it to them; switched off, only the refiner LoRA is used for the redraw. Afterwards the picture's own LoRAs come back for the next picture. The picture's info lists the refiner LoRA. For other models, or a different model as the refiner, use 🔗 Chain: a 🔍 Hi-res fix or 🔄 Redraw step takes its own LoRAs.",
               "<b>📚 Style library</b> (Create → 🎨 Styles → <b>📚 Library</b>): about 3,850 more styles in 54 categories, picked from a category menu or found by search (the main search finds them too, after ours). Lighting, mood, camera, time of day, focus, places, architecture, fashion, horror, fantasy settings, mythical creatures, art movements, crafts, music, sports, Celtic and Nordic art, <b>Underground cities</b>, and about 1,560 <b>artists' looks</b> (painters from old masters to today, illustration and comics, photographers, sculpture and design, digital and concept art), each described in plain words instead of an artist's name, which also suits FLUX.2 Klein and Z-Image better. They come from the SDXL Prompt Styler packs (twri, wolfden and Three Headed Monkey, MIT), cleaned up for the new models: SDXL weight brackets and filler words are gone, copies are merged (a name a style had in the packs still finds it in search), and brand or franchise names are replaced by plain descriptions. <b>Adult and gory styles</b> (boudoir, erotic and naturist photography, torture and gore horror) show only while <b>Hide NSFW</b> is off. A style's negative words go in only for models that read a negative. Library styles can be ♥ favourited, previewed with 🐶 Make previews and ▶ Run like the others.",
@@ -6570,6 +6571,7 @@ const protoartApp = createApp({
       saveJSON(OPTS_KEY, this.opts);
     }
     window.bee.onMenu && window.bee.onMenu((what) => this.menuAction(what));  // Help menu in the Mac menu bar
+    window.TextUndo && window.TextUndo.install();  // ↶ ⌘Z / ⇧⌘Z in the prompt boxes, also after Styles, Enhance, presets…
     this.dropAddListen();
     // ▾ More (Train, Models, Settings, How to): stays open until you pick one, click elsewhere or press Esc (it closed
     // as soon as the pointer strayed outside it)
@@ -19956,7 +19958,16 @@ const protoartApp = createApp({
       this.saveOpts();
       this.status = m === "basic" ? "Basic: the essentials. LoRAs, seeds, samplers, ControlNet and the rest are under Advanced (still there, and still used if on)." : "Advanced: every control is shown.";
     },
-    menuAction(what) {  // from the Help menu in the Mac menu bar
+    editUndo(what) {  // Edit → Undo / Redo: the focused text box first, then Adjust or Puppet warp, else the page's own
+      const T = window.TextUndo;
+      if (T && T.handledRecently()) return;  // (⌘Z already did it in the box)
+      if (T && T.run(what)) return;
+      if (this.adj.open && this.tab === "tools") return what === "undo" ? this.adjUndo() : this.adjRedo();
+      if (this.pw.open && this.tab === "tools") return what === "undo" ? this.pwUndo() : this.pwRedo();
+      try { document.execCommand(what); } catch { /* nothing to undo */ }
+    },
+    menuAction(what) {  // from the Help menu in the Mac menu bar (and Edit → Undo / Redo)
+      if (what === "undo" || what === "redo") return this.editUndo(what);
       if (what === "start" || what === "shortcuts") {
         this.tab = "help";
         this.$nextTick(() => document.getElementById(what === "start" ? "help-videos" : "help-shortcuts")?.scrollIntoView({ behavior: "smooth", block: "start" }));
