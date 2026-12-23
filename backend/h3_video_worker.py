@@ -90,7 +90,7 @@ def stage(name, work):
         from steppe_h3 import UpscaleSettings, load_upscaler_file
         z = np.load(work / "latents.npz")
         dev = "mps" if torch.backends.mps.is_available() else "cpu"
-        up = load_upscaler_file(req["steppe"]["file"], dtype=torch.bfloat16 if dev == "mps" else torch.float32)
+        up = load_upscaler_file(req["steppe"]["file"], dtype=torch.bfloat16 if dev in ("mps", "cuda") else torch.float32)
         up.model.to(dev)
         lat = torch.from_numpy(np.ascontiguousarray(z["video"], np.float32))[None]
         n = [0]

@@ -30,9 +30,13 @@ app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 const BACKEND = PACKAGED
   ? path.join(process.resourcesPath, "backend", "bee_backend.py")
   : path.join(ROOT, "backend", "bee_backend.py");
+// 🖥 one codebase, two editions: Protoart Studio Mac (Apple Silicon) and Protoart Studio PC (Windows, NVIDIA)
+const IS_WIN = process.platform === "win32";
+const EDITION = process.platform === "darwin" ? "mac" : "pc";
+const EDITION_NAME = EDITION === "mac" ? "Protoart Studio Mac" : "Protoart Studio PC";
 const VENV_PY = PACKAGED
-  ? path.join(process.resourcesPath, "python", "bin", "python3")
-  : path.join(ROOT, "backend", ".venv", "bin", "python");
+  ? (IS_WIN ? path.join(process.resourcesPath, "python", "python.exe") : path.join(process.resourcesPath, "python", "bin", "python3"))
+  : (IS_WIN ? path.join(ROOT, "backend", ".venv", "Scripts", "python.exe") : path.join(ROOT, "backend", ".venv", "bin", "python"));
 
 app.setName("Protoart Studio");
 // Preferences folder: move the old "BeeStudio" one over once so saved settings survive the rename.
@@ -77,18 +81,20 @@ function startBackend() {
     send("backend:exit", { code: -1, tail: `The app's built-in Python is missing (${VENV_PY}). Reinstall Protoart Studio.` });
     return;
   }
-  const python = fs.existsSync(VENV_PY) ? VENV_PY : "python3";
-  const env = { ...process.env, PYTORCH_ENABLE_MPS_FALLBACK: "1", PYTHONUNBUFFERED: "1", PYTHONNOUSERSITE: "1" };
+  const python = fs.existsSync(VENV_PY) ? VENV_PY : (IS_WIN ? "python" : "python3");
+  const env = { ...process.env, PYTORCH_ENABLE_MPS_FALLBACK: "1", PYTHONUNBUFFERED: "1", PYTHONNOUSERSITE: "1",
+                PROTOART_EDITION: EDITION, PYTHONIOENCODING: "utf-8" };  // (Windows: the backend's emoji in UTF-8, not cp1252)
   delete env.PYTHONHOME; // never let another Python install's settings leak in
   delete env.PYTHONPATH;
   if (PACKAGED) {
     env.PYTHONDONTWRITEBYTECODE = "1"; // the app bundle stays untouched (it's read-only and signed)
     // Apps opened from Finder get a minimal PATH; add the usual places for command-line tools
-    env.PATH = ["/opt/homebrew/bin", "/usr/local/bin", env.PATH || "/usr/bin:/bin:/usr/sbin:/sbin"].join(":");
+    if (!IS_WIN) env.PATH = ["/opt/homebrew/bin", "/usr/local/bin", env.PATH || "/usr/bin:/bin:/usr/sbin:/sbin"].join(":");
   }
   // detached: the engine leads its own process group, so stopping it also stops its helper processes (the fast engine,
   // MiniMax, MOSS), even one that Pause has frozen; a frozen helper never notices the app closing on its own
-  const proc = spawn(python, [BACKEND], { cwd: path.dirname(BACKEND), env, detached: true });
+  // (Windows: no process groups; windowsHide keeps a console window from opening, and Force stop uses taskkill /T)
+  const proc = spawn(python, [BACKEND], { cwd: path.dirname(BACKEND), env, detached: !IS_WIN, windowsHide: true });
   proc.expectedExit = false;
   backend = proc;
 
@@ -127,6 +133,10 @@ function startBackend() {
 
 // Stop a backend process right away (used by Force stop / restart). SIGKILL if it doesn't exit quickly.
 function signalEngine(proc, sig) {
+  if (IS_WIN) {  // 🖥 the engine and every process it started (/T), at once (/F): Windows has no SIGTERM to send
+    try { spawn("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { windowsHide: true }); } catch { try { proc.kill(); } catch {} }
+    return;
+  }
   // the engine and every helper process it started (its process group); paused (frozen) ones are woken first so
   // they can end
   try { process.kill(-proc.pid, "SIGCONT"); } catch {}
@@ -172,6 +182,7 @@ function createWindow() {
   let b = {};
   try { b = visibleBounds(loadBounds()); } catch (err) { console.error("window position", err); }
   win = new BrowserWindow({
+    title: EDITION_NAME,  // 🖥 Protoart Studio Mac / Protoart Studio PC
     width: b.width || 1320,
     height: b.height || 880,
     x: b.x,
@@ -299,9 +310,10 @@ handle("update:check", async () => {
   if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
   const j = await r.json();
   const tag = String(j.tag_name || "").replace(/^v/, "");
-  const dmg = (j.assets || []).find((x) => /\.dmg$/i.test(x.name));
-  const sum = (j.assets || []).find((x) => /\.dmg\.sha256$/i.test(x.name));
-  const sig = (j.assets || []).find((x) => /\.dmg\.sig$/i.test(x.name));
+  // 🖥 each edition looks for its own installer in the release: the Mac's .dmg, the PC's Protoart-Studio-PC-*.zip
+  const dmg = (j.assets || []).find((x) => (EDITION === "mac" ? /\.dmg$/i : /^Protoart-Studio-PC-.*\.zip$/i).test(x.name));
+  const sum = dmg && (j.assets || []).find((x) => x.name === dmg.name + ".sha256");
+  const sig = dmg && (j.assets || []).find((x) => x.name === dmg.name + ".sig");
   updateInfo = { version: tag, current: app.getVersion(), newer: newer(tag, app.getVersion()), name: j.name || tag,
                  notes: String(j.body || "").slice(0, 6000), url: j.html_url, published: j.published_at,
                  dmg: dmg ? { name: dmg.name, url: dmg.browser_download_url, size: dmg.size } : null,
@@ -377,6 +389,12 @@ function appBundle() {  // /Applications/Protoart Studio.app (when running from 
   return PACKAGED && p.endsWith(".app") ? p : null;
 }
 handle("update:install", async (_e, dmgPath) => {
+  if (IS_WIN) {  // 🖥 PC: the new version's .zip is shown in its folder (unzip it over the old one); no in-place swap yet
+    const zip = path.resolve(String(dmgPath || ""));
+    if (!realInside(zip, UPDATE_DIR) || !/\.zip$/i.test(zip)) throw new Error("Not a downloaded update.");
+    shell.showItemInFolder(zip);
+    return { manual: true, reason: "pc" };
+  }
   const dmg = path.resolve(String(dmgPath || ""));
   if (!realInside(dmg, UPDATE_DIR) || !/\.dmg$/i.test(dmg)) throw new Error("Not a downloaded update.");
   const target = appBundle();

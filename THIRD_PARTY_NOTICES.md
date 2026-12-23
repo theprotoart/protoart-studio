@@ -167,3 +167,12 @@ Always check the model's own page for the current terms before using results com
 | Sol-H3-VAE weights ([Efficient-Large-Model/Sol-H3-VAE](https://huggingface.co/Efficient-Large-Model/Sol-H3-VAE), NVIDIA) | MiniMax H3 Community License (distilled from the MiniMax-H3 VAE); NVIDIA's code Apache-2.0 | ⚡ Faster decoder: weights fetched on the Mac, pinned to the commit of the first download, never re-hosted |
 | MiniMax-H3 CrispVAE weights ([indhic-ai/MiniMax-H3-CrispVAE](https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE)) | MiniMax H3 Community License (a Model Derivative of MiniMax H3) | ✨ Crisp decoder: as above |
 | CrispVAE decoder code ([dheeai/ComfyUI-H3-CrispVAE](https://github.com/dheeai/ComfyUI-H3-CrispVAE) @ c965088, `crispvae.py`) | GPL-3.0 | Not included in the app or its source: downloaded unchanged on the Mac with its LICENSE, checked by SHA-256, and run as a separate program by `backend/h3_fast_vae_run.py` |
+
+### Protoart Studio PC (Windows) only
+
+| Component | Licence | How it's used |
+|---|---|---|
+| Python 3.12.7 for Windows ([astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) 20241016, x86_64-pc-windows-msvc) | PSF License (Python); BSD-3-Clause (the build) | Bundled in the PC zip, SHA-256-checked at build time |
+| Electron for Windows (win32-x64) | MIT | Bundled in the PC zip, SHA-256-checked at build time |
+| PyTorch and torchvision, CUDA 12.8 builds ([pytorch.org](https://pytorch.org)) | BSD-3-Clause (with the NVIDIA CUDA runtime libraries under NVIDIA's own licence) | Not bundled: installed on the PC the first time the app opens, from PyTorch's own index |
+| colorama, tzdata | BSD-3-Clause; Apache-2.0 | Bundled in the PC zip (Windows needs them) |

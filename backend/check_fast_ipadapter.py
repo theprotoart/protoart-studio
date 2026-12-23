@@ -56,7 +56,7 @@ def run_torch():
     from transformers import CLIPVisionModelWithProjection
     torch.set_grad_enabled(False)  # (only working things out: nothing here is trained)
     dev = "mps" if torch.backends.mps.is_available() else "cpu"
-    dt = torch.float16 if dev == "mps" else torch.float32
+    dt = torch.float16 if dev in ("mps", "cuda") else torch.float32
     if not cached(IP_REPO, "models/image_encoder/model.safetensors"):
         print("The image prompt's picture reader isn't downloaded yet: use 🖼 Instant look once in the app, then run this again.")
         return []

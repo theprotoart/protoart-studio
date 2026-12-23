@@ -24,7 +24,7 @@ def main(code_dir, weights, latents, dest):
     import crispvae  # (downloaded, pinned, checked: h3_fast_vae.py)
 
     t = time.time()
-    dev = "mps" if torch.backends.mps.is_available() else "cpu"
+    dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
     model, dtype = None, None
     for dt in (torch.bfloat16, torch.float16):  # bf16 as its authors run it; fp16 where this Mac's GPU lacks bf16
         try:

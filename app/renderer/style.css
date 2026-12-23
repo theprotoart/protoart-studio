@@ -1045,3 +1045,8 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .shape-swap .swap-icon { font-style: normal; font-size: 18px; line-height: 30px; height: 30px; }
 .shape-swap:disabled { opacity: .4; cursor: default; }
 .size-star-note { margin: -2px 0 0; font-size: 11px; }
+
+/* 🖥 Protoart Studio PC: the one-time NVIDIA engine set-up */
+.pc-setup-banner { margin: 8px 14px; padding: 10px 14px; border-radius: 8px; background: rgba(255, 176, 60, .12);
+  border: 1px solid rgba(255, 176, 60, .45); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.pc-setup-banner .hint { flex-basis: 100%; margin: 0; }

@@ -57,7 +57,7 @@ def run_torch(c):
     import diffusers
     import controlnet as cnet
     dev = "mps" if torch.backends.mps.is_available() else "cpu"
-    dt = torch.float16 if dev == "mps" else torch.float32
+    dt = torch.float16 if dev in ("mps", "cuda") else torch.float32
     if c["kind"].startswith("union:"):
         model = cnet.load_union(dt)
     elif c["kind"].startswith("user:"):

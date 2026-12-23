@@ -20,7 +20,7 @@ const MOCK = `
   const listeners = [];
   const lists = /^(list_|library_list|libraries$|queue_get|poselib_list|wildcards_list|convert_list|library_loras|control_types|.*_dirs_get$)/;
   const answers = {
-    system_info: { ram_gb: 8, free_disk_gb: 120, device: "mps", torch: "2.8", diffusers: "0.36", data_dir: "/Users/test/.protoartstudio" },
+    system_info: { edition: "mac", ram_gb: 8, free_disk_gb: 120, device: "mps", torch: "2.8", diffusers: "0.36", data_dir: "/Users/test/.protoartstudio" },
     list_models: [
       { id: "sd15", label: "Stable Diffusion 1.5", family: "sd15", downloaded: true, installed: true, cached: true,
         use: { use: "ok", label: "✅ OK to sell", note: "OK to use your pictures commercially.", licence: "CreativeML OpenRAIL-M" } },
@@ -1267,6 +1267,15 @@ const CHECK = `
                                        const dec = document.querySelector(".vid-h3dec");
                                        if (!dec || dec.querySelectorAll("button").length !== 3 || !/Crisp/.test(dec.querySelector("button.on")?.textContent || "")) window.__errors.push("video-h3-copy: no Decoder row with ✨ Crisp lit");
                                        row.scrollIntoView({ block: "center" }); }],
+      ["pc-edition", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; const old = vm.sys;  // 🖥 Protoart Studio PC
+                                       vm.sys = { ...vm.sys, edition: "pc" }; await vm.$nextTick();
+                                       const brand = document.querySelector(".brand-text span")?.textContent || "";
+                                       if (!/PA-1 PC/.test(brand)) window.__errors.push("pc-edition: brand says " + brand);
+                                       if ([...document.querySelectorAll("nav button")].some((b) => /^Video$/.test(b.textContent.trim()))) window.__errors.push("pc-edition: Video tab shown on the PC");
+                                       vm.status = "Size set to Medium for this Mac"; await vm.$nextTick();
+                                       if (!/this PC/.test(vm.status)) window.__errors.push("pc-edition: status still says " + vm.status);
+                                       vm.sys = { ...old, edition: "mac" }; await vm.$nextTick();
+                                       if (!/PA-1 Mac/.test(document.querySelector(".brand-text span")?.textContent || "")) window.__errors.push("pc-edition: the Mac brand didn't come back"); }],
       ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
                                        vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);
                                        if (!vm.ziRealSkinOn() || !vm.form.prompt.startsWith("a woman in a cafe, ")) window.__errors.push("create-zimage-tips: Real skin didn't add its tags");

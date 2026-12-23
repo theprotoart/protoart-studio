@@ -13,10 +13,14 @@ BK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "
 sys.path.insert(0, BK)
 os.chdir(BK)
 os.environ.setdefault("HF_HUB_OFFLINE", "1")  # never download anything while testing
+os.environ.setdefault("PROTOART_EDITION", "mac")  # 🖥 the Mac edition unless asked (PROTOART_EDITION=pc runs the PC one)
 
 ok, failed = 0, []
 start = time.time()
+only = sys.argv[1:]  # e.g. run_tests.py test_pc_edition: only those test files
 for f in sorted(pathlib.Path(BK, "tests").glob("test_*.py")):
+    if only and f.stem not in only:
+        continue
     mod = "tests." + f.stem
     try:
         T = importlib.import_module(mod)

@@ -655,10 +655,8 @@ def step_reuse(args, steps=None):
 
 
 def total_ram_gb():
-    try:
-        return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1)
-    except (ValueError, OSError, AttributeError):
-        return 0.0
+    import platform_info  # (Windows has no sysconf: asked there through the system's own call)
+    return platform_info.ram_gb()
 
 
 _FLAKY = ("consistency check failed", "incompleteread", "connection broken", "connection reset", "read timed out",
@@ -1248,7 +1246,9 @@ def klein_size_fit(loras, base):
 
 
 def all_models():
-    m = dict(MODELS)
+    import pc_models
+    import platform_info
+    m = dict(pc_models.for_edition(MODELS, platform_info.IS_PC))  # 🖥 PC: no Mac-only models, its own NVIDIA ones
     m.update(_custom_models())
     for lm in list(model_hub.LOCAL_MODELS) + model_hub.scan_model_dirs():  # your own files/folders (offline)
         if lm.get("path") and not os.path.exists(lm["path"]):
@@ -1380,7 +1380,8 @@ class Engine:
 
     def device(self):
         t = self.torch()
-        return "mps" if t.backends.mps.is_available() else "cpu"
+        import platform_info  # PC: the NVIDIA card (CUDA); Mac: the Apple GPU (MPS)
+        return platform_info.torch_device(t)
 
     _torch_warm = None  # 🔥 the background import of PyTorch: None (not started), "busy", "ok" or an error message
 
@@ -1402,7 +1403,9 @@ class Engine:
         """The Mac's facts for the window. ⚡ Answers at once: importing PyTorch from cold took 15–46 s on an 8 GB Mac
         and the first screen waited for it just to show version numbers. Now that import starts in the background
         (the first picture is quicker for it too) and the versions come from last time until it's done."""
+        import platform_info
         info = {"ram_gb": total_ram_gb(), "free_disk_gb": free_disk_gb(paths.HOME),
+                "edition": platform_info.EDITION, "app_name": platform_info.NAME, "gpu": platform_info.gpu_info(),
                 "data_dir": str(paths.HOME), "loras_dir": str(paths.LORAS_DIR),
                 "models_dir": str(paths.MODELS_DIR), "fast_ip": fast_ip_checked()}  # (🖼 on the fast engine)
         if Engine._torch_warm == "ok" or "diffusers" in sys.modules and "torch" in sys.modules:
@@ -1873,6 +1876,17 @@ class Engine:
         import diffusers
         device = self.device()
 
+        if spec.get("pc_torch"):  # 🖥 Protoart Studio PC: FLUX.2 Klein / Z-Image with diffusers on the NVIDIA card
+            import pc_models
+            import platform_info
+            vram = (platform_info.gpu_info() or {}).get("vram_gb") or 0
+            self.pipe = pc_models.load(spec, device, platform_info.half_dtype(t, device), vram, emit=self.emit)
+            self.family = family
+            self.loaded_key = key
+            print(f"[timing] loaded {model_id} in {time.time() - load_started:.1f}s", flush=True)
+            jobclock.loading(time.time() - load_started, model_id)
+            self.emit({"type": "status", "msg": f"{spec['label']} loaded"})
+            return
         if family == "anima":
             import anima
             turbo = bool(spec.get("anima_turbo"))
@@ -1881,7 +1895,7 @@ class Engine:
                 if free < spec["download_gb"] + 5:
                     raise UserError(f"{spec['label']} needs a ~{spec['download_gb']:.0f} GB download but only {free} GB is free.")
                 self.emit({"type": "status", "msg": f"Downloading {spec['label']} (first time only, ~{spec['download_gb']:.0f} GB)…"})
-            dtype = t.bfloat16 if device == "mps" else t.float32
+            dtype = t.bfloat16 if device in ("mps", "cuda") else t.float32
             self.pipe = anima.load_pipeline(turbo, dtype, device, emit=self.emit)
             if 0 < ram < 16:
                 anima.lean_memory(self.pipe, device)  # only the working part in GPU memory
@@ -1896,7 +1910,7 @@ class Engine:
             spec = dict(spec, file=hf_hub_download(spec["repo"], spec["hub_file"]))
         if family == "other":
             # A newer model type added from Hugging Face: let diffusers pick the right pipeline.
-            dtype = t.bfloat16 if device == "mps" else t.float32
+            dtype = t.bfloat16 if device in ("mps", "cuda") else t.float32
             kw = {"torch_dtype": dtype}
             if spec.get("variant"):
                 kw["variant"] = spec["variant"]
@@ -1935,7 +1949,7 @@ class Engine:
                 extra["local_files_only"] = True
             pipe = diffusers.ErnieImagePipeline.from_pretrained(repo, torch_dtype=t.bfloat16, **extra)
         else:
-            dtype = t.float16 if device == "mps" else t.float32
+            dtype = t.float16 if device in ("mps", "cuda") else t.float32
             cls = diffusers.StableDiffusionXLPipeline if family == "sdxl" else diffusers.StableDiffusionPipeline
             if spec.get("inpaint"):
                 # an inpainting checkpoint: 9-channel UNet, loaded as an inpainting pipeline with a matching recipe
@@ -2373,6 +2387,48 @@ class Engine:
         record = self._people_check(self._content_check(record, img), img)
         self.emit({"type": "image", "record": record})
         return [record]
+
+    def _generate_pc(self, args, model_id, spec, prompts, originals, width, height, steps, cfg, seeds, force=False):
+        """🖥 Protoart Studio PC: FLUX.2 Klein / Z-Image with diffusers on the NVIDIA card (pc_models.py)."""
+        import pc_models
+        if args.get("loras"):
+            self.emit({"type": "status", "msg": f"LoRAs aren't used with {spec['label']} on the PC yet: making the "
+                                                "picture without them."})
+        self.load(model_id, force=force)
+        device = self.device()
+        results, n = [], len(prompts)
+        for i in range(n):
+            self.wait_if_paused()
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            started = time.time()
+
+            def on_step(step, total, _i=i):
+                self.wait_if_paused()
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                self.emit({"type": "progress", "image": _i + 1, "images": n, "step": min(step, steps), "steps": steps})
+
+            self.emit({"type": "status", "msg": f"Generating image {i + 1} of {n} ({spec['label']})…"})
+            image = pc_models.generate(self.pipe, spec, prompts[i], width, height, steps, cfg, seeds[i], device,
+                                       on_step=on_step, cancel=self.cancel_event)
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            secs = time.time() - started
+            settings = {"model": model_id, "prompt": prompts[i], "width": image.width, "height": image.height,
+                        "steps": steps, "cfg": cfg, "sampler": "flow_euler", "seed": seeds[i], "seconds": round(secs, 1),
+                        "loras": [], "device": device}
+            if originals[i] != prompts[i]:
+                settings["original_prompt"] = originals[i]
+            path = self._save(image, settings)
+            settings.update(look_info(args))
+            record = self.library.add_image(path, settings, kind="generated")
+            record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
+            record = self._people_check(self._content_check(record, image), image)
+            results.append(record)
+            self.emit({"type": "image", "record": record})
+        self.release_memory()
+        return results
 
     def _generate_anima(self, args, model_id, spec, prompts, negatives, originals, width, height, steps, cfg, seeds,
                         init_image, strength, force=False):
@@ -3713,7 +3769,7 @@ class Engine:
                 t.mps.empty_cache()
             self.emit({"type": "status", "msg": f"Enlarging to {size[0]}×{size[1]}…"})
             out = rs.upscale("realesr_general_x4v3", image, size[0] / image.width, dev,
-                             t.float16 if dev.type == "mps" else t.float32, self.emit, tile=192)
+                             t.float16 if dev.type in ("mps", "cuda") else t.float32, self.emit, tile=192)
             if dev.type == "mps":
                 t.mps.empty_cache()
             return out.resize(size, Image.LANCZOS) if out.size != tuple(size) else out
@@ -6123,11 +6179,15 @@ class Engine:
         if spec.get("engine") == "mlx":
             return self._keep_from(keep, self._generate_mlx(args, model_id, spec, prompts, negatives, width, height,
                                                             steps, cfg, n, seed, originals, force=force))
+        if spec.get("pc_torch"):  # 🖥 PC edition: FLUX.2 Klein / Z-Image on the NVIDIA card
+            return self._keep_from(keep, self._generate_pc(args, model_id, spec, prompts, originals, width, height,
+                                                           steps, cfg, seeds, force=force))
         if family == "anima":
             return self._keep_from(keep, self._generate_anima(args, model_id, spec, prompts, negatives, originals, width,
                                                               height, steps, cfg, seeds, init_image, strength, force=force))
 
-        if family in ("sd15", "sdxl") and is_sd and not args.get("_raw"):
+        import platform_info
+        if family in ("sd15", "sdxl") and is_sd and not args.get("_raw") and platform_info.has_mlx():
             # ⚡ SDXL / Pony and SD 1.5 on the Apple GPU (MLX), like DiffusionBee: Create and Change it. Whatever it can't do yet,
             # or any picture where it fails, is made with PyTorch below.
             import sdxl_mlx
@@ -6751,7 +6811,7 @@ class Engine:
         from transformers import CLIPImageProcessor, CLIPVisionModelWithProjection
         self.emit({"type": "status", "msg": "Reading the image prompt picture…"})
         dev = self.device()
-        dt = t.float16 if dev == "mps" else t.float32
+        dt = t.float16 if dev in ("mps", "cuda") else t.float32
         enc = CLIPVisionModelWithProjection.from_pretrained(self.IP_REPO, subfolder="models/image_encoder", torch_dtype=dt,
                                                             local_files_only=True).to(dev)
         try:
@@ -7554,7 +7614,7 @@ class Engine:
                 factor = float(o.get("upscale_factor") or 2)
                 self.emit({"type": "progress", "image": 1, "images": 1, "step": 0, "steps": 1})
                 try:
-                    out = realesrgan.upscale(o["upscaler"], out, factor, dev, t.float16 if dev.type == "mps" else t.float32,
+                    out = realesrgan.upscale(o["upscaler"], out, factor, dev, t.float16 if dev.type in ("mps", "cuda") else t.float32,
                                              emit=self.emit, tile=192 if 0 < total_ram_gb() < 12 else 256)
                 except RuntimeError as e:
                     raise UserError(str(e))
@@ -8631,7 +8691,7 @@ class Engine:
                         t.mps.empty_cache()
                     emit({"type": "status", "msg": "Relighting: sharpening it back to full size…"})
                     return rs.upscale("realesr_general_x4v3", img, size[0] / img.width, dev,
-                                      t.float16 if dev.type == "mps" else t.float32, emit, tile=192)
+                                      t.float16 if dev.type in ("mps", "cuda") else t.float32, emit, tile=192)
                 except Exception as e:
                     print("[relight] upscaler skipped:", e, flush=True)
                     return img.resize(size, Image.LANCZOS)
@@ -10263,7 +10323,7 @@ class Engine:
             import postprocess.realesrgan as rs
             dev = t.device(self.device())
             big = rs.upscale("realesr_general_x4v3", image, W / image.width, dev,
-                             t.float16 if dev.type == "mps" else t.float32, self.emit, tile=192)
+                             t.float16 if dev.type in ("mps", "cuda") else t.float32, self.emit, tile=192)
             if dev.type == "mps":
                 t.mps.empty_cache()
         except _SameSize:

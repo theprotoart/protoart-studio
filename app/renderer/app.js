@@ -1919,6 +1919,9 @@ const MaskMod = {
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
 const APP_VERSION = "1.6.51";
+// 🖥 Protoart Studio Mac / PC: the splash (shown before the app's own page) says which edition this is
+const EDITION_NOW = /Win/i.test(navigator.platform || "") ? "pc" : /Mac/i.test(navigator.platform || "") ? "mac" : "pc";
+try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent = "Image processor · Model PA-1 " + (EDITION_NOW === "pc" ? "PC" : "Mac"); } catch (e) { /* (no splash) */ }
 // 🗺 fast-engine models whose regions are drawn by parts (the whole picture with each area's place in words, then
 // each area redrawn from its own prompt): the ones that can start from a picture, plus Klein (it edits instead).
 // Same list as engine.REGIONS_BY_PARTS.
@@ -2187,6 +2190,7 @@ const protoartApp = createApp({
         { id: "newyear", label: "New Year's", icon: "🎆", holiday: true, title: "New Year's: midnight blue and champagne gold, star lamps, and stickers (clinking glasses, fireworks, a party hat, a clock at midnight, streamers)" },
       ],
       sys: {},
+      pcSetup: null, pcSetupBusy: false,  // 🖥 Protoart Studio PC: PyTorch for the NVIDIA card (pc_setup_status)
       libLoading: 0, libEverLoaded: false, libFromSaved: false,  // 🖼 the Library's pictures are on their way
       models: [],
       samplers: [],
@@ -2557,6 +2561,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>🖥 Protoart Studio PC is on the way</b>: a Windows version for PCs with an NVIDIA graphics card, made from the same code as this app (which is now <b>Protoart Studio Mac</b>: the badge says PA-1 Mac). Its first test build makes pictures with SD 1.5, SDXL, ERNIE, Anima, FLUX.2 Klein and Z-Image; Video and the other models follow. Nothing changes on your Mac",
               "<b>🎬 ⚡ Faster and ✨ Crisp video decoders</b> (🎬 Video → MiniMax H3 → <b>Decoder</b>, Macs with 16 GB+): the last stage of a clip, where it's turned into frames, can now use <b>⚡ Faster</b> (NVIDIA's Sol-H3-VAE, a smaller decoder close to the standard one) or <b>✨ Crisp</b> (CrispVAE by indhic-ai: Sol fine-tuned to bring back skin pores, hair and fabric; crisper, not closer to the standard look). Each is downloaded the first time (about 3.3 GB / 1.7 GB) and runs on your Mac's GPU; the sound is unchanged. Their quoted speed-ups were measured on an NVIDIA card: how much quicker they are on a Mac depends on the Mac",
               "<b>🧱🧱 MiniMax-H3 at full BF16 on Macs with 64 GB+</b>: the original, uncompressed weights, not only the 4-bit and 8-bit copies. Create → MiniMax-H3-Image → under ⚡ Speed, tick <b>🧱🧱 Full BF16 (original)</b> (the 40 GB picture model and the 52 GB BF16 prompt reader, about 92 GB downloaded the first time you make a picture with it). 🎬 Video → MiniMax H3 gets a <b>Model copy</b> row on 32 GB+ Macs: 4-bit (quickest), <b>🧱 8-bit</b> (the files you already have, read as they are; 32 GB+) and <b>🧱🧱 Full BF16</b> (64 GB+; about 40 GB the first time, checked before it's used). Smaller copies are kept, and a Mac without the memory uses the next one down",
               "<b>📐 Each model starts on its own ★ size</b>: picking a model in Create now sets its recommended (★) size in the shape you were on, with its own steps and guidance: MOSS-Image, MiniMax-H3 (1088 × 1456 for a portrait), Z-Image (832 × 1248), ERNIE (848 × 1264)… and the stars in the size row are that model's. Macs with less memory start one size down. <b>★ Use it</b> beside “Best for …” puts the ★ size back any time",
@@ -6459,7 +6464,8 @@ const protoartApp = createApp({
   },
 
   watch: {
-    i2iLatest(n, o) { if (n && n !== o) this.gmLive.i2i = false; },  // 🌈 a new result: the Preview shows it, not the live colour
+    i2iLatest(n, o) { if (n && n !== o) this.gmLive.i2i = false; },
+    status(v) { if (v && this.isPC() && /\b(this|This|your|Your) Mac\b/.test(v)) this.status = v.replace(/\b(this|This|your|Your) Mac\b/g, "$1 PC"); },  // 🖥 PC wording  // 🌈 a new result: the Preview shows it, not the live colour
     "form.seed"(v) {  // 🔒 a locked seed only changes when you type a new one
       const f = this.form;
       if (f.seed_lock && !this.seedTyping && +v !== +f.seed_locked) this.$nextTick(() => { if (f.seed_lock) f.seed = f.seed_locked; });
@@ -6842,6 +6848,7 @@ const protoartApp = createApp({
         // ⚡ system_info no longer waits for PyTorch to load (15–46 s on 8 GB): ask again once it has, for Settings' versions
         const sysAgain = (n) => { if (this.sys && this.sys.warming && n < 12) setTimeout(() => call("system_info").then((r) => { if (r) this.sys = r; sysAgain(n + 1); }).catch(() => {}), 10000); };
         sysAgain(0);
+        if (this.isPC()) this.pcSetupCheck();  // 🖥 PC: is the NVIDIA engine here yet?
         if (this.extrasNew) setTimeout(() => { if (!this.status || /^Ready/.test(this.status)) this.status = `🔔 ${this.extrasNew} new download${this.extrasNew > 1 ? "s" : ""} available for your models: see 📦 Models`; }, 2500);
         // 1.6.31 builds set a 2048 work size with ⚡ Draft in Image to image; under 16 GB that runs out of memory
         if (!this.h3SpeedEdit() && this.form.h3_side === "2048" && this.form.h3_speed) { this.form.h3_side = ""; this.form.h3_speed = ""; }
@@ -7648,6 +7655,20 @@ const protoartApp = createApp({
       }
       return { width: z.w, height: z.h };
     },
+    async pcSetupCheck() { try { this.pcSetup = await call("pc_setup_status"); } catch (e) { this.pcSetup = null; } },
+    async pcSetupRun() {  // 🖥 PC: install PyTorch for the NVIDIA card (a queued job, one time)
+      this.pcSetupBusy = true;
+      try {
+        await this.runJob("pc_setup", {});
+        await this.pcSetupCheck();
+        this.status = "🖥 The NVIDIA engine is set up: restarting the engine to use it…";
+        if (window.bee && window.bee.restart) await window.bee.restart();
+      } catch (e) {
+        this.error = "Couldn't set up the NVIDIA engine: " + (e && e.message ? e.message : e);
+      } finally { this.pcSetupBusy = false; }
+    },
+    isPC() { return (this.sys && this.sys.edition ? this.sys.edition : EDITION_NOW) === "pc"; },  // 🖥 Protoart Studio PC
+    machineWord() { return this.isPC() ? "PC" : "Mac"; },  // "this Mac" / "this PC" in what the app says
     useStarSize() {  // ★ back to this model's recommended size, in the shape you're on
       Object.assign(this.form, this.starSizeFor(this.form.width / this.form.height || 1));
       if (this.form.size_link) this.form.size_ratio = this.form.width / this.form.height;

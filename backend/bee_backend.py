@@ -91,6 +91,10 @@ if 0 < _RAM_GB <= 16:
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import paths  # noqa: E402
+import platform_info  # noqa: E402
+if platform_info.IS_PC:  # 🖥 Protoart Studio PC: the NVIDIA PyTorch installed on first run (pc_setup.py)
+    import pc_setup  # noqa: E402
+    pc_setup.add_to_path()
 paths.apply_hub_cache()  # the downloaded-models folder chosen in Settings, before any model library loads
 import net  # noqa: E402  (puts the model libraries in offline/no-telemetry mode before they load)
 import samplers  # noqa: E402
@@ -107,7 +111,21 @@ from library import Library  # noqa: E402
 _out_lock = threading.Lock()
 
 
+def _pc_words(msg):
+    """🖥 Protoart Studio PC: the engine's messages say "this PC" where the Mac app says "this Mac"."""
+    for k in ("msg", "error", "tail"):
+        v = msg.get(k)
+        if isinstance(v, str) and "Mac" in v:
+            msg = dict(msg, **{k: v.replace("this Mac", "this PC").replace("This Mac", "This PC")
+                               .replace("your Mac", "your PC").replace("Your Mac", "Your PC")
+                               .replace("on a Mac", "on a PC")})
+    return msg
+
+
 def emit(msg):
+    import platform_info
+    if platform_info.IS_PC and isinstance(msg, dict):
+        msg = _pc_words(msg)
     with _out_lock:
         _proto_out.write(json.dumps(msg) + "\n")
         _proto_out.flush()
@@ -186,7 +204,7 @@ def engine():
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
             "texture_vae": True, "ultraflux_vae": False, "h3_full": False, "h3_bf16": False}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -661,6 +679,9 @@ def handle_quick(cmd, a):
                 shutil.copy2(f, dst)
             added.append(d["name"])
         return {"added": added, "bad": bad, "mods": h3_refmod.listing()}
+    if cmd == "pc_setup_status":  # 🖥 PC: is the NVIDIA engine (PyTorch) here yet?
+        import pc_setup
+        return {**pc_setup.status(), "edition": platform_info.EDITION}
     if cmd == "video_status":  # 🎬 Video tab: what's on this Mac, the licence (accept / withdraw with "accept")
         import h3_video_engine
         if "accept" in a:
@@ -3446,6 +3467,14 @@ def run_job(kind, a):
         return eng.check_model(a.get("model"), force=bool(a.get("force")))
     if kind == "model_redownload":
         return eng.redownload_model(a.get("model"), a.get("blobs") or [])
+    if kind == "pc_setup":  # 🖥 PC: install the NVIDIA engine (PyTorch, ~3 GB) once
+        import net
+        import pc_setup
+        net.set_online(True)
+        try:
+            return pc_setup.install(eng.emit, eng.cancel_event)
+        finally:
+            net.set_online(False)
     if kind == "preload":
         return eng.preload(a, force=settings["force_load"], low_memory=settings["low_memory"])
     if kind == "nsfw_scan":

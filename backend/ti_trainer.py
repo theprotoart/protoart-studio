@@ -134,7 +134,7 @@ def train(engine, args, emit, cancel_event, out_dir):
     engine.apply_loras([])
     pipe = engine.pipe
     device = engine.device()
-    wdtype = torch.float16 if device == "mps" else torch.float32
+    wdtype = torch.float16 if device in ("mps", "cuda") else torch.float32
     unet, vae, te, tok = pipe.unet, pipe.vae, pipe.text_encoder, pipe.tokenizer
     from diffusers import DDPMScheduler
     noise_sched = DDPMScheduler.from_config(engine.base_scheduler_config)

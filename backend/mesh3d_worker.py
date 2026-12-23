@@ -85,7 +85,7 @@ def main():
         from PIL import Image
         say(type="status", msg="Make 3D: loading Hunyuan3D 2 mini…")
         from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline, FloaterRemover, DegenerateFaceRemover, FaceReducer
-        device = "mps" if torch.backends.mps.is_available() else "cpu"
+        device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
         if _transformers_has_new_dinov2():  # the checkpoint's image-encoder names, as this transformers calls them
             import safetensors.torch as st
             _load = st.load_file

@@ -72,7 +72,7 @@ def main():
     net.set_online(True)  # (outside the app the connection starts closed: an upscaler not on this Mac yet is downloaded)
     frames, fps = read_video(work / "video.mp4")
     dev = torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
-    up = realesrgan.RealESRGAN(mid, dev, torch.float16 if dev.type == "mps" else torch.float32)
+    up = realesrgan.RealESRGAN(mid, dev, torch.float16 if dev.type in ("mps", "cuda") else torch.float32)
     print(f"{len(frames)} frames, {frames.shape[2]}x{frames.shape[1]} -> "
           f"{round(frames.shape[2] * factor)}x{round(frames.shape[1] * factor)} with {realesrgan.MODELS[mid]['label']}",
           flush=True)
