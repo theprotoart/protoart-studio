@@ -1277,6 +1277,11 @@ const CHECK = `
                                        if (!/this PC/.test(vm.status)) window.__errors.push("pc-edition: status still says " + vm.status);
                                        vm.sys = { ...old, edition: "mac" }; await vm.$nextTick();
                                        if (!/PA-1 Mac/.test(document.querySelector(".brand-text span")?.textContent || "")) window.__errors.push("pc-edition: the Mac brand didn't come back"); }],
+      ["pc-look-create", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.sys = { ...vm.sys, edition: "pc", gpu: { name: "NVIDIA GeForce RTX 4070", vram_gb: 12 } };  // 🖥 how the PC looks
+                                         vm.pcSetup = { torch: false, download_gb: 3.2 }; await vm.$nextTick(); vm.pcWords(); }],
+      ["pc-look-video", async (vm) => { vm.tab = "video"; vm.pcSetup = { torch: true }; await vm.$nextTick(); vm.pcWords(); }],
+      ["pc-look-train", async (vm) => { vm.tab = "train"; if (vm.openTrain) vm.openTrain(); await vm.$nextTick(); vm.pcWords(); }],
+      ["pc-look-done", async (vm) => { vm.sys = { ...vm.sys, edition: "mac" }; vm.pcSetup = null; vm.tab = "create"; }],
       ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
                                        vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);
                                        if (!vm.ziRealSkinOn() || !vm.form.prompt.startsWith("a woman in a cafe, ")) window.__errors.push("create-zimage-tips: Real skin didn't add its tags");

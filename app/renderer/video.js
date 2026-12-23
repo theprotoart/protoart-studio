@@ -334,7 +334,7 @@
         try {
           const v = this.vid;
           const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
-            seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, h3_precision: v.h3prec || "4bit", h3_decoder: (this.sys.ram_gb || 0) >= 16 ? (v.h3dec || "") : "", enlarge: v.enlarge, enlarge_how: v.enlarge && v.enlargeHow === "steppe" && !v.cont ? "steppe" : undefined,
+            seconds: this.isPC() ? Math.max(5, v.seconds) : v.seconds, seed: v.seed === "" ? null : +v.seed, quality: this.isPC() ? "best" : v.quality, h3_precision: v.h3prec || "4bit", h3_decoder: (this.sys.ram_gb || 0) >= 16 ? (v.h3dec || "") : "", enlarge: v.enlarge, enlarge_how: v.enlarge && v.enlargeHow === "steppe" && !v.cont && !this.isPC() ? "steppe" : undefined,
             refs: v.star ? [v.star] : [], first: v.cont ? null : (v.first || null), last: v.last || null,
             refmods: v.quality === "fast" ? [] : v.mods.map((m) => ({ path: m.path, strength: +m.strength, copies: +m.copies })),
             loras: v.quality === "fast" ? [] : v.loras.map((l) => ({ name: l.name, weight: +l.weight })),

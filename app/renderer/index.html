@@ -2698,12 +2698,12 @@
         <div class="seg mod-seg">
           <button :class="{on: vid.quality !== 'fast' && vid.quality !== 'fast3'}" @click="vidQuality('best')"
             title="The original MiniMax-H3 model: livelier, more natural motion (8 steps)">🎯 Best motion</button>
-          <button :class="{on: vid.quality === 'fast3'}" @click="vidQuality('fast3')"
+          <button v-if="!isPC()" :class="{on: vid.quality === 'fast3'}" @click="vidQuality('fast3')"
             :title="'The same original model in 3 steps instead of 8 (TaoMate\'s 3-step adapter): about 2½× quicker to draw; the sound can come out a little thinner' + (vid.st && vid.st.fast3 && !vid.st.fast3.ready ? ' · ' + vid.st.fast3.download_mb + ' MB the first time' : '')">🚀 3 steps</button>
-          <button :class="{on: vid.quality === 'fast'}" @click="vidQuality('fast')"
+          <button v-if="!isPC()" :class="{on: vid.quality === 'fast'}" @click="vidQuality('fast')"
             :title="'H3-Tiny: a smaller version for a quick look at an idea; stiffer motion (6 steps)' + (vid.st && vid.st.fast && !vid.st.fast.ready ? ' · about ' + vid.st.fast.download_gb + ' GB the first time' : '')">⚡ Fast draft</button>
         </div></div>
-      <div v-if="!vidMore() && (sys.ram_gb || 0) >= 16" class="vid-row vid-h3dec"><span class="vid-label">Decoder</span>
+      <div v-if="!vidMore() && !isPC() && (sys.ram_gb || 0) >= 16" class="vid-row vid-h3dec"><span class="vid-label">Decoder</span>
         <div class="seg mod-seg">
           <button :class="{on: !vid.h3dec}" @click="vid.h3dec = ''; vidSave()"
             title="MiniMax H3's own decoder: the look the model was made with">Standard</button>
@@ -2712,7 +2712,7 @@
           <button :class="{on: vid.h3dec === 'crisp'}" @click="vid.h3dec = 'crisp'; vidSave()"
             :title="'CrispVAE (indhic-ai): Sol fine-tuned to bring back skin pores, hair and fabric. Crisper, not closer to the standard look. Runs on this Mac\'s GPU' + (vid.st && vid.st.decoders && !vid.st.decoders.decoders.crisp.ready ? ' · about ' + vid.st.decoders.decoders.crisp.gb + ' GB the first time' : '')">✨ Crisp</button>
         </div><span v-if="vid.h3dec" class="hint">16 GB+ · decodes the whole clip at once on the GPU; the sound is unchanged</span></div>
-      <div v-if="!vidMore() && vid.quality !== 'fast' && (sys.ram_gb || 0) >= 32" class="vid-row vid-h3prec"><span class="vid-label">Model copy</span>
+      <div v-if="!vidMore() && !isPC() && vid.quality !== 'fast' && (sys.ram_gb || 0) >= 32" class="vid-row vid-h3prec"><span class="vid-label">Model copy</span>
         <div class="seg mod-seg">
           <button :class="{on: !vid.h3prec || vid.h3prec === '4bit'}" @click="vid.h3prec = '4bit'; vidSave()"
             title="The 4-bit copy made on your Mac: the least to read each step, the quickest">4-bit</button>
@@ -2781,7 +2781,7 @@
         </div></div>
       <div v-if="!vidMore()" class="vid-row"><span class="vid-label">Length</span>
         <div class="seg mod-seg">
-          <button v-for="l in VideoLogic.LENGTHS" :key="l.s" :class="{on: vid.seconds === l.s}" @click="vidLength(l.s)"
+          <button v-for="l in VideoLogic.LENGTHS.filter((x) => !isPC() || x.s >= 5)" :key="l.s" :class="{on: vid.seconds === l.s}" @click="vidLength(l.s)"
             :disabled="!vidFits(vidWH().w, vidWH().h, l.s)" :title="vidFits(vidWH().w, vidWH().h, l.s) ? l.tip : 'Too long at this size for this Mac\'s memory: pick a smaller size'">{{ l.s }} s</button>
         </div></div>
       <div v-if="!vidMore()" class="vid-row"><span class="vid-label">Enlarge</span>
@@ -2789,7 +2789,7 @@
           🔍 Enlarge 2× after<span class="hint" v-if="vid.enlarge"> · the clip comes out at {{ vidWH().w * 2 }}×{{ vidWH().h * 2 }}</span></label>
         <div v-if="vid.enlarge && !vid.quality.startsWith('fast')" class="seg vid-enlarge-how" title="How the clip is made bigger">
           <button :class="{on: vid.enlargeHow !== 'steppe'}" @click="vid.enlargeHow = 'esrgan'; vidSave()" title="Real-ESRGAN on every finished frame: sharpens what's there, ➕ Continue still works">Real-ESRGAN</button>
-          <button :class="{on: vid.enlargeHow === 'steppe'}" @click="vid.enlargeHow = 'steppe'; vidSave()" title="🌾 Steppe-H3-Video (TensorForger; MiniMax H3 licence): a small model made for H3 doubles the clip before it's turned into video, so the decoder draws the bigger frames itself: finer, steadier detail. ~0.5 GB once. ➕ Continue doesn't work on these clips">🌾 Steppe (sharper)</button></div></div>
+          <button v-if="!isPC()" :class="{on: vid.enlargeHow === 'steppe'}" @click="vid.enlargeHow = 'steppe'; vidSave()" title="🌾 Steppe-H3-Video (TensorForger; MiniMax H3 licence): a small model made for H3 doubles the clip before it's turned into video, so the decoder draws the bigger frames itself: finer, steadier detail. ~0.5 GB once. ➕ Continue doesn't work on these clips">🌾 Steppe (sharper)</button></div></div>
       <div v-if="!vidMore()" class="vid-row vid-loras"><span class="vid-label">LoRAs</span>
         <div class="vid-lora-list">
           <div v-for="(l, i) in vid.loras" :key="'vl' + l.name" class="vid-lora">

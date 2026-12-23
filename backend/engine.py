@@ -2892,6 +2892,13 @@ class Engine:
                                      cont=cont)
                 finally:
                     net.set_online(False)
+                if enlarge:  # 🔍 every frame 2× with Real-ESRGAN (h3_video_upscale.py, on the graphics card)
+                    on_event({"type": "stage", "stage": "enlarge"})
+                    work_dir = Path(res["dir"])
+                    if not cont:
+                        shutil.copyfile(work_dir / "video.mp4", work_dir / "video_base.mp4")
+                        res["base"] = str(work_dir / "video_base.mp4")
+                    hve._enlarge(sys.executable, work_dir, on_event, self.cancel_event)
             else:
                 if fast:
                     import h3_tiny
