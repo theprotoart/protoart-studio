@@ -2915,6 +2915,36 @@ class Engine:
                     hve.download_bf16(on_event, self.cancel_event)
                 finally:
                     net.set_online(False)
+            dec_kind = str(args.get("h3_decoder") or "")  # ⚡ Sol-H3-VAE / ✨ CrispVAE for the last stage (16 GB+)
+            decoder = None
+            if dec_kind:
+                import h3_fast_vae
+                if dec_kind not in h3_fast_vae.DECODERS:
+                    dec_kind = ""
+                elif total_ram_gb() < h3_fast_vae.MIN_RAM:
+                    self.emit({"type": "status", "msg": f"🎬 The other video decoders need {h3_fast_vae.MIN_RAM} GB or "
+                                                        "more: the usual decoder is used."})
+                    dec_kind = ""
+            if dec_kind:
+                if not h3_fast_vae.ready(dec_kind):
+                    if net.strict:
+                        raise UserError(f"🎬 {h3_fast_vae.DECODERS[dec_kind]['label']} isn't on this Mac yet: turn off "
+                                        "Strict offline (Settings → Privacy) for the one-time download, or pick the usual decoder.")
+                    self.emit({"type": "status", "msg": f"🎬 Downloading {h3_fast_vae.DECODERS[dec_kind]['label']} "
+                                                        f"(one time, about {h3_fast_vae.DECODERS[dec_kind]['gb']} GB)…"})
+                    net.set_online(True)
+                    try:
+                        h3_fast_vae.download(dec_kind, on_event, self.cancel_event)
+                    except h3_fast_vae.DecoderError as e:
+                        raise UserError(str(e))
+                    except h3_engine.Cancelled:
+                        raise
+                    except Exception as e:  # noqa: BLE001
+                        raise UserError(f"Couldn't download the video decoder ({str(e)[:200]}). Check the internet "
+                                        "connection and try again: it carries on where it stopped.")
+                    finally:
+                        net.set_online(False)
+                decoder = h3_fast_vae.request(dec_kind)
             if not fast and precision == "4bit" and not hve.four_ready():
                 hve.make_four(py, on_event, self.cancel_event)
             if quick3 and not hve.fast3_ready():
@@ -2930,7 +2960,7 @@ class Engine:
             res = hve.clip(py, prompt, width, height, seconds, seed, on_event, self.cancel_event,
                            refs=refs, first=first, fast=fast, enlarge="steppe" if steppe else enlarge, last=last, quick3=quick3, cont=cont,
                            loras=vloras, speed_lora=speed_lora, refmods=refmods,
-                           precision="4bit" if fast else precision)
+                           precision="4bit" if fast else precision, decoder=decoder)
         except h3_engine.Cancelled:
             raise Cancelled()
         except (h3_engine.H3Error, hve.VideoError) as e:
@@ -2968,6 +2998,8 @@ class Engine:
                     **({"enlarge_how": "steppe"} if steppe else {}),
                     "first": first, "last": last, "guards": res.get("guards") or [],
                     **({"refmods": refmods} if refmods else {}),
+                    **({"decoder": decoder["kind"]} if decoder else {}),
+                    **({"precision": precision} if not fast and precision != "4bit" else {}),
                     "steps": 6 if fast else hve.FAST3["steps"] if quick3 else hve.STEPS, "cfg": 1.0, "sampler": "flow", "seed": seed, "seconds": round(secs, 1),
                     "video": str(dst["video"]), "audio": str(dst["audio"]),
                     "clip_seconds": round(res["timings"]["frames"] / 24, 1) if cont and res["timings"].get("frames") else seconds,

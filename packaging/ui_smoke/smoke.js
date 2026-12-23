@@ -1263,6 +1263,9 @@ const CHECK = `
                                        const row = document.querySelector(".vid-h3prec");
                                        if (!row || row.querySelectorAll("button").length !== 3) { window.__errors.push("video-h3-copy: no Model copy row with 3 choices"); return; }
                                        if (!/BF16/.test(row.querySelector("button.on")?.textContent || "")) window.__errors.push("video-h3-copy: Full BF16 not lit");
+                                       vm.vid.h3dec = "crisp"; await vm.$nextTick();
+                                       const dec = document.querySelector(".vid-h3dec");
+                                       if (!dec || dec.querySelectorAll("button").length !== 3 || !/Crisp/.test(dec.querySelector("button.on")?.textContent || "")) window.__errors.push("video-h3-copy: no Decoder row with ✨ Crisp lit");
                                        row.scrollIntoView({ block: "center" }); }],
       ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
                                        vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);

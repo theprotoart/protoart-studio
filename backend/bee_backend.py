@@ -673,7 +673,8 @@ def handle_quick(cmd, a):
                 video_more.set_ffmpeg(a["ffmpeg"] or None)
             except video_more.VideoError as e:
                 return {**h3_video_engine.status(), "more": video_more.status(), "error": str(e)}
-        return {**h3_video_engine.status(), "more": video_more.status()}
+        import h3_fast_vae  # ⚡ / ✨ other decoders for MiniMax H3 (16 GB+)
+        return {**h3_video_engine.status(), "more": video_more.status(), "decoders": h3_fast_vae.status()}
     if cmd == "list_models":
         if a.get("fresh"):  # just moved a model to the Trash (or added one): look in the folders again now
             model_hub._dirs_result["at"] = 0

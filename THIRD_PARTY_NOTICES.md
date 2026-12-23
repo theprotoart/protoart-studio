@@ -159,3 +159,11 @@ when you first use them, and each comes with its own licence that you accept by 
 Always check the model's own page for the current terms before using results commercially.
 
 | Create → 🎞 Film → 📷 Z-Photo and 💥 Z-Comics styles (`app/renderer/app.js`, FILM_LOOKS) | The style texts of “Amazing Z-Photo” v4.0 and “Amazing Z-Comics” (`src/z-comics.txt`) by Martin Rizzo, https://github.com/martin-rizzo/AmazingZImageWorkflow (commit c1c271df5898df313731b936e9bc861e88d11d5c); brand names replaced | Unlicense (public domain) |
+
+### Downloaded on first use, not part of the app (🎬 Video → Decoder)
+
+| Component | Licence | How it's used |
+|---|---|---|
+| Sol-H3-VAE weights ([Efficient-Large-Model/Sol-H3-VAE](https://huggingface.co/Efficient-Large-Model/Sol-H3-VAE), NVIDIA) | MiniMax H3 Community License (distilled from the MiniMax-H3 VAE); NVIDIA's code Apache-2.0 | ⚡ Faster decoder: weights fetched on the Mac, pinned to the commit of the first download, never re-hosted |
+| MiniMax-H3 CrispVAE weights ([indhic-ai/MiniMax-H3-CrispVAE](https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE)) | MiniMax H3 Community License (a Model Derivative of MiniMax H3) | ✨ Crisp decoder: as above |
+| CrispVAE decoder code ([dheeai/ComfyUI-H3-CrispVAE](https://github.com/dheeai/ComfyUI-H3-CrispVAE) @ c965088, `crispvae.py`) | GPL-3.0 | Not included in the app or its source: downloaded unchanged on the Mac with its LICENSE, checked by SHA-256, and run as a separate program by `backend/h3_fast_vae_run.py` |

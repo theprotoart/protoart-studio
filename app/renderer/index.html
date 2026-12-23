@@ -2698,6 +2698,15 @@
           <button :class="{on: vid.quality === 'fast'}" @click="vidQuality('fast')"
             :title="'H3-Tiny: a smaller version for a quick look at an idea; stiffer motion (6 steps)' + (vid.st && vid.st.fast && !vid.st.fast.ready ? ' · about ' + vid.st.fast.download_gb + ' GB the first time' : '')">⚡ Fast draft</button>
         </div></div>
+      <div v-if="!vidMore() && (sys.ram_gb || 0) >= 16" class="vid-row vid-h3dec"><span class="vid-label">Decoder</span>
+        <div class="seg mod-seg">
+          <button :class="{on: !vid.h3dec}" @click="vid.h3dec = ''; vidSave()"
+            title="MiniMax H3's own decoder: the look the model was made with">Standard</button>
+          <button :class="{on: vid.h3dec === 'sol'}" @click="vid.h3dec = 'sol'; vidSave()"
+            :title="'NVIDIA\'s Sol-H3-VAE: a smaller decoder close to the standard one, made to turn the clip into frames faster (it can look a little softer). Runs on this Mac\'s GPU' + (vid.st && vid.st.decoders && !vid.st.decoders.decoders.sol.ready ? ' · about ' + vid.st.decoders.decoders.sol.gb + ' GB the first time' : '')">⚡ Faster</button>
+          <button :class="{on: vid.h3dec === 'crisp'}" @click="vid.h3dec = 'crisp'; vidSave()"
+            :title="'CrispVAE (indhic-ai): Sol fine-tuned to bring back skin pores, hair and fabric. Crisper, not closer to the standard look. Runs on this Mac\'s GPU' + (vid.st && vid.st.decoders && !vid.st.decoders.decoders.crisp.ready ? ' · about ' + vid.st.decoders.decoders.crisp.gb + ' GB the first time' : '')">✨ Crisp</button>
+        </div><span v-if="vid.h3dec" class="hint">16 GB+ · decodes the whole clip at once on the GPU; the sound is unchanged</span></div>
       <div v-if="!vidMore() && vid.quality !== 'fast' && (sys.ram_gb || 0) >= 32" class="vid-row vid-h3prec"><span class="vid-label">Model copy</span>
         <div class="seg mod-seg">
           <button :class="{on: !vid.h3prec || vid.h3prec === '4bit'}" @click="vid.h3prec = '4bit'; vidSave()"

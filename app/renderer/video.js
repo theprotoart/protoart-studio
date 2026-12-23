@@ -99,7 +99,7 @@
                cont: null,  // ➕ the clip this one continues (its Library record)
                // 🎬 the model: "h3" (MiniMax H3) or one of video_more's (LTX, Wan) on Macs with more memory, with its own
                // size, length and quality (so MiniMax H3's stay as they were)
-               model: s.model || "h3", h3prec: ["8bit", "bf16"].includes(s.h3prec) ? s.h3prec : "4bit", msize: s.msize || "", mseconds: +s.mseconds || 5, mquality: s.mquality === "best" ? "best" : "fast",
+               model: s.model || "h3", h3prec: ["8bit", "bf16"].includes(s.h3prec) ? s.h3prec : "4bit", h3dec: ["sol", "crisp"].includes(s.h3dec) ? s.h3dec : "", msize: s.msize || "", mseconds: +s.mseconds || 5, mquality: s.mquality === "best" ? "best" : "fast",
                mods: Array.isArray(s.mods) ? s.mods : [],  // 🧬 RefMods in this clip: [{path, name, strength, copies}]
                modList: null, modMsg: "",  // 🧬 the RefMods folder's files (refmod_list)
                loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "",
@@ -140,7 +140,7 @@
       vidSave() {
         const v = this.vid;
         save(KEY, { prompt: v.prompt, size: v.size, seconds: v.seconds, k: v.k, quality: v.quality, enlarge: v.enlarge, enlargeHow: v.enlargeHow,
-                    model: v.model, h3prec: v.h3prec, msize: v.msize, mseconds: v.mseconds, mquality: v.mquality,
+                    model: v.model, h3prec: v.h3prec, h3dec: v.h3dec, msize: v.msize, mseconds: v.mseconds, mquality: v.mquality,
                     star: v.star, first: v.first, last: v.last, loras: v.loras, mods: v.mods, hideUpTo: v.hideUpTo, hidden: v.hidden.slice(-300) });
       },
       // Your clips: ✕ Clear clips / ✕ on one clip take them off this screen (like Create's ✕ Clear results); the files
@@ -333,7 +333,7 @@
         try {
           const v = this.vid;
           const rec = await this.runJob("make_video", { prompt: v.prompt.trim(), width: w, height: h,
-            seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, h3_precision: v.h3prec || "4bit", enlarge: v.enlarge, enlarge_how: v.enlarge && v.enlargeHow === "steppe" && !v.cont ? "steppe" : undefined,
+            seconds: v.seconds, seed: v.seed === "" ? null : +v.seed, quality: v.quality, h3_precision: v.h3prec || "4bit", h3_decoder: (this.sys.ram_gb || 0) >= 16 ? (v.h3dec || "") : "", enlarge: v.enlarge, enlarge_how: v.enlarge && v.enlargeHow === "steppe" && !v.cont ? "steppe" : undefined,
             refs: v.star ? [v.star] : [], first: v.cont ? null : (v.first || null), last: v.last || null,
             refmods: v.quality === "fast" ? [] : v.mods.map((m) => ({ path: m.path, strength: +m.strength, copies: +m.copies })),
             loras: v.quality === "fast" ? [] : v.loras.map((l) => ({ name: l.name, weight: +l.weight })),

@@ -106,9 +106,14 @@ def stage(name, work):
             torch.mps.empty_cache()
         out(type="done", stage=name, seconds=round(time.time() - t, 1), size=list(big.shape))
     elif name == "vae":
-        z = np.load(work / ("latents_big.npz" if (work / "latents_big.npz").exists() else "latents.npz"))
-        frames = hv.decode_video(p["vae"], z["video"],
-                                 progress=lambda d, n: out(type="progress", stage="vae", step=d, steps=n))
+        zfile = work / ("latents_big.npz" if (work / "latents_big.npz").exists() else "latents.npz")
+        z = np.load(zfile)
+        dec = req.get("decoder")
+        if dec:  # ⚡ Sol-H3-VAE / ✨ CrispVAE (h3_fast_vae): in its own process on the GPU, then on as usual
+            frames = fast_decode(dec, zfile, work)
+        else:
+            frames = hv.decode_video(p["vae"], z["video"],
+                                     progress=lambda d, n: out(type="progress", stage="vae", step=d, steps=n))
         hold = req.get("hold")
         if hold:  # ➕ the held start is the previous clip's end: left out, and this part joined after the clip so far
             frames = frames[hv.HOLD_FRAMES:]
@@ -133,6 +138,34 @@ def stage(name, work):
             loudness=round(float(np.sqrt(np.mean(sound ** 2))), 4), levelled=lv, peak_gb=round(mx.get_peak_memory() / 1e9, 2))
     else:
         raise SystemExit(f"unknown stage {name}")
+
+
+def fast_decode(dec, zfile, work):
+    """The clip's frames ((F, H, W, 3) float32 in [0, 1]) from h3_fast_vae_run.py, its progress passed on."""
+    import subprocess
+    dest = Path(work) / "frames_fast.npy"
+    p = subprocess.Popen([sys.executable, dec["runner"], dec["code"], dec["weights"], str(zfile), str(dest)],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    done = None
+    for line in p.stdout:
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if ev.get("type") == "progress":
+            out(type="progress", stage="vae", step=ev["step"], steps=ev["steps"])
+        elif ev.get("type") == "done":
+            done = ev
+    err = p.stderr.read()
+    if p.wait() != 0 or done is None:
+        raise SystemExit("the other video decoder stopped: " + (err.strip().splitlines() or ["no message"])[-1][:300])
+    print("[h3] " + dec["kind"] + " decoder: " + json.dumps(done), file=sys.stderr, flush=True)
+    frames = np.load(dest, mmap_mode="r").astype(np.float32) / 255.0
+    try:
+        dest.unlink()
+    except OSError:
+        pass
+    return frames
 
 
 if __name__ == "__main__":

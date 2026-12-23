@@ -323,7 +323,7 @@ def star_prompt(prompt, refs):
 
 def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None, cancel_event=None, steps=STEPS,
          refs=(), first=None, fast=False, enlarge=False, last=None, quick3=False, cont=None, loras=(), speed_lora=None,
-         refmods=(), precision="4bit"):
+         refmods=(), precision="4bit", decoder=None):
     """One clip -> {"video": .mp4 (no sound), "audio": .wav, "poster": .png, "frames", "timings"} in a temp folder the
     caller moves from (work["dir"]).
     refs: ⭐ Reference (pictures the clip is about; <Picture 1>…); first: 🖼 Start from this picture (the clip's
@@ -388,7 +388,7 @@ def clip(python, prompt, width, height, seconds, seed, on_event=lambda ev: None,
     (work / "request.json").write_text(json.dumps({
         "prompt": star_prompt(prompt, refs), "width": int(width), "height": int(height), "seconds": float(seconds),
         "seed": int(seed) % 2**31, "steps": int(steps), "schedule": sched, "refs": refs, "first": first or None, "last": last or None,
-        "refmods": list(refmods or []), "hold": cont or None, "loras": [[str(p), float(w)] for p, w in (loras or [])] if not fast else [],
+        "refmods": list(refmods or []), "hold": cont or None, "decoder": decoder or None, "loras": [[str(p), float(w)] for p, w in (loras or [])] if not fast else [],
         "paths": {"text": str(hf["text"]), "tokenizer": str(hf["tokenizer"]), "dit": str(f["dit"]),
                   "lora": str(f["lora"]), "vae": str(f["vae"]), "audio_vae": str(f["audio_vae"])}}))
     timings = {}
