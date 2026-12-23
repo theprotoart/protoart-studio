@@ -673,6 +673,20 @@ const CHECK = `
                                       vm.loraMove(vm.form.loras, 2, -1); if (vm.form.loras.map((l) => l.name).join() !== "a_lora,c_lora,b_lora") window.__errors.push("create-lora-order");
                                       await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300)); const r = document.querySelector(".lora-active"); if (r) r.scrollIntoView({ block: "center" }); else window.__errors.push("create-lora-order: no rows");
                                       if (vm.error) window.__errors.push("create-lora-order error: " + vm.error); }],
+      ["create-hires-lora", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; vm.opts.ui_mode = "advanced";
+                                      const m = vm.models.find((x) => x.family === "sdxl" && x.engine !== "mlx"); if (m) vm.form.model = m.id;
+                                      await new Promise((r) => setTimeout(r, 250));
+                                      vm.loras = [...(vm.loras || []).filter((l) => !/^detail_tweaker_xl|^skin_texture/.test(l.name)),
+                                                  { name: "detail_tweaker_xl", family: "sdxl", family_name: "SDXL" }, { name: "skin_texture_klein", family: "flux2", family_name: "FLUX.2 Klein" }];
+                                      vm.cfolds = { ...vm.cfolds, extras: false };
+                                      vm.form.hires = { on: true, scale: 1.5, strength: 0.35, steps: 15, loras: [], keep_main: true };
+                                      vm.hiresLoraAdd("detail_tweaker_xl"); await vm.$nextTick();
+                                      if (vm.hiresLoraChoices().some((l) => l.name === "skin_texture_klein")) window.__errors.push("create-hires-lora: a Klein LoRA offered for SDXL");
+                                      const args = vm.cleanExtras({ hires: JSON.parse(JSON.stringify(vm.form.hires)), loras: [] }) || {};
+                                      const h = vm.family === "sdxl" ? (args.hires || {}) : null;
+                                      if (h && !(h.loras || []).some((l) => l.name === "detail_tweaker_xl" && l.weight === 0.6)) window.__errors.push("create-hires-lora args: " + JSON.stringify(args.hires));
+                                      setTimeout(() => { const e = document.querySelector(".hires-loras"); if (e) e.scrollIntoView({ block: "center" }); else window.__errors.push("create-hires-lora: no picker (family " + vm.family + ")"); }, 120);
+                                      if (vm.error) window.__errors.push("create-hires-lora error: " + vm.error); }],
       ["i2i-detail-loras", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "i2i"; vm.opts.ui_mode = "advanced";
                                       vm.loras = [...(vm.loras || []).filter((l) => !/^HighDetail|^zit_detail/.test(l.name)),
                                                   { name: "zit_detail_v2", family: "zimage", family_name: "Z-Image" },

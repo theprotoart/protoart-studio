@@ -1012,3 +1012,9 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .lt-link { font-size: 11px; }
 
 .zstyle-libcat { max-width: 220px; }
+
+.hires-loras { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.hires-lora-add { max-width: 260px; }
+.hires-lora { display: flex; align-items: center; gap: 6px; }
+.hires-lora-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.hires-lora input[type=range] { width: 110px; }

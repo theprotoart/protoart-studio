@@ -6026,6 +6026,8 @@ class Engine:
             import photomaker_v2 as _pm
             extra = (extra or []) + [("photomaker_v2", _pm.lora_file(), 1.0, "PhotoMaker V2")]
         self.apply_loras(args.get("loras") or [], extra=extra)
+        if hires is not None:  # 🔍 the refiner LoRAs swap in for the Hi-res fix pass, then these come back
+            hires = dict(hires, _main=(args.get("loras") or [], extra))
         if pm_pack is not None:  # its ID encoder: the person's embeddings for each prompt, then it's let go
             import photomaker_v2 as _pm
             self.emit({"type": "status", "msg": "👤 PhotoMaker: reading the person from your photos…"})
@@ -6748,6 +6750,26 @@ class Engine:
         w, h, strength, hsteps, scale = plan["size"][0], plan["size"][1], plan["strength"], plan["steps"], plan["scale"]
         self.emit({"type": "status", "msg": f"Hi-res fix: redrawing at {w}×{h}…"})
         up = image.resize((w, h), Image.LANCZOS)
+        # 🔍 Refiner LoRAs: used for this pass only (with the picture's own LoRAs, or instead of them), then put back
+        ref = [{"name": l["name"], "weight": float(l.get("weight", 1.0))} for l in (opts.get("loras") or []) if l.get("name")]
+        main_l, main_x = opts.get("_main") or ([], None)
+        if ref:
+            names = {l["name"] for l in ref}
+            keep = [l for l in main_l if l.get("name") not in names] if opts.get("keep_main", True) else []
+            self.emit({"type": "status", "msg": "Hi-res fix: refiner LoRA " + ", ".join(sorted(names)) + "…"})
+            self.apply_loras(keep + ref, extra=main_x)
+        try:
+            out = self._hires_pass(up, w, h, strength, hsteps, text_kw, ip_image, img_seed, scheduler, cfg, on_step)
+        finally:
+            if ref:
+                self.apply_loras(main_l, extra=main_x)
+        info = {"scale": round(scale, 2), "strength": strength, "steps": hsteps, "size": [w, h]}
+        if ref:
+            info["loras"] = [l["name"] for l in ref]
+            info["keep_main"] = bool(opts.get("keep_main", True))
+        return out, info
+
+    def _hires_pass(self, up, w, h, strength, hsteps, text_kw, ip_image, img_seed, scheduler, cfg, on_step):
         pipe = self._i2i_pipe()
         if scheduler is not None:
             pipe.scheduler = scheduler
@@ -6757,8 +6779,7 @@ class Engine:
                     guidance_scale=cfg, generator=t.Generator("cpu").manual_seed(img_seed), callback_on_step_end=on_step)
         if ip_image is not None:
             call["ip_adapter_image"] = ip_image
-        out = pipe(**call).images[0]
-        return out, {"scale": round(scale, 2), "strength": strength, "steps": hsteps, "size": [w, h]}
+        return pipe(**call).images[0]
 
     # ------------------------------------------------------------ face detailer
     def _face_detail_mlx(self, image, opts, req, prompt, steps, cfg, img_seed, out, on_event, family):

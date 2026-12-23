@@ -1379,6 +1379,22 @@
             <span class="hint">{{ form.hires.strength.toFixed(2) }}</span>
             <span class="hint">steps</span>
             <input type="number" min="4" max="60" v-model.number="form.hires.steps" class="num">
+            <div class="hires-loras">
+              <select class="hires-lora-add" :value="''" @change="hiresLoraAdd($event.target.value); $event.target.value = ''"
+                      title="A LoRA used only while Hi-res fix redraws the bigger picture, like a refiner: a detail, skin or texture LoRA polishes it without changing the first picture's look">
+                <option value="">＋ Refiner LoRA…</option>
+                <option v-for="l in hiresLoraChoices()" :key="'hl' + l.name" :value="l.name">{{ l.name }}</option>
+                <option v-if="!hiresLoraChoices().length" disabled value="-">(no {{ family === 'sdxl' ? 'SDXL' : 'SD 1.5' }} LoRAs left to add)</option>
+              </select>
+              <div v-for="(l, i) in (form.hires.loras || [])" :key="'hr' + l.name" class="hires-lora">
+                <span class="hires-lora-name" :title="l.name">🔍 {{ l.name }}</span>
+                <input type="range" min="0" max="1.5" step="0.05" v-model.number="l.weight" :title="'How strongly it acts during the redraw: 0.4–0.8 polishes; 1 and up can change the look'">
+                <span class="hint">{{ Number(l.weight).toFixed(2) }}</span>
+                <button class="link small" @click="form.hires.loras.splice(i, 1)" title="Take it off">✕</button>
+              </div>
+              <label v-if="(form.hires.loras || []).length" class="check hint" title="On: the picture's own LoRAs stay on while it's redrawn, with the refiner LoRA added. Off: only the refiner LoRA (handy when a style LoRA shouldn't be applied twice)">
+                <input type="checkbox" :checked="form.hires.keep_main !== false" @change="form.hires.keep_main = $event.target.checked"> keep the picture's own LoRAs too</label>
+            </div>
           </div>
           <label class="check" title="Finds each face, redraws it at full detail with this model and prompt, and blends it back (like ADetailer)">
             <input type="checkbox" v-model="form.face_detailer.on"> 🙂 Face detailer <span class="hint">redraws faces in the image's own style</span></label>
@@ -8218,6 +8234,7 @@
       <li>Add <b>LoRAs</b> for a style or character (their trigger words are added for you) and pick a <b>size</b> with the Max size switch. Turn the knobs (drag or scroll), or click the amber number under a knob to type an exact value.</li>
       <li>Your images appear on the right and are saved in the <b>Library</b>.</li>
       <li><b>🎨 Styles</b> wrap your prompt in a look: pick a card, click it again to take it off. The <b>📚 Library</b> tab has about 3,850 more (lighting, mood, camera, time of day, places, horror, fantasy, art movements, crafts, and artists' looks described in plain words): choose a category from its menu or search them. A library style's negative words are added only for models that read a negative (SD 1.5, SDXL, or a CFG above 1.5). Adult and gory library styles show only while Hide NSFW is off.</li>
+      <li><b>A LoRA as a refiner</b> (SD 1.5 / SDXL): Extras → <b>🔍 Hi-res fix</b> → <b>＋ Refiner LoRA…</b>. It is used only while the bigger picture is redrawn (a detail or skin LoRA at 0.4–0.8 with redraw 0.25–0.45 polishes without changing the look). For other models, use a Chain with a 🔍 Hi-res fix or 🔄 Redraw step and give that step its own LoRAs.</li>
     </ol>
 
     <h2>The tabs <span class="hint">click one to learn more</span></h2>

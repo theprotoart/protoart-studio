@@ -300,7 +300,7 @@ function defaultForm() {
     control: { type: "", scale: 1.0, start: 0.0, end: 1.0, already_map: false },
     cc: { image: "", type: "", scale: 0.8, start: 0.0, end: 0.8, already_map: false, ernie_change: 0.55, follow: "pose" },  // 🦴 Create's own ControlNet (a pose…)
     dn: { image: "", value: 0.6, use_size: true, word: "", stack: false, dark: true, invert: false },  // + 🔤 a word as the shape  // 🎚 Denoise: start Create from a picture; 1.00 = from scratch
-    hires: { on: false, scale: 1.5, strength: 0.45, steps: 15 },
+    hires: { on: false, scale: 1.5, strength: 0.45, steps: 15, loras: [], keep_main: true },  // (loras: 🔍 refiner LoRAs for this pass only)
     face_detailer: { on: false, strength: 0.4, prompt: "", max_faces: 4, min_face_pct: 0, confidence: 0.6, mask_grow: 0.18, mask_blur: 1, hair: false },
     ip_adapter: { image: "", kind: "style", scale: 0.6, take: "all" },  // take: all / style / layout (SDXL)
     redux: { images: [], strength: 0.7 },  // 🧲 FLUX.1 Redux: up to 4 reference pictures (FLUX.1 Schnell / Dev / Krea Dev)
@@ -2557,6 +2557,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
+              "<b>🔍 Refiner LoRA in Hi-res fix</b> (Create → Extras → 🔍 Hi-res fix, SD 1.5 and SDXL): <b>＋ Refiner LoRA…</b> adds one of your LoRAs for this model type that is used <b>only while the bigger picture is redrawn</b>, like a refiner: a detail, skin or texture LoRA polishes the picture without changing its first look. Each has its own weight (0.6 to start, or the one you saved with ★). <b>Keep the picture's own LoRAs too</b> (on by default) adds it to them; switched off, only the refiner LoRA is used for the redraw. Afterwards the picture's own LoRAs come back for the next picture. The picture's info lists the refiner LoRA. For other models, or a different model as the refiner, use 🔗 Chain: a 🔍 Hi-res fix or 🔄 Redraw step takes its own LoRAs.",
               "<b>📚 Style library</b> (Create → 🎨 Styles → <b>📚 Library</b>): about 3,850 more styles in 54 categories, picked from a category menu or found by search (the main search finds them too, after ours). Lighting, mood, camera, time of day, focus, places, architecture, fashion, horror, fantasy settings, mythical creatures, art movements, crafts, music, sports, Celtic and Nordic art, <b>Underground cities</b>, and about 1,560 <b>artists' looks</b> (painters from old masters to today, illustration and comics, photographers, sculpture and design, digital and concept art), each described in plain words instead of an artist's name, which also suits FLUX.2 Klein and Z-Image better. They come from the SDXL Prompt Styler packs (twri, wolfden and Three Headed Monkey, MIT), cleaned up for the new models: SDXL weight brackets and filler words are gone, copies are merged (a name a style had in the packs still finds it in search), and brand or franchise names are replaced by plain descriptions. <b>Adult and gory styles</b> (boudoir, erotic and naturist photography, torture and gore horror) show only while <b>Hide NSFW</b> is off. A style's negative words go in only for models that read a negative. Library styles can be ♥ favourited, previewed with 🐶 Make previews and ▶ Run like the others.",
               "<b>🫥 Find hidden parts (mask)</b> (Image to image → ✨ Edit with words → 🛠 recipes, and in Chain): a mask of the whole of something, including the parts hidden behind other things (a person behind a table, a cup behind a hand), with nomadoor's FLUX.2 Klein 9B Schematic LoRA (downloaded the first time, FLUX non-commercial). Say what to outline. It's made for FLUX.2 Klein 9B Base (32 GB+ Macs) and uses it when it's on the Mac, otherwise the fast Klein 9B, which may not behave as well; experimental, best on one clear subject. <b>Sampler menus in Chain steps and Image to image's edit</b> are now grouped like Create's: ⚡ Fastest and ★ Best quality for the model, then the rest by what they're for, each with its ~steps.",
               "<b>🏷 Not listed, or the wrong type?</b>: beside every place you pick LoRAs for a model in Image to image (🧑 Head swap's LoRA menu, Edit with words, 🔍 Add detail, the 🧬 LoRA boxes in Add detail and Face swap) and in Chain steps, a link opens a small <b>Fix a LoRA's type</b> window: find your LoRA, see the type it was taken for, and click the model it was really made for (the one that place needs is outlined). It's then listed in the right places straight away; a type you set stays set (changing it here unlocks it first), and the file can move into that type's LoRA folder.",
@@ -8034,6 +8035,20 @@ const protoartApp = createApp({
       if (!Array.isArray(list) || j < 0 || j >= list.length) return;
       list.splice(j, 0, list.splice(i, 1)[0]);
     },
+    hiresLoraChoices() {  // 🔍 refiner LoRAs: yours for this model type, not already picked
+      const have = new Set((this.form.hires.loras || []).map((l) => l.name));
+      return (this.loras || []).filter((l) => (l.family === this.family || l.family === "unknown" || !l.family) && !have.has(l.name))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    hiresLoraAdd(name) {
+      if (!name) return;
+      const h = this.form.hires;
+      if (!Array.isArray(h.loras)) h.loras = [];
+      if (h.loras.some((l) => l.name === name)) return;
+      h.loras.push({ name, weight: this.loraDefaultWeight(name) ?? 0.6 });  // (a lighter touch than a style LoRA: 0.6 unless you saved one)
+      if (h.keep_main === undefined) h.keep_main = true;
+      this.status = `🔍 Refiner LoRA ${name}: used only while Hi-res fix redraws the bigger picture`;
+    },
     loraDefaultWeight(name) {  // the weight you saved for this LoRA (★), or null
       const w = (this.loraWeights || {})[name];
       return typeof w === "number" ? w : null;
@@ -8734,7 +8749,7 @@ const protoartApp = createApp({
       if (s.freeu) out.push("✨ FreeU");
       if (s.cfg_rescale) out.push("🎚 CFG rescale " + s.cfg_rescale);
       if (s.enhance_prompt) out.push("✨ Enhanced prompt");
-      if (s.hires) out.push("🔍 Hi-res fix");
+      if (s.hires) out.push("🔍 Hi-res fix" + ((s.hires.loras || []).length ? " + refiner LoRA " + s.hires.loras.join(", ") : ""));
       if (s.face_detailer || s.face_restore) out.push("🙂 Faces fixed");
       if (s.detail_upscale) out.push(`🧩 Tiled upscale ×${s.detail_upscale.scale} (${s.detail_upscale.tiles} tiles)`);
       if (s.edit && s.edit.match_colors) out.push("🎨 Kept the original's colours");
@@ -9748,6 +9763,8 @@ const protoartApp = createApp({
       if (this.family !== "flux2" || !args.transparent) delete args.transparent;  // 🫥 Klein 9B + AlphaAnything only
       if (this.family !== "fibo2") delete args.fibo_fix;
       if (!sd || !args.hires?.on) delete args.hires;
+      else args.hires = { ...args.hires, loras: (args.hires.loras || []).filter((l) => l && l.name).map((l) => ({ name: l.name, weight: Number(l.weight) || 0 })),
+                          keep_main: args.hires.keep_main !== false };
       if (!sd || !args.face_detailer?.on) delete args.face_detailer;
       if (!sd || !args.ip_adapter?.image) delete args.ip_adapter;
       // 🧲 FLUX.1 Redux: FLUX.1 models, making a new picture (not from a start picture)
