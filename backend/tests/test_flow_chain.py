@@ -653,3 +653,12 @@ def test_run_skips_a_problem_step_and_continues():
     assert got["stopped"] == ["resume", [2]]
     assert got["resumed"] == [3]
     assert got["text"] == ["/r.png", "i2i", "text", True]
+
+
+def test_step_loras_reorder_and_saved_weight():
+    """A step's LoRAs move up/down (▲ ▼) and start at the weight you saved (★), shared with Create."""
+    flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert "flowLoraMove(n, i, d)" in flow and "this.loraDefaultWeight(name)" in flow
+    assert "flowLoraMove(n, li, -1)" in html and "flowLoraMove(n, li, 1)" in html
+    assert "setLoraDefaultWeight(l.name, l.weight)" in html.split('class="fn-loras"')[1].split("</select>")[0]

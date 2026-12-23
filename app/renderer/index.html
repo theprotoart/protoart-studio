@@ -2469,12 +2469,21 @@
               <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type) && flowAdv(n)" class="fn-loras">
                 <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
                   <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="flowSave" title="Strength: 1 = full, 0 = off, below 0 = the opposite (slider LoRAs)">
+                  <span v-if="n.loras.length > 1" class="fn-lora-move" @pointerdown.stop>
+                    <button class="fn-x" :disabled="li === 0" @click="flowLoraMove(n, li, -1)" title="Move this LoRA up" aria-label="Move up">▲</button>
+                    <button class="fn-x" :disabled="li === n.loras.length - 1" @click="flowLoraMove(n, li, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></span>
                   <button class="fn-x" @click="flowLoraRemove(n, li)" title="Take this LoRA off the step">✕</button>
                   <span class="fn-lora-range" @pointerdown.stop>
                     <small>less</small>
                     <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" @change="flowSave"
                            title="Left is less of it, right more: 1 = full strength, 0 = off; below 0 a slider LoRA does the opposite">
-                    <small>more</small></span></span>
+                    <small>more</small></span>
+                  <span class="fn-lora-default" @pointerdown.stop>
+                    <button class="link small-link" :class="{on: loraDefaultWeight(l.name) === l.weight}" @click="setLoraDefaultWeight(l.name, l.weight)"
+                            :title="'Use ' + l.weight + ' every time you add this LoRA, in Chain and in Create (you can still change it each time)'">
+                      {{ loraDefaultWeight(l.name) === l.weight ? '★ its default weight' : '☆ make ' + l.weight + ' its default' }}</button>
+                    <button v-if="loraDefaultWeight(l.name) != null && loraDefaultWeight(l.name) !== l.weight" class="link small-link"
+                            @click="l.weight = loraDefaultWeight(l.name); flowSave()" title="Back to the weight you saved for this LoRA">↺ {{ loraDefaultWeight(l.name) }}</button></span></span>
                 <select v-if="flowLoraOptions(n).length" @change="flowLoraAdd(n, $event.target.value); $event.target.value = ''" title="This step's own LoRAs (of its model's type); with none, a Make step uses Create's">
                   <option value="">＋ LoRA…</option>
                   <option v-for="l in flowLoraOptions(n)" :key="l.name" :value="l.name">{{ l.name }}</option>

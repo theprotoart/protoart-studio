@@ -1749,10 +1749,18 @@
       flowLoraAdd(n, name) {
         if (!name) return;
         const l = (this.loras || []).find((x) => x.name === name);
-        n.loras = [...(n.loras || []), { name, weight: (l && (l.strength || l.weight)) || 0.8 }];
+        const own = this.loraDefaultWeight(name);  // ★ the weight you saved for it (here or in Create) comes first
+        n.loras = [...(n.loras || []), { name, weight: own ?? ((l && (l.strength || l.weight)) || 0.8) }];
         this.flowSave();
       },
       flowLoraRemove(n, i) { n.loras = (n.loras || []).filter((_, k) => k !== i); this.flowSave(); },
+      flowLoraMove(n, i, d) {  // ▲ ▼ a step's LoRAs in your own order
+        const a = [...(n.loras || [])], j = i + d;
+        if (j < 0 || j >= a.length) return;
+        [a[i], a[j]] = [a[j], a[i]];
+        n.loras = a;
+        this.flowSave();
+      },
       flowPorts(n) { return Logic.ports(n); },
       // 🧩 Stack layers: how many layer inputs, and each layer's see-through / move / size
       flowLayerCount(n) { return Logic.layerCount(n); },

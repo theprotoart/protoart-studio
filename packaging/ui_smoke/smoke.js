@@ -655,7 +655,10 @@ const CHECK = `
                                       setTimeout(() => { const e = document.querySelector(".pm-sec"); if (e) e.scrollIntoView(); }, 150); }],
       ["chain-lora-slider", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("edit", { x: 40, y: 40 }, false);
-                                      n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }]; }],
+                                      n.loras = [{ name: "flux2-klein-9b-real-slider-v2", weight: 0.8 }, { name: "Detail_Klein-9b_s700", weight: 1 }];
+                                      vm.flowLoraMove(n, 0, 1); if (n.loras[0].name !== "Detail_Klein-9b_s700") window.__errors.push("chain-lora: move");
+                                      vm.setLoraDefaultWeight("Detail_Klein-9b_s700", 0.65); vm.flowLoraRemove(n, 0); vm.flowLoraAdd(n, "Detail_Klein-9b_s700");
+                                      const d = n.loras.find((l) => l.name === "Detail_Klein-9b_s700"); if (!d || d.weight !== 0.65) window.__errors.push("chain-lora: default weight " + (d && d.weight)); }],
       ["chain-mine", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.tab = "flow"; vm.flow.tpl = true; vm.flow.tplCat = "mine";
                                vm.flow.mine = [{ name: "Klein depth edit", steps: 6, source: "ComfyUI workflow", saved: 1796700000 },
                                                { name: "My portrait upscale", steps: 3, source: "", saved: 1796600000 }];

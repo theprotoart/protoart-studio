@@ -3125,6 +3125,11 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .fn-lora-range small { color: #a9a49a; font-size: 10px; }
 .fn-lora .nm { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fn-lora input[type=number] { width: 52px; padding: 1px 3px; font-size: 11.5px; }
+.fn-lora-move { display: inline-flex; gap: 1px; }
+.fn-lora-move .fn-x { font-size: 9px; padding: 0 3px; }
+.fn-lora-move .fn-x:disabled { opacity: .3; }
+.fn-lora-default { display: flex; gap: 8px; width: 100%; font-size: 10.5px; }
+.fn-lora-default .on { color: var(--accent, #e8b84a); }
 .fn-loras select { font-size: 12px; max-width: 120px; }
 .fn-extras { display: flex; gap: 2px 8px; flex-wrap: wrap; }
 .fn-extras .link.on { color: var(--accent, #e8b84a); }
