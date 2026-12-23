@@ -191,6 +191,7 @@ def main():
         f"Needs Windows 10 or 11 (64-bit) and an NVIDIA graphics card (GeForce GTX 10-series or newer) with an "
         f"up-to-date driver. Models are downloaded when you first use them.\r\n", encoding="utf-8")
 
+    shutil.copy2(ROOT / "packaging" / "PC_TESTING.txt", OUT / "TESTING (for testers).txt")
     step("6/6 Zip")
     zpath = OUT.parent / f"{OUT.name}.zip"
     if zpath.exists():

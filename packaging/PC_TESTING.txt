@@ -1,0 +1,36 @@
+Protoart Studio PC: first test run (about an hour, mostly downloads)
+
+Before you start
+- Windows 10 or 11, 64-bit; an NVIDIA graphics card (GeForce GTX 10-series or newer) with an up-to-date driver;
+  at least 16 GB of memory (32 GB for video, 64 GB for MiniMax-H3) and 100 GB free on the drive.
+- Unzip the folder somewhere like Documents (not Program Files). Open "Protoart Studio PC.exe".
+  If Windows says it protected your PC: More info -> Run anyway.
+
+1. Set-up
+   [ ] The window opens and the badge says "Studio · PA-1 PC".
+   [ ] Press "Set it up now" on the banner. It downloads about 3 GB, then the engine restarts.
+   [ ] Settings shows the graphics card and "cuda".
+
+2. Pictures (Create)
+   [ ] Z-Image Turbo · NVIDIA: "a red fox in the snow", 1024 x 1024. Note the time.
+   [ ] FLUX.2 Klein 4B · NVIDIA: the same prompt.
+   [ ] SDXL: the same prompt.
+   [ ] Add one of your LoRAs to a Klein or Z-Image picture.
+
+3. Editing (Image to image)
+   [ ] Edit with words on a picture you made ("make the fox wear a scarf").
+   [ ] Paint an area and describe what goes there.
+   [ ] Expand a picture.
+   [ ] Tools -> Steppe 2x on a picture.
+
+4. Video (needs 32 GB)
+   [ ] LTX-2.3: 5 seconds from words, with sound.
+   [ ] Wan 2.2: 5 seconds from a start picture.
+
+5. Training (optional, about an hour)
+   [ ] Train tab: an SD 1.5 LoRA from 10-15 pictures, 300 steps.
+   [ ] A Z-Image LoRA (the first time sets up the trainer, about 6 GB).
+
+If anything fails
+- Settings -> Backend log -> copy it, and send it with what you pressed and what the window said.
+- Note the graphics card, its memory, the computer's memory and how long each step took.
