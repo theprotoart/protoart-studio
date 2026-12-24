@@ -203,7 +203,7 @@ def engine():
 
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
-            "texture_vae": True, "ultraflux_vae": False, "h3_full": False, "h3_bf16": False}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
+            "texture_vae": True, "ultraflux_vae": False, "h3_full": False, "h3_bf16": False, "fast_vision": True}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
 HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
@@ -732,6 +732,10 @@ def handle_quick(cmd, a):
     if cmd == "library_nsfw_mark":
         v = a.get("mark")
         return library.set_nsfw_mark(a.get("ids") or [], None if v is None else bool(v))
+    if cmd == "fast_vision_status":  # ⚡ Settings: is fast vision on, on which chip, anything turned off this session
+        import fastvision
+        fastvision.enabled = settings.get("fast_vision", True) is not False
+        return fastvision.status()
     if cmd == "set_settings":
         settings.update({k: v for k, v in a.items() if k in settings})
         return settings
@@ -3816,6 +3820,11 @@ def main():
                                  max(50, min(100, int(settings["jpeg_quality"] or 92))))
             eng.previews = bool(settings.get("previews", True))
             eng.texture_vae = settings.get("texture_vae", True) is not False
+            try:  # ⚡ Fast vision (fastforks): Cut out, depth and Real-ESRGAN faster on the graphics chip
+                import fastvision
+                fastvision.enabled = settings.get("fast_vision", True) is not False
+            except Exception:  # noqa: BLE001
+                pass
             eng.ultraflux_vae = settings.get("ultraflux_vae") is True
             eng.h3_full = settings.get("h3_full") is True  # 🧱 MiniMax-H3-Image from its 8-bit files (32 GB+ Macs)
             eng.h3_bf16 = settings.get("h3_bf16") is True  # 🧱🧱 MiniMax-H3-Image from its original BF16 files (64 GB+ Macs)

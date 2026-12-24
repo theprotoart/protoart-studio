@@ -1,0 +1,3 @@
+fastforks-core 0.5.0 (wheel sha256 7d03e9b2b7a5d8f4fed6d053a6320a2cc54e2cf720fc1f691fbc243d3901eaee), a subset copied by packaging/vendor_fastforks.py:
+core, kernels (sources only), shared cnn_kernels, cspnext, deform_conv, depth_anything_v2, swin_v1, swin_sr, timm_blocks, matting/birefnet, depth/depth_anything_v2, restoration/realesrgan+compact.
+Apache-2.0 (LICENSE); each kept model folder has its upstream licence (MIT / BSD / Apache).

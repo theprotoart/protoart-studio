@@ -688,6 +688,18 @@ class Worker:
                 if self.q21_repo != repo:
                     self.q21_cache, self.q21_repo = {}, repo
                 self.model = self._qwen21_without_reader(klass, path, base, lora_kw)
+            elif self.family == "krea2" and str(variant or "").startswith("control:"):
+                # 🦴 / 🌊 Krea 2 with a Control-LoRA (a pose or depth checkpoint: a wider input projection plus deltas,
+                # mflux's Krea2Controlnet), the control picture's latent beside the image latent at every step.
+                # variant = "control:<checkpoint file>|<strength>". Needs the whole model with its reader (24 GB+).
+                from mflux.models.krea2.variants.controlnet.krea2_controlnet import Krea2Controlnet
+                cfile, _, strength = str(variant)[len("control:"):].rpartition("|")
+                send({"type": "status", "msg": "Loading Krea 2 with its " + ("pose" if "pose" in cfile.lower() else "depth")
+                                               + " control (fast engine)…"})
+                self.model = _make(Krea2Controlnet, model_path=path, model_config=ModelConfig.krea2_controlnet_depth(),
+                                   controlnet_path=cfile, controlnet_strength=float(strength or 1.0),
+                                   **({"quantize": int(q)} if q else {}), **lora_kw)
+                saved = None  # (never saved as the plain shrunk copy: the control is merged into it)
             elif self.family == "krea2" and _krea2_mixed_copy(path):
                 # 🪶 Krea 2's small copy for 8 GB Macs (krea2_mixed.py): its picture model alone, the reader read apart
                 if self.k2_repo != repo:
@@ -1600,6 +1612,10 @@ class Worker:
             kw["image_paths"] = list(a["image_paths"])
             if generic_edit and a.get("mask_path"):  # FIBO 2.0: only the painted area changes
                 kw["mask_path"] = a["mask_path"]
+        if a.get("control_image"):  # 🦴 / 🌊 Krea 2 Control-LoRA: the pose (or depth) picture, VAE-encoded at the size drawn
+            if not (self.family == "krea2" and self.key and str(self.key[3] or "").startswith("control:")):
+                raise RuntimeError("a control picture needs Krea 2 loaded with its control")
+            kw["depth_image_path"] = a["control_image"]
         if a.get("redux_images"):  # 🧲 FLUX.1 Redux: the reference pictures' look beside the words
             if self.family != "flux" or not (self.key and self.key[3] == "redux"):
                 raise RuntimeError("Redux reference pictures need FLUX.1 loaded with Redux")

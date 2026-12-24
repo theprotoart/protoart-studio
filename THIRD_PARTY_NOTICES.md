@@ -29,6 +29,8 @@ Copyright 2026 Protoart Studio contributors.
 | `backend/klein_te.py` (GGUF reading) | Written for Protoart Studio. The GGUF file layout and the block formats it reads (Q4_0 … Q6_K) follow [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `ggml-common.h` / `ggml-quants.c`, © The ggml authors; no llama.cpp code is included. | MIT (llama.cpp) |
 | `backend/photomaker_v2.py` (ID encoder) | PhotoMaker V2's `model_v2.py` and `resampler.py` ([TencentARC/PhotoMaker](https://github.com/TencentARC/PhotoMaker) @ 060b4fc), rewritten without einops; the resampler is from IP-Adapter (tencent-ailab, Apache-2.0). © 2024 THL A29 Limited, a Tencent company. Weights: TencentARC/PhotoMaker-V2 (Apache-2.0), downloaded on first use. Face identity: InsightFace antelopev2 (non-commercial research only). | Apache-2.0 |
 
+| `backend/vendor/fastforks/` | fastforks 0.5.0 ([kleinicke/fastforks](https://github.com/kleinicke/fastforks), © Florian Nick): a subset copied into `backend/vendor/fastforks` by `packaging/vendor_fastforks.py` (the core, kernel sources, and the BiRefNet, Depth Anything V2 and Real-ESRGAN families; their upstream licences inside each folder). Used by ⚡ Fast vision. The rest of the fastforks wheel (model code under the SAM, DINOv3, Sapiens2 and other licences) is not included. Its kernel binaries download on first use by SHA-256 from Hugging Face (fastforks/kernel-libs), like model weights | Apache-2.0 (core, kernels); MIT (BiRefNet); Apache-2.0 (Depth Anything V2); BSD-3-Clause (Real-ESRGAN) |
+
 ## Software the app is built with (bundled in the macOS app)
 
 These are not stored in this repository. The packaged app includes them, and each one ships its own licence file
@@ -127,6 +129,7 @@ when you first use them, and each comes with its own licence that you accept by 
 | LCM-LoRA SD 1.5 / SDXL (latent-consistency, ⚡ fast mode) | CreativeML OpenRAIL++-M |
 | RT-DETR (PekingU/rtdetr_r50vd_coco_o365, person detector for pose) | Apache-2.0 |
 | ViTPose (usyd-community/vitpose-base-simple, pose) | Apache-2.0 |
+| Krea-2 Pose Control-LoRA (© 2026 Adhit; [adhit-420/Krea-2-PoseControl-LoRA-checkpoints](https://huggingface.co/adhit-420/Krea-2-PoseControl-LoRA-checkpoints), `release/krea2-pose-control-mix025.safetensors`, SHA-256 pinned): downloaded on first use by 🦴 Follow a pose with Krea 2, not redistributed. `backend/krea2_pose.py` ports its PoseBridge skeleton renderer from [s-adhit/krea2-pose-control-LoRA](https://github.com/s-adhit/krea2-pose-control-LoRA) (MIT) | MIT |
 | SAM 3.1 (Meta; [unsloth/sam3.1](https://huggingface.co/unsloth/sam3.1), the transformers Sam3Model format, pinned revision `cd35389`): no SAM code shipped (it runs with transformers' own Sam3Model, Apache-2.0); its weights and LICENSE are downloaded on first use by 🎭 Person swap, not redistributed | SAM License (Meta): royalty-free, commercial use allowed; no military, weapons, nuclear or espionage use; its terms come with the download |
 | Enhancer extras (philz1337x/loras, philz1337x/embeddings, Civitai-originated detail LoRAs / negative embeddings) | as published by their authors; see each file's source page |
 | ERNIE-Image community builds (OzzyGT SDNQ 4/8-bit, unsloth GGUF, mflux-community MLX) | Apache-2.0 (derived from baidu/ERNIE-Image); see each repository |

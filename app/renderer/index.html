@@ -945,8 +945,14 @@
           <img :src="fileUrl(form.cc.image)" alt="The pose to follow">
           <div class="ipa-opts">
             <div class="seg"><button :class="{on: form.cc.follow !== 'depth'}" @click="form.cc.follow = 'pose'" title="Copies the person's pose; the setting is free">🦴 Pose</button>
-              <button :class="{on: form.cc.follow === 'depth'}" @click="form.cc.follow = 'depth'" title="Follows the whole picture's depth: the pose and the layout of the scene (what's near and far). A photo is made into a depth map first; a depth map is used as it is">🌊 Depth &amp; layout</button></div>
-            <div class="hint">Describe who or what to draw in the prompt (“a knight in armour in a castle hall”); the pose, framing and camera angle come from this picture.{{ family === 'flux2' ? ' The new picture takes its shape.' : ' Pick a size of the same shape (tall or wide) for the best fit.' }}</div>
+              <button v-if="family !== 'krea2'" :class="{on: form.cc.follow === 'depth'}" @click="form.cc.follow = 'depth'" title="Follows the whole picture's depth: the pose and the layout of the scene (what's near and far). A photo is made into a depth map first; a depth map is used as it is">🌊 Depth &amp; layout</button></div>
+            <div class="hint">Describe who or what to draw in the prompt (“a knight in armour in a castle hall”); the pose, framing and camera angle come from this picture.{{ ['flux2', 'krea2'].includes(family) ? ' The new picture takes its shape.' : ' Pick a size of the same shape (tall or wide) for the best fit.' }}</div>
+            <template v-if="family === 'krea2'">
+              <label>How firmly Krea 2 holds the pose <span class="hint">{{ Number(form.cc.krea_strength ?? 1).toFixed(2) }}</span></label>
+              <input type="range" min="0.5" max="1.5" step="0.05" v-model.number="form.cc.krea_strength"
+                     title="Krea 2's own pose control (a Control-LoRA, MIT): 1.0 as its makers set it; 1.25-1.5 holds a hard pose harder">
+              <div class="hint slider-help">Krea 2's own pose control: the body pose (17 points; not the hands or face). It downloads once (~860 MB) and needs a Mac with {{ 24 }} GB or more{{ (sys.ram_gb || 0) && sys.ram_gb < 24 ? ' (this one has ' + sys.ram_gb + ' GB: pick FLUX.2 Klein for poses)' : '' }}.</div>
+            </template>
             <template v-if="family === 'ernie'">
               <label>How much ERNIE redraws <span class="hint">{{ Number(form.cc.ernie_change ?? 0.55).toFixed(2) }}</span></label>
               <input type="range" min="0.3" max="0.8" step="0.05" v-model.number="form.cc.ernie_change"
@@ -8760,6 +8766,8 @@
       Open the app on 🏠 Home (off: it opens straight in Create)</label>
     <label class="check"><input type="checkbox" v-model="opts.previews" @change="saveOpts">
       Show a live preview while an image is being made</label>
+    <label class="check" title="fastforks (Apache-2.0) runs the same models with faster code: custom kernels on NVIDIA RTX 30 cards and newer, Metal paths on Apple silicon. Real-ESRGAN gives exactly the same pixels. If anything goes wrong, the usual way is used."><input type="checkbox" v-model="opts.fast_vision" @change="saveOpts">
+      ⚡ <b>Fast vision</b>: ✂ Cut out (BiRefNet), 🌊 depth (Depth Anything V2 Small) and 🔍 Real-ESRGAN upscaling run faster on the graphics chip (fastforks; the same models, a small one-time download)</label>
     <label class="check" v-if="(sys.ram_gb || 99) >= 12"><input type="checkbox" v-model="opts.low_memory" @change="saveOpts">
       Low-memory mode for SDXL (8-bit while loading; slightly slower)</label>
     <div class="hint" v-else>SDXL models always load in 8-bit on this {{ sys.ram_gb }} GB Mac: half the memory, practically the same pictures, and far faster than swapping to disk.</div>

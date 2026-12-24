@@ -2491,9 +2491,12 @@ class Engine:
         fam = spec["family"]
         fam_name = FAMILY_NAMES.get(fam, fam)
         redux = self._redux_args(args, fam, mlx_init)
-        pose = args.get("pose_image") if fam in ("flux2", "ernie") and not args.get("init_image") else None
-        if pose and fam == "flux2":  # the new picture takes the pose picture's shape (Klein would crop it otherwise)
+        pose = args.get("pose_image") if fam in ("flux2", "ernie", "krea2") and not args.get("init_image") else None
+        k2pose = None  # 🦴 Krea 2: its own pose Control-LoRA (krea2_pose.py) instead of a FLUX.2 Klein pose pass
+        if pose and fam in ("flux2", "krea2"):  # the new picture takes the pose picture's shape (Klein would crop it otherwise)
             width, height = self._pose_size(pose, width, height)
+        if pose and fam == "krea2":
+            k2pose = self._krea2_pose_prepare(args, width, height)
         need = spec.get("min_ram_gb") or 8
         if spec.get("low_memory_min_ram_gb"):  # 🪶 it loads in parts on smaller Macs (Qwen-Image 2.1, Krea 2, Klein 9B)
             need = min(need, spec["low_memory_min_ram_gb"])
@@ -2505,12 +2508,12 @@ class Engine:
             self.emit({"type": "status", "msg": f"Heads up: {ram0} GB is tight for {spec['label']}; it may be slow."})
         try:
             pose_files = []
-            if pose:  # 🦴 Follow a pose: FLUX.2 Klein draws the prompt in the pose of the picture (no ControlNet needed)
+            if pose and not k2pose:  # 🦴 Follow a pose: FLUX.2 Klein draws the prompt in the pose of the picture (no ControlNet needed)
                 pose_files = self._klein_pose_pass(spec if fam == "flux2" else all_models()["flux2_klein_mlx_q4"],
                                                    args, prompt, width, height, n, seed,
                                                    args.get("loras") if fam == "flux2" else [], fam == "ernie")
             ram = (self._mlx_load(spec, args.get("loras") or [], extra_loras=[transparent["lora"]] if transparent else None,
-                                  variant="redux" if redux else None)
+                                  variant=k2pose["variant"] if k2pose else "redux" if redux else None)
                    if fam != "flux2" or not pose else total_ram_gb())
             self.loaded_key = None
             self.family = fam
@@ -2520,7 +2523,7 @@ class Engine:
             # makes it twice as big in seconds (FLUX.2 Klein / FLUX 3, which have the decoder Steppe works with).
             draw_w, draw_h = width, height
             enlarge_how = None  # 📐 drawn smaller: "steppe" (2× in the decoder's space) or "esrgan" (Real-ESRGAN)
-            if (not mlx_init and not pose and args.get("fit_memory", True) is not False
+            if (not mlx_init and not pose and not k2pose and args.get("fit_memory", True) is not False
                     and not args.get("_raw") and not transparent):
                 import memory
                 fit = memory.fits_px(model_id, "generate")
@@ -2565,7 +2568,7 @@ class Engine:
                         self.emit(ev)
 
                 self.skip_event.clear()
-                if pose and i >= len(pose_files):
+                if pose and not k2pose and i >= len(pose_files):
                     continue  # that image's pose pass was skipped
                 try:
                     if pose and fam == "flux2":  # Klein's pose picture is the result
@@ -2582,7 +2585,9 @@ class Engine:
                         req["rgba"] = transparent["rgba"]
                     if redux:  # 🧲 FLUX.1 Redux: the reference pictures' look goes in beside the words
                         req.update(redux_images=redux["images"], redux_strengths=redux["strengths"])
-                    if pose:  # ERNIE redraws Klein's posed picture: the pose stays, ERNIE's look takes over
+                    if k2pose:  # 🦴 Krea 2's pose control: the skeleton picture joins every step
+                        req["control_image"] = k2pose["image"]
+                    elif pose:  # ERNIE redraws Klein's posed picture: the pose stays, ERNIE's look takes over
                         change = max(0.2, min(0.9, float(args.get("pose_ernie_change") or 0.55)))
                         req.update(init_image=pose_files[i], image_strength=1.0 - change)
                     self.mlx.request(req, on_event=on_event,
@@ -2631,6 +2636,8 @@ class Engine:
                 }
                 if step_reuse(args, steps) and spec["family"] in ("flux2", "flux3", "qwen21", "fibo2"):
                     settings["step_reuse"] = step_reuse(args, steps)  # ♻️ (the same seed without it differs a little)
+                if k2pose:  # 🦴 Krea 2's pose control
+                    settings["pose_control"] = {"model": "krea2-pose-control-mix025", **(getattr(self, "_krea2_pose_last", None) or {})}
                 if (draw_w, draw_h) != (width, height):
                     settings["drawn_at"] = [draw_w, draw_h]  # 📐 then 🌾 Steppe 2× (or Real-ESRGAN)
                     settings["enlarged_with"] = enlarge_how
@@ -2683,6 +2690,50 @@ class Engine:
         w = int(round((area * r) ** 0.5 / 16)) * 16
         h = int(round((area / r) ** 0.5 / 16)) * 16
         return max(256, min(2048, w)), max(256, min(2048, h))
+
+    def _krea2_pose_prepare(self, args, width, height):
+        """🦴 Follow a pose with Krea 2: its pose Control-LoRA (MIT, krea2_pose.py), downloaded once; the pose picture's
+        people found by the pose finder and drawn as the skeleton it was trained on, at the size drawn.
+        -> {"variant": the worker's load variant, "image": the skeleton picture's file}"""
+        import net
+        import krea2_pose
+        import pictures
+        import platform_info
+        from PIL import Image as _Im, ImageOps
+        if args.get("pose_kind") == "depth":
+            raise UserError("🌊 Following a depth map isn't in Krea 2 yet: pick 🦴 Pose, or use FLUX.2 Klein for depth.")
+        if platform_info.IS_PC:
+            raise UserError("🦴 Krea 2's pose control is on the Mac edition for now. On this PC use FLUX.2 Klein for 🦴 Follow a pose.")
+        ram = total_ram_gb()
+        if 0 < ram < krea2_pose.MIN_RAM_GB:
+            raise UserError(f"🦴 Krea 2's pose control needs the whole Krea 2 with its text reader: {krea2_pose.MIN_RAM_GB} GB "
+                            f"or more (this Mac has {ram} GB). Pick FLUX.2 Klein for 🦴 Follow a pose; it works on every Mac.")
+        try:
+            src = ImageOps.exif_transpose(_Im.open(pictures.prepare(args["pose_image"]))).convert("RGB")
+        except Exception:
+            raise UserError("Couldn't open the pose picture.")
+        tmp = paths.HOME / "tmp"
+        tmp.mkdir(parents=True, exist_ok=True)
+        people = []
+        if not krea2_pose.looks_like_a_skeleton(src):
+            self.emit({"type": "status", "msg": "🦴 Finding the pose in the picture…"})
+            people = self._get_pose_detector().keypoints(src)
+            if not people:
+                raise UserError("🦴 No person found in the pose picture. Try a clearer photo, or a mannequin from the 🧍 Pose library.")
+            ras = krea2_pose.raster(people, src.size, (width, height))
+        else:  # a skeleton map already: drawn as it is, at the size drawn
+            ras = src.resize((width, height), _Im.BILINEAR)
+        out = tmp / f"krea2_pose_{os.getpid()}.png"
+        ras.save(out)
+        try:
+            ckpt = krea2_pose.checkpoint(self.emit, allow_download=net.is_online() and not net.strict)
+        except Exception as e:  # noqa: BLE001
+            if not net.is_online():
+                raise UserError("offline: Krea 2's pose control isn't on this Mac yet") from e
+            raise UserError(f"Couldn't get Krea 2's pose control ({e}).") from e
+        strength = max(0.3, min(2.0, float(args.get("pose_strength") or krea2_pose.STRENGTH)))
+        self._krea2_pose_last = {"people": len(people), "strength": strength}
+        return {"variant": f"control:{ckpt}|{strength:g}", "image": str(out)}
 
     DEPTH_PROMPT = ("Make a new picture of: {p}. Image 1 is a depth map (near is white, far is black): the new picture has "
                     "exactly its layout, the same shapes, pose, framing and camera angle, each thing at the same distance. "
@@ -3144,6 +3195,13 @@ class Engine:
         """🌊 The picture's depth (Depth Anything V2; near = 1) as float32 H × W, 0..1."""
         import numpy as np
         import controlnet as cnet
+        if cnet.depth_size(model or "small") == "small":  # ⚡ Fast vision (fastforks): the same Depth Anything V2 Small
+            import fastvision
+            if fastvision.usable(fastvision.DEPTH_ID):
+                self.emit({"type": "status", "msg": "🌊 Reading the picture's depth (⚡ fast vision)…"})
+                d = fastvision.depth(image)
+                if d is not None:
+                    return d
         est = self._get_depth_estimator(cnet.depth_size(model or "small"))
         self.emit({"type": "status", "msg": "🌊 Reading the picture's depth…"})
         d = est(image.convert("RGB"))["depth"].convert("L").resize(image.size)
@@ -5122,6 +5180,11 @@ class Engine:
         self.prompt_enhancer = None
         self.enhancer = None
         self._sam_masker = None  # (🧍 Person swap's SAM 3.1)
+        try:
+            import fastvision
+            fastvision.free()  # (⚡ fast vision's models)
+        except Exception:  # noqa: BLE001
+            pass
         self.depth_estimator = None
         self.face_finder = None
         self.face_swapper = None
@@ -7784,6 +7847,16 @@ class Engine:
         if key in self._cut_cache:
             return self._cut_cache[key]
         f = cut.FINDERS[finder]
+        if finder == "birefnet":  # ⚡ Fast vision (fastforks): the same BiRefNet, faster on the graphics chip
+            import fastvision
+            if fastvision.usable(fastvision.MATTE_ID):
+                emit({"type": "status", "msg": "Finding the subject (⚡ fast vision)…"})
+                m = fastvision.matte(image)
+                if m is not None:
+                    if len(self._cut_cache) >= 2:
+                        self._cut_cache.pop(next(iter(self._cut_cache)))
+                    self._cut_cache[key] = m
+                    return m
         self._room_for_tool("Cut out")
         if not cut.downloaded(finder):
             if net.strict:

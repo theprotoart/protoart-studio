@@ -298,21 +298,30 @@ class RealESRGAN(UpscalerESRGAN):
 def upscale(mid, img, factor, device, dtype, emit=None, tile=256, overlap=16):
     """img (PIL) upscaled factor× (the model works at its own scale, 2× or 4×; other factors are resized from that)."""
     m = MODELS[mid]
-    up = RealESRGAN(mid, device, dtype, emit)
+    path = fetch(mid, emit)
     if emit:
         emit({"type": "status", "msg": f"Upscaling with {m['label']}…" + (" (a slower, high-quality one)" if m["kind"] == "dat" else "")})
     alpha = img.getchannel("A") if img.mode in ("RGBA", "LA") else None
     tile = min(tile, m.get("tile", tile))
-    try:
-        out = up.upscale_with_tiling(img.convert("RGB"), tile=tile, overlap=overlap)
-    except RuntimeError as e:  # an operation the Mac's GPU can't do (or out of GPU memory): the CPU is slower but works
-        if getattr(device, "type", str(device)) == "cpu":
-            raise
-        print(f"[upscale] {m['label']} on {device} failed ({str(e)[:200]}); trying on the CPU", flush=True)
-        if emit:
-            emit({"type": "status", "msg": f"Upscaling with {m['label']} on the CPU (slower)…"})
-        up.to(torch.device("cpu"), torch.float32)
-        out = up.upscale_with_tiling(img.convert("RGB"), tile=tile, overlap=overlap)
+    out = None
+    try:  # ⚡ Fast vision (fastforks): the same network and file, faster on the graphics chip (exactly the same pixels)
+        import fastvision
+        if mid in fastvision.UPSCALERS and fastvision.usable(fastvision.UPSCALERS[mid]):
+            out = fastvision.upscale(mid, img, path)
+    except Exception as e:  # noqa: BLE001
+        print("[upscale] fast vision skipped:", e, flush=True)
+    if out is None:
+        up = RealESRGAN(mid, device, dtype, emit)
+        try:
+            out = up.upscale_with_tiling(img.convert("RGB"), tile=tile, overlap=overlap)
+        except RuntimeError as e:  # an operation the Mac's GPU can't do (or out of GPU memory): the CPU is slower but works
+            if getattr(device, "type", str(device)) == "cpu":
+                raise
+            print(f"[upscale] {m['label']} on {device} failed ({str(e)[:200]}); trying on the CPU", flush=True)
+            if emit:
+                emit({"type": "status", "msg": f"Upscaling with {m['label']} on the CPU (slower)…"})
+            up.to(torch.device("cpu"), torch.float32)
+            out = up.upscale_with_tiling(img.convert("RGB"), tile=tile, overlap=overlap)
     w, h = round(img.width * factor), round(img.height * factor)
     if out.size != (w, h):
         out = out.resize((w, h), Image.LANCZOS)

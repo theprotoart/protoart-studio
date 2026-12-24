@@ -2411,7 +2411,7 @@ const protoartApp = createApp({
       confirmDel: null,   // {ids, count, versions, include_versions}
       imagesDir: { path: "", default: "" },
       moveExisting: true,
-      opts: Object.assign({ texture_vae: true, ultraflux_vae: false, h3_full: false, h3_bf16: false, low_memory: false, force_load: false, trash: false, image_format: "png", jpeg_quality: 92, video_format: "h264",
+      opts: Object.assign({ fast_vision: true, texture_vae: true, ultraflux_vae: false, h3_full: false, h3_bf16: false, low_memory: false, force_load: false, trash: false, image_format: "png", jpeg_quality: 92, video_format: "h264",
                             auto_triggers: true, previews: true, editor: "PhotoCraft", embed_meta: "details",
                             // speed: get a model ready before you press Generate ("last" = the one you last used)
                             preload_start: "last", preload_on_pick: true,
@@ -2696,6 +2696,8 @@ const protoartApp = createApp({
               "<b>🎯 One-click masks in 🎚 Adjust</b>: pick the step under ◎ Control points, then <b>☁ Sky</b>, <b>👤 Subject</b> or <b>🏞 Background</b>, or drag a <b>▭ Linear</b> or <b>◯ Radial</b> fade on the picture; <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge. Masks made this way are found again on each picture: in a preset you save, and in the Library's batch export.",
               "<b>🚀 Fast fill</b> in 🩹 Remove: a small AI fill model (MI-GAN, ~30 MB the first time), several times quicker than Smart fill.",
               "<b>📜 Torn paper</b> (Image to image → 🧩 Combine → 📜 Torn paper): paint around the eyes (or a face, an object) on picture 1, and a second picture shows through a ragged torn hole with a white paper edge and a soft shadow, like a collage. Paper edge sets how wide the white strip is; 🎲 Tear it again tears it another way. No AI: both pictures stay exactly as they are.",
+              "<b>🦴 Krea 2 follows poses</b> (Create → 🦴 Follow a pose with a Krea 2 model, 24 GB+ Macs): Krea 2's own pose control, a Control-LoRA (MIT) that reads the pose as a skeleton at every step, downloaded once (~860 MB). <b>How firmly Krea 2 holds the pose</b> goes from 0.5 to 1.5.",
+              "<b>⚡ Fast vision</b> (Settings → Options): ✂ Cut out (BiRefNet), 🌊 depth (Depth Anything V2 Small) and 🔍 Real-ESRGAN upscaling run faster on the graphics chip through fastforks (Apache-2.0): the same models, faster code (custom kernels on NVIDIA RTX 30 and newer for Protoart Studio PC, Metal paths on Macs). Real-ESRGAN gives exactly the same pixels; if anything goes wrong, the usual way does the job.",
               "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → How): the whole person from Picture 2, glasses and all, in exactly the pose of the one in Picture 1. SAM 3.1 cuts the old person out first (painted black, with their pose skeleton), the picture reader describes their pose and expression, and only that area is redrawn. <b>🕶 Glasses in swaps</b>: every person swap now says that everything on the face (birthmarks, moles, freckles, scars, face tattoos, makeup, glasses, piercings, beards) comes from the new person, in the same place, so a birthmark carries over and the old person's glasses don't stay behind.",
               "<b>↕ Grab bar under a Chain step's words</b>: drag the two short lines under the words box down to make it taller and read a long ✨ Edit with words instruction whole; double-click it for the normal size.",
               "<b>🔥 Clothes on fire</b> (Image to image → 🎭 Transform a person): a jacket (or any clothing you name) turned into living flames, glowing on the face, the person and background kept. 🖌 Paint over the clothing to keep the fire on it.",
@@ -3657,6 +3659,7 @@ const protoartApp = createApp({
             { h: "🦴 Follow a pose with FLUX.2 Klein or ERNIE (in Create)", items: [
               "FLUX.2 Klein and ERNIE have no ControlNet on the fast engine, so with one of them picked Create shows <b>🦴 Follow a pose</b> instead of 🎛 ControlNet. Drop a picture with the pose (a photo, a drawing, a 3-D render) or open the <b>🧍 Pose library</b>, then describe who or what to draw in the prompt, e.g. “a knight in armour in a castle hall”. The pose, framing and camera angle come from the picture; clothes, face, setting and style from your prompt.",
               "<b>Klein</b> reads the pose picture itself (like ✨ Edit with words) and the new picture takes its shape (tall or wide). Mannequin poses from the library work especially well, as there's nothing in them to copy but the pose.",
+              "<b>🦴 Poses with Krea 2</b> (24 GB+ Macs): pick a Krea 2 model, then 🦴 Follow a pose works the same way, with Krea 2's own pose control (a Control-LoRA by Adhit, MIT, ~860 MB the first time). It follows the body pose (17 points: head, arms, legs; not the hands or face). <b>How firmly Krea 2 holds the pose</b>: 1.0 as its makers set it, up to 1.5 for a hard pose. A photo, a drawing or a mannequin works; the pose is found in it and drawn as the skeleton Krea 2's control was trained on.",
               "<b>ERNIE</b>: FLUX.2 Klein draws the pose first, then ERNIE redraws that picture. <b>How much ERNIE redraws</b>: lower keeps the pose more exactly, higher gives ERNIE's look more say (0.5–0.6 is a good start). Pick an ERNIE size of the same shape as the pose picture. It uses FLUX.2 Klein 4B too: a 4.6 GB download the first time, and each picture takes a Klein pass plus the ERNIE pass.",
               "To keep a <b>particular person</b> and only change their pose, use <b>🦴 Copy pose</b> in Image to image → ✨ Edit with words (recipes) instead." ] },
             { h: "🎛 ControlNet (in Create)", items: [
@@ -4533,6 +4536,7 @@ const protoartApp = createApp({
             { h: "New in 1.6.4: if something doesn't work", items: [
               "<b>A new fast-engine model says it needs a newer fast engine</b>: the fast engine updates itself (once, a few minutes, needs internet) the next time you use it. Offline, it tries again a day later; the models you already used keep working.",
               "<b>A model is greyed out</b>: this Mac has less memory than it needs (the label says how much). Settings → Options → <i>Load anyway</i> lets you try, but it may be very slow or stop part-way.",
+               "<b>⚡ Fast vision</b> (Settings → Options, on by default): ✂ Cut out with BiRefNet, 🌊 depth with Depth Anything V2 Small and 🔍 Real-ESRGAN upscaling run through fastforks, faster code for the same models (custom kernels on NVIDIA RTX 30 cards and newer, Metal paths on Macs). BiRefNet and the depth model download once more in its format (about 180 MB and 100 MB); Real-ESRGAN uses the files you have. If it can't run on your machine, the usual way is used by itself. Untick it to always use the usual way.",
               "<b>A model in fast_models.json doesn't show up</b>: the entry was skipped; Settings → backend log says why (usually a missing <code>mlx_base</code>, or an <code>mlx_class</code> that isn't from the fast engine). Press ↻ Refresh after changing the file.",
               "<b>The face detailer misses faces</b> (drawn, turned or small): lower <i>sureness</i> under More face options, and set <i>skip faces under</i> to 0. If it redraws things that aren't faces, raise sureness." ] },
             { h: "New in 1.6.3: if something doesn't work", items: [
@@ -5889,8 +5893,8 @@ const protoartApp = createApp({
     denoiseOk() {  // 🎚 Denoise: model types that can start from a picture (the others make pictures from a prompt only)
       return DENOISE_FAMILIES.includes(this.family);
     },
-    poseFast() {  // 🦴 Follow a pose without ControlNet: FLUX.2 Klein on the fast engine, and ERNIE through Klein
-      return this.currentModel?.engine === "mlx" && ["flux2", "ernie"].includes(this.family);
+    poseFast() {  // 🦴 Follow a pose without ControlNet: FLUX.2 Klein on the fast engine, ERNIE through Klein, Krea 2 with its pose control
+      return this.currentModel?.engine === "mlx" && ["flux2", "ernie", "krea2"].includes(this.family);
     },
     ccTypeNow() {  // Create's ControlNet for the current model: the one picked, or the same kind made for this model type
       const id = this.form.cc && this.form.cc.type;
@@ -9942,7 +9946,8 @@ const protoartApp = createApp({
       if (cc.image && this.poseFast) {  // 🦴 Follow a pose with FLUX.2 Klein (and ERNIE, redrawing Klein's picture)
         args.pose_image = cc.image;
         if (this.family === "ernie") args.pose_ernie_change = cc.ernie_change ?? 0.55;
-        if (cc.follow === "depth") args.pose_kind = "depth";  // 🌊 follow its depth (the layout), not only the pose
+        if (cc.follow === "depth" && this.family !== "krea2") args.pose_kind = "depth";  // 🌊 follow its depth (the layout), not only the pose
+        if (this.family === "krea2") args.pose_strength = cc.krea_strength ?? 1.0;  // 🦴 Krea 2's pose control strength
       } else if (cc.image && this.ccTypeNow && this.ccAvailable) {  // 🦴 Pose & ControlNet: make the picture following a reference
         args.control = { type: this.ccTypeNow, scale: cc.scale, start: cc.start, end: cc.end, already_map: !!cc.already_map };
         args.control_image = cc.image;
