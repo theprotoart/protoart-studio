@@ -1,0 +1,814 @@
+// Browser-side aligned control-pass renderer for 3D Poser.
+// Produces exact camera-aligned control planes from scene state; no pose
+// detector or external inference service is involved.
+(function () {
+    const OPENPOSE_NAMES = [
+        "nose", "neck", "right_shoulder", "right_elbow", "right_wrist",
+        "left_shoulder", "left_elbow", "left_wrist", "right_hip", "right_knee", "right_ankle",
+        "left_hip", "left_knee", "left_ankle", "right_eye", "left_eye", "right_ear", "left_ear"
+    ];
+    const OPENPOSE_LIMBS = [
+        [1, 2], [1, 5], [2, 3], [3, 4], [5, 6], [6, 7], [1, 8],
+        [8, 9], [9, 10], [1, 11], [11, 12], [12, 13], [1, 0],
+        [0, 14], [14, 16], [0, 15], [15, 17]
+    ];
+    const OPENPOSE_COLORS = [
+        [255, 0, 0], [255, 85, 0], [255, 170, 0], [255, 255, 0],
+        [170, 255, 0], [85, 255, 0], [0, 255, 0], [0, 255, 85],
+        [0, 255, 170], [0, 255, 255], [0, 170, 255], [0, 85, 255],
+        [0, 0, 255], [85, 0, 255], [170, 0, 255], [255, 0, 255],
+        [255, 0, 170], [255, 0, 85]
+    ];
+    const HAND_COLORS = [
+        [255, 80, 80], [255, 160, 60], [255, 230, 60], [80, 220, 90], [60, 160, 255]
+    ];
+    const BODY_BONE_ALIASES = {
+        hips: ["hips", "pelvis", "root", "j_bip_c_hips"],
+        neck: ["neck", "neck_01", "j_bip_c_neck"],
+        head: ["head", "j_bip_c_head"],
+        left_shoulder: ["shoulder_l", "leftshoulder", "leftarmshoulder", "leftarm", "upperarm_l", "clavicle_l", "j_bip_l_shoulder", "j_bip_l_upperarm"],
+        right_shoulder: ["shoulder_r", "rightshoulder", "rightarmshoulder", "rightarm", "upperarm_r", "clavicle_r", "j_bip_r_shoulder", "j_bip_r_upperarm"],
+        left_elbow: ["forearm_l", "leftforearm", "leftelbow", "lowerarm_l", "j_bip_l_lowerarm"],
+        right_elbow: ["forearm_r", "rightforearm", "rightelbow", "lowerarm_r", "j_bip_r_lowerarm"],
+        left_wrist: ["hand_l", "lefthand", "leftwrist", "j_bip_l_hand"],
+        right_wrist: ["hand_r", "righthand", "rightwrist", "j_bip_r_hand"],
+        left_hip: ["thigh_l", "leftupleg", "lefthip", "j_bip_l_upperleg"],
+        right_hip: ["thigh_r", "rightupleg", "righthip", "j_bip_r_upperleg"],
+        left_knee: ["shin_l", "leftleg", "leftknee", "calf_l", "j_bip_l_lowerleg"],
+        right_knee: ["shin_r", "rightleg", "rightknee", "calf_r", "j_bip_r_lowerleg"],
+        left_ankle: ["foot_l", "leftfoot", "leftankle", "j_bip_l_foot"],
+        right_ankle: ["foot_r", "rightfoot", "rightankle", "j_bip_r_foot"]
+    };
+    const CORE_OPENPOSE_JOINTS = [
+        "neck", "right_shoulder", "right_elbow", "right_wrist",
+        "left_shoulder", "left_elbow", "left_wrist", "right_hip", "right_knee", "right_ankle",
+        "left_hip", "left_knee", "left_ankle"
+    ];
+
+    function rgb(color, scale = 1) {
+        return `rgb(${Math.round(color[0] * scale)},${Math.round(color[1] * scale)},${Math.round(color[2] * scale)})`;
+    }
+
+    function flattenKeypoints(points) {
+        const flat = [];
+        points.forEach((point) => {
+            if (point && Number.isFinite(point[0]) && Number.isFinite(point[1])) flat.push(point[0], point[1], 1);
+            else flat.push(0, 0, 0);
+        });
+        return flat;
+    }
+
+    function projectPoint(world, camera, width, height) {
+        const ndc = world.clone().project(camera);
+        if (![ndc.x, ndc.y, ndc.z].every(Number.isFinite) || ndc.z < -1 || ndc.z > 1) return null;
+        return [(ndc.x + 1) * width / 2, (1 - ndc.y) * height / 2];
+    }
+
+    function normalizedBoneName(name) {
+        return String(name || "").toLowerCase().replace(/^mixamorig\d*:/, "").replace(/[\s_:\-.]/g, "");
+    }
+
+    function normalizeBoneMap(map) {
+        const normalized = {};
+        if (!map || typeof map !== "object" || Array.isArray(map)) return normalized;
+        Object.entries(map).forEach(([canonical, actual]) => {
+            const key = String(canonical || "").trim().toLowerCase();
+            const value = String(actual || "").trim();
+            if (!/^[a-z][a-z0-9_]*$/.test(key) || !value || value.length > 160) return;
+            normalized[key] = value;
+        });
+        return normalized;
+    }
+
+    function collectBones(root) {
+        const bones = [];
+        root.updateWorldMatrix(true, true);
+        root.traverse((child) => {
+            if (child.isBone) bones.push(child);
+        });
+        const byNorm = new Map();
+        bones.forEach((bone) => {
+            const key = normalizedBoneName(bone.name);
+            if (!byNorm.has(key)) byNorm.set(key, bone);
+        });
+        return { bones, byNorm };
+    }
+
+    function findMappedBone(rig, boneMap, canonical) {
+        const mapped = boneMap && canonical ? boneMap[String(canonical).toLowerCase()] : null;
+        if (!mapped) return null;
+        const wanted = normalizedBoneName(mapped);
+        const exact = rig.byNorm.get(wanted);
+        if (exact) return exact;
+        for (const [key, bone] of rig.byNorm) {
+            if (key.endsWith(wanted)) return bone;
+        }
+        return null;
+    }
+
+    function findBone(rig, names, boneMap = null, canonical = null) {
+        const mapped = findMappedBone(rig, boneMap, canonical);
+        if (mapped) return mapped;
+        for (const name of names) {
+            const bone = rig.byNorm.get(normalizedBoneName(name));
+            if (bone) return bone;
+        }
+        for (const name of names) {
+            const wanted = normalizedBoneName(name);
+            for (const [key, bone] of rig.byNorm) {
+                if (key.endsWith(wanted)) return bone;
+            }
+        }
+        return null;
+    }
+
+    function boneWorld(bone) {
+        return bone ? bone.getWorldPosition(new THREE.Vector3()) : null;
+    }
+
+    function midpoint(a, b) {
+        return a && b ? a.clone().add(b).multiplyScalar(0.5) : null;
+    }
+
+    function extrapolateJoint(a, b, amount = 0.75) {
+        if (!a || !b) return b ? b.clone() : null;
+        return b.clone().add(b.clone().sub(a).multiplyScalar(amount));
+    }
+
+    function faceApproximation(head, neck, hips, leftShoulder, rightShoulder) {
+        if (!head) return {};
+        const up = neck && hips ? neck.clone().sub(hips) : new THREE.Vector3(0, 1, 0);
+        if (up.lengthSq() < 1e-8) up.set(0, 1, 0);
+        up.normalize();
+        let lateral = leftShoulder && rightShoulder ? rightShoulder.clone().sub(leftShoulder) : new THREE.Vector3(1, 0, 0);
+        if (lateral.lengthSq() < 1e-8) lateral.set(1, 0, 0);
+        lateral.normalize();
+        let forward = new THREE.Vector3().crossVectors(up, lateral);
+        if (forward.lengthSq() < 1e-8) forward.set(0, 0, 1);
+        forward.normalize();
+        const headSize = neck ? Math.max(head.distanceTo(neck), 0.08) : 0.16;
+        const nose = head.clone().addScaledVector(forward, headSize * 0.55);
+        const eyeBase = head.clone().addScaledVector(forward, headSize * 0.42).addScaledVector(up, headSize * 0.12);
+        return {
+            nose,
+            right_eye: eyeBase.clone().addScaledVector(lateral, headSize * 0.20),
+            left_eye: eyeBase.clone().addScaledVector(lateral, -headSize * 0.20),
+            right_ear: head.clone().addScaledVector(lateral, headSize * 0.48).addScaledVector(up, headSize * 0.02),
+            left_ear: head.clone().addScaledVector(lateral, -headSize * 0.48).addScaledVector(up, headSize * 0.02)
+        };
+    }
+
+    function handPoints(rig, side, boneMap = null) {
+        const prefix = side === "left" ? "left" : "right";
+        const shortSide = side === "left" ? "l" : "r";
+        const wrist = boneWorld(findBone(rig, [`hand_${shortSide}`, `${prefix}hand`, `${prefix}wrist`], boneMap, `${prefix}_wrist`));
+        if (!wrist) return null;
+        const fingers = [
+            ["thumb", ["thumb1", "thumb2", "thumb3"]],
+            ["index", ["index1", "index2", "index3"]],
+            ["middle", ["middle1", "middle2", "middle3"]],
+            ["ring", ["ring1", "ring2", "ring3"]],
+            ["pinky", ["pinky1", "pinky2", "pinky3"]]
+        ];
+        const points = [wrist];
+        let complete = true;
+        fingers.forEach(([, joints]) => {
+            const positions = joints.map((joint) => boneWorld(findBone(rig, [
+                `${prefix}hand${joint}`,
+                `${prefix}hand${joint.replace(/\d$/, "")}${joint.slice(-1)}`,
+                `${prefix}${joint}`,
+                `${joint}_${shortSide}`
+            ], boneMap, `${prefix}_${joint}`)));
+            if (positions.some((point) => !point)) complete = false;
+            const base = positions[0] || wrist;
+            positions.forEach((point) => points.push(point || base));
+            const tip = positions[1] && positions[2] ? extrapolateJoint(positions[1], positions[2]) : positions[2];
+            points.push(tip || positions[2] || base);
+        });
+        return complete ? points.slice(0, 21) : null;
+    }
+
+    function inspectRig(root, boneMap = null) {
+        const rig = collectBones(root);
+        if (!rig.bones.length) {
+            return {
+                bone_count: 0,
+                keypoint_status: "none",
+                matched_core_joint_count: 0,
+                core_joint_count: CORE_OPENPOSE_JOINTS.length,
+                missing_joints: CORE_OPENPOSE_JOINTS.slice(),
+                missing_hand_keypoints: []
+            };
+        }
+        const jointBones = {};
+        CORE_OPENPOSE_JOINTS.forEach((joint) => {
+            jointBones[joint] = findBone(rig, BODY_BONE_ALIASES[joint] || [], boneMap, joint);
+        });
+        const missingJoints = CORE_OPENPOSE_JOINTS.filter((joint) => !jointBones[joint]);
+        const matched = CORE_OPENPOSE_JOINTS.length - missingJoints.length;
+        const missingHands = [];
+        if (!handPoints(rig, "left", boneMap)) missingHands.push("left_hand");
+        if (!handPoints(rig, "right", boneMap)) missingHands.push("right_hand");
+        let status = "none";
+        if (matched > 0) status = missingJoints.length || missingHands.length ? "partial" : "complete";
+        return {
+            bone_count: rig.bones.length,
+            keypoint_status: status,
+            matched_core_joint_count: matched,
+            core_joint_count: CORE_OPENPOSE_JOINTS.length,
+            missing_joints: missingJoints,
+            missing_hand_keypoints: missingHands
+        };
+    }
+
+    function personKeypoints(item, camera, width, height) {
+        const rig = collectBones(item.root);
+        if (!rig.bones.length) return null;
+        const boneMap = item.boneMap || null;
+        const pick = (names, canonical) => boneWorld(findBone(rig, names, boneMap, canonical));
+        const hips = pick(BODY_BONE_ALIASES.hips, "hips");
+        const neckBone = pick(BODY_BONE_ALIASES.neck, "neck");
+        const head = pick(BODY_BONE_ALIASES.head, "head");
+        const leftShoulder = pick(BODY_BONE_ALIASES.left_shoulder, "left_shoulder");
+        const rightShoulder = pick(BODY_BONE_ALIASES.right_shoulder, "right_shoulder");
+        const leftElbow = pick(BODY_BONE_ALIASES.left_elbow, "left_elbow");
+        const rightElbow = pick(BODY_BONE_ALIASES.right_elbow, "right_elbow");
+        const leftWrist = pick(BODY_BONE_ALIASES.left_wrist, "left_wrist");
+        const rightWrist = pick(BODY_BONE_ALIASES.right_wrist, "right_wrist");
+        const leftHip = pick(BODY_BONE_ALIASES.left_hip, "left_hip");
+        const rightHip = pick(BODY_BONE_ALIASES.right_hip, "right_hip");
+        const leftKnee = pick(BODY_BONE_ALIASES.left_knee, "left_knee");
+        const rightKnee = pick(BODY_BONE_ALIASES.right_knee, "right_knee");
+        const leftAnkle = pick(BODY_BONE_ALIASES.left_ankle, "left_ankle");
+        const rightAnkle = pick(BODY_BONE_ALIASES.right_ankle, "right_ankle");
+        const rigReport = inspectRig(item.root, boneMap);
+        if (!rigReport.matched_core_joint_count) return null;
+        const face = faceApproximation(head, neckBone, hips, leftShoulder, rightShoulder);
+        const worldPoints = {
+            nose: face.nose || head,
+            neck: midpoint(leftShoulder, rightShoulder) || neckBone,
+            right_shoulder: rightShoulder,
+            right_elbow: rightElbow,
+            right_wrist: rightWrist,
+            left_shoulder: leftShoulder,
+            left_elbow: leftElbow,
+            left_wrist: leftWrist,
+            right_hip: rightHip,
+            right_knee: rightKnee,
+            right_ankle: rightAnkle,
+            left_hip: leftHip,
+            left_knee: leftKnee,
+            left_ankle: leftAnkle,
+            right_eye: face.right_eye,
+            left_eye: face.left_eye,
+            right_ear: face.right_ear,
+            left_ear: face.left_ear
+        };
+        const points = OPENPOSE_NAMES.map((name) => {
+            const point = worldPoints[name];
+            return point ? projectPoint(point, camera, width, height) : null;
+        });
+        const leftHandWorld = handPoints(rig, "left", boneMap);
+        const rightHandWorld = handPoints(rig, "right", boneMap);
+        const projectList = (list) => list ? list.map((point) => point ? projectPoint(point, camera, width, height) : null) : null;
+        const leftHandProjected = projectList(leftHandWorld);
+        const rightHandProjected = projectList(rightHandWorld);
+        return {
+            object_name: item.name,
+            object_id: item.id,
+            character_index: item.isPoserCharacter ? item.characterIndex : null,
+            body_variant: item.isPoserCharacter ? item.bodyVariant : null,
+            pose_label: item.poseLabel || null,
+            facing_degrees: window.Poser3DFacing?.yawDegrees ? window.Poser3DFacing.yawDegrees(item) : null,
+            facing_label: window.Poser3DFacing?.yawDegrees && window.Poser3DFacing?.label ? window.Poser3DFacing.label(window.Poser3DFacing.yawDegrees(item)) : null,
+            keypoint_status: rigReport.keypoint_status,
+            missing_joints: rigReport.missing_joints,
+            missing_hand_keypoints: rigReport.missing_hand_keypoints,
+            pose_keypoints_2d: flattenKeypoints(points),
+            face_keypoints_2d: null,
+            hand_left_keypoints_2d: leftHandProjected ? flattenKeypoints(leftHandProjected) : null,
+            hand_right_keypoints_2d: rightHandProjected ? flattenKeypoints(rightHandProjected) : null
+        };
+    }
+
+    function triples(flat) {
+        const points = [];
+        for (let i = 0; i + 2 < flat.length; i += 3) points.push(flat[i + 2] >= 1 ? [flat[i], flat[i + 1]] : null);
+        return points;
+    }
+
+    function drawEllipseLimb(ctx, a, b, radius, color) {
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const length = Math.hypot(dx, dy);
+        if (length < 1) return;
+        ctx.beginPath();
+        ctx.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, length / 2, radius, Math.atan2(dy, dx), 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+    }
+
+    function drawOpenPose(keypointFrame, width, height) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "black";
+        ctx.fillRect(0, 0, width, height);
+        const limbRadius = Math.max(1, Math.round(4 * Math.min(width, height) / 512));
+        const jointRadius = limbRadius;
+        (keypointFrame.people || []).forEach((person) => {
+            const points = triples(person.pose_keypoints_2d || []);
+            OPENPOSE_LIMBS.forEach(([start, end], index) => {
+                const a = points[start];
+                const b = points[end];
+                if (a && b) drawEllipseLimb(ctx, a, b, limbRadius, rgb(OPENPOSE_COLORS[index], 0.6));
+            });
+            points.forEach((point, index) => {
+                if (!point) return;
+                ctx.beginPath();
+                ctx.arc(point[0], point[1], jointRadius, 0, Math.PI * 2);
+                ctx.fillStyle = rgb(OPENPOSE_COLORS[index] || [255, 255, 255]);
+                ctx.fill();
+            });
+            [["hand_left_keypoints_2d", -1], ["hand_right_keypoints_2d", 1]].forEach(([key]) => {
+                const hand = triples(person[key] || []);
+                if (!hand.length) return;
+                const fingerStarts = [1, 5, 9, 13, 17];
+                fingerStarts.forEach((start, fingerIndex) => {
+                    const color = rgb(HAND_COLORS[fingerIndex] || [255, 255, 255], 0.8);
+                    for (let i = start; i < start + 3; i++) {
+                        if (hand[i] && hand[i + 1]) drawEllipseLimb(ctx, hand[i], hand[i + 1], Math.max(1, limbRadius - 1), color);
+                    }
+                    if (hand[0] && hand[start]) drawEllipseLimb(ctx, hand[0], hand[start], Math.max(1, limbRadius - 1), color);
+                });
+            });
+        });
+        return canvas.toDataURL("image/png");
+    }
+
+    function colorForIndex(index) {
+        const hue = (index * 137.508) % 360;
+        const color = new THREE.Color();
+        color.setHSL(hue / 360, 0.82, 0.56);
+        return `#${color.getHexString()}`;
+    }
+
+    function computeDepthRange(registry, camera) {
+        camera.updateMatrixWorld(true);
+        let near = Infinity;
+        let far = -Infinity;
+        const viewMatrix = camera.matrixWorldInverse;
+        const vertex = new THREE.Vector3();
+        registry.forEach((item) => {
+            if (!item.root || item.root.visible === false) return;
+            item.root.updateWorldMatrix(true, true);
+            item.root.traverse((mesh) => {
+                if (!mesh.isMesh || mesh.visible === false || !mesh.geometry?.attributes?.position) return;
+                const position = mesh.geometry.attributes.position;
+                const stride = Math.max(1, Math.floor(position.count / 1500));
+                for (let index = 0; index < position.count; index += stride) {
+                    if (mesh.isSkinnedMesh && typeof mesh.boneTransform === "function") {
+                        mesh.boneTransform(index, vertex);
+                    } else {
+                        vertex.fromBufferAttribute(position, index);
+                    }
+                    vertex.applyMatrix4(mesh.matrixWorld).applyMatrix4(viewMatrix);
+                    const depth = -vertex.z;
+                    if (!Number.isFinite(depth)) continue;
+                    near = Math.min(near, depth);
+                    far = Math.max(far, depth);
+                }
+            });
+        });
+        if (!Number.isFinite(near) || !Number.isFinite(far) || far <= near) return { near: camera.near, far: Math.max(camera.far, camera.near + 1), approximate: true, method: "camera_clip_fallback" };
+        const pad = Math.max(0.02, (far - near) * 0.05);
+        near = Math.max(0.05, near - pad);
+        far = Math.max(near + 0.02, far + pad);
+        return { near, far, approximate: true, method: "skinned_mesh_vertex_bounds", space: "view", normalized: "camera_near_far" };
+    }
+
+    function rounded(value, digits = 4) {
+        return Number.isFinite(value) ? +value.toFixed(digits) : null;
+    }
+
+    function vectorArray(vector, digits = 4) {
+        return [rounded(vector.x, digits), rounded(vector.y, digits), rounded(vector.z, digits)];
+    }
+
+    function semanticTagForItem(item) {
+        if (typeof item.semanticTag === "string" && item.semanticTag.trim()) return item.semanticTag.trim().slice(0, 80);
+        return item.isPoserCharacter ? "character" : "object";
+    }
+
+    function computeObjectWorldGeometry(item, camera) {
+        const root = item?.root;
+        if (!root) return null;
+        root.updateWorldMatrix(true, true);
+        camera.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        const viewMatrix = camera.matrixWorldInverse;
+        const vertex = new THREE.Vector3();
+        let depthNear = Infinity;
+        let depthFar = -Infinity;
+        let approximate = false;
+        let vertexCount = 0;
+
+        root.traverse((mesh) => {
+            if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
+            const position = mesh.geometry.attributes.position;
+            if (mesh.isSkinnedMesh && typeof mesh.boneTransform === "function") {
+                const stride = Math.max(1, Math.ceil(position.count / 20000));
+                approximate = approximate || stride > 1;
+                for (let index = 0; index < position.count; index += stride) {
+                    mesh.boneTransform(index, vertex);
+                    vertex.applyMatrix4(mesh.matrixWorld);
+                    box.expandByPoint(vertex);
+                    const depth = -vertex.clone().applyMatrix4(viewMatrix).z;
+                    if (Number.isFinite(depth)) {
+                        depthNear = Math.min(depthNear, depth);
+                        depthFar = Math.max(depthFar, depth);
+                    }
+                    vertexCount += 1;
+                }
+                return;
+            }
+            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+            if (mesh.geometry.boundingBox && !mesh.geometry.boundingBox.isEmpty()) {
+                const meshBox = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+                box.union(meshBox);
+            }
+            const stride = Math.max(1, Math.ceil(position.count / 3000));
+            approximate = approximate || stride > 1;
+            for (let index = 0; index < position.count; index += stride) {
+                vertex.fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld).applyMatrix4(viewMatrix);
+                const depth = -vertex.z;
+                if (Number.isFinite(depth)) {
+                    depthNear = Math.min(depthNear, depth);
+                    depthFar = Math.max(depthFar, depth);
+                }
+                vertexCount += 1;
+            }
+        });
+
+        if (box.isEmpty()) return null;
+        if (!Number.isFinite(depthNear) || !Number.isFinite(depthFar)) {
+            depthNear = camera.near;
+            depthFar = Math.max(camera.far, camera.near + 1);
+            approximate = true;
+        }
+        return { box, depthNear, depthFar, approximate, vertexCount };
+    }
+
+    function projectObjectSpatial(item, camera, width, height) {
+        const visible = Boolean(item?.root) && item.root.visible !== false;
+        const base = {
+            object_id: item?.id ?? null,
+            object_name: item?.name || item?.root?.name || null,
+            root_name: item?.root?.name || item?.name || null,
+            asset_id: item?.assetId || null,
+            character_index: item?.isPoserCharacter ? item.characterIndex : null,
+            primitive_type: item?.primitiveType || null,
+            semantic_tag: semanticTagForItem(item || {}),
+            role: typeof item?.role === "string" && item.role.trim() ? item.role.trim().slice(0, 80) : null,
+            description: typeof item?.description === "string" && item.description.trim() ? item.description.trim().slice(0, 240) : null,
+            locked: item?.locked === true,
+            visible,
+            world_bbox: null,
+            screen_bbox: null,
+            normalized_bbox: null,
+            corners_screen: [],
+            depth_range: null,
+            in_frame: false
+        };
+        const geometry = visible && item?.root ? computeObjectWorldGeometry(item, camera) : null;
+        if (!visible) return base;
+        if (!geometry) return base;
+
+        const box = geometry.box;
+        base.world_bbox = {
+            min: vectorArray(box.min),
+            max: vectorArray(box.max),
+            space: "world"
+        };
+        base.depth_range = {
+            near: rounded(geometry.depthNear),
+            far: rounded(geometry.depthFar),
+            space: "view",
+            approximate: geometry.approximate,
+            method: geometry.vertexCount ? "mesh_vertex_depth" : "camera_clip_fallback"
+        };
+
+        const projected = [];
+        for (const x of [box.min.x, box.max.x]) {
+            for (const y of [box.min.y, box.max.y]) {
+                for (const z of [box.min.z, box.max.z]) {
+                    const world = new THREE.Vector3(x, y, z);
+                    const viewDepth = -world.clone().applyMatrix4(camera.matrixWorldInverse).z;
+                    if (!Number.isFinite(viewDepth) || viewDepth <= 0.0001) continue;
+                    const ndc = world.clone().project(camera);
+                    if (![ndc.x, ndc.y, ndc.z].every(Number.isFinite)) continue;
+                    projected.push([(ndc.x + 1) * width / 2, (1 - ndc.y) * height / 2]);
+                }
+            }
+        }
+        base.corners_screen = projected.map((point) => [rounded(point[0], 3), rounded(point[1], 3)]);
+        if (!projected.length) return base;
+
+        const xs = projected.map((point) => point[0]);
+        const ys = projected.map((point) => point[1]);
+        const x0 = Math.min(...xs);
+        const y0 = Math.min(...ys);
+        const x1 = Math.max(...xs);
+        const y1 = Math.max(...ys);
+        base.screen_bbox = {
+            x0: rounded(x0, 3),
+            y0: rounded(y0, 3),
+            x1: rounded(x1, 3),
+            y1: rounded(y1, 3),
+            width: rounded(x1 - x0, 3),
+            height: rounded(y1 - y0, 3),
+            center: [rounded((x0 + x1) / 2, 3), rounded((y0 + y1) / 2, 3)]
+        };
+        base.normalized_bbox = {
+            x0: rounded(x0 / width, 6),
+            y0: rounded(y0 / height, 6),
+            x1: rounded(x1 / width, 6),
+            y1: rounded(y1 / height, 6),
+            width: rounded((x1 - x0) / width, 6),
+            height: rounded((y1 - y0) / height, 6),
+            center: [rounded((x0 + x1) / 2 / width, 6), rounded((y0 + y1) / 2 / height, 6)]
+        };
+        base.in_frame = x1 >= 0 && x0 <= width && y1 >= 0 && y0 <= height;
+        return base;
+    }
+
+    function makeAnimaShadedMaterial() {
+        const material = new THREE.MeshPhongMaterial({
+            color: 0xd9b77f,
+            specular: 0x666666,
+            shininess: 34
+        });
+        material.skinning = true;
+        return material;
+    }
+
+    function makeLabelMaterial(label) {
+        const material = new THREE.ShaderMaterial({
+            uniforms: { labelColor: { value: new THREE.Color(label / 255, 0, 0) } },
+            vertexShader: `
+                #include <common>
+                #include <skinning_pars_vertex>
+                void main() {
+                    #include <skinbase_vertex>
+                    #include <begin_vertex>
+                    #include <skinning_vertex>
+                    #include <project_vertex>
+                }`,
+            fragmentShader: `
+                uniform vec3 labelColor;
+                void main() { gl_FragColor = vec4(labelColor, 1.0); }`
+        });
+        material.skinning = true;
+        return material;
+    }
+
+    function makeLinearDepthMaterial(near, far) {
+        const material = new THREE.ShaderMaterial({
+            uniforms: {
+                depthNear: { value: near },
+                depthFar: { value: far }
+            },
+            vertexShader: `
+                #include <common>
+                #include <skinning_pars_vertex>
+                varying float vViewZ;
+                void main() {
+                    #include <skinbase_vertex>
+                    #include <begin_vertex>
+                    #include <skinning_vertex>
+                    #include <project_vertex>
+                    vViewZ = -mvPosition.z;
+                }`,
+            fragmentShader: `
+                uniform float depthNear;
+                uniform float depthFar;
+                varying float vViewZ;
+                void main() {
+                    float depth = clamp((vViewZ - depthNear) / max(depthFar - depthNear, 0.0001), 0.0, 1.0);
+                    float intensity = 1.0 - depth;
+                    gl_FragColor = vec4(vec3(intensity), 1.0);
+                }`
+        });
+        material.skinning = true;
+        return material;
+    }
+
+    function encodeRenderTarget(renderer, target, width, height) {
+        const pixels = new Uint8Array(width * height * 4);
+        renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        const image = ctx.createImageData(width, height);
+        for (let y = 0; y < height; y++) {
+            const source = y * width * 4;
+            const targetY = (height - 1 - y) * width * 4;
+            image.data.set(pixels.subarray(source, source + width * 4), targetY);
+        }
+        ctx.putImageData(image, 0, 0);
+        return canvas.toDataURL("image/png");
+    }
+
+    function hideControlExcludedObjects(scene) {
+        const hidden = [];
+        scene.traverse((object) => {
+            if (!object.visible) return;
+            if (object.userData?.poser3dEnvironment || object.isGridHelper || object.name === "__SkeletonRigOverlay__") {
+                hidden.push(object);
+                object.visible = false;
+            }
+        });
+        return hidden;
+    }
+
+    function captureLabelPass(renderer, scene, camera, registry, width, height) {
+        if (registry.length > 254) throw new Error("3D Poser control passes support at most 254 objects.");
+        const replacements = [];
+        const materials = [];
+        const objects = registry.map((item, index) => ({
+            index,
+            label: index + 1,
+            id: item.id,
+            object_id: String(item.id),
+            name: item.name,
+            root_name: item.root.name || item.name,
+            asset_id: item.assetId || null,
+            character_index: item.isPoserCharacter ? item.characterIndex : null,
+            primitive_type: item.primitiveType || null,
+            body_variant: item.isPoserCharacter ? item.bodyVariant : null,
+            pose_label: item.poseLabel || null,
+            facing_degrees: window.Poser3DFacing?.yawDegrees ? window.Poser3DFacing.yawDegrees(item) : null,
+            semantic_tag: semanticTagForItem(item),
+            role: typeof item.role === "string" && item.role.trim() ? item.role.trim().slice(0, 80) : null,
+            description: typeof item.description === "string" && item.description.trim() ? item.description.trim().slice(0, 240) : null,
+            locked: item.locked === true,
+            visible: item.root.visible !== false,
+            color: colorForIndex(index)
+        }));
+        registry.forEach((item, index) => {
+            const material = makeLabelMaterial(index + 1);
+            materials.push(material);
+            item.root.traverse((child) => {
+                if (!child.isMesh) return;
+                replacements.push([child, child.material]);
+                child.material = material;
+            });
+        });
+        const target = new THREE.WebGLRenderTarget(width, height, {
+            minFilter: THREE.NearestFilter,
+            magFilter: THREE.NearestFilter,
+            format: THREE.RGBAFormat,
+            depthBuffer: true,
+            stencilBuffer: false
+        });
+        const oldTarget = renderer.getRenderTarget ? renderer.getRenderTarget() : null;
+        try {
+            renderer.setRenderTarget(target);
+            renderer.clear();
+            renderer.render(scene, camera);
+            const dataUrl = encodeRenderTarget(renderer, target, width, height);
+            return { dataUrl, objects };
+        } finally {
+            renderer.setRenderTarget(oldTarget);
+            replacements.forEach(([mesh, material]) => { mesh.material = material; });
+            materials.forEach((material) => material.dispose());
+            target.dispose();
+        }
+    }
+
+    function captureControlPack(options) {
+        const { scene, camera, renderer, registry, width, height } = options;
+        const hidden = hideControlExcludedObjects(scene);
+        const oldBackground = scene.background;
+        const oldOverride = scene.overrideMaterial;
+        const oldEncoding = renderer.outputEncoding;
+        const oldShadows = renderer.shadowMap.enabled;
+        const oldSortObjects = renderer.sortObjects;
+        const drawCapture = () => {
+            try {
+                scene.background = new THREE.Color(0x000000);
+                renderer.shadowMap.enabled = false;
+                renderer.outputEncoding = THREE.LinearEncoding;
+                renderer.sortObjects = false;
+
+                const shadedLights = new THREE.Group();
+                shadedLights.name = "__Poser3DShadedControlLights__";
+                const shadedAmbient = new THREE.AmbientLight(0xffffff, 0.72);
+                const shadedKey = new THREE.DirectionalLight(0xffffff, 1.35);
+                shadedKey.position.set(-2.5, 4.0, 3.0);
+                const shadedFill = new THREE.DirectionalLight(0xffffff, 0.55);
+                shadedFill.position.set(2.0, 1.5, 4.0);
+                shadedLights.add(shadedAmbient, shadedKey, shadedFill);
+                scene.add(shadedLights);
+                scene.overrideMaterial = makeAnimaShadedMaterial();
+                renderer.render(scene, camera);
+                const shaded = renderer.domElement.toDataURL("image/png");
+                scene.overrideMaterial.dispose();
+                scene.overrideMaterial = null;
+                scene.remove(shadedLights);
+
+                const visibleRegistry = registry.filter((item) => item.root && item.root.visible !== false);
+                const range = computeDepthRange(visibleRegistry, camera);
+                scene.overrideMaterial = makeLinearDepthMaterial(range.near, range.far);
+                renderer.render(scene, camera);
+                const depth = renderer.domElement.toDataURL("image/png");
+                scene.overrideMaterial.dispose();
+                scene.overrideMaterial = null;
+
+                scene.overrideMaterial = new THREE.MeshNormalMaterial();
+                scene.overrideMaterial.skinning = true;
+                renderer.render(scene, camera);
+                const normal = renderer.domElement.toDataURL("image/png");
+                scene.overrideMaterial.dispose();
+                scene.overrideMaterial = null;
+
+                const labelPass = captureLabelPass(renderer, scene, camera, visibleRegistry, width, height);
+                const spatialObjects = visibleRegistry.map((item) => projectObjectSpatial(item, camera, width, height));
+                labelPass.objects.forEach((entry, index) => {
+                    entry.spatial = spatialObjects[index] || null;
+                });
+                const people = visibleRegistry.map((item) => personKeypoints(item, camera, width, height)).filter(Boolean);
+                const keypoints = {
+                    version: "poser3d-openpose/v1",
+                    canvas_width: width,
+                    canvas_height: height,
+                    people
+                };
+                const openpose = drawOpenPose(keypoints, width, height);
+                return {
+                    schema: "poser3d-control-pack/v1",
+                    revision: new Date().toISOString(),
+                    width,
+                    height,
+                    passes: {
+                        shaded_mesh: shaded,
+                        openpose,
+                        depth,
+                        normal,
+                        label_id: labelPass.dataUrl
+                    },
+                    objects: labelPass.objects,
+                    spatial: {
+                        schema: "poser3d-spatial/v1",
+                        coordinate_space: {
+                            screen_origin: "top_left",
+                            x_axis: "right",
+                            y_axis: "down",
+                            units: "pixels",
+                            bbox_edges: "continuous canvas coordinates in the range [0,width] x [0,height]"
+                        },
+                        width,
+                        height,
+                        objects: spatialObjects
+                    },
+                    keypoints,
+                    depth_range: {
+                        near: +range.near.toFixed(4),
+                        far: +range.far.toFixed(4),
+                        space: range.space,
+                        normalized: range.normalized,
+                        approximate: range.approximate,
+                        method: range.method
+                    }
+                };
+            } finally {
+                scene.background = oldBackground;
+                scene.overrideMaterial = oldOverride;
+                renderer.outputEncoding = oldEncoding;
+                renderer.shadowMap.enabled = oldShadows;
+                renderer.sortObjects = oldSortObjects;
+                hidden.forEach((object) => { object.visible = true; });
+            }
+        };
+        const lensPostprocessWasEnabled = window.LensCamera && typeof window.LensCamera.suspendPostprocess === "function"
+            ? window.LensCamera.suspendPostprocess()
+            : false;
+        try {
+            if (window.SkeletonRig && typeof window.SkeletonRig.withoutHelpers === "function") {
+                return window.SkeletonRig.withoutHelpers(drawCapture);
+            }
+            return drawCapture();
+        } finally {
+            if (window.LensCamera && typeof window.LensCamera.restorePostprocess === "function") {
+                window.LensCamera.restorePostprocess(lensPostprocessWasEnabled);
+            }
+            if (typeof window.Poser3DRequestRender === "function") {
+                window.Poser3DRequestRender("control-capture-complete");
+            }
+        }
+    }
+
+    window.Poser3DControlPasses = { capture: captureControlPack, inspectRig, normalizeBoneMap, projectObjectSpatial };
+})();

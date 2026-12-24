@@ -1,0 +1,5 @@
+3D Poser for ComfyUI at commit dc098955739a8046b68d8ee18f670ee8b6abdc2e (Apache-2.0; LICENSE, NOTICE), copied by packaging/vendor_poser3d.py.
+Changed for Protoart Studio: app.js reads the bodies from protoart_glb.js (no child mannequin); index.html loads
+protoart_glb.js and protoart_bridge.js, a new subtitle, no child body option, quick-start steps 4-5 reworded for
+the app. protoart_bridge.js is new (the
+app's buttons and the hand-over of the control passes). The .glb files are the four adult CC0 bodies, as text.

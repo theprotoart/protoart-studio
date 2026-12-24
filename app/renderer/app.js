@@ -2339,6 +2339,7 @@ const protoartApp = createApp({
       requeue: [],           // jobs to re-send after a Force stop restart
       libHasMore: false,
       startDragOver: false, editRefOver: false, recipeBusy: false, recipeMsg: "", krea2Msg: "", ziTipsOpen: false, sizeMore: loadJSON("protoart.sizeMore", false),
+      stage3d: { open: false, busy: false, msg: "" },  // 🎭 3D pose stage
       POSE_VIEWS, poseLib: { open: false, again: false, list: null, cat: "", q: "", thumbs: {}, sel: null, view: "front", busy: false, msg: "", addDesc: true, loading: false },
       lastEnhanced: null,
       undoPrompt: null,
@@ -2696,6 +2697,7 @@ const protoartApp = createApp({
               "<b>🎯 One-click masks in 🎚 Adjust</b>: pick the step under ◎ Control points, then <b>☁ Sky</b>, <b>👤 Subject</b> or <b>🏞 Background</b>, or drag a <b>▭ Linear</b> or <b>◯ Radial</b> fade on the picture; <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge. Masks made this way are found again on each picture: in a preset you save, and in the Library's batch export.",
               "<b>🚀 Fast fill</b> in 🩹 Remove: a small AI fill model (MI-GAN, ~30 MB the first time), several times quicker than Smart fill.",
               "<b>📜 Torn paper</b> (Image to image → 🧩 Combine → 📜 Torn paper): paint around the eyes (or a face, an object) on picture 1, and a second picture shows through a ragged torn hole with a white paper edge and a soft shadow, like a collage. Paper edge sets how wide the white strip is; 🎲 Tear it again tears it another way. No AI: both pictures stay exactly as they are.",
+              "<b>🎭 3D pose stage</b> (Create → 🦴 Follow a pose / 🎛 ControlNet → 🎭 3D stage): put up to 4 mannequins exactly where you want them, pose them, turn the camera, then 🦴 Use for Pose or 🌊 Use for Depth. No more merged limbs or missing people from a pose finder guessing a group photo. Based on 3D Poser by theCosmicCrafter (Apache-2.0); the mannequins are MakeHuman's (CC0).",
               "<b>🦴 Krea 2 follows poses</b> (Create → 🦴 Follow a pose with a Krea 2 model, 24 GB+ Macs): Krea 2's own pose control, a Control-LoRA (MIT) that reads the pose as a skeleton at every step, downloaded once (~860 MB). <b>How firmly Krea 2 holds the pose</b> goes from 0.5 to 1.5.",
               "<b>⚡ Fast vision</b> (Settings → Options): ✂ Cut out (BiRefNet), 🌊 depth (Depth Anything V2 Small) and 🔍 Real-ESRGAN upscaling run faster on the graphics chip through fastforks (Apache-2.0): the same models, faster code (custom kernels on NVIDIA RTX 30 and newer for Protoart Studio PC, Metal paths on Macs). Real-ESRGAN gives exactly the same pixels; if anything goes wrong, the usual way does the job.",
               "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → How): the whole person from Picture 2, glasses and all, in exactly the pose of the one in Picture 1. SAM 3.1 cuts the old person out first (painted black, with their pose skeleton), the picture reader describes their pose and expression, and only that area is redrawn. <b>🕶 Glasses in swaps</b>: every person swap now says that everything on the face (birthmarks, moles, freckles, scars, face tattoos, makeup, glasses, piercings, beards) comes from the new person, in the same place, so a birthmark carries over and the old person's glasses don't stay behind.",
@@ -3664,6 +3666,7 @@ const protoartApp = createApp({
               "To keep a <b>particular person</b> and only change their pose, use <b>🦴 Copy pose</b> in Image to image → ✨ Edit with words (recipes) instead." ] },
             { h: "🎛 ControlNet (in Create)", items: [
               "<b>🧍 Pose library</b> (under the drop box): about 100 mannequin poses, each from up to five angles (front, ¾ turn, side, from above, from below). Search or pick a kind, click a pose, pick the angle, then <b>🦴 Use for Pose</b> (OpenPose reads the figure) or <b>🧊 Use for Depth</b> (its depth map, used as it is: keeps the body's shape most closely). Tick <i>add the pose's description</i> to put the pose into words in your prompt too. Free to use (Shisei, CC0); the pictures download from GitHub the first time and stay on this Mac. <b>＋ Add your own</b> (top of the library) adds your own pose pictures to <b>★ My poses</b>: a photo, a drawing or a 3-D render; OpenPose or the depth finder reads them like any picture. ✕ on one of yours removes the copy (your original stays); ✕ on one of the library's poses hides it, and <b>↺ Show hidden</b> brings them back.",
+              "<b>🎭 3D stage</b> (beside 🧍 Pose library): a 3D scene with up to 4 mannequins (female or male, smooth or realistic). Pick one in Scene hierarchy, apply a pose preset or drag its joints, move it across the floor (Move object), turn it with Facing, and orbit the camera (drag; right-drag pans; the wheel zooms). Set the Resolution to the picture's shape. Then <b>🦴 Use for Pose</b> (the poses, exactly where you put them) or <b>🌊 Use for Depth</b> (the bodies' shapes, strongest). FLUX.2 Klein and ERNIE read the mannequins; Krea 2 reads the exact points; SD 1.5 and SDXL get the OpenPose skeleton or the depth map for their ControlNet. It's 3D Poser's editor (Apache-2.0) inside Protoart Studio.",
               "Make a new picture that follows another one, straight from Create (SD 1.5 and SDXL models). In <b>🎛 ControlNet</b> pick what to follow: <b>🦴 Pose</b> (a person's pose: a photo, a drawing or a 3D pose model all work), <b>✏️ Drawing</b> (colour and render a sketch, keeping its lines), <b>🖍 Scribble</b> (a rough doodle → a finished picture), <b>📐 Outlines</b> (exact edges: a product, a building, a logo), <b>〰 Soft shapes</b> (the main shapes, loosely) or <b>🧊 Depth &amp; layout</b> (what's near and far). Drop the picture and describe the result in the prompt as usual. The picture's size doesn't matter: Create's own size is used. <i>Follow its</i> lists every ControlNet you have, your own ones too.",
               "<b>How closely</b> 0.7–1.0 keeps the pose; lower lets the prompt bend it. <b>Until</b> 70–80 % of the steps stops following the pose before the end, so hands, clothes and details come from your prompt. <b>👁 Show what it follows</b> shows the skeleton it found (if it found none, use a clearer, full-body picture). Tick <i>It's already a map</i> for a pose skeleton or outline you made elsewhere.",
               "It combines with an <b>Image prompt · Face</b> (the same person, in that pose) or <b>Stronger</b> (that picture's style, on this layout). Hi-res fix is skipped while it's on. The first time, the ControlNet model downloads (SDXL: Union ProMax, ~2.5 GB, slow on 8 GB Macs)." ] },
@@ -13627,6 +13630,42 @@ const protoartApp = createApp({
       const pl = this.poseLib;
       pl.sel = p; pl.msg = "";
       if (!p.views[pl.view]) pl.view = Object.keys(p.views)[0];
+    },
+    openStage3d() {  // 🎭 the 3D pose stage (poser3d/index.html in a frame; it answers with protoart:poser3d messages)
+      this.stage3d.msg = "";
+      this.stage3d.open = true;
+      if (!this._stage3dListen) {
+        this._stage3dListen = (e) => this.onStage3d(e);
+        window.addEventListener("message", this._stage3dListen);
+      }
+    },
+    async onStage3d(e) {  // 🎭 the stage's 🦴 Use for Pose / 🌊 Use for Depth / ✕ Close
+      const d = e && e.data;
+      if (!d || d.type !== "protoart:poser3d" || !this.stage3d.open) return;
+      if (d.kind === "close") { this.stage3d.open = false; return; }
+      if (this.stage3d.busy) return;
+      this.stage3d.busy = true;
+      try {
+        const r = await call("poser3d_save", { kind: d.kind, width: d.width, height: d.height, passes: d.passes, people: d.people || [] });
+        const depth = d.kind === "depth";
+        if (this.poseFast) {  // Klein / ERNIE read the mannequins best; Krea 2 reads the poses (the points are kept beside the picture)
+          this.form.cc.image = depth ? r.depth : this.family === "krea2" ? r.openpose : r.mannequin;
+          this.form.cc.follow = depth && this.family !== "krea2" ? "depth" : "pose";
+          this.form.cc.already_map = depth;
+        } else {  // SD 1.5 / SDXL: the skeleton or the depth map as the ControlNet's map
+          const goal = this.ccGoals.find((g) => g.map === (depth ? "depth" : "openpose"));
+          this.form.cc.image = depth ? r.depth : r.openpose;
+          this.form.cc.already_map = true;
+          if (goal) this.ccPick(goal.id);
+        }
+        this.ccMap = null;
+        this.stage3d.open = false;
+        this.status = `🎭 Following the 3D stage (${depth ? "depth" : (r.people || 0) + (r.people === 1 ? " person" : " people")})`;
+      } catch (err) {
+        this.stage3d.msg = err.message;
+      } finally {
+        this.stage3d.busy = false;
+      }
     },
     async poseLibUse(kind) {
       const pl = this.poseLib, p = pl.sel;

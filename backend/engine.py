@@ -2715,7 +2715,12 @@ class Engine:
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
         people = []
-        if not krea2_pose.looks_like_a_skeleton(src):
+        import poser3d_save
+        staged = poser3d_save.read_points(pictures.prepare(args["pose_image"]))
+        if staged and staged[0]:  # 🎭 from the 3D pose stage: its exact points, not found again
+            people, size0 = staged
+            ras = krea2_pose.raster(people, size0, (width, height))
+        elif not krea2_pose.looks_like_a_skeleton(src):
             self.emit({"type": "status", "msg": "🦴 Finding the pose in the picture…"})
             people = self._get_pose_detector().keypoints(src)
             if not people:

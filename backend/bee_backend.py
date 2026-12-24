@@ -1565,6 +1565,9 @@ def handle_quick(cmd, a):
         for pid in list(poselib.hidden()):
             poselib.set_hidden(pid, False)
         return None
+    if cmd == "poser3d_save":  # 🎭 the 3D pose stage's passes (data URLs) saved as pictures, the poses' points beside them
+        import poser3d_save
+        return poser3d_save.save(a, paths.HOME / "poses" / "stage")
     if cmd in ("poselib_thumbs", "poselib_get"):
         ids = [str(x) for x in (a.get("ids") or [a.get("id")])]
         if net.strict and not all(i.startswith("mine:") for i in ids):  # your own poses are on this Mac already

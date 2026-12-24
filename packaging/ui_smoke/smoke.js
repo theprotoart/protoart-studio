@@ -1281,6 +1281,13 @@ const CHECK = `
                                          vm.pcSetup = { torch: false, download_gb: 3.2 }; await vm.$nextTick(); vm.pcWords(); }],
       ["pc-look-video", async (vm) => { vm.tab = "video"; vm.pcSetup = { torch: true }; await vm.$nextTick(); vm.pcWords(); }],
       ["pc-look-train", async (vm) => { vm.tab = "train"; if (vm.openTrain) vm.openTrain(); await vm.$nextTick(); vm.pcWords(); }],
+      ["stage3d", async (vm) => { vm.tab = "create"; vm.form.model = "flux2_klein_mlx_q4"; vm.openStage3d(); await vm.$nextTick();  // 🎭 the 3D pose stage
+                                  await new Promise((r) => setTimeout(r, 6000));
+                                  const f = document.querySelector(".stage3d-frame"); if (!f) window.__errors.push("stage3d: no frame");
+                                  const doc = f && f.contentDocument; const btns = doc ? [...doc.querySelectorAll(".dock-btn")].map((b) => b.textContent.trim()) : [];
+                                  if (doc && !btns.some((t) => t.includes("Use for Pose"))) window.__errors.push("stage3d: no Use for Pose button: " + btns.slice(0, 5));
+                                  const qs = doc && doc.getElementById("btn-quickstart-close"); if (qs) qs.click(); }],
+      ["stage3d-done", async (vm) => { vm.stage3d.open = false; }],
       ["pc-look-done", async (vm) => { vm.sys = { ...vm.sys, edition: "mac" }; vm.pcSetup = null; vm.tab = "create"; }],
       ["create-zimage-tips", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 💡 Z-Image tips
                                        vm.form.model = "zimage_turbo_mlx_q4"; vm.form.prompt = "a woman in a cafe"; vm.ziRealSkin(true);
