@@ -127,6 +127,7 @@ when you first use them, and each comes with its own licence that you accept by 
 | LCM-LoRA SD 1.5 / SDXL (latent-consistency, ⚡ fast mode) | CreativeML OpenRAIL++-M |
 | RT-DETR (PekingU/rtdetr_r50vd_coco_o365, person detector for pose) | Apache-2.0 |
 | ViTPose (usyd-community/vitpose-base-simple, pose) | Apache-2.0 |
+| SAM 3.1 (Meta; [unsloth/sam3.1](https://huggingface.co/unsloth/sam3.1), the transformers Sam3Model format, pinned revision `cd35389`): no SAM code shipped (it runs with transformers' own Sam3Model, Apache-2.0); its weights and LICENSE are downloaded on first use by 🎭 Person swap, not redistributed | SAM License (Meta): royalty-free, commercial use allowed; no military, weapons, nuclear or espionage use; its terms come with the download |
 | Enhancer extras (philz1337x/loras, philz1337x/embeddings, Civitai-originated detail LoRAs / negative embeddings) | as published by their authors; see each file's source page |
 | ERNIE-Image community builds (OzzyGT SDNQ 4/8-bit, unsloth GGUF, mflux-community MLX) | Apache-2.0 (derived from baidu/ERNIE-Image); see each repository |
 | Qwen2.5 0.5B / 1.5B Instruct (prompt enhancer) | Apache-2.0 |

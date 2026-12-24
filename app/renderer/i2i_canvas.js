@@ -22,6 +22,7 @@
     swap: { label: "🔄 Put this person in that picture", p1: "who goes out", p2: "who goes in",
             methods: [
               { id: "replace_subject", label: "🔁 Replace subject", note: "the closest likeness on FLUX.2 Klein (best on 9B) · a small LoRA, downloaded once · non-commercial" },
+              { id: "person_swap", label: "🎭 Person swap (SAM 3.1)", note: "the whole person (face, hair, glasses, clothes) in exactly the old pose · SAM 3.1 cuts the old one out first, so nothing of them is left · any edit model · SAM downloads once (~1.7 GB)" },
               { id: "smart_swap", label: "🧬 Smart character swap", note: "Klein 9B · keeps hands, hair or things in front of the face in front · Apache-2.0 LoRA, downloaded once", k9: true },
               { id: "replace_character", label: "👤 Replace character", note: "Klein 9B · the new face, hair and build, keeping Picture 1's outfit · made for one of several people · non-commercial", k9: true },
               { id: "into_pose", label: "✨ Standard", note: "no download · any edit model · when the Replace subject LoRA can't be used" },

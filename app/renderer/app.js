@@ -309,6 +309,7 @@ function defaultForm() {
     cfg_rescale: 0,  // 🎚 CFG rescale (SD 1.5 / SDXL)
     heal_method: "lama",
     edit_recipe: "",    // ✨ Edit with words: a two-picture recipe (EDIT_RECIPES), or "" for none
+    ps_target: "",      // 🎭 Person swap: who SAM 3.1 looks for ("" = a person)
     edit_sampler: "",   // 🎛 Edit with words on the fast engine: a sampler, or "" for the model's own
     edit_loras: [],     // 🎚 ✨ Edit with words: your own LoRAs for the edit model ({name, weight}; Klein, MiniMax-H3, MOSS…)
     tf: { pics: {}, words: {} },  // 🎭 Transform a person: each box's picture and words (by the recipe's slot id)
@@ -595,6 +596,10 @@ const EDIT_RECIPES = [
     tip: "Redraws the person in Picture 1 in the drawing style of Picture 2, taking Picture 2's eye colour, hairstyle, hair colour and outfit, while keeping Picture 1's facial expression, pose, face lighting and scene.",
     prompt: "Use the drawing style of Picture 2 and lock the eye colour, hair style, hair colour and outfit style of Picture 2 to redraw Picture 1, while keeping the facial expression, pose and face lighting of Picture 1 unchanged, and change the outfit of the character in Picture 1 to the outfit of Picture 2.",
     licence: "no LoRA: the edit model alone" },
+  { id: "person_swap", label: "🎭 Person swap (SAM 3.1)", by: "SAM 3.1 by Meta (SAM License) + the pose finder + the picture reader", files: null, p1: "your picture (the person who goes out)", p2: "who goes in (full body is best)",
+    tip: "The whole person from Picture 2 (face, hair, glasses, clothes, build) in exactly the pose of the person in Picture 1, with Picture 1's background and light. SAM 3.1 finds the person and paints them black with their pose skeleton on top, the picture reader writes down their pose and expression, then the edit model draws the new person into the shape. Only that area changes. Several people: ▭ box or 🖌 paint the one who goes out, or say who in “Who to find”.",
+    prompt: "Keep the new person's outfit exactly as in Picture 2.",
+    licence: "SAM 3.1: Meta's SAM License (commercial use allowed); only with people's consent" },
   { id: "into_pose", label: "🕺 Character into pose", by: "", files: null, p1: "the pose & scene (a photo)", p2: "the character",
     tip: "The character from Picture 2 takes the place of the person in Picture 1: exactly Picture 1's pose, hands, camera angle, framing, background and light, with Picture 2's face, hair, eye colour, outfit and drawing style (an anime character stays anime). No LoRA download.",
     prompt: "Redraw Picture 1 with the character from Picture 2 in place of the person: keep exactly Picture 1's pose, body position, hand placement, camera angle, framing, background, props and lighting. Take the character's face, eye colour, hair style, hair colour, outfit, accessories, body proportions and drawing style from Picture 2, so the result looks like Picture 2's character photographed (or drawn) in Picture 1's pose and scene.",
@@ -2691,6 +2696,7 @@ const protoartApp = createApp({
               "<b>🎯 One-click masks in 🎚 Adjust</b>: pick the step under ◎ Control points, then <b>☁ Sky</b>, <b>👤 Subject</b> or <b>🏞 Background</b>, or drag a <b>▭ Linear</b> or <b>◯ Radial</b> fade on the picture; <b>＋ Grow</b>, <b>－ Shrink</b>, <b>◌ Feather</b> and <b>⇆ Invert</b> fix the edge. Masks made this way are found again on each picture: in a preset you save, and in the Library's batch export.",
               "<b>🚀 Fast fill</b> in 🩹 Remove: a small AI fill model (MI-GAN, ~30 MB the first time), several times quicker than Smart fill.",
               "<b>📜 Torn paper</b> (Image to image → 🧩 Combine → 📜 Torn paper): paint around the eyes (or a face, an object) on picture 1, and a second picture shows through a ragged torn hole with a white paper edge and a soft shadow, like a collage. Paper edge sets how wide the white strip is; 🎲 Tear it again tears it another way. No AI: both pictures stay exactly as they are.",
+              "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → How): the whole person from Picture 2, glasses and all, in exactly the pose of the one in Picture 1. SAM 3.1 cuts the old person out first (painted black, with their pose skeleton), the picture reader describes their pose and expression, and only that area is redrawn. <b>🕶 Glasses in swaps</b>: every person swap now says that everything on the face (birthmarks, moles, freckles, scars, face tattoos, makeup, glasses, piercings, beards) comes from the new person, in the same place, so a birthmark carries over and the old person's glasses don't stay behind.",
               "<b>↕ Grab bar under a Chain step's words</b>: drag the two short lines under the words box down to make it taller and read a long ✨ Edit with words instruction whole; double-click it for the normal size.",
               "<b>🔥 Clothes on fire</b> (Image to image → 🎭 Transform a person): a jacket (or any clothing you name) turned into living flames, glowing on the face, the person and background kept. 🖌 Paint over the clothing to keep the fire on it.",
               "<b>🖌 Remove what you paint</b> (Image to image → 🎭 Transform a person → 🛠 Edit, restore &amp; technical): press <b>🖌 Paint over what to remove</b>, paint over a fence, wires or a sign, type what it is, and press ✨ Edit: it's taken out and what was behind it is drawn in; only the painted part changes (a little wider, so no wire edge is left). Chain has a <b>🖌 Remove a thing</b> template too.",
@@ -3800,6 +3806,7 @@ const protoartApp = createApp({
             { h: "🕺 Swap a character (put someone in another's place, or copy a pose)", items: [
               "Open Image to image and press the big <b>🕺 Swap a character</b> card.",
               "To put one person in another's place (a football player becomes your aunt, in the same pose and picture): press <b>🔄 Put this person in that picture</b>. Drop the picture to change in box 1 (<i>who goes out</i>) and the person to put in in box 2 (<i>who goes in</i>). Press ✨ Edit: the words are written for you.",
+              "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → 🔄 Put this person in that picture → How): the cleanest swap when the old person's glasses, hat or clothes keep showing through. SAM 3.1 finds the person and paints them black with their pose skeleton on top, the picture reader writes down their pose and expression, then the edit model draws the new person into the shape; nothing outside it changes. Several people: ▭ box or 🖌 paint the one who goes out, or type who in <b>Who to find</b> (“the man in the leather jacket”). The first time it downloads SAM 3.1 (~1.7 GB).",
               "To copy a pose: press <b>🦴 Copy a pose</b>. Box 1 is the person (they keep their face, hair and clothes), box 2 the pose (a photo, a drawing or a 🧍 Pose library mannequin).",
               "<b>How</b>: the first way is picked for you. If the likeness isn't close enough, try the next one (the Replace subject LoRA, or MiniMax-H3 on a Mac that has it). ⇄ swaps the two pictures if you dropped them the wrong way round. With several people in box 1, ▭ Draw a box around the person to change.",
               "In Chain: 📚 Templates → Faces &amp; people → <b>Swap a character: put this person in that picture</b> or <b>… copy a pose</b>.",
@@ -13833,6 +13840,7 @@ const protoartApp = createApp({
     recipeEditArgs() {  // what a recipe adds to the Edit with words job
       const r = this.editRecipe();
       if (!r) return {};
+      if (r.id === "person_swap") return { recipe: r.id, ps_target: String(this.form.ps_target || "").trim() };  // 🎭 who SAM 3.1 finds
       if (!r.files) return { recipe: r.id };  // no LoRA: the edit model you picked
       const own = this.recipeOwnLora(r);  // 🧬 your own LoRA in place of the recipe's, on the edit model of its type
       if (own) {

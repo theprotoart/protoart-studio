@@ -528,6 +528,11 @@ HAND_WORK_SMALL = 576  # 🖐 the square each hand is redrawn in on 8-12 GB Macs
 
 # 🧑 the recipes that change one person: a painted or boxed person is cropped to closely (see edit_words)
 PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose", "smart_swap", "replace_character", "body_swap")
+# 🕶 added to the person swaps' words (glasses, a birthmark, a beard came from the wrong person or got lost)
+SWAP_FACE_ITEMS = ("Everything on the face comes only from the new person in the second picture, in the same place "
+                   "and size: their birthmarks, moles, freckles, scars, face tattoos, makeup, glasses, sunglasses, "
+                   "piercings and facial hair. Remove any of these the original person has that the new person "
+                   "doesn't.")
 
 
 def change_matte(before, after, area):
@@ -5116,6 +5121,7 @@ class Engine:
         self.face_restorer = None
         self.prompt_enhancer = None
         self.enhancer = None
+        self._sam_masker = None  # (🧍 Person swap's SAM 3.1)
         self.depth_estimator = None
         self.face_finder = None
         self.face_swapper = None
@@ -9466,6 +9472,12 @@ class Engine:
                 raise UserError("Couldn't read the painted area.")
             if not mask.getbbox():
                 mask = None
+        ps_orig = None  # 🧍 Person swap: the original (the edit sees the person blacked out, with their skeleton)
+        if args.get("recipe") == "person_swap" and not isinstance(args.get("combine"), dict):
+            if not [r for r in (args.get("refs") or []) if isinstance(r, str) and r]:
+                raise UserError("🧍 Person swap: add the new person as Picture 2 (a photo of them, full body works best).")
+            ps_orig = image
+            image, mask, prompt = self._person_swap_prepare(image, mask, prompt, args)
         krea = spec.get("family") == "krea2" and not h3  # ✏️ Krea 2 with its edit LoRAs (krea2_edit.py)
         # H3: 16 pictures in all; FLUX 3: 9 more (as its list says); Qwen-Image 2.1: 5 more (3 under 16 GB: each adds to every step); Krea 2: 1 more (each as big as the drawing)
         most = 15 if h3 else 9 if spec.get("family") == "flux3" else (5 if not 0 < total_ram_gb() < 16 else 3) if spec.get("family") == "qwen21" else 1 if krea else 3
@@ -9479,6 +9491,10 @@ class Engine:
                 ref_imgs.append(ImageOps.exif_transpose(Image.open(pictures.prepare(r))))
             except Exception:
                 raise UserError(f"Couldn't read the extra picture: {os.path.basename(r)}")
+        if (args.get("recipe") in PERSON_RECIPES + ("into_pose",) and ref_imgs and combine is None
+                and "birthmark" not in prompt.lower() and args.get("swap_face_items", True)):
+            # 🕶 swaps used to keep the old person's glasses (or drop the new one's): say where they come from
+            prompt = f"{prompt.rstrip(' .')}. {SWAP_FACE_ITEMS}"
         if args.get("face_refs") and combine is None and ref_imgs and not krea:  # 🔍 a big close-up of each extra picture's face
             prompt = self._add_face_closeups(ref_imgs, prompt, most)
         if combine is not None:  # 🧩 Combine: the scene is picture 1, the characters / things to add are the others
@@ -9488,7 +9504,7 @@ class Engine:
             # ✂ Crop and stitch (like ComfyUI's Inpaint Crop & Stitch): a small painted area is edited on its own,
             # cut out with some picture around it, so it's worked on at full size (sharper hands, eyes, lettering),
             # then put back in its place. The rest of the picture is never touched.
-            person = args.get("recipe") in PERSON_RECIPES
+            person = args.get("recipe") in PERSON_RECIPES or ps_orig is not None
             if person:
                 # 🧑 one person picked by a ▭ box or painting in a group photo: the crop is that person with a little room
                 # (even a big box), so the model sees only them and doesn't change someone else's head
@@ -9498,6 +9514,8 @@ class Engine:
             if box:
                 stitch = (image, mask, box)
                 image, mask = image.crop(box), mask.crop(box)
+                if ps_orig is not None:
+                    ps_orig = (ps_orig, ps_orig.crop(box))
             if person:  # 👉 someone else still in view (they stood close): say which one changes
                 where = painted_side(mask)
                 if where:
@@ -9718,6 +9736,11 @@ class Engine:
             pass  # the kept panel has its own shape: not stretched back to the picture's
         elif mask is not None or width * height < image.width * image.height * 1.3:
             result = result.resize(image.size, Image.LANCZOS)
+        if ps_orig is not None:  # 🧍 the new person goes onto the original (never onto the black shape)
+            whole_orig, crop_orig = ps_orig if isinstance(ps_orig, tuple) else (ps_orig, ps_orig)
+            image = crop_orig
+            if stitch is not None:
+                stitch = (whole_orig, stitch[1], stitch[2])
         if mask is not None:
             # only the painted area changes, with a soft edge; everything else is the untouched original
             m = mask.convert("L").point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MaxFilter(5))
@@ -9805,6 +9828,10 @@ class Engine:
             settings["recipe_state"] = rs
         if h3 and args.get("h3_side"):
             settings["h3_side"] = str(args["h3_side"])
+        if ps_orig is not None:
+            settings["recipe"] = "person_swap"
+            settings["person_swap"] = dict(getattr(self, "_person_swap_last", None) or {})
+            self._swap_safeguard(result, "Person swap")
         if recipe in ("replace_subject", "head_swap", "character_swap"):
             # 🔁 Replace subject / 🧑 Head swap / 🔄 Character swap put a person from another photo into the picture: the
             # same safeguard as face swap (never saved when the checker is clearly sure the result is explicit)
@@ -9832,6 +9859,87 @@ class Engine:
         record = self._content_check(record, result)
         self.emit({"type": "image", "record": record})
         return record
+
+    def _person_swap_prepare(self, image, hint, words, args):
+        """🧍 Person swap: SAM 3.1 finds the person (the one under a painted / boxed area, else the biggest), they're
+        painted black with their OpenPose skeleton on top, and the picture reader puts their pose and expression in
+        words -> (the picture for the edit, the area to redraw (L), the edit's instruction)"""
+        import numpy as np
+        import net
+        import person_swap
+        import platform_info
+        small = 0 < total_ram_gb() < 16
+        if small:  # SAM 3.1 (~3.4 GB while it works) doesn't fit beside an image model in 8 GB
+            self.unload()
+            self.enhancer = None
+            self.drop_helpers()
+        hint_a = (np.asarray(hint.convert("L").resize(image.size)) > 127) if hint is not None else None
+        found = []
+        if args.get("ps_finder", "sam") != "paint" or hint_a is None:
+            self.emit({"type": "status", "msg": "🎭 Finding the person with SAM 3.1…"})
+            try:
+                path = person_swap.download(self.emit, allow_download=net.is_online())
+            except Exception as e:  # noqa: BLE001
+                if hint_a is None:
+                    raise UserError("🧍 Person swap needs SAM 3.1 (~1.7 GB, downloaded once) to find the person. "
+                                    "Go online for the download, or 🖌 paint over the person instead.") from e
+                path = None
+            if path:
+                import torch
+                dev = platform_info.torch_device()
+                dt = torch.bfloat16 if dev == "cuda" else torch.float32
+                try:
+                    masker = getattr(self, "_sam_masker", None) or person_swap.SamMasker(dev, dt, local_dir=path)
+                    found = masker.masks(image, str(args.get("ps_target") or "person").strip()[:200] or "person")
+                    self._sam_masker = None if small else masker  # (kept for the next swap on bigger machines)
+                    del masker
+                except Exception as e:  # noqa: BLE001
+                    self._sam_masker = None
+                    if hint_a is None:
+                        raise UserError(f"🧍 SAM 3.1 couldn't look at the picture ({e}). 🖌 Paint over the person instead.") from e
+                    print("[person swap] SAM skipped:", e, file=sys.stderr, flush=True)
+                gc.collect()
+        m = person_swap.pick(found, hint_a)
+        if m is None:
+            if hint_a is None or not hint_a.any():
+                raise UserError("🧍 SAM 3.1 found no person to swap. Describe who to find (“the woman in the red coat”) "
+                                "or 🖌 paint over them.")
+            m = hint_a  # (nothing found: the painted area itself)
+        m = person_swap.grow(m, image.size)
+        try:  # the coloured skeleton keeps the pose (the person is painted black)
+            mine = person_swap.person_keypoints(self._get_pose_detector().keypoints(image), m)
+        except Exception as e:  # noqa: BLE001
+            print("[person swap] no skeleton:", e, file=sys.stderr, flush=True)
+            mine = []
+        if not mine:
+            self.emit({"type": "status", "msg": "🧍 No pose skeleton found for that person: the new one follows the outline only."})
+        how = ""
+        if args.get("ps_describe", True):  # the picture reader: their pose and expression in words (a skeleton can't smile)
+            try:
+                import vlm
+                if vlm.supported():
+                    tmp = paths.HOME / "tmp"
+                    tmp.mkdir(parents=True, exist_ok=True)
+                    f = tmp / f"ps_pose_{os.getpid()}.png"
+                    image.save(f)
+                    try:
+                        if small or vlm.needs_room():
+                            self.unload()
+                        how = vlm.describe(f, style="pose", emit=self.emit, cancel_event=self.cancel_event,
+                                           allow_download=net.is_online(), max_tokens=120)
+                    finally:
+                        try:
+                            f.unlink()
+                        except OSError:
+                            pass
+            except Exception as e:  # noqa: BLE001
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                print("[person swap] pose words skipped:", e, file=sys.stderr, flush=True)
+        if self.cancel_event.is_set():
+            raise Cancelled()
+        self._person_swap_last = {"found": len(found), "skeleton": bool(mine), "pose_words": how}
+        return person_swap.blackout(image, m, mine), person_swap.mask_image(m), person_swap.prompt_for(words, how)
 
     @staticmethod
     def _faces_to_keep(before, after, size, min_frac=0.045):

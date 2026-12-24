@@ -82,6 +82,12 @@ STYLES = {
               "exaggerated, the line or brushwork, the lighting, the colour palette, depth of field and the finish. "
               "One paragraph under 80 words. Never name the people, characters, artists, studios or brands. No "
               "preamble."),
+    # 🧍 Person swap: only the pose and the expression (the person is redrawn as someone else in that pose)
+    "pose": ("Describe only the body pose and the facial expression of the main person in this photo, for an artist "
+             "who will draw a different person in the same pose. Say how they stand, sit or lie, where their head "
+             "turns and where they look, what each arm and hand is doing (holding anything?), what the legs do, and "
+             "their expression (smiling, mouth open, eyes closed…). One or two sentences, under 60 words. Do not "
+             "describe their face shape, age, hair, skin, clothes or the background. No preamble."),
 }
 
 
