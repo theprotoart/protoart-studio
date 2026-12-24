@@ -1281,6 +1281,25 @@ const CHECK = `
                                          vm.pcSetup = { torch: false, download_gb: 3.2 }; await vm.$nextTick(); vm.pcWords(); }],
       ["pc-look-video", async (vm) => { vm.tab = "video"; vm.pcSetup = { torch: true }; await vm.$nextTick(); vm.pcWords(); }],
       ["pc-look-train", async (vm) => { vm.tab = "train"; if (vm.openTrain) vm.openTrain(); await vm.$nextTick(); vm.pcWords(); }],
+      ["show-person-swap", async (vm) => {  // (screenshot: 🎭 Person swap picked in 🕺 Swap a character)
+        vm.error = ""; vm.tab = "i2i"; vm.form.edit_recipe = ""; vm.i2iMix = false; vm.form.init_image = "/tmp/p1.png"; vm.form.edit_refs = ["/tmp/p2.png"];
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "people")); await new Promise((r) => setTimeout(r, 150));
+        vm.pickCharMethod("person_swap"); vm.form.ps_target = "the man in the leather jacket"; await vm.$nextTick();
+        if (vm.form.edit_recipe !== "person_swap") window.__errors.push("show-person-swap: not picked: " + vm.form.edit_recipe);
+        setTimeout(() => (document.querySelector(".ps-target") || document.querySelector(".char-swap"))?.scrollIntoView({ block: "center" }), 80); }],
+      ["show-krea-pose", async (vm) => {  // (screenshot: 🦴 Follow a pose with Krea 2)
+        vm.error = ""; vm.tab = "create"; vm.form.model = "krea2_turbo_mlx_mixed"; vm.sys = { ...vm.sys, ram_gb: 32 }; await vm.$nextTick();
+        vm.opts.ui_mode = "advanced"; vm.cfolds.cc = false; vm.form.cc.image = "/tmp/p1.png"; vm.form.cc.follow = "pose"; vm.form.cc.krea_strength = 1.0; await vm.$nextTick();
+        setTimeout(() => { const t = [...document.querySelectorAll("label")].find((l) => /holds the pose/.test(l.textContent));
+                           if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("show-krea-pose: no Krea 2 slider"); }, 120); }],
+      ["show-fast-vision", (vm) => { vm.tab = "settings"; setTimeout(() => { vm.settingsQuery = "fast vision"; vm.settingsSearch && vm.settingsSearch(); }, 100);
+        setTimeout(() => { const t = [...document.querySelectorAll("label.check")].find((l) => /Fast vision/.test(l.textContent)); if (t) t.scrollIntoView({ block: "center" }); else window.__errors.push("show-fast-vision: no switch"); }, 400); }],
+      ["show-stage3d", async (vm) => { vm.tab = "create"; vm.form.model = "krea2_turbo_mlx_mixed"; vm.openStage3d(); await vm.$nextTick();
+        await new Promise((r) => setTimeout(r, 7000)); const doc = document.querySelector(".stage3d-frame")?.contentDocument;
+        try { f0(doc); } catch (e) { /* */ }
+        function f0(d) { const w = d && d.defaultView; if (w && w.closeQuickstart) w.closeQuickstart(); const q = d && d.getElementById("quickstart-overlay"); if (q) { q.classList.remove("active"); q.style.display = "none"; } }
+        await new Promise((r) => setTimeout(r, 800)); }],
+      ["show-done", async (vm) => { vm.stage3d.open = false; vm.opts.ui_mode = "basic"; vm.form.cc.image = ""; vm.form.edit_refs = []; vm.form.init_image = ""; vm.form.edit_recipe = ""; }],
       ["stage3d", async (vm) => { vm.tab = "create"; vm.form.model = "flux2_klein_mlx_q4"; vm.openStage3d(); await vm.$nextTick();  // 🎭 the 3D pose stage
                                   await new Promise((r) => setTimeout(r, 6000));
                                   const f = document.querySelector(".stage3d-frame"); if (!f) window.__errors.push("stage3d: no frame");

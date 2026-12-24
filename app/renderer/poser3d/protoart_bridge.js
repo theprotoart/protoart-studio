@@ -12,6 +12,8 @@
     const b = document.getElementById(id);
     if (b) b.style.display = "none";
   }
+  const child = document.getElementById("child-size-group");  // (no child mannequin here)
+  if (child) child.style.setProperty("display", "none", "important");
   const sync = document.querySelector(".autosync-toggle");
   if (sync) sync.style.display = "none";
 
