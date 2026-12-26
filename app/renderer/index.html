@@ -2620,6 +2620,12 @@
               <label v-if="n.type === 'handfix' && (n.part || 'hands') === 'hands' && /^(flux[23]_klein|zimage)/.test(String(n.model))" class="check fn-sub" title="Each hand's finger joints are found and a correct five-finger hand in that pose is drawn for the model to follow (a ~55 MB hand finder the first time; Z-Image also its Union ControlNet, ~1.9 GB). Experimental: for badly drawn AI hands; on real photos it can find a wrong pose, so it's off to start with"><input type="checkbox" :checked="n.handShape === true" @change="n.handShape = $event.target.checked; flowSave()"> ✋ Follow a correct hand shape <span class="hint">(experimental)</span></label>
               <label v-if="['redraw', 'hires', 'facedetail', 'handfix'].includes(n.type) && !(n.type === 'handfix' && String(n.model).includes('klein'))" class="fn-strength" :title="n.type === 'facedetail' ? 'How much each face is redrawn: 30–50% fixes it and keeps the person' : n.type === 'hires' ? 'How much the model redraws the enlarged picture: 25–40% adds detail and keeps it; higher changes it' : 'How much the model changes the picture: low keeps it and adds detail, high redraws it'">
                 Change {{ Math.round(n.strength * 100) }}%<input type="range" min="0.05" max="1" step="0.05" v-model.number="n.strength" @change="flowSave"></label>
+              <div v-if="n.type === 'redraw'" class="fn-pic" @pointerdown.stop title="🌗 Inside what the redraw changed, keep the original's light (texture only: its colours too). 🎨 takes off the colour drift where nothing was meant to change. Any model">
+                <span class="fn-pic-n">🌗 Take</span>
+                <select :value="n.graft || 'all'" @change="n.graft = $event.target.value; flowSave()">
+                  <option value="all">everything</option><option value="light">colours &amp; detail, keep light</option>
+                  <option value="texture">texture only</option></select>
+                <label class="check fn-sub"><input type="checkbox" :checked="!!n.castFix" @change="n.castFix = $event.target.checked; flowSave()"> 🎨 no colour drift</label></div>
               <div v-if="flowRedrawTip(n)" class="hint fn-tip">💡 {{ flowRedrawTip(n) }}</div>
               <button v-if="!flow.full && ['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type) && (!flowAdv(n) || n.adv)" class="link small fn-more"
                       @click="n.adv = !n.adv; flowSave()" :title="n.adv ? 'Fold the extras away again' : 'LoRAs' + (['make', 'redraw', 'hires'].includes(n.type) ? ', a 🦴 guide picture (pose, depth, edges) and a 🖼 style reference' : '') + ' for this step'">{{ n.adv ? '▴ fewer options' : '▾ more options' }}</button>
@@ -5698,6 +5704,14 @@
         <template v-if="form.i2i_mode === 'change'">
           <label class="check"><input type="checkbox" v-model="form.i2i_use_init"> Start from this picture (image-to-image)</label>
           <template v-if="form.i2i_use_init">
+          <div class="row graft-row" title="🌗 Inside what the redraw changed, keep the original's broad light and shading (its folds, the light falling across it); texture only also keeps its colours. Works with every model (Z-Image, ERNIE, SDXL, FLUX…)">
+            <span class="hint">🌗 From the redraw, take</span>
+            <select :value="form.redraw_graft || 'all'" @change="form.redraw_graft = $event.target.value">
+              <option value="all">everything (as it comes)</option>
+              <option value="light">its colours &amp; detail, keep the original's light</option>
+              <option value="texture">only its texture, keep colours &amp; light</option></select></div>
+          <label class="check" title="A redraw often drifts warmer, greener or brighter all over. This measures the drift only where the picture kept its content (the same edges and texture) and takes it off everywhere, so what really changed keeps its own colours. Every model"><input type="checkbox" :checked="!!form.redraw_cast_fix" @change="form.redraw_cast_fix = $event.target.checked"> 🎨 Take off the colour drift <span class="hint">(keeps your picture's colours where it didn't change)</span></label>
+
             <label title="Low keeps more of your picture; 1.00 makes a new one">How much to change <span class="mod-val">{{ form.strength.toFixed(2) }}</span>
               <span class="hint">{{ form.strength >= 1 ? 'from scratch: the picture is ignored' : form.strength <= 0.35 ? 'light touch: same picture, new detail' : form.strength <= 0.6 ? 'keeps the layout and colours, redraws the rest' : 'mostly new: keeps the rough layout' }}</span></label>
             <input type="range" min="0.05" max="1" step="0.01" v-model.number="form.strength">
@@ -7132,6 +7146,14 @@
         </template>
         <template v-else-if="form.i2i_mode === 'inpaint'">
           <div class="hint">Paint over what you want to change, then describe what should be there in the prompt.</div>
+          <div class="row graft-row" title="🌗 Inside what the redraw changed, keep the original's broad light and shading (its folds, the light falling across it); texture only also keeps its colours. Works with every model (Z-Image, ERNIE, SDXL, FLUX…)">
+            <span class="hint">🌗 From the redraw, take</span>
+            <select :value="form.redraw_graft || 'all'" @change="form.redraw_graft = $event.target.value">
+              <option value="all">everything (as it comes)</option>
+              <option value="light">its colours &amp; detail, keep the original's light</option>
+              <option value="texture">only its texture, keep colours &amp; light</option></select></div>
+          <label class="check" title="A redraw often drifts warmer, greener or brighter all over. This measures the drift only where the picture kept its content (the same edges and texture) and takes it off everywhere, so what really changed keeps its own colours. Every model"><input type="checkbox" :checked="!!form.redraw_cast_fix" @change="form.redraw_cast_fix = $event.target.checked"> 🎨 Take off the colour drift <span class="hint">(keeps your picture's colours where it didn't change)</span></label>
+
           <div class="mask-tools">
             <div class="sel-tools" role="toolbar" aria-label="Painting and selection tools">
               <button v-for="t in selToolsHeal()" :key="t.id" class="sel-tool" :class="{on: (mask.tool || 'brush') === t.id}" @click="setMaskTool(t.id)" :title="t.tip"><span>{{ t.icon }}</span><small>{{ t.label }}</small></button>

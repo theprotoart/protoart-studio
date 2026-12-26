@@ -1339,6 +1339,9 @@ const CHECK = `
         if (!vm.flowPicPorts(n).includes("p2")) window.__errors.push("show-chain-likeness: Picture 2 not wired " + JSON.stringify(vm.flowPicPorts(n)) + " pics " + n.pics);
         if (vm.flowPicWeight(n, "p2") !== 1.4 || vm.flowPicRole(n, "p2") !== "face") window.__errors.push("show-chain-likeness: not kept");
         setTimeout(() => { const e = document.querySelector(".fn-pic select"); if (!e) window.__errors.push("show-chain-likeness: no role menu in the step"); else e.scrollIntoView({ block: "center" }); }, 400); }],
+      ["show-redraw-light", async (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.setI2iMode("change");
+        vm.form.i2i_use_init = true; vm.form.redraw_graft = "light"; vm.form.redraw_cast_fix = true; await vm.$nextTick();
+        setTimeout(() => { const e = document.querySelector(".graft-row"); if (!e) window.__errors.push("show-redraw-light: no 🌗 menu"); else e.scrollIntoView({ block: "center" }); }, 300); }],
       ["show-paint-clear", async (vm) => { vm.session.shift(); vm.tab = "paint"; await vm.$nextTick(); await vm.paintOpen("/tmp/sl_before.png"); vm.paint.name = vm.paint.name || "sl_before.png";
         setTimeout(() => { if (!document.querySelector(".paint-clear")) window.__errors.push("show-paint-clear: no Clear canvas button"); }, 600); }],
       ["show-paint-cleared", (vm) => { vm.paintClear(); setTimeout(() => { if (!document.querySelector(".paint-empty")) window.__errors.push("show-paint-cleared: not cleared"); }, 300); }],

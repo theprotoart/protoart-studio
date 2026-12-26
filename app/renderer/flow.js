@@ -3247,6 +3247,7 @@
                                          sampler: n.sampler || "", num_images: 1, fast: false, enhance_prompt: false, var_strength: 0,
                                          prompt: words || this.form.prompt, loras: [], ...over });
           delete args.regions; delete args.pose_image; delete args.control; delete args.control_image;
+          args.redraw_graft = over.redraw_graft || "all"; args.redraw_cast_fix = !!over.redraw_cast_fix;  // 🌗 🎨 (Redraw steps set them)
           if (mask) args.mask = mask;  // 🎯 after Select: only the selected part is redrawn
           return extras(args);
         };
@@ -3259,7 +3260,7 @@
           return run("generate", extras(args));
         }
         if (n.type === "paint") return this.paintHeadless(path, n.look || "oil", n.paintOpts || {});  // 🖌 in the window itself, no job
-        if (n.type === "redraw") return run("generate", fromPicture({}));
+        if (n.type === "redraw") return run("generate", fromPicture({ redraw_graft: n.graft || "all", redraw_cast_fix: !!n.castFix }));
         if (n.type === "hires") {  // enlarged, then a light redraw at the new size
           const dims = await this.flowDims(path);
           const size = Logic.hiresSize(dims[0], dims[1], n.scale, m.family === "sd15" ? 1536 : 2048);

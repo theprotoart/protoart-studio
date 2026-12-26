@@ -133,3 +133,28 @@ def test_keep_the_original_light():
     assert g[48, 90].sum() > g[48, 5].sum() + 60 and g[48, 90][2] > g[48, 90][0]  # the light from the left, still blue
     assert cm.graft(flat, orig, Image.new("L", (w, h), 255), "all") is flat
     assert 'args.get("graft") in ("light", "texture")' in ENG
+
+
+def test_redraws_keep_the_light_and_lose_the_drift(tmp_path=None):
+    import tempfile
+    import numpy as np
+    import cv2
+    from PIL import Image
+    import engine
+    rng = np.random.default_rng(1)
+    base = cv2.GaussianBlur((rng.random((160, 160, 3)) * 255).astype(np.uint8), (0, 0), 2)
+    d = Path(tempfile.mkdtemp())
+    Image.fromarray(base).save(d / "orig.png")
+    drift = base.astype(np.float32)
+    drift[..., 0] *= 1.15
+    drift[..., 2] *= 0.85
+    out = Image.fromarray(np.clip(drift, 0, 255).astype(np.uint8))
+    e = engine.Engine.__new__(engine.Engine)
+    same = e._redraw_finish(out, {"init_image": str(d / "orig.png")})
+    assert same is out  # nothing asked: nothing done
+    fixed = e._redraw_finish(out, {"init_image": str(d / "orig.png"), "redraw_cast_fix": True, "redraw_graft": "light"})
+    assert np.abs(np.asarray(fixed).astype(float) - base).mean() < np.abs(drift - base).mean() / 3
+    eng = (ROOT / "backend" / "engine.py").read_text()
+    assert eng.count("self._redraw_finish(image, args") == 3
+    flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    assert "redraw_graft: n.graft" in flow and "form.redraw_cast_fix" in HTML

@@ -2454,6 +2454,32 @@ class Engine:
         self.release_memory()
         return results
 
+    def _redraw_finish(self, image, args, mask=None):
+        """🎨 🌗 After an image-to-image redraw or an inpaint (any model: Z-Image, ERNIE, SDXL…): the colour drift taken
+        off where nothing was meant to change (`redraw_cast_fix`), and inside what changed the original's broad light
+        kept (`redraw_graft`: "light" / "texture"). Nothing is done unless asked."""
+        graft = args.get("redraw_graft") if args.get("redraw_graft") in ("light", "texture") else None
+        if not (graft or args.get("redraw_cast_fix")) or not args.get("init_image") or image.mode == "RGBA":
+            return image
+        try:
+            import color_match
+            import pictures
+            from PIL import Image, ImageOps
+            orig = ImageOps.exif_transpose(Image.open(pictures.prepare(args["init_image"]))).convert("RGB")
+            if orig.size != image.size:
+                orig = orig.resize(image.size, Image.LANCZOS)
+            if args.get("redraw_cast_fix"):
+                image, moved = color_match.fix_cast(image, orig)
+                print(f"[engine] redraw colour drift taken off: {moved}", flush=True)
+            if graft:
+                area = (mask.convert("L").resize(image.size) if mask is not None
+                        else change_matte(orig, image, Image.new("L", image.size, 255)))
+                if area is not None:
+                    image = color_match.graft(image, orig, area, graft)
+        except Exception as e:  # noqa: BLE001
+            print("[engine] redraw colour / light skipped:", e, flush=True)
+        return image
+
     def _generate_mlx(self, args, model_id, spec, prompt, negative, width, height, steps, cfg, n, seed,
                       original_prompt, force=False):
         """ERNIE and FLUX on the fast engine (MLX worker process)."""
@@ -2656,6 +2682,8 @@ class Engine:
                 if redux:
                     settings["redux"] = {"pictures": redux["names"], "strength": round(redux["strengths"][0], 2),
                                          "by": "FLUX.1 Redux", "licence": "FLUX.1 [dev] Non-Commercial"}
+                if mlx_init and not pose:  # 🎨 🌗 (Image to image on the fast engine)
+                    image = self._redraw_finish(image, args)
                 if args.get("_raw"):  # a step of a bigger job (regions on the fast engine): not saved on its own
                     results.append({"image": image, "seed": img_seed, "seconds": round(secs, 1), "settings": settings})
                     continue
@@ -6001,6 +6029,8 @@ class Engine:
                     settings["face_restore"] = face_info
                 if args.get("grid_cell"):
                     settings["grid_cell"] = args["grid_cell"]
+                if init_image is not None and not outpaint:  # 🎨 🌗
+                    image = self._redraw_finish(image, args, mask)
                 path = self._save(image, settings)
                 settings.update(look_info(args))
                 kind = ("outpaint" if outpaint else "inpaint") if mask is not None else \
@@ -6796,6 +6826,8 @@ class Engine:
                 settings["face_restore"] = face_info
             if args.get("grid_cell"):
                 settings["grid_cell"] = args["grid_cell"]
+            if init_image is not None and not outpaint:  # 🎨 🌗
+                image = self._redraw_finish(image, args, mask)
             path = self._save(image, settings)
             kind = ("outpaint" if outpaint else "inpaint") if mask is not None else \
                 ("img2img" if (init_image is not None or control) else "generated")
