@@ -28,6 +28,7 @@
         CPS_FADES: (window.ComposeLogic || {}).FADES || [],
         CPS_PALETTES: (window.ComposeLogic || {}).PALETTES || [],
         CPS_SURF_BLENDS: (window.ComposeLogic || {}).SURF_BLENDS || [],
+        cpsBifLive: null,  // (a Blend if handle being dragged)
       };
     },
     methods: {
@@ -35,13 +36,14 @@
         let last = {};
         try { last = JSON.parse(localStorage.getItem("protoart.compose")) || {}; } catch (e) { last = {}; }
         const m = MODES.some((x) => x.id === mode) ? mode : "double";
-        S.base = S.top = S.mask = null;
+        S.base = S.top = S.mask = null; S.undo = [];
+        if (!S.keyFn) { S.keyFn = (e) => this.cpsKey(e); window.addEventListener("keydown", S.keyFn, true); }
         this.cps = { mode: m, o: JSON.parse(JSON.stringify(Object.assign({}, DEF[m], last[m] || {}))), basePath: "", baseName: "", topPath: "", topName: "",
-                     busy: false, msg: "", saved: null, drag: null, w: 0, h: 0, painting: false, steps: 0, modelTick: 0, zoom: 1 };
+                     busy: false, msg: "", saved: null, drag: null, w: 0, h: 0, painting: false, steps: 0, modelTick: 0, zoom: 1, cursor: null, undoN: 0 };
         if (m === "surface") this.cps.o.corners = (last.surface && last.surface.corners) || DEF.surface.corners.map((c) => c.slice());
         if (path) this.cpsLoad("base", path); else this.$nextTick(() => this.cpsDraw());
       },
-      cpsClose() { S.token++; S.base = S.top = S.mask = S.model = S.preModel = null; this.cps = null; },
+      cpsClose() { S.token++; S.base = S.top = S.mask = S.model = S.preModel = null; S.undo = []; if (S.keyFn) { window.removeEventListener("keydown", S.keyFn, true); S.keyFn = null; } this.cps = null; },
       cpsMode(m) {
         if (!this.cps || this.cps.mode === m) return;
         let last = {};
@@ -141,6 +143,8 @@
       },
       // 🎚 Blend if: two bars (this picture, the photo under it) with 4 handles each [lo0, lo1, hi1, hi0], 0..255
       cpsBif(which) {
+        const live = this.cpsBifLive;
+        if (live && live.which === which) return live.a.slice();
         const b = (this.cps && this.cps.o.bif) || {};
         return (b[which] || [0, 0, 255, 255]).slice();
       },
@@ -158,8 +162,10 @@
         const mate = idx === 0 ? 1 : idx === 1 ? 0 : idx === 2 ? 3 : 2;
         const together = !split && start[idx] === start[mate];
         e.currentTarget.setPointerCapture?.(e.pointerId);
+        let pending = null, last = 0, timer = 0;
+        const push = () => { timer = 0; last = performance.now(); if (pending) { const p = pending; pending = null; this.cpsBifSet(which, p); } };
         const move = (ev) => {
-          const v = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 255, a = this.cpsBif(which);
+          const v = Math.max(0, Math.min(255, ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 255)), a = pending ? pending.slice() : this.cpsBif(which);
           const lo = idx < 2, clampV = (x) => lo ? Math.min(x, Math.min(a[2], a[3])) : Math.max(x, Math.max(a[0], a[1]));
           a[idx] = clampV(v);
           if (together) a[mate] = a[idx];
@@ -167,9 +173,15 @@
           else if (idx === 1 && a[1] < a[0]) a[0] = a[1];
           else if (idx === 2 && a[2] > a[3]) a[3] = a[2];
           else if (idx === 3 && a[3] < a[2]) a[2] = a[3];
-          this.cpsBifSet(which, a);
+          pending = a.map((x) => Math.round(x));
+          this.cpsBifLive = { which, a: pending };  // (the handles follow the pointer at once; the picture catches up)
+          const wait = 80 - (performance.now() - last);
+          if (wait <= 0) push(); else if (!timer) timer = setTimeout(push, wait);
         };
-        const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+        const up = () => {
+          window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+          clearTimeout(timer); push(); this.cpsBifLive = null;
+        };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
       },
@@ -343,6 +355,25 @@
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
       },
+      // 🖌 the brush's size as a ring under the pointer (in % of the picture, so it follows zoom)
+      cpsBrushRing(px, py) {
+        const c = this.cps, cv = this.$refs.cpsCanvas;
+        if (!c || !cv || !c.w) return null;
+        const r = Math.max(4, (c.o.brush || 0.04) * Math.max(c.w, c.h));  // (the same radius cpsBrushDown paints with)
+        return { x: px * 100, y: py * 100, d: (2 * r / c.w) * 100 };
+      },
+      cpsBrushHover(ev) {
+        const c = this.cps;
+        if (!c || !c.painting) { if (c && c.cursor) c.cursor = null; return; }
+        const [x, y] = this.cpsPoint(ev);
+        c.cursor = this.cpsBrushRing(x, y);
+      },
+      cpsBrushShow() {  // moving the size slider: the ring in the middle of the picture (or where the pointer last was)
+        const c = this.cps;
+        if (!c) return;
+        const at = c.cursor ? [c.cursor.x / 100, c.cursor.y / 100] : [0.5, 0.5];
+        c.cursor = this.cpsBrushRing(at[0], at[1]);
+      },
       // 🖌 🎞 brush the second picture out (or back in): white = shows, black = hidden, kept at the preview's size
       cpsBrushDown(ev) {
         const c = this.cps;
@@ -365,12 +396,38 @@
           c.saved = null;
           this.cpsDraw();
         };
-        dab(ev);
-        const up = () => { window.removeEventListener("pointermove", dab); window.removeEventListener("pointerup", up); };
-        window.addEventListener("pointermove", dab);
+        this.cpsMaskKeep(true);  // ↶ (what it was before this stroke)
+        const dabRing = (e) => { dab(e); const [x, y] = this.cpsPoint(e); c.cursor = this.cpsBrushRing(x, y); };
+        dabRing(ev);
+        const up = () => { window.removeEventListener("pointermove", dabRing); window.removeEventListener("pointerup", up); };
+        window.addEventListener("pointermove", dabRing);
         window.addEventListener("pointerup", up);
       },
-      cpsMaskClear() { S.mask = null; if (this.cps) { this.cps.saved = null; this.cpsDraw(); } },
+      // ↶ brush undo: the brushing as it was before each stroke (and before clear), up to 30 back
+      cpsMaskKeep(copy) {
+        if (!S.undo) S.undo = [];
+        let snap = null;
+        if (copy && S.mask) { snap = window.ComposeLogic.mk(S.mask.width, S.mask.height); snap.getContext("2d").drawImage(S.mask, 0, 0); }
+        S.undo.push(snap);
+        if (S.undo.length > 30) S.undo.shift();
+        if (this.cps) this.cps.undoN = S.undo.length;
+      },
+      cpsMaskUndo() {
+        if (!this.cps || !S.undo || !S.undo.length) return;
+        S.mask = S.undo.pop();
+        this.cps.undoN = S.undo.length;
+        this.cps.saved = null;
+        this.cpsDraw();
+      },
+      cpsMaskClear() { if (S.mask) this.cpsMaskKeep(true); S.mask = null; if (this.cps) { this.cps.saved = null; this.cpsDraw(); } },
+      cpsKey(e) {  // ⌘Z / Ctrl+Z in the Compose window: the last brush stroke undone
+        if (!this.cps || !(e.metaKey || e.ctrlKey) || e.shiftKey || String(e.key).toLowerCase() !== "z") return;
+        const t = e.target;
+        if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !["range", "checkbox", "button"].includes(t.type)))) return;  // (the words box keeps its own undo)
+        if (!S.undo || !S.undo.length) return;
+        e.preventDefault(); e.stopPropagation();
+        this.cpsMaskUndo();
+      },
       cpsRemember() {
         if (!this.cps) return;
         let last = {};

@@ -1570,7 +1570,22 @@ const CHECK = `
         if (!vm.cpsBifSplit("under") || vm.cpsBifSplit("top")) window.__errors.push("compose-corner-arrow: split state");
         vm.cpsBifSplitToggle("top"); const t = vm.cpsBif("top"); if (!(t[0] < t[1] && t[2] < t[3])) window.__errors.push("compose-corner-arrow: split didn't part the halves " + t);
         vm.cpsBifSplitToggle("top"); vm.cpsBifSplitToggle("top"); vm.cpsBifSplitToggle("top"); const j = vm.cpsBif("top"); if (j[0] !== j[1] || j[2] !== j[3]) window.__errors.push("compose-corner-arrow: join " + j);
-        document.querySelector(".cps-bif").open = true; document.querySelector(".cps-bif").scrollIntoView(); }],
+        document.querySelector(".cps-bif").open = true; document.querySelector(".cps-bif").scrollIntoView();
+        await vm.$nextTick(); const bars = [...document.querySelectorAll(".cps-bif-bar")].map((b) => Math.round(b.getBoundingClientRect().width));
+        if (bars.length >= 2 && bars[0] !== bars[1]) window.__errors.push("compose-corner-arrow: Blend if bars differ in width " + bars);
+        vm.cps.painting = true; vm.cps.o.brush = 0.08; vm.cpsBrushShow(); await vm.$nextTick();
+        const ring = document.querySelector(".cps-brush-ring"), cv = document.querySelector(".cps-canvas");
+        if (!ring) window.__errors.push("compose-corner-arrow: no brush ring");
+        else { const want = 2 * 0.08 * Math.max(vm.cps.w, vm.cps.h) / vm.cps.w * cv.getBoundingClientRect().width, got = ring.getBoundingClientRect().width;
+               if (Math.abs(want - got) > 3) window.__errors.push("compose-corner-arrow: ring " + got + " want " + want); }
+        // ↶ a stroke, then undo
+        const r = cv.getBoundingClientRect(), stage = document.querySelector(".cps-stage");
+        stage.dispatchEvent(new PointerEvent("pointerdown", { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, pointerId: 1 }));
+        window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
+        if (vm.cps.undoN !== 1) window.__errors.push("compose-corner-arrow: undo count " + vm.cps.undoN);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true }));
+        if (vm.cps.undoN !== 0) window.__errors.push("compose-corner-arrow: ⌘Z didn't undo");
+        await vm.$nextTick(); }],
       ["compose-draw", async (vm) => {
         const c = document.createElement("canvas"); c.width = 700; c.height = 800; const x = c.getContext("2d");
         for (let i = 0; i < 8; i++) { x.fillStyle = "#9a9a9a"; x.fillRect(0, i * 100, 700, 70); x.fillStyle = "#5c5c5c"; x.fillRect(0, i * 100 + 70, 700, 30); }

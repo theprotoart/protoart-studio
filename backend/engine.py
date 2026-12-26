@@ -5504,6 +5504,14 @@ class Engine:
         print(f"[timing] 🎨 Kandinsky ImageSR: {time.time() - started:.0f}s {info}", flush=True)
         return out
 
+    def _mlx_ready(self):
+        """The fast engine (its own process), made if this backend hasn't used it yet, and installed."""
+        import mlx_engine
+        if self.mlx is None:
+            self.mlx = mlx_engine.MlxEngine(self.emit, self.cancel_event, self.pause_event)
+        self.mlx.install()
+        return self.mlx
+
     def seedvr2_upscale(self, image, factor=2.0, size="3b"):
         """🌱 SeedVR2 3B (ByteDance, Apache-2.0) in the fast engine: factor× bigger with real detail made up (a few
         minutes on 8 GB). Everything else is let go first; the worker lets SeedVR2 go after."""
@@ -5516,7 +5524,7 @@ class Engine:
         image.convert("RGB").save(tin)
         self.unload()
         self.loaded_key = None
-        self.mlx.install()
+        self._mlx_ready()  # (a fresh backend has no fast engine yet: SeedVR2 as a Chain's first fast job failed)
         started = time.time()
         try:
             self.mlx.request({"cmd": "seedvr2", "image": str(tin), "out": str(tout), "factor": float(factor), "size": size,
@@ -5624,7 +5632,7 @@ class Engine:
         if args.get("detailed") or image:
             self.unload()  # FIBO-vlm alone peaks at ~8.5 GB: nothing else in memory
             self.loaded_key = None
-            self.mlx.install()
+            self._mlx_ready()
             try:
                 ev = self.mlx.request({"cmd": "fibo_caption", "prompt": prompt, "seed": args.get("seed") or 42,
                                        "image": image, "allow_download": net.is_online()},

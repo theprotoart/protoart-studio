@@ -9309,6 +9309,7 @@
   <!-- 🧪 Compose: 🎞 Double exposure · 🧷 Place on a surface · 🔥 Fire trail (compose_tool.js, compose_engine.js) -->
   <div v-if="cps" class="crop-backdrop paint-backdrop" @keydown.esc="cpsClose()" @dragover.prevent @drop.prevent="cpsDrop($event)">
     <div class="paint-modal cps-modal" role="dialog" aria-label="Compose">
+      <div class="cps-left">
       <div class="paint-view cps-view" :class="{zoomed: (cps.zoom || 1) > 1, 'zoomed-out': (cps.zoom || 1) < 1}" @wheel="cpsZoomWheel($event)">
         <div class="cps-zoom" @pointerdown.stop>
           <button class="ghost small" @click="cpsZoomBy(-1)" title="Zoom out: see past the photo's edges, to drag a corner where the wall or road really ends">−</button>
@@ -9316,17 +9317,41 @@
           <button class="ghost small" @click="cpsZoomBy(1)" title="Zoom in, to place points exactly (scroll to move around)">＋</button>
           <button class="ghost small" @click="cps.zoom = 1" title="Fit the photo in the window">Fit</button>
         </div>
-        <div class="cps-stage" :style="{zoom: cps.zoom || 1}" :class="{brushing: cps.painting && ((cps.mode === 'double' && cpsHas('top')) || cps.mode === 'surface')}" @pointerdown="cpsBrushDown($event)">
+        <div class="cps-stage" :style="{zoom: cps.zoom || 1}" :class="{brushing: cps.painting && ((cps.mode === 'double' && cpsHas('top')) || cps.mode === 'surface')}" @pointerdown="cpsBrushDown($event)"
+             @pointermove="cpsBrushHover($event)" @pointerleave="cps.cursor = null">
           <canvas ref="cpsCanvas" class="cps-canvas"></canvas>
           <svg v-if="cps.mode !== 'double'" class="cps-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
             <path v-if="cps.mode === 'fire'" :d="cpsCurve()" class="cps-curve" vector-effect="non-scaling-stroke"></path>
             <polygon v-if="cps.mode === 'surface'" :points="cpsQuad()" class="cps-quad" vector-effect="non-scaling-stroke"></polygon>
             <line v-for="(l, i) in cpsFoldLines()" :key="'fold' + i" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2" class="cps-quad cps-fold" vector-effect="non-scaling-stroke"></line>
           </svg>
+          <i v-if="cps.painting && cps.cursor" class="cps-brush-ring" :class="{show: cps.o.brushHide === false}"
+             :style="{left: cps.cursor.x + '%', top: cps.cursor.y + '%', width: cps.cursor.d + '%'}"></i>
           <button v-for="h in cpsHandles()" :key="h.id" class="cps-handle" :class="'h-' + h.id" :style="{left: (h.x * 100) + '%', top: (h.y * 100) + '%'}"
                   @pointerdown="cpsHandleDown($event, h)" :title="'Drag: ' + h.label" :aria-label="'Drag ' + h.label">{{ h.label.length <= 2 ? h.label : '' }}</button>
         </div>
         <div class="paint-badges"><span v-if="cps.busy || cps.msg" class="paint-busy">{{ cps.msg || 'drawing…' }}</span></div>
+      </div>
+      <div v-if="cps.mode !== 'fire'" class="cps-dock">
+          <details class="cps-bif cps-bif-dock" :open="cpsBifOn() || cps.bifOpen" @toggle="cps.bifOpen = $event.target.open">
+            <summary title="Show the picture only where it, or the photo under it, is light enough or dark enough. ⇹ Split (or ⌥ Option-drag) breaks a handle in two for a soft fade; double-click a split handle to join it">🎚 Blend if <span class="hint">{{ cpsBifOn() ? '(on)' : '(show it only on light or dark parts)' }}</span>
+              <span class="hint cps-bif-tip">drag <b>Underlying photo</b>'s dark handle right and the photo's dark gaps and shadows show through · <b>⇹ Split</b> (or ⌥-drag) for a soft fade · double-click a split handle to join it</span></summary>
+            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. <b>⇹ Split</b> (or ⌥ Option-drag) breaks each handle into two halves: between them it fades in gradually instead of a hard cut. Double-click a split handle to join it again.</div>
+            <div class="cps-bif-cols">
+            <div v-for="row in [['top', 'This picture'], ['under', 'Underlying photo']]" :key="row[0]" class="cps-bif-row">
+              <span class="cps-bif-name">{{ row[1] }}</span>
+              <div class="cps-bif-bar">
+                <i v-for="(v, hi) in cpsBif(row[0])" :key="hi" class="cps-bif-h" :class="'h' + hi" :style="{left: (v / 255 * 100) + '%'}"
+                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" @dblclick.stop="cpsBifJoin(row[0], hi < 2 ? 0 : 1)"
+                   :title="(hi < 2 ? 'Dark' : 'Light') + ' handle' + ([0, 3].includes(hi) ? ' (outer half: fully hidden past here)' : ' (inner half: fully shown past here)') + ': ' + Math.round(v) + '. Split it to fade between the halves; double-click to join them'"></i>
+              </div>
+              <span class="cps-bif-val">{{ cpsBifLabel(row[0]) }}</span>
+              <button class="ghost small cps-bif-split" :class="{on: cpsBifSplit(row[0])}" @click="cpsBifSplitToggle(row[0])" title="Split each handle into two halves you drag separately: between the halves the picture fades in gradually, for a smoother, more refined blend. Press again to join them">⇹ Split</button>
+            </div>
+            </div>
+            <button class="link small" @click="cpsBifReset()">reset</button>
+          </details>
+      </div>
       </div>
       <div class="paint-side">
         <div class="paint-head"><h3>🧪 {{ cpsModeInfo().icon }} {{ cpsModeInfo().label }}</h3><button class="ghost small" @click="cpsClose()" title="Close (Esc)">✕</button></div>
@@ -9382,21 +9407,6 @@
           <div class="paint-slider"><span class="paint-sl-name">Blend</span><select :value="cps.o.blend" @change="cpsSetO('blend', $event.target.value)">
             <option v-for="b in CPS_BLENDS" :key="b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></div>
           <div class="hint">{{ (CPS_BLENDS.find((b) => b[0] === cps.o.blend) || [])[2] }}</div>
-          <details class="cps-bif" :open="cpsBifOn()">
-            <summary>🎚 Blend if <span class="hint">{{ cpsBifOn() ? '(on)' : '(show it only on light or dark parts)' }}</span></summary>
-            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. <b>⇹ Split</b> (or ⌥ Option-drag) breaks each handle into two halves: between them it fades in gradually instead of a hard cut. Double-click a split handle to join it again.</div>
-            <div v-for="row in [['top', 'This picture'], ['under', 'Underlying photo']]" :key="row[0]" class="cps-bif-row">
-              <span class="cps-bif-name">{{ row[1] }}</span>
-              <div class="cps-bif-bar">
-                <i v-for="(v, hi) in cpsBif(row[0])" :key="hi" class="cps-bif-h" :class="'h' + hi" :style="{left: (v / 255 * 100) + '%'}"
-                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" @dblclick.stop="cpsBifJoin(row[0], hi < 2 ? 0 : 1)"
-                   :title="(hi < 2 ? 'Dark' : 'Light') + ' handle' + ([0, 3].includes(hi) ? ' (outer half: fully hidden past here)' : ' (inner half: fully shown past here)') + ': ' + Math.round(v) + '. Split it to fade between the halves; double-click to join them'"></i>
-              </div>
-              <span class="cps-bif-val">{{ cpsBifLabel(row[0]) }}</span>
-              <button class="ghost small cps-bif-split" :class="{on: cpsBifSplit(row[0])}" @click="cpsBifSplitToggle(row[0])" title="Split each handle into two halves you drag separately: between the halves the picture fades in gradually, for a smoother, more refined blend. Press again to join them">⇹ Split</button>
-            </div>
-            <button class="link small" @click="cpsBifReset()">reset</button>
-          </details>
 
           <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Size</span><span class="paint-sl-end">Small</span><input type="range" min="0.2" max="3" step="0.01" :value="cps.o.scale" @input="cpsSetO('scale', +$event.target.value)"><span class="paint-sl-end">Big</span></div>
@@ -9412,8 +9422,9 @@
             <button class="ghost small" :class="{on: cps.painting}" :disabled="!cpsHas('top')" @click="cps.painting = !cps.painting" title="Paint on the picture to hide the top picture there (or bring it back)">🖌 {{ cps.painting ? 'Brushing (drag on the picture)' : 'Brush it in or out' }}</button>
             <template v-if="cps.painting">
               <span class="seg"><button :class="{on: cps.o.brushHide}" @click="cps.o.brushHide = true">Hide</button><button :class="{on: !cps.o.brushHide}" @click="cps.o.brushHide = false">Show</button></span>
-              <input type="range" min="0.02" max="0.3" step="0.01" v-model.number="cps.o.brush" title="Brush size" aria-label="Brush size">
-              <button class="link small" @click="cpsMaskClear()">clear</button>
+              <input type="range" min="0.02" max="0.3" step="0.01" v-model.number="cps.o.brush" @input="cpsBrushShow()" title="Brush size (a ring on the picture shows it)" aria-label="Brush size">
+              <button class="ghost small" :disabled="!cps.undoN" @click="cpsMaskUndo()" title="Undo the last brush stroke (⌘Z)">↶ Undo</button>
+              <button class="link small" @click="cpsMaskClear()" title="Take all the brushing off (↶ Undo brings it back)">clear</button>
             </template>
           </div>
         </template>
@@ -9443,25 +9454,11 @@
             <button class="ghost small" :class="{on: cps.painting}" @click="cps.painting = !cps.painting" title="Brush over things standing in front of the surface (railings, stairs, pipes, plants) so the picture goes behind them. Show brings the picture back">🖌 {{ cps.painting ? 'Brushing (drag on the picture)' : 'Keep things in front' }}</button>
             <template v-if="cps.painting">
               <span class="seg"><button :class="{on: cps.o.brushHide !== false}" @click="cps.o.brushHide = true">In front</button><button :class="{on: cps.o.brushHide === false}" @click="cps.o.brushHide = false">Show</button></span>
-              <input type="range" min="0.01" max="0.2" step="0.005" :value="cps.o.brush || 0.04" @input="cps.o.brush = +$event.target.value" title="Brush size" aria-label="Brush size">
-              <button class="link small" @click="cpsMaskClear()">clear</button>
+              <input type="range" min="0.01" max="0.2" step="0.005" :value="cps.o.brush || 0.04" @input="cps.o.brush = +$event.target.value; cpsBrushShow()" title="Brush size (a ring on the picture shows it)" aria-label="Brush size">
+              <button class="ghost small" :disabled="!cps.undoN" @click="cpsMaskUndo()" title="Undo the last brush stroke (⌘Z)">↶ Undo</button>
+              <button class="link small" @click="cpsMaskClear()" title="Take all the brushing off (↶ Undo brings it back)">clear</button>
             </template>
           </div>
-          <details class="cps-bif" :open="cpsBifOn()">
-            <summary>🎚 Blend if <span class="hint">{{ cpsBifOn() ? '(on)' : '(show it only on light or dark parts)' }}</span></summary>
-            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. <b>⇹ Split</b> (or ⌥ Option-drag) breaks each handle into two halves: between them it fades in gradually instead of a hard cut. Double-click a split handle to join it again.</div>
-            <div v-for="row in [['top', 'This picture'], ['under', 'Underlying photo']]" :key="row[0]" class="cps-bif-row">
-              <span class="cps-bif-name">{{ row[1] }}</span>
-              <div class="cps-bif-bar">
-                <i v-for="(v, hi) in cpsBif(row[0])" :key="hi" class="cps-bif-h" :class="'h' + hi" :style="{left: (v / 255 * 100) + '%'}"
-                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" @dblclick.stop="cpsBifJoin(row[0], hi < 2 ? 0 : 1)"
-                   :title="(hi < 2 ? 'Dark' : 'Light') + ' handle' + ([0, 3].includes(hi) ? ' (outer half: fully hidden past here)' : ' (inner half: fully shown past here)') + ': ' + Math.round(v) + '. Split it to fade between the halves; double-click to join them'"></i>
-              </div>
-              <span class="cps-bif-val">{{ cpsBifLabel(row[0]) }}</span>
-              <button class="ghost small cps-bif-split" :class="{on: cpsBifSplit(row[0])}" @click="cpsBifSplitToggle(row[0])" title="Split each handle into two halves you drag separately: between the halves the picture fades in gradually, for a smoother, more refined blend. Press again to join them">⇹ Split</button>
-            </div>
-            <button class="link small" @click="cpsBifReset()">reset</button>
-          </details>
           <div class="paint-slider"><span class="paint-sl-name">Photo's shading</span><span class="paint-sl-end">None</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.shade" @input="cpsSetO('shade', +$event.target.value)" title="The photo's shadows and texture showing through, as if it were painted on"><span class="paint-sl-end">Strong</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Worn paint</span><span class="paint-sl-end">Fresh</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.wear" @input="cpsSetO('wear', +$event.target.value)" title="The ground showing through the paint in its dark grain"><span class="paint-sl-end">Worn</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>

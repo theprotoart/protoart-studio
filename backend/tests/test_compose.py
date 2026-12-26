@@ -81,9 +81,12 @@ def test_blend_if():
     eng = (R / "compose_engine.js").read_text()
     assert "a *= bifAlpha(bif, cr, cg, cb, B[j], B[j + 1], B[j + 2])" in eng and "applyBlendIf(t, out, W, H, o.bif)" in eng
     html, tool = (R / "index.html").read_text(), (R / "compose_tool.js").read_text()
-    assert html.count('class="cps-bif"') == 2 and "cpsBifDown(" in tool and "e.altKey" in tool
-    assert html.count("cpsBifSplitToggle(row[0])") == 2 and "cpsBifJoin(" in html and "this.cpsBifSplit(which)" in tool
-    assert "photoshop" not in html.split('class="cps-bif"')[1].split("</details>")[0].lower()
+    assert html.count('class="cps-bif cps-bif-dock"') == 1 and 'class="cps-dock"' in html and "cpsBifDown(" in tool and "e.altKey" in tool
+    assert html.count("cpsBifSplitToggle(row[0])") == 1 and "cpsBifJoin(" in html and "this.cpsBifSplit(which)" in tool
+    assert "photoshop" not in html.split('class="cps-bif cps-bif-dock"')[1].split("</details>")[0].lower()
+    # 🖌 the brush's size as a ring, ↶ undo (⌘Z); 🎚 the bar keeps its width, and dragging draws at most every 80 ms
+    assert "cpsBrushRing(" in tool and 'class="cps-brush-ring"' in html and "cpsMaskUndo()" in html and "cpsKey(e)" in tool
+    assert "cpsBifLive" in tool and "80 - (performance.now() - last)" in tool
 
 
 def test_corner_words_meet():
