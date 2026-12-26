@@ -2598,6 +2598,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>🌀 Hidden picture from a photo or painting</b> (Image to image and Chain): the Optical Illusion LoRA hides <i>black-and-white shapes</i>, so a colour picture given as it is (a dragon scene, say) just came back redrawn, not hidden. <b>◐ Make it black and white first</b> (on) now turns it into a bold black-and-white stencil, its layout kept, before it's hidden; a picture that's already black and white (a logo, a QR code, a word) goes in as it is.",
               "<b>Fixed</b>: ⛓ Hidden picture's <b>Hide it in</b> box couldn't be changed while a chain was running (it was greyed out, and the step redrawing put the old scene back as you typed). It takes what you type at once now, and if you write your own words in the words box, the scene box follows them.",
               "<b>🖼 Picture look for every model</b> (Create, under the prompt): Z-Image, ERNIE, FLUX.2 Klein, Qwen, Krea 2 and the others now get a Picture look too. Drop a picture and its look (medium, light, colours, texture, not what's in it) is read into words you can change; <b>＋ Add to my prompt</b> puts them at the end of your prompt. FLUX.1 keeps 🧲 Redux and SD 1.5 / SDXL 🖼 Instant look, which take the picture itself.",
               "<b>🌀 Hidden picture in Chain</b>, just like Image to image's: ＋ Add a step → <b>＋ 🌀 Hidden picture</b> (or ＋ 🌀 Hidden picture under any picture step, or 📚 Templates → 🌀 Hidden picture). Choose the picture to hide (a shape, a word, a logo, a QR code or a photo), type the scene in <b>Hide it in</b> (“a beautiful Italian village”), pick <b>Draw with</b> FLUX.2 Klein 9B or Qwen-Image 2.1 and set <b>🌀 How visible</b> (Subtle · ★ Balanced · Bold). For a photo, <b>◼ Turn the picture into a black shape first…</b> adds that step before it." ] },
@@ -14160,17 +14161,18 @@ const protoartApp = createApp({
       const off = this.recipeLoraOff(r);  // 🎚 its LoRA turned off: the recipe's words alone, on the same model
       const l = off ? null : this.editRecipeLora(r), file = this.editRecipeFile(r);
       const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
+      const bw = r.id === "tf_illusion" ? { illusion_bw: this.form.illusion_bw !== false } : {};  // 🌀 ◐ a photo made black and white first
       if (file && file === this.recipeFiles(r).qwen21)  // 🌀 Qwen-Image 2.1 Edit with the recipe's Qwen version of the LoRA
-        return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "qwen21_turbo_mlx_q4" };
+        return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "qwen21_turbo_mlx_q4" };
       if (file && file === this.recipeFiles(r).krea2)  // 🎨 Krea 2 edits with the recipe's Krea 2 version (on top of its identity edit LoRA)
-        return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: this.form.edit_model, krea2_kind: "identity" };
-      if (r.h3) return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "h3_image",  // 🕺 MiniMax-H3's own
+        return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: this.form.edit_model, krea2_kind: "identity" };
+      if (r.h3) return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "h3_image",  // 🕺 MiniMax-H3's own
                          pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" };
       if (r.base9) {  // 🫥 a LoRA trained on Klein 9B Base: the Base model when it's on this Mac, else the fast 9B
         const base = (this.models || []).find((m) => m.id === "flux2_klein_base9b_mlx_q4");
-        return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: base && this.isInstalled(base) ? base.id : "flux2_klein9b_mlx_q4" };
+        return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: base && this.isInstalled(base) ? base.id : "flux2_klein9b_mlx_q4" };
       }
-      return { recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
+      return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
                edit_model: this.recipeIs9b(r, file) ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" };
     },
     async loadStoppedTraining() {  // ▶ Continue: the last stopped training, if its progress is still there

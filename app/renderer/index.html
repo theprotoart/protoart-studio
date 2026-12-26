@@ -2530,7 +2530,8 @@
                 <div class="fn-ill-ends"><span>🙈 more hidden</span><span>stands out 👁</span></div>
                 <div class="fn-ill-row"><span class="hint">Recommended</span>
                   <span class="seg small"><button v-for="pk in [[1.0, 'Subtle'], [1.25, '★ Balanced'], [1.5, 'Bold']]" :key="'ill' + pk[0]" :class="{on: Math.abs((n.recipeWeight || 1.25) - pk[0]) < 0.01}" :disabled="flow.running" @click="flowIllusionVisible(n, pk[0])">{{ pk[1] }}</button></span></div>
-                <button class="link small" :disabled="flow.running" @click="flowIllusionShapeFirst(n)" title="A photo or a busy picture hides best as a clean black shape on white: adds a ◼ Black shape step before this one">◼ Turn the picture into a black shape first…</button>
+                <label class="check" title="The Optical Illusion LoRA hides black-and-white shapes: a photo or painting is turned into a bold black-and-white stencil first (its layout kept); skipped when it already is black and white"><input type="checkbox" :checked="n.illusionBw !== false" @change="n.illusionBw = $event.target.checked; flowSave()"> ◐ Make it black and white first</label>
+                <button class="link small" :disabled="flow.running" @click="flowIllusionShapeFirst(n)" title="A photo or a busy picture hides best as a clean black shape on white: adds a ◼ Black shape step before this one">◼ Or add a Black shape step (with a Threshold)…</button>
               </div>
               <div v-if="['make', 'redraw', 'hires', 'edit', 'style', 'facedetail'].includes(n.type)" class="fn-enh">
                 <button class="link small" :disabled="flow.running || !!n.enhancing || !(n.prompt || '').trim() && !(form.prompt || '').trim()" @click="flowEnhance(n)"
@@ -5935,6 +5936,7 @@
                 <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!shp.lightIsShape" @change="shp.lightIsShape = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> Light parts are the shape</label>
               </template>
               <button v-else class="link small-link" @click="shapeFrom(form.init_image)" title="A photo or a drawing that isn't black on white yet: make it one, with a threshold slider">⬛ Turn this picture into a black shape…</button>
+              <label v-if="form.edit_recipe === 'tf_illusion'" class="check illusion-bw" title="The Optical Illusion LoRA hides black-and-white shapes: a photo or a painting given as it is just comes back redrawn. On: a picture that isn't black and white yet is turned into a bold black-and-white stencil first (its layout kept). Off: sent exactly as it is"><input type="checkbox" :checked="form.illusion_bw !== false" @change="form.illusion_bw = $event.target.checked"> ◐ Make it black and white first <small class="hint">(needed for photos and paintings; skipped when it already is)</small></label>
             </template>
 
             <template v-if="shp.how === 'word' && form.edit_recipe === 'tf_shape'">

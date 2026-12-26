@@ -750,6 +750,37 @@ def enhance_tiled(size, factor=2, tile_tokens=None):
     return (w * f / 8) * (h * f / 8) > float(tile_tokens or 9216)
 
 
+def is_black_and_white(image, share=0.85):
+    """Already a black-and-white shape (a stencil, a logo, a QR code, a drawn word)? Most pixels near black or white."""
+    import numpy as np
+    small = image.convert("L").resize((128, 128))
+    a = np.asarray(small, np.float32)
+    return float(((a < 50) | (a > 205)).mean()) >= share
+
+
+def illusion_stencil(image, detail=0.5):
+    """🌀 A picture as a bold black-and-white stencil for Hidden picture, at its own size and composition: grey,
+    softened (detail 0 = big simple blobs, 1 = finer), split in two by Otsu (global: bold masses, not local texture),
+    specks cleaned up.
+    Dark parts stay black; if almost everything came out black, it's flipped so the shape is black on white."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    g = np.asarray(image.convert("L"))
+    h, w = g.shape
+    detail = max(0.0, min(1.0, float(detail)))
+    sigma = max(1.0, max(w, h) / (120 + 280 * detail))
+    g = cv2.GaussianBlur(g, (0, 0), sigma)
+    _, bw = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    k = max(3, int(round(max(w, h) / 220)) | 1)
+    kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    bw = cv2.morphologyEx(bw, cv2.MORPH_OPEN, kern)
+    bw = cv2.morphologyEx(bw, cv2.MORPH_CLOSE, kern)
+    if (bw < 128).mean() > 0.7:  # (nearly all black: the light parts are the shape)
+        bw = 255 - bw
+    return Image.fromarray(bw).convert("RGB")
+
+
 def _gguf_unpack_others(model, dtype):
     """diffusers' GGUF loader only unpacks quantized weights inside Linear layers (GGUFLinear); a quantized weight
     anywhere else (ERNIE's x_embedder patch Conv2d in the Q6_K file) stayed packed bytes and the first step failed
@@ -9683,6 +9714,12 @@ class Engine:
             raise UserError("Describe the change in the prompt, e.g. “make the jacket red” or “turn it into a watercolour”.")
         src, image = self._source_picture(args)
         image = image.convert("RGB")
+        if args.get("recipe") == "tf_illusion" and args.get("illusion_bw", True) is not False and not is_black_and_white(image):
+            # 🌀 Hidden picture works from a black-and-white shape (the Optical Illusion LoRA was trained on those): a
+            # photo or a painting given as it is just came back redrawn. It's turned into a bold black-and-white
+            # stencil first (its composition kept), unless “◐ Make it black and white first” is off
+            image = illusion_stencil(image, float(args.get("illusion_detail") or 0.5))
+            self.emit({"type": "status", "msg": "🌀 Your picture was turned into a black-and-white stencil first (that's what gets hidden)."})
         if args.get("recipe") == "depth_ref" and not _looks_grey(image):  # 🌊 a photo, not a depth map yet: its depth first
             import numpy as np
             d = (self._depth_of(image, args.get("depth_model")) * 255).round().astype(np.uint8)

@@ -71,6 +71,25 @@ const MOCK = `
 
 // what counts as cut off: a button or control wider than its own box (text clipped), or reaching past the edge of
 // the panel / rack module it sits in
+// 💬 UI_TIPS=1: every visible button / control that shows no tip when pointed at (collected into out/tips-missing.json)
+const TIPS_AUDIT = `(() => {
+  const out = [];
+  if (!window.ProtoTips || !window.ProtoTips._find) return out;
+  const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== "hidden" && cs.display !== "none" && e.offsetParent !== null; };
+  for (const e of document.querySelectorAll("button, select, input[type=range], input[type=checkbox], [role=button], summary")) {
+    if (!vis(e) || e.disabled && e.tagName !== "BUTTON") continue;
+    const hit = window.ProtoTips._find(e);
+    if (hit && hit.text) continue;
+    const lab = (e.tagName === "INPUT" && e.closest("label") ? e.closest("label").textContent : e.tagName === "SELECT" ? (e.options[e.selectedIndex] || {}).text || "" : e.textContent || e.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 70);
+    out.push(e.tagName.toLowerCase() + ": " + (lab || "(no words) ." + String(e.className).split(" ")[0]));
+  }
+  return out;
+})()`;
+const TIPS_MISSING = new Map();
+const tipsAudit = async (page, where) => {
+  if (!process.env.UI_TIPS) return;
+  for (const t of await page.evaluate(TIPS_AUDIT)) { if (!TIPS_MISSING.has(t)) TIPS_MISSING.set(t, where); }
+};
 const CHECK = `
 (() => {
   const bad = [];
@@ -211,6 +230,7 @@ const CHECK = `
         }
         const name = `${width}-${t}${v ? "-" + v.toLowerCase().replace(/\W+/g, "-") : ""}`;
         await page.screenshot({ path: path.join(OUT, name + ".png"), fullPage: true });
+        await tipsAudit(page, name);
         const bad = await page.evaluate(CHECK);
         if (bad.length) {
           problems += bad.length;
@@ -790,7 +810,11 @@ const CHECK = `
                                              if (box.value !== "a clothing line with laundry" || !/clothing line/.test(e.prompt)) window.__errors.push("chain-hidden: typed scene lost: " + box.value); }
                                       vm.flow.running = false;
                                       e.prompt = "turn the image into a snowy harbour while preserving the outlines and shapes of the original image"; vm.flowIllusionFromWords(e);
-                                      if (e.scene !== "a snowy harbour") window.__errors.push("chain-hidden: words → scene " + e.scene); }],
+                                      if (e.scene !== "a snowy harbour") window.__errors.push("chain-hidden: words → scene " + e.scene);
+                                      vm.flowIllusionShapeFirst(e); await vm.$nextTick();
+                                      const sh = vm.flow.nodes.find((x) => x.type === "tool" && x.tool === "shape");
+                                      if (!sh || sh.x < 0 || sh.y <= e.y) window.__errors.push("chain-hidden: black shape step placed at " + (sh && [sh.x, sh.y]));
+                                      if (!document.querySelector(".fn-illusion input[type=checkbox]")) window.__errors.push("chain-hidden: no ◐ black-and-white tick"); }],
       ["chain-two-workflows", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
                                       const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";
@@ -1791,6 +1815,7 @@ const CHECK = `
         const nodes = await page.$$(".flow-node");
         for (let k = 0; k < nodes.length; k++) await nodes[k].screenshot({ path: path.join(dir, `${width}-${String(k).padStart(2, "0")}.png`) }).catch(() => {});
       }
+      await tipsAudit(page, name);
       const bad = await page.evaluate(CHECK);
       if (bad.length) {
         problems += bad.length;
@@ -1803,6 +1828,10 @@ const CHECK = `
     await page.close();
   }
   await browser.close();
+  if (process.env.UI_TIPS) {
+    fs.writeFileSync(path.join(OUT, "tips-missing.json"), JSON.stringify([...TIPS_MISSING].map(([t, w]) => ({ control: t, first_seen: w })), null, 1));
+    console.log(`💬 ${TIPS_MISSING.size} controls show no tip (out/tips-missing.json)`);
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(problems ? `\n${problems} layout problem(s); screenshots in ${OUT}` : `\nNo layout problems; screenshots in ${OUT}`);
   process.exit(problems ? 1 : 0);

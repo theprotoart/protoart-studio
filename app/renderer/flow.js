@@ -1113,13 +1113,15 @@
       flowIllusionShapeFirst(n) {  // ◼ a Black shape step put in before it (a photo turned into a clean black shape on white)
         if (this.flow.running) return;
         const l = this.flow.links.find((x) => x.to === n.id && (x.port || "in") === "in");
-        const t = this.flowAdd("tool", { x: n.x - nodeW(n) - 110, y: n.y + 340 }, false);
+        const el = typeof document !== "undefined" && document.querySelector(`[data-flow-node="${n.id}"]`);
+        const below = n.y + Math.max(340, (el && el.offsetHeight) || 0) + 140;  // (under this step, where you can see it: it went off the left edge)
+        const t = this.flowAdd("tool", { x: Math.max(30, n.x), y: below }, false);
         t.tool = "shape";
         if (l) { this.flow.links = this.flow.links.filter((x) => x !== l); this.flow.links.push({ from: l.from, to: t.id }); }
         this.flow.links.push({ from: t.id, to: n.id });
         this.flow.msg = "◼ A Black shape step now turns the picture into a black shape on white before it's hidden (its ⚙ settings: Threshold).";
         this.flowSave();
-        if (this.$nextTick) this.$nextTick(() => this.flowUnstack && this.flowUnstack([t.id]));
+        if (this.$nextTick) this.$nextTick(() => { if (this.flowUnstack) this.flowUnstack([t.id]); if (this.flowFocus) this.flowFocus(t.id); });
       },
       flowAddIllusion() {  // ＋ 🌀 Hidden picture on the bar: after the picked step (or a new 🖼 Picture step), cabled
         if (this.flow.running) return;
@@ -3234,7 +3236,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [...((this.flowMakeSize && this.flowMakeSize(n)) ? [this.flowMakeSize(n).w, this.flowMakeSize(n).h] : [f.width, f.height]), f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false, n.recipe === "tf_illusion" ? Number(n.recipeWeight) || 1.25 : ""] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false, n.recipe === "tf_illusion" ? [Number(n.recipeWeight) || 1.25, n.illusionBw !== false] : ""] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
@@ -3545,7 +3547,7 @@
           return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
-                                     ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
+                                     ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}), ...(r && r.id === "tf_illusion" ? { illusion_bw: n.illusionBw !== false } : {}),
                                      ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
                                      face_refs: n.faceRefs !== false && refs.length > 0, pixel_keep: this.form.pixel_keep !== false, ...pick,
                                      ...(n.graft && n.graft !== "all" ? { graft: n.graft } : {}) });
