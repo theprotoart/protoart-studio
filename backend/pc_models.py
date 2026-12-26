@@ -23,7 +23,7 @@ VRAM = {"flux": 24, "flux2": 13, "flux3": 16, "zimage": 16, "ernie": 16, "qwen21
 # stay usable by their id, for saved presets and chains, but aren't shown: `kept_as` hides them from the list)
 DUPLICATES = {"flux_schnell_mlx_q3": "flux_schnell_mlx_q4", "flux_schnell_mlx_q8": "flux_schnell_mlx_q4",
               "flux_dev_mlx_q4": "flux_dev_mlx_q8", "ideogram4_mlx_q3": "ideogram4_mlx_q4",
-              "krea2_turbo_mlx_mixed": "krea2_turbo_mlx_q4"}
+              "krea2_turbo_mlx_mixed": "krea2_turbo_mlx_q4", "zimage_turbo_mlx_q8": "zimage_turbo_mlx_q4"}
 LABEL_TAILS = (" · 4-bit · ⚡ fast engine", " · 4-bit · fast engine", " · ⚡ fast engine", " · fast engine", " · 4-bit",
                " · 3-bit", " · 8-bit")
 

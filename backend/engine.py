@@ -274,6 +274,17 @@ MODELS = {
         "download_gb": 5.9, "engine_gb": 1.5, "min_ram_gb": 8, "license": "Apache-2.0",
         "defaults": {"width": 1024, "height": 1024, "steps": 9, "cfg": 1.0},
     },
+    # ✨ Z-Image Turbo 8-bit: the same model with about half the rounding of the 4-bit copy, so hair strands, knit and
+    # skin texture stay closer to the full original (and LoRAs trained on it). ~11 GB (6.5 GB picture model); 16 GB+,
+    # or "Load anyway" on 8 GB Macs (the text reader is set aside while drawing, but it's tight and slower).
+    "zimage_turbo_mlx_q8": {
+        "label": "Z-Image Turbo · 8-bit · ⚡ fast engine (sharper detail; 16 GB+)", "family": "zimage",
+        "quant": "Q8 MLX", "engine": "mlx", "mlx_repo": "mflux-community/z-image-turbo-mflux-q8",
+        "mlx_revision": "4ccff28917346aa9daae49cd3c477cf5260a242c", "mlx_base": "z-image-turbo",
+        "sharper_of": "zimage_turbo_mlx_q4",
+        "download_gb": 11.0, "engine_gb": 1.5, "min_ram_gb": 16, "license": "Apache-2.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 9, "cfg": 1.0},
+    },
     # Qwen-Image 2.1 (Alibaba Qwen, 7B; Qwen research licence: non-commercial) and its 8-step Turbo. 24 GB+ keeps it all
     # loaded (~10 GB at 4-bit); on 8-16 GB Macs (low_ram) the fast engine reads each new prompt with its Qwen3-VL-8B text
     # reader (~5 GB) on its own, then loads the ~4.8 GB picture model (mlx_worker._qwen21_*: the same pictures).
@@ -481,6 +492,8 @@ def look_info(args):
     picture's info says which were used."""
     out = {}
     for key in ("style", "film_look", "h3_preset"):  # 🧠 MiniMax-H3-Image's layout preset (Manga draft page…) too
+        if key == "h3_preset" and args.get("model") and not str(args.get("model")).startswith("h3"):
+            continue  # (a preset left set from MiniMax-H3 does nothing on other models: don't say it was used)
         v = args.get(key)
         if isinstance(v, str) and v.strip() and v.strip() != "any":
             out[key] = v.strip()[:80]

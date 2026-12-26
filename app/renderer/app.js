@@ -1949,7 +1949,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.51";
+const APP_VERSION = "1.6.52";
 // 🖥 Protoart Studio Mac / PC: the splash (shown before the app's own page) says which edition this is
 const EDITION_NOW = /Win/i.test(navigator.platform || "") ? "pc" : /Mac/i.test(navigator.platform || "") ? "mac" : "pc";
 try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent = "Image processor · Model PA-1 " + (EDITION_NOW === "pc" ? "PC" : "Mac"); } catch (e) { /* (no splash) */ }
@@ -2594,6 +2594,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.52: sharper Z-Image Turbo", items: [
+              "<b>✨ Z-Image Turbo 8-bit</b> (📦 Models, and Create offers it under the model on 16 GB+ Macs): the same model with about half the rounding of the 4-bit copy, so hair strands, knit and skin texture come out finer and LoRAs trained on the full model look more like their samples. ~11 GB download; on 8 GB Macs only with Settings → Options → Load anyway (tight and slower). Your Z-Image LoRAs work with it.",
+              "<b>Fixed</b>: a picture's info no longer says “🧠 Layout: …” for a MiniMax-H3 layout left picked when the picture was made with another model (it was only a label; the picture wasn't changed)." ] },
             { h: "1.6.51: compose, pencil outline, skin detail, graphite, folders ask first", items: [
               "<b>🖥 Protoart Studio PC</b>: a Windows version for PCs with an NVIDIA graphics card, made from the same code as this app (now <b>Protoart Studio Mac</b>: the badge says PA-1 Mac). It has the same models as the Mac, each running on the graphics card from its maker's own files: FLUX.1, FLUX.2 Klein, FLUX 3 Klein, Z-Image, ERNIE, Qwen-Image 2.1, Krea 2, FIBO 2.0, Ideogram 4, MiniMax-H3 pictures and clips, LTX-2.3 and Wan 2.2 video, SD 1.5, SDXL and Anima, with edits, inpainting, Expand and your LoRAs. MOSS-Image, LTX-2.5, 🌾 Steppe, ✍️ FIBO captions, ✂️ see-through pictures, ➕ continuing clips, 🧬 RefMods and LoRA training for every newer model are there too (only 🌱 SeedVR2 is still Mac-only). Nothing changes on your Mac",
               "<b>🎬 ⚡ Faster and ✨ Crisp video decoders</b> (🎬 Video → MiniMax H3 → <b>Decoder</b>, Macs with 16 GB+): the last stage of a clip, where it's turned into frames, can now use <b>⚡ Faster</b> (NVIDIA's Sol-H3-VAE, a smaller decoder close to the standard one) or <b>✨ Crisp</b> (CrispVAE by indhic-ai: Sol fine-tuned to bring back skin pores, hair and fabric; crisper, not closer to the standard look). Each is downloaded the first time (about 3.3 GB / 1.7 GB) and runs on your Mac's GPU; the sound is unchanged. Their quoted speed-ups were measured on an NVIDIA card: how much quicker they are on a Mac depends on the Mac",
@@ -9071,7 +9074,16 @@ const protoartApp = createApp({
         return { text: `🧱 Full model: about ${m.defaults?.steps || 28} steps with Guidance ${m.defaults?.cfg || 4}. Finer detail, more variety and a negative prompt that works; several times slower than ${t ? t.label.split(" · ")[0] : "its fast version"}.`,
                  pick: t && !this.ramBlocked(t) ? t : null, pickLabel: "⚡ Use the fast version" };
       }
+      // ✨ a sharper copy of the same model (Z-Image Turbo 8-bit) that fits this Mac
+      const sharp = this.models.find((x) => x.sharper_of === m.id && !this.ramBlocked(x));
+      if (m.sharper_of) {
+        const t = this.models.find((x) => x.id === m.sharper_of);
+        return { text: `✨ 8-bit: the same model with finer detail (hair, fabric, skin texture) and closer to how LoRAs were trained; a little slower than the 4-bit copy.`,
+                 pick: t && !this.ramBlocked(t) ? t : null, pickLabel: "⚡ Use the 4-bit copy" };
+      }
       const full = this.models.find((x) => x.full_of === m.id && !this.ramBlocked(x));
+      if (!full && sharp) return { text: `✨ This Mac can run ${sharp.label.split(" · ")[0]} in 8-bit: finer detail (hair, fabric, skin texture), the same speed class${this.isInstalled(sharp) ? "" : ` (${Math.round(sharp.download_gb)} GB download)`}.`,
+                                   pick: sharp, pickLabel: "✨ Use the 8-bit copy" };
       if (!full) return null;
       return { text: `🧱 This Mac can run the full version, ${full.label.split(" · ")[0]}: finer detail, more variety, several times slower${this.isInstalled(full) ? "" : ` (${Math.round(full.download_gb)} GB download)`}.`,
                pick: full, pickLabel: "Use the full model" };

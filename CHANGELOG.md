@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.6.51 (not released yet: test builds)
+## 1.6.52 (not released yet: test builds)
+- ✨ Z-Image Turbo 8-bit (`zimage_turbo_mlx_q8`: mflux-community/z-image-turbo-mflux-q8 @ 4ccff28, Apache-2.0, ~11 GB, 16 GB+ or Load anyway): `sharper_of` the 4-bit copy; Create's note under the model offers it where it fits (`fullModelNote`), and on the 8-bit one offers the 4-bit back. On the PC it's the same original files (`pc_models.DUPLICATES`).
+- Fixed: `look_info` recorded `h3_preset` (a MiniMax-H3 layout left picked) on pictures from other models, so their info said "🧠 Layout: …"; it's kept only for MiniMax-H3 pictures.
+
+## 1.6.51 (released December 26, 2026: Mac and PC)
 - 🌗 🎨 For image-to-image redraws and inpaints with any model (Z-Image Turbo, ERNIE, SDXL…): `Engine._redraw_finish` (fast engine, SDXL on MLX, PyTorch) applies `fix_cast` (`redraw_cast_fix`) and `graft` (`redraw_graft`, inside the mask or what changed) before saving. Image to image → Change it / Inpaint, and Chain's Redraw step (`graft` / `castFix`; other picture steps send "all" / off).
 - 🌗 Keep the original's light (`color_match.graft`, written for the app from the idea in Spectral Graft's README; its code is PolyForm Noncommercial and wasn't used): in Lab, inside the changed area (the painted / SAM mask, else `change_matte`), "light" = the original's low-frequency L + the edit's detail and colours, "texture" = also the original's low-frequency colour. `graft` in Image to image and Chain's Edit step.
 - 📍 A picture kept to its area: `refweights` regions (a box per picture; the drawing's tokens laid out as rows from its size): inside at its Likeness, outside at Likeness × 0.08 (`OUTSIDE`). Areas (`REF_AREAS`: anywhere, face, body, halves) chosen per card and per Chain picture (`ref_areas` / `picAreas`); `Engine._area_boxes` finds the face (face finder) on the picture as it goes to the model, the body below it. 😶 Face only and outfit roles set the area. Not Krea 2.
