@@ -191,3 +191,12 @@ def test_no_glasses_means_the_word_never_appears():
     assert "same glasses as in Picture 2 (black frames)" in p
     w = person_swap.marks_words({"glasses": None, "glasses_look": "", "skin": ""})
     assert "glasses" not in w.lower()
+
+
+def test_face_and_skin_words_are_off_unless_turned_on():
+    # 🕶 the user decides the words: nothing is added unless "Add face & skin words for me" is on
+    assert 'args.get("swap_face_items", False)' in ENG and 'args.get("read_marks", False)' in ENG
+    p = person_swap.prompt_for("", "", None, face=False)
+    assert "birthmark" not in p and "glasses" not in p.lower() and "Picture 2" in p
+    assert "swap_face_items: !!this.swapFaceWords" in APP and 'loadJSON("protoart.swapFaceWords", false)' in APP
+    assert "toggleSwapFaceWords()" in HTML

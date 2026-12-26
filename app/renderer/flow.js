@@ -1746,6 +1746,16 @@
         const have = new Set((n.loras || []).map((l) => l.name));
         return (this.loras || []).filter((l) => m && l.family === m.family && !have.has(l.name));
       },
+      flowLoraShown(n) {  // ★ the step's LoRA menu: favourites first (shared with Create's), then the rest, filtered by the words typed
+        const q = (this.flowLoraQ || "").trim().toLowerCase();
+        return this.favFirst(this.flowLoraOptions(n).filter((l) => !q || l.name.toLowerCase().includes(q)));
+      },
+      flowLoraPickOpen(n) {
+        this.flowLoraQ = "";
+        this.flowLoraPick = this.flowLoraPick === n.id ? null : n.id;
+        if (this.flowLoraPick) this.$nextTick(() => { const i = document.querySelector(".fn-lora-menu .fn-lora-q"); if (i) i.focus(); });
+      },
+      flowLoraPickAdd(n, name) { this.flowLoraAdd(n, name); this.flowLoraPick = null; },
       flowLoraAdd(n, name) {
         if (!name) return;
         const l = (this.loras || []).find((x) => x.name === name);

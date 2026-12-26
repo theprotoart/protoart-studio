@@ -25,7 +25,7 @@ SAM_GB = 1.7
 SAM_LICENCE = "SAM License (Meta): commercial use allowed; no military, weapons or surveillance use"
 
 PROMPT = ("Fill the black silhouette in Picture 1 with the person from Picture 2: their face, hairstyle, their skin "
-          "exactly as it is (its colours and any patches or markings), body shape and exactly their clothes and "
+          "as it is, body shape and exactly their clothes and "
           "accessories. {marks}The coloured lines inside the silhouette are a pose "
           "skeleton: put the new person in exactly that pose, with the head, arms, hands and legs where the skeleton "
           "shows them. {how}Match Picture 1's lighting, colour, camera angle, perspective and focus so the person "
@@ -74,13 +74,13 @@ def marks_words(marks):
     return " ".join(w) + " "
 
 
-def prompt_for(user_words="", how="", marks=None):
+def prompt_for(user_words="", how="", marks=None, face=True):
     """The edit's instruction: the swap, the new person's face and skin, the pose words from the picture reader,
     then anything the user added."""
     how = " ".join(str(how or "").split()).strip()
     if how:
         how = how.rstrip(".") + ". "
-    p = PROMPT.format(marks=marks_words(marks), how=f"The pose and expression: {how}" if how else "")
+    p = PROMPT.format(marks=marks_words(marks) if face else "", how=f"The pose and expression: {how}" if how else "")
     extra = " ".join(str(user_words or "").split()).strip()
     return f"{p} {extra}" if extra else p
 

@@ -9571,10 +9571,10 @@ class Engine:
             except Exception:
                 raise UserError(f"Couldn't read the extra picture: {os.path.basename(r)}")
         if (args.get("recipe") in PERSON_RECIPES + ("into_pose",) and ref_imgs and combine is None
-                and "birthmark" not in prompt.lower() and args.get("swap_face_items", True)):
+                and "birthmark" not in prompt.lower() and args.get("swap_face_items", False)):
             # 🕶 swaps used to keep the old person's glasses (or drop the new one's), invent glasses, or lose vitiligo
             # and freckles: the picture reader says what the new person really has, and only that is named
-            marks = self._read_marks(refs[0]) if args.get("read_marks", True) else None
+            marks = self._read_marks(refs[0]) if args.get("read_marks", False) else None
             if marks:
                 import person_swap
                 prompt = f"{prompt.rstrip(' .')}. {person_swap.marks_words(marks).strip()}"
@@ -10027,14 +10027,15 @@ class Engine:
         if self.cancel_event.is_set():
             raise Cancelled()
         marks = None
+        face = bool(args.get("swap_face_items", False))  # 🕶 off: no face & skin sentence at all (only your words)
         refs = [r for r in (args.get("refs") or []) if isinstance(r, str) and r]
-        if refs and args.get("read_marks", True):  # 🕶 the new person's glasses and skin markings (vitiligo, freckles…)
+        if face and refs and args.get("read_marks", False):  # 🕶 the new person's glasses and skin markings (vitiligo, freckles…)
             marks = self._read_marks(refs[0])
         if self.cancel_event.is_set():
             raise Cancelled()
         self._person_swap_last = {"found": len(found), "skeleton": bool(mine), "pose_words": how, "marks": marks}
         return (person_swap.blackout(image, m, mine), person_swap.mask_image(m),
-                person_swap.prompt_for(words, how, marks))
+                person_swap.prompt_for(words, how, marks, face=face))
 
     def _read_marks(self, ref):
         """🕶 What the new person (the extra picture `ref`, a path) has on their face and skin, read once by the

@@ -2525,6 +2525,8 @@ const protoartApp = createApp({
       loraFix: { q: "", move: true, msg: "", unknownOnly: false, showAll: false },  // Settings → Fix a LoRA's type
       ltFix: null,  // 🏷 the small "Fix a LoRA's type" window, opened where LoRAs are picked: {q, name, want (the type the place needs), msg}
       favModels: loadJSON("protoart.favModels", []),
+      swapFaceWords: loadJSON("protoart.swapFaceWords", false),  // 🕶 swaps: add face & skin words (off: only your words and the recipe's)
+      flowLoraPick: null, flowLoraQ: "",  // ⛓ a Chain step's ＋ LoRA menu (which step's is open; the words typed)
       favLoras: loadJSON("protoart.favLoras", []),    // ★ favourite LoRAs (by name; files never touched)
       loraFavOnly: false,  // ★ favourite models (kept on this Mac; files are never touched)
       typeLocks: loadJSON("protoart.typeLocks", {}),  // Fix a type: 🔒 rows (a type you picked is locked until you unlock it)
@@ -2700,7 +2702,8 @@ const protoartApp = createApp({
               "<b>🎭 3D pose stage</b> (Create → 🦴 Follow a pose / 🎛 ControlNet → 🎭 3D stage): put up to 4 mannequins exactly where you want them, pose them, turn the camera, then 🦴 Use for Pose or 🌊 Use for Depth. No more merged limbs or missing people from a pose finder guessing a group photo. Based on 3D Poser by theCosmicCrafter (Apache-2.0); the mannequins are MakeHuman's (CC0).",
               "<b>🦴 Krea 2 follows poses</b> (Create → 🦴 Follow a pose with a Krea 2 model, 24 GB+ Macs): Krea 2's own pose control, a Control-LoRA (MIT) that reads the pose as a skeleton at every step, downloaded once (~860 MB). <b>How firmly Krea 2 holds the pose</b> goes from 0.5 to 1.5.",
               "<b>↔ Before / after</b> (Image to image): a finished result opens with a line to drag across, your picture on one side and the result on the other, like Tools' Split view. <b>Result</b> shows it alone, <b>▯▯ Side by side</b> puts them next to each other.",
-              "<b>🕶 Swaps keep skin markings and stop adding glasses</b> (🎭 Person swap and every 🕺 Swap a character): the picture reader first looks at the new person in Picture 2 for glasses and skin markings (vitiligo, freckles, birthmarks, tattoos), and the swap is told exactly what they have, so vitiligo patches carry over in the same pattern and nobody gets glasses they don't wear. Without the picture reader, the swap still keeps skin patches and never mentions glasses.",
+              "<b>⛓ ★ Favourite LoRAs in Chain</b>: a step's <b>＋ LoRA…</b> menu has a ★ on each LoRA and a box to find one by name; your ★ favourites are listed first. They're the same favourites as in Create, so a ★ in either place shows in both.",
+              "<b>🕶 Swaps: you decide the words</b> (🕺 Swap a character, 🎭 Person swap): nothing about glasses or skin is added to your words any more. Turn on <b>🕶 Add face &amp; skin words for me</b> if you want the picture reader to look at Picture 2 and add one sentence naming the new person's glasses (only if they wear them) and skin markings such as vitiligo or freckles. 🎭 Swap anything no longer says to match Picture 1's skin tone, which used to paint over vitiligo patches.",
               "<b>🗑 Clear canvas</b> (Paint): takes the photo off and starts over; the look and its settings stay, and anything you saved stays in the Library.",
               "<b>🎚 LoRAs with your own Klein file</b>: an edit model you added yourself (a merged FLUX.2 Klein, say) now takes your FLUX.2 Klein LoRAs, also with 🎭 Person swap. <b>SAM 3.1</b> is no longer downloaded twice: the app remembers where it put it.",
               "<b>🧊 Glass text</b> (Text &amp; balloons, or Image to image's T Text tool → ✨ Ready-made looks, right under the words → 🧊 Glass): clear glass letters the picture shows through, with bright rims on both sides of every edge, a soft inner glow and a faint shadow, built like the classic Photoshop glass recipe (Fill Opacity 0, Pillow Emboss with a Ring-Double gloss, Inner Glow, Drop Shadow). Sliders for the rim, the shine, where the light comes from and a tint.",
@@ -3817,7 +3820,7 @@ const protoartApp = createApp({
             { h: "🕺 Swap a character (put someone in another's place, or copy a pose)", items: [
               "Open Image to image and press the big <b>🕺 Swap a character</b> card.",
               "To put one person in another's place (a football player becomes your aunt, in the same pose and picture): press <b>🔄 Put this person in that picture</b>. Drop the picture to change in box 1 (<i>who goes out</i>) and the person to put in in box 2 (<i>who goes in</i>). Press ✨ Edit: the words are written for you.",
-              "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → 🔄 Put this person in that picture → How): the cleanest swap when the old person's glasses, hat or clothes keep showing through. SAM 3.1 finds the person and paints them black with their pose skeleton on top, the picture reader writes down their pose and expression, then the edit model draws the new person into the shape; nothing outside it changes. Several people: ▭ box or 🖌 paint the one who goes out, or type who in <b>Who to find</b> (“the man in the leather jacket”). The first time it downloads SAM 3.1 (~1.7 GB). The picture reader checks the new person for glasses and skin markings such as vitiligo or freckles first, so those carry over exactly and no glasses are added.",
+              "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → 🔄 Put this person in that picture → How): the cleanest swap when the old person's glasses, hat or clothes keep showing through. SAM 3.1 finds the person and paints them black with their pose skeleton on top, the picture reader writes down their pose and expression, then the edit model draws the new person into the shape; nothing outside it changes. Several people: ▭ box or 🖌 paint the one who goes out, or type who in <b>Who to find</b> (“the man in the leather jacket”). The first time it downloads SAM 3.1 (~1.7 GB). Only your words and the recipe's are used; turn on <b>🕶 Add face &amp; skin words for me</b> to have the picture reader add a sentence about Picture 2's glasses and skin markings (vitiligo, freckles).",
               "To copy a pose: press <b>🦴 Copy a pose</b>. Box 1 is the person (they keep their face, hair and clothes), box 2 the pose (a photo, a drawing or a 🧍 Pose library mannequin).",
               "<b>How</b>: the first way is picked for you. If the likeness isn't close enough, try the next one (the Replace subject LoRA, or MiniMax-H3 on a Mac that has it). ⇄ swaps the two pictures if you dropped them the wrong way round. With several people in box 1, ▭ Draw a box around the person to change.",
               "In Chain: 📚 Templates → Faces &amp; people → <b>Swap a character: put this person in that picture</b> or <b>… copy a pose</b>.",
@@ -13942,7 +13945,12 @@ const protoartApp = createApp({
       this.editPresets = await call("edit_presets_delete", { name }).catch(() => this.editPresets);
       if (this.editPresetSel === name) this.editPresetSel = "";
     },
-    recipeEditArgs() {  // what a recipe adds to the Edit with words job
+    recipeEditArgs() {  // what a recipe adds to the Edit with words job (🕶 face & skin words only if you turned them on)
+      const a = this.recipeEditArgsBase();
+      return a.recipe ? { ...a, swap_face_items: !!this.swapFaceWords, read_marks: !!this.swapFaceWords } : a;
+    },
+    toggleSwapFaceWords() { this.swapFaceWords = !this.swapFaceWords; saveJSON("protoart.swapFaceWords", this.swapFaceWords); },
+    recipeEditArgsBase() {
       const r = this.editRecipe();
       if (!r) return {};
       if (r.id === "person_swap") return { recipe: r.id, ps_target: String(this.form.ps_target || "").trim() };  // 🎭 who SAM 3.1 finds

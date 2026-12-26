@@ -108,7 +108,7 @@ const CHECK = `
     if (!body) continue;
     const leaves = [];
     for (const el of body.querySelectorAll("*")) {
-      if (!visible(el) || el.closest(".fn-port, .fn-resize, .flow-menu, .ctx-menu")) continue;
+      if (!visible(el) || el.closest(".fn-port, .fn-resize, .flow-menu, .ctx-menu, .fn-lora-veil, .fn-lora-menu")) continue;
       const r = el.getBoundingClientRect();
       if (r.right > nb.right + 2 || r.left < nb.left - 2) {
         bad.push({ kind: "sticks out of its Chain step", what: name + " › " + label(el), by: Math.round(Math.max(r.right - nb.right, nb.left - r.left)) + " px" });
@@ -1303,6 +1303,16 @@ const CHECK = `
         vm.tab = "i2i"; vm.form.init_image = "/tmp/sl_before.png"; vm.session.unshift({ _tab: "i2i", kind: "edit", path: "/tmp/sl_after.png", width: 543, height: 724, settings: {} });
         vm.i2iSlide = true; vm.i2iCompare = false; vm.i2iSplit = 0.45; await vm.$nextTick();
         setTimeout(() => { if (!document.querySelector(".i2i-slide canvas")) window.__errors.push("show-i2i-slider: no slider"); document.querySelector(".i2i-preview")?.scrollIntoView({ block: "start" }); }, 600); }],
+      ["show-chain-lora-stars", (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false);
+        vm.loras = ["Klein9B-Detail-Slider_v1", "KleinBase4B_PoseTransfer", "KleinBase4B_ReplaceSubject", "KleinBase9B_PoseTransfer", "MIGK4", "MIGUNOVKLEINB4"]
+          .map((name) => ({ name: name + ".safetensors", family: "flux2", family_name: "FLUX.2 Klein" }));
+        vm.favLoras.splice(0, vm.favLoras.length, "MIGK4.safetensors");
+        const n = vm.flow.nodes.find((x) => x.type === "edit"); n.model = "klein"; n.adv = true; n.loras = [];
+        vm.flowLoraPickOpen(n);
+        if (vm.flowLoraShown(n)[0].name !== "MIGK4.safetensors") window.__errors.push("show-chain-lora-stars: the ★ one isn't first");
+        vm.toggleFavLora(vm.flowLoraShown(n)[3]);
+        if (vm.flowLoraShown(n).filter((l) => vm.isFavLora(l)).length !== 2) window.__errors.push("show-chain-lora-stars: ★ didn't add a favourite");
+        setTimeout(() => { if (!document.querySelector(".fn-lora-menu .fn-lora-opt .fav-star.on")) window.__errors.push("show-chain-lora-stars: no ★ in the menu"); }, 500); }],
       ["show-paint-clear", async (vm) => { vm.session.shift(); vm.tab = "paint"; await vm.$nextTick(); await vm.paintOpen("/tmp/sl_before.png"); vm.paint.name = vm.paint.name || "sl_before.png";
         setTimeout(() => { if (!document.querySelector(".paint-clear")) window.__errors.push("show-paint-clear: no Clear canvas button"); }, 600); }],
       ["show-paint-cleared", (vm) => { vm.paintClear(); setTimeout(() => { if (!document.querySelector(".paint-empty")) window.__errors.push("show-paint-cleared: not cleared"); }, 300); }],

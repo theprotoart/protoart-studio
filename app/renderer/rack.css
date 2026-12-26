@@ -3810,3 +3810,20 @@ button.cmp-key.add { opacity: .75; }
 .i2i-slide .cmp-split { cursor: ew-resize; user-select: none; }
 .i2i-slide .cmp-split .cmp-canvas { max-height: 70vh; }
 .i2i-cmp button { font-size: 11px; }
+
+/* ⛓ a Chain step's ＋ LoRA menu: ★ favourites first, like Create's LoRA list */
+.fn-lora-pick { position: relative; display: inline-block; }
+.fn-lora-veil { position: fixed; inset: 0; z-index: 40; }
+.fn-lora-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 41; width: 214px; padding: 6px; color: #e9e4d8;
+  border-radius: 8px; background: #1e1f24; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.fn-lora-q { width: 100%; box-sizing: border-box; font-size: 12px; margin-bottom: 4px; }
+.fn-lora-list { max-height: 260px; overflow-y: auto; }
+.fn-lora-opt { display: flex; align-items: flex-start; gap: 6px; padding: 4px 6px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+.fn-lora-opt:hover { background: rgba(255,255,255,.08); }
+.fn-lora-opt .nm { overflow-wrap: anywhere; line-height: 1.25; }
+.fn-lora-opt .fav-star { flex: none; }
+.fn-lora-opt .fav-star { opacity: .45; }
+.fn-lora-opt .fav-star.on { opacity: 1; }
+[data-theme="light"] .fn-lora-menu { background: #fbf8f1; color: #2a2620; border-color: rgba(0,0,0,.18); }
+[data-theme="light"] .fn-lora-opt:hover { background: rgba(0,0,0,.06); }
+.swap-face-words { gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }

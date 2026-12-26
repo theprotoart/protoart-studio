@@ -2509,10 +2509,21 @@
                       {{ loraDefaultWeight(l.name) === l.weight ? '★ its default weight' : '☆ make ' + l.weight + ' its default' }}</button>
                     <button v-if="loraDefaultWeight(l.name) != null && loraDefaultWeight(l.name) !== l.weight" class="link small-link"
                             @click="l.weight = loraDefaultWeight(l.name); flowSave()" title="Back to the weight you saved for this LoRA">↺ {{ loraDefaultWeight(l.name) }}</button></span></span>
-                <select v-if="flowLoraOptions(n).length" @change="flowLoraAdd(n, $event.target.value); $event.target.value = ''" title="This step's own LoRAs (of its model's type); with none, a Make step uses Create's">
-                  <option value="">＋ LoRA…</option>
-                  <option v-for="l in flowLoraOptions(n)" :key="l.name" :value="l.name">{{ l.name }}</option>
-                </select>
+                <span v-if="flowLoraOptions(n).length" class="fn-lora-pick" @pointerdown.stop>
+                  <button class="ghost small" :class="{on: flowLoraPick === n.id}" @click="flowLoraPickOpen(n)"
+                          title="This step's own LoRAs (of its model's type); with none, a Make step uses Create's. ★ a LoRA to keep it at the top">＋ LoRA… ▾</button>
+                  <i v-if="flowLoraPick === n.id" class="fn-lora-veil" @click="flowLoraPick = null"></i>
+                  <div v-if="flowLoraPick === n.id" class="fn-lora-menu" @keydown.esc.stop="flowLoraPick = null">
+                    <input class="fn-lora-q" v-model="flowLoraQ" placeholder="Find a LoRA…" @keydown.enter.prevent="flowLoraShown(n)[0] && flowLoraPickAdd(n, flowLoraShown(n)[0].name)">
+                    <div class="fn-lora-list">
+                      <div v-for="l in flowLoraShown(n)" :key="'fp' + l.name" class="fn-lora-opt" :class="{fav: isFavLora(l)}" @click="flowLoraPickAdd(n, l.name)" :title="l.name">
+                        <span class="fav-star" :class="{on: isFavLora(l)}" role="button" @click.stop="toggleFavLora(l)"
+                              :aria-label="isFavLora(l) ? 'Favourite: click to remove' : 'Add to favourites'"
+                              :title="isFavLora(l) ? '★ Favourite · click to remove (favourites are listed first, here and in Create)' : 'Click to add to your favourite LoRAs (listed first, here and in Create)'">★</span>
+                        <span class="nm">{{ l.name.replace(/\.safetensors$/i, '') }}</span></div>
+                      <div v-if="!flowLoraShown(n).length" class="hint">No LoRAs match.</div>
+                    </div></div>
+                </span>
                 <button class="link small lt-link" @pointerdown.stop @click="ltFixOpen('', ((models.find((m) => m.id === n.model) || {}).family) || '')" title="Your LoRA isn't in the list, or is listed under the wrong model type? Set the model it was made for">🏷 wrong type?</button>
               </div>
               <div v-if="n.type === 'style'" class="fn-scale"><span>Style</span>
@@ -5692,6 +5703,9 @@
               <span class="hint">Who to find</span>
               <input v-model="form.ps_target" placeholder="a person (or e.g. “the man in the leather jacket”)" maxlength="200">
             </div>
+            <div v-if="i2iChar === 'swap'" class="row swap-face-words">
+              <button class="chip" :class="{on: swapFaceWords}" @click="toggleSwapFaceWords()" title="Off (the default): nothing is added to the words; the swap uses only the recipe's words and yours, which you can see and change in the words box. On: the picture reader looks at Picture 2 first and adds one sentence naming the new person's glasses (only if they wear them) and skin markings such as vitiligo or freckles, where they are, so they're kept. The words used are saved with each result.">{{ swapFaceWords ? '☑' : '☐' }} 🕶 Add face &amp; skin words for me</button>
+              <span class="hint">{{ swapFaceWords ? 'on: glasses and skin markings (vitiligo, freckles) read from Picture 2 are added' : 'off: only your words and the recipe\'s' }}</span></div>
             <p v-if="i2iChar === 'swap'" class="char-tip">👥 <b>Several people in Picture 1?</b> ▭ Box or 🖌 paint the one who goes out (in Picture 1's tools): only they change, and the picture is cut close around them so the model can't pick someone else.</p>
             <p class="hint">Drop the pictures in the boxes below and press ✨ Edit: the words are written for you. Close-ups of Picture 2's face are added for the likeness. Only people who agreed to it; explicit results are never saved.</p>
           </div>
