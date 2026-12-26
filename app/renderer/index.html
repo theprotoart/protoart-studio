@@ -5184,6 +5184,25 @@
                 <button class="ghost small" :class="{on: tx.free}" @click="tx.free = !tx.free" title="drag the purple corners anywhere (perspective, distort), the blue bars to slant, the orange dot to bend a warp. Press again for the normal handles">✥ {{ tx.free ? 'Done shaping' : 'Free transform (drag corners)' }}</button>
                 <button class="ghost small" @click="txResetShape()" title="Back to a straight, flat text: no perspective, slant, warp or moved corners">↺ Reset shape</button>
               </div>
+              <label title="One click puts a whole look on the selected text: the effects change, the words stay">✨ Ready-made looks</label>
+              <div class="tx-presets">
+                <button class="ghost small" @click="txPreset('sfx')" title="Yellow to orange, a red second outline, a black outline and a hard shadow">💥 Comic SFX</button>
+                <button class="ghost small" @click="txPreset('chrome')" title="A metal look: grey gradient, raised bevel, dark outline">🪙 Chrome</button>
+                <button class="ghost small" @click="txPreset('neon')" title="A thin bright line with a coloured glow">💡 Neon</button>
+                <button class="ghost small" @click="txPreset('stamp')" title="Pressed into the surface">🔨 Pressed</button>
+                <button class="ghost small" @click="txPreset('glass')" title="Clear glass letters: the picture shows through, with bright rims and a faint shadow">🧊 Glass</button>
+                <button class="ghost small" @click="txPreset('plain')" title="Take every effect off (keeps the words, font, size and colour)">✕ No effects</button>
+              </div>
+              <template v-if="txLayer().glass > 0">
+                <label title="How wide the glass rim is round every letter">🧊 Glass rim <span class="mod-val">{{ txLayer().glass }}</span></label>
+                <input type="range" min="1.5" max="12" step="0.1" v-model.number="txLayer().glass">
+                <label title="How bright the light catching the rims is">Shine <span class="mod-val">{{ txLayer().glassShine }}%</span></label>
+                <input type="range" min="0" max="100" step="1" v-model.number="txLayer().glassShine">
+                <label title="Where the light comes from (130 = from the top left)">Light from <span class="mod-val">{{ txLayer().glassAngle }}°</span></label>
+                <input type="range" min="0" max="360" step="5" v-model.number="txLayer().glassAngle">
+                <label title="0 = clear glass (the picture shows through); higher tints the letters with the text colour">Tint <span class="mod-val">{{ Math.round((txLayer().fillOpacity || 0) * 100) }}%</span></label>
+                <input type="range" min="0" max="1" step="0.01" v-model.number="txLayer().fillOpacity">
+              </template>
               <details class="mod-more">
                 <summary>Outline &amp; shadow <span class="more-hint">outline, 2nd outline, drop shadow, spacing</span></summary>
                 <label>Outline <span class="mod-val">{{ txLayer().stroke }}</span></label>
@@ -5202,7 +5221,7 @@
                 <input type="range" min="0.7" max="2" step="0.05" v-model.number="txLayer().lineHeight">
               </details>
               <details class="mod-more">
-                <summary>Bevel, glow &amp; colour <span class="more-hint">bevel &amp; emboss, glow, gradient, looks</span></summary>
+                <summary>Bevel, glow &amp; colour <span class="more-hint">bevel &amp; emboss, glow, gradient</span></summary>
                 <label title="Makes the letters look raised (or pressed in): light catches one side of each letter and the other falls into shade">Bevel &amp; emboss <span class="mod-val">{{ txLayer().bevel }}</span></label>
                 <input type="range" min="0" max="20" step="1" v-model.number="txLayer().bevel">
                 <div class="seg mod-seg">
@@ -5228,25 +5247,6 @@
                 <template v-if="txLayer().gradient">
                   <label title="90 = top to bottom, 0 = left to right">Gradient direction <span class="mod-val">{{ txLayer().gradAngle }}°</span></label>
                   <input type="range" min="0" max="360" step="5" v-model.number="txLayer().gradAngle">
-                </template>
-                <label>Ready-made looks</label>
-                <div class="tx-presets">
-                  <button class="ghost small" @click="txPreset('sfx')" title="Yellow to orange, a red second outline, a black outline and a hard shadow">💥 Comic SFX</button>
-                  <button class="ghost small" @click="txPreset('chrome')" title="A metal look: grey gradient, raised bevel, dark outline">🪙 Chrome</button>
-                  <button class="ghost small" @click="txPreset('neon')" title="A thin bright line with a coloured glow">💡 Neon</button>
-                  <button class="ghost small" @click="txPreset('stamp')" title="Pressed into the surface">🔨 Pressed</button>
-                  <button class="ghost small" @click="txPreset('glass')" title="Clear glass letters: the picture shows through, with bright rims and a faint shadow">🧊 Glass</button>
-                  <button class="ghost small" @click="txPreset('plain')" title="Take every effect off (keeps the words, font, size and colour)">✕ No effects</button>
-                </div>
-                <template v-if="txLayer().glass > 0">
-                  <label title="How wide the glass rim is round every letter">🧊 Glass rim <span class="mod-val">{{ txLayer().glass }}</span></label>
-                  <input type="range" min="1.5" max="12" step="0.1" v-model.number="txLayer().glass">
-                  <label title="How bright the light catching the rims is">Shine <span class="mod-val">{{ txLayer().glassShine }}%</span></label>
-                  <input type="range" min="0" max="100" step="1" v-model.number="txLayer().glassShine">
-                  <label title="Where the light comes from (130 = from the top left)">Light from <span class="mod-val">{{ txLayer().glassAngle }}°</span></label>
-                  <input type="range" min="0" max="360" step="5" v-model.number="txLayer().glassAngle">
-                  <label title="0 = clear glass (the picture shows through); higher tints the letters with the text colour">Tint <span class="mod-val">{{ Math.round((txLayer().fillOpacity || 0) * 100) }}%</span></label>
-                  <input type="range" min="0" max="1" step="0.01" v-model.number="txLayer().fillOpacity">
                 </template>
               </details>
               <details class="mod-more">
@@ -6913,6 +6913,25 @@
                 <button class="ghost small" :class="{on: tx.free}" @click="tx.free = !tx.free" title="drag the purple corners anywhere (perspective, distort), the blue bars to slant, the orange dot to bend a warp. Press again for the normal handles">✥ {{ tx.free ? 'Done shaping' : 'Free transform (drag corners)' }}</button>
                 <button class="ghost small" @click="txResetShape()" title="Back to a straight, flat text: no perspective, slant, warp or moved corners">↺ Reset shape</button>
               </div>
+              <label title="One click puts a whole look on the selected text: the effects change, the words stay">✨ Ready-made looks</label>
+              <div class="tx-presets">
+                <button class="ghost small" @click="txPreset('sfx')" title="Yellow to orange, a red second outline, a black outline and a hard shadow">💥 Comic SFX</button>
+                <button class="ghost small" @click="txPreset('chrome')" title="A metal look: grey gradient, raised bevel, dark outline">🪙 Chrome</button>
+                <button class="ghost small" @click="txPreset('neon')" title="A thin bright line with a coloured glow">💡 Neon</button>
+                <button class="ghost small" @click="txPreset('stamp')" title="Pressed into the surface">🔨 Pressed</button>
+                <button class="ghost small" @click="txPreset('glass')" title="Clear glass letters: the picture shows through, with bright rims and a faint shadow">🧊 Glass</button>
+                <button class="ghost small" @click="txPreset('plain')" title="Take every effect off (keeps the words, font, size and colour)">✕ No effects</button>
+              </div>
+              <template v-if="txLayer().glass > 0">
+                <label title="How wide the glass rim is round every letter">🧊 Glass rim <span class="mod-val">{{ txLayer().glass }}</span></label>
+                <input type="range" min="1.5" max="12" step="0.1" v-model.number="txLayer().glass">
+                <label title="How bright the light catching the rims is">Shine <span class="mod-val">{{ txLayer().glassShine }}%</span></label>
+                <input type="range" min="0" max="100" step="1" v-model.number="txLayer().glassShine">
+                <label title="Where the light comes from (130 = from the top left)">Light from <span class="mod-val">{{ txLayer().glassAngle }}°</span></label>
+                <input type="range" min="0" max="360" step="5" v-model.number="txLayer().glassAngle">
+                <label title="0 = clear glass (the picture shows through); higher tints the letters with the text colour">Tint <span class="mod-val">{{ Math.round((txLayer().fillOpacity || 0) * 100) }}%</span></label>
+                <input type="range" min="0" max="1" step="0.01" v-model.number="txLayer().fillOpacity">
+              </template>
               <details class="mod-more">
                 <summary>Outline &amp; shadow <span class="more-hint">outline, 2nd outline, drop shadow, spacing</span></summary>
                 <label>Outline <span class="mod-val">{{ txLayer().stroke }}</span></label>
@@ -6931,7 +6950,7 @@
                 <input type="range" min="0.7" max="2" step="0.05" v-model.number="txLayer().lineHeight">
               </details>
               <details class="mod-more">
-                <summary>Bevel, glow &amp; colour <span class="more-hint">bevel &amp; emboss, glow, gradient, looks</span></summary>
+                <summary>Bevel, glow &amp; colour <span class="more-hint">bevel &amp; emboss, glow, gradient</span></summary>
                 <label title="Makes the letters look raised (or pressed in): light catches one side of each letter and the other falls into shade">Bevel &amp; emboss <span class="mod-val">{{ txLayer().bevel }}</span></label>
                 <input type="range" min="0" max="20" step="1" v-model.number="txLayer().bevel">
                 <div class="seg mod-seg">
@@ -6957,25 +6976,6 @@
                 <template v-if="txLayer().gradient">
                   <label title="90 = top to bottom, 0 = left to right">Gradient direction <span class="mod-val">{{ txLayer().gradAngle }}°</span></label>
                   <input type="range" min="0" max="360" step="5" v-model.number="txLayer().gradAngle">
-                </template>
-                <label>Ready-made looks</label>
-                <div class="tx-presets">
-                  <button class="ghost small" @click="txPreset('sfx')" title="Yellow to orange, a red second outline, a black outline and a hard shadow">💥 Comic SFX</button>
-                  <button class="ghost small" @click="txPreset('chrome')" title="A metal look: grey gradient, raised bevel, dark outline">🪙 Chrome</button>
-                  <button class="ghost small" @click="txPreset('neon')" title="A thin bright line with a coloured glow">💡 Neon</button>
-                  <button class="ghost small" @click="txPreset('stamp')" title="Pressed into the surface">🔨 Pressed</button>
-                  <button class="ghost small" @click="txPreset('glass')" title="Clear glass letters: the picture shows through, with bright rims and a faint shadow">🧊 Glass</button>
-                  <button class="ghost small" @click="txPreset('plain')" title="Take every effect off (keeps the words, font, size and colour)">✕ No effects</button>
-                </div>
-                <template v-if="txLayer().glass > 0">
-                  <label title="How wide the glass rim is round every letter">🧊 Glass rim <span class="mod-val">{{ txLayer().glass }}</span></label>
-                  <input type="range" min="1.5" max="12" step="0.1" v-model.number="txLayer().glass">
-                  <label title="How bright the light catching the rims is">Shine <span class="mod-val">{{ txLayer().glassShine }}%</span></label>
-                  <input type="range" min="0" max="100" step="1" v-model.number="txLayer().glassShine">
-                  <label title="Where the light comes from (130 = from the top left)">Light from <span class="mod-val">{{ txLayer().glassAngle }}°</span></label>
-                  <input type="range" min="0" max="360" step="5" v-model.number="txLayer().glassAngle">
-                  <label title="0 = clear glass (the picture shows through); higher tints the letters with the text colour">Tint <span class="mod-val">{{ Math.round((txLayer().fillOpacity || 0) * 100) }}%</span></label>
-                  <input type="range" min="0" max="1" step="0.01" v-model.number="txLayer().fillOpacity">
                 </template>
               </details>
               <details class="mod-more">
@@ -7580,7 +7580,11 @@
           <span class="hint" v-if="i2iRunning">{{ progressText }}</span>
           <span class="hint" v-else-if="busy">another job is running (see {{ runningTabName() }}); this one waits its turn</span>
           <span class="spacer"></span>
-          <label v-if="i2iLatest && form.init_image && !i2iRunning" class="check"><input type="checkbox" v-model="i2iCompare"> compare with the original</label>
+          <div v-if="i2iLatest && form.init_image && !i2iRunning" class="seg i2i-cmp" title="Compare the result with your picture">
+            <button :class="{on: !i2iCompare && !i2iSlide}" @click="i2iCompare = false; i2iSlide = false">Result</button>
+            <button :class="{on: i2iSlide}" @click="i2iSlide = true; i2iCompare = false" title="Before and after in one picture: drag the line across">↔ Before / after</button>
+            <button :class="{on: i2iCompare}" @click="i2iCompare = true; i2iSlide = false" title="Your picture and the result next to each other">▯▯ Side by side</button>
+          </div>
           <button v-if="i2iResults.length && !i2iRunning" class="ghost small" @click="clearI2iResults"
                   title="Take the results off this screen (they stay in the Library)">✕ Clear results</button>
         </div>
@@ -7702,6 +7706,14 @@
           </template>
           <figure v-else-if="gmPainting() && form.init_image && (gmLive.i2i || !i2iLatest)" class="zoom-fig"><canvas ref="gmPreviewLive" class="gm-preview-live" :style="zoomStyle('i2i')" @vue:mounted="$nextTick(() => gmapPaintDraw())"></canvas>
             <figcaption>🌈 live colour · press 🌈 Recolour to save it</figcaption></figure>
+          <figure v-else-if="i2iLatest && i2iSlide && form.init_image" class="i2i-slide" @click.stop>
+            <div class="cmp-split" ref="i2iSlideBox" @mousedown="i2iSlideDrag($event)">
+              <canvas ref="i2iSlideCanvas" class="cmp-canvas" @vue:mounted="$nextTick(() => i2iSlideDraw())"></canvas>
+              <i class="cmp-line" :style="{left: (i2iSplit * 100) + '%'}"><b></b></i>
+              <span class="cmp-tag left">Before</span><span class="cmp-tag right">After</span>
+            </div>
+            <figcaption>drag the line · result {{ i2iLatest.width }}×{{ i2iLatest.height }}</figcaption>
+          </figure>
           <template v-else-if="i2iLatest">
             <figure v-if="i2iCompare && form.init_image" class="zoom-fig"><img :src="fileUrl(form.init_image)" :style="zoomStyle('i2i')"><figcaption>original</figcaption></figure>
             <figure class="zoom-fig" @click="zoomJustPanned() || zoom.i2i.z > 1 || openDetail(i2iLatest)" :class="{covered: covered(i2iLatest)}"><img :src="fileUrl(i2iLatest.path)" :style="zoomStyle('i2i')" :title="zoom.i2i.z > 1 ? 'Drag to move around' : 'Open full size'"><span v-if="covered(i2iLatest)" class="nsfw-cover">NSFW · hidden</span>
@@ -9370,7 +9382,11 @@
         <input ref="paintFile" type="file" accept="image/*,.heic,.heif,.tif,.tiff" hidden @change="paintPickFile">
       </div>
       <div class="paint-side">
-        <div class="paint-head"><h3>🖌 Paint</h3><button class="ghost small" @click="paintClose()" title="Close (Esc)">✕</button></div>
+        <div class="paint-head"><h3>🖌 Paint</h3>
+          <span class="row paint-head-btns">
+            <button v-if="paint.name" class="ghost small paint-clear" @click="paintClear()" title="Take the photo off the canvas and start over (the look and its settings stay; anything saved stays in the Library)">🗑 Clear canvas</button>
+            <button class="ghost small" @click="paintClose()" title="Close (Esc)">✕</button>
+          </span></div>
         <p class="hint">A painting or drawing of your photo in a second, no AI. Pick a look; adjust it if you like; save.</p>
         <div class="paint-step"><b>1</b> Pick a look</div>
         <div class="paint-looks">

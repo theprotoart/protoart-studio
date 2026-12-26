@@ -3804,3 +3804,9 @@ button.cmp-key.add { opacity: .75; }
 .persp-after img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; max-height: none; }
 .persp-note { margin: 0; }
 .char-tip { margin: 0; padding: 7px 10px; border-radius: 8px; background: rgba(var(--accent-rgb, 232,184,74), .1); border: 1px solid rgba(var(--accent-rgb, 232,184,74), .35); font-size: 13px; line-height: 1.4; }
+
+/* ↔ Image to image: before / after on the result (Tools' Split line) */
+.i2i-slide { margin: 0; display: flex; flex-direction: column; align-items: center; }
+.i2i-slide .cmp-split { cursor: ew-resize; user-select: none; }
+.i2i-slide .cmp-split .cmp-canvas { max-height: 70vh; }
+.i2i-cmp button { font-size: 11px; }

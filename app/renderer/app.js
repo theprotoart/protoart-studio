@@ -2699,7 +2699,10 @@ const protoartApp = createApp({
               "<b>📜 Torn paper</b> (Image to image → 🧩 Combine → 📜 Torn paper): paint around the eyes (or a face, an object) on picture 1, and a second picture shows through a ragged torn hole with a white paper edge and a soft shadow, like a collage. Paper edge sets how wide the white strip is; 🎲 Tear it again tears it another way. No AI: both pictures stay exactly as they are.",
               "<b>🎭 3D pose stage</b> (Create → 🦴 Follow a pose / 🎛 ControlNet → 🎭 3D stage): put up to 4 mannequins exactly where you want them, pose them, turn the camera, then 🦴 Use for Pose or 🌊 Use for Depth. No more merged limbs or missing people from a pose finder guessing a group photo. Based on 3D Poser by theCosmicCrafter (Apache-2.0); the mannequins are MakeHuman's (CC0).",
               "<b>🦴 Krea 2 follows poses</b> (Create → 🦴 Follow a pose with a Krea 2 model, 24 GB+ Macs): Krea 2's own pose control, a Control-LoRA (MIT) that reads the pose as a skeleton at every step, downloaded once (~860 MB). <b>How firmly Krea 2 holds the pose</b> goes from 0.5 to 1.5.",
-              "<b>🧊 Glass text</b> (Text &amp; balloons → Ready-made looks → 🧊 Glass): clear glass letters the picture shows through, with bright rims on both sides of every edge, a soft inner glow and a faint shadow, built like the classic Photoshop glass recipe (Fill Opacity 0, Pillow Emboss with a Ring-Double gloss, Inner Glow, Drop Shadow). Sliders for the rim, the shine, where the light comes from and a tint.",
+              "<b>↔ Before / after</b> (Image to image): a finished result opens with a line to drag across, your picture on one side and the result on the other, like Tools' Split view. <b>Result</b> shows it alone, <b>▯▯ Side by side</b> puts them next to each other.",
+              "<b>🗑 Clear canvas</b> (Paint): takes the photo off and starts over; the look and its settings stay, and anything you saved stays in the Library.",
+              "<b>🎚 LoRAs with your own Klein file</b>: an edit model you added yourself (a merged FLUX.2 Klein, say) now takes your FLUX.2 Klein LoRAs, also with 🎭 Person swap. <b>SAM 3.1</b> is no longer downloaded twice: the app remembers where it put it.",
+              "<b>🧊 Glass text</b> (Text &amp; balloons, or Image to image's T Text tool → ✨ Ready-made looks, right under the words → 🧊 Glass): clear glass letters the picture shows through, with bright rims on both sides of every edge, a soft inner glow and a faint shadow, built like the classic Photoshop glass recipe (Fill Opacity 0, Pillow Emboss with a Ring-Double gloss, Inner Glow, Drop Shadow). Sliders for the rim, the shine, where the light comes from and a tint.",
               "<b>⚡ Fast vision</b> (Settings → Options): ✂ Cut out (BiRefNet), 🌊 depth (Depth Anything V2 Small) and 🔍 Real-ESRGAN upscaling run faster on the graphics chip through fastforks (Apache-2.0): the same models, faster code (custom kernels on NVIDIA RTX 30 and newer for Protoart Studio PC, Metal paths on Macs). Real-ESRGAN gives exactly the same pixels; if anything goes wrong, the usual way does the job.",
               "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → How): the whole person from Picture 2, glasses and all, in exactly the pose of the one in Picture 1. SAM 3.1 cuts the old person out first (painted black, with their pose skeleton), the picture reader describes their pose and expression, and only that area is redrawn. <b>🕶 Glasses in swaps</b>: every person swap now says that everything on the face (birthmarks, moles, freckles, scars, face tattoos, makeup, glasses, piercings, beards) comes from the new person, in the same place, so a birthmark carries over and the old person's glasses don't stay behind.",
               "<b>↕ Grab bar under a Chain step's words</b>: drag the two short lines under the words box down to make it taller and read a long ✨ Edit with words instruction whole; double-click it for the normal size.",
@@ -4810,6 +4813,8 @@ const protoartApp = createApp({
       controlMap: null,
       cnApplied: null,  // {type, before}: the guide's settings were put in when this ControlNet was picked (undo)
       i2iCompare: false,
+      i2iSlide: true,   // ↔ Before / after on a finished Image to image result (a line to drag across, like Tools' Split)
+      i2iSplit: 0.5,
       logPath: "",
       controlTimings: [
         { id: "all", label: "Exactly", start: 0, end: 1, tip: "The result matches the map closely: its layout, shapes and fine lines" },
@@ -6493,7 +6498,10 @@ const protoartApp = createApp({
   },
 
   watch: {
-    i2iLatest(n, o) { if (n && n !== o) this.gmLive.i2i = false; },
+    i2iLatest(n, o) {
+      if (n && n !== o) this.gmLive.i2i = false;
+      if (n && this.i2iSlide) this.$nextTick(() => this.i2iSlideDraw());  // ↔ the before / after shows the new result
+    },
     status(v) { if (v && this.isPC() && /\b(this|This|your|Your) Mac\b/.test(v)) this.status = v.replace(/\b(this|This|your|Your) Mac\b/g, "$1 PC"); },  // 🖥 PC wording  // 🌈 a new result: the Preview shows it, not the live colour
     "form.seed"(v) {  // 🔒 a locked seed only changes when you type a new one
       const f = this.form;
@@ -6613,6 +6621,7 @@ const protoartApp = createApp({
       immediate: true,
       handler(v, old) {  // the picture's real size, for Expand's sizes and presets (also when the paint area isn't shown)
         if (old !== undefined && v !== old && this.txIn("i2i")) this.txClose();  // its text was for the picture before
+        if (v && this.i2iSlide && this.i2iLatest) this.$nextTick(() => this.i2iSlideDraw());  // ↔ before / after
         // ⬛ a different picture dropped in: the shape threshold slider no longer belongs to the old one
         if (this.shp && this.shp.src && v && !/[\\/]shape_\d+_\d+\.png$/.test(v) && v !== this.shp.src) this.shp.src = "";
         this.initDims = null;
@@ -11804,6 +11813,51 @@ const protoartApp = createApp({
       ctx.drawImage(a, 0, 0, W, H);  // the same box, so the two always line up
       ctx.restore();
     },
+    i2iSlideDrag(e) {  // Image to image → ↔ Before / after: drag on the picture to move the line
+      const box = this.$refs.i2iSlideBox;
+      if (!box) return;
+      e.preventDefault();
+      const move = (ev) => {
+        const r = box.getBoundingClientRect();
+        this.i2iSplit = Math.min(1, Math.max(0, (ev.clientX - r.left) / Math.max(1, r.width)));
+        cancelAnimationFrame(this._i2iSlF);
+        this._i2iSlF = requestAnimationFrame(() => this.i2iSlideDraw());
+      };
+      move(e);
+      const up = () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", up);
+    },
+    async i2iSlideDraw(tries = 0) {  // your picture (left of the line) over the result, in one canvas the result's size
+      const cv = this.$refs.i2iSlideCanvas, before = this.form.init_image, after = this.i2iLatest && this.i2iLatest.path;
+      if (!cv || !before || !after) return;
+      const load = (p) => {
+        this._cmpImgs = this._cmpImgs || {};
+        if (!this._cmpImgs[p]) {
+          const im = new Image();
+          im.decoding = "async";
+          this._cmpImgs[p] = new Promise((ok) => { im.onload = () => ok(im); im.onerror = () => ok(null); im.src = this.fileUrl(p); });
+          const keys = Object.keys(this._cmpImgs);
+          if (keys.length > 6) delete this._cmpImgs[keys[0]];
+        }
+        return this._cmpImgs[p];
+      };
+      const [a, b] = await Promise.all([load(before), load(after)]);
+      if (cv !== this.$refs.i2iSlideCanvas || !a || !b) {  // (replaced while loading, or not ready yet: again, a few times)
+        if (!a || !b) { delete this._cmpImgs[before]; delete this._cmpImgs[after]; }
+        if (tries < 6) setTimeout(() => this.i2iSlideDraw(tries + 1), 120);
+        return;
+      }
+      const k = Math.min(1, 1600 / Math.max(b.naturalWidth, b.naturalHeight));
+      const W = Math.max(1, Math.round(b.naturalWidth * k)), H = Math.max(1, Math.round(b.naturalHeight * k));
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = cv.getContext("2d"), x = Math.round(W * this.i2iSplit);
+      ctx.drawImage(b, 0, 0, W, H);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, x, H); ctx.clip();
+      ctx.drawImage(a, 0, 0, W, H);  // (the same box: before and after always line up, even if the result's shape differs a little)
+      ctx.restore();
+    },
     cmpDrag(e) {  // Tools → Split view: drag on the picture to move the line
       const box = this.$refs.cmpSplit;
       if (!box) return;
@@ -13824,8 +13878,13 @@ const protoartApp = createApp({
     // 🎚 Edit with words' own LoRAs: the ones of the edit model's type (FLUX.2 Klein, MiniMax-H3, MOSS-Image, FLUX 3);
     // a recipe's LoRA goes first, yours after it
     editLoraFamily(id = this.editModelId()) {
-      return /^flux2_klein/.test(id) ? "flux2" : id === "h3_image" ? "h3" : id === "moss_mlx" ? "moss" : id === "flux3_klein_mlx_q4" ? "flux3"
+      const known = /^flux2_klein/.test(id) ? "flux2" : id === "h3_image" ? "h3" : id === "moss_mlx" ? "moss" : id === "flux3_klein_mlx_q4" ? "flux3"
         : /^qwen21_/.test(id) ? "qwen21" : /^krea2_/.test(id) ? "krea2" : "";
+      if (known) return known;
+      // 🧩 your own edit model (a FLUX.2 Klein / Krea 2 / Qwen file you added): its LoRAs are its family's
+      const m = (this.models || []).find((x) => x.id === id);
+      const fam = m && (m.family || "");
+      return fam === "flux2" ? "flux2" : fam === "krea2" ? "krea2" : fam === "qwen21" ? "qwen21" : fam === "flux3" ? "flux3" : "";
     },
     editLoraOptions() {
       const fam = this.editLoraFamily(), have = new Set((this.form.edit_loras || []).map((l) => l.name));

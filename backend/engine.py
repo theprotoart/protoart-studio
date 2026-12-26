@@ -9959,10 +9959,13 @@ class Engine:
                 path = person_swap.download(self.emit, allow_download=net.is_online())
             except Exception as e:  # noqa: BLE001
                 if hint_a is None:
+                    if not net.is_online() and not net.strict:  # (the job asks again with the connection open)
+                        raise UserError("offline: SAM 3.1 isn't on this Mac yet") from e
                     raise UserError("🧍 Person swap needs SAM 3.1 (~1.7 GB, downloaded once) to find the person. "
                                     "Go online for the download, or 🖌 paint over the person instead.") from e
                 path = None
             if path:
+                self.emit({"type": "status", "msg": "🎭 SAM 3.1 is finding the person…"})
                 import torch
                 dev = platform_info.torch_device()
                 dt = torch.bfloat16 if dev == "cuda" else torch.float32

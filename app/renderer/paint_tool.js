@@ -52,6 +52,12 @@
         this.openLibPicker("🖌 Paint: pick a photo", (r) => { if (this.paint && r && r.path) this.paintLoad(r.path); });
       },
       paintClose() { S.token++; S.img = S.A = S.At = null; this.paint = null; },
+      paintClear() {  // 🗑 start over: the photo and its painting off the canvas (the look and its settings stay)
+        const p = this.paint;
+        if (!p) return;
+        S.token++; S.img = S.A = S.At = null;
+        Object.assign(p, { path: "", name: "", thumbs: {}, hold: false, msg: "", saved: null, busy: false });
+      },
       async paintLoad(path) {
         const p = this.paint;
         if (!p) return;

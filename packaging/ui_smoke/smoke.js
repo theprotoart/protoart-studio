@@ -1299,7 +1299,14 @@ const CHECK = `
         try { f0(doc); } catch (e) { /* */ }
         function f0(d) { const w = d && d.defaultView; if (w && w.closeQuickstart) w.closeQuickstart(); const q = d && d.getElementById("quickstart-overlay"); if (q) { q.classList.remove("active"); q.style.display = "none"; } }
         await new Promise((r) => setTimeout(r, 800)); }],
-      ["show-done", async (vm) => { vm.stage3d.open = false; vm.opts.ui_mode = "basic"; vm.form.cc.image = ""; vm.form.edit_refs = []; vm.form.init_image = ""; vm.form.edit_recipe = ""; }],
+      ["show-i2i-slider", async (vm) => {  // (screenshot: ↔ Before / after on a finished Image to image result)
+        vm.tab = "i2i"; vm.form.init_image = "/tmp/sl_before.png"; vm.session.unshift({ _tab: "i2i", kind: "edit", path: "/tmp/sl_after.png", width: 543, height: 724, settings: {} });
+        vm.i2iSlide = true; vm.i2iCompare = false; vm.i2iSplit = 0.45; await vm.$nextTick();
+        setTimeout(() => { if (!document.querySelector(".i2i-slide canvas")) window.__errors.push("show-i2i-slider: no slider"); document.querySelector(".i2i-preview")?.scrollIntoView({ block: "start" }); }, 600); }],
+      ["show-paint-clear", async (vm) => { vm.session.shift(); vm.tab = "paint"; await vm.$nextTick(); await vm.paintOpen("/tmp/sl_before.png"); vm.paint.name = vm.paint.name || "sl_before.png";
+        setTimeout(() => { if (!document.querySelector(".paint-clear")) window.__errors.push("show-paint-clear: no Clear canvas button"); }, 600); }],
+      ["show-paint-cleared", (vm) => { vm.paintClear(); setTimeout(() => { if (!document.querySelector(".paint-empty")) window.__errors.push("show-paint-cleared: not cleared"); }, 300); }],
+      ["show-done", async (vm) => { vm.paint && vm.paintClose(); vm.stage3d.open = false; vm.opts.ui_mode = "basic"; vm.form.cc.image = ""; vm.form.edit_refs = []; vm.form.init_image = ""; vm.form.edit_recipe = ""; }],
       ["stage3d", async (vm) => { vm.tab = "create"; vm.form.model = "flux2_klein_mlx_q4"; vm.openStage3d(); await vm.$nextTick();  // 🎭 the 3D pose stage
                                   await new Promise((r) => setTimeout(r, 6000));
                                   const f = document.querySelector(".stage3d-frame"); if (!f) window.__errors.push("stage3d: no frame");

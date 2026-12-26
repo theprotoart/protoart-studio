@@ -15,6 +15,7 @@ transformers' own Sam3Model (Apache-2.0). Nothing of SAM's code is part of the a
 time (~1.7 GB) from a pinned Hugging Face revision.
 """
 import numpy as np
+from pathlib import Path
 
 SAM_REPO = "unsloth/sam3.1"  # SAM 3.1 in transformers' Sam3Model format (ungated; Meta's SAM License inside)
 SAM_REVISION = "cd3538905f98152ba184d2791fc5aa5d06e2ae45"
@@ -75,21 +76,53 @@ class SamMasker:
         return sorted(found, key=lambda f: -f[0])
 
 
+def _remembered():
+    """the folder SAM 3.1 was downloaded to (kept beside the app's settings: the Hugging Face cache can move, e.g. to a
+    models drive, and the files would look missing from the other place) -> path or None"""
+    try:
+        import paths
+        f = paths.HOME / "sam3.1_folder.txt"
+        d = Path(f.read_text().strip()) if f.is_file() else None
+        return str(d) if d and (d / "model.safetensors").is_file() and (d / "config.json").is_file() else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _remember(folder):
+    try:
+        import paths
+        (paths.HOME / "sam3.1_folder.txt").write_text(str(folder))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def download(emit=None, allow_download=True):
-    """SAM 3.1's files (the pinned revision only, the BF16 weights, not the other 3 GB of variants) -> local folder"""
+    """SAM 3.1's files (the pinned revision only, the BF16 weights, not the other 3 GB of variants) -> local folder.
+    Already on this Mac: no network at all (and no "Downloading" message)."""
     from huggingface_hub import snapshot_download
+    have = _remembered()
+    if have:
+        return have
+    try:
+        d = snapshot_download(SAM_REPO, revision=SAM_REVISION, allow_patterns=SAM_FILES, local_files_only=True)
+        if (Path(d) / "model.safetensors").is_file():
+            _remember(d)
+            return d
+    except Exception:  # noqa: BLE001
+        if not allow_download:
+            raise
     if not allow_download:
-        return snapshot_download(SAM_REPO, revision=SAM_REVISION, allow_patterns=SAM_FILES, local_files_only=True)
-    if emit and not downloaded():
+        raise FileNotFoundError("SAM 3.1 isn't on this Mac yet")
+    if emit:
         emit({"type": "status", "msg": f"Downloading SAM 3.1 (~{SAM_GB:.1f} GB, first time only)…"})
-    return snapshot_download(SAM_REPO, revision=SAM_REVISION, allow_patterns=SAM_FILES)
+    d = snapshot_download(SAM_REPO, revision=SAM_REVISION, allow_patterns=SAM_FILES)
+    _remember(d)
+    return d
 
 
 def downloaded():
     try:
-        from huggingface_hub import snapshot_download
-        snapshot_download(SAM_REPO, revision=SAM_REVISION, allow_patterns=SAM_FILES, local_files_only=True)
-        return True
+        return bool(download(allow_download=False))
     except Exception:  # noqa: BLE001
         return False
 
