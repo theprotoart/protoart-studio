@@ -2570,6 +2570,17 @@
               <div v-if="n.type === 'edit' && flowRecipeOn(n) && flowRecipeFile(n) && !flowRecipeLora(n)" class="fn-recipe-dl">
                 <button class="ghost small" :disabled="n.dl || flow.running" @click="flowRecipeDownload(n)">{{ n.dl ? 'Downloading…' : '⤓ Download its LoRA (' + (flowRecipeFile(n).hf ? 'Hugging Face' : 'Civitai') + ')' }}</button>
                 <span class="hint">{{ flowRecipe(n).licence }}</span></div>
+              <div v-if="n.type === 'edit' && flowPicPorts(n).length" class="fn-pics" @pointerdown.stop>
+                <div v-for="(pk, pi) in flowPicPorts(n)" :key="'pr' + pk" class="fn-pic">
+                  <span class="fn-pic-n">Picture {{ ({p2: 2, p3: 3, p4: 4})[pk] }}</span>
+                  <select :value="flowPicRole(n, pk)" @change="flowSetPic(n, pk, 'picRoles', $event.target.value)"
+                          :title="'What Picture ' + ({p2: 2, p3: 3, p4: 4})[pk] + ' brings (✏️ I\'ll say in the words: nothing is added). The sentence it adds: ' + (refRoleText(flowPicRole(n, pk), pi + 2) || 'none')">
+                    <option v-for="ro in H3_ROLES" :key="ro.id" :value="ro.id">{{ ro.label }}</option></select>
+                  <span v-if="likenessFamily(n.model)" class="ref-likeness" :title="'💪 Likeness: how strongly the edit follows this picture (1 = normal, up to 2 = closer, 0 = all but ignored). Double-click for 1'">
+                    💪<input type="range" min="0" max="2" step="0.05" :value="flowPicWeight(n, pk)" @input="flowSetPic(n, pk, 'picWeights', $event.target.value)" @dblclick="flowSetPic(n, pk, 'picWeights', 1)"><b>{{ flowPicWeight(n, pk).toFixed(2) }}</b></span>
+                  <small v-if="refRoleText(flowPicRole(n, pk), pi + 2)" class="ref-role-words">adds: “{{ refRoleText(flowPicRole(n, pk), pi + 2) }}”</small>
+                </div>
+              </div>
               <label v-if="n.type === 'edit' && (n.pics || 0) > 0" class="check fn-sub" title="A big close-up of each extra picture's face is added for the edit model, so it sees the features clearly (a small face loses its detail): better likeness for head and face swaps"><input type="checkbox" :checked="n.faceRefs !== false" @change="n.faceRefs = $event.target.checked; flowSave()"> 🔍 face close-ups</label>
               <div v-if="n.type === 'edit' && flowUnnamedPics(n).length" class="hint fn-tip">💡 Say in your words what to take from {{ flowUnnamedPics(n).map((k) => 'Picture ' + k).join(' and ') }} (e.g. “the jacket from Picture {{ flowUnnamedPics(n)[0] }}”).</div>
               <div v-if="n.type === 'edit'" class="fn-extras">
@@ -6213,14 +6224,18 @@
               <select class="h3-role" :value="h3RoleOf(0)" @change="h3SetRole(0, $event.target.value)" title="What <Picture 1> (your picture) brings">
                 <option v-for="ro in H3_ROLES" :key="ro.id" :value="ro.id">{{ ro.label }}</option></select>
             </div>
-            <div v-for="(r, i) in form.edit_refs" :key="r" class="edit-ref" :class="{'h3-slot': editModelId() === 'h3_image'}">
+            <div v-for="(r, i) in form.edit_refs" :key="r" class="edit-ref" :class="{'h3-slot': editModelId() === 'h3_image', 'ref-card': editModelId() !== 'h3_image'}">
               <img :src="fileUrl(r)" alt="">
-              <button class="ghost small" @click="form.edit_refs.splice(i, 1); (form.h3_roles || []).splice(i + 1, 1)" title="Don't use this picture">✕</button>
-              <template v-if="editModelId() === 'h3_image'">
-                <span class="h3-num">{{ i + 2 }}</span>
-                <select class="h3-role" :value="h3RoleOf(i + 1)" @change="h3SetRole(i + 1, $event.target.value)" :title="'What <Picture ' + (i + 2) + '> brings'">
-                  <option v-for="ro in H3_ROLES" :key="ro.id" :value="ro.id">{{ ro.label }}</option></select>
-              </template>
+              <button class="ghost small" @click="removeEditRef(i)" title="Don't use this picture">✕</button>
+              <span class="h3-num">{{ i + 2 }}</span>
+              <select class="h3-role" :value="h3RoleOf(i + 1)" @change="h3SetRole(i + 1, $event.target.value)"
+                      :title="'What Picture ' + (i + 2) + ' brings: the whole person, only their face, only an outfit, a place, a style… (✏️ I\'ll say in the prompt: nothing is added)'">
+                <option v-for="ro in H3_ROLES" :key="ro.id" :value="ro.id">{{ ro.label }}</option></select>
+              <div v-if="likenessFamily()" class="ref-likeness" @pointerdown.stop
+                   :title="'💪 Likeness: how strongly the edit follows Picture ' + (i + 2) + '. 1 = as the model does it; up to 2 = about twice as strongly (a closer face or outfit); below 1 = looser; 0 = all but ignored. Turn up the picture that gives the identity, turn down one that only lends an outfit or a place'">
+                <span>💪</span><input type="range" min="0" max="2" step="0.05" :value="refWeight(i)" @input="setRefWeight(i, $event.target.value)" @dblclick="setRefWeight(i, 1)">
+                <b>{{ refWeight(i).toFixed(2) }}</b></div>
+              <small v-if="editModelId() !== 'h3_image' && refRoleWords(i)" class="ref-role-words" title="Added to the end of your words when you press Edit (pick ✏️ I'll say in the prompt to add nothing)">adds: “{{ refRoleWords(i) }}”</small>
             </div>
             <div v-for="(sl, k) in h3EmptySlots()" :key="'slot' + k + sl.role" class="edit-ref h3-slot h3-empty-slot" :class="{over: h3SlotOver === k + sl.role}"
                  @dragover.prevent="h3SlotOver = k + sl.role" @dragleave="h3SlotOver = ''" @drop.prevent="h3SlotDrop($event, sl.role)" @click="h3SlotPick(sl.role)"
@@ -6236,6 +6251,7 @@
             <input ref="editRefPick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="onEditRefPicked">
           </div>
           <label v-if="(form.edit_refs || []).length" class="check" title="For each extra picture with a face, a large close-up of that face (with the hair) is added after them, so the edit model sees its features clearly: a face that's small in its picture loses its detail and the likeness suffers. Uses one more picture slot each (when there's room)"><input type="checkbox" :checked="faceRefs" @change="faceRefs = $event.target.checked; saveFaceRefs()"> 🔍 Add a close-up of each face (better likeness for face and head swaps)</label>
+          <div v-if="(form.edit_refs || []).length" class="hint ref-howto">🧩 For each extra picture, pick <b>what it brings</b> (the whole person, 😶 only the face, 👗 only the outfit, a place, a style…) and its <b>💪 Likeness</b>: e.g. Picture 2 = 🙂 Person at 1.5 for the identity, Picture 3 = 👗 Whole outfit at 0.7 so only the clothes carry over.<template v-if="!likenessFamily()"> 💪 Likeness works with FLUX.2 Klein<template v-if="!isPC()">, FLUX 3, FIBO 2.0 and Krea 2</template> edit models, not this one (the roles still work).</template></div>
           <div v-if="(form.edit_refs || []).length && !editRecipe()" class="hint"><template v-if="editModelId() === 'h3_image'">Your picture is &lt;Picture 1&gt;; these are &lt;Picture 2&gt;, &lt;Picture 3&gt;… in the order shown: name them in the prompt.</template><template v-else>Refer to them in the prompt as “the second picture”, “the third picture”.</template></div>
           <button v-if="editModelId() === 'h3_image'" class="primary small h3-write" @click="h3ComposePrompt" title="Writes the instruction from what each picture brings; anything already in the prompt is kept after it as details">✍ Write the prompt from the pictures</button>
           <label v-if="EDIT_QUICK().length">Quick edits <span class="hint">a ready-made instruction in the prompt; edit it if you like</span></label>

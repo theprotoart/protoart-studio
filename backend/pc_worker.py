@@ -236,7 +236,21 @@ class Worker:
             img = pipe(**kw, output="images")
             img = img[0] if isinstance(img, (list, tuple)) else img
         else:
-            img = pipe(**kw, callback_on_step_end=cb).images[0]
+            plan = None
+            if (a.get("ref_weights") and kw.get("image") is not None and self.family == "flux2"
+                    and getattr(pipe, "transformer", None) is not None):
+                import refweights  # 💪 Likeness: how strongly each extra picture is followed (diffusers' FLUX.2 Klein)
+                if refweights.needed(a["ref_weights"]):
+                    refweights.torch_install()
+                    refweights.torch_watch(pipe.transformer)
+                    plan = refweights.make_plan("tail", a["ref_weights"])
+            if plan is not None:
+                import refweights
+                with refweights.active(plan):
+                    img = pipe(**kw, callback_on_step_end=cb).images[0]
+                print(f"[pc] 💪 likeness {plan['weights']} on {plan['applied']} attention calls", file=sys.stderr, flush=True)
+            else:
+                img = pipe(**kw, callback_on_step_end=cb).images[0]
         print(f"[pc] {self.repo}: {time.time() - t0:.1f}s for {steps} steps at {a['width']}x{a['height']}", file=sys.stderr,
               flush=True)
         img.save(a["out"])

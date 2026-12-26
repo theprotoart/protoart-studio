@@ -1600,6 +1600,10 @@ class Worker:
             n = len(a["image_paths"])
             places = k2edit.get("places") or ["aligned"] * n
             boosts = k2edit.get("boosts") or [1.0] * n
+            if a.get("ref_weights"):  # 💪 Likeness: your weight per picture on top of the LoRA authors' boost
+                import refweights
+                lw = refweights.clean_weights(a["ref_weights"], n)
+                boosts = [float(boosts[min(i, len(boosts) - 1)]) * lw[i] for i in range(n)]
             refs = krea2_edit.encode_refs(m.vae, [Image.open(p).convert("RGB") for p in a["image_paths"]],
                                           int(a["width"]), int(a["height"]))
             m.transformer.edit_refs = [{"latent": lat, "place": places[min(i, len(places) - 1)],
@@ -1623,8 +1627,24 @@ class Worker:
             kw["redux_image_strengths"] = [float(x) for x in (a.get("redux_strengths") or [])] or None
         rgba = a.get("rgba") if self.family == "flux2" else None
         self.keep_final, self.final = bool(rgba), None
+        likeness = None
+        if a.get("ref_weights") and kw.get("image_paths") and k2edit is None:
+            import refweights  # 💪 Likeness: how strongly each extra picture is followed
+            fam = self.family
+            if fam in refweights.FAMILIES and refweights.needed(a["ref_weights"]):
+                refweights.mlx_install()
+                refweights.mlx_watch(m.transformer, fam)
+                likeness = refweights.make_plan(refweights.FAMILIES[fam],
+                                                refweights.clean_weights(a["ref_weights"], len(kw["image_paths"])))
         try:
-            res = m.generate_image(**kw)
+            if likeness is not None:
+                import refweights
+                with refweights.active(likeness):
+                    res = m.generate_image(**kw)
+                print(f"[mlx] 💪 likeness {likeness['weights']} on {likeness['applied']} attention calls "
+                      f"(pictures {likeness['lens']} tokens, drawing {likeness['draw']})", file=sys.stderr, flush=True)
+            else:
+                res = m.generate_image(**kw)
         finally:
             if k2edit is not None:
                 m.transformer.edit_refs = None

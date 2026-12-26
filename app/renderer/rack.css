@@ -3827,3 +3827,19 @@ button.cmp-key.add { opacity: .75; }
 [data-theme="light"] .fn-lora-menu { background: #fbf8f1; color: #2a2620; border-color: rgba(0,0,0,.18); }
 [data-theme="light"] .fn-lora-opt:hover { background: rgba(0,0,0,.06); }
 .swap-face-words { gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+/* 🧩 💪 each extra picture: what it brings and how strongly it's followed */
+.edit-ref.ref-card { display: flex; flex-direction: column; align-items: stretch; gap: 3px; position: relative; }
+.edit-ref.ref-card .h3-role { font-size: 11.5px; max-width: 100%; }
+.ref-likeness { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.ref-likeness input[type=range] { flex: 1; min-width: 60px; }
+.ref-likeness b { font-variant-numeric: tabular-nums; min-width: 2.6em; text-align: right; font-weight: 600; }
+.ref-role-words { font-size: 10.5px; line-height: 1.25; opacity: .8; }
+.edit-refs .edit-ref.ref-card { width: 132px; height: auto; overflow: visible; box-shadow: none; }
+.edit-refs .edit-ref.ref-card img { width: 132px; height: 100px; object-fit: contain; border-radius: 6px; }
+.edit-refs .edit-ref.ref-card select.h3-role { width: 132px; max-width: 132px; }
+.fn-pics { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
+.fn-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 11.5px; }
+.fn-pic-n { font-weight: 600; min-width: 64px; }
+.fn-pic select { font-size: 11.5px; max-width: 140px; }
+.fn-pic .ref-likeness { flex: 1 1 120px; }
+.fn-pic .ref-role-words { flex-basis: 100%; }

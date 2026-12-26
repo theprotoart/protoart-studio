@@ -4831,7 +4831,30 @@ class Engine:
             print("[engine] picture check failed:", e, flush=True)
         return record
 
-    def _add_face_closeups(self, ref_imgs, prompt, max_refs):
+    def _face_only_refs(self, ref_imgs, roles):
+        """🙂 The pictures set to "Face only" as a close crop of their biggest face (with the hair), so only the face
+        is taken from them. A picture with no face found stays whole."""
+        import detailer
+        try:
+            if self.face_finder is None:
+                self.emit({"type": "status", "msg": "Loading the face finder (first time ~100 MB)…"})
+                self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+            ff = self.face_finder
+        except Exception as e:  # noqa: BLE001
+            print(f"[edit] face-only crops skipped: {e}", flush=True)
+            return ref_imgs
+        out = list(ref_imgs)
+        for i, role in enumerate(roles):
+            if role != "face" or i >= len(out):
+                continue
+            im = out[i].convert("RGB")
+            boxes = ff.find(im) if ff is not None else []
+            if boxes:
+                crop, _region, _mask = detailer.face_crop(im, boxes[0], padding=2.2, work=768)
+                out[i] = crop
+        return out
+
+    def _add_face_closeups(self, ref_imgs, prompt, max_refs, roles=None):
         """Face swaps keep the likeness much better when the edit model also sees a large, sharp crop of the face
         (a face that's small in its picture loses its detail on the way in). For each extra picture with a face,
         a close-up of its biggest face (with the hair) is added after the others and named in the prompt.
@@ -4852,6 +4875,8 @@ class Engine:
         for i in range(n0):
             if len(ref_imgs) >= max_refs:
                 break
+            if roles and i < len(roles) and roles[i] not in ("free", "person", "character"):
+                continue  # (an outfit, a place or a style: its face isn't wanted; "Face only" is already a close-up)
             im = ref_imgs[i].convert("RGB")
             boxes = ff.find(im)
             if not boxes:
@@ -4860,6 +4885,7 @@ class Engine:
             if (x2 - x1) > 0.55 * im.width and (y2 - y1) > 0.45 * im.height:
                 continue  # already a close-up
             crop, _region, _mask = detailer.face_crop(im, boxes[0], padding=2.2, work=768)
+            crop.info["protoart_src"] = ref_imgs[i].info.get("protoart_src", i)
             ref_imgs.append(crop)
             notes.append(f"Picture {len(ref_imgs) + 1} is a close-up of the face in Picture {i + 2}")
         if notes:
@@ -9580,8 +9606,22 @@ class Engine:
                 prompt = f"{prompt.rstrip(' .')}. {person_swap.marks_words(marks).strip()}"
             else:
                 prompt = f"{prompt.rstrip(' .')}. {SWAP_FACE_ITEMS}"
+        roles = [str(r or "free") for r in (args.get("ref_roles") or [])][:len(ref_imgs)]
+        roles += ["free"] * (len(ref_imgs) - len(roles))
+        if combine is None and "face" in roles:  # 🙂 "Face only": that picture goes in as a close crop of its face
+            ref_imgs = self._face_only_refs(ref_imgs, roles)
+        import refweights
+        likeness = refweights.clean_weights(args.get("ref_weights") or [], len(ref_imgs)) if combine is None else []
+        for i, im in enumerate(ref_imgs):
+            im.info["protoart_src"] = i
         if args.get("face_refs") and combine is None and ref_imgs and not krea:  # 🔍 a big close-up of each extra picture's face
-            prompt = self._add_face_closeups(ref_imgs, prompt, most)
+            prompt = self._add_face_closeups(ref_imgs, prompt, most, roles)
+        # 💪 Likeness per picture for the worker: your picture (Picture 1) at 1, each extra picture at its weight, a face
+        # close-up at the weight of the picture it came from
+        ref_weights = None
+        if likeness and refweights.needed(likeness):
+            ref_weights = [1.0] + [likeness[min(int(im.info.get("protoart_src", i)), len(likeness) - 1)]
+                                   for i, im in enumerate(ref_imgs)]
         if combine is not None:  # 🧩 Combine: the scene is picture 1, the characters / things to add are the others
             image, ref_imgs, mask, prompt = self._combine_prepare(image, refs, ref_imgs, combine, prompt)
         stitch = None
@@ -9752,6 +9792,7 @@ class Engine:
                                       "height": eh, "steps": steps, "cfg": edit_cfg, "seed": seed, "out": str(out),
                                       "preview": self.previews, "image_paths": ref_files,
                                       **({"sampler": args["sampler"]} if args.get("sampler") in EDIT_FLOW_SAMPLERS else {}),
+                                      **({"ref_weights": ref_weights} if ref_weights else {}),
                                       "step_reuse": step_reuse(args, steps), **k2req}, on_event=on_event)
                     result = Image.open(out).convert("RGB")
                     cam = args.get("camera") if isinstance(args.get("camera"), dict) else None
@@ -9767,7 +9808,8 @@ class Engine:
                                               "of one moment: one person shown once, no grid, no split, no second view.",
                                               "negative_prompt": None, "width": ew, "height": eh, "steps": steps,
                                               "cfg": edit_cfg, "seed": seed, "out": str(out), "preview": self.previews,
-                                              "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
+                                              "image_paths": ref_files, **({"ref_weights": ref_weights} if ref_weights else {}),
+                                              "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             result = Image.open(out).convert("RGB")
                             if comp.panel_seams(result):
                                 result = result.crop(comp.largest_panel(result))
@@ -9785,7 +9827,8 @@ class Engine:
                                               "of the original picture; not black and white, not monochrome, not greyscale.",
                                               "negative_prompt": None, "width": ew, "height": eh, "steps": steps,
                                               "cfg": edit_cfg, "seed": seed, "out": str(out), "preview": self.previews,
-                                              "image_paths": ref_files, "step_reuse": step_reuse(args, steps)}, on_event=on_event)
+                                              "image_paths": ref_files, **({"ref_weights": ref_weights} if ref_weights else {}),
+                                              "step_reuse": step_reuse(args, steps)}, on_event=on_event)
                             again = Image.open(out).convert("RGB")
                             if comp.colourfulness(again) > comp.colourfulness(result):
                                 result, panels_cropped = again, False

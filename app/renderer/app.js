@@ -313,6 +313,7 @@ function defaultForm() {
     edit_sampler: "",   // 🎛 Edit with words on the fast engine: a sampler, or "" for the model's own
     edit_loras: [],     // 🎚 ✨ Edit with words: your own LoRAs for the edit model ({name, weight}; Klein, MiniMax-H3, MOSS…)
     tf: { pics: {}, words: {} },  // 🎭 Transform a person: each box's picture and words (by the recipe's slot id)
+    ref_weights: [],    // 💪 Likeness of each extra picture (0–2, 1 = as the model does it), in edit_refs' order
     edit_refs: [],      // ✨ Edit with words: extra pictures to take a style, object or outfit from (🧩 Combine: what to add)
     keep_faces: true,  // ✨ Edit with words: each face redone close-up so it stays like the original
     match_colors: false,  // ✨ Edit with words: 🎨 the result's colours moved back to the original's (Color Match)
@@ -1260,6 +1261,7 @@ const H3_QUICK = [];  // (they're 🛠 tiles now)
 // 🧩 Compose with pictures (MiniMax-H3-Image): what each picture brings. "who": a person / character; the rest are parts
 const H3_ROLES = [
   { id: "person", label: "🙂 Person", who: true }, { id: "character", label: "🧚 Character", who: true },
+  { id: "face", label: "😶 Face only" },
   { id: "outfit", label: "👗 Whole outfit" }, { id: "top", label: "👚 Top" }, { id: "bottom", label: "👖 Skirt / trousers" },
   { id: "shoes", label: "👟 Shoes" }, { id: "accessory", label: "👜 Bag / hat / jewellery" }, { id: "hair", label: "💇 Hairstyle" },
   { id: "pose", label: "🤸 Pose" }, { id: "scene", label: "🏞 Place / background" }, { id: "object", label: "📦 Object / product" },
@@ -2702,6 +2704,7 @@ const protoartApp = createApp({
               "<b>🎭 3D pose stage</b> (Create → 🦴 Follow a pose / 🎛 ControlNet → 🎭 3D stage): put up to 4 mannequins exactly where you want them, pose them, turn the camera, then 🦴 Use for Pose or 🌊 Use for Depth. No more merged limbs or missing people from a pose finder guessing a group photo. Based on 3D Poser by theCosmicCrafter (Apache-2.0); the mannequins are MakeHuman's (CC0).",
               "<b>🦴 Krea 2 follows poses</b> (Create → 🦴 Follow a pose with a Krea 2 model, 24 GB+ Macs): Krea 2's own pose control, a Control-LoRA (MIT) that reads the pose as a skeleton at every step, downloaded once (~860 MB). <b>How firmly Krea 2 holds the pose</b> goes from 0.5 to 1.5.",
               "<b>↔ Before / after</b> (Image to image): a finished result opens with a line to drag across, your picture on one side and the result on the other, like Tools' Split view. <b>Result</b> shows it alone, <b>▯▯ Side by side</b> puts them next to each other.",
+              "<b>💪 Likeness and 🧩 what each picture brings</b> (Image to image → More pictures, also when you swap a character): each extra picture has a menu for <b>what it brings</b> (🙂 the whole person, 😶 only the face, 👗 only the outfit, 💇 hair, 🏞 the place, 🎨 the style…) and a <b>💪 Likeness</b> slider from 0 to 2. Turn up the picture that gives the identity (1.5), turn down one that only lends an outfit (0.7). The sentence each choice adds is shown under the picture; ✏️ I'll say in the prompt adds nothing. 😶 Face only sends just a close crop of that face. In ⛓ Chain, an ✏️ Edit with words step shows the same menu and slider for each picture wired into Picture 2, 3 or 4. Likeness works with FLUX.2 Klein (your own Klein files too), FLUX 3, FIBO 2.0 and Krea 2 on a Mac, and FLUX.2 Klein on the PC.",
               "<b>⛓ ★ Favourite LoRAs in Chain</b>: a step's <b>＋ LoRA…</b> menu has a ★ on each LoRA and a box to find one by name; your ★ favourites are listed first. They're the same favourites as in Create, so a ★ in either place shows in both.",
               "<b>🕶 Swaps: you decide the words</b> (🕺 Swap a character, 🎭 Person swap): nothing about glasses or skin is added to your words any more. Turn on <b>🕶 Add face &amp; skin words for me</b> if you want the picture reader to look at Picture 2 and add one sentence naming the new person's glasses (only if they wear them) and skin markings such as vitiligo or freckles. 🎭 Swap anything no longer says to match Picture 1's skin tone, which used to paint over vitiligo patches.",
               "<b>🗑 Clear canvas</b> (Paint): takes the photo off and starts over; the look and its settings stay, and anything you saved stays in the Library.",
@@ -3819,6 +3822,7 @@ const protoartApp = createApp({
           sections: [
             { h: "🕺 Swap a character (put someone in another's place, or copy a pose)", items: [
               "Open Image to image and press the big <b>🕺 Swap a character</b> card.",
+              "To take different things from different pictures (the face from one photo, the outfit from another): add them under <b>More pictures</b> and, on each one, pick <b>what it brings</b> (🙂 Person, 😶 Face only, 👗 Whole outfit, 🏞 Place…) and set its <b>💪 Likeness</b>. 1 is normal; turn the identity picture up to 1.3–1.6 for a closer likeness, and an outfit or place picture down to 0.6–0.8 so its person doesn't leak in. Double-click a slider for 1. The sentence each choice adds to your words is shown under the picture; ✏️ I'll say in the prompt adds nothing.",
               "To put one person in another's place (a football player becomes your aunt, in the same pose and picture): press <b>🔄 Put this person in that picture</b>. Drop the picture to change in box 1 (<i>who goes out</i>) and the person to put in in box 2 (<i>who goes in</i>). Press ✨ Edit: the words are written for you.",
               "<b>🎭 Person swap (SAM 3.1)</b> (🕺 Swap a character → 🔄 Put this person in that picture → How): the cleanest swap when the old person's glasses, hat or clothes keep showing through. SAM 3.1 finds the person and paints them black with their pose skeleton on top, the picture reader writes down their pose and expression, then the edit model draws the new person into the shape; nothing outside it changes. Several people: ▭ box or 🖌 paint the one who goes out, or type who in <b>Who to find</b> (“the man in the leather jacket”). The first time it downloads SAM 3.1 (~1.7 GB). Only your words and the recipe's are used; turn on <b>🕶 Add face &amp; skin words for me</b> to have the picture reader add a sentence about Picture 2's glasses and skin markings (vitiligo, freckles).",
               "To copy a pose: press <b>🦴 Copy a pose</b>. Box 1 is the person (they keep their face, hair and clothes), box 2 the pose (a photo, a drawing or a 🧍 Pose library mannequin).",
@@ -13502,6 +13506,55 @@ const protoartApp = createApp({
       r[i] = role;
       this.form.h3_roles = r;
     },
+    refWeight(i) {  // 💪 the Likeness of extra picture i (0 = Picture 2)
+      const w = Number((this.form.ref_weights || [])[i]);
+      return Number.isFinite(w) ? w : 1;
+    },
+    setRefWeight(i, w) {
+      const r = [...(this.form.ref_weights || [])];
+      while (r.length <= i) r.push(1);
+      r[i] = Math.max(0, Math.min(2, Math.round(Number(w) * 20) / 20));
+      this.form.ref_weights = r;
+    },
+    removeEditRef(i) {  // ✕ an extra picture: its role and Likeness go with it
+      this.form.edit_refs.splice(i, 1);
+      (this.form.h3_roles || []).splice(i + 1, 1);
+      (this.form.ref_weights || []).splice(i, 1);
+    },
+    likenessFamily(id = this.editModelId()) {  // 💪 which edit models take a Likeness per picture ("" = not this one)
+      const m = (this.models || []).find((x) => x.id === id) || {};
+      const fam = /^fibo2_/.test(id) || m.family === "fibo2" ? "fibo2" : this.editLoraFamily(id);
+      const ok = this.isPC() ? ["flux2"] : ["flux2", "flux3", "fibo2", "krea2"];
+      return ok.includes(fam) ? fam : "";
+    },
+    refRoleWords(i) {  // ✍ the sentence a picture's role adds to your words (shown under the picture; "" = nothing)
+      return this.refRoleText(this.h3RoleOf(i + 1), i + 2);
+    },
+    refRoleText(role, k) {  // ✍ (also ⛓ Chain's Edit with words step)
+      const P = `Picture ${k}`;
+      return ({
+        person: `Take the person's identity and face from ${P}.`,
+        character: `Take the character from ${P}.`,
+        face: `Take only the face from ${P} (its features and likeness), nothing else from it.`,
+        outfit: `Take only the outfit from ${P}, not the person wearing it.`,
+        top: `Take only the top from ${P}.`, bottom: `Take only the skirt or trousers from ${P}.`,
+        shoes: `Take only the shoes from ${P}.`, accessory: `Take only the bag, hat or jewellery from ${P}.`,
+        hair: `Take only the hairstyle and hair colour from ${P}.`, pose: `Use only the pose from ${P}.`,
+        scene: `Use ${P} only as the place and background.`, object: `Take only the object from ${P}.`,
+        style: `Use only the art style of ${P}, not what it shows.`, light: `Use only the lighting of ${P}.`,
+      })[role] || "";
+    },
+    refRoleSentences() {  // ✍ every role's sentence, in picture order (not MiniMax-H3: its ✍ Write the prompt uses the roles)
+      if (this.editModelId() === "h3_image") return "";
+      return (this.form.edit_refs || []).map((_, i) => this.refRoleWords(i)).filter(Boolean).join(" ");
+    },
+    likenessArgs() {  // what the Edit with words job gets for the extra pictures' roles and Likeness
+      const n = Math.min((this.form.edit_refs || []).length, this.editRefMax());
+      const roles = Array.from({ length: n }, (_, i) => this.h3RoleOf(i + 1));
+      const out = { ref_roles: roles };
+      if (this.likenessFamily()) out.ref_weights = Array.from({ length: n }, (_, i) => this.refWeight(i));
+      return out;
+    },
     h3EmptySlots() {  // 🧩 the starting point's slots that have no picture yet (each a labelled drop box)
       const c = H3_COMPOSE.find((x) => x.id === this.form.h3_compose);
       if (!c || this.editModelId() !== "h3_image") return [];
@@ -13558,6 +13611,7 @@ const protoartApp = createApp({
       const parts = [];
       parts.push(who.length ? `Make one picture of ${list(who)}` : `Edit ${P(1)}`);
       if (wear.length) parts.push(`${who.length > 1 ? "with the first one " : ""}wearing ${list(wear)}`);
+      if (of("face").length) parts.push(`with the face from ${list(of("face"))}`);
       if (of("hair").length) parts.push(`with the hairstyle and hair colour from ${list(of("hair"))}`);
       if (of("pose").length) parts.push(`in the pose of the person in ${list(of("pose"))}`);
       if (of("object").length) parts.push(`with ${list(of("object").map((x) => "the object from " + x))}`);
@@ -15736,7 +15790,9 @@ const protoartApp = createApp({
           this.status = `${rec.label}: the prompt didn't have its wording (its LoRA learned it), so it's back in the prompt; add to it if you like`;
         }
         await this.runJob("edit_words", { edit_model: this.editModelId(), ...this.h3EditArgs(), ...(fill && this.fillGrow > 0 ? { fill_grow: this.fillGrow } : {}),
-                                          init_image: shapeInit || f.init_image, prompt: tfb ? tfb.prompt : f.prompt, mask: shapeInit ? null : painted,
+                                          init_image: shapeInit || f.init_image, mask: shapeInit ? null : painted,
+                                          prompt: tfb ? tfb.prompt : [f.prompt, this.refRoleSentences()].filter((x) => (x || "").trim()).join(" "),
+                                          ...(tfb ? {} : this.likenessArgs()),
                                           keep_faces: !painted && f.keep_faces !== false && (!rec || !!(rec.set && rec.set.keep_faces)), match_colors: !painted && !!f.match_colors && !(rec && rec.group === "shape"),  // 🔤 never: the guide is black and white
                                           move_boxes: this.editModelId() === "flux3_klein_mlx_q4" && this.mvReady().length ? this.mvReady() : null,
                                           refs: tfb ? tfb.refs : (f.edit_refs || []).slice(0, this.editRefMax()), seed: f.seed, ...this.editLoraArgs(),

@@ -1746,6 +1746,15 @@
         const have = new Set((n.loras || []).map((l) => l.name));
         return (this.loras || []).filter((l) => m && l.family === m.family && !have.has(l.name));
       },
+      flowPicRole(n, port) { return ((n.picRoles || {})[port]) || "free"; },  // 🧩 what Picture 2/3/4 brings in an Edit step
+      flowPicWeight(n, port) { const w = Number((n.picWeights || {})[port]); return Number.isFinite(w) ? w : 1; },  // 💪
+      flowSetPic(n, port, key, v) {
+        n[key] = { ...(n[key] || {}), [port]: key === "picWeights" ? Math.max(0, Math.min(2, Math.round(Number(v) * 20) / 20)) : v };
+        this.flowSave();
+      },
+      flowPicPorts(n) {  // the extra-picture ports of an Edit step that have a picture wired in
+        return ["p2", "p3", "p4"].slice(0, Math.max(0, n.pics || 0)).filter((k) => this.flow.links.some((l) => l.to === n.id && l.port === k));
+      },
       flowLoraShown(n) {  // ★ the step's LoRA menu: favourites first (shared with Create's), then the rest, filtered by the words typed
         const q = (this.flowLoraQ || "").trim().toLowerCase();
         return this.favFirst(this.flowLoraOptions(n).filter((l) => !q || l.name.toLowerCase().includes(q)));
@@ -3266,7 +3275,13 @@
           return run("generate", fromPicture({ strength: 0.05, face_detailer: fd, prompt: this.form.prompt || words || "a photo" }));
         }
         if (n.type === "edit") {
-          const refs = ["p2", "p3", "p4"].map((k) => ins[k] && ins[k].path).filter(Boolean);
+          const ports = ["p2", "p3", "p4"].filter((k) => ins[k] && ins[k].path);
+          const refs = ports.map((k) => ins[k].path);
+          // 🧩 💪 what each picture brings and its Likeness (as in Image to image → More pictures)
+          const roleSay = this.refRoleText ? ports.map((k, i) => this.refRoleText(this.flowPicRole(n, k), i + 2)).filter(Boolean).join(" ") : "";
+          if (roleSay) words = [words || (this.flowRecipe(n) ? this.flowRecipe(n).prompt : ""), roleSay].filter(Boolean).join(" ");
+          const pick = !this.flowPicRole ? {} : { ref_roles: ports.map((k) => this.flowPicRole(n, k)),
+                         ...(this.likenessFamily && this.likenessFamily(m.id) ? { ref_weights: ports.map((k) => this.flowPicWeight(n, k)) } : {}) };
           const r = this.flowRecipe(n), on = !n.recipeLoraOff, lora = r && r.files && on ? this.flowRecipeLora(n) : null;
           if (r && r.files && on && (!this.flowRecipeFile || this.flowRecipeFile(n)) && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step (or untick 🎚 its LoRA)`);
           if (this.flowRecipeModel) m = this.flowRecipeModel(n, m);  // (a 9B-only or Qwen-only LoRA runs on its own model)
@@ -3278,7 +3293,7 @@
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}),
                                      ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
-                                     face_refs: n.faceRefs !== false && refs.length > 0, pixel_keep: this.form.pixel_keep !== false });
+                                     face_refs: n.faceRefs !== false && refs.length > 0, pixel_keep: this.form.pixel_keep !== false, ...pick });
         }
         if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)
           return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,

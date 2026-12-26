@@ -1313,6 +1313,32 @@ const CHECK = `
         vm.toggleFavLora(vm.flowLoraShown(n)[3]);
         if (vm.flowLoraShown(n).filter((l) => vm.isFavLora(l)).length !== 2) window.__errors.push("show-chain-lora-stars: ★ didn't add a favourite");
         setTimeout(() => { if (!document.querySelector(".fn-lora-menu .fn-lora-opt .fav-star.on")) window.__errors.push("show-chain-lora-stars: no ★ in the menu"); }, 500); }],
+      ["show-likeness", async (vm) => {  // (screenshot: 💪 Likeness and what each extra picture brings)
+        vm.error = ""; vm.tab = "i2i"; vm.form.edit_recipe = ""; vm.i2iMix = false; vm.setI2iMode("edit");
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "edit"));
+        vm.form.edit_model = "klein"; if (vm.models.find((m) => m.id === "klein")) vm.form.edit_model = "klein";
+        vm.form.init_image = "/tmp/p1.png"; vm.form.edit_refs = ["/tmp/p2.png", "/tmp/sl_after.png"];
+        vm.form.h3_roles = ["person", "person", "outfit"]; vm.form.ref_weights = [1.5, 0.7];
+        await vm.$nextTick();
+        const a = vm.likenessArgs();
+        if (JSON.stringify(a.ref_roles) !== '["person","outfit"]') window.__errors.push("show-likeness: roles " + JSON.stringify(a));
+        if (vm.likenessFamily() && JSON.stringify(a.ref_weights) !== "[1.5,0.7]") window.__errors.push("show-likeness: weights " + JSON.stringify(a));
+        if (!vm.refRoleSentences().includes("Take only the outfit from Picture 3")) window.__errors.push("show-likeness: words " + vm.refRoleSentences());
+        setTimeout(() => { const el = document.querySelector(".edit-ref.ref-card"); if (el) el.scrollIntoView({ block: "center" });
+          if (vm.likenessFamily() && !document.querySelector(".ref-likeness")) window.__errors.push("show-likeness: no slider"); }, 300); }],
+      ["show-likeness-swap", async (vm) => {
+        vm.error = ""; vm.tab = "i2i"; vm.form.edit_recipe = ""; vm.i2iMix = false;
+        vm.form.init_image = "/tmp/a.png"; vm.form.edit_refs = ["/tmp/b.png", "/tmp/p2.png"];
+        vm.pickI2iGroup(vm.I2I_GROUPS.find((g) => g.id === "people"));
+        setTimeout(() => { const el = document.querySelector(".edit-ref.ref-card") || document.querySelector(".char-swap"); if (el) el.scrollIntoView({ block: "center" });
+          window.__notes = (window.__notes || []).concat(["swap shows ref cards: " + !!document.querySelector(".edit-ref.ref-card")]); }, 300); }],
+      ["show-chain-likeness", async (vm) => { vm.tab = "flow"; vm.flowTemplate("headswap", false);
+        const n = vm.flow.nodes.find((x) => x.type === "edit"); n.model = "klein";
+        vm.flowSetPic(n, "p2", "picRoles", "face"); vm.flowSetPic(n, "p2", "picWeights", 1.4);
+        await vm.$nextTick();
+        if (!vm.flowPicPorts(n).includes("p2")) window.__errors.push("show-chain-likeness: Picture 2 not wired " + JSON.stringify(vm.flowPicPorts(n)) + " pics " + n.pics);
+        if (vm.flowPicWeight(n, "p2") !== 1.4 || vm.flowPicRole(n, "p2") !== "face") window.__errors.push("show-chain-likeness: not kept");
+        setTimeout(() => { const e = document.querySelector(".fn-pic select"); if (!e) window.__errors.push("show-chain-likeness: no role menu in the step"); else e.scrollIntoView({ block: "center" }); }, 400); }],
       ["show-paint-clear", async (vm) => { vm.session.shift(); vm.tab = "paint"; await vm.$nextTick(); await vm.paintOpen("/tmp/sl_before.png"); vm.paint.name = vm.paint.name || "sl_before.png";
         setTimeout(() => { if (!document.querySelector(".paint-clear")) window.__errors.push("show-paint-clear: no Clear canvas button"); }, 600); }],
       ["show-paint-cleared", (vm) => { vm.paintClear(); setTimeout(() => { if (!document.querySelector(".paint-empty")) window.__errors.push("show-paint-cleared: not cleared"); }, 300); }],
