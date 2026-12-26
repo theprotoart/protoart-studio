@@ -64,3 +64,11 @@ def test_hidden_picture_step():
     assert "flowAddIllusion()" in html and 'class="fn-illusion"' in html and "flowIllusionScene(n" in html and "flowIllusionVisible(n" in html
     assert 'r.id === "tf_illusion" && Number(n.recipeWeight)' in flow and 'if (id === "tf_illusion") return this.flowMakeIllusion(n);' in flow
     assert '{ id: "hidden", cat: "style", icon: "🌀"' in flow
+
+
+def test_picture_look_any_model():
+    """🖼 Create's Picture look for models without Redux / IP-Adapter: the style read into words you see, added on request."""
+    app, html = (R / "app.js").read_text(), (R / "index.html").read_text()
+    assert 'v-if="lookPicShown()"' in html and "lookPicInsert()" in html
+    assert 'this.runJob("interrogate", { path: L.path, mode: "style" })' in app
+    assert 'this.family !== "flux" && !(["sd15", "sdxl"].includes(this.family) && m.engine !== "mlx")' in app

@@ -860,6 +860,23 @@
         <input ref="ipPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.procreate,.jp2,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.tga,.exr" hidden @change="onIpPicked">
       </section>
 
+      <section v-if="lookPicShown()" class="ipa lookpic cfold" :class="{shut: cfShut('lookpic')}">
+        <label @click="cfToggle('lookpic', $event)">🖼 Picture look <span class="hint">· any model: the picture's style, read into words</span></label>
+        <div class="hint">{{ currentModel ? currentModel.label.split(' · ')[0] : 'This model' }} can't take a picture directly, so its look (medium, light, colours, texture, never what's in it) is described in words you can change, then added to your prompt. For a closer copy with a reference picture: Image to image → ✨ Edit with words → 🎨 Style transfer (FLUX.2 Klein).</div>
+        <div class="lookpic-row">
+          <div v-if="lookPic.path" class="redux-pic"><img :src="fileUrl(lookPic.path)" alt=""><button class="fn-x" @click="lookPicClear()" title="Take this picture off">✕</button></div>
+          <div v-else class="ipa-drop" :class="{over: ipDragOver}" @dragover.prevent="ipDragOver=true" @dragleave="ipDragOver=false"
+               @drop.prevent="ipDragOver=false; lookPicAdd($event.dataTransfer && $event.dataTransfer.files)" @click="$refs.lookPick.click()">Drop a picture whose look you want <span class="hint">(or click to choose)</span></div>
+        </div>
+        <template v-if="lookPic.path">
+          <textarea v-model="lookPic.words" rows="4" :placeholder="lookPic.busy ? 'Reading its look…' : 'Its look, in words'" :disabled="lookPic.busy"></textarea>
+          <div class="row">
+            <button class="primary small" :disabled="lookPic.busy || !lookPic.words.trim()" @click="lookPicInsert()">{{ lookPic.added ? '✓ Added · add again' : '＋ Add to my prompt' }}</button>
+            <button class="link small" :disabled="lookPic.busy" @click="lookPicRead()">↻ read it again</button>
+          </div>
+        </template>
+        <input ref="lookPick" type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd,.webp" hidden @change="lookPicAdd($event.target.files); $event.target.value = ''">
+      </section>
       <section v-if="family === 'flux'" class="ipa redux cfold" :class="{shut: cfShut('redux')}">
         <label @click="cfToggle('redux', $event)">🧲 Picture look (FLUX Redux) <button class="onoff" :class="{on: !!(form.redux && form.redux.images && form.redux.images.length)}" @click.stop="form.redux && form.redux.images && form.redux.images.length ? (form.redux.images = []) : cfToggle('redux', $event)">{{ form.redux && form.redux.images && form.redux.images.length ? 'ON' : 'OFF' }}</button>
           <span class="hint">FLUX.1's own Instant look: the new picture takes a reference picture's look, subject and colours (up to 4, mixed)</span><span class="cfold-chev" aria-hidden="true"></span></label>

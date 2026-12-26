@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.53 (not released yet: test builds)
+- 🖼 Create: Picture look for models with no picture input (everything but FLUX.1 Redux and SD 1.5 / SDXL IP-Adapter): `lookPic` reads the reference's style with `interrogate` mode `style` into an editable box; ＋ Add to my prompt appends it (`lookPicInsert`); nothing is added unseen.
 - 🌀 Chain: Hidden picture as in Image to image: ＋ 🌀 Hidden picture in ＋ Add a step (`flowAddIllusion`: after the picked step, else with a new Picture step) and in each picture / QR / tool step's Next row; an Edit with words step with recipe `tf_illusion` gets a panel (`flowIsIllusion`): Hide it in (`n.scene` → the recipe's Klein or Qwen wording, `flowIllusionWords`), Draw with Klein 9B / Qwen-Image 2.1 (`flowIllusionDraw`), 🌀 How visible 0.3–2.5 with Subtle / Balanced / Bold (`n.recipeWeight`, sent as the LoRA's strength, in the step's signature), ◼ black shape first (`flowIllusionShapeFirst`: a Black shape tool step put in before it). Picking the recipe in the menu sets this up; template `hidden` (Picture → Hidden picture).
 
 ## 1.6.52 (released December 26, 2026: Mac and PC)

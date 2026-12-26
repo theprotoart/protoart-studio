@@ -2268,6 +2268,7 @@ const protoartApp = createApp({
       loraRand: Object.assign({ min: 1, max: 2, wmin: 0.6, wmax: 1.0, every: false, knownOnly: true, picked: [], words: [] },
                               loadJSON("protoart.loraRand", {})),
       ipDragOver: false,
+      lookPic: { path: "", words: "", busy: false, added: false },  // 🖼 Picture look for every other model (the style read into words)
       pmDragOver: false,  // 👤 PhotoMaker photos dragged over
       ccDragOver: false, ccMap: null, ccMapBusy: false,  // Create → 🦴 Pose & ControlNet
       ipKinds: [
@@ -2597,6 +2598,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>🖼 Picture look for every model</b> (Create, under the prompt): Z-Image, ERNIE, FLUX.2 Klein, Qwen, Krea 2 and the others now get a Picture look too. Drop a picture and its look (medium, light, colours, texture, not what's in it) is read into words you can change; <b>＋ Add to my prompt</b> puts them at the end of your prompt. FLUX.1 keeps 🧲 Redux and SD 1.5 / SDXL 🖼 Instant look, which take the picture itself.",
               "<b>🌀 Hidden picture in Chain</b>, just like Image to image's: ＋ Add a step → <b>＋ 🌀 Hidden picture</b> (or ＋ 🌀 Hidden picture under any picture step, or 📚 Templates → 🌀 Hidden picture). Choose the picture to hide (a shape, a word, a logo, a QR code or a photo), type the scene in <b>Hide it in</b> (“a beautiful Italian village”), pick <b>Draw with</b> FLUX.2 Klein 9B or Qwen-Image 2.1 and set <b>🌀 How visible</b> (Subtle · ★ Balanced · Bold). For a photo, <b>◼ Turn the picture into a black shape first…</b> adds that step before it." ] },
             { h: "1.6.52: sharper Z-Image Turbo", items: [
               "<b>▦ QR code art in Chain</b>: 📚 Templates → <b>QR code hidden in a scene (FLUX.2 Klein 9B / Qwen-Image 2.1)</b>. The new ▦ QR code step makes the code from a web address (or press <b>🖼 Use my own QR picture…</b> to bring one you have), and ✏️ Edit with words hides it in your scene with the same Optical Illusion (“QR Code Monster”) LoRA as Image to image → 🌀 Hidden picture. Make a few and scan them; raise the LoRA's strength if it doesn't scan. For SD 1.5 there's also the original QR Code Monster ControlNet (template <i>QR code art (SD 1.5 + QR Code Monster ControlNet)</i>, also in Image to image's ControlNet list)",
@@ -11102,6 +11104,38 @@ const protoartApp = createApp({
       for (const file of [...(files || [])].filter(isPicture))
         this.preparePicture(window.bee.pathForFile(file)).then((p) => { if (p && r.images.length < 4 && !r.images.includes(p)) r.images.push(p); });
     },
+    // 🖼 Picture look for models with no picture input of their own (Z-Image, ERNIE, FLUX.2 Klein, Qwen, Krea 2, MOSS…):
+    // the picture reader describes the reference's look (medium, light, colours, texture; never its subject) in words you
+    // can see and change, and ＋ puts them in your prompt. FLUX.1 has 🧲 Redux, SD 1.5 / SDXL 🖼 Instant look for this
+    lookPicShown() {
+      const m = this.currentModel;
+      return !!m && this.family !== "flux" && !(["sd15", "sdxl"].includes(this.family) && m.engine !== "mlx");
+    },
+    lookPicAdd(files) {
+      const file = [...(files || [])].find(isPicture);
+      if (!file) return;
+      this.preparePicture(window.bee.pathForFile(file)).then((p) => { if (p) { Object.assign(this.lookPic, { path: p, words: "", added: false }); this.lookPicRead(); } });
+    },
+    async lookPicRead() {
+      const L = this.lookPic;
+      if (!L.path || L.busy) return;
+      L.busy = true;
+      this.status = "🖼 Reading the picture's look (a few seconds; the first time it downloads the picture reader)…";
+      try {
+        const res = await this.runJob("interrogate", { path: L.path, mode: "style" });
+        L.words = String((res && res.prompt) || "").trim();
+        this.status = L.words ? "🖼 The picture's look is written under it: change it if you like, then ＋ Add to my prompt." : "🖼 Couldn't read that picture's look: describe it yourself.";
+      } finally { L.busy = false; }
+    },
+    lookPicInsert() {
+      const L = this.lookPic, w = String(L.words || "").trim();
+      if (!w) return;
+      const p = String(this.form.prompt || "").trim();
+      this.form.prompt = p ? (p.replace(/[.,;\s]+$/, "") + ". " + w) : w;
+      L.added = true;
+      this.status = "🖼 The look is in your prompt (at the end): change or take out any of it there.";
+    },
+    lookPicClear() { Object.assign(this.lookPic, { path: "", words: "", busy: false, added: false }); },
     onIpDrop(e) {
       this.ipDragOver = false;
       const file = [...(e.dataTransfer?.files || [])].find(isPicture);

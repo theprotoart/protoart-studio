@@ -766,6 +766,12 @@ const CHECK = `
                                       vm.flowUi.picked = [q.id]; vm.flowPickedOff(true);
                                       if (!q.off || a.off) window.__errors.push("chain-qr: picked workflow off");
                                       vm.flowPickedOff(false); vm.flowUi.picked = []; }],
+      ["create-lookpic", async (vm) => { vm.tab = "create"; vm.queue = [];
+                                      const z = vm.models.find((m) => m.family === "zimage"); if (z) { vm.form.model = z.id; vm.onModelChange && vm.onModelChange(); }
+                                      vm.lookPic.path = "/tmp/a.png"; vm.lookPic.words = "watercolour on rough paper, soft pastel light"; vm.form.prompt = "a fox in a forest";
+                                      await vm.$nextTick(); const sec = document.querySelector(".lookpic"); if (!sec) return window.__errors.push("create-lookpic: no section");
+                                      sec.scrollIntoView(); vm.lookPicInsert();
+                                      if (!/fox in a forest\. watercolour/.test(vm.form.prompt)) window.__errors.push("create-lookpic: " + vm.form.prompt); }],
       ["chain-hidden", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flowUi.add = true;
                                       const _pick = vm.flowPickPicture; vm.flowPickPicture = () => {};
