@@ -5235,8 +5235,19 @@
                   <button class="ghost small" @click="txPreset('chrome')" title="A metal look: grey gradient, raised bevel, dark outline">🪙 Chrome</button>
                   <button class="ghost small" @click="txPreset('neon')" title="A thin bright line with a coloured glow">💡 Neon</button>
                   <button class="ghost small" @click="txPreset('stamp')" title="Pressed into the surface">🔨 Pressed</button>
+                  <button class="ghost small" @click="txPreset('glass')" title="Clear glass letters: the picture shows through, with bright rims and a faint shadow">🧊 Glass</button>
                   <button class="ghost small" @click="txPreset('plain')" title="Take every effect off (keeps the words, font, size and colour)">✕ No effects</button>
                 </div>
+                <template v-if="txLayer().glass > 0">
+                  <label title="How wide the glass rim is round every letter">🧊 Glass rim <span class="mod-val">{{ txLayer().glass }}</span></label>
+                  <input type="range" min="1.5" max="12" step="0.1" v-model.number="txLayer().glass">
+                  <label title="How bright the light catching the rims is">Shine <span class="mod-val">{{ txLayer().glassShine }}%</span></label>
+                  <input type="range" min="0" max="100" step="1" v-model.number="txLayer().glassShine">
+                  <label title="Where the light comes from (130 = from the top left)">Light from <span class="mod-val">{{ txLayer().glassAngle }}°</span></label>
+                  <input type="range" min="0" max="360" step="5" v-model.number="txLayer().glassAngle">
+                  <label title="0 = clear glass (the picture shows through); higher tints the letters with the text colour">Tint <span class="mod-val">{{ Math.round((txLayer().fillOpacity || 0) * 100) }}%</span></label>
+                  <input type="range" min="0" max="1" step="0.01" v-model.number="txLayer().fillOpacity">
+                </template>
               </details>
               <details class="mod-more">
                 <summary>Turn, slant &amp; warp <span class="more-hint">angle, slant, perspective, arc, wrap round a bottle</span></summary>
@@ -6953,8 +6964,19 @@
                   <button class="ghost small" @click="txPreset('chrome')" title="A metal look: grey gradient, raised bevel, dark outline">🪙 Chrome</button>
                   <button class="ghost small" @click="txPreset('neon')" title="A thin bright line with a coloured glow">💡 Neon</button>
                   <button class="ghost small" @click="txPreset('stamp')" title="Pressed into the surface">🔨 Pressed</button>
+                  <button class="ghost small" @click="txPreset('glass')" title="Clear glass letters: the picture shows through, with bright rims and a faint shadow">🧊 Glass</button>
                   <button class="ghost small" @click="txPreset('plain')" title="Take every effect off (keeps the words, font, size and colour)">✕ No effects</button>
                 </div>
+                <template v-if="txLayer().glass > 0">
+                  <label title="How wide the glass rim is round every letter">🧊 Glass rim <span class="mod-val">{{ txLayer().glass }}</span></label>
+                  <input type="range" min="1.5" max="12" step="0.1" v-model.number="txLayer().glass">
+                  <label title="How bright the light catching the rims is">Shine <span class="mod-val">{{ txLayer().glassShine }}%</span></label>
+                  <input type="range" min="0" max="100" step="1" v-model.number="txLayer().glassShine">
+                  <label title="Where the light comes from (130 = from the top left)">Light from <span class="mod-val">{{ txLayer().glassAngle }}°</span></label>
+                  <input type="range" min="0" max="360" step="5" v-model.number="txLayer().glassAngle">
+                  <label title="0 = clear glass (the picture shows through); higher tints the letters with the text colour">Tint <span class="mod-val">{{ Math.round((txLayer().fillOpacity || 0) * 100) }}%</span></label>
+                  <input type="range" min="0" max="1" step="0.01" v-model.number="txLayer().fillOpacity">
+                </template>
               </details>
               <details class="mod-more">
                 <summary>Turn, slant &amp; warp <span class="more-hint">angle, slant, perspective, arc, wrap round a bottle</span></summary>

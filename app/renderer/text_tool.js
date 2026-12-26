@@ -52,6 +52,8 @@
     bevelSoft: 0, bevelHi: "#ffffff", bevelLo: "#000000",
     glow: 0, glowColour: "#ffe45c",                      // outer glow
     inner: 0, innerColour: "#000000",                    // inner shadow
+    fillOpacity: 1,                                      // the letters' own fill only (Photoshop's Fill Opacity): effects stay
+    glass: 0, glassAngle: 130, glassShine: 80,           // 🧊 glass: the rim's width (hundredths of the size), the light, the shine
     shadowColour: "#000000", shadowAngle: 53, shadowSoft: 1.2,  // drop shadow: colour, direction (degrees, 90 = straight down), softness
     curve: 0,                                            // arc: bend the line(s) up (+) or down (−), in degrees of the circle
     skewX: 0, skewY: 0,                                  // slant sideways / up and down, in degrees
@@ -217,6 +219,7 @@
   }
   // one text with its effects, drawn round (0, 0) of ctx
   function layerBody(ctx, L, spots, setup, bw, bh, u) {
+    if (L.glass > 0) return glassBody(ctx, L, spots, setup, bw, bh, u);
     const fill = fillStyleOf(ctx, L, bw, bh);
     const outer = (L.stroke > 0 ? L.stroke * u * 2 : 0) + (L.stroke2 > 0 ? L.stroke2 * u * 2 : 0);
     if (L.glow > 0) {  // ✨ outer glow
@@ -244,9 +247,130 @@
       ctx.lineWidth = L.stroke * u * 2; ctx.strokeStyle = L.strokeColour;  // half sits under the fill
       each(ctx, spots, (t, x, y) => ctx.strokeText(t, x, y));
     }
-    ctx.fillStyle = fill;
-    each(ctx, spots, (t, x, y) => ctx.fillText(t, x, y));
+    const fo = Math.max(0, Math.min(1, L.fillOpacity ?? 1));
+    if (fo > 0) {
+      ctx.save();
+      ctx.globalAlpha *= fo;
+      ctx.fillStyle = fill;
+      each(ctx, spots, (t, x, y) => ctx.fillText(t, x, y));
+      ctx.restore();
+    }
     if (L.bevel > 0 || L.inner > 0) insideEffects(ctx, L, spots, setup, bw, bh, u);
+  }
+  const GLASS_STEEP = 1.6, GLASS_CUT = 0.5, GLASS_HI = 0.9, GLASS_SIGMA = 0.3, GLASS_POW = 2.5;  // (tuned against the recipe's picture)
+  function floatBlur(a, w, h, r) {  // three box blurs ≈ a gaussian of radius r, in place
+    const n = Math.max(1, Math.round(r / 1.7)), tmp = new Float32Array(a.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < h; y++) {  // across
+        let acc = 0; const row = y * w;
+        for (let x = -n; x <= n; x++) acc += a[row + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) {
+          tmp[row + x] = acc / (2 * n + 1);
+          acc += a[row + Math.min(w - 1, x + n + 1)] - a[row + Math.max(0, x - n)];
+        }
+      }
+      for (let x = 0; x < w; x++) {  // down
+        let acc = 0;
+        for (let y = -n; y <= n; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) {
+          a[y * w + x] = acc / (2 * n + 1);
+          acc += tmp[Math.min(h - 1, y + n + 1) * w + x] - tmp[Math.max(0, y - n) * w + x];
+        }
+      }
+    }
+  }
+  // 🧊 glass letters, the way the Photoshop recipe builds them: Fill Opacity 0 (the picture shows through), a pillow
+  // emboss with a ring-double gloss (bright rims both sides of every edge, Linear Dodge 80 %, shade Multiply 10 %), a
+  // soft white inner glow (Screen 15 %) and a faint drop shadow (Multiply 15 %) that the letters knock out.
+  // Sizes follow the recipe at a 300 px text: rim 16 px, glow 8 px, shadow 8 px away and 15 px soft.
+  function glassBody(ctx, L, spots, setup, bw, bh, u) {
+    const k = (+L.glass || 5) / 5.3;                         // 5.3 hundredths = the recipe's 16 px at 300 px
+    const rim = Math.max(1.5, 5.3 * u * k), glow = Math.max(1, 2.7 * u * k);
+    const sd = 2.7 * u * k, ss = 5 * u * k, sa = (120 * Math.PI) / 180;
+    const M = Math.ceil(Math.hypot(bw, bh) / 2 + L.size * 0.6 + rim * 3 + sd + ss * 2 + 8), S = M * 2;
+    const make = () => { const c = document.createElement("canvas"); c.width = S; c.height = S; const x = c.getContext("2d"); x.translate(M, M); setup(x); return [c, x]; };
+    const [mask, mx] = make();
+    mx.fillStyle = "#fff";
+    each(mx, spots, (t, x, y) => mx.fillText(t, x, y));
+    const blurred = (r, dx = 0, dy = 0) => {
+      const [c, x] = make();
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      if (r > 0) x.filter = `blur(${r}px)`;
+      x.drawImage(mask, dx, dy);
+      return c;
+    };
+    const put = (c, op, alpha = 1) => {
+      ctx.save();
+      ctx.globalCompositeOperation = op;
+      ctx.globalAlpha *= alpha;
+      ctx.drawImage(c, -M, -M);
+      ctx.restore();
+    };
+    // the drop shadow, knocked out where the letters are
+    const [sh, sx] = make();
+    sx.setTransform(1, 0, 0, 1, 0, 0);
+    sx.filter = `blur(${ss / 2}px)`;
+    sx.drawImage(mask, Math.cos(sa) * sd, Math.sin(sa) * sd);
+    sx.filter = "none";
+    sx.globalCompositeOperation = "source-in";
+    sx.fillStyle = "#000"; sx.fillRect(0, 0, S, S);
+    sx.globalCompositeOperation = "destination-out";
+    sx.drawImage(mask, 0, 0);
+    put(sh, "multiply", 0.15);
+    // the letters' own fill, if any is left (Fill Opacity)
+    const fo = Math.max(0, Math.min(1, L.fillOpacity ?? 0));
+    if (fo > 0) {
+      ctx.save(); ctx.globalAlpha *= fo; ctx.fillStyle = fillStyleOf(ctx, L, bw, bh);
+      each(ctx, spots, (t, x, y) => ctx.fillText(t, x, y)); ctx.restore();
+    }
+    // the pillow emboss: a soft height across every edge, lit from the glass angle at 30° up, through a double-ring gloss
+    const md = mask.getContext("2d").getImageData(0, 0, S, S).data;
+    const hm = new Float32Array(S * S);
+    for (let p = 0; p < S * S; p++) hm[p] = md[p * 4 + 3] / 255;
+    floatBlur(hm, S, S, rim * GLASS_SIGMA);                           // the height, in floats (no 8-bit steps to glint on)
+    const hi = new ImageData(S, S), lo = new ImageData(S, S);
+    const a = ((+L.glassAngle || 130) * Math.PI) / 180, alt = (30 * Math.PI) / 180;
+    const lx = Math.cos(a) * Math.cos(alt), ly = -Math.sin(a) * Math.cos(alt), lz = Math.sin(alt);
+    const depth = 0.5 * rim * GLASS_SIGMA * 2 * 1.8 * GLASS_STEEP;              // Depth 180 %: how steep the rim's slopes are
+    const shine = Math.max(0, Math.min(1, (+L.glassShine || 80) / 100));
+    for (let y = 1; y < S - 1; y++) {
+      for (let x = 1; x < S - 1; x++) {
+        const i = y * S + x, h = hm[i];
+        const band = 4 * h * (1 - h);                         // only near an edge (inside and outside: a pillow)
+        if (band < 0.02) continue;
+        const gx = (hm[i + 1] - hm[i - 1]) * depth, gy = (hm[i + S] - hm[i - S]) * depth;
+        const nl = Math.hypot(gx, gy, 1);
+        const lit = (-gx * lx - gy * ly + lz) / nl;           // how much the surface faces the light
+        const t = Math.max(0, Math.min(1, lit));
+        const ring = 0.5 - 0.5 * Math.cos(4 * Math.PI * t);   // the ring-double gloss contour: two bright bands
+        const w = Math.min(1, band * 1.4);
+        const up = Math.pow(Math.max(0, ring - GLASS_CUT) / (1 - GLASS_CUT), GLASS_POW) * w * shine * GLASS_HI;
+        const down = Math.max(0, 0.3 - ring) / 0.3 * w * 0.10;
+        const o = i * 4;
+        hi.data[o] = hi.data[o + 1] = hi.data[o + 2] = 255; hi.data[o + 3] = Math.round(Math.min(1, up) * 255);
+        lo.data[o + 3] = Math.round(down * 255);
+      }
+    }
+    const [hc, hx] = make(); hx.setTransform(1, 0, 0, 1, 0, 0); hx.putImageData(hi, 0, 0);
+    const [lc, lx2] = make(); lx2.setTransform(1, 0, 0, 1, 0, 0); lx2.putImageData(lo, 0, 0);
+    put(lc, "multiply");
+    put(hc, "lighter");                                       // Linear Dodge (Add)
+    // the inner glow: white from the edge inwards (Screen 15 %, Softer, 8 px)
+    const [gc, gx2] = make();
+    gx2.setTransform(1, 0, 0, 1, 0, 0);
+    gx2.fillStyle = "#fff"; gx2.fillRect(0, 0, S, S);
+    gx2.globalCompositeOperation = "destination-out";
+    gx2.drawImage(blurred(glow), 0, 0);
+    gx2.drawImage(blurred(glow), 0, 0);
+    gx2.globalCompositeOperation = "destination-in";
+    gx2.drawImage(mask, 0, 0);
+    put(gc, "screen", 0.15 * 2.4);
+    // the glass's own thin edge: a fine light line round every letter (the rim catching the light all round)
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.strokeStyle = "rgba(255,255,255,0.32)"; ctx.lineWidth = Math.max(0.8, 0.45 * u * k); ctx.lineJoin = "round";
+    each(ctx, spots, (t, x, y) => ctx.strokeText(t, x, y));
+    ctx.restore();
   }
   // the four corners (TL, TR, BR, BL) of the text's box (half sizes hw, hh) after 📐 perspective and ✥ free transform, in
   // the layer's own frame (before slant and turn); null when the box is a plain rectangle
