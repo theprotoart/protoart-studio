@@ -1087,10 +1087,16 @@
       flowIllusionWords(n) {  // the recipe's own wording (Klein's or Qwen's) with your scene in it
         const r = this.flowRecipe(n) || (typeof EDIT_RECIPES !== "undefined" ? EDIT_RECIPES.find((x) => x.id === "tf_illusion") : null);
         if (!r) return;
+        if (!String(n.scene || "").trim() && String(n.prompt || "").trim() && n.prompt !== r.prompt && n.prompt !== r.prompt_qwen
+            && !/while preserving the outlines and shapes of the original image/i.test(n.prompt)) return;  // (your own words: kept)
         const scene = String(n.scene || "").trim() || "a misty pine forest at dawn with sunbeams";
         n.prompt = String((this.flowIllusionQwen(n) && r.prompt_qwen) || r.prompt).replace("[SCENE]", scene);
       },
-      flowIllusionScene(n, v) { n.scene = v; this.flowIllusionWords(n); this.flowSave(); },
+      flowIllusionScene(n, v, typing) { n.scene = v; this.flowIllusionWords(n); if (!typing) this.flowSave(); },  // (live while typing: a re-draw of the step no longer puts the old scene back)
+      flowIllusionFromWords(n) {  // you changed the words box yourself: the scene box shows what's in it (or is cleared)
+        const m = String(n.prompt || "").match(/^\s*(?:turn the image into|transform the entire image into)\s+(.+?)\s+while preserving the outlines and shapes of the original image\.?\s*$/i);
+        n.scene = m ? m[1] : "";
+      },
       flowIllusionDraw(n, which) {
         const want = which === "qwen" ? this.flowModels("edit").find((m) => /^qwen21_/.test(m.id)) || this.models.find((m) => m.id === "qwen21_turbo_mlx_q4")
                                       : this.flowModels("edit").find((m) => m.id === "flux2_klein9b_mlx_q4") || this.models.find((m) => m.id === "flux2_klein9b_mlx_q4");

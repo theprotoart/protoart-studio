@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.53 (not released yet: test builds)
+- Fixed: Chain Hidden picture's scene box was disabled while the chain ran and was reset by re-renders while typing (it updated only on change): now `@input` with no `disabled`; the words box updates the scene box (`flowIllusionFromWords`), and your own words aren't rewritten by Draw with.
 - 🖼 Create: Picture look for models with no picture input (everything but FLUX.1 Redux and SD 1.5 / SDXL IP-Adapter): `lookPic` reads the reference's style with `interrogate` mode `style` into an editable box; ＋ Add to my prompt appends it (`lookPicInsert`); nothing is added unseen.
 - 🌀 Chain: Hidden picture as in Image to image: ＋ 🌀 Hidden picture in ＋ Add a step (`flowAddIllusion`: after the picked step, else with a new Picture step) and in each picture / QR / tool step's Next row; an Edit with words step with recipe `tf_illusion` gets a panel (`flowIsIllusion`): Hide it in (`n.scene` → the recipe's Klein or Qwen wording, `flowIllusionWords`), Draw with Klein 9B / Qwen-Image 2.1 (`flowIllusionDraw`), 🌀 How visible 0.3–2.5 with Subtle / Balanced / Bold (`n.recipeWeight`, sent as the LoRA's strength, in the step's signature), ◼ black shape first (`flowIllusionShapeFirst`: a Black shape tool step put in before it). Picking the recipe in the menu sets this up; template `hidden` (Picture → Hidden picture).
 

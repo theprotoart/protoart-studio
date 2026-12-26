@@ -781,7 +781,16 @@ const CHECK = `
                                       await vm.$nextTick(); await new Promise((r) => setTimeout(r, 100));
                                       if (!document.querySelector(".fn-illusion")) window.__errors.push("chain-hidden: no Hidden picture panel");
                                       if (!/Italian village/.test(e.prompt) || e.recipe !== "tf_illusion" || e.recipeWeight !== 1.5) window.__errors.push("chain-hidden: " + e.prompt + " " + e.recipeWeight);
-                                      if (vm.flow.links.length !== 1) window.__errors.push("chain-hidden: not cabled"); }],
+                                      if (vm.flow.links.length !== 1) window.__errors.push("chain-hidden: not cabled");
+                                      // typing in Hide it in while the chain runs: kept (the box was disabled, and a re-draw put the old scene back)
+                                      vm.flow.running = true; await vm.$nextTick();
+                                      const box = document.querySelector(".fn-ill-scene");
+                                      if (!box || box.disabled) window.__errors.push("chain-hidden: scene box locked while running");
+                                      else { box.value = "a clothing line with laundry"; box.dispatchEvent(new Event("input", { bubbles: true })); vm.flow.msg = "re-draw"; await vm.$nextTick();
+                                             if (box.value !== "a clothing line with laundry" || !/clothing line/.test(e.prompt)) window.__errors.push("chain-hidden: typed scene lost: " + box.value); }
+                                      vm.flow.running = false;
+                                      e.prompt = "turn the image into a snowy harbour while preserving the outlines and shapes of the original image"; vm.flowIllusionFromWords(e);
+                                      if (e.scene !== "a snowy harbour") window.__errors.push("chain-hidden: words → scene " + e.scene); }],
       ["chain-two-workflows", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
                                       const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";
