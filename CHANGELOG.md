@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.53 (not released yet: test builds)
+- 🌀 Chain: Hidden picture as in Image to image: ＋ 🌀 Hidden picture in ＋ Add a step (`flowAddIllusion`: after the picked step, else with a new Picture step) and in each picture / QR / tool step's Next row; an Edit with words step with recipe `tf_illusion` gets a panel (`flowIsIllusion`): Hide it in (`n.scene` → the recipe's Klein or Qwen wording, `flowIllusionWords`), Draw with Klein 9B / Qwen-Image 2.1 (`flowIllusionDraw`), 🌀 How visible 0.3–2.5 with Subtle / Balanced / Bold (`n.recipeWeight`, sent as the LoRA's strength, in the step's signature), ◼ black shape first (`flowIllusionShapeFirst`: a Black shape tool step put in before it). Picking the recipe in the menu sets this up; template `hidden` (Picture → Hidden picture).
+
 ## 1.6.52 (released December 26, 2026: Mac and PC)
 - Fixed: a template or ⭐ saved chain added below the canvas was placed 380 px under the lowest step's top, so it landed on top of tall Make / Edit steps; it now goes under the steps' real bottom (`flowCanvasBottom`).
 - ⛓ Chain guide start/end (`guideStart` / `guideEnd`, 0–0.6 / 0.4–1, sent as ControlNet start/end, in the step's signature); template `qrklein` (▦ QR code on white → Edit with words, recipe `tf_illusion`: FLUX.2 Klein 9B or Qwen-Image 2.1 with the Optical Illusion LoRA, as Image to image's 🌀 Hidden picture); `qrart` stays for SD 1.5 + the QR Code Monster ControlNet. ▦ step → 🖼 Use my own QR picture (`flowQrOwn`: becomes a Picture step, cables kept).

@@ -56,3 +56,11 @@ def test_wired():
     assert 'qrcode-generator' in (ROOT / "THIRD_PARTY_NOTICES.md").read_text()
     be = (ROOT / "backend" / "bee_backend.py").read_text()
     assert 'qr = a.get("editor") == "QR code"' in be
+
+
+def test_hidden_picture_step():
+    """🌀 Hidden picture in Chain as in Image to image: a button, a panel (scene, Draw with, How visible), the strength sent."""
+    flow, html = (R / "flow.js").read_text(), (R / "index.html").read_text()
+    assert "flowAddIllusion()" in html and 'class="fn-illusion"' in html and "flowIllusionScene(n" in html and "flowIllusionVisible(n" in html
+    assert 'r.id === "tf_illusion" && Number(n.recipeWeight)' in flow and 'if (id === "tf_illusion") return this.flowMakeIllusion(n);' in flow
+    assert '{ id: "hidden", cat: "style", icon: "🌀"' in flow

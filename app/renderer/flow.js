@@ -135,13 +135,17 @@
     { id: "illusion", cat: "style", icon: "🌀", label: "Optical illusion: a shape hidden in a scene", tip: "Picture 1 is any picture: first it becomes a black and white stencil, then FLUX.2 Klein 9B with the Optical Illusion LoRA (about 158 MB from Civitai, strength 1.25; try 1.0–1.5) turns that into a scene that keeps its outlines: up close a forest, step back and the shape appears. Change the scene in the second step's words",
       steps: [{ type: "pic", at: [0, 0], name: "the shape or picture" },
               { type: "edit", at: [1, 0], faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4"], prompt: "turn the image into a black and white stencil against a white background" },
-              { type: "edit", at: [2, 0], recipe: "tf_illusion", faceRefs: false, prefer: ["flux2_klein9b_mlx_q4"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
+              { type: "edit", at: [2, 0], recipe: "tf_illusion", faceRefs: false, scene: "a misty pine forest at dawn with sunbeams", recipeWeight: 1.25, prefer: ["flux2_klein9b_mlx_q4"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
               { type: "tool", tool: "enhance", at: [3, 0] }],
       links: [[0, 1], [1, 2], [2, 3]] },
+    { id: "hidden", cat: "style", icon: "🌀", label: "Hidden picture: your picture hidden in a scene", tip: "As Image to image → 🌀 Hidden picture: choose the picture to hide (a shape, a word, a logo, a QR code or a photo; ◼ Turn it into a black shape first, in the step, for a photo), say what scene to hide it in, and set 🌀 How visible. FLUX.2 Klein 9B or Qwen-Image 2.1",
+      steps: [{ type: "pic", at: [0, 0], name: "the picture to hide" },
+              { type: "edit", at: [1, 0], recipe: "tf_illusion", faceRefs: false, scene: "a beautiful Italian village", recipeWeight: 1.25, prefer: ["flux2_klein9b_mlx_q4", "qwen21"], prompt: "turn the image into a beautiful Italian village while preserving the outlines and shapes of the original image" }],
+      links: [[0, 1]] },
     { id: "illusionclip", cat: "style", icon: "🌀", label: "Optical illusion → a moving clip", tip: "The optical illusion chain, then 🎬 a slow 3D camera move through the finished scene (from its depth), saved as a video: the picture itself isn't redrawn, so the hidden shape stays. Change the scene in the second edit step's words",
       steps: [{ type: "pic", at: [0, 0], name: "the shape or picture" },
               { type: "edit", at: [1, 0], faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4"], prompt: "turn the image into a black and white stencil against a white background" },
-              { type: "edit", at: [2, 0], recipe: "tf_illusion", faceRefs: false, prefer: ["flux2_klein9b_mlx_q4"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
+              { type: "edit", at: [2, 0], recipe: "tf_illusion", faceRefs: false, scene: "a misty pine forest at dawn with sunbeams", recipeWeight: 1.25, prefer: ["flux2_klein9b_mlx_q4"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
               { type: "tool", tool: "camera", at: [3, 0] }],
       links: [[0, 1], [1, 2], [2, 3]] },
     { id: "restyle", cat: "style", icon: "🧸", label: "Rebuild a photo in a new look (toy, clay, comic…)", tip: "Picture 1 is rebuilt as a glossy plastic toy (or clay, a comic, a watercolour…: change the words in brackets), keeping the scene, pose, framing and faces",
@@ -387,7 +391,7 @@
     // hide it in a scene with the Optical Illusion ("QR Code Monster") LoRA: FLUX.2 Klein 9B, or Qwen-Image 2.1 Edit
     { id: "qrklein", cat: "style", icon: "▦", label: "QR code hidden in a scene (FLUX.2 Klein 9B / Qwen-Image 2.1)", tip: "Write the web address in ▦ QR code (or press 🖼 Use my own QR picture there), and the scene in Edit with words: FLUX.2 Klein 9B (or Qwen-Image 2.1 Edit, picked in the step) with the Optical Illusion LoRA, the same as Image to image → 🌀 Hidden picture. Make a few and scan them: raise the LoRA strength if it doesn't scan, lower it if the code shows too much",
       steps: [{ type: "qr", prompt: "", qrLevel: "H", qrGray: false },
-              { type: "edit", at: [1, 0], recipe: "tf_illusion", faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "qwen21"], prompt: "turn the image into a beautiful Italian village while preserving the outlines and shapes of the original image" }],
+              { type: "edit", at: [1, 0], recipe: "tf_illusion", faceRefs: false, scene: "a beautiful Italian village", recipeWeight: 1.25, prefer: ["flux2_klein9b_mlx_q4", "qwen21"], prompt: "turn the image into a beautiful Italian village while preserving the outlines and shapes of the original image" }],
       links: [[0, 1]] },
     { id: "qrart", cat: "make", icon: "▦", label: "QR code art (SD 1.5 + QR Code Monster ControlNet)", tip: "The original QR Code Monster: an SD 1.5 Make step guided by the code (v2, grey background). Write the web address in ▦ QR code and what to draw in Make, then scan the results with your phone",
       steps: [{ type: "qr", prompt: "", qrLevel: "H" }, { type: "make", guideOn: true, guideType: "qrcode", guideScale: 1.3, guideStart: 0.1, guideEnd: 0.9, prefer: ["sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
@@ -979,6 +983,7 @@
         return Array.from({ length: Number(n.pics) }, (_, i) => i + 2).filter((k) => !t.includes("picture " + k));
       },
       flowPickRecipe(n, id) {
+        if (id === "tf_illusion") return this.flowMakeIllusion(n);  // 🌀 its own scene box, Draw with and How visible
         const old = this.flowRecipe(n);
         n.recipe = id;
         const r = this.flowRecipe(n);
@@ -1064,6 +1069,62 @@
         const t = TOOLS.find((x) => x.id === n.tool);
         return t ? t.icon + " " + t.label : "🧰 Tool";
       },
+      // 🌀 Hidden picture in Chain, as in Image to image: an Edit with words step with the Optical Illusion recipe, its
+      // scene box, Draw with (FLUX.2 Klein 9B / Qwen-Image 2.1) and How visible (the LoRA's strength)
+      flowIsIllusion(n) { return !!n && n.type === "edit" && n.recipe === "tf_illusion"; },
+      flowMakeIllusion(n) {
+        n.recipe = "tf_illusion"; n.faceRefs = false; n.pics = 0;
+        if (n.scene == null) n.scene = "";
+        if (!(Number(n.recipeWeight) > 0)) n.recipeWeight = 1.25;
+        const k9 = this.flowModels("edit").find((m) => m.id === "flux2_klein9b_mlx_q4")
+          || this.models.find((m) => m.id === "flux2_klein9b_mlx_q4" && this.flowCanDownload(m));
+        if (!/^qwen21_/.test(n.model || "") && k9) n.model = k9.id;
+        this.flowIllusionWords(n);
+        this.flowSave();
+        return n;
+      },
+      flowIllusionQwen(n) { return /^qwen21_/.test((n && n.model) || ""); },
+      flowIllusionWords(n) {  // the recipe's own wording (Klein's or Qwen's) with your scene in it
+        const r = this.flowRecipe(n) || (typeof EDIT_RECIPES !== "undefined" ? EDIT_RECIPES.find((x) => x.id === "tf_illusion") : null);
+        if (!r) return;
+        const scene = String(n.scene || "").trim() || "a misty pine forest at dawn with sunbeams";
+        n.prompt = String((this.flowIllusionQwen(n) && r.prompt_qwen) || r.prompt).replace("[SCENE]", scene);
+      },
+      flowIllusionScene(n, v) { n.scene = v; this.flowIllusionWords(n); this.flowSave(); },
+      flowIllusionDraw(n, which) {
+        const want = which === "qwen" ? this.flowModels("edit").find((m) => /^qwen21_/.test(m.id)) || this.models.find((m) => m.id === "qwen21_turbo_mlx_q4")
+                                      : this.flowModels("edit").find((m) => m.id === "flux2_klein9b_mlx_q4") || this.models.find((m) => m.id === "flux2_klein9b_mlx_q4");
+        if (!want) { this.flow.msg = which === "qwen" ? "🌀 Qwen-Image 2.1 isn't on this Mac yet: get it in 📦 Models." : "🌀 FLUX.2 Klein 9B isn't on this Mac yet: get it in 📦 Models."; return; }
+        n.model = want.id;
+        this.flowIllusionWords(n);
+        this.flowSave();
+      },
+      flowIllusionVisible(n, v) { n.recipeWeight = Math.max(0.3, Math.min(2.5, Math.round(Number(v) * 20) / 20)); this.flowSave(); },
+      flowIllusionLabel(n) {
+        const w = Number(n.recipeWeight) || 1.25;
+        return w.toFixed(2) + " · " + (w < 1.1 ? "subtle" : w < 1.4 ? "balanced" : w < 1.8 ? "bold" : "stamped on");
+      },
+      flowIllusionShapeFirst(n) {  // ◼ a Black shape step put in before it (a photo turned into a clean black shape on white)
+        if (this.flow.running) return;
+        const l = this.flow.links.find((x) => x.to === n.id && (x.port || "in") === "in");
+        const t = this.flowAdd("tool", { x: n.x - nodeW(n) - 110, y: n.y + 340 }, false);
+        t.tool = "shape";
+        if (l) { this.flow.links = this.flow.links.filter((x) => x !== l); this.flow.links.push({ from: l.from, to: t.id }); }
+        this.flow.links.push({ from: t.id, to: n.id });
+        this.flow.msg = "◼ A Black shape step now turns the picture into a black shape on white before it's hidden (its ⚙ settings: Threshold).";
+        this.flowSave();
+        if (this.$nextTick) this.$nextTick(() => this.flowUnstack && this.flowUnstack([t.id]));
+      },
+      flowAddIllusion() {  // ＋ 🌀 Hidden picture on the bar: after the picked step (or a new 🖼 Picture step), cabled
+        if (this.flow.running) return;
+        const sel = this.flow.nodes.find((x) => x.id === this.flow.sel && Logic.type(x.type).out === "picture");
+        if (sel) return this.flowAddNext(sel, { type: "edit", illusion: true });
+        const p = this.flowAdd("pic", { x: 30, y: this.flow.nodes.length ? this.flowCanvasBottom() + 40 : 40 }, false);
+        const m = this.flowAddNext(p, { type: "edit", illusion: true });
+        this.flow.msg = "🌀 Hidden picture: choose the picture to hide in the 🖼 step (a shape, logo, QR code or photo), say what scene to hide it in, then ▶▶ or ▶ Run chain.";
+        if (this.$nextTick) this.$nextTick(() => this.flowPickPicture && this.flowPickPicture(p));
+        return m;
+      },
       flowAddHeadSwap() {  // ＋ 🧑 Head swap on the bar: an Edit with words step with the Head swap recipe and a Picture 2
         const n = this.flowAdd("edit");
         const klein = this.flowModels("edit").find((m) => String(m.id).startsWith("flux2_klein"));
@@ -1090,7 +1151,8 @@
         return list.filter(([type, tool]) => !(n.type === "tool" && tool && n.tool === tool)).map(([type, tool]) => {
           const q = tool && QUICK.find((x) => x.tool === tool), t = Logic.type(type);
           return { type, tool, label: q ? `${q.icon} ${q.label}` : `${t.icon} ${t.label}`, tip: q ? q.tip : t.tip };
-        }).concat((this.flowFaceBackItem && this.flowFaceBackItem(n)) || [], (this.flowHandItem && this.flowHandItem(n)) || []);
+        }).concat(["pic", "qr", "tool"].includes(n.type) ? [{ type: "edit", illusion: true, label: "🌀 Hidden picture", tip: "Hide this picture (a shape, a logo, a QR code, a photo) inside a scene you name, as in Image to image → 🌀 Hidden picture: FLUX.2 Klein 9B or Qwen-Image 2.1" }] : [],
+                  (this.flowFaceBackItem && this.flowFaceBackItem(n)) || [], (this.flowHandItem && this.flowHandItem(n)) || []);
       },
       // 🖌 ＋ Finish by hand: after a step that changed a picture, a stop where it opens in PhotoCraft with the original
       flowHandItem(n) {
@@ -1139,6 +1201,7 @@
         const m = this.flowAdd(it.type, { x: n.x + nodeW(n) + 110, y: n.y + below * 330 }, false);
         if (it.tool) m.tool = it.tool;
         this.flow.links.push({ from: n.id, to: m.id });
+        if (it.illusion) this.flowMakeIllusion(m);  // 🌀
         if (it.faceback) {  // 🙂 a Face swap step set up as Original face back: Photo blend, Face from the starting picture
           Object.assign(m, { faceback: true, swapModel: "blend", which: "all", facebackAmount: 1, thenHand: false });  // (the original: found by itself, no cable)
         }
@@ -3165,7 +3228,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [...((this.flowMakeSize && this.flowMakeSize(n)) ? [this.flowMakeSize(n).w, this.flowMakeSize(n).h] : [f.width, f.height]), f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false, n.recipe === "tf_illusion" ? Number(n.recipeWeight) || 1.25 : ""] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
@@ -3471,7 +3534,7 @@
           if (r && r.files && on && (!this.flowRecipeFile || this.flowRecipeFile(n)) && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step (or untick 🎚 its LoRA)`);
           if (this.flowRecipeModel) m = this.flowRecipeModel(n, m);  // (a 9B-only or Qwen-only LoRA runs on its own model)
           if (r && r.prompt_krea2 && this.flowKrea && this.flowKrea(n) && lora && (!words || words === r.prompt)) words = r.prompt_krea2;
-          const loras = [...(lora ? [{ name: lora.name, weight: r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
+          const loras = [...(lora ? [{ name: lora.name, weight: (r.id === "tf_illusion" && Number(n.recipeWeight)) || (r.files && r.files.qwen21 && /^qwen21_/.test(m.id) && r.files.qwen21.weight) || r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
           return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),

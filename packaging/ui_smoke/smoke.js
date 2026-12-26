@@ -766,6 +766,16 @@ const CHECK = `
                                       vm.flowUi.picked = [q.id]; vm.flowPickedOff(true);
                                       if (!q.off || a.off) window.__errors.push("chain-qr: picked workflow off");
                                       vm.flowPickedOff(false); vm.flowUi.picked = []; }],
+      ["chain-hidden", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
+                                      vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flowUi.add = true;
+                                      const _pick = vm.flowPickPicture; vm.flowPickPicture = () => {};
+                                      await vm.$nextTick(); if (!document.querySelector(".flow-add-illusion")) window.__errors.push("chain-hidden: no ＋ 🌀 Hidden picture button");
+                                      const e = vm.flowAddIllusion(); vm.flowPickPicture = _pick; vm.flowUi.add = false;
+                                      vm.flowIllusionScene(e, "a beautiful Italian village"); vm.flowIllusionVisible(e, 1.5);
+                                      await vm.$nextTick(); await new Promise((r) => setTimeout(r, 100));
+                                      if (!document.querySelector(".fn-illusion")) window.__errors.push("chain-hidden: no Hidden picture panel");
+                                      if (!/Italian village/.test(e.prompt) || e.recipe !== "tf_illusion" || e.recipeWeight !== 1.5) window.__errors.push("chain-hidden: " + e.prompt + " " + e.recipeWeight);
+                                      if (vm.flow.links.length !== 1) window.__errors.push("chain-hidden: not cabled"); }],
       ["chain-two-workflows", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
                                       const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";

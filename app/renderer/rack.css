@@ -3904,3 +3904,19 @@ button.cmp-key.add { opacity: .75; }
 /* ▦ Chain: the QR code step's preview (sharp squares) */
 .fn-qr-prev { display: block; width: 120px; height: 120px; margin: 6px auto; image-rendering: pixelated; border-radius: 4px; }
 .fn-x.fn-groupoff.on { color: #ff8a65; }
+/* 🌀 Chain: Hidden picture, as in Image to image */
+.fn-illusion { border: 1px solid rgba(142, 92, 224, .45); border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: rgba(142, 92, 224, .08); display: grid; gap: 5px; }
+.fn-ill-head { font-weight: 700; }
+.fn-ill-head .hint { font-weight: 400; margin-left: 4px; }
+.fn-ill-scene { width: 100%; }
+.fn-ill-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fn-ill-ends { display: flex; justify-content: space-between; font-size: 10.5px; opacity: .75; }
+.fn-ill-head { white-space: normal; overflow-wrap: anywhere; }
+.fn-ill-head .hint { display: block; margin: 2px 0 0; font-size: 10.5px; }
+.fn-illusion { min-width: 0; max-width: 100%; overflow: hidden; grid-template-columns: minmax(0, 1fr); }
+.fn-illusion .seg.small { display: flex; flex-wrap: wrap; max-width: 100%; }
+.fn-illusion .seg.small button { white-space: normal; flex: 1 1 auto; }
+.fn-illusion .fn-ill-row { min-width: 0; }
+.fn-illusion, .fn-illusion * { box-sizing: border-box; }
+.fn-illusion input.fn-ill-scene, .fn-illusion input[type=range] { width: 100%; max-width: 100%; min-width: 0; }
+.fn-illusion > .link { white-space: normal; text-align: left; justify-self: start; }

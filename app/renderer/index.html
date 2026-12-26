@@ -1776,6 +1776,7 @@
       <span v-for="g in FLOW_GROUPS" :key="g.id" class="flow-group"><b>{{ g.label }}</b>
         <template v-for="t in FLOW_TYPES.filter((x) => x.group === g.id && x.id !== 'tool' && (flow.full || flowUi.allSteps || FLOW_SIMPLE_STEPS.includes(x.id)))" :key="t.id">
           <button class="ghost small" :disabled="flow.running" @click="flowAdd(t.id)" :title="t.tip">＋ {{ t.icon }} {{ t.label }}</button>
+          <button v-if="t.id === 'edit'" class="ghost small flow-add-illusion" :disabled="flow.running" @click="flowAddIllusion()" title="🌀 Hide a picture (a shape, a logo, a QR code, a photo) inside a scene you name, as in Image to image → 🌀 Hidden picture: after the step you picked, or with a new 🖼 Picture step">＋ 🌀 Hidden picture</button>
           <button v-if="t.id === 'faceswap'" class="ghost small" :disabled="flow.running" @click="flowAddHeadSwap()" title="The whole head (face, hair, head shape) from Picture 2 onto the person coming in: an ✏️ Edit with words step with the 🧑 Head swap recipe (FLUX.2 Klein + the BFS LoRA, MIT)">＋ 🧑 Head swap</button>
         </template>
         <template v-if="g.id === 'finish'">
@@ -2501,6 +2502,19 @@
               <textarea v-model="n.prompt" rows="3" @change="flowSave"
                         :placeholder="n.type === 'handfix' ? (n.part === 'feet' ? 'What the feet are doing (optional), e.g. bare feet on the sand' : n.part === 'limbs' ? 'The pose (optional), e.g. sitting cross-legged' : 'What the hands are doing (optional), e.g. holding a cup') : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
               <div class="fn-grip" title="Drag down to make the words box taller, so you can see all of it (double-click: back to normal)" @pointerdown.stop.prevent="flowResizeNode($event, n, 's')" @dblclick.stop="flowResetSize(n, 's')"></div>
+              <div v-if="flowIsIllusion(n)" class="fn-illusion" @pointerdown.stop>
+                <div class="fn-ill-head">🌀 Hidden picture <span class="hint">the picture coming in, hidden in a scene</span></div>
+                <label class="fn-ill-lab">Hide it in</label>
+                <input class="fn-ill-scene" :value="n.scene || ''" :disabled="flow.running" placeholder="e.g. a misty pine forest at dawn with sunbeams" @change="flowIllusionScene(n, $event.target.value)" @keydown.enter="$event.target.blur()">
+                <div class="fn-ill-row"><span class="hint">Draw with</span>
+                  <span class="seg small"><button :class="{on: String(n.model || '').startsWith('flux2_klein')}" :disabled="flow.running" @click="flowIllusionDraw(n, 'klein')">FLUX.2 Klein 9B</button><button :class="{on: flowIllusionQwen(n)}" :disabled="flow.running" @click="flowIllusionDraw(n, 'qwen')">Qwen-Image 2.1</button></span></div>
+                <div class="fn-ill-row"><span class="hint">🌀 How visible</span> <b>{{ flowIllusionLabel(n) }}</b></div>
+                <input type="range" min="0.3" max="2.5" step="0.05" :value="n.recipeWeight || 1.25" :disabled="flow.running" @input="flowIllusionVisible(n, $event.target.value)" aria-label="How visible">
+                <div class="fn-ill-ends"><span>🙈 more hidden</span><span>stands out 👁</span></div>
+                <div class="fn-ill-row"><span class="hint">Recommended</span>
+                  <span class="seg small"><button v-for="pk in [[1.0, 'Subtle'], [1.25, '★ Balanced'], [1.5, 'Bold']]" :key="'ill' + pk[0]" :class="{on: Math.abs((n.recipeWeight || 1.25) - pk[0]) < 0.01}" :disabled="flow.running" @click="flowIllusionVisible(n, pk[0])">{{ pk[1] }}</button></span></div>
+                <button class="link small" :disabled="flow.running" @click="flowIllusionShapeFirst(n)" title="A photo or a busy picture hides best as a clean black shape on white: adds a ◼ Black shape step before this one">◼ Turn the picture into a black shape first…</button>
+              </div>
               <div v-if="['make', 'redraw', 'hires', 'edit', 'style', 'facedetail'].includes(n.type)" class="fn-enh">
                 <button class="link small" :disabled="flow.running || !!n.enhancing || !(n.prompt || '').trim() && !(form.prompt || '').trim()" @click="flowEnhance(n)"
                         :title="n.type === 'edit' ? 'Turn a quick note into a clear instruction for the edit model (on this Mac)' : 'Write a fuller prompt for this step\'s model from your words (on this Mac): tags for SD 1.5 / SDXL, sentences for the others. Press again for another take'">{{ n.enhancing ? '✨ writing…' : '✨ Enhance' }}</button>
