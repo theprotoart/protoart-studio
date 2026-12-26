@@ -1534,9 +1534,13 @@ const CHECK = `
         vm.cpsWrap("folds", ""); await vm.$nextTick(); vm.cpsSet("base", await createImageBitmap(c), "", "corner.jpg");
         vm.cps.o.folds = { top: [[0.15, 0.255], [0.537, 0.122], [0.875, 0.267]], bottom: [[0.162, 0.778], [0.537, 0.889], [0.862, 0.767]] };
         vm.cps.o.useWords = true; vm.cps.o.text = "THIS WAY"; vm.cps.o.arrow = true; vm.cps.o.size = 0.85;
-        vm.cps.o.bif = { top: [0, 0, 255, 255], under: [40, 70, 255, 255] }; vm.cps.zoom = 0.67; vm.cpsDraw();
+        vm.cps.o.bif = { top: [0, 0, 255, 255], under: [40, 70, 255, 255] }; vm.cps.o.bifSplit = { under: true }; vm.cps.zoom = 0.67; vm.cpsDraw();
         await new Promise((r) => setTimeout(r, 600));
-        if (!vm.cpsBifOn() || !document.querySelector(".cps-bif") || !document.querySelector(".cps-zoom")) window.__errors.push("compose-corner-arrow: blend if / zoom missing"); }],
+        if (!vm.cpsBifOn() || !document.querySelector(".cps-bif") || !document.querySelector(".cps-zoom")) window.__errors.push("compose-corner-arrow: blend if / zoom missing");
+        if (!vm.cpsBifSplit("under") || vm.cpsBifSplit("top")) window.__errors.push("compose-corner-arrow: split state");
+        vm.cpsBifSplitToggle("top"); const t = vm.cpsBif("top"); if (!(t[0] < t[1] && t[2] < t[3])) window.__errors.push("compose-corner-arrow: split didn't part the halves " + t);
+        vm.cpsBifSplitToggle("top"); vm.cpsBifSplitToggle("top"); vm.cpsBifSplitToggle("top"); const j = vm.cpsBif("top"); if (j[0] !== j[1] || j[2] !== j[3]) window.__errors.push("compose-corner-arrow: join " + j);
+        document.querySelector(".cps-bif").open = true; document.querySelector(".cps-bif").scrollIntoView(); }],
       ["compose-draw", async (vm) => {
         const c = document.createElement("canvas"); c.width = 700; c.height = 800; const x = c.getContext("2d");
         for (let i = 0; i < 8; i++) { x.fillStyle = "#9a9a9a"; x.fillRect(0, i * 100, 700, 70); x.fillStyle = "#5c5c5c"; x.fillRect(0, i * 100 + 70, 700, 30); }

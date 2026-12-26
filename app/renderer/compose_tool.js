@@ -154,7 +154,7 @@
       cpsBifReset() { this.cpsSetO("bif", null); },
       cpsBifDown(e, which, idx) {  // drag a handle; a pair that sits together moves together unless ⌥ Option is held (it splits)
         const bar = e.currentTarget.parentElement, rect = bar.getBoundingClientRect();
-        const start = this.cpsBif(which), split = e.altKey;
+        const start = this.cpsBif(which), split = e.altKey || this.cpsBifSplit(which);
         const mate = idx === 0 ? 1 : idx === 1 ? 0 : idx === 2 ? 3 : 2;
         const together = !split && start[idx] === start[mate];
         e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -173,11 +173,35 @@
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
       },
-      cpsBifSoften(which) {  // ✦ split both handles a little apart, for a soft fade instead of a hard cut
-        const a = this.cpsBif(which);
-        if (a[0] === a[1]) a[1] = Math.min(a[2], a[0] + 40);
-        if (a[2] === a[3]) a[2] = Math.max(a[1], a[3] - 40);
+      // ⇹ split handles: each handle in two halves dragged separately (outer = fully hidden, inner = fully shown);
+      // the picture fades in between them. Shown as split when the halves differ, or when ⇹ Split is on for that bar
+      cpsBifSplit(which) {
+        const a = this.cpsBif(which), on = ((this.cps && this.cps.o.bifSplit) || {})[which];
+        return !!on || a[0] !== a[1] || a[2] !== a[3];
+      },
+      cpsBifSplitToggle(which) {
+        if (!this.cps) return;
+        const a = this.cpsBif(which), sp = Object.assign({}, this.cps.o.bifSplit || {});
+        if (this.cpsBifSplit(which)) {  // join: each pair at its middle
+          sp[which] = false;
+          const lo = Math.round((a[0] + a[1]) / 2), hi = Math.round((a[2] + a[3]) / 2);
+          this.cps.o.bifSplit = sp;
+          this.cpsBifSet(which, [lo, lo, hi, hi]);
+        } else {  // split: the halves moved apart a little so both can be seen and grabbed
+          sp[which] = true;
+          this.cps.o.bifSplit = sp;
+          a[1] = Math.min(a[2], a[0] + 30); a[2] = Math.max(a[1], a[3] - 30);
+          this.cpsBifSet(which, a);
+        }
+      },
+      cpsBifJoin(which, pair) {  // double-click a handle: its two halves back together
+        const a = this.cpsBif(which), i = pair ? 2 : 0, m = Math.round((a[i] + a[i + 1]) / 2);
+        a[i] = a[i + 1] = m;
         this.cpsBifSet(which, a);
+      },
+      cpsBifLabel(which) {
+        const [a, b, c, d] = this.cpsBif(which);
+        return (a === b ? a : a + "/" + b) + " · " + (c === d ? c : c + "/" + d);
       },
       cpsSetO(k, v) { if (this.cps) { this.cps.o[k] = v; this.cps.saved = null; this.cpsDraw(); } },
       // ✋ the handles on the picture: 🎞 the second picture (drag it), 🧷 the 4 corners, 🔥 the 3 points

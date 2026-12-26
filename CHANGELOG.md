@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.6.52 (not released yet: test builds)
-- 🎚 Blend if (Compose → Place on a surface and Double exposure): `o.bif = {top, under}`, each `[lo0, lo1, hi1, hi0]` 0–255 (`bifRamp`, `bifAlpha` on Rec. 601 luma); `surface()` multiplies each pixel's alpha, `doubleExposure` runs `applyBlendIf` on the placed layer before compositing. Two handle bars per mode (`cpsBifDown`; ⌥ splits a pair, ✦ soften). Off ([0,0,255,255]) costs nothing (`bifOn`).
+- 🎚 Blend if (Compose → Place on a surface and Double exposure): `o.bif = {top, under}`, each `[lo0, lo1, hi1, hi0]` 0–255 (`bifRamp`, `bifAlpha` on Rec. 601 luma); `surface()` multiplies each pixel's alpha, `doubleExposure` runs `applyBlendIf` on the placed layer before compositing. Two handle bars per mode (`cpsBifDown`); each handle is two half-triangles: **⇹ Split** per bar (`cpsBifSplitToggle`, `o.bifSplit`) or ⌥-drag moves the halves separately, double-click joins them (`cpsBifJoin`). Off ([0,0,255,255]) costs nothing (`bifOn`).
 - 🔍 Compose window zoom (`cps.zoom`, CSS zoom on `.cps-stage`; − / ＋ / Fit, ⌘/pinch wheel `cpsZoomWheel`); points may go to −150 %…250 % of the photo (`cpsPoint`).
 - Fixed: Compose's 📚 Library button opened the Library picker behind the Compose window (`lib-over` now also when `cps` is open).
 - Fixed: 🏢 Corners & walls: a wall's height parameter along a shared corner now uses the average of both walls' homographies, eased across each wall (`foldT`, undone in `flatToImage`), so a band crossing a corner no longer steps.

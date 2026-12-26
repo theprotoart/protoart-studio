@@ -3849,9 +3849,13 @@ button.cmp-key.add { opacity: .75; }
 .cps-bif summary { cursor: pointer; font-size: 12.5px; }
 .cps-bif-row { display: grid; grid-template-columns: 96px 1fr auto auto; align-items: center; gap: 8px; margin: 8px 0; font-size: 11.5px; }
 .cps-bif-bar { position: relative; height: 12px; border-radius: 3px; background: linear-gradient(90deg, #000, #fff); margin: 0 6px 8px; }
-.cps-bif-h { position: absolute; top: 12px; width: 0; height: 0; margin-left: -6px; border-left: 6px solid transparent; border-right: 6px solid transparent;
-  border-bottom: 9px solid #e9e4d8; cursor: ew-resize; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
-.cps-bif-h.h0, .cps-bif-h.h3 { border-bottom-color: #c9c2b4; }
+.cps-bif-h { position: absolute; top: 12px; width: 0; height: 0; cursor: ew-resize; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+/* each handle is half a triangle: joined, the two halves make one ▲; split, they part (outer half darker) */
+.cps-bif-h.h0, .cps-bif-h.h2 { margin-left: -6px; border-left: 6px solid transparent; border-bottom: 10px solid #e9e4d8; }
+.cps-bif-h.h1, .cps-bif-h.h3 { margin-left: 0; border-right: 6px solid transparent; border-bottom: 10px solid #e9e4d8; }
+.cps-bif-h.h0, .cps-bif-h.h3 { border-bottom-color: #b9b2a3; }
+.cps-bif-h::after { content: ""; position: absolute; left: -6px; top: 0; width: 12px; height: 14px; }  /* (a bigger grab area) */
+.cps-bif-split.on { background: #e8c66a; color: #1d1f24; }
 .cps-bif-val { font-variant-numeric: tabular-nums; opacity: .75; }
 /* 🔍 Compose zoom: out to drag points past the photo's edges, in to place them exactly */
 .cps-view { position: relative; }

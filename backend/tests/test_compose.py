@@ -82,6 +82,7 @@ def test_blend_if():
     assert "a *= bifAlpha(bif, cr, cg, cb, B[j], B[j + 1], B[j + 2])" in eng and "applyBlendIf(t, out, W, H, o.bif)" in eng
     html, tool = (R / "index.html").read_text(), (R / "compose_tool.js").read_text()
     assert html.count('class="cps-bif"') == 2 and "cpsBifDown(" in tool and "e.altKey" in tool
+    assert html.count("cpsBifSplitToggle(row[0])") == 2 and "cpsBifJoin(" in html and "this.cpsBifSplit(which)" in tool
     assert "photoshop" not in html.split('class="cps-bif"')[1].split("</details>")[0].lower()
 
 

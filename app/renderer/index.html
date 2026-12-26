@@ -9361,15 +9361,16 @@
           <div class="hint">{{ (CPS_BLENDS.find((b) => b[0] === cps.o.blend) || [])[2] }}</div>
           <details class="cps-bif" :open="cpsBifOn()">
             <summary>🎚 Blend if <span class="hint">{{ cpsBifOn() ? '(on)' : '(show it only on light or dark parts)' }}</span></summary>
-            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. ⌥ Option-drag a handle to split it for a soft fade.</div>
+            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. <b>⇹ Split</b> (or ⌥ Option-drag) breaks each handle into two halves: between them it fades in gradually instead of a hard cut. Double-click a split handle to join it again.</div>
             <div v-for="row in [['top', 'This picture'], ['under', 'Underlying photo']]" :key="row[0]" class="cps-bif-row">
               <span class="cps-bif-name">{{ row[1] }}</span>
               <div class="cps-bif-bar">
                 <i v-for="(v, hi) in cpsBif(row[0])" :key="hi" class="cps-bif-h" :class="'h' + hi" :style="{left: (v / 255 * 100) + '%'}"
-                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" :title="(hi < 2 ? 'Dark' : 'Light') + ' handle: ' + Math.round(v) + ' (⌥ Option-drag to split)'"></i>
+                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" @dblclick.stop="cpsBifJoin(row[0], hi < 2 ? 0 : 1)"
+                   :title="(hi < 2 ? 'Dark' : 'Light') + ' handle' + ([0, 3].includes(hi) ? ' (outer half: fully hidden past here)' : ' (inner half: fully shown past here)') + ': ' + Math.round(v) + '. Split it to fade between the halves; double-click to join them'"></i>
               </div>
-              <span class="cps-bif-val">{{ cpsBif(row[0]).filter((v, i) => i === 0 || i === 1).join('/') }} · {{ cpsBif(row[0]).slice(2).join('/') }}</span>
-              <button class="link small" @click="cpsBifSoften(row[0])" title="Split both handles apart a little: a soft fade instead of a hard edge">✦ soften</button>
+              <span class="cps-bif-val">{{ cpsBifLabel(row[0]) }}</span>
+              <button class="ghost small cps-bif-split" :class="{on: cpsBifSplit(row[0])}" @click="cpsBifSplitToggle(row[0])" title="Split each handle into two halves you drag separately: between the halves the picture fades in gradually, for a smoother, more refined blend. Press again to join them">⇹ Split</button>
             </div>
             <button class="link small" @click="cpsBifReset()">reset</button>
           </details>
@@ -9425,15 +9426,16 @@
           </div>
           <details class="cps-bif" :open="cpsBifOn()">
             <summary>🎚 Blend if <span class="hint">{{ cpsBifOn() ? '(on)' : '(show it only on light or dark parts)' }}</span></summary>
-            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. ⌥ Option-drag a handle to split it for a soft fade.</div>
+            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. <b>⇹ Split</b> (or ⌥ Option-drag) breaks each handle into two halves: between them it fades in gradually instead of a hard cut. Double-click a split handle to join it again.</div>
             <div v-for="row in [['top', 'This picture'], ['under', 'Underlying photo']]" :key="row[0]" class="cps-bif-row">
               <span class="cps-bif-name">{{ row[1] }}</span>
               <div class="cps-bif-bar">
                 <i v-for="(v, hi) in cpsBif(row[0])" :key="hi" class="cps-bif-h" :class="'h' + hi" :style="{left: (v / 255 * 100) + '%'}"
-                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" :title="(hi < 2 ? 'Dark' : 'Light') + ' handle: ' + Math.round(v) + ' (⌥ Option-drag to split)'"></i>
+                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" @dblclick.stop="cpsBifJoin(row[0], hi < 2 ? 0 : 1)"
+                   :title="(hi < 2 ? 'Dark' : 'Light') + ' handle' + ([0, 3].includes(hi) ? ' (outer half: fully hidden past here)' : ' (inner half: fully shown past here)') + ': ' + Math.round(v) + '. Split it to fade between the halves; double-click to join them'"></i>
               </div>
-              <span class="cps-bif-val">{{ cpsBif(row[0]).filter((v, i) => i === 0 || i === 1).join('/') }} · {{ cpsBif(row[0]).slice(2).join('/') }}</span>
-              <button class="link small" @click="cpsBifSoften(row[0])" title="Split both handles apart a little: a soft fade instead of a hard edge">✦ soften</button>
+              <span class="cps-bif-val">{{ cpsBifLabel(row[0]) }}</span>
+              <button class="ghost small cps-bif-split" :class="{on: cpsBifSplit(row[0])}" @click="cpsBifSplitToggle(row[0])" title="Split each handle into two halves you drag separately: between the halves the picture fades in gradually, for a smoother, more refined blend. Press again to join them">⇹ Split</button>
             </div>
             <button class="link small" @click="cpsBifReset()">reset</button>
           </details>
