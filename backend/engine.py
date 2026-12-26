@@ -750,6 +750,37 @@ def enhance_tiled(size, factor=2, tile_tokens=None):
     return (w * f / 8) * (h * f / 8) > float(tile_tokens or 9216)
 
 
+def _gguf_unpack_others(model, dtype):
+    """diffusers' GGUF loader only unpacks quantized weights inside Linear layers (GGUFLinear); a quantized weight
+    anywhere else (ERNIE's x_embedder patch Conv2d in the Q6_K file) stayed packed bytes and the first step failed
+    with "Input type (MPSBFloat16Type) and weight type (MPSByteType) should be the same". Those are unpacked to
+    `dtype` once, at load (they're small). Returns how many were unpacked."""
+    import torch
+    try:
+        from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
+    except Exception:
+        return 0
+    done = 0
+    for mod in model.modules():
+        if type(mod).__name__ == "GGUFLinear":
+            continue
+        for name, prm in list(mod.named_parameters(recurse=False)):
+            if type(prm).__name__ != "GGUFParameter" and prm.dtype != torch.uint8:
+                continue
+            if not hasattr(prm, "quant_type"):
+                continue
+            try:
+                w = dequantize_gguf_tensor(prm).to(dtype)
+            except Exception as e:  # (a type it can't unpack: left as it was)
+                print(f"[engine] GGUF: couldn't unpack {type(mod).__name__}.{name}: {e}", flush=True)
+                continue
+            setattr(mod, name, torch.nn.Parameter(w, requires_grad=False))
+            done += 1
+    if done:
+        print(f"[engine] GGUF: unpacked {done} quantized weight(s) outside Linear layers", flush=True)
+    return done
+
+
 def _slug(text, n=40):
     s = re.sub(r"[^A-Za-z0-9]+", "_", text or "").strip("_")
     return (s[:n] or "image")
@@ -1953,6 +1984,7 @@ class Engine:
                     gguf_path, config=spec["config_repo"], subfolder="transformer",
                     quantization_config=diffusers.GGUFQuantizationConfig(compute_dtype=t.bfloat16),
                     torch_dtype=t.bfloat16)
+                _gguf_unpack_others(extra["transformer"], t.bfloat16)
             if spec.get("local_dir"):
                 extra["local_files_only"] = True
             pipe = diffusers.ErnieImagePipeline.from_pretrained(repo, torch_dtype=t.bfloat16, **extra)
