@@ -197,7 +197,7 @@ def test_templates_are_valid_chains():
         if (why) bad.push(why); else links.push({ from: "s" + a, to: "s" + b, port: port || "in" });
       }
       const unknown = t.steps.filter((s) => !L.TYPES.some((x) => x.id === s.type)).map((s) => s.type);
-      const needs = nodes.map((n) => L.need({ ...n, words: n.words || "x", prompt: n.prompt || (n.type === "prompts" ? "a\\nb" : ""), path: "p" }, links, null, { relightPrompt: "x" })).filter(Boolean);
+      const needs = nodes.map((n) => L.need({ ...n, words: n.words || "x", prompt: n.prompt || (n.type === "prompts" ? "a\\nb" : n.type === "qr" ? "https://x" : ""), path: "p" }, links, null, { relightPrompt: "x" })).filter(Boolean);
       return { id: t.id, bad, unknown, needs, n: t.steps.length };
     })""")
     ids = [t["id"] for t in got]

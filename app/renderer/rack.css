@@ -3901,3 +3901,6 @@ button.cmp-key.add { opacity: .75; }
 .cps-bif-cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
 .cps-bif-dock .cps-bif-row { margin: 4px 0 0; }
 .cps-bif-dock > .link { margin-bottom: 4px; }
+/* ▦ Chain: the QR code step's preview (sharp squares) */
+.fn-qr-prev { display: block; width: 120px; height: 120px; margin: 6px auto; image-rendering: pixelated; border-radius: 4px; }
+.fn-x.fn-groupoff.on { color: #ff8a65; }

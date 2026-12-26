@@ -754,6 +754,17 @@ const CHECK = `
                                       const sel = document.querySelector(".i2i-sampler"); if (sel) sel.scrollIntoView({ block: "center" });
                                       const og = sel ? [...sel.querySelectorAll("optgroup")].map((o) => o.label + ": " + [...o.querySelectorAll("option")].map((x) => x.textContent).join(" | ")) : [];
                                       if (!og.length || !/⚡ Fastest/.test(og[0])) window.__errors.push("i2i sampler menu: " + JSON.stringify(og)); }],
+      ["chain-qr", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
+                                      vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
+                                      const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";
+                                      vm.flow.tplAdd = true; vm.flowTemplate("qrart");
+                                      const q = vm.flow.nodes.find((n) => n.type === "qr"); if (q) q.prompt = "https://example.com";
+                                      await vm.$nextTick(); await new Promise((r) => setTimeout(r, 60));
+                                      if (!vm.flow.nodes.some((n) => n.id === a.id)) window.__errors.push("chain-qr: the template cleared the canvas");
+                                      if (!document.querySelector(".fn-qr-prev")) window.__errors.push("chain-qr: no QR preview");
+                                      vm.flowUi.picked = [q.id]; vm.flowPickedOff(true);
+                                      if (!q.off || a.off) window.__errors.push("chain-qr: picked workflow off");
+                                      vm.flowPickedOff(false); vm.flowUi.picked = []; }],
       ["chain-two-workflows", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
                                       const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";

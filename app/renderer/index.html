@@ -1754,6 +1754,7 @@
       <span class="grow"></span>
       <label class="check small flow-simple" title="🧭 Simple view: ＋ Add a step shows the steps most chains are made of, and each step keeps its extras (LoRAs, guide, reference) under ▾ more options. Untick it to see everything at once"><input type="checkbox" :checked="!flow.full" @change="flowSetFull(!$event.target.checked)"> 🧭 Simple view</label>
       <button class="ghost small flow-boxmode" :class="{on: flowUi.boxMode}" @click="flowUi.boxMode = !flowUi.boxMode" :title="flowUi.boxMode ? '⬚ Select is on: drag on the empty canvas to draw a box round steps and pick them (Space + drag still moves around). Click to turn it off' : '⬚ Select: turn on, then drag on the empty canvas to draw a box round several steps; drag any picked step by its title to move them all together. Without it: ⌘ + drag (as in ComfyUI); ⇧ + drag adds more; ⌘A picks all; Esc unpicks'">⬚ Select<template v-if="flowUi.picked.length > 1"> · {{ flowUi.picked.length }}</template></button>
+      <button v-if="flowUi.picked.length > 0" class="ghost small flow-pickoff" :disabled="flow.running" @click="flowPickedOff()" title="⏻ Turn the workflows of the picked steps off (or on again, if they're all off): ▶ Run chain runs the others">⏻ {{ flow.nodes.filter((x) => flowPickedGroups().has(x.id)).every((x) => x.off) ? 'Turn on' : 'Turn off' }} picked</button>
       <span class="flow-howto" tabindex="0" title="Double-click (or right-click) the canvas to add a step · drag the background (or hold Space and drag) to move around · ⌘ + drag (or ⬚ Select) draws a box to pick several steps, then drag one by its title to move them all; ⇧-click a title adds or takes out one; ⌘A picks all; Delete removes the picked ones; Esc unpicks · drag from Out ● to In ● (or drop a cable on the canvas to add the next step) · click a cable to take it out · wheel zooms, drag the background to move around · ▶ Run chain starts it once no step shows ⚠.">? How it works</span>
       <span class="flow-seed" title="🎲 Seed: the same number with the same steps and words gives the same picture again; empty or Random gives a new one each run. Used by every step that makes or edits a picture">
         🎲 <input type="number" :value="form.seed >= 0 ? form.seed : ''" placeholder="random" min="0" @change="form.seed = $event.target.value === '' ? -1 : Math.max(0, Math.round(+$event.target.value))" aria-label="Seed">
@@ -1798,8 +1799,8 @@
     </div>
     <div v-if="flow.tpl" class="flow-templates" @click="flowUi.mineCtx = null">
       <button class="ghost small flow-tpl-close" @click="flow.tpl = false" title="Close the templates (📚 Templates opens them again)">✕ Close</button>
-      <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template or ⭐ saved chain you click goes under the steps already on the canvas, so two can be stacked (a real-to-cartoon chain, then a pose chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd"> ＋ Keep the steps already on the canvas (add this below them)</label>
-      <label v-if="flow.nodes.length && flow.tplAdd" class="check flow-tpl-add" title="On: the template's first 🖼 Picture is replaced by a cable from the last picture of the chain already on the canvas (the step whose Out goes nowhere)"><input type="checkbox" :checked="flow.tplJoin !== false" @change="flow.tplJoin = $event.target.checked"> 🔗 Start it from the last picture on the canvas</label>
+      <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template or ⭐ saved chain you click goes under the steps already on the canvas, so two can be stacked (a real-to-cartoon chain, then a pose chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd" @change="flowTplPref('flowTplAdd', flow.tplAdd)"> ＋ Keep the steps already on the canvas (add it below them; off: it replaces them)</label>
+      <label v-if="flow.nodes.length && flow.tplAdd" class="check flow-tpl-add" title="On: the template's first 🖼 Picture is replaced by a cable from the last picture of the chain already on the canvas (the step whose Out goes nowhere)"><input type="checkbox" :checked="flow.tplJoin === true" @change="flow.tplJoin = $event.target.checked; flowTplPref('flowTplJoin', flow.tplJoin)"> 🔗 Start it from the last picture on the canvas</label>
       <div class="flow-tpl-cats">
         <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" :class="{on: flow.tplCat === c.id}" @click="flow.tplCat = c.id">
           <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
@@ -2117,6 +2118,7 @@
             <span class="fn-tools">
               <button v-if="n.result && n.before && n.type !== 'pic' && n.before !== n.result" class="fn-x" @pointerdown.stop @click.stop="flowCompare(n)" title="⇆ Before / after: what came into this step and what it made, with a slider">⇆</button>
               <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
+              <button v-if="flowGroupHead(n)" class="fn-x fn-groupoff" :class="{on: n.off}" :disabled="flow.running" @pointerdown.stop @click.stop="flowGroupOff(n)" :title="n.off ? '⏻ This workflow is off: click to turn it on again' : '⏻ Turn this whole workflow off (every step cabled to this one); ▶ Run chain runs the others'">⏻</button>
               <button v-if="flowGroupHead(n)" class="fn-x fn-rungroup" :disabled="flow.running || n.off" @pointerdown.stop @click.stop="flowRunGroup(n)" title="▶▶ Run this workflow only: every step cabled to this one, left to right (the other workflows on the canvas wait)">▶▶</button>
               <button v-if="!['pic', 'prompts'].includes(n.type)" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRunStep(n)" title="▶ Run this step only (after changing its settings): the steps before it are re-used if nothing in them changed">▶</button>
               <button v-if="flowType(n.type).in === true" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
@@ -2136,6 +2138,15 @@
               <button class="ghost small" @click="flowDepthPickOpen(n)" title="📌 A depth map you saved (from a 🌊 Depth map step's 📌 Save): its layout, ready to cable into a guide">📌 Saved depth map…</button>
               <div v-if="!n.path" class="hint">or drop a picture here</div>
               <button v-if="tool.source" class="link small" @click="n.path = tool.source.path; flowSave()">use the Tools picture</button>
+            </template>
+            <template v-else-if="n.type === 'qr'">
+              <textarea v-model="n.prompt" rows="2" @change="flowSave" placeholder="The web address or words the code opens (e.g. https://…)"></textarea>
+              <img v-if="flowQrPreview(n)" :src="flowQrPreview(n)" class="fn-qr-prev" alt="QR code" draggable="false">
+              <div class="fn-scale"><span>Strength</span>
+                <div class="seg mod-seg"><button v-for="lv in [['M', 'Normal'], ['Q', 'Strong'], ['H', 'Strongest']]" :key="'qrl' + lv[0]" :class="{on: (n.qrLevel || 'H') === lv[0]}" :disabled="flow.running"
+                  @click="n.qrLevel = lv[0]; flowSave()" :title="'Error correction ' + lv[0] + ': the stronger, the more of the code the picture may cover and still scan (more squares)'">{{ lv[1] }}</button></div></div>
+              <label class="check" title="A mid-grey background round the code (QR Code Monster v2 blends it into the picture best that way); off: white"><input type="checkbox" :checked="n.qrGray !== false" @change="n.qrGray = $event.target.checked; flowSave()"> Grey background (blends in best)</label>
+              <div class="hint">Cable it into a ✨ Make step's 🦴 Guide with <b>QR code / pattern (QR Code Monster)</b> (an SD 1.5 model): the picture hides the code. Higher guide strength scans better, lower is more creative; try a few seeds and scan each.</div>
             </template>
             <template v-else-if="n.type === 'prompts'">
               <textarea v-model="n.prompt" rows="5" @change="flowSave" placeholder="One prompt per line: the chain runs once for each"></textarea>
@@ -2633,6 +2644,10 @@
                 <select v-model="n.guideType" @change="flowSave"><option v-for="t in flowGuideTypes(n)" :key="t.id" :value="t.id">{{ t.label || t.id }}</option>
                   <option v-if="!flowGuideTypes(n).length" value="openpose">Pose (downloads its ControlNet)</option></select>
                 <input type="range" min="0" max="2.5" step="0.05" v-model.number="n.guideScale" @change="flowSave" :title="'How closely: ' + n.guideScale"></label>
+              <div v-if="n.guideOn" class="fn-sub fn-guide-span" @pointerdown.stop>
+                <span title="When in the drawing the guide works, from the first step (0) to the last (1). Starting a little late (0.15) and stopping early (0.75–0.85) lets the picture form around a QR code or pattern instead of copying it flat">Steps {{ (+(n.guideStart || 0)).toFixed(2) }}–{{ (+(n.guideEnd ?? 1)).toFixed(2) }}</span>
+                <input type="range" min="0" max="0.6" step="0.05" :value="n.guideStart || 0" @input="n.guideStart = Math.min(+$event.target.value, (n.guideEnd ?? 1) - 0.1)" @change="flowSave" title="Starts at">
+                <input type="range" min="0.4" max="1" step="0.05" :value="n.guideEnd ?? 1" @input="n.guideEnd = Math.max(+$event.target.value, (n.guideStart || 0) + 0.1)" @change="flowSave" title="Stops at"></div>
               <label v-if="n.refOn" class="fn-sub">Style {{ Math.round(n.refScale * 100) }}%
                 <input type="range" min="0" max="2" step="0.05" v-model.number="n.refScale" @change="flowSave"></label>
               <div v-if="n.type === 'hires'" class="fn-scale"><span>Bigger</span>
@@ -10063,6 +10078,7 @@
 <script src="negative_prompt.js"></script>
 <script src="tips.js"></script>
 <script src="sounds.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script src="flow.js"></script>
 <script src="depth3d.js"></script>
 <script src="text_undo.js"></script>

@@ -78,7 +78,7 @@ def test_quick_edits_are_tiles_and_stats_script():
 
 def test_controlnet_skips_slow_dbee_copy():
     src = (BACKEND / "controlnet.py").read_text() if "BACKEND" in globals() else open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "controlnet.py")).read()
-    assert "_official_cached(repo) or kind in _dbee_failed()" in src
+    assert "_official_cached(repo, sub) or kind in _dbee_failed()" in src
     i = src.index("if dbee:")
     assert src.index("cn = clean_from_unet(unet)", i) < src.index("tdict_reader.TDict(dbee)", i)
     assert "_dbee_failed(add=kind)" in src

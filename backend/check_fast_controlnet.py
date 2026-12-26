@@ -30,6 +30,8 @@ def cases():
             out.append({"id": "user_" + u["name"][:30], "label": u["name"], "kind": "user:" + u["name"], "file": u["file"],
                         "family": u["family"], "group": u["family"]})
     for k in cnet.TYPES:
+        if k in getattr(cnet, "SUBFOLDER", {}):
+            continue  # (its weights sit in a folder of the repo: one of the others is checked instead)
         f = cnet.mlx_file(k, checked=False)
         if f:
             out.append({"id": "sd15_" + k, "label": f"SD 1.5 {k}", "kind": k, "file": f, "family": "sd15", "group": "sd15"})

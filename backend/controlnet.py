@@ -26,7 +26,13 @@ TYPES = {
                  "soft edges"),
     "openpose": ("OpenPose (copy a person's pose)", "lllyasviel/control_v11p_sd15_openpose", "openpose",
                  "the pose skeleton"),
+    # QR Code Monster v2 (monster-labs, OpenRAIL++, downloaded from Hugging Face when first used, never shipped): a QR
+    # code (or any black-and-white pattern, a logo, words) hidden in the picture; the map is the picture as it is,
+    # best on a mid-grey (#808080) background
+    "qrcode": ("QR code / pattern (QR Code Monster)", "monster-labs/control_v1p_sd15_qrcode_monster", "qrcode_monster",
+               "your QR code or black-and-white pattern, as it is"),
 }
+SUBFOLDER = {"qrcode": "v2"}  # (the repo's v2 ControlNet sits in a folder: v1 at the top is older)
 # Xinsir ControlNet Union ProMax (SDXL, Apache-2.0): one ~2.5 GB model that does every map type for SDXL models
 # (including Pony / Illustrious / NoobAI). Each type is a "control mode" number inside the model.
 UNION_REPO = "xinsir/controlnet-union-sdxl-1.0"
@@ -398,7 +404,9 @@ def is_cached(kind):
         return True
     try:
         from huggingface_hub import snapshot_download
-        snapshot_download(TYPES[kind][1], local_files_only=True, allow_patterns=["*.json", "*.safetensors"])
+        sub = SUBFOLDER.get(kind)
+        pats = [f"{sub}/*.json", f"{sub}/diffusion_pytorch_model*.safetensors"] if sub else ["*.json", "*.safetensors"]
+        snapshot_download(TYPES[kind][1], local_files_only=True, allow_patterns=pats)
         return True
     except Exception:
         return False
@@ -488,9 +496,9 @@ def mlx_file(kind, checked=None):
             u = next((u for u in user_files() if "user:" + u["name"] == kind), None)
             return u["file"] if u and not u["problem"] and u["layout"] == "diffusers" else None
         if kind in TYPES:
-            repo = TYPES[kind][1]
+            repo, sub = TYPES[kind][1], SUBFOLDER.get(kind)
             for name in ("diffusion_pytorch_model.safetensors", "diffusion_pytorch_model.fp16.safetensors"):
-                f = try_to_load_from_cache(repo, name)
+                f = try_to_load_from_cache(repo, f"{sub}/{name}" if sub else name)
                 if isinstance(f, str) and os.path.exists(f):
                     return f
     except Exception:  # noqa: BLE001
@@ -498,12 +506,13 @@ def mlx_file(kind, checked=None):
     return None
 
 
-def _official_cached(repo):
+def _official_cached(repo, sub=None):
     """Is the official ControlNet already on this Mac (then it's used: it loads in seconds)?"""
     try:
         from huggingface_hub import try_to_load_from_cache
-        return all(isinstance(try_to_load_from_cache(repo, f), str) for f in ("config.json",)) and any(
-            isinstance(try_to_load_from_cache(repo, f), str)
+        p = (lambda f: f"{sub}/{f}") if sub else (lambda f: f)
+        return all(isinstance(try_to_load_from_cache(repo, p(f)), str) for f in ("config.json",)) and any(
+            isinstance(try_to_load_from_cache(repo, p(f)), str)
             for f in ("diffusion_pytorch_model.safetensors", "diffusion_pytorch_model.fp16.safetensors", "diffusion_pytorch_model.bin"))
     except Exception:  # noqa: BLE001
         return False
@@ -535,7 +544,8 @@ def load(kind, unet, dtype, emit=lambda m: None):
     if str(kind).startswith("user:"):
         return _load_user(kind, unet, dtype, emit)
     label, repo, hint, _ = TYPES[kind]
-    dbee = None if kind in SKIP_DBEE or _official_cached(repo) or kind in _dbee_failed() else _dbee_file(hint)
+    sub = SUBFOLDER.get(kind)
+    dbee = None if sub or kind in SKIP_DBEE or _official_cached(repo, sub) or kind in _dbee_failed() else _dbee_file(hint)
     if dbee:  # (the official one, once downloaded, loads in seconds: DiffusionBee's file is converted each time)
         try:
             import torch
@@ -571,6 +581,8 @@ def load(kind, unet, dtype, emit=lambda m: None):
     emit({"type": "status", "msg": f"Loading ControlNet {kind}…"})
     LAST_SOURCE[kind] = "official"
     # .safetensors where the publisher has one; some official ControlNets (Tile) only come as .bin
+    if sub:
+        return diffusers.ControlNetModel.from_pretrained(repo, subfolder=sub, torch_dtype=dtype, use_safetensors=True)
     return diffusers.ControlNetModel.from_pretrained(repo, torch_dtype=dtype, use_safetensors=None)
 
 
@@ -583,8 +595,8 @@ def make_map(kind, image, width, height, depth_estimator=None, already_map=False
     kind = map_kind(kind)
     if str(kind).startswith("user:"):  # your own ControlNets get the map their name asks for (else the picture)
         kind = guess_map(kind[len("user:"):]) or "tile"
-    if already_map or kind == "tile":
-        return img
+    if already_map or kind in ("tile", "qrcode"):  # (a QR code goes in as it is: its sharp squares are the point)
+        return image.convert("RGB").resize((width, height), Image.NEAREST) if kind == "qrcode" else img
     arr = np.asarray(img)
     gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
     if kind == "canny":

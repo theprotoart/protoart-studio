@@ -9,6 +9,7 @@
   // out: what comes out of it (a picture; words; a picture with a selection on it)
   const TYPES = [
     { id: "pic", icon: "🖼", label: "Picture", in: false, out: "picture", group: "start", tip: "Start from a picture of yours (or the Tools picture)" },
+    { id: "qr", icon: "▦", label: "QR code", in: false, out: "picture", group: "start", tip: "A QR code from a web address or words, made here (no AI): cable it into a ✨ Make step's 🦴 Guide with QR Code Monster and the picture hides a code that still scans" },
     { id: "prompts", icon: "📋", label: "Prompt list", in: false, out: "text", group: "start", tip: "One prompt per line: the whole chain runs once for each line (a batch). Cable it into a Make step" },
     { id: "make", icon: "✨", label: "Make", in: "text", out: "picture", group: "start", tip: "Make a new picture from words (text to image). Its In takes words from a 📋 Prompt list or 📝 Describe (optional)" },
     { id: "redraw", icon: "🔄", label: "Redraw", in: true, out: "picture", group: "change", tip: "Redraw the picture coming in with another model (image to image): adds detail, changes the style" },
@@ -382,6 +383,11 @@
               { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2], [2, 3]] },
     { id: "pose", cat: "make", icon: "🦴", label: "Follow a pose (ControlNet)", tip: "A photo of a pose guides a new picture: same pose, your words",
       steps: [{ type: "pic" }, { type: "make", guideOn: true, guideType: "openpose", prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
+    { id: "qrart", cat: "make", icon: "▦", label: "QR code art (QR Code Monster)", tip: "A picture that hides a working QR code: write the web address in ▦ QR code and what to draw in Make (an SD 1.5 model), then scan the results with your phone",
+      steps: [{ type: "qr", prompt: "", qrLevel: "H" }, { type: "make", guideOn: true, guideType: "qrcode", guideScale: 1.3, guideStart: 0.1, guideEnd: 0.9, prefer: ["sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
+    { id: "qrpolish", cat: "make", icon: "▦", label: "QR code art, finished by Z-Image / ERNIE / FLUX", tip: "QR Code Monster (SD 1.5) hides the code, then a newer model (Z-Image Turbo, ERNIE, FLUX…) redraws it lightly for today's detail while 🌗 Keep the original's light holds its light and dark, so it still scans. Leave both words boxes empty to use Create's prompt for both (or write the same words in each)",
+      steps: [{ type: "qr", prompt: "", qrLevel: "H" }, { type: "make", guideOn: true, guideType: "qrcode", guideScale: 1.3, guideStart: 0.1, guideEnd: 0.9, prefer: ["sd15"], at: [1, 0] },
+              { type: "redraw", strength: 0.35, graft: "light", prefer: ["zimage", "ernie", "flux", "sdxl"], at: [2, 0] }], links: [[0, 1, "guide"], [1, 2]] },
     { id: "style", cat: "style", icon: "🖌", label: "Copy a style (IP-Adapter)", tip: "A picture's style guides a new picture from your words",
       steps: [{ type: "pic" }, { type: "make", refOn: true, prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "ref"]] },
     { id: "reimagine", cat: "style", icon: "📝", label: "Re-imagine (image → prompt → image)", tip: "The picture is described in words, and another model makes a new picture from them",
@@ -671,6 +677,7 @@
       if (n.bypass) return null;
       if (n.type === "pic") return n.path ? null : "Choose a picture";
       if (n.type === "prompts") return (n.prompt || "").split("\n").some((x) => x.trim()) ? null : "Write one prompt per line";
+      if (n.type === "qr") return (n.prompt || "").trim() ? (String(n.prompt).length > 1200 ? "Too long for one QR code: keep it under about 1200 letters (a short web address scans best)" : null) : "Write the web address or words the QR code opens";
       if (n.type === "select") return (n.words || "").trim() || (n.paint && n.paint.data) ? null : "Say what to select (e.g. the shirt), or 🖌 paint it";
       if (n.type === "peel") {  // 🧅 what to lift: named here, or a 🎯 Select coming in
         if ((n.describe || "").trim()) return null;
@@ -715,6 +722,21 @@
         }
       }
       return seen;
+    },
+    qrModules(text, level = "H") {  // ▦ the QR code's squares (true = dark), from vendor/qrcode.js; UTF-8
+      const make = (typeof qrcode !== "undefined" && qrcode) || (typeof globalThis !== "undefined" && globalThis.qrcode);
+      if (!make || !String(text || "").trim()) return null;
+      make.stringToBytes = make.stringToBytesFuncs["UTF-8"];
+      const q = make(0, ["L", "M", "Q", "H"].includes(level) ? level : "H");
+      q.addData(String(text));
+      q.make();
+      const n = q.getModuleCount(), rows = [];
+      for (let r = 0; r < n; r++) { const row = []; for (let c = 0; c < n; c++) row.push(q.isDark(r, c)); rows.push(row); }
+      return rows;
+    },
+    qrLayout(count, side = 768, quiet = 4) {  // module size (whole pixels, 16 px is what QR Code Monster was made with) and where it starts
+      const cell = Math.max(1, Math.floor(side / (count + quiet * 2)));
+      return { cell, at: Math.floor((side - cell * count) / 2) };
     },
     groups(nodes, links) {  // ▶ each separate workflow on the canvas (steps joined by cables), in canvas order
       const out = [], seen = new Set();
@@ -819,7 +841,8 @@
                 sel: null, running: false, stopped: false, at: null, wire: null, msg: "", caps: false,
                 zoom: (saved && saved.zoom) || 1, menu: null, offer: "", offerName: "", offerSource: "", reuse: !(saved && saved.reuse === false), 
                 vars: Math.max(1, Math.min(20, +(saved && saved.vars) || 1)), varHow: (saved && saved.varHow) === "random" ? "random" : "next",  // 🎲 × variations
-                menuQ: "", tpl: false, tplAdd: false, tplCat: "faces", run: "", mine: [], name: "",
+                menuQ: "", tpl: false, tplAdd: (() => { try { const v = JSON.parse(localStorage.getItem("protoart.flowTplAdd")); return v == null ? true : !!v; } catch (e) { return true; } })(),
+                tplJoin: (() => { try { return JSON.parse(localStorage.getItem("protoart.flowTplJoin")) === true; } catch (e) { return false; } })(), tplCat: "faces", run: "", mine: [], name: "",
                 // 🧭 Simple view (the default): the steps people use most in ＋ Add a step, and each step's extras (LoRAs, guide,
                 // reference) behind ▾ more options until one is used. Off: everything, as before
                 full: !!(saved && saved.full),
@@ -1311,7 +1334,7 @@
         // 🔗 ＋ added to the canvas: its first 🖼 Picture can be the last picture of the chain already there (the step
         // whose Out goes nowhere, furthest right)
         const ends = keep ? this.flow.nodes.filter((x) => !x.off && Logic.type(x.type).out === "picture" && !this.flow.links.some((l) => l.from === x.id)) : [];
-        const tail = this.flow.tplJoin !== false ? ends.sort((a, b) => b.x - a.x || b.y - a.y)[0] : null;
+        const tail = this.flow.tplJoin === true ? ends.sort((a, b) => b.x - a.x || b.y - a.y)[0] : null;
         const top = keep ? Math.max(...this.flow.nodes.map((n) => n.y)) + 380 : 0;
         if (keep) Object.assign(this.flow, { msg: "", tpl: false });
         else Object.assign(this.flow, { nodes: [], links: [], msg: "", tpl: false });
@@ -2395,6 +2418,55 @@
         this.flow.msg = off ? `⏻ ${ids.size} step${ids.size === 1 ? "" : "s"} turned off: ▶ Run chain runs the other workflows only.` : "⏻ Turned on again.";
         this.flowSave();
       },
+      // ⏻ the workflows of the picked steps (⬚ Select, or ⇧-click titles) off / on in one click
+      // ▦ QR code step: drawn here, sharp squares (no smoothing), on mid-grey (#808080, QR Code Monster v2's tip) or white
+      flowQrCanvas(n, side = 768) {
+        const rows = Logic.qrModules(n.prompt, n.qrLevel || "H");
+        if (!rows || typeof document === "undefined") return null;
+        const c = document.createElement("canvas"); c.width = c.height = side;
+        const x = c.getContext("2d"), { cell, at } = Logic.qrLayout(rows.length, side);
+        x.imageSmoothingEnabled = false;
+        x.fillStyle = n.qrGray === false ? "#ffffff" : "#808080"; x.fillRect(0, 0, side, side);
+        x.fillStyle = "#ffffff";  // (the quiet zone and light squares white, so a scanner finds the code)
+        x.fillRect(at - cell * 2, at - cell * 2, cell * (rows.length + 4), cell * (rows.length + 4));
+        x.fillStyle = "#000000";
+        rows.forEach((row, r) => row.forEach((d, col) => { if (d) x.fillRect(at + col * cell, at + r * cell, cell, cell); }));
+        return c;
+      },
+      flowQrPreview(n) {
+        const key = [n.prompt, n.qrLevel || "H", n.qrGray !== false].join("|");
+        this._qrPrev = this._qrPrev || new Map();
+        if (!this._qrPrev.has(key)) {
+          let url = "";
+          try { const c = this.flowQrCanvas(n, 192); url = c ? c.toDataURL("image/png") : ""; } catch (e) { url = ""; }
+          if (this._qrPrev.size > 40) this._qrPrev.clear();
+          this._qrPrev.set(key, url);
+        }
+        return this._qrPrev.get(key);
+      },
+      async flowQrSave(n) {
+        const c = this.flowQrCanvas(n, 768);
+        if (!c) throw new Error("▦ QR code: write the web address or words it should open");
+        const rec = await call("adjust_save", { data_b64: c.toDataURL("image/png").split(",")[1], editor: "QR code",
+                                                adjust: { text: String(n.prompt || "").slice(0, 300), level: n.qrLevel || "H", gray: n.qrGray !== false } });
+        return rec.path;
+      },
+      flowTplPref(key, v) { try { localStorage.setItem("protoart." + key, JSON.stringify(v)); } catch (e) { /* (only remembered) */ } },
+      flowPickedGroups() {
+        const ids = this.flowUi.picked.length ? this.flowUi.picked : (this.flow.sel != null ? [this.flow.sel] : []);
+        const all = new Set();
+        for (const id of ids) Logic.group(id, this.flow.links).forEach((x) => all.add(x));
+        return all;
+      },
+      flowPickedOff(off) {
+        const all = this.flowPickedGroups();
+        if (!all.size) return;
+        if (off == null) off = !this.flow.nodes.filter((n) => all.has(n.id)).every((n) => n.off);
+        for (const n of this.flow.nodes) if (all.has(n.id)) n.off = off;
+        const k = Logic.groups(this.flow.nodes.filter((n) => all.has(n.id)), this.flow.links).length;
+        this.flow.msg = off ? `⏻ ${k} workflow${k === 1 ? "" : "s"} turned off (${all.size} steps): ▶ Run chain runs the others.` : `⏻ ${k} workflow${k === 1 ? "" : "s"} turned on again.`;
+        this.flowSave();
+      },
       flowStopAll() {  // ■ Stop everything: the step running now and every chain waiting in the queue
         const k = (this.flow.pending || []).length;
         this.flow.pending.splice(0);
@@ -2644,7 +2716,7 @@
         if (this.flow.running) return;
         // ＋ Keep the steps already on the canvas: stack it under them (and, with 🔗, cabled from their last picture),
         // the same as a ready-made template, so "real → cartoon" then "copy a pose" runs as one chain
-        if (this.flow.tplAdd && this.flow.nodes.length) return this.flowMineAdd(c, this.flow.tplJoin !== false);
+        if (this.flow.tplAdd && this.flow.nodes.length) return this.flowMineAdd(c, this.flow.tplJoin === true);
         try {
           const j = await call("chain_get", { name: c.name });
           if (this.flowImportText(JSON.stringify(j))) {
@@ -3076,9 +3148,9 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [...((this.flowMakeSize && this.flowMakeSize(n)) ? [this.flowMakeSize(n).w, this.flowMakeSize(n).h] : [f.width, f.height]), f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "", n.sampler || "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
-          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
+          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
           n.type === "wrap" ? Logic.wrapPlace(n) : ""]);
       },
@@ -3191,6 +3263,7 @@
               }
               let out;
               if (n.type === "pic") out = { path: n.path, box: n.box || null, mask: (n.paint && n.paint.data) || null };
+              else if (n.type === "qr") { out = { path: await this.flowQrSave(n) }; n.result = out.path; n.status = "▦ made"; }
               else if (n.override) { out = { path: n.override }; n.status = n.type === "tool" && n.tool === "depth" ? "📌 your adjusted map" : "✏️ your edited picture"; }
               else if (n.type === "prompts") out = { text: lines[li] };
               else {
@@ -3318,7 +3391,8 @@
           if ((n.loras || []).length) args.loras = n.loras.map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }));
           if (n.guideOn && ins.guide && ins.guide.path) {
             const gtype = this.flowGuideType(n);
-            args.control = { type: gtype, scale: Number(n.guideScale) || 0.8, start: 0, end: 1, already_map: Logic.isMapFor(ins.guide.path, gtype) };
+            args.control = { type: gtype, scale: Number(n.guideScale) || 0.8, start: Math.max(0, Math.min(0.9, Number(n.guideStart) || 0)),
+                             end: Math.max(0.1, Math.min(1, n.guideEnd == null ? 1 : Number(n.guideEnd))), already_map: Logic.isMapFor(ins.guide.path, gtype) };
             args.control_image = ins.guide.path;
           }
           if (n.refOn && ins.ref && ins.ref.path) {

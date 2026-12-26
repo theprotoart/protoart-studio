@@ -1,0 +1,58 @@
+"""▦ Chain: a QR code step (vendor/qrcode.js, MIT) makes a code that really scans, for QR Code Monster v2 (monster-labs,
+OpenRAIL++, downloaded on first use from its v2/ folder) as a Make step's guide; workflows on/off by picked steps; a
+template is added beside the steps already on the canvas unless you choose to replace them."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+R = ROOT / "app" / "renderer"
+
+
+def _js(expr):
+    js = ("globalThis.window = undefined;\n" + (R / "vendor" / "qrcode.js").read_text() + "\nglobalThis.qrcode = qrcode;\n"
+          + (R / "flow.js").read_text() + f"\nconst L = globalThis.FlowLogic;\nconsole.log(JSON.stringify({expr}));")
+    p = subprocess.run(["node"], input=js, capture_output=True, text=True, timeout=30)
+    assert p.returncode == 0, p.stderr[-800:]
+    return json.loads(p.stdout)
+
+
+def test_qr_scans():
+    if not shutil.which("node"):
+        return
+    import cv2
+    text = "https://example.com/protoart?é=1"
+    rows = _js(f"L.qrModules({json.dumps(text)}, 'H')")
+    lay = _js(f"L.qrLayout({len(rows)}, 768)")
+    cell, at = lay["cell"], lay["at"]
+    img = np.full((768, 768), 0x80, np.uint8)
+    img[at - 2 * cell: at + cell * (len(rows) + 2), at - 2 * cell: at + cell * (len(rows) + 2)] = 255
+    for r, row in enumerate(rows):
+        for c, d in enumerate(row):
+            if d:
+                img[at + r * cell: at + (r + 1) * cell, at + c * cell: at + (c + 1) * cell] = 0
+    got, _pts, _ = cv2.QRCodeDetector().detectAndDecode(img)
+    assert got == text
+    assert cell >= 16 or len(rows) > 40      # (16 px squares, what QR Code Monster was trained with, when it fits)
+    assert _js("L.qrModules('', 'H')") is None
+
+
+def test_wired():
+    import controlnet as cnet
+    assert cnet.TYPES["qrcode"][1] == "monster-labs/control_v1p_sd15_qrcode_monster" and cnet.SUBFOLDER["qrcode"] == "v2"
+    from PIL import Image
+    m = cnet.make_map("qrcode", Image.new("RGB", (64, 64), (128, 128, 128)), 128, 128)
+    assert m.size == (128, 128)
+    src = (ROOT / "backend" / "controlnet.py").read_text()
+    assert 'from_pretrained(repo, subfolder=sub' in src
+    flow, html = (R / "flow.js").read_text(), (R / "index.html").read_text()
+    assert '{ id: "qr", icon: "▦", label: "QR code"' in flow and 'guideType: "qrcode"' in flow and "flowQrSave(n)" in flow
+    assert '<script src="vendor/qrcode.js"></script>' in html and "n.type === 'qr'" in html
+    assert "flowPickedOff()" in html and "fn-groupoff" in html
+    assert 'return v == null ? true : !!v;' in flow                       # ＋ keep the canvas: on by default
+    assert 'qrcode-generator' in (ROOT / "THIRD_PARTY_NOTICES.md").read_text()
+    be = (ROOT / "backend" / "bee_backend.py").read_text()
+    assert 'qr = a.get("editor") == "QR code"' in be
