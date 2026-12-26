@@ -9639,7 +9639,13 @@
         <button :class="{on: ppersp.view === 'edit'}" @click="ppersp.view = 'edit'" title="Your picture with the guides to drag">✋ Guides</button>
         <button :class="{on: ppersp.view === 'after'}" :disabled="!perspSolved()" @click="ppersp.view = 'after'" title="The straightened picture, as it will be saved">👁 Result</button>
       </div>
-      <div class="crop-stage-wrap persp-stage-wrap">
+      <div class="crop-stage-wrap persp-stage-wrap" :class="{'persp-out': (ppersp.zoom || 1) < 1, 'persp-in': (ppersp.zoom || 1) > 1}" @wheel="perspZoomWheel($event)">
+        <div v-if="ppersp.view === 'edit' && ppersp.W" class="persp-zoom" @pointerdown.stop>
+          <button class="ghost small" @click="perspZoomBy(-1)" title="Zoom out: room around the photo, to drag a corner or guide past its edges (where the window or wall really ends)">−</button>
+          <span>{{ Math.round((ppersp.zoom || 1) * 100) }}%</span>
+          <button class="ghost small" @click="perspZoomBy(1)" title="Zoom in, to place points exactly">＋</button>
+          <button class="ghost small" @click="ppersp.zoom = 1" title="Fit the photo in the window">Fit</button>
+        </div>
         <div v-show="ppersp.view === 'edit' || !ppersp.W" class="persp-stage" :style="ppersp.W ? {width: ppersp.W * perspScale() + 'px', height: ppersp.H * perspScale() + 'px'} : null">
           <img :src="fileUrl(ppersp.path)" @load="perspLoaded" draggable="false" alt="">
           <svg v-if="ppersp.g" class="persp-guides" :width="ppersp.W * perspScale()" :height="ppersp.H * perspScale()">

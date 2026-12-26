@@ -1038,6 +1038,19 @@ const CHECK = `
       ["tools-perspective-guides", async (vm) => {  // (screenshot: 📐 the guides on the picture)
         if (!vm.ppersp) return;
         vm.ppersp.mode = "vh"; vm.ppersp.view = "edit"; await new Promise((r) => setTimeout(r, 80)); }],
+      ["tools-perspective-outside", async (vm) => {  // 📐 a rectangle corner dragged past the photo's edge, zoomed out
+        if (!vm.ppersp) return;
+        const pp = vm.ppersp; pp.mode = "rect"; pp.view = "edit"; pp.zoom = 0.67;
+        pp.g.rect = [[300, 250], [1150, 120], [1150, 900], [300, 750]]; await new Promise((r) => setTimeout(r, 60));
+        const dot = document.querySelectorAll(".persp-dot")[1], k = vm.perspScale(), rb = dot.getBoundingClientRect();
+        const ev = (t, X, Y) => new PointerEvent(t, { clientX: X, clientY: Y, bubbles: true, pointerId: 1 });
+        dot.dispatchEvent(ev("pointerdown", rb.left + 9, rb.top + 9));
+        document.querySelector(".persp-backdrop").dispatchEvent(ev("pointermove", rb.left + 9 + 150 * k, rb.top + 9 - 200 * k));
+        document.querySelector(".persp-backdrop").dispatchEvent(ev("pointerup", rb.left + 9 + 150 * k, rb.top + 9 - 200 * k));
+        const c1 = pp.g.rect[1];
+        if (!(c1[0] > 1250 && c1[1] < 0)) window.__errors.push("tools-perspective-outside: corner kept inside " + c1);
+        if (!document.querySelector(".persp-zoom")) window.__errors.push("tools-perspective-outside: no zoom");
+        if (!vm.perspSolved()) window.__errors.push("tools-perspective-outside: not solved"); }],
       ["i2i-expand-top-klein", async (vm) => {  // ↔ Expand with “The model at the top” = FLUX.2 Klein: Klein's own way (not “SD 1.5 / SDXL only”)
         const k = vm.models.find((m) => m.id === "flux2_klein_mlx_q4");
         if (!k) return;

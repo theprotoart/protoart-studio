@@ -123,3 +123,21 @@ def test_too_strong_is_limited_not_blank():
             raise AssertionError("a fold-over was saved")
         except ValueError as e:
             assert "too strong" in str(e)
+
+
+def test_guides_past_the_edges():
+    """📐 a corner of a window or wall outside the photo: guides may be dragged past its edges (to −1×…2× its size),
+    with 🔍 zoom out for room around it, and the backend straightens with such points."""
+    js = (ROOT / "app" / "renderer" / "perspective.js").read_text()
+    assert "Math.max(-p.W, Math.min(p.W * 2," in js and "perspZoomBy(" in js and "* (p.zoom || 1)" in js
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    assert 'class="persp-zoom"' in html and "perspZoomBy(-1)" in html
+    from PIL import Image
+    import perspective
+    with tempfile.TemporaryDirectory() as d:
+        p = str(Path(d) / "wall.png")
+        Image.new("RGB", (1024, 1024), (128, 128, 128)).save(p)
+        src = [[150, 230], [1100, -40], [1024, 1030], [150, 760]]   # (two corners past the photo's edges)
+        r = _node(f"(() => {{ const t = L.target('rect', {{rect: {json.dumps(src)}}}, 1); return t && t.dst; }})()")
+        out = perspective.warp(p, src, r, crop=True)
+        assert out.size[0] > 200 and out.size[1] > 200

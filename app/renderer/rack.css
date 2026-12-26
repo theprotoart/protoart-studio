@@ -3870,3 +3870,11 @@ button.cmp-key.add { opacity: .75; }
 .fn-size select { max-width: 13em; }
 .fn-size-wh { font-size: 10.5px; opacity: .8; font-variant-numeric: tabular-nums; }
 .fn-size-in { width: 5.2em; }
+/* 📐 Perspective: guides may go past the photo's edges; zoom out to see room around it */
+.persp-stage { overflow: visible; }
+.persp-guides { overflow: visible; }
+.persp-stage-wrap { position: relative; padding: 18px; }
+.persp-stage-wrap.persp-out { padding: 18px 18px 18px; align-items: center; min-height: 62vh; }
+.persp-stage-wrap.persp-in { overflow: auto; max-height: 64vh; justify-content: flex-start; }
+.persp-zoom { position: absolute; top: 0; right: 0; z-index: 4; display: flex; align-items: center; gap: 4px; background: rgba(15,16,19,.85);
+  border: 1px solid rgba(255,255,255,.12); border-radius: 7px; padding: 3px 5px; font-size: 11.5px; color: #e9e4d8; }

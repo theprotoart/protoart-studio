@@ -167,7 +167,7 @@
         let auto = "vh";
         try { auto = JSON.parse(localStorage.getItem("protoart.perspAuto")) || "vh"; } catch (e) { auto = "vh"; }
         this.ppersp = { r: typeof r === "object" ? r : null, path, W: 0, H: 0, mode: "v", g: null, amount: 100, auto, crop: true,
-                        view: "edit", busy: false, finding: false, drag: null, forI2i: where === "i2i", forTool: where === "tools", note: "" };
+                        view: "edit", busy: false, finding: false, drag: null, zoom: 1, forI2i: where === "i2i", forTool: where === "tools", note: "" };
       },
       perspLoaded(e) {
         const p = this.ppersp, im = e.target;
@@ -182,7 +182,20 @@
       },
       perspScale() {  // picture pixels → screen pixels, for the picture to fit the window
         const p = this.ppersp;
-        return p && p.W ? this.perspFit(p.W, p.H) : 1;
+        return p && p.W ? this.perspFit(p.W, p.H) * (p.zoom || 1) : 1;
+      },
+      // 🔍 zoom out to put a corner or guide past the photo's edges (a window or wall that runs out of the picture)
+      perspZoomBy(dir) {
+        const p = this.ppersp;
+        if (!p) return;
+        const Z = [0.4, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2], z = p.zoom || 1;
+        const i = Z.findIndex((v) => v >= z - 1e-6);
+        p.zoom = dir < 0 ? Z[Math.max(0, (i < 0 ? Z.length : i) - 1)] : Z[Math.min(Z.length - 1, Z[i] > z + 1e-6 ? i : i + 1)];
+      },
+      perspZoomWheel(e) {
+        if (!(e.ctrlKey || e.metaKey) || !this.ppersp) return;
+        e.preventDefault();
+        this.perspZoomBy(e.deltaY > 0 ? -1 : 1);
       },
       perspSolved() {
         const p = this.ppersp;
@@ -222,8 +235,9 @@
       perspMove(e) {
         const p = this.ppersp, d = p && p.drag;
         if (!d) return;
-        const x = Math.max(0, Math.min(p.W, d.p0[0] + (e.clientX - d.sx) / d.k));
-        const y = Math.max(0, Math.min(p.H, d.p0[1] + (e.clientY - d.sy) / d.k));
+        // (guides may go well past the photo's edges: a corner of a window or wall that's outside the picture)
+        const x = Math.max(-p.W, Math.min(p.W * 2, d.p0[0] + (e.clientX - d.sx) / d.k));
+        const y = Math.max(-p.H, Math.min(p.H * 2, d.p0[1] + (e.clientY - d.sy) / d.k));
         if (d.kind === "rect") p.g.rect.splice(d.i, 1, [x, y]);
         else p.g[d.kind][d.i].splice(d.j, 1, [x, y]);
       },

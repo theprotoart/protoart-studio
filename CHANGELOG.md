@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.52 (not released yet: test builds)
+- 📐 Perspective: guide points may go to −1×…2× the picture's size (were clamped to its edges, so a rectangle corner outside the photo couldn't be placed); `ppersp.zoom` (− / ＋ / Fit, ⌘/pinch `perspZoomWheel`) scales the guide view (`perspScale`), the stage and guide SVG no longer clip. The backend warp already took points outside.
 - Fixed: ERNIE-Image Turbo 6-bit (GGUF Q6_K) failed on the first step (`F.conv2d`: MPSBFloat16 input, MPSByte weight): diffusers' GGUF loader only unpacks quantized weights in `GGUFLinear`; `_gguf_unpack_others` dequantizes any other `GGUFParameter` (the `x_embedder` patch Conv2d) to bf16 at load.
 - 🐢 `fullModelNote`: a PyTorch build (`engine` torch) picked on a Mac below its `min_ram_gb` (Load anyway) says it will swap and look stuck, and offers the same family's fast-engine (MLX) copy that fits (same base label first), e.g. ERNIE-Image Turbo 6-bit / 4-bit (smallest) on 8 GB → ERNIE-Image Turbo · 4-bit · ⚡ fast engine.
 - 📐 Chain: a Make step's own size (`n.size = {shape, side}`; `flowMakeSize` uses Create's `sizeForShape` (plain multiples of 64), SD 1.5 sides × 0.625; `flowMakeSizeSet` / `flowMakeSizeTurn`), or typed in (`{shape: "custom", w, h}`, `flowMakeSizeCustom`, rounded to 16, 256–4096); sent as width/height with `use_init_size` off, and part of the step's signature. None = Create's size (unchanged).
