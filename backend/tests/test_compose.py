@@ -61,3 +61,54 @@ def test_stairs_fold_per_step():
         assert f'id: "{t}"' in flow
     adj = (R / "adjust.js").read_text()
     assert "uniform float amount, cell, fine, freckles, seed, lines, redness;" in adj and "skLines" in adj
+
+
+def _engine(expr):
+    import json
+    import subprocess
+    js = "globalThis.window = globalThis;\n" + (R / "compose_engine.js").read_text() + f"\nconst L = window.ComposeLogic; console.log(JSON.stringify({expr}));"
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+
+
+def test_blend_if():
+    """🎚 Blend if: the placed picture shows only where it, and the photo under it, are within the light ranges, with a
+    split handle fading softly; [0, 0, 255, 255] everywhere = off (costs nothing)."""
+    r = _engine("[L.bifRamp(10, [30, 30, 255, 255]), L.bifRamp(40, [30, 30, 255, 255]), L.bifRamp(50, [0, 100, 255, 255]),"
+                " L.bifRamp(240, [0, 0, 200, 250]), L.bifOn({top: [0, 0, 255, 255], under: [0, 0, 255, 255]}), L.bifOn(null),"
+                " L.bifOn({under: [40, 40, 255, 255]}), L.bifAlpha({top: [0, 0, 255, 255], under: [60, 60, 255, 255]}, 255, 0, 0, 20, 20, 20)]")
+    assert r[0] == 0 and r[1] == 1 and abs(r[2] - 0.5) < 1e-9 and abs(r[3] - 0.2) < 1e-9
+    assert r[4] is False and r[5] is False and r[6] is True and r[7] == 0
+    eng = (R / "compose_engine.js").read_text()
+    assert "a *= bifAlpha(bif, cr, cg, cb, B[j], B[j + 1], B[j + 2])" in eng and "applyBlendIf(t, out, W, H, o.bif)" in eng
+    html, tool = (R / "index.html").read_text(), (R / "compose_tool.js").read_text()
+    assert html.count('class="cps-bif"') == 2 and "cpsBifDown(" in tool and "e.altKey" in tool
+    assert "photoshop" not in html.split('class="cps-bif"')[1].split("</details>")[0].lower()
+
+
+def test_corner_words_meet():
+    """🏢 Corners & walls: two walls with hand-placed guides agree on heights at the shared corner (words crossing it
+    used to step up or down)."""
+    r = _engine("""(() => {
+      const T = [[100, 200], [500, 150], [900, 260]], B = [[110, 800], [500, 900], [880, 760]];
+      const planes = [];
+      for (let i = 0; i < 2; i++) { const q = [T[i], T[i + 1], B[i + 1], B[i]], H = L.squareToQuad(q); planes.push({quad: q, H, Hi: L.invert3(H)}); }
+      planes[0].prev = null; planes[0].next = planes[1]; planes[1].prev = planes[0]; planes[1].next = null;
+      const out = [];
+      for (const t of [0.2, 0.5, 0.8]) {
+        const pt = (() => { const H = planes[0].H, w = H[6] + H[7] * t + H[8]; return [(H[0] + H[1] * t + H[2]) / w, (H[3] + H[4] * t + H[5]) / w]; })();
+        const raw1 = (() => { const h = planes[1].Hi, w = h[6] * pt[0] + h[7] * pt[1] + h[8]; return (h[3] * pt[0] + h[4] * pt[1] + h[5]) / w; })();
+        out.push([L.foldT(planes[0], 1, t), L.foldT(planes[1], 0, raw1), t, raw1, L.foldT(planes[0], 0, t)]);
+      }
+      return out; })()""")
+    for a, b, t, raw1, outer in r:
+        assert abs(a - b) < 1e-9, (a, b)          # the same height on both sides of the corner
+        assert abs(outer - t) < 1e-12              # the outer edge keeps its own
+    assert any(abs(t - raw1) > 0.005 for _, _, t, raw1, _ in r)  # (the two walls really disagreed before)
+
+
+def test_zoom_and_library():
+    """🔍 the Compose window zooms out (points past the photo's edges) and in; 📚 Library opens over it."""
+    html, tool = (R / "index.html").read_text(), (R / "compose_tool.js").read_text()
+    assert "cpsZoomBy(-1)" in html and ":style=\"{zoom: cps.zoom || 1}\"" in html and "cpsZoomWheel(" in tool
+    assert "Math.max(-1.5," in tool
+    assert "'lib-over': !!paint || !!ptext || !!cps" in html

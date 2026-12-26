@@ -155,6 +155,11 @@ def warp(path, src, dst, crop=True, box=None):
         im = im.convert("RGBA" if (crop is False or "A" in im.getbands()) else "RGB")
         arr = np.asarray(im)
     H, W = arr.shape[:2]
+    # (the correction's horizon crossing the picture folds part of it through infinity: the copy came out blank)
+    wz = [M[2, 0] * x + M[2, 1] * y + M[2, 2] for x, y in ((0, 0), (W, 0), (W, H), (0, H))]
+    if min(wz) <= 0 or min(wz) / max(wz) < 0.2:
+        raise ValueError("That correction is too strong for these guides (it would fold the picture over itself): "
+                         "lower the Intensity, or put the guides on the edges of one wall instead of the whole street.")
     corners = cv2.perspectiveTransform(np.float32([[[0, 0]], [[W, 0]], [[W, H]], [[0, H]]]), M).reshape(4, 2)
     if crop:
         rect = biggest_rect(corners)

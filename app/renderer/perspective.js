@@ -121,6 +121,10 @@
       if (!t) return null;
       const Hm = Logic.homography(t.src, t.dst);
       if (!Hm) return null;
+      // (the horizon of the correction crossing the picture: part of it would go to infinity and fold back, so the
+      // saved copy came out blank; every corner must stay on the same side, well clear of it)
+      const ws = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => Hm[6] * x + Hm[7] * y + Hm[8]);
+      if (Math.min(...ws) <= 0 || Math.min(...ws) / Math.max(...ws) < 0.2) return null;
       const quad = [[0, 0], [W, 0], [W, H], [0, H]].map((p) => Logic.apply(Hm, p));
       if (quad.some((p) => !isFinite(p[0]) || !isFinite(p[1]))) return null;
       // (a correction that folds the picture over itself, or blows it up hugely, isn't one to show)
@@ -128,7 +132,21 @@
       if (area < W * H * 0.05 || area > W * H * 40) return null;
       const xs = quad.map((p) => p[0]), ys = quad.map((p) => p[1]);
       const bounds = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-      return { ...t, H: Hm, quad, bounds, box: crop ? Logic.biggestRect(quad) : bounds };
+      const box = crop ? Logic.biggestRect(quad) : bounds;
+      if (box.w * box.h < W * H * 0.12) return null;  // (a sliver of the picture left: too strong a correction)
+      return { ...t, H: Hm, quad, bounds, box };
+    },
+    // the strongest correction up to `amount` that still works (guides on lines that meet near the picture can't be
+    // made fully straight): -> { s, used } with `used` the Intensity actually applied (0…1), or null
+    solveUpTo(mode, g, amount, W, H, crop = true) {
+      const full = Logic.solve(mode, g, amount, W, H, crop);
+      if (full) return { s: full, used: amount };
+      let lo = 0, hi = amount, best = null;
+      for (let i = 0; i < 14; i++) {
+        const mid = (lo + hi) / 2, s = Logic.solve(mode, g, mid, W, H, crop);
+        if (s) { best = { s, used: mid }; lo = mid; } else hi = mid;
+      }
+      return best && best.used > 0.02 ? best : null;
     },
     // CSS matrix3d for a homography (the picture element at its own pixel size, transform-origin 0 0)
     css(Hm) {
@@ -169,7 +187,14 @@
       perspSolved() {
         const p = this.ppersp;
         if (!p || !p.g || !p.W) return null;
-        return Logic.solve(p.mode, p.g, p.amount / 100, p.W, p.H, p.crop);
+        const r = Logic.solveUpTo(p.mode, p.g, p.amount / 100, p.W, p.H, p.crop);
+        return r ? { ...r.s, used: Math.round(r.used * 100) } : null;
+      },
+      perspLimitText() {  // said when the guides can't be made fully straight without folding the picture
+        const p = this.ppersp, s = this.perspSolved();
+        if (!p || !p.g || !p.W) return "";
+        if (!s) return "These guides can't be straightened: they're on lines that meet inside or close to the picture (a street running away from you). Put them on edges of one wall or building instead.";
+        return s.used < p.amount ? `Intensity held at ${s.used} (of ${p.amount}): beyond that the picture would fold over itself. For a street running away from you, put the guides on the edges of one wall, not the whole street.` : "";
       },
       perspHandles() {  // every handle on the picture: { key, x, y } in screen pixels, and the lines between them
         const p = this.ppersp;
@@ -250,7 +275,7 @@
         try {
           const rec = await call("perspective_save", {
             image_id: p.r && p.r.id != null ? p.r.id : null, path: p.path, src: s.src, dst: s.dst, crop: p.crop,
-            box: p.crop ? { x: s.box.x, y: s.box.y, w: s.box.w, h: s.box.h } : null, mode: p.mode, intensity: p.amount,
+            box: p.crop ? { x: s.box.x, y: s.box.y, w: s.box.w, h: s.box.h } : null, mode: p.mode, intensity: s.used,
           });
           if (!rec || !rec.path) throw new Error("it wasn't saved");
           if (Array.isArray(this.session)) this.session.unshift(rec);

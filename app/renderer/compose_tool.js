@@ -37,7 +37,7 @@
         const m = MODES.some((x) => x.id === mode) ? mode : "double";
         S.base = S.top = S.mask = null;
         this.cps = { mode: m, o: JSON.parse(JSON.stringify(Object.assign({}, DEF[m], last[m] || {}))), basePath: "", baseName: "", topPath: "", topName: "",
-                     busy: false, msg: "", saved: null, drag: null, w: 0, h: 0, painting: false, steps: 0, modelTick: 0 };
+                     busy: false, msg: "", saved: null, drag: null, w: 0, h: 0, painting: false, steps: 0, modelTick: 0, zoom: 1 };
         if (m === "surface") this.cps.o.corners = (last.surface && last.surface.corners) || DEF.surface.corners.map((c) => c.slice());
         if (path) this.cpsLoad("base", path); else this.$nextTick(() => this.cpsDraw());
       },
@@ -138,6 +138,46 @@
             c.w = W; c.h = H;
           } catch (e) { this.error = "🧪 " + (e.message || e); }
         }, c.mode === "fire" ? 40 : 10);
+      },
+      // 🎚 Blend if: two bars (this picture, the photo under it) with 4 handles each [lo0, lo1, hi1, hi0], 0..255
+      cpsBif(which) {
+        const b = (this.cps && this.cps.o.bif) || {};
+        return (b[which] || [0, 0, 255, 255]).slice();
+      },
+      cpsBifOn() { const L = window.ComposeLogic; return !!(L && L.bifOn && L.bifOn(this.cps && this.cps.o.bif)); },
+      cpsBifSet(which, arr) {
+        if (!this.cps) return;
+        const b = Object.assign({ top: [0, 0, 255, 255], under: [0, 0, 255, 255] }, this.cps.o.bif || {});
+        b[which] = arr.map((v) => Math.max(0, Math.min(255, Math.round(v))));
+        this.cpsSetO("bif", b);
+      },
+      cpsBifReset() { this.cpsSetO("bif", null); },
+      cpsBifDown(e, which, idx) {  // drag a handle; a pair that sits together moves together unless ⌥ Option is held (it splits)
+        const bar = e.currentTarget.parentElement, rect = bar.getBoundingClientRect();
+        const start = this.cpsBif(which), split = e.altKey;
+        const mate = idx === 0 ? 1 : idx === 1 ? 0 : idx === 2 ? 3 : 2;
+        const together = !split && start[idx] === start[mate];
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        const move = (ev) => {
+          const v = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 255, a = this.cpsBif(which);
+          const lo = idx < 2, clampV = (x) => lo ? Math.min(x, Math.min(a[2], a[3])) : Math.max(x, Math.max(a[0], a[1]));
+          a[idx] = clampV(v);
+          if (together) a[mate] = a[idx];
+          else if (idx === 0 && a[0] > a[1]) a[1] = a[0];
+          else if (idx === 1 && a[1] < a[0]) a[0] = a[1];
+          else if (idx === 2 && a[2] > a[3]) a[3] = a[2];
+          else if (idx === 3 && a[3] < a[2]) a[2] = a[3];
+          this.cpsBifSet(which, a);
+        };
+        const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+      },
+      cpsBifSoften(which) {  // ✦ split both handles a little apart, for a soft fade instead of a hard cut
+        const a = this.cpsBif(which);
+        if (a[0] === a[1]) a[1] = Math.min(a[2], a[0] + 40);
+        if (a[2] === a[3]) a[2] = Math.max(a[1], a[3] - 40);
+        this.cpsBifSet(which, a);
       },
       cpsSetO(k, v) { if (this.cps) { this.cps.o[k] = v; this.cps.saved = null; this.cpsDraw(); } },
       // ✋ the handles on the picture: 🎞 the second picture (drag it), 🧷 the 4 corners, 🔥 the 3 points
@@ -242,7 +282,19 @@
       cpsPoint(ev) {
         const box = this.$refs.cpsCanvas && this.$refs.cpsCanvas.getBoundingClientRect();
         if (!box || !box.width) return [0.5, 0.5];
-        return [Math.min(1.2, Math.max(-0.2, (ev.clientX - box.left) / box.width)), Math.min(1.2, Math.max(-0.2, (ev.clientY - box.top) / box.height))];
+        // (points may go well past the photo's edges: 🔍 zoom out to put a corner where the wall really ends)
+        return [Math.min(2.5, Math.max(-1.5, (ev.clientX - box.left) / box.width)), Math.min(2.5, Math.max(-1.5, (ev.clientY - box.top) / box.height))];
+      },
+      cpsZoomBy(dir) {  // 🔍 − / + : steps of zoom; out to see and drag points beyond the photo's edges
+        if (!this.cps) return;
+        const Z = [0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3], z = this.cps.zoom || 1;
+        const i = Z.findIndex((v) => v >= z - 1e-6);
+        this.cps.zoom = dir < 0 ? Z[Math.max(0, (i < 0 ? Z.length : i) - 1)] : Z[Math.min(Z.length - 1, (Z[i] > z + 1e-6 ? i : i + 1))];
+      },
+      cpsZoomWheel(e) {  // pinch on the trackpad (or ⌘ / Ctrl + wheel)
+        if (!(e.ctrlKey || e.metaKey) || !this.cps) return;
+        e.preventDefault();
+        this.cpsZoomBy(e.deltaY > 0 ? -1 : 1);
       },
       cpsHandleDown(ev, h) {
         ev.preventDefault(); ev.stopPropagation();

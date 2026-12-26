@@ -9100,7 +9100,7 @@
   <input ref="promptFile" type="file" accept=".json,.txt,application/json,text/plain,.pdf,application/pdf" hidden @change="loadPromptFile">
 
   <!-- ============================ 📚 PICK FROM THE LIBRARY ============================ -->
-  <div v-if="libPicker.open" class="modal top" :class="{'lib-over': !!paint || !!ptext}" @click.self="libPicker.open = false">
+  <div v-if="libPicker.open" class="modal top" :class="{'lib-over': !!paint || !!ptext || !!cps}" @click.self="libPicker.open = false">
     <div class="confirm lib-picker">
       <div class="row"><h3 class="grow">📚 {{ libPicker.title }}: pick a picture</h3><button class="ghost small" @click="libPicker.open = false">✕ Close</button></div>
       <input type="text" v-model="libPicker.text" @input="libPickerSearch" placeholder="Search prompts…">
@@ -9286,8 +9286,14 @@
   <!-- 🧪 Compose: 🎞 Double exposure · 🧷 Place on a surface · 🔥 Fire trail (compose_tool.js, compose_engine.js) -->
   <div v-if="cps" class="crop-backdrop paint-backdrop" @keydown.esc="cpsClose()" @dragover.prevent @drop.prevent="cpsDrop($event)">
     <div class="paint-modal cps-modal" role="dialog" aria-label="Compose">
-      <div class="paint-view">
-        <div class="cps-stage" :class="{brushing: cps.painting && ((cps.mode === 'double' && cpsHas('top')) || cps.mode === 'surface')}" @pointerdown="cpsBrushDown($event)">
+      <div class="paint-view cps-view" :class="{zoomed: (cps.zoom || 1) > 1, 'zoomed-out': (cps.zoom || 1) < 1}" @wheel="cpsZoomWheel($event)">
+        <div class="cps-zoom" @pointerdown.stop>
+          <button class="ghost small" @click="cpsZoomBy(-1)" title="Zoom out: see past the photo's edges, to drag a corner where the wall or road really ends">−</button>
+          <span class="cps-zoom-val">{{ Math.round((cps.zoom || 1) * 100) }}%</span>
+          <button class="ghost small" @click="cpsZoomBy(1)" title="Zoom in, to place points exactly (scroll to move around)">＋</button>
+          <button class="ghost small" @click="cps.zoom = 1" title="Fit the photo in the window">Fit</button>
+        </div>
+        <div class="cps-stage" :style="{zoom: cps.zoom || 1}" :class="{brushing: cps.painting && ((cps.mode === 'double' && cpsHas('top')) || cps.mode === 'surface')}" @pointerdown="cpsBrushDown($event)">
           <canvas ref="cpsCanvas" class="cps-canvas"></canvas>
           <svg v-if="cps.mode !== 'double'" class="cps-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
             <path v-if="cps.mode === 'fire'" :d="cpsCurve()" class="cps-curve" vector-effect="non-scaling-stroke"></path>
@@ -9353,6 +9359,21 @@
           <div class="paint-slider"><span class="paint-sl-name">Blend</span><select :value="cps.o.blend" @change="cpsSetO('blend', $event.target.value)">
             <option v-for="b in CPS_BLENDS" :key="b[0]" :value="b[0]" :title="b[2]">{{ b[1] }}</option></select></div>
           <div class="hint">{{ (CPS_BLENDS.find((b) => b[0] === cps.o.blend) || [])[2] }}</div>
+          <details class="cps-bif" :open="cpsBifOn()">
+            <summary>🎚 Blend if <span class="hint">{{ cpsBifOn() ? '(on)' : '(show it only on light or dark parts)' }}</span></summary>
+            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. ⌥ Option-drag a handle to split it for a soft fade.</div>
+            <div v-for="row in [['top', 'This picture'], ['under', 'Underlying photo']]" :key="row[0]" class="cps-bif-row">
+              <span class="cps-bif-name">{{ row[1] }}</span>
+              <div class="cps-bif-bar">
+                <i v-for="(v, hi) in cpsBif(row[0])" :key="hi" class="cps-bif-h" :class="'h' + hi" :style="{left: (v / 255 * 100) + '%'}"
+                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" :title="(hi < 2 ? 'Dark' : 'Light') + ' handle: ' + Math.round(v) + ' (⌥ Option-drag to split)'"></i>
+              </div>
+              <span class="cps-bif-val">{{ cpsBif(row[0]).filter((v, i) => i === 0 || i === 1).join('/') }} · {{ cpsBif(row[0]).slice(2).join('/') }}</span>
+              <button class="link small" @click="cpsBifSoften(row[0])" title="Split both handles apart a little: a soft fade instead of a hard edge">✦ soften</button>
+            </div>
+            <button class="link small" @click="cpsBifReset()">reset</button>
+          </details>
+
           <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Size</span><span class="paint-sl-end">Small</span><input type="range" min="0.2" max="3" step="0.01" :value="cps.o.scale" @input="cpsSetO('scale', +$event.target.value)"><span class="paint-sl-end">Big</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Turn</span><span class="paint-sl-end">↺</span><input type="range" min="-180" max="180" step="1" :value="cps.o.turn" @input="cpsSetO('turn', +$event.target.value)" @dblclick="cpsSetO('turn', 0)"><span class="paint-sl-end">↻</span></div>
@@ -9402,6 +9423,20 @@
               <button class="link small" @click="cpsMaskClear()">clear</button>
             </template>
           </div>
+          <details class="cps-bif" :open="cpsBifOn()">
+            <summary>🎚 Blend if <span class="hint">{{ cpsBifOn() ? '(on)' : '(show it only on light or dark parts)' }}</span></summary>
+            <div class="hint">Show the picture only where it, or the photo under it, is light enough or dark enough: e.g. drag <b>Underlying</b>'s dark handle right so the photo's dark gaps, bricks and shadows show through the paint. ⌥ Option-drag a handle to split it for a soft fade.</div>
+            <div v-for="row in [['top', 'This picture'], ['under', 'Underlying photo']]" :key="row[0]" class="cps-bif-row">
+              <span class="cps-bif-name">{{ row[1] }}</span>
+              <div class="cps-bif-bar">
+                <i v-for="(v, hi) in cpsBif(row[0])" :key="hi" class="cps-bif-h" :class="'h' + hi" :style="{left: (v / 255 * 100) + '%'}"
+                   @pointerdown.prevent.stop="cpsBifDown($event, row[0], hi)" :title="(hi < 2 ? 'Dark' : 'Light') + ' handle: ' + Math.round(v) + ' (⌥ Option-drag to split)'"></i>
+              </div>
+              <span class="cps-bif-val">{{ cpsBif(row[0]).filter((v, i) => i === 0 || i === 1).join('/') }} · {{ cpsBif(row[0]).slice(2).join('/') }}</span>
+              <button class="link small" @click="cpsBifSoften(row[0])" title="Split both handles apart a little: a soft fade instead of a hard edge">✦ soften</button>
+            </div>
+            <button class="link small" @click="cpsBifReset()">reset</button>
+          </details>
           <div class="paint-slider"><span class="paint-sl-name">Photo's shading</span><span class="paint-sl-end">None</span><input type="range" min="0" max="1.5" step="0.01" :value="cps.o.shade" @input="cpsSetO('shade', +$event.target.value)" title="The photo's shadows and texture showing through, as if it were painted on"><span class="paint-sl-end">Strong</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Worn paint</span><span class="paint-sl-end">Fresh</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.wear" @input="cpsSetO('wear', +$event.target.value)" title="The ground showing through the paint in its dark grain"><span class="paint-sl-end">Worn</span></div>
           <div class="paint-slider"><span class="paint-sl-name">Opacity</span><span class="paint-sl-end">0</span><input type="range" min="0" max="1" step="0.01" :value="cps.o.opacity" @input="cpsSetO('opacity', +$event.target.value)"><span class="paint-sl-end">100%</span></div>
@@ -9597,6 +9632,7 @@
       </div>
       <p v-if="ppersp.note" class="hint persp-note">{{ ppersp.note }}</p>
       <p v-else-if="ppersp.W && !perspSolved()" class="hint persp-note">⚠ These guides can't be straightened (lines crossing, or too close together): spread them out along straight edges.</p>
+      <p v-if="perspLimitText()" class="hint persp-limit">⚠ {{ perspLimitText() }}</p>
       <div class="row crop-foot"><span class="hint">{{ perspSizeText() }}<template v-if="ppersp.W"> from {{ ppersp.W }} × {{ ppersp.H }}</template></span><span class="grow"></span>
         <button class="primary" :disabled="!perspSolved() || ppersp.busy" @click="perspSave">{{ ppersp.busy ? 'Saving…' : '📐 Save the straightened copy' }}</button>
         <button class="ghost" :disabled="ppersp.busy" @click="ppersp = null">Cancel</button></div>

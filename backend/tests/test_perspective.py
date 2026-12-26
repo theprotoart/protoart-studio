@@ -97,3 +97,29 @@ def test_wired_up():
         assert where in html, where
     js = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert "window.PerspectiveMixin" in js and '{ id: "perspective", icon: "📐"' in js
+
+
+def test_too_strong_is_limited_not_blank():
+    """📐 Guides on a street's kerbs (lines meeting near the picture) can't be made fully level: the preview used to
+    show it and 💾 saved a blank picture. Now the app applies the strongest correction that still works (and says so),
+    and the backend refuses a fold-over instead of saving an empty picture."""
+    g = {"h": [[[100, 980], [520, 430]], [[930, 990], [560, 430]]]}
+    r = _node(f"(() => {{ const f = L.solve('h', {json.dumps(g)}, 1, 1024, 1024), u = L.solveUpTo('h', {json.dumps(g)}, 1, 1024, 1024);"
+              " return {full: !!f, used: u && u.used, box: u && u.s.box}; })()")
+    assert r["full"] is False and 0.3 < r["used"] < 1 and r["box"]["w"] * r["box"]["h"] >= 1024 * 1024 * 0.12
+    ok = _node(f"L.solveUpTo('v', L.defaults(1200, 900), 0.8, 1200, 900).used") if "defaults(" in JS else 0.8
+    assert ok == 0.8
+    js = (ROOT / "app" / "renderer" / "perspective.js").read_text()
+    assert "intensity: s.used" in js and "perspLimitText()" in (ROOT / "app" / "renderer" / "index.html").read_text()
+    from PIL import Image
+    import perspective
+    with tempfile.TemporaryDirectory() as d:
+        p = str(Path(d) / "street.png")
+        Image.new("RGB", (1024, 1024), (128, 128, 128)).save(p)
+        src = [[100, 980], [520, 430], [930, 990], [560, 430]]
+        dst = [[100, 705], [520, 705], [930, 710], [560, 710]]
+        try:
+            perspective.warp(p, src, dst)
+            raise AssertionError("a fold-over was saved")
+        except ValueError as e:
+            assert "too strong" in str(e)

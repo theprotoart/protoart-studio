@@ -48,6 +48,34 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "source-over";
   }
+  // 🎚 Blend if (as in a photo editor's layer style): the top picture shows only where its own brightness, and the
+  // brightness under it, are within ranges. Each range is 4 values 0..255 [lo0, lo1, hi1, hi0]: fully shown between
+  // lo1 and hi1, fading to hidden at lo0 and hi0 (a split handle); [0, 0, 255, 255] = everywhere.
+  function bifRamp(v, r) {
+    if (!r) return 1;
+    const [lo0, lo1, hi1, hi0] = r;
+    if (v < lo0 || v > hi0) return 0;
+    if (v < lo1) return lo1 > lo0 ? (v - lo0) / (lo1 - lo0) : 1;
+    if (v > hi1) return hi0 > hi1 ? (hi0 - v) / (hi0 - hi1) : 1;
+    return 1;
+  }
+  function bifOn(b) {  // a Blend if that hides something (else it's skipped: no cost)
+    const off = (r) => !r || (r[0] <= 0 && r[1] <= 0 && r[2] >= 255 && r[3] >= 255);
+    return !!b && !(off(b.top) && off(b.under));
+  }
+  function bifAlpha(b, tr, tg, tb, ur, ug, ub) {  // (both pictures' pixels 0..255)
+    return bifRamp(0.299 * tr + 0.587 * tg + 0.114 * tb, b.top) * bifRamp(0.299 * ur + 0.587 * ug + 0.114 * ub, b.under);
+  }
+  function applyBlendIf(top, base, W, H, b) {  // multiplies the top layer's alpha (canvases W × H) in place
+    if (!bifOn(b)) return;
+    const tx = top.getContext("2d"), td = tx.getImageData(0, 0, W, H), T = td.data;
+    const U = base.getContext("2d").getImageData(0, 0, W, H).data;
+    for (let i = 0; i < T.length; i += 4) {
+      if (!T[i + 3]) continue;
+      T[i + 3] = Math.round(T[i + 3] * bifAlpha(b, T[i], T[i + 1], T[i + 2], U[i], U[i + 1], U[i + 2]));
+    }
+    tx.putImageData(td, 0, 0);
+  }
   function doubleExposure(base, top, W, H, o, mask) {
     const out = mk(W, H), x = out.getContext("2d");
     x.drawImage(base, 0, 0, W, H);
@@ -65,6 +93,7 @@
       mx.putImageData(md, 0, 0);
       tx.globalCompositeOperation = "destination-in"; tx.drawImage(m, 0, 0); tx.globalCompositeOperation = "source-over";
     }
+    applyBlendIf(t, out, W, H, o.bif);  // 🎚
     x.globalAlpha = clamp(o.opacity == null ? 1 : o.opacity, 0, 1);
     x.globalCompositeOperation = o.blend || "screen";
     x.drawImage(t, 0, 0);
@@ -246,6 +275,7 @@
     }
     const fs = planes.map((p) => focalOf(p.H, W, H)).filter((f) => f > Math.max(W, H) * 0.3 && f < Math.max(W, H) * 6).sort((a, b) => a - b);
     const f = fs.length ? fs[fs.length >> 1] : Math.max(W, H) * 1.2;
+    if (!up) planes.forEach((p, i) => { p.prev = planes[i - 1] || null; p.next = planes[i + 1] || null; });  // (for foldT)
     let x = 0;
     planes.forEach((p) => {
       const asp = clamp(trueAspect(p.H, W, H, f), 0.05, 20);
@@ -285,13 +315,22 @@
     const quad = [T[0], T[1], T[2], B[2], B[1], B[0]];
     return { kind: "round", planes: [{ quad }], edges: [], lines: [], width, length: 1, map, toImage, rimAt: at };
   }
+  // 🏢 a building's corner: two walls whose guides are put by hand never agree exactly on how high a point on their
+  // shared corner is (each wall's perspective spreads the heights its own way), so words crossing the corner stepped
+  // up or down there. Both walls now use the average of the two at the corner, eased back to their own across the wall.
+  function foldT(p, s, t) {
+    if (!p.prev && !p.next) return t;
+    const at = (q, side) => { const pt = applyH(p.H, side, t); return applyH(q.Hi, pt[0], pt[1])[1]; };
+    const dl = p.prev ? (at(p.prev, 0) - t) / 2 : 0, dr = p.next ? (at(p.next, 1) - t) / 2 : 0;
+    return t + (1 - s) * dl + s * dr;
+  }
   function planeOf(m, px, py) {  // which flat part a photo pixel is on, and where on it (s across, t down)
     if (m.kind === "folds") {
       let best = null, bd = Infinity;
       for (const p of m.planes) {
         const h = p.Hi, w = h[6] * px + h[7] * py + h[8];
         const s = (h[0] * px + h[1] * py + h[2]) / w, t = (h[3] * px + h[4] * py + h[5]) / w;
-        if (s >= 0 && s <= 1 && t >= 0 && t <= 1) return [p, s, t];
+        if (s >= 0 && s <= 1 && t >= 0 && t <= 1) return [p, s, foldT(p, s, t)];
         const d = Math.max(0, -s, s - 1) + Math.max(0, -t, t - 1);
         if (d < bd) { bd = d; best = [p, s, t]; }
       }
@@ -308,7 +347,10 @@
     if (m.kind === "folds" && P.length > 1 && P[1].oy > 0) p = P.find((q) => Y >= q.oy && Y <= q.oy + q.ay) || (Y < 0 ? P[0] : P[P.length - 1]);
     else if (m.kind === "folds") p = P.find((q) => X >= q.ox && X <= q.ox + q.ax) || (X < 0 ? P[0] : P[P.length - 1]);
     else p = P.find((q) => Y >= q.oy && Y <= q.oy + q.ay) || (Y < 0 ? P[P.length - 1] : P[0]);
-    return applyH(p.H, (X - p.ox) / p.ax, 1 - (Y - p.oy) / p.ay);
+    const sx = (X - p.ox) / p.ax, want = 1 - (Y - p.oy) / p.ay;
+    let t = want;
+    if (m.kind === "folds" && (p.prev || p.next)) for (let k = 0; k < 6; k++) t += want - foldT(p, sx, t);  // (undo the corner's averaging)
+    return applyH(p.H, sx, t);
   }
   function imageToFlat(m, px, py) {
     if (m.map) { const r = m.map(px, py); return [r[0], r[1]]; }
@@ -384,7 +426,7 @@
     // where the picture sits on the unfolded strip
     const at = o.at || [0.5, 0.5], size = (o.size == null ? 0.8 : o.size) * m.width, turn = ((o.turn || 0) * Math.PI) / 180;
     const cx = at[0] * m.width, cy = at[1] * m.length, gW = size, gH = (size * gh) / gw, cs = Math.cos(turn), sn = Math.sin(turn);
-    const wear = o.wear == null ? 0.35 : o.wear, blend = o.blend || "paint";
+    const wear = o.wear == null ? 0.35 : o.wear, blend = o.blend || "paint", bif = bifOn(o.bif) ? o.bif : null;
     for (let y = minY; y <= maxY; y++) {
       for (let xx = minX; xx <= maxX; xx++) {
         let fx, fy;
@@ -413,7 +455,8 @@
         // the photo's shadows and texture come through; worn paint lets a little of the ground show in its dark grain
         const rel = L[i] / Lref, shade = Math.pow(clamp(rel, 0.12, 1.25), shadeAmt);
         const grain = clamp((L[i] - Ls[i]) * 6, -1, 1);
-        const a = ca * op * (1 - wear * clamp(-grain, 0, 1) * 0.8);
+        let a = ca * op * (1 - wear * clamp(-grain, 0, 1) * 0.8);
+        if (bif) a *= bifAlpha(bif, cr, cg, cb, B[j], B[j + 1], B[j + 2]);  // 🎚 blend if
         if (blend === "paint") {
           B[j] = B[j] * (1 - a) + Math.min(255, cr * shade) * a;
           B[j + 1] = B[j + 1] * (1 - a) + Math.min(255, cg * shade) * a;
@@ -587,5 +630,5 @@
     return out;
   }
 
-  window.ComposeLogic = { BLENDS, FADES, PALETTES: Object.keys(PALETTES), doubleExposure, surface, SURF_BLENDS, surfaceModelFor, flatToImage, imageToFlat, wordsPicture, fireTrail, squareToQuad, invert3, mk };
+  window.ComposeLogic = { BLENDS, FADES, PALETTES: Object.keys(PALETTES), bifRamp, bifOn, bifAlpha, doubleExposure, surface, SURF_BLENDS, surfaceModelFor, flatToImage, imageToFlat, wordsPicture, fireTrail, squareToQuad, invert3, mk, foldT, planeOf };
 })();

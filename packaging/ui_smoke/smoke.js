@@ -1525,6 +1525,18 @@ const CHECK = `
         if (vm.cps.o.shape !== "folds" || vm.cpsHandles().length !== 7 || vm.cpsFoldLines().length !== 1) window.__errors.push("compose-building: " + vm.cps.o.shape + " " + vm.cpsHandles().length);
         vm.cpsFold(true); if (vm.cps.o.folds.top.length !== 4) window.__errors.push("compose-building: add fold");
         vm.cpsFold(false); }],
+      ["compose-corner-arrow", async (vm) => {  // 🏢 an arrow across a corner with uneven hand guides, 🎚 blend if, 🔍 zoomed out
+        const c = document.createElement("canvas"); c.width = 800; c.height = 900; const x = c.getContext("2d");
+        x.fillStyle = "#bcd"; x.fillRect(0, 0, 800, 900);
+        x.fillStyle = "#9a9a9a"; x.beginPath(); x.moveTo(120, 230); x.lineTo(430, 110); x.lineTo(430, 800); x.lineTo(130, 700); x.fill();
+        x.fillStyle = "#6c6c6c"; x.beginPath(); x.moveTo(430, 110); x.lineTo(700, 240); x.lineTo(690, 690); x.lineTo(430, 800); x.fill();
+        x.fillStyle = "#333"; for (let yy = 140; yy < 800; yy += 28) x.fillRect(120, yy, 580, 4);
+        vm.cpsWrap("folds", ""); await vm.$nextTick(); vm.cpsSet("base", await createImageBitmap(c), "", "corner.jpg");
+        vm.cps.o.folds = { top: [[0.15, 0.255], [0.537, 0.122], [0.875, 0.267]], bottom: [[0.162, 0.778], [0.537, 0.889], [0.862, 0.767]] };
+        vm.cps.o.useWords = true; vm.cps.o.text = "THIS WAY"; vm.cps.o.arrow = true; vm.cps.o.size = 0.85;
+        vm.cps.o.bif = { top: [0, 0, 255, 255], under: [40, 70, 255, 255] }; vm.cps.zoom = 0.67; vm.cpsDraw();
+        await new Promise((r) => setTimeout(r, 600));
+        if (!vm.cpsBifOn() || !document.querySelector(".cps-bif") || !document.querySelector(".cps-zoom")) window.__errors.push("compose-corner-arrow: blend if / zoom missing"); }],
       ["compose-draw", async (vm) => {
         const c = document.createElement("canvas"); c.width = 700; c.height = 800; const x = c.getContext("2d");
         for (let i = 0; i < 8; i++) { x.fillStyle = "#9a9a9a"; x.fillRect(0, i * 100, 700, 70); x.fillStyle = "#5c5c5c"; x.fillRect(0, i * 100 + 70, 700, 30); }
