@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.52 (not released yet: test builds)
+## 1.6.52 (released December 26, 2026: Mac and PC)
 - Fixed: a template or ⭐ saved chain added below the canvas was placed 380 px under the lowest step's top, so it landed on top of tall Make / Edit steps; it now goes under the steps' real bottom (`flowCanvasBottom`).
 - ⛓ Chain guide start/end (`guideStart` / `guideEnd`, 0–0.6 / 0.4–1, sent as ControlNet start/end, in the step's signature); template `qrklein` (▦ QR code on white → Edit with words, recipe `tf_illusion`: FLUX.2 Klein 9B or Qwen-Image 2.1 with the Optical Illusion LoRA, as Image to image's 🌀 Hidden picture); `qrart` stays for SD 1.5 + the QR Code Monster ControlNet. ▦ step → 🖼 Use my own QR picture (`flowQrOwn`: becomes a Picture step, cables kept).
 - ▦ Chain: QR code step (`qr`: `Logic.qrModules` / `qrLayout` from vendor/qrcode.js (qrcode-generator 2.0.4, MIT), UTF-8, error correction M/Q/H, 16 px modules where they fit, white quiet zone on a #808080 or white background; saved via `adjust_save` editor "QR code") and template `qrart` (QR code → SD 1.5 Make with guide `qrcode`, scale 1.3). ControlNet `qrcode`: QR Code Monster v2 (monster-labs/control_v1p_sd15_qrcode_monster, `v2/` subfolder, OpenRAIL++, downloaded on first use; `controlnet.SUBFOLDER`), its map is the picture as it is (nearest-neighbour). ⏻ on each workflow's first step and ⏻ Turn off/on picked (`flowPickedOff`). Templates / ⭐ saved chains are added below the canvas by default (`tplAdd` true, remembered; `tplJoin` off by default, remembered).
