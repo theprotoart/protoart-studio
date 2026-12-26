@@ -178,3 +178,51 @@ def match_global(result, original, strength=1.0):
     s = max(0.0, min(1.0, float(strength)))
     out = _from_lab(rl + (moved - rl) * s)
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
+# ------------------------------------------------------------------------- 🎨 Colour cast from the extra pictures
+def cast_weights(result, original):
+    """Where the edit kept the picture's content (the same edges and texture, whatever their colour): a weight map
+    0..1 (H, W). An extra picture often tints the whole result (warmer, greener); the parts the edit didn't mean to
+    change still have the original's structure, so their colours show the tint on its own."""
+    import cv2
+    a = cv2.cvtColor(np.asarray(result.convert("RGB")), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    b = cv2.cvtColor(np.asarray(original.convert("RGB")), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    r = max(2.0, min(a.shape) / 200)
+    ha, hb = a - cv2.GaussianBlur(a, (0, 0), r), b - cv2.GaussianBlur(b, (0, 0), r)  # detail only (no colour, no light)
+    w = max(3.0, min(a.shape) / 60)
+    sab = cv2.GaussianBlur(ha * hb, (0, 0), w)
+    saa = cv2.GaussianBlur(ha * ha, (0, 0), w)
+    sbb = cv2.GaussianBlur(hb * hb, (0, 0), w)
+    corr = sab / np.sqrt(saa * sbb + 1e-3)  # local likeness of the detail: 1 = the same structure
+    flat = (saa < 4.0) & (sbb < 4.0)  # (plain sky / wall: no detail to compare, but nothing new either)
+    corr = np.where(flat, 0.8, corr)
+    return np.clip((corr - 0.5) / 0.4, 0, 1) ** 2
+
+
+def fix_cast(result, original, strength=1.0):
+    """🎨 Take away a colour cast the edit put over the whole picture (from an extra picture's colours), measured only
+    where the content is unchanged and then taken off everywhere, so what the edit really changed keeps its colours.
+    Per Lab channel: the mean and spread of those parts moved back to the original's. -> (picture, how much moved)."""
+    from PIL import Image
+    if result.size != original.size:
+        original = original.resize(result.size, Image.LANCZOS)
+    wmap = cast_weights(result, original)
+    if wmap.sum() < 0.05 * wmap.size:  # (almost everything changed: nothing to measure the cast on)
+        return result, 0.0
+    lr = _to_lab(np.asarray(result.convert("RGB")))
+    lo = _to_lab(np.asarray(original.convert("RGB")))
+    wsum = wmap.sum()
+    out = lr.copy()
+    moved = 0.0
+    for c in range(3):
+        mr = (lr[..., c] * wmap).sum() / wsum
+        mo = (lo[..., c] * wmap).sum() / wsum
+        sr = np.sqrt((((lr[..., c] - mr) ** 2) * wmap).sum() / wsum) + 1e-3
+        so = np.sqrt((((lo[..., c] - mo) ** 2) * wmap).sum() / wsum) + 1e-3
+        k = float(np.clip(so / sr, 0.8, 1.25))
+        new = (lr[..., c] - mr) * k + mo
+        out[..., c] = lr[..., c] + strength * (new - lr[..., c])
+        moved += abs(mo - mr) if c else abs(mo - mr) * 0.5
+    rgb = _from_lab(out)
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)), round(float(moved), 2)

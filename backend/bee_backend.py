@@ -2909,6 +2909,8 @@ def civitai_job(a, eng):
 # ✨ Edit with words recipes whose LoRA is on Hugging Face: only these files can be fetched this way
 # (repo, file) -> the model type it's for (its LoRA folder and type). Recommended LoRAs (Z-Image's Flow-DPO) too.
 RECIPE_HF_LORAS = {
+    ("n8te0/adonis_flux2klein", "adonis_refine.safetensors"): "flux2",  # ✨ Adonis (LoKr; no licence stated: fetched, never shipped)
+    ("n8te0/adonis_flux2klein", "adonis_post.safetensors"): "flux2",
     ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1_flux-klein_4b.safetensors"): "flux2",
     ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors"): "flux2",
     # 🧑 Head swap's alternative versions (the BFS page lists them beside the main ones, without saying which is better)

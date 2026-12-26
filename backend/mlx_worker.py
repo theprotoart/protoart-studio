@@ -1628,14 +1628,15 @@ class Worker:
         rgba = a.get("rgba") if self.family == "flux2" else None
         self.keep_final, self.final = bool(rgba), None
         likeness = None
-        if a.get("ref_weights") and kw.get("image_paths") and k2edit is None:
-            import refweights  # 💪 Likeness: how strongly each extra picture is followed
+        if (a.get("ref_weights") or a.get("ref_regions")) and kw.get("image_paths") and k2edit is None:
+            import refweights  # 💪 Likeness: how strongly each extra picture is followed; 📍 and where it acts
             fam = self.family
-            if fam in refweights.FAMILIES and refweights.needed(a["ref_weights"]):
+            if fam in refweights.FAMILIES and refweights.needed_any(a.get("ref_weights"), a.get("ref_regions")):
                 refweights.mlx_install()
                 refweights.mlx_watch(m.transformer, fam)
                 likeness = refweights.make_plan(refweights.FAMILIES[fam],
-                                                refweights.clean_weights(a["ref_weights"], len(kw["image_paths"])))
+                                                refweights.clean_weights(a.get("ref_weights") or [], len(kw["image_paths"])),
+                                                a.get("ref_regions"), (int(a["width"]), int(a["height"])))
         try:
             if likeness is not None:
                 import refweights

@@ -313,6 +313,8 @@ function defaultForm() {
     edit_sampler: "",   // 🎛 Edit with words on the fast engine: a sampler, or "" for the model's own
     edit_loras: [],     // 🎚 ✨ Edit with words: your own LoRAs for the edit model ({name, weight}; Klein, MiniMax-H3, MOSS…)
     tf: { pics: {}, words: {} },  // 🎭 Transform a person: each box's picture and words (by the recipe's slot id)
+    cast_fix: false,    // 🎨 take off the colour cast the extra pictures put over the whole result
+    ref_areas: [],      // 📍 where each extra picture acts in your picture ("any", "face", "body", "top"…), edit_refs' order
     ref_weights: [],    // 💪 Likeness of each extra picture (0–2, 1 = as the model does it), in edit_refs' order
     edit_refs: [],      // ✨ Edit with words: extra pictures to take a style, object or outfit from (🧩 Combine: what to add)
     keep_faces: true,  // ✨ Edit with words: each face redone close-up so it stays like the original
@@ -1097,6 +1099,21 @@ const EDIT_RECIPES = [
     prompt: "Generate an amodal segmentation mask of [TARGET] in the input image.",
     licence: "FLUX Non-Commercial (the LoRA and the model)",
     files: { "9b": { hf: { repo: "nomadoor/flux-2-klein-9B-schematic-lora", file: "loras/flux2-klein-schematic-amodal-segmentation-lora.safetensors" }, name: "flux2-klein-schematic-amodal-segmentation-lora", mb: 80 } } },
+  // ✨ Adonis (n8te0, Hugging Face): FLUX.2 Klein 9B LoKr edit adapters that rebuild detail in a soft, small, noisy or
+  // halftone picture while keeping its people and layout (Reddit's "general consistency / upscale edit" workflow).
+  // Refine first, then Polish (a second pass trained on Refine's results). The words are our own.
+  { id: "tf_adonis", label: "✨ Refine detail (Adonis)", group: "transform", sec: "fix", chain: true, by: "n8te0 · Adonis for FLUX.2 Klein 9B (Hugging Face)", p1: "the picture",
+    nostyle: true, weight: 1.0,
+    tip: "Rebuilds the detail of a soft, small, noisy, over-compressed or printed (halftone) picture: sharper eyes, hair and skin texture, cleaner edges, with the same people, faces, pose, colours and layout. Then run ✨ Polish (Adonis) on the result for the finishing pass, or use the ⛓ Chain template that does both. Needs FLUX.2 Klein 9B. Make the picture the size you want first (🔍 Upscale) for an upscale.",
+    prompt: "uhdmanscale, rebuild this picture at high quality: remove blur, noise, compression blocks and printed halftone dots or grid patterns, and restore fine detail everywhere (eyes, hair strands, skin pores, fabric, edges). Keep every person exactly as they are (face shape, features, expression, body and pose), keep the skin's own colours, patches and markings, and keep the colours, light and layout of the picture.",
+    licence: "no licence stated by its author (fetched from their Hugging Face page when you use it, never shipped); FLUX.2 Klein 9B's own Non-Commercial licence applies",
+    files: { "9b": { hf: { repo: "n8te0/adonis_flux2klein", file: "adonis_refine.safetensors" }, name: "adonis_refine", mb: 1040 } } },
+  { id: "tf_adonis_post", label: "✨ Polish (Adonis)", group: "transform", sec: "fix", chain: true, by: "n8te0 · Adonis Post for FLUX.2 Klein 9B (Hugging Face)", p1: "the picture",
+    nostyle: true, weight: 1.0,
+    tip: "The finishing pass after ✨ Refine detail (Adonis), or on a picture upscaled any other way (🔍 Upscale, SeedVR2): cleans up leftover artifacts and odd textures and gives softer, more natural surfaces, without changing the people or the layout. Needs FLUX.2 Klein 9B.",
+    prompt: "uhdmanscale, finish this picture: clean up any leftover artifacts, over-sharpened edges and unnatural texture, giving natural, photographic surfaces and fine detail. Keep everything else exactly as it is: the people, their faces and skin (its own colours and markings), the pose, the colours, the light and the layout.",
+    licence: "no licence stated by its author (fetched from their Hugging Face page when you use it, never shipped); FLUX.2 Klein 9B's own Non-Commercial licence applies",
+    files: { "9b": { hf: { repo: "n8te0/adonis_flux2klein", file: "adonis_post.safetensors" }, name: "adonis_post", mb: 927 } } },
   { id: "tf_outfit", label: "👗 Change outfit", group: "transform", sec: "fix", by: "", files: null, p1: "the person",
     nostyle: true, head: "Picture 1 is the reference photo of the person.",
     tip: "Try clothes on the person: drop separate pieces in their own boxes (a jacket, trousers, shoes, a hat or bag), or a whole outfit, as pictures, words or both (FLUX.2 Klein takes 3 pictures, Qwen-Image 2.1 5, MiniMax-H3 up to 15: type the rest). Only the pieces you add change; their face, hair and the background stay the same. 🧍 Keep the pose fits the clothes to their pose; 👗 Stronger transfer copies the clothes more exactly (the pose may change a little). Qwen-Image 2.1 copies clothes best.",
@@ -1268,6 +1285,10 @@ const H3_ROLES = [
   { id: "style", label: "🎨 Art style" }, { id: "light", label: "💡 Lighting" }, { id: "free", label: "✏️ I'll say in the prompt" },
 ];
 // one-click starting points: picture 1's role, then the More pictures' roles in order (more pictures repeat the last)
+// 📍 where an extra picture acts in your picture (its Likeness inside, only a little elsewhere)
+const REF_AREAS = [{ id: "any", label: "🌐 Anywhere" }, { id: "face", label: "😶 Face area" }, { id: "body", label: "🧍 Body (below the face)" },
+  { id: "top", label: "⬆ Top half" }, { id: "bottom", label: "⬇ Bottom half" }, { id: "left", label: "⬅ Left half" }, { id: "right", label: "➡ Right half" }];
+const ROLE_AREA = { face: "face", hair: "face", outfit: "body", top: "body", bottom: "body", shoes: "body" };
 const H3_COMPOSE = [
   { id: "fashion", label: "👗 Fashion try-on", main: "person", roles: ["top", "bottom", "shoes", "accessory"],
     tip: "Picture 1: the person. Then the clothes, one per picture (a top, a skirt, shoes, a bag…), in any order: set what each one is." },
@@ -2275,7 +2296,7 @@ const protoartApp = createApp({
       heal: { busy: false, undo: [] },  // 🩹 spot heal: working, and the pictures before each heal (to undo)
       soundsOn: window.ProtoSound ? window.ProtoSound.enabled : true,
       TAG_DICT: window.TAG_DICT || {}, ideas: { cat: Object.keys(window.TAG_DICT || {})[0] || "", q: "" },
-      FAMILY_LABEL, TYPE_FLAVORS, LICENCES, OTHER_SPEEDS, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, REAL_FIXES, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
+      FAMILY_LABEL, TYPE_FLAVORS, LICENCES, OTHER_SPEEDS, TILED_PRESETS, EXAMPLE_PROMPTS, H3_ROLES, REF_AREAS, H3_COMPOSE, H3_PRESETS, ERNIE_PRESETS, EXAMPLE_GROUPS, FILM_LOOKS, FILM_GROUPS, REAL_FIXES, APP_VERSION, CAM_VIEWS, CAM_ELEV, CAM_DIST,
       loraSort: loadJSON("protoart.loraSort", "az"),   // LoRA list order
       modelKind: loadJSON("protoart.modelKind", ""),  // Create's model list filter ('' = all kinds)
       loraKind: "",                                      // LoRA list filter ('' = all)   // the brush-size ring that follows the pointer while painting
@@ -2704,6 +2725,9 @@ const protoartApp = createApp({
               "<b>🎭 3D pose stage</b> (Create → 🦴 Follow a pose / 🎛 ControlNet → 🎭 3D stage): put up to 4 mannequins exactly where you want them, pose them, turn the camera, then 🦴 Use for Pose or 🌊 Use for Depth. No more merged limbs or missing people from a pose finder guessing a group photo. Based on 3D Poser by theCosmicCrafter (Apache-2.0); the mannequins are MakeHuman's (CC0).",
               "<b>🦴 Krea 2 follows poses</b> (Create → 🦴 Follow a pose with a Krea 2 model, 24 GB+ Macs): Krea 2's own pose control, a Control-LoRA (MIT) that reads the pose as a skeleton at every step, downloaded once (~860 MB). <b>How firmly Krea 2 holds the pose</b> goes from 0.5 to 1.5.",
               "<b>↔ Before / after</b> (Image to image): a finished result opens with a line to drag across, your picture on one side and the result on the other, like Tools' Split view. <b>Result</b> shows it alone, <b>▯▯ Side by side</b> puts them next to each other.",
+              "<b>📍 Keep a picture to its area</b> (Image to image → More pictures, and ⛓ Chain's Edit with words step): each extra picture can act only where it belongs: 😶 Face area, 🧍 Body (below the face), or a half of the picture. There it's followed at its 💪 Likeness, elsewhere only a little, so an outfit picture doesn't change the face and a face picture doesn't change the clothes. Picking 😶 Face only or 👗 an outfit sets it for you. FLUX.2 Klein, FLUX 3 and FIBO 2.0 on a Mac; FLUX.2 Klein on the PC.",
+              "<b>🎨 Take off the colour cast from the extra pictures</b> (Image to image → More pictures, and Chain's Edit step): extra pictures often tint the whole result warmer or greener. This measures the tint where nothing was meant to change and takes it off everywhere, so the new parts keep their own colours. Any edit model.",
+              "<b>✨ Refine detail and ✨ Polish (Adonis)</b> (Image to image → 🎭 Transform → Fix, and the ⛓ Chain template “Upscale and rebuild detail (Adonis)”): FLUX.2 Klein 9B with n8te0's Adonis adapters rebuilds the detail of a soft, small, noisy or printed picture (eyes, hair, skin texture, edges) keeping the same people and layout; Polish is the finishing pass. The words are ours (they keep skin's own colours and markings). Adonis has no licence stated by its author: it's downloaded from their page the first time (~1 GB each), never shipped.",
               "<b>💪 Likeness and 🧩 what each picture brings</b> (Image to image → More pictures, also when you swap a character): each extra picture has a menu for <b>what it brings</b> (🙂 the whole person, 😶 only the face, 👗 only the outfit, 💇 hair, 🏞 the place, 🎨 the style…) and a <b>💪 Likeness</b> slider from 0 to 2. Turn up the picture that gives the identity (1.5), turn down one that only lends an outfit (0.7). The sentence each choice adds is shown under the picture; ✏️ I'll say in the prompt adds nothing. 😶 Face only sends just a close crop of that face. In ⛓ Chain, an ✏️ Edit with words step shows the same menu and slider for each picture wired into Picture 2, 3 or 4. Likeness works with FLUX.2 Klein (your own Klein files too), FLUX 3, FIBO 2.0 and Krea 2 on a Mac, and FLUX.2 Klein on the PC.",
               "<b>⛓ ★ Favourite LoRAs in Chain</b>: a step's <b>＋ LoRA…</b> menu has a ★ on each LoRA and a box to find one by name; your ★ favourites are listed first. They're the same favourites as in Create, so a ★ in either place shows in both.",
               "<b>🕶 Swaps: you decide the words</b> (🕺 Swap a character, 🎭 Person swap): nothing about glasses or skin is added to your words any more. Turn on <b>🕶 Add face &amp; skin words for me</b> if you want the picture reader to look at Picture 2 and add one sentence naming the new person's glasses (only if they wear them) and skin markings such as vitiligo or freckles. 🎭 Swap anything no longer says to match Picture 1's skin tone, which used to paint over vitiligo patches.",
@@ -13516,10 +13540,26 @@ const protoartApp = createApp({
       r[i] = Math.max(0, Math.min(2, Math.round(Number(w) * 20) / 20));
       this.form.ref_weights = r;
     },
-    removeEditRef(i) {  // ✕ an extra picture: its role and Likeness go with it
+    removeEditRef(i) {  // ✕ an extra picture: its role, Likeness and area go with it
       this.form.edit_refs.splice(i, 1);
       (this.form.h3_roles || []).splice(i + 1, 1);
       (this.form.ref_weights || []).splice(i, 1);
+      (this.form.ref_areas || []).splice(i, 1);
+    },
+    refArea(i) { return (this.form.ref_areas || [])[i] || "any"; },  // 📍
+    setRefArea(i, a) {
+      const r = [...(this.form.ref_areas || [])];
+      while (r.length <= i) r.push("any");
+      r[i] = a;
+      this.form.ref_areas = r;
+    },
+    pickRefRole(i, role) {  // 🧩 a role picked on a card: a face / an outfit is also kept to its area, if it was Anywhere
+      this.h3SetRole(i + 1, role);
+      if (this.areaFamily() && this.refArea(i) === "any" && ROLE_AREA[role]) this.setRefArea(i, ROLE_AREA[role]);
+    },
+    areaFamily(id = this.editModelId()) {  // 📍 which edit models can keep a picture to an area (not Krea 2: its own boosts)
+      const f = this.likenessFamily(id);
+      return f && f !== "krea2" ? f : "";
     },
     likenessFamily(id = this.editModelId()) {  // 💪 which edit models take a Likeness per picture ("" = not this one)
       const m = (this.models || []).find((x) => x.id === id) || {};
@@ -13551,8 +13591,9 @@ const protoartApp = createApp({
     likenessArgs() {  // what the Edit with words job gets for the extra pictures' roles and Likeness
       const n = Math.min((this.form.edit_refs || []).length, this.editRefMax());
       const roles = Array.from({ length: n }, (_, i) => this.h3RoleOf(i + 1));
-      const out = { ref_roles: roles };
+      const out = { ref_roles: roles, cast_fix: !!this.form.cast_fix };
       if (this.likenessFamily()) out.ref_weights = Array.from({ length: n }, (_, i) => this.refWeight(i));
+      if (this.areaFamily()) out.ref_areas = Array.from({ length: n }, (_, i) => this.refArea(i));
       return out;
     },
     h3EmptySlots() {  // 🧩 the starting point's slots that have no picture yet (each a labelled drop box)

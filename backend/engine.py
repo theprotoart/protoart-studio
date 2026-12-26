@@ -4831,6 +4831,39 @@ class Engine:
             print("[engine] picture check failed:", e, flush=True)
         return record
 
+    def _area_boxes(self, image, areas):
+        """📍 For each extra picture's area ("any", "face", "body", "top", "bottom", "left", "right"), a box in 0..1 of
+        your picture -> [None (your picture itself), box or None, …]. The face is found with the face finder; the body is
+        the part under it (from the chin down, about four faces wide). Nothing found: that picture acts everywhere."""
+        halves = {"top": (0, 0, 1, 0.5), "bottom": (0, 0.5, 1, 1), "left": (0, 0, 0.5, 1), "right": (0.5, 0, 1, 1)}
+        face = None
+        if any(a in ("face", "body") for a in areas):
+            try:
+                import detailer
+                if self.face_finder is None:
+                    self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+                boxes = self.face_finder.find(image.convert("RGB")) if self.face_finder is not None else []
+                if boxes:
+                    x0, y0, x1, y1 = boxes[0]
+                    face = (x0 / image.width, y0 / image.height, x1 / image.width, y1 / image.height)
+            except Exception as e:  # noqa: BLE001
+                print(f"[edit] areas: no face finder ({e})", flush=True)
+        out = [None]
+        for a in areas:
+            if a in halves:
+                out.append(halves[a])
+            elif a == "face" and face:
+                x0, y0, x1, y1 = face
+                w, h = x1 - x0, y1 - y0
+                out.append((max(0, x0 - 0.35 * w), max(0, y0 - 0.45 * h), min(1, x1 + 0.35 * w), min(1, y1 + 0.2 * h)))
+            elif a == "body" and face:
+                x0, y0, x1, y1 = face
+                w, cx = x1 - x0, (x0 + x1) / 2
+                out.append((max(0, cx - 2.2 * w), min(0.95, y1 - 0.05 * (y1 - y0)), min(1, cx + 2.2 * w), 1.0))
+            else:
+                out.append(None)
+        return out if any(b is not None for b in out) else None
+
     def _face_only_refs(self, ref_imgs, roles):
         """🙂 The pictures set to "Face only" as a close crop of their biggest face (with the hair), so only the face
         is taken from them. A picture with no face found stays whole."""
@@ -9622,6 +9655,12 @@ class Engine:
         if likeness and refweights.needed(likeness):
             ref_weights = [1.0] + [likeness[min(int(im.info.get("protoart_src", i)), len(likeness) - 1)]
                                    for i, im in enumerate(ref_imgs)]
+        # 📍 where each extra picture acts in your picture ("any" = everywhere); the boxes are found on the picture as
+        # it goes to the model, just before it does
+        areas = [str(a or "any") for a in (args.get("ref_areas") or [])] if combine is None else []
+        ref_area_of = ([areas[int(im.info.get("protoart_src", i))] if int(im.info.get("protoart_src", i)) < len(areas) else "any"
+                        for i, im in enumerate(ref_imgs)] if any(a != "any" for a in areas) else [])
+        ref_area_of = list(ref_area_of)
         if combine is not None:  # 🧩 Combine: the scene is picture 1, the characters / things to add are the others
             image, ref_imgs, mask, prompt = self._combine_prepare(image, refs, ref_imgs, combine, prompt)
         stitch = None
@@ -9787,9 +9826,11 @@ class Engine:
                 # models keep 1
                 edit_cfg = (float((spec.get("defaults") or {}).get("cfg") or 1.0)
                             if spec.get("family") == "flux2" and not h3 and not krea else 1.0)
+                ref_regions = self._area_boxes(image, ref_area_of) if ref_area_of else None
                 try:
                     self.mlx.request({"cmd": "generate", "prompt": prompt, "negative_prompt": None, "width": ew,
                                       "height": eh, "steps": steps, "cfg": edit_cfg, "seed": seed, "out": str(out),
+                                      **({"ref_regions": ref_regions} if ref_regions else {}),
                                       "preview": self.previews, "image_paths": ref_files,
                                       **({"sampler": args["sampler"]} if args.get("sampler") in EDIT_FLOW_SAMPLERS else {}),
                                       **({"ref_weights": ref_weights} if ref_weights else {}),
@@ -9907,6 +9948,14 @@ class Engine:
             self.emit({"type": "status", "msg": "⚠ The painted area came back almost unchanged: the model changed another part "
                                                  "(only the painted area is kept). Paint or ▭ box just the one to change, "
                                                  "or say which in the words (“the man on the left”), and try again."})
+        if args.get("cast_fix") and ref_imgs and combine is None and not panels_cropped and result.size == image.size:
+            # 🎨 an extra picture tinted the whole result: measured where nothing was meant to change, taken off everywhere
+            try:
+                import color_match
+                result, moved = color_match.fix_cast(result, image)
+                print(f"[engine] colour cast taken off: {moved}", flush=True)
+            except Exception as e:  # noqa: BLE001
+                print("[engine] colour cast fix skipped:", e, flush=True)
         if args.get("match_colors") and mask is None and not panels_cropped:
             # 🎨 Keep the original's colours: the whole result's colours moved back towards the picture's
             try:

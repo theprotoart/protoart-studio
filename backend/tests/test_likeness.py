@@ -48,7 +48,7 @@ def test_passed_along():
     assert '"ref_weights": ref_weights' in ENG and "_face_only_refs" in ENG and 'roles[i] not in ("free", "person", "character")' in ENG
     assert "refweights.mlx_watch(m.transformer, fam)" in MLXW and "with refweights.active(likeness):" in MLXW
     assert "lw[i]" in MLXW  # Krea 2: on top of its own boosts
-    assert "refweights.torch_install()" in PCW and 'make_plan("tail", a["ref_weights"])' in PCW
+    assert "refweights.torch_install()" in PCW and 'make_plan("tail", refweights.clean_weights(a.get("ref_weights") or [], n),' in PCW
     assert "likenessArgs()" in APP and "refRoleSentences()" in APP and '{ id: "face", label: "😶 Face only" }' in APP
     assert "setRefWeight(i, $event.target.value)" in HTML and "removeEditRef(i)" in HTML and "ref-role-words" in HTML
 
@@ -81,3 +81,41 @@ def test_chain_steps_too():
     flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
     assert "flowPicRole(n, k)" in flow and "ref_weights: ports.map((k) => this.flowPicWeight(n, k))" in flow and "...pick });" in flow
     assert "flowSetPic(n, pk, 'picWeights'" in HTML
+
+
+def test_a_picture_kept_to_an_area():
+    # a 4x4 drawing (16 tokens), picture 2 kept to the left half
+    p = {"layout": "tail", "weights": [1.0, 1.5], "lens": [16, 4], "draw": 16, "regions": [None, (0, 0, 0.5, 1)], "size": (64, 64)}
+    r0, r1, cols = rw.placement(2 + 16 + 20, 2 + 16 + 20, p)
+    assert (r0, r1) == (2, 18) and len(cols) == 1
+    a, b, v, rows, outside = cols[0]
+    assert (a, b) == (34, 38) and v == math.log(1.5) and outside == math.log(1.5 * rw.OUTSIDE)
+    assert list(rows[:4]) == [1, 1, 0, 0] and sum(rows) == 8
+    assert rw.grid(16, (64, 64)) == (4, 4) and rw.grid(8, (64, 32)) == (2, 4)
+    assert rw.needed_any([1, 1], [None, (0, 0, 0.5, 1)]) and not rw.needed_any([1, 1], [None, None])
+    assert '"ref_regions": ref_regions' in ENG and "def _area_boxes" in ENG and "REF_AREAS" in APP
+
+
+def test_colour_cast_is_taken_off_but_new_things_keep_theirs():
+    import numpy as np
+    import cv2
+    from PIL import Image
+    import color_match as cm
+    rng = np.random.default_rng(0)
+    base = cv2.GaussianBlur((rng.random((200, 200, 3)) * 255).astype(np.uint8), (0, 0), 2)
+    res = base.astype(np.float32)
+    res[..., 0] *= 1.15
+    res[..., 2] *= 0.85  # a warm cast all over
+    res[70:130, 70:130] = [30, 200, 60]  # and a new green thing
+    fixed, moved = cm.fix_cast(Image.fromarray(np.clip(res, 0, 255).astype(np.uint8)), Image.fromarray(base))
+    f = np.asarray(fixed).astype(float)
+    assert moved > 5 and np.abs(f[:50] - base[:50]).mean() < 4 and f[100, 100][1] > 150
+    assert 'args.get("cast_fix")' in ENG and "cast_fix: !!this.form.cast_fix" in APP
+
+
+def test_adonis_recipes_and_chain():
+    flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    bee = (ROOT / "backend" / "bee_backend.py").read_text()
+    assert 'id: "tf_adonis"' in APP and 'id: "tf_adonis_post"' in APP and "keep the skin's own colours" in APP
+    assert '("n8te0/adonis_flux2klein", "adonis_refine.safetensors"): "flux2"' in bee
+    assert 'recipe: "tf_adonis_post"' in flow

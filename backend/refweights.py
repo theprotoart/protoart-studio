@@ -47,10 +47,55 @@ def needed(weights):
     return any(abs(w - 1.0) > 1e-3 for w in clean_weights(weights))
 
 
-def make_plan(layout, weights):
+OUTSIDE = 0.08  # 📍 a picture kept to an area: how much the rest of the drawing still looks at it
+
+
+def make_plan(layout, weights, regions=None, size=None):
+    """regions: per picture None (anywhere) or a box (x0, y0, x1, y1) in 0..1 of the drawing where it acts;
+    size: the drawing's (width, height) in pixels (to lay its tokens out in rows)."""
     if layout not in LAYOUTS:
         raise ValueError(f"unknown layout {layout}")
-    return {"layout": layout, "weights": clean_weights(weights), "lens": None, "draw": None, "applied": 0}
+    return {"layout": layout, "weights": clean_weights(weights), "lens": None, "draw": None, "applied": 0,
+            "regions": list(regions or []), "size": tuple(size) if size else None}
+
+
+def clean_box(b):
+    try:
+        x0, y0, x1, y1 = (min(1.0, max(0.0, float(v))) for v in b)
+    except (TypeError, ValueError):
+        return None
+    return (x0, y0, x1, y1) if x1 - x0 > 0.01 and y1 - y0 > 0.01 else None
+
+
+def grid(draw, size):
+    """The drawing's tokens as rows × columns (row-major), from its token count and its pixel size; None if unsure."""
+    if not draw or not size or not size[0] or not size[1]:
+        return None
+    th = max(1, round(math.sqrt(draw * size[1] / size[0])))
+    for h in (th, th - 1, th + 1):
+        if h > 0 and draw % h == 0:
+            return h, draw // h
+    return None
+
+
+def region_rows(box, draw, size):
+    """📍 Which of the drawing's tokens lie inside the box -> list of 0/1, or None."""
+    g, box = grid(draw, size), clean_box(box) if box is not None else None
+    if g is None or box is None:
+        return None
+    th, tw = g
+    x0, y0, x1, y1 = box
+    out = []
+    for r in range(th):
+        cy = (r + 0.5) / th
+        for c in range(tw):
+            cx = (c + 0.5) / tw
+            out.append(1 if (x0 <= cx <= x1 and y0 <= cy <= y1) else 0)
+    return out
+
+
+def needed_any(weights, regions):
+    return needed(weights) or any(clean_box(b) is not None for b in (regions or []) if b is not None)
 
 
 def log_bias(w):
@@ -76,8 +121,17 @@ def placement(lq, lk, plan):
             return None
         ref0, r0, r1 = draw, 0, draw
     cols, off = [], ref0
-    for ln, w in zip(lens, plan["weights"]):
-        if abs(w - 1.0) > 1e-3:
+    regions = plan.get("regions") or []
+    for j, (ln, w) in enumerate(zip(lens, plan["weights"])):
+        rows = None
+        if j < len(regions) and regions[j] is not None:
+            rows = plan.setdefault("_rows", {}).get(j)
+            if rows is None:
+                rows = region_rows(regions[j], draw, plan.get("size"))
+                plan["_rows"][j] = rows
+        if rows is not None and len(rows) == r1 - r0:  # 📍 inside its area at its weight, elsewhere only a little
+            cols.append((off, off + ln, log_bias(w), tuple(rows), log_bias(w * OUTSIDE)))
+        elif abs(w - 1.0) > 1e-3:
             cols.append((off, off + ln, log_bias(w)))
         off += ln
     return (r0, r1, cols) if cols else None
@@ -137,16 +191,23 @@ def _mlx_mask(lq, lk, dtype, plan):
     where = placement(lq, lk, plan)
     if where is None:
         return None
-    key = (lq, lk, str(dtype), where[0], where[1], tuple(where[2]))
+    key = (lq, lk, str(dtype), where[0], where[1], tuple(c[:3] + (hash(c[3]),) if len(c) > 3 else c for c in where[2]))
     m = _MLX["cache"].get(key)
     if m is None:
+        import numpy as np
         r0, r1, cols = where
-        col = [0.0] * lk
-        for a, b, v in cols:
-            col[a:b] = [v] * (b - a)
-        colv = mx.array(col, dtype=mx.float32)[None, :]
-        rows = mx.arange(lq)[:, None]
-        m = mx.where((rows >= r0) & (rows < r1), colv, mx.zeros((1, lk), dtype=mx.float32)).astype(dtype)
+        m = mx.zeros((lq, lk), dtype=mx.float32)
+        for c in cols:
+            a, b, v = c[:3]
+            colind = np.zeros((lk,), np.float32)
+            colind[a:b] = 1.0
+            rowv = np.zeros((lq,), np.float32)
+            if len(c) > 3:  # 📍 per row: inside the area v, outside the smaller one
+                rowv[r0:r1] = np.where(np.array(c[3], bool), v, c[4])
+            else:
+                rowv[r0:r1] = v
+            m = m + mx.array(rowv)[:, None] * mx.array(colind)[None, :]
+        m = m.astype(dtype)
         if len(_MLX["cache"]) > 8:
             _MLX["cache"].clear()
         _MLX["cache"][key] = m
@@ -256,8 +317,13 @@ def torch_install():
                     import torch
                     r0, r1, cols = where
                     m = torch.zeros((query.shape[1], key.shape[1]), dtype=query.dtype, device=query.device)
-                    for c0, c1, v in cols:
-                        m[r0:r1, c0:c1] = v
+                    for c in cols:
+                        c0, c1, v = c[:3]
+                        if len(c) > 3:  # 📍 per row: inside the area v, outside the smaller one
+                            rv = torch.tensor([v if x else c[4] for x in c[3]], dtype=query.dtype, device=query.device)
+                            m[r0:r1, c0:c1] = rv[:, None]
+                        else:
+                            m[r0:r1, c0:c1] = v
                     kw["attn_mask"] = m[None, None]
                     plan["applied"] += 1
             return orig(query, key, value, *a, **kw)

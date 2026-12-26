@@ -237,6 +237,10 @@
       steps: [{ type: "make", prefer: ["ernie", "zimage", "sdxl", "sd15"] }, { type: "redraw", strength: 0.3, prefer: ["zimage", "sdxl", "flux", "sd15"] }, { type: "tool", tool: "faces" }], links: [[0, 1], [1, 2]] },
     { id: "restore", cat: "fix", icon: "🖼", label: "Old photo restore", tip: "Your photo: faces cleaned up, then sharpened and enlarged",
       steps: [{ type: "pic" }, { type: "tool", tool: "faces" }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
+    { id: "adonis", cat: "fix", icon: "✨", label: "Upscale and rebuild detail (Adonis)", tip: "Your picture enlarged, then FLUX.2 Klein 9B with Adonis Refine rebuilds its detail (eyes, hair, skin texture, clean edges) keeping the same people and layout, then Adonis Polish cleans up what's left. For soft, small, noisy or printed (halftone) pictures. Needs FLUX.2 Klein 9B; the two Adonis files (~1 GB each) download the first time",
+      steps: [{ type: "pic" }, { type: "tool", tool: "enhance" },
+              { type: "edit", recipe: "tf_adonis", prefer: ["flux2_klein9b_mlx_q4"] }, { type: "edit", recipe: "tf_adonis_post", prefer: ["flux2_klein9b_mlx_q4"] }],
+      links: [[0, 1], [1, 2], [2, 3]] },
     { id: "img2img", cat: "style", icon: "🎨", label: "Picture in a new style", tip: "Your picture redrawn by a model following your words (image to image), then upscaled",
       steps: [{ type: "pic" }, { type: "redraw", strength: 0.55, prefer: ["zimage", "sdxl", "flux", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
     { id: "recolour", cat: "style", icon: "🌈", label: "Recolour clothes (gradient map)", tip: "🎯 Select finds “the dress”, then 🌈 Gradient map gives it a new colour that keeps its folds, shine and sequins (no model, quick). Change the words to what to recolour (the jacket, her hair, the car) and pick the colour in the step's ⚙ settings",
@@ -3280,8 +3284,9 @@
           // 🧩 💪 what each picture brings and its Likeness (as in Image to image → More pictures)
           const roleSay = this.refRoleText ? ports.map((k, i) => this.refRoleText(this.flowPicRole(n, k), i + 2)).filter(Boolean).join(" ") : "";
           if (roleSay) words = [words || (this.flowRecipe(n) ? this.flowRecipe(n).prompt : ""), roleSay].filter(Boolean).join(" ");
-          const pick = !this.flowPicRole ? {} : { ref_roles: ports.map((k) => this.flowPicRole(n, k)),
-                         ...(this.likenessFamily && this.likenessFamily(m.id) ? { ref_weights: ports.map((k) => this.flowPicWeight(n, k)) } : {}) };
+          const pick = !this.flowPicRole ? {} : { ref_roles: ports.map((k) => this.flowPicRole(n, k)), cast_fix: !!n.castFix,
+                         ...(this.likenessFamily && this.likenessFamily(m.id) ? { ref_weights: ports.map((k) => this.flowPicWeight(n, k)) } : {}),
+                         ...(this.areaFamily && this.areaFamily(m.id) ? { ref_areas: ports.map((k) => (n.picAreas || {})[k] || "any") } : {}) };
           const r = this.flowRecipe(n), on = !n.recipeLoraOff, lora = r && r.files && on ? this.flowRecipeLora(n) : null;
           if (r && r.files && on && (!this.flowRecipeFile || this.flowRecipeFile(n)) && !lora) throw new Error(`✏️ ${r.label} needs its LoRA, and it couldn't be downloaded: press ⤓ Download in the step (or untick 🎚 its LoRA)`);
           if (this.flowRecipeModel) m = this.flowRecipeModel(n, m);  // (a 9B-only or Qwen-only LoRA runs on its own model)

@@ -237,13 +237,15 @@ class Worker:
             img = img[0] if isinstance(img, (list, tuple)) else img
         else:
             plan = None
-            if (a.get("ref_weights") and kw.get("image") is not None and self.family == "flux2"
+            if ((a.get("ref_weights") or a.get("ref_regions")) and kw.get("image") is not None and self.family == "flux2"
                     and getattr(pipe, "transformer", None) is not None):
-                import refweights  # 💪 Likeness: how strongly each extra picture is followed (diffusers' FLUX.2 Klein)
-                if refweights.needed(a["ref_weights"]):
+                import refweights  # 💪 Likeness per extra picture and 📍 where it acts (diffusers' FLUX.2 Klein)
+                if refweights.needed_any(a.get("ref_weights"), a.get("ref_regions")):
                     refweights.torch_install()
                     refweights.torch_watch(pipe.transformer)
-                    plan = refweights.make_plan("tail", a["ref_weights"])
+                    n = len(kw["image"]) if isinstance(kw["image"], list) else 1
+                    plan = refweights.make_plan("tail", refweights.clean_weights(a.get("ref_weights") or [], n),
+                                                a.get("ref_regions"), (int(a["width"]), int(a["height"])))
             if plan is not None:
                 import refweights
                 with refweights.active(plan):
