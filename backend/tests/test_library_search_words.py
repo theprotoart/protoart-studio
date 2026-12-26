@@ -51,6 +51,6 @@ def test_edit_sampler_passed():
 
 def test_chain_tab_jobs_are_create_unless_chain_sent():
     js = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
-    assert ': currentTab === "flow" ? "create" : currentTab));' in js
+    assert ': currentTab === "flow" || fromWords ? "create" : currentTab));' in js
     flow = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "flow.js").read_text()
     assert "{ ...args, from_chain: true }" in flow and "this.jobIsChain && this.jobIsChain(j)" in flow

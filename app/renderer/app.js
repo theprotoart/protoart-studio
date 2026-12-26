@@ -195,8 +195,10 @@ function call(cmd, args = {}) {
   delete plainArgs.job_tab;
   // (only a job a Chain step sends is Chain's: one sent while the Chain tab is open, such as Create's queued jobs sent
   // again when the app opens on Chain, is Create's; before, its live preview showed in the waiting Chain step)
+  // (a picture made from words alone, with no picture to start from, is Create's even when sent from Image to image)
+  const fromWords = cmd === "generate" && !plainArgs.init_image && currentTab === "i2i";
   jobTab.set(id, forced || (plainArgs.from_chain ? "flow" : edit ? (plainArgs.from_tools ? "tools" : "i2i")
-                                                             : currentTab === "flow" ? "create" : currentTab));
+                                                             : currentTab === "flow" || fromWords ? "create" : currentTab));
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
     window.bee.send({ id, cmd, args: plainArgs }).then(
@@ -2595,6 +2597,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.52: sharper Z-Image Turbo", items: [
+              "<b>Fixed</b>: a Create picture could show in Image to image's queue (and its preview there) after ⤵ Run the others first, ▶ Now or an engine restart re-sent it while you were in Image to image. Re-sent jobs stay in the tab they came from.",
               "<b>Fixed</b>: a 🌱 SeedVR2 upscale (Chain step, or Tools → Enhance) failed with “'NoneType' object has no attribute 'install'” when it was the first fast-engine job after the app started. The fast engine now starts for it like for any other job.",
               "<b>🧪 Compose, easier to work in</b>: 🎚 Blend if now sits under the picture (both bars side by side, wider, so the handles are easier to place), its bars no longer change width while you drag and the picture follows smoothly; the brush shows its size as a ring on the picture (also while you move the size slider); and <b>↶ Undo</b> (or ⌘Z) takes back the last brush stroke, even after clear.",
               "<b>⛓ Bypassed steps no longer stop a chain</b>: a ⏸ bypassed step (cabled or not) is just passed over, and ▶ Run chain runs. If it has nothing coming in, the steps after it wait too.",
@@ -14355,6 +14358,8 @@ const protoartApp = createApp({
         if (Number.isFinite(args.seed) && args.seed >= 0) args.seed += done;
       }
       if (Number.isInteger(at)) args._queue_at = at;  // (▶ Run it now: back in at that place, not at the end)
+      args.job_tab = jobTabOf({ id });  // (it comes back in its own tab's queue: a Create job re-sent while you were in
+                                        // Image to image showed in Image to image's queue)
       this.sentBack = { ...this.sentBack, [id]: { cmd: sent.cmd, args } };
       this.cancelJob(id);
       if (!Number.isInteger(at)) this.status = "Moving it to the back of the queue: the others run first";
@@ -14489,7 +14494,8 @@ const protoartApp = createApp({
     },
     holdJobs(keepWaiting = true) {
       // End every wait on the engine (no button stays spinning) and keep the waiting jobs to re-add once it's back.
-      const waiting = !keepWaiting ? [] : this.queue.filter((j) => j.state === "queued").map((j) => jobArgs.get(j.id)).filter(Boolean);
+      const waiting = !keepWaiting ? [] : this.queue.filter((j) => j.state === "queued")
+        .map((j) => { const a = jobArgs.get(j.id); return a && { cmd: a.cmd, args: { ...a.args, job_tab: jobTabOf(j) } }; }).filter(Boolean);
       for (const [id, p] of pending) {
         if (jobArgs.has(id)) {
           pending.delete(id);
