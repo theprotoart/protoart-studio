@@ -33,6 +33,12 @@ if [ "$status" -ne 0 ] || [ ! -f "$ZIP" ]; then
   afplay /System/Library/Sounds/Basso.aiff 2>/dev/null
   finish 1
 fi
+# 🔏 the signature the app checks before it installs an update (packaging/release_key.js), as for the Mac's DMG
+if [ -f "$HOME/.protoart-release/update-signing-key.pem" ]; then
+  node packaging/release_key.js sign "$ZIP" || { echo "Couldn't sign the zip (see above)."; finish 1; }
+else
+  echo "Note: not signed (no signing key on this Mac): PC updates inside the app will refuse it."
+fi
 echo
 echo "✅ Done: $ZIP"
 echo "   Checksum (SHA-256): $(cut -d' ' -f1 "$ZIP.sha256")"

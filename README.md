@@ -1,9 +1,14 @@
 # Protoart Studio
 
-A local AI image studio for Apple Silicon Macs, styled like vintage studio hardware. Everything runs on your Mac:
-no account, no cloud, no telemetry. It is built on Hugging Face diffusers (PyTorch on the Apple GPU) plus Apple's
+A local AI image studio for Apple Silicon Macs and Windows PCs with NVIDIA graphics, styled like vintage studio hardware.
+Everything runs on your own computer: no account, no cloud, no telemetry. It is built on Hugging Face diffusers (PyTorch on the Apple GPU) plus Apple's
 MLX for a faster engine, with an Electron + Vue window. The design idea (an Electron window talking to a Python
 engine) comes from DiffusionBee; no DiffusionBee code is used.
+
+> **Two editions, one app.** **Protoart Studio Mac** (Apple Silicon, `Protoart-Studio-<version>.dmg`) and **Protoart
+> Studio PC** (Windows 10 / 11 with an NVIDIA card, `Protoart-Studio-PC-<version>.zip`, in testing) are built from the
+> same code, with the same tabs and features. The Mac runs models on Apple's MLX; the PC runs the same models on the
+> NVIDIA card with PyTorch (CUDA). See [Supported computers](#supported-macs) and [Install the app](#install-the-app).
 
 > **Models are not included.** Protoart Studio ships no model weights. You download them from inside the app (from
 > Hugging Face or Civitai) or use files you already have, and **each model has its own licence**, which you accept
@@ -92,6 +97,15 @@ The app's **How to** tab is the full manual, including Troubleshooting and a Dis
 | Memory | 8 GB works (SD 1.5, SDXL in low-memory mode, ERNIE / FLUX on the fast engine); 16 GB+ is comfortable |
 | Disk | ~2 GB for the app, plus 2–13 GB per model you download |
 
+**Protoart Studio PC** (in testing):
+
+| | |
+|---|---|
+| System | Windows 10 or 11, 64-bit |
+| Graphics | An NVIDIA card (GeForce GTX 10-series or newer) with an up-to-date driver; 8 GB of video memory or more is best |
+| Memory | 16 GB+ (32 GB for video, 64 GB for MiniMax-H3) |
+| Disk | ~100 GB free for the app, its one-time ~3 GB engine download and your models |
+
 ## Install the app
 
 1. Download `Protoart-Studio-<version>.dmg` and `Protoart-Studio-<version>.dmg.sha256` from the
@@ -116,6 +130,15 @@ The app's **How to** tab is the full manual, including Troubleshooting and a Dis
 5. **Keep the app in Applications** on your Mac's own disk. Run from an external drive, macOS checks the whole app
    (about 2 GB of files) much more slowly the first time it opens, and again after each update. Your models, LoRAs and
    pictures can still live on an external drive (see below).
+
+### Protoart Studio PC (Windows, NVIDIA)
+
+1. Download `Protoart-Studio-PC-<version>.zip` and its `.sha256` from the [Releases](../../releases) page. Optional: in
+   PowerShell, `Get-FileHash .\Protoart-Studio-PC-<version>.zip` must match the `.sha256` line.
+2. Unzip it somewhere like Documents (not Program Files) and open **Protoart Studio PC.exe**. If Windows says it
+   protected your PC: **More info → Run anyway** (test builds aren't signed with a Windows certificate yet).
+3. Press **Set it up now** on the banner: it downloads the NVIDIA engine (about 3 GB) once, then restarts it.
+4. Later versions arrive as updates inside the app (they're checked against Protoart's signing key before they install).
 
 ### Keeping models and pictures off your startup disk
 
