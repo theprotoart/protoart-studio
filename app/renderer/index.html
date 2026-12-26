@@ -3427,7 +3427,7 @@
             <template v-else>
               <button :class="m.enough_ram ? 'primary' : ''" :disabled="ramBlocked(m)" @click="downloadModel(m)"
                       :title="'Download now (' + m.download_gb + ' GB) so it is ready offline' + (m.enough_ram ? '' : ', even though this Mac may not have enough memory to run it')">⤓ Download {{ m.download_gb < 10 ? Number(m.download_gb).toFixed(1).replace(/\.0$/, '') : Math.round(m.download_gb) }} GB</button>
-              <button class="ghost" :disabled="ramBlocked(m)" @click="useModel(m)" :title="ramBlocked(m) ? ramBlockText(m) : m.enough_ram ? 'Pick it now; it downloads the first time you press Generate' : 'Load anyway is on in Settings: it may be very slow or stop on this Mac'">{{ m.enough_ram ? 'Use' : 'Try anyway' }}</button>
+              <button class="ghost" :disabled="m.enough_ram && ramBlocked(m)" @click="m.enough_ram ? useModel(m) : tryAnyway(m)" :title="m.enough_ram ? 'Pick it now; it downloads the first time you press Generate' : 'Pick it anyway on this Mac (turns on Settings → Options → Load anyway): it may be very slow or stop part-way; it downloads the first time you press Generate'">{{ m.enough_ram ? 'Use' : 'Try anyway' }}</button>
             </template>
           </div>
         </div>

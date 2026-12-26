@@ -19,3 +19,9 @@ def test_the_8bit_copy():
 def test_h3_layout_only_on_h3_pictures():
     assert "h3_preset" not in engine.look_info({"model": "zimage_turbo_mlx_q4", "h3_preset": "Gongbi painting"})
     assert engine.look_info({"model": "h3_image", "h3_preset": "Gongbi painting"})["h3_preset"] == "Gongbi painting"
+
+
+def test_try_anyway_can_be_pressed():
+    html = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "index.html").read_text()
+    assert "@click=\"m.enough_ram ? useModel(m) : tryAnyway(m)\"" in html and ':disabled="m.enough_ram && ramBlocked(m)"' in html
+    assert "    tryAnyway(m) {" in APP and "this.opts.force_load = true" in APP

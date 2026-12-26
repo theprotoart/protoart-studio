@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.52 (not released yet: test builds)
+- Fixed: 📦 Models' **Try anyway** button was greyed out on a model that needs more memory unless Load anyway was already on, so it couldn't be pressed; it now turns Load anyway on and picks the model (`tryAnyway`), and says so.
 - ✨ Z-Image Turbo 8-bit (`zimage_turbo_mlx_q8`: mflux-community/z-image-turbo-mflux-q8 @ 4ccff28, Apache-2.0, ~11 GB, 16 GB+ or Load anyway): `sharper_of` the 4-bit copy; Create's note under the model offers it where it fits (`fullModelNote`), and on the 8-bit one offers the 4-bit back. On the PC it's the same original files (`pc_models.DUPLICATES`).
 - On 8 GB Macs the note under Z-Image Turbo 4-bit says the 8-bit copy exists and how to try it (Load anyway), since Create's menu lists only downloaded models.
 - Fixed: `look_info` recorded `h3_preset` (a MiniMax-H3 layout left picked) on pictures from other models, so their info said "🧠 Layout: …"; it's kept only for MiniMax-H3 pictures.

@@ -8980,6 +8980,12 @@ const protoartApp = createApp({
       this.status = res.check && res.check.bad.length ? `⚠ ${m.label}: still ${res.check.bad.length} damaged file(s). Check the connection and the disk, then try again.`
         : `✔ ${m.label}: downloaded again and checked`;
     },
+    tryAnyway(m) {  // a model made for more memory than this Mac has: Load anyway on, then pick it (it says so)
+      if (!this.opts.force_load) { this.opts.force_load = true; this.saveOpts(); }
+      this.useModel(m);
+      this.status = `${m.label.split(" · ").slice(0, 2).join(" · ")} picked anyway (Settings → Options → Load anyway is now on): it needs ${m.min_ram_gb} GB, so on this Mac it may be slow or stop part-way.`
+        + (this.isInstalled(m) ? "" : ` It downloads (${Math.round(m.download_gb)} GB) the first time you press Generate.`);
+    },
     useModel(m) {
       // Models tab -> pick it and go to Create (a model that isn't downloaded yet downloads on the first Generate)
       this.selectModel(m.id);
