@@ -2595,6 +2595,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.52: sharper Z-Image Turbo", items: [
+              "<b>🐢 A warning before a model looks stuck</b>: picking a standard-engine copy (like ERNIE-Image Turbo 6-bit or 4-bit (smallest)) with Load anyway on a Mac with less memory than it needs now says so under the model: it swaps to disk and each step can take many minutes. <b>⚡ Use the fast-engine copy</b> switches to the same model on the fast engine (ERNIE-Image Turbo · 4-bit · ⚡ fast engine is made for 8 GB Macs).",
               "<b>📐 A size for each Chain Make step</b>: a ✨ Make step now has its own <b>Size</b>: a shape (Portrait 2:3, Square 1:1, Wide 16:9…), <b>S · M · L · XL</b> for how big, and ⇄ to swap portrait and landscape; the exact size shows under it. Or pick <b>✏️ Type a size…</b> and type the width and height you want (rounded to 16, 256–4096). Leave it on <b>Create's size</b> to use whatever Create is set to, as before.",
               "<b>🎚 Blend if</b> (🧪 Compose → 🧷 Place on a surface and 🎞 Double exposure): show the placed picture only where it, or the photo under it, is light enough or dark enough. Drag <b>Underlying photo</b>'s dark handle to the right and the photo's dark gaps, brick joints and shadows show through the paint; drag <b>This picture</b>'s light handle left to drop its white parts. Press <b>⇹ Split</b> (or ⌥ Option-drag) to break each handle into two halves and drag them apart: between the halves the picture fades in gradually, for a smoother, more refined blend. Double-click a split handle to join it.",
               "<b>🔍 Zoom in the Compose window</b>: − / ＋ / Fit at the top right of the picture (or pinch on the trackpad). Zoom out to drag a corner or a guide past the photo's edges, where the wall or road really ends; zoom in to put points exactly.",
@@ -9084,6 +9085,17 @@ const protoartApp = createApp({
     fullModelNote() {
       const m = this.currentModel;
       if (!m) return null;
+      // 🐢 a standard-engine (PyTorch) build picked with Load anyway on a Mac with less memory than it needs: it swaps
+      // to disk and a step can take many minutes (it looks stuck). Point to the fast-engine copy made for this Mac.
+      const ram = Number(this.sys?.ram_gb) || 0;
+      if (!this.isPC() && (m.engine || "torch") === "torch" && ram && m.min_ram_gb && ram < m.min_ram_gb) {
+        const base = (l) => String(l || "").split(" · ")[0];
+        const fast = this.models.find((x) => x.family === m.family && x.engine === "mlx" && base(x.label) === base(m.label) && !(x.min_ram_gb > ram))
+          || this.models.find((x) => x.family === m.family && x.engine === "mlx" && !(x.min_ram_gb > ram));
+        return { text: `🐢 This copy runs on the standard engine and needs ${m.min_ram_gb} GB; this Mac has ${ram} GB, so it swaps to disk and each step can take many minutes (it can look stuck, with the whole Mac slow).` +
+                       (fast ? ` ${fast.label.split(" · ").slice(0, 2).join(" · ")} on the ⚡ fast engine is made for this Mac: the same model, much quicker${this.isInstalled(fast) ? "" : ` (${Math.round(fast.download_gb)} GB download)`}.` : ""),
+                 pick: fast || null, pickLabel: "⚡ Use the fast-engine copy" };
+      }
       if (m.full_of) {
         const t = this.models.find((x) => x.id === m.full_of);
         return { text: `🧱 Full model: about ${m.defaults?.steps || 28} steps with Guidance ${m.defaults?.cfg || 4}. Finer detail, more variety and a negative prompt that works; several times slower than ${t ? t.label.split(" · ")[0] : "its fast version"}.`,

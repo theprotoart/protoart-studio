@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.52 (not released yet: test builds)
+- 🐢 `fullModelNote`: a PyTorch build (`engine` torch) picked on a Mac below its `min_ram_gb` (Load anyway) says it will swap and look stuck, and offers the same family's fast-engine (MLX) copy that fits (same base label first), e.g. ERNIE-Image Turbo 6-bit / 4-bit (smallest) on 8 GB → ERNIE-Image Turbo · 4-bit · ⚡ fast engine.
 - 📐 Chain: a Make step's own size (`n.size = {shape, side}`; `flowMakeSize` uses Create's `sizeForShape` (plain multiples of 64), SD 1.5 sides × 0.625; `flowMakeSizeSet` / `flowMakeSizeTurn`), or typed in (`{shape: "custom", w, h}`, `flowMakeSizeCustom`, rounded to 16, 256–4096); sent as width/height with `use_init_size` off, and part of the step's signature. None = Create's size (unchanged).
 - 🎚 Blend if (Compose → Place on a surface and Double exposure): `o.bif = {top, under}`, each `[lo0, lo1, hi1, hi0]` 0–255 (`bifRamp`, `bifAlpha` on Rec. 601 luma); `surface()` multiplies each pixel's alpha, `doubleExposure` runs `applyBlendIf` on the placed layer before compositing. Two handle bars per mode (`cpsBifDown`); each handle is two half-triangles: **⇹ Split** per bar (`cpsBifSplitToggle`, `o.bifSplit`) or ⌥-drag moves the halves separately, double-click joins them (`cpsBifJoin`). Off ([0,0,255,255]) costs nothing (`bifOn`).
 - 🔍 Compose window zoom (`cps.zoom`, CSS zoom on `.cps-stage`; − / ＋ / Fit, ⌘/pinch wheel `cpsZoomWheel`); points may go to −150 %…250 % of the photo (`cpsPoint`).
