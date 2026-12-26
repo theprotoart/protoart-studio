@@ -716,6 +716,16 @@
       }
       return seen;
     },
+    groups(nodes, links) {  // ▶ each separate workflow on the canvas (steps joined by cables), in canvas order
+      const out = [], seen = new Set();
+      for (const n of nodes) {
+        if (seen.has(n.id)) continue;
+        const g = Logic.group(n.id, links);
+        g.forEach((id) => seen.add(id));
+        out.push(g);
+      }
+      return out;
+    },
     downstream(id, links) {
       const seen = new Set([id]), todo = [id];
       while (todo.length) {
@@ -1732,7 +1742,27 @@
       flowBlocked() {  // what stops ▶ Run chain right now ("" when it can run)
         if (!this.flow.nodes.length) return "Add a step first";
         const bad = this.flow.nodes.map((n) => [n, this.flowProblem(n)]).find(([, p]) => p);
+        if (bad && this.flowReadyGroups && this.flowReadyGroups().length) return "";  // (another workflow on the canvas can run: it runs alone)
         return bad ? `${this.flowType(bad[0].type).label}: ${bad[1]}` : "";
+      },
+      // ▶ the workflows on the canvas that can run now: turned on, with at least one step that isn't bypassed, and no ⚠
+      flowReadyGroups() {
+        return Logic.groups(this.flow.nodes, this.flow.links).filter((g) => {
+          const ns = this.flow.nodes.filter((n) => g.has(n.id) && !n.off);
+          return ns.some((n) => !n.bypass) && !ns.some((n) => this.flowProblem(n));
+        });
+      },
+      flowGroupCount() { return Logic.groups(this.flow.nodes, this.flow.links).length; },
+      flowGroupHead(n) {  // the first step of its workflow (where ▶ Run this workflow sits), when there are several
+        if (this.flowGroupCount() < 2) return false;
+        const g = Logic.group(n.id, this.flow.links);
+        const first = Logic.order(this.flow.nodes, this.flow.links).find((x) => g.has(x.id));
+        return !!first && first.id === n.id;
+      },
+      flowRunGroup(n) {  // ▶ just this workflow (the others on the canvas wait)
+        if (this.flow.running || !n) return;
+        if (n.off) return (this.flow.msg = "⏻ This workflow is turned off: turn it on first (right-click → ⏻).");
+        return this.flowRun({ only: Logic.group(n.id, this.flow.links) });
       },
       flowRedrawTip(n) { return Logic.redrawTip(n); },
       flowLive(n) {  // 🔴 the live preview of the job this step is running (Chain's own job), in the step itself
@@ -1750,6 +1780,7 @@
       },
       flowProblem(n) {
         if (n.off) return null;  // ⏻ a workflow turned off doesn't run, so nothing in it holds the others up
+        if (n.bypass) return null;  // ⏸ nor does a bypassed step (cabled or not: it's passed over)
         const m = this.models.find((x) => x.id === n.model);
         const early = Logic.need(n, this.flow.links, m, { relightPrompt: (this.post?.relight?.prompt || "").trim(), nodes: this.flow.nodes });
         if (early || n.bypass || !["make", "redraw", "edit", "style", "hires", "facedetail", "handfix"].includes(n.type)) return early;
@@ -2286,6 +2317,7 @@
         else if (what === "redo") this.flowRedo(n);
         else if (what === "runOne") this.flowRunStep(n);
         else if (what === "groupOff") this.flowGroupOff(n);
+        else if (what === "runGroup") this.flowRunGroup(n);
         else if (what === "remove") this.flowRemove(n);
         else if (what === "unlink") { this.flow.links = this.flow.links.filter((l) => l.from !== n.id && l.to !== n.id); this.flowSave(); }
         else if (what === "duplicate") this.flowDuplicate(n);
@@ -3084,7 +3116,15 @@
         // ▶ one step only (its own picture made again, what comes before it re-used when unchanged): just it and the
         // steps it needs; ⏻ a workflow turned off doesn't run at all
         const need = opts.until ? Logic.upstream(opts.until, this.flow.links) : null;
-        const counts = (n) => !n.off && (!need || need.has(n.id));
+        let only = opts.only || null, leftOut = [];
+        if (!need && !only && !opts.skip && this.flowReadyGroups) {  // ▶ Run chain: a workflow with a ⚠ waits while the ready ones run
+          const groups = Logic.groups(this.flow.nodes, this.flow.links), ready = this.flowReadyGroups();
+          if (ready.length && ready.length < groups.length) {
+            only = new Set(ready.flatMap((g) => [...g]));
+            leftOut = this.flow.nodes.filter((n) => !only.has(n.id) && !n.off && !n.bypass && this.flowProblem(n));
+          }
+        }
+        const counts = (n) => !n.off && (!need || need.has(n.id)) && (!only || only.has(n.id));
         const problems = this.flow.nodes.filter(counts).map((n) => [n, this.flowProblem(n)]).filter(([, p]) => p);
         if (!this.flow.nodes.length) return (this.flow.msg = "Add a step first (＋ Make, or ＋ Picture to start from one of yours), or start from a 📚 template.");
         const fixed = problems.find(([n]) => Logic.type(n.type).in !== true);  // a starting step can't be passed over
@@ -3119,7 +3159,7 @@
             const li = lines.indexOf(runs[ri].line);
             if (vars > 1) this.form.seed = runs[ri].seed;
             this.flow.run = runs.length > 1 ? `${ri + 1} of ${runs.length}` + (vars > 1 ? ` · seed ${runs[ri].seed}` : "") : "";
-            const results = new Map(), sigs = new Map();
+            const results = new Map(), sigs = new Map(), dead = new Set();
             let k = 0;
             for (const n of steps) {
               if (this.flow.stopped) break;
@@ -3134,6 +3174,11 @@
               const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
               const sig = this.flowSig(n, inSig, lines[li]);
               sigs.set(n.id, sig);
+              const inLink = into.some((l) => (l.port || "in") === "in");
+              if (Logic.type(n.type).in === true && (n.bypass ? !src : (inLink && !src && into.some((l) => (l.port || "in") === "in" && dead.has(l.from))))) {
+                dead.add(n.id);  // ⏸ bypassed with nothing coming in (or after one): passed over, nothing handed on
+                n.status = n.bypass ? "⏸ bypassed" : "⏸ passed over: the step before it is bypassed with no picture"; continue;
+              }
               if ((n.bypass || skip.has(n.id)) && Logic.type(n.type).in === true) {  // ⏸ bypassed: the picture goes straight through
                 results.set(n.id, src); n.status = n.bypass ? "⏸ bypassed" : "⏭ skipped this run (" + this.flowProblem(n) + ")"; continue;
               }
@@ -3181,6 +3226,9 @@
           }
           if (!this.flow.stopped)
             this.status = `🔗 Chain done${lines.length > 1 ? `: ${lines.length} prompts` : ""}${vars > 1 ? ` × ${vars} variations` : ""}` + (reused ? ` (${reused} unchanged step${reused === 1 ? "" : "s"} re-used)` : "") + " · every picture is in the Library";
+          if (!this.flow.stopped && leftOut.length)  // (the workflows with a ⚠ waited)
+            this.flow.msg = `✓ Ran the ready workflows. Not run (needs fixing first): ` +
+              leftOut.slice(0, 3).map((n) => `${this.flowTitle(n)}: ${this.flowProblem(n)}`).join(" · ") + (leftOut.length > 3 ? ` · and ${leftOut.length - 3} more` : "");
         } catch (e) {
           this.error = e.message;
           const n = this.flow.nodes.find((x) => x.id === this.flow.at);

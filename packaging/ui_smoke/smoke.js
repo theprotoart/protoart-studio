@@ -754,6 +754,15 @@ const CHECK = `
                                       const sel = document.querySelector(".i2i-sampler"); if (sel) sel.scrollIntoView({ block: "center" });
                                       const og = sel ? [...sel.querySelectorAll("optgroup")].map((o) => o.label + ": " + [...o.querySelectorAll("option")].map((x) => x.textContent).join(" | ")) : [];
                                       if (!og.length || !/⚡ Fastest/.test(og[0])) window.__errors.push("i2i sampler menu: " + JSON.stringify(og)); }],
+      ["chain-two-workflows", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
+                                      vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
+                                      const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";
+                                      const b = vm.flowAdd("tool", { x: 340, y: 40 }, false); b.tool = "enhance"; vm.flow.links.push({ from: a.id, to: b.id });
+                                      const c = vm.flowAdd("tool", { x: 700, y: 40 }, false); c.tool = "enhance"; c.bypass = true;
+                                      const d = vm.flowAdd("tool", { x: 700, y: 330 }, false); d.tool = "enhance";
+                                      await vm.$nextTick();
+                                      if (vm.flowBlocked()) window.__errors.push("chain-two-workflows: blocked by " + vm.flowBlocked());
+                                      if (document.querySelectorAll(".fn-rungroup").length < 2) window.__errors.push("chain-two-workflows: ▶▶ buttons " + document.querySelectorAll(".fn-rungroup").length); }],
       ["chain-make-size", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; const n = vm.flowAdd("make", { x: 40, y: 40 }, false);
                                       const m = vm.flowModels("make")[0]; if (m) n.model = m.id;

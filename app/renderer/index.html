@@ -1765,7 +1765,7 @@
           <option value="next">seed +1</option><option value="random">random seeds</option></select></span>
       <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
       <button v-if="!flow.running" class="primary" :class="{waiting: flowBlocked()}" @click="flowRun"
-              :title="flowBlocked() ? 'Not ready yet: ' + flowBlocked() + ' (👉 Next, under the toolbar, says what to do)' : 'Run every step, left to right'">▶ Run chain</button>
+              :title="flowBlocked() ? 'Not ready yet: ' + flowBlocked() + ' (👉 Next, under the toolbar, says what to do)' : (flowGroupCount() > 1 ? 'Run every workflow on the canvas that is ready (one with a ⚠ waits); ▶▶ on a workflow\'s first step runs just that one' : 'Run every step, left to right')">▶ Run chain</button>
       <template v-else><button class="danger" @click="flowStop" title="Stops this chain only. Jobs from Create, Image to image and Tools keep running (stop those from their own queue)">■ Stop chain</button>
         <button class="primary" @click="flowQueueAdd" title="Queue the canvas as it is now (steps, words, settings, pictures): it runs when this chain finishes. Change something and press it again for another version">＋ Add to queue</button></template>
       <span class="flow-push"></span>
@@ -1926,7 +1926,8 @@
         <template v-if="flowTodo().ready"><span class="fx-ok">✓ Ready:</span> press <b>▶ Run chain</b>. Each step runs in order and every picture lands in the Library.</template>
         <template v-else><span class="fx-go">👉 Next:</span> <span class="fx-step" @click="flowFocus(flowTodo().id)" title="Go to that step">step {{ flowTodo().num }} · {{ flowTodo().title }}</span> <span class="fx-text">{{ flowTodo().text }}</span>
           <button class="primary small" @click="flowFix(flowTodo())">{{ flowTodo().fix.label }}</button>
-          <span v-if="flowTodo().more" class="hint">then {{ flowTodo().more }} more step{{ flowTodo().more === 1 ? '' : 's' }}</span></template>
+          <span v-if="flowTodo().more" class="hint">then {{ flowTodo().more }} more step{{ flowTodo().more === 1 ? '' : 's' }}</span>
+          <span v-if="flowReadyGroups().length" class="hint fx-others">· the other workflow{{ flowReadyGroups().length === 1 ? ' is' : 's are' }} ready: ▶ Run chain runs {{ flowReadyGroups().length === 1 ? 'it' : 'them' }} now</span></template>
         <span class="grow"></span>
         <button v-if="flowIssues().length" class="link small" @click="flowUi.issues = !flowUi.issues" :title="flowUi.issues ? 'Hide the list' : 'Everything that needs a look, step by step'">
           {{ flowUi.issues ? '▴ hide the list' : '▾ ' + (flowIssues().some((x) => x.level === 'note') ? 'ⓘ ' + flowIssues().filter((x) => x.level === 'note').length + ' to check · ' : '') + 'all (' + flowIssues().length + ')' }}</button>
@@ -2084,6 +2085,7 @@
           <button v-if="flowType(flowCtxNode().type).in === true" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('bypass')"><b>⏸ {{ flowCtxNode().bypass ? 'Turn back on' : 'Bypass' }}</b><small>{{ flowCtxNode().bypass ? 'this step works again' : 'the picture goes straight through' }}</small></button>
           <button v-if="flowCtxNode().type !== 'pic' && flowCtxNode().type !== 'prompts'" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('runOne')"><b>▶ Run this step only</b><small>after changing its settings (a new edge map, other words): the steps before it are re-used if unchanged, the ones after it wait</small></button>
           <button v-if="flowCtxNode().result && flowCtxNode().type !== 'pic'" class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('redo')"><b>↻ Make again</b><small>on the next run (and the steps after it)</small></button>
+          <button v-if="flowGroupCount() > 1" class="flow-menu-item" :disabled="flow.running || flowCtxNode().off" @click="flowCtxDo('runGroup')"><b>▶▶ Run this workflow only</b><small>every step cabled to this one; the other workflows on the canvas wait</small></button>
           <button class="flow-menu-item" :disabled="flow.running" @click="flowCtxDo('groupOff')"><b>⏻ {{ flowCtxNode().off ? 'Turn this whole workflow on' : 'Turn this whole workflow off' }}</b><small>{{ flowCtxNode().off ? 'it runs again with ▶ Run chain' : 'every step cabled to this one stops running; the other workflows on the canvas still run' }}</small></button>
           <template v-if="flowCtxNode().rec">
             <button class="flow-menu-item" @click="flowCtxDo('open')"><b>🔎 Open its picture</b></button>
@@ -2115,6 +2117,7 @@
             <span class="fn-tools">
               <button v-if="n.result && n.before && n.type !== 'pic' && n.before !== n.result" class="fn-x" @pointerdown.stop @click.stop="flowCompare(n)" title="⇆ Before / after: what came into this step and what it made, with a slider">⇆</button>
               <button v-if="n.result && n.type !== 'pic'" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRedo(n)" title="Make this step again on the next run (and the steps after it)">↻</button>
+              <button v-if="flowGroupHead(n)" class="fn-x fn-rungroup" :disabled="flow.running || n.off" @pointerdown.stop @click.stop="flowRunGroup(n)" title="▶▶ Run this workflow only: every step cabled to this one, left to right (the other workflows on the canvas wait)">▶▶</button>
               <button v-if="!['pic', 'prompts'].includes(n.type)" class="fn-x" :disabled="flow.running" @pointerdown.stop @click.stop="flowRunStep(n)" title="▶ Run this step only (after changing its settings): the steps before it are re-used if nothing in them changed">▶</button>
               <button v-if="flowType(n.type).in === true" class="fn-x" :class="{on: n.bypass}" :disabled="flow.running" @pointerdown.stop @click.stop="flowBypass(n)" title="Bypass: the picture goes straight through this step (on / off)">⏸</button>
               <button class="fn-x" @pointerdown.stop @click.stop="n.min = !n.min; flowSave()" :title="n.min ? 'Show this step\'s settings' : 'Fold this step up (its title and cables stay)'">{{ n.min ? '▸' : '▾' }}</button>
