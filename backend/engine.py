@@ -529,10 +529,11 @@ HAND_WORK_SMALL = 576  # 🖐 the square each hand is redrawn in on 8-12 GB Macs
 # 🧑 the recipes that change one person: a painted or boxed person is cropped to closely (see edit_words)
 PERSON_RECIPES = ("head_swap", "character_swap", "replace_subject", "swap_anything", "into_pose", "smart_swap", "replace_character", "body_swap")
 # 🕶 added to the person swaps' words (glasses, a birthmark, a beard came from the wrong person or got lost)
-SWAP_FACE_ITEMS = ("Everything on the face comes only from the new person in the second picture, in the same place "
-                   "and size: their birthmarks, moles, freckles, scars, face tattoos, makeup, glasses, sunglasses, "
-                   "piercings and facial hair. Remove any of these the original person has that the new person "
-                   "doesn't.")
+SWAP_FACE_ITEMS = ("Everything on the face and skin comes only from the new person in the second picture, in the same "
+                   "place, size and pattern: patches of lighter or darker skin, birthmarks, moles, freckles, scars, "
+                   "tattoos, makeup, piercings, facial hair, and the area around the eyes exactly as it is there. "
+                   "Don't even out or smooth the skin. Remove anything the original person has that the new person "
+                   "doesn't.")  # (no word "glasses" here: alone it made models add glasses; see person_swap.marks_words)
 
 
 def change_matte(before, after, area):
@@ -9571,8 +9572,14 @@ class Engine:
                 raise UserError(f"Couldn't read the extra picture: {os.path.basename(r)}")
         if (args.get("recipe") in PERSON_RECIPES + ("into_pose",) and ref_imgs and combine is None
                 and "birthmark" not in prompt.lower() and args.get("swap_face_items", True)):
-            # 🕶 swaps used to keep the old person's glasses (or drop the new one's): say where they come from
-            prompt = f"{prompt.rstrip(' .')}. {SWAP_FACE_ITEMS}"
+            # 🕶 swaps used to keep the old person's glasses (or drop the new one's), invent glasses, or lose vitiligo
+            # and freckles: the picture reader says what the new person really has, and only that is named
+            marks = self._read_marks(refs[0]) if args.get("read_marks", True) else None
+            if marks:
+                import person_swap
+                prompt = f"{prompt.rstrip(' .')}. {person_swap.marks_words(marks).strip()}"
+            else:
+                prompt = f"{prompt.rstrip(' .')}. {SWAP_FACE_ITEMS}"
         if args.get("face_refs") and combine is None and ref_imgs and not krea:  # 🔍 a big close-up of each extra picture's face
             prompt = self._add_face_closeups(ref_imgs, prompt, most)
         if combine is not None:  # 🧩 Combine: the scene is picture 1, the characters / things to add are the others
@@ -10019,8 +10026,48 @@ class Engine:
                 print("[person swap] pose words skipped:", e, file=sys.stderr, flush=True)
         if self.cancel_event.is_set():
             raise Cancelled()
-        self._person_swap_last = {"found": len(found), "skeleton": bool(mine), "pose_words": how}
-        return person_swap.blackout(image, m, mine), person_swap.mask_image(m), person_swap.prompt_for(words, how)
+        marks = None
+        refs = [r for r in (args.get("refs") or []) if isinstance(r, str) and r]
+        if refs and args.get("read_marks", True):  # 🕶 the new person's glasses and skin markings (vitiligo, freckles…)
+            marks = self._read_marks(refs[0])
+        if self.cancel_event.is_set():
+            raise Cancelled()
+        self._person_swap_last = {"found": len(found), "skeleton": bool(mine), "pose_words": how, "marks": marks}
+        return (person_swap.blackout(image, m, mine), person_swap.mask_image(m),
+                person_swap.prompt_for(words, how, marks))
+
+    def _read_marks(self, ref):
+        """🕶 What the new person (the extra picture `ref`, a path) has on their face and skin, read once by the
+        picture reader: {"glasses": bool|None, "glasses_look", "skin"} or None (no reader, offline, failed).
+        Remembered per file, so a second swap with the same person doesn't read it again."""
+        try:
+            import pictures
+            import vlm
+            import net
+            import person_swap
+            src = pictures.prepare(ref)
+            key = (str(src), os.path.getmtime(src))
+            cache = getattr(self, "_marks_cache", None)
+            if cache is None:
+                cache = self._marks_cache = {}
+            if key in cache:
+                return cache[key]
+            if not vlm.supported():
+                return None
+            if (0 < total_ram_gb() < 16) or vlm.needs_room():
+                self.unload()
+            self.emit({"type": "status", "msg": "🕶 Checking the new person's glasses and skin markings…"})
+            text = vlm.describe(src, style="marks", emit=self.emit, cancel_event=self.cancel_event,
+                                allow_download=net.is_online(), max_tokens=110)
+            marks = person_swap.read_marks(text)
+            print(f"[person swap] marks: {text!r} -> {marks}", flush=True)
+            cache[key] = marks
+            return marks
+        except Exception as e:  # noqa: BLE001
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            print("[person swap] marks skipped:", e, file=sys.stderr, flush=True)
+            return None
 
     @staticmethod
     def _faces_to_keep(before, after, size, min_frac=0.045):

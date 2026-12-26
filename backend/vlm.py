@@ -82,6 +82,13 @@ STYLES = {
               "exaggerated, the line or brushwork, the lighting, the colour palette, depth of field and the finish. "
               "One paragraph under 80 words. Never name the people, characters, artists, studios or brands. No "
               "preamble."),
+    # 🕶 Person swaps: what the NEW person has on their face and skin (so glasses aren't invented and vitiligo,
+    # freckles or tattoos aren't lost) -> read by person_swap.read_marks
+    "marks": ("Look closely at the main person in this photo. Answer in exactly this form: 'Glasses: yes, <what "
+              "they look like>' or 'Glasses: no' (sunglasses count as yes; only say yes if they clearly wear them). "
+              "Then 'Skin: ' and every visible skin marking with where it is: vitiligo or other lighter or darker "
+              "patches, freckles, moles, birthmarks, scars, tattoos, face piercings; or 'Skin: none'. Under 60 "
+              "words. No preamble."),
     # 🧍 Person swap: only the pose and the expression (the person is redrawn as someone else in that pose)
     "pose": ("Describe only the body pose and the facial expression of the main person in this photo, for an artist "
              "who will draw a different person in the same pose. Say how they stand, sit or lie, where their head "

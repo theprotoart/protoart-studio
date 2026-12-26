@@ -24,10 +24,9 @@ SAM_FILES = ["config.json", "processor_config.json", "model.safetensors", "token
 SAM_GB = 1.7
 SAM_LICENCE = "SAM License (Meta): commercial use allowed; no military, weapons or surveillance use"
 
-PROMPT = ("Fill the black silhouette in Picture 1 with the person from Picture 2: their face, hairstyle, skin tone, "
-          "body shape and exactly their clothes and accessories. Everything on their face comes from Picture 2, in "
-          "the same place and size: birthmarks, moles, freckles, scars, face tattoos, makeup, glasses, piercings and "
-          "facial hair (if the person in Picture 2 wears glasses, draw those glasses; if not, no glasses). The coloured lines inside the silhouette are a pose "
+PROMPT = ("Fill the black silhouette in Picture 1 with the person from Picture 2: their face, hairstyle, their skin "
+          "exactly as it is (its colours and any patches or markings), body shape and exactly their clothes and "
+          "accessories. {marks}The coloured lines inside the silhouette are a pose "
           "skeleton: put the new person in exactly that pose, with the head, arms, hands and legs where the skeleton "
           "shows them. {how}Match Picture 1's lighting, colour, camera angle, perspective and focus so the person "
           "looks photographed there, with natural contact shadows. Keep everything outside the silhouette exactly as "
@@ -35,12 +34,53 @@ PROMPT = ("Fill the black silhouette in Picture 1 with the person from Picture 2
 
 
 
-def prompt_for(user_words="", how=""):
-    """The edit's instruction: the swap, the pose words from the picture reader, then anything the user added."""
+def read_marks(text):
+    """🕶 The picture reader's 'marks' answer about the NEW person -> {"glasses": True/False/None, "glasses_look": str,
+    "skin": str ("" = none seen)}, or None when it can't be read."""
+    import re
+    t = " ".join(str(text or "").split())
+    g = re.search(r"glasses\s*:\s*(yes|no)\b[\s,;:-]*(.*?)(?=\bskin\s*:|$)", t, re.I)
+    s = re.search(r"\bskin\s*:\s*(.*)$", t, re.I)
+    if not g and not s:
+        return None
+    look = (g.group(2) if g else "").strip(" .,;-")
+    skin = (s.group(1) if s else "").strip(" .,;-")
+    if re.fullmatch(r"(none|no|nothing|n/?a|no (visible )?markings?)( visible| seen)?", skin, re.I):
+        skin = ""
+    return {"glasses": (g.group(1).lower() == "yes") if g else None, "glasses_look": look[:120], "skin": skin[:300]}
+
+
+def marks_words(marks):
+    """🕶 The face and skin sentence for a person swap. With the reader's answer it names only what the new person
+    really has (glasses aren't even mentioned when they wear none: the word alone made models add them); without it,
+    a general rule that still never mentions glasses."""
+    if not marks:
+        return ("Everything on their face and skin comes from Picture 2, in the same place, size and pattern: "
+                "patches of lighter or darker skin, birthmarks, moles, freckles, scars, tattoos, makeup, piercings, "
+                "facial hair, and the area around the eyes exactly as it is there. Don't even out or smooth the skin. ")
+    w = []
+    if marks.get("glasses") is True:
+        look = marks.get("glasses_look") or ""
+        w.append(f"They wear the same glasses as in Picture 2{' (' + look + ')' if look else ''}.")
+    elif marks.get("glasses") is False:
+        w.append("Their eyes are bare with nothing in front of them, exactly as in Picture 2.")
+    if marks.get("skin"):
+        w.append(f"Their skin markings come from Picture 2 in exactly the same pattern and places: {marks['skin']}. "
+                 "Keep every patch and marking as it is, on the face, neck, arms and hands; don't even out, blend "
+                 "or smooth the skin tone.")
+    else:
+        w.append("Their skin, makeup and facial hair come from Picture 2.")
+    w.append("Nothing on the face comes from the original person.")
+    return " ".join(w) + " "
+
+
+def prompt_for(user_words="", how="", marks=None):
+    """The edit's instruction: the swap, the new person's face and skin, the pose words from the picture reader,
+    then anything the user added."""
     how = " ".join(str(how or "").split()).strip()
     if how:
         how = how.rstrip(".") + ". "
-    p = PROMPT.format(how=f"The pose and expression: {how}" if how else "")
+    p = PROMPT.format(marks=marks_words(marks), how=f"The pose and expression: {how}" if how else "")
     extra = " ".join(str(user_words or "").split()).strip()
     return f"{p} {extra}" if extra else p
 

@@ -65,7 +65,8 @@ def test_skeleton_must_lie_in_the_mask():
 
 def test_the_instruction_has_the_pose_words_and_the_glasses_rule():
     p = person_swap.prompt_for("Keep the outfit.", "Sitting on a crate, smiling, playing the guitar")
-    assert "black silhouette" in p and "skeleton" in p and "glasses" in p.lower() and "birthmarks" in p
+    assert "black silhouette" in p and "skeleton" in p and "birthmarks" in p and "around the eyes" in p
+    assert "glasses" not in p.lower()  # 🕶 the word alone made models add glasses
     assert "The pose and expression: Sitting on a crate, smiling, playing the guitar." in p and p.endswith("Keep the outfit.")
     assert "pose and expression" not in person_swap.prompt_for("", "")
 
@@ -131,7 +132,7 @@ def _blacks_out(monkeypatch):
     a, m = np.array(pic), np.array(mask) > 127
     assert m[100, 100] and not m[5, 5] and (a[5, 5] == [90, 160, 200]).all()
     assert (a[m] == 0).all(axis=1).mean() > 0.7
-    assert e._person_swap_last == {"found": 1, "skeleton": True, "pose_words": ""}
+    assert e._person_swap_last == {"found": 1, "skeleton": True, "pose_words": "", "marks": None}
     assert prompt.endswith("Keep the outfit.")
 
 
@@ -168,5 +169,25 @@ def test_wired_into_edit_with_words_and_the_ui():
 
 def test_swaps_say_where_glasses_come_from():
     assert "SWAP_FACE_ITEMS" in ENG and 'PERSON_RECIPES + ("into_pose",)' in ENG
-    assert "glasses" in engine.SWAP_FACE_ITEMS.lower() and "birthmark" in engine.SWAP_FACE_ITEMS.lower()
+    assert "glasses" not in engine.SWAP_FACE_ITEMS.lower() and "birthmark" in engine.SWAP_FACE_ITEMS.lower()
+    assert "lighter or darker skin" in engine.SWAP_FACE_ITEMS and "smooth the skin" in engine.SWAP_FACE_ITEMS
     assert "birthmark" in person_swap.prompt_for("", "").lower()
+    assert "self._read_marks(refs[0])" in ENG and '"marks": ("Look closely at the main person' in VLM
+
+
+def test_marks_are_read_from_the_picture_reader():
+    m = person_swap.read_marks("Glasses: no. Skin: vitiligo patches around the mouth, eyes and on both hands and forearms.")
+    assert m["glasses"] is False and "vitiligo" in m["skin"] and "hands" in m["skin"]
+    m = person_swap.read_marks("Glasses: yes, black rectangular frames. Skin: none")
+    assert m["glasses"] is True and "rectangular" in m["glasses_look"] and m["skin"] == ""
+    assert person_swap.read_marks("A woman smiling.") is None
+
+
+def test_no_glasses_means_the_word_never_appears():
+    p = person_swap.prompt_for("", "", {"glasses": False, "glasses_look": "", "skin": "vitiligo on the chest and hands"})
+    assert "glasses" not in p.lower() and "eyes are bare" in p
+    assert "vitiligo on the chest and hands" in p and "don't even out" in p
+    p = person_swap.prompt_for("", "", {"glasses": True, "glasses_look": "black frames", "skin": ""})
+    assert "same glasses as in Picture 2 (black frames)" in p
+    w = person_swap.marks_words({"glasses": None, "glasses_look": "", "skin": ""})
+    assert "glasses" not in w.lower()
