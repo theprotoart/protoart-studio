@@ -2146,7 +2146,8 @@
                 <div class="seg mod-seg"><button v-for="lv in [['M', 'Normal'], ['Q', 'Strong'], ['H', 'Strongest']]" :key="'qrl' + lv[0]" :class="{on: (n.qrLevel || 'H') === lv[0]}" :disabled="flow.running"
                   @click="n.qrLevel = lv[0]; flowSave()" :title="'Error correction ' + lv[0] + ': the stronger, the more of the code the picture may cover and still scan (more squares)'">{{ lv[1] }}</button></div></div>
               <label class="check" title="A mid-grey background round the code (QR Code Monster v2 blends it into the picture best that way); off: white"><input type="checkbox" :checked="n.qrGray !== false" @change="n.qrGray = $event.target.checked; flowSave()"> Grey background (blends in best)</label>
-              <div class="hint">Cable it into a ✨ Make step's 🦴 Guide with <b>QR code / pattern (QR Code Monster)</b> (an SD 1.5 model): the picture hides the code. Higher guide strength scans better, lower is more creative; try a few seeds and scan each.</div>
+              <button class="ghost small" :disabled="flow.running" @click="flowQrOwn(n)" title="Use a QR code picture you already have (a file, or one from the Library) instead of making one here">🖼 Use my own QR picture…</button>
+              <div class="hint">Cable it into ✏️ Edit with words with the recipe <b>🌀 Hidden picture</b> (FLUX.2 Klein 9B or Qwen-Image 2.1: untick Grey background), or into an SD 1.5 Make step's 🦴 Guide with <b>QR Code Monster</b> (grey background on). Make a few and scan each.</div>
             </template>
             <template v-else-if="n.type === 'prompts'">
               <textarea v-model="n.prompt" rows="5" @change="flowSave" placeholder="One prompt per line: the chain runs once for each"></textarea>

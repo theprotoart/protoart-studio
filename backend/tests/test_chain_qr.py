@@ -49,7 +49,7 @@ def test_wired():
     src = (ROOT / "backend" / "controlnet.py").read_text()
     assert 'from_pretrained(repo, subfolder=sub' in src
     flow, html = (R / "flow.js").read_text(), (R / "index.html").read_text()
-    assert '{ id: "qr", icon: "▦", label: "QR code"' in flow and 'guideType: "qrcode"' in flow and "flowQrSave(n)" in flow
+    assert '{ id: "qr", icon: "▦", label: "QR code"' in flow and 'id: "qrklein"' in flow and 'recipe: "tf_illusion"' in flow and "flowQrOwn(n)" in html and 'guideType: "qrcode"' in flow and "flowQrSave(n)" in flow
     assert '<script src="vendor/qrcode.js"></script>' in html and "n.type === 'qr'" in html
     assert "flowPickedOff()" in html and "fn-groupoff" in html
     assert 'return v == null ? true : !!v;' in flow                       # ＋ keep the canvas: on by default

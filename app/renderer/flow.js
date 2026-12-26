@@ -383,11 +383,14 @@
               { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"] }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2], [2, 3]] },
     { id: "pose", cat: "make", icon: "🦴", label: "Follow a pose (ControlNet)", tip: "A photo of a pose guides a new picture: same pose, your words",
       steps: [{ type: "pic" }, { type: "make", guideOn: true, guideType: "openpose", prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
-    { id: "qrart", cat: "make", icon: "▦", label: "QR code art (QR Code Monster)", tip: "A picture that hides a working QR code: write the web address in ▦ QR code and what to draw in Make (an SD 1.5 model), then scan the results with your phone",
+    // ▦ QR code art: make a QR code here (or bring your own: ▦ step → 🖼 Use my own QR picture), then the newer models
+    // hide it in a scene with the Optical Illusion ("QR Code Monster") LoRA: FLUX.2 Klein 9B, or Qwen-Image 2.1 Edit
+    { id: "qrklein", cat: "style", icon: "▦", label: "QR code hidden in a scene (FLUX.2 Klein 9B / Qwen-Image 2.1)", tip: "Write the web address in ▦ QR code (or press 🖼 Use my own QR picture there), and the scene in Edit with words: FLUX.2 Klein 9B (or Qwen-Image 2.1 Edit, picked in the step) with the Optical Illusion LoRA, the same as Image to image → 🌀 Hidden picture. Make a few and scan them: raise the LoRA strength if it doesn't scan, lower it if the code shows too much",
+      steps: [{ type: "qr", prompt: "", qrLevel: "H", qrGray: false },
+              { type: "edit", at: [1, 0], recipe: "tf_illusion", faceRefs: false, prefer: ["flux2_klein9b_mlx_q4", "qwen21"], prompt: "turn the image into a beautiful Italian village while preserving the outlines and shapes of the original image" }],
+      links: [[0, 1]] },
+    { id: "qrart", cat: "make", icon: "▦", label: "QR code art (SD 1.5 + QR Code Monster ControlNet)", tip: "The original QR Code Monster: an SD 1.5 Make step guided by the code (v2, grey background). Write the web address in ▦ QR code and what to draw in Make, then scan the results with your phone",
       steps: [{ type: "qr", prompt: "", qrLevel: "H" }, { type: "make", guideOn: true, guideType: "qrcode", guideScale: 1.3, guideStart: 0.1, guideEnd: 0.9, prefer: ["sd15"], at: [1, 0] }], links: [[0, 1, "guide"]] },
-    { id: "qrpolish", cat: "make", icon: "▦", label: "QR code art, finished by Z-Image / ERNIE / FLUX", tip: "QR Code Monster (SD 1.5) hides the code, then a newer model (Z-Image Turbo, ERNIE, FLUX…) redraws it lightly for today's detail while 🌗 Keep the original's light holds its light and dark, so it still scans. Leave both words boxes empty to use Create's prompt for both (or write the same words in each)",
-      steps: [{ type: "qr", prompt: "", qrLevel: "H" }, { type: "make", guideOn: true, guideType: "qrcode", guideScale: 1.3, guideStart: 0.1, guideEnd: 0.9, prefer: ["sd15"], at: [1, 0] },
-              { type: "redraw", strength: 0.35, graft: "light", prefer: ["zimage", "ernie", "flux", "sdxl"], at: [2, 0] }], links: [[0, 1, "guide"], [1, 2]] },
     { id: "style", cat: "style", icon: "🖌", label: "Copy a style (IP-Adapter)", tip: "A picture's style guides a new picture from your words",
       steps: [{ type: "pic" }, { type: "make", refOn: true, prefer: ["sdxl", "sd15"], at: [1, 0] }], links: [[0, 1, "ref"]] },
     { id: "reimagine", cat: "style", icon: "📝", label: "Re-imagine (image → prompt → image)", tip: "The picture is described in words, and another model makes a new picture from them",
@@ -1335,7 +1338,7 @@
         // whose Out goes nowhere, furthest right)
         const ends = keep ? this.flow.nodes.filter((x) => !x.off && Logic.type(x.type).out === "picture" && !this.flow.links.some((l) => l.from === x.id)) : [];
         const tail = this.flow.tplJoin === true ? ends.sort((a, b) => b.x - a.x || b.y - a.y)[0] : null;
-        const top = keep ? Math.max(...this.flow.nodes.map((n) => n.y)) + 380 : 0;
+        const top = keep ? this.flowCanvasBottom() + 40 : 0;
         if (keep) Object.assign(this.flow, { msg: "", tpl: false });
         else Object.assign(this.flow, { nodes: [], links: [], msg: "", tpl: false });
         const made = t.steps.map((st, i) => {
@@ -2444,12 +2447,26 @@
         }
         return this._qrPrev.get(key);
       },
+      flowQrOwn(n) {  // 🖼 a QR code you already have: the step becomes a 🖼 Picture step (its cables stay) and asks for it
+        if (!n || this.flow.running) return;
+        n.type = "pic"; n.path = ""; n.result = ""; n.lastSig = "";
+        this.flowSave();
+        if (this.flowPickPicture) this.flowPickPicture(n);
+      },
       async flowQrSave(n) {
         const c = this.flowQrCanvas(n, 768);
         if (!c) throw new Error("▦ QR code: write the web address or words it should open");
         const rec = await call("adjust_save", { data_b64: c.toDataURL("image/png").split(",")[1], editor: "QR code",
                                                 adjust: { text: String(n.prompt || "").slice(0, 300), level: n.qrLevel || "H", gray: n.qrGray !== false } });
         return rec.path;
+      },
+      flowCanvasBottom() {  // how far down the steps on the canvas really reach (a Make or Edit step is far taller than 380 px)
+        const tall = (n) => {
+          const el = typeof document !== "undefined" && document.querySelector(`[data-flow-node="${n.id}"]`);
+          const h = (el && el.offsetHeight) || (this._flowSizes && (this._flowSizes.get(n.id) || [])[1]) || (n.h > 0 ? n.h : 0);
+          return n.y + Math.max(340, h || 0);
+        };
+        return this.flow.nodes.length ? Math.max(...this.flow.nodes.map(tall)) : 0;
       },
       flowTplPref(key, v) { try { localStorage.setItem("protoart." + key, JSON.stringify(v)); } catch (e) { /* (only remembered) */ } },
       flowPickedGroups() {
@@ -2772,7 +2789,7 @@
           const j = await call("chain_get", { name: c.name });
           const ends = join ? this.flow.nodes.filter((x) => !x.off && x.type !== "pic" && Logic.type(x.type).out === "picture" && !this.flow.links.some((l) => l.from === x.id)) : [];
           const tail = ends.sort((a, b) => b.x - a.x || b.y - a.y)[0] || null;
-          const top = this.flow.nodes.length ? Math.max(...this.flow.nodes.map((n) => n.y)) + 380 : 0;
+          const top = this.flow.nodes.length ? this.flowCanvasBottom() + 40 : 0;
           const ids = {};
           const nodes = (j.nodes || []).filter((n) => n && TYPES.some((t) => t.id === n.type)).map((n) => {
             ids[n.id] = "n" + this.flow.next++;

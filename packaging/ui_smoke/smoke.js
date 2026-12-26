@@ -762,6 +762,7 @@ const CHECK = `
                                       await vm.$nextTick(); await new Promise((r) => setTimeout(r, 60));
                                       if (!vm.flow.nodes.some((n) => n.id === a.id)) window.__errors.push("chain-qr: the template cleared the canvas");
                                       if (!document.querySelector(".fn-qr-prev")) window.__errors.push("chain-qr: no QR preview");
+                                      vm.flowTemplate("qrklein"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300)); if (!vm.flow.nodes.some((n) => n.recipe === "tf_illusion")) window.__errors.push("chain-qr: qrklein");
                                       vm.flowUi.picked = [q.id]; vm.flowPickedOff(true);
                                       if (!q.off || a.off) window.__errors.push("chain-qr: picked workflow off");
                                       vm.flowPickedOff(false); vm.flowUi.picked = []; }],
