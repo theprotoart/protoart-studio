@@ -79,7 +79,7 @@ def test_mlx_bias_matches_the_maths():
 
 def test_chain_steps_too():
     flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
-    assert "flowPicRole(n, k)" in flow and "ref_weights: ports.map((k) => this.flowPicWeight(n, k))" in flow and "...pick });" in flow
+    assert "flowPicRole(n, k)" in flow and "ref_weights: ports.map((k) => this.flowPicWeight(n, k))" in flow and "...pick," in flow
     assert "flowSetPic(n, pk, 'picWeights'" in HTML
 
 
@@ -119,3 +119,17 @@ def test_adonis_recipes_and_chain():
     assert 'id: "tf_adonis"' in APP and 'id: "tf_adonis_post"' in APP and "keep the skin's own colours" in APP
     assert '("n8te0/adonis_flux2klein", "adonis_refine.safetensors"): "flux2"' in bee
     assert 'recipe: "tf_adonis_post"' in flow
+
+
+def test_keep_the_original_light():
+    import numpy as np
+    from PIL import Image
+    import color_match as cm
+    h = w = 96
+    light = (60 + 120 * (np.mgrid[0:h, 0:w][1] / w)).astype(np.float32)
+    orig = Image.fromarray(np.stack([light, light * 0.5, light * 0.3], -1).astype(np.uint8))
+    flat = Image.fromarray(np.stack([np.full((h, w), 80), np.full((h, w), 90), np.full((h, w), 200)], -1).astype(np.uint8))
+    g = np.asarray(cm.graft(flat, orig, Image.new("L", (w, h), 255), "light")).astype(float)
+    assert g[48, 90].sum() > g[48, 5].sum() + 60 and g[48, 90][2] > g[48, 90][0]  # the light from the left, still blue
+    assert cm.graft(flat, orig, Image.new("L", (w, h), 255), "all") is flat
+    assert 'args.get("graft") in ("light", "texture")' in ENG

@@ -2584,6 +2584,11 @@
                   <small v-if="refRoleText(flowPicRole(n, pk), pi + 2)" class="ref-role-words">adds: “{{ refRoleText(flowPicRole(n, pk), pi + 2) }}”</small>
                 </div>
               </div>
+              <div v-if="n.type === 'edit'" class="fn-pic" @pointerdown.stop title="🌗 Inside what the edit changed, keep the original's light (and with texture only, its colours too)">
+                <span class="fn-pic-n">🌗 Take</span>
+                <select :value="n.graft || 'all'" @change="n.graft = $event.target.value; flowSave()">
+                  <option value="all">everything</option><option value="light">colours &amp; detail, keep light</option>
+                  <option value="texture">texture only</option></select></div>
               <label v-if="n.type === 'edit' && (n.pics || 0) > 0" class="check fn-sub" title="Takes off the colour cast the extra pictures put over the whole result, measured where nothing was meant to change"><input type="checkbox" :checked="!!n.castFix" @change="n.castFix = $event.target.checked; flowSave()"> 🎨 no colour cast</label>
               <label v-if="n.type === 'edit' && (n.pics || 0) > 0" class="check fn-sub" title="A big close-up of each extra picture's face is added for the edit model, so it sees the features clearly (a small face loses its detail): better likeness for head and face swaps"><input type="checkbox" :checked="n.faceRefs !== false" @change="n.faceRefs = $event.target.checked; flowSave()"> 🔍 face close-ups</label>
               <div v-if="n.type === 'edit' && flowUnnamedPics(n).length" class="hint fn-tip">💡 Say in your words what to take from {{ flowUnnamedPics(n).map((k) => 'Picture ' + k).join(' and ') }} (e.g. “the jacket from Picture {{ flowUnnamedPics(n)[0] }}”).</div>
@@ -6257,6 +6262,12 @@
             <button v-if="(form.edit_refs || []).length < editRefMax()" class="ghost small edit-ref-lib" @click="editRefFromLibrary()" title="Pick one of the pictures in your 📚 Library">📚 From Library</button>
             <input ref="editRefPick" type="file" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.psd" hidden @change="onEditRefPicked">
           </div>
+          <div class="row graft-row" title="🌗 Keep the original's light: inside what the edit changed (the painted area, or what the model changed), take only some of the edit. Colours & detail: the new outfit or face keeps its colours and texture but sits in the original's light and shading (its folds, the light falling across it). Texture only: also keeps the original's colours. Works with every edit model">
+            <span class="hint">🌗 From the edit, take</span>
+            <select :value="form.graft || 'all'" @change="form.graft = $event.target.value">
+              <option value="all">everything (as it comes)</option>
+              <option value="light">its colours &amp; detail, keep the original's light</option>
+              <option value="texture">only its texture, keep colours &amp; light</option></select></div>
           <label v-if="(form.edit_refs || []).length" class="check" title="Extra pictures often tint the whole result with their colours (warmer, greener, pinker). This measures the tint only where the edit didn't mean to change anything (the same edges and texture as your picture) and takes it off everywhere, so what really changed keeps its own colours. Works with every edit model"><input type="checkbox" :checked="!!form.cast_fix" @change="form.cast_fix = $event.target.checked"> 🎨 Take off the colour cast from the extra pictures <span class="hint">(keeps your picture's colours where it didn't change)</span></label>
           <label v-if="(form.edit_refs || []).length" class="check" title="For each extra picture with a face, a large close-up of that face (with the hair) is added after them, so the edit model sees its features clearly: a face that's small in its picture loses its detail and the likeness suffers. Uses one more picture slot each (when there's room)"><input type="checkbox" :checked="faceRefs" @change="faceRefs = $event.target.checked; saveFaceRefs()"> 🔍 Add a close-up of each face (better likeness for face and head swaps)</label>
           <div v-if="(form.edit_refs || []).length" class="hint ref-howto">🧩 For each extra picture, pick <b>what it brings</b> (the whole person, 😶 only the face, 👗 only the outfit, a place, a style…) and its <b>💪 Likeness</b>, and <b>📍 where it acts</b>: e.g. Picture 2 = 🙂 Person at 1.5 for the identity, Picture 3 = 👗 Whole outfit at 0.7 kept to 📍 Body, so only the clothes carry over.<template v-if="!likenessFamily()"> 💪 Likeness works with FLUX.2 Klein<template v-if="!isPC()">, FLUX 3, FIBO 2.0 and Krea 2</template> edit models, not this one (the roles still work).</template></div>

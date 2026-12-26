@@ -9956,6 +9956,19 @@ class Engine:
                 print(f"[engine] colour cast taken off: {moved}", flush=True)
             except Exception as e:  # noqa: BLE001
                 print("[engine] colour cast fix skipped:", e, flush=True)
+        if args.get("graft") in ("light", "texture") and not panels_cropped and result.size == image.size:
+            # 🌗 inside what changed, keep the original's broad light (and with "texture", its colours too)
+            try:
+                import color_match
+                if mask is not None:
+                    from PIL import ImageFilter as _IF
+                    area = mask.convert("L").filter(_IF.GaussianBlur(max(2, min(image.size) // 200)))
+                else:
+                    area = change_matte(image, result, Image.new("L", image.size, 255))
+                if area is not None:
+                    result = color_match.graft(result, image, area, args["graft"])
+            except Exception as e:  # noqa: BLE001
+                print("[engine] keep-the-light skipped:", e, flush=True)
         if args.get("match_colors") and mask is None and not panels_cropped:
             # 🎨 Keep the original's colours: the whole result's colours moved back towards the picture's
             try:

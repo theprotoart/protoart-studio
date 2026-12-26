@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.51 (not released yet: test builds)
+- 🌗 Keep the original's light (`color_match.graft`, written for the app from the idea in Spectral Graft's README; its code is PolyForm Noncommercial and wasn't used): in Lab, inside the changed area (the painted / SAM mask, else `change_matte`), "light" = the original's low-frequency L + the edit's detail and colours, "texture" = also the original's low-frequency colour. `graft` in Image to image and Chain's Edit step.
 - 📍 A picture kept to its area: `refweights` regions (a box per picture; the drawing's tokens laid out as rows from its size): inside at its Likeness, outside at Likeness × 0.08 (`OUTSIDE`). Areas (`REF_AREAS`: anywhere, face, body, halves) chosen per card and per Chain picture (`ref_areas` / `picAreas`); `Engine._area_boxes` finds the face (face finder) on the picture as it goes to the model, the body below it. 😶 Face only and outfit roles set the area. Not Krea 2.
 - 🎨 Colour cast fix (`color_match.fix_cast`, written for the app): where the result keeps the original's detail structure (local correlation of high-passed luminance), the Lab mean and spread are measured and the shift taken off the whole picture. `cast_fix` in Image to image and Chain's Edit step (`castFix`).
 - ✨ Adonis (n8te0/adonis_flux2klein, FLUX.2 Klein 9B LoKr; no licence stated: fetched on use, never shipped): recipes `tf_adonis` (adonis_refine) and `tf_adonis_post` (adonis_post) with our own words, both in Chain; Chain template "Upscale and rebuild detail (Adonis)" (upscale → refine → polish).

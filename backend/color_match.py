@@ -226,3 +226,41 @@ def fix_cast(result, original, strength=1.0):
         moved += abs(mo - mr) if c else abs(mo - mr) * 0.5
     rgb = _from_lab(out)
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)), round(float(moved), 2)
+
+
+# ------------------------------------------------------------------------- 🌗 Keep the original's light (graft)
+GRAFT_MODES = ("all", "light", "texture")
+
+
+def graft(result, original, mask, mode="light", radius=None):
+    """🌗 Inside the edited area, take only some of the edit and keep the rest from the original, split by detail size
+    (Protoart Studio's own way, in Lab):
+      "light"   : the edit's colours and fine detail, the original's broad light and shading (the large-scale
+                  brightness), so a new outfit or face sits in the same light and folds as the old one;
+      "texture" : only the edit's fine detail (its texture and edges); the original's colours and light stay;
+      "all"     : the edit as it is.
+    mask: L image, white = the edited area (soft edges are kept). -> picture."""
+    from PIL import Image
+    import cv2
+    if mode not in GRAFT_MODES or mode == "all":
+        return result
+    if result.size != original.size:
+        original = original.resize(result.size, Image.LANCZOS)
+    r = _to_lab(np.asarray(result.convert("RGB")))
+    o = _to_lab(np.asarray(original.convert("RGB")))
+    m = np.asarray(mask.convert("L").resize(result.size), dtype=np.float32) / 255.0
+    if m.max() <= 0:
+        return result
+    if radius is None:
+        radius = max(3.0, min(result.size) / 64)  # (broad light: larger than a fold of cloth, smaller than the body)
+
+    def low(x):
+        return cv2.GaussianBlur(x, (0, 0), radius)
+
+    out = r.copy()
+    out[..., 0] = low(o[..., 0]) + (r[..., 0] - low(r[..., 0]))  # the original's light, the edit's detail
+    if mode == "texture":
+        for c in (1, 2):
+            out[..., c] = low(o[..., c]) + 0.5 * (r[..., c] - low(r[..., c]))
+    out = r + (out - r) * m[..., None]
+    return Image.fromarray(_from_lab(out))

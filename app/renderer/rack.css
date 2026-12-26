@@ -3843,3 +3843,4 @@ button.cmp-key.add { opacity: .75; }
 .fn-pic select { font-size: 11.5px; max-width: 140px; }
 .fn-pic .ref-likeness { flex: 1 1 120px; }
 .fn-pic .ref-role-words { flex-basis: 100%; }
+.graft-row { gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; } .graft-row select { max-width: 100%; font-size: 12px; }
