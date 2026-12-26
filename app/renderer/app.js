@@ -9082,6 +9082,10 @@ const protoartApp = createApp({
                  pick: t && !this.ramBlocked(t) ? t : null, pickLabel: "⚡ Use the 4-bit copy" };
       }
       const full = this.models.find((x) => x.full_of === m.id && !this.ramBlocked(x));
+      const sharpBig = !sharp && this.models.find((x) => x.sharper_of === m.id);
+      if (!full && sharpBig)  // (8 GB Macs: say it's there and how to try it)
+        return { text: `✨ There's an 8-bit copy of ${m.label.split(" · ")[0]} with finer detail (hair, fabric, skin texture). It's made for ${sharpBig.min_ram_gb} GB+ Macs; to try it on this one (slower, and it may run out of memory), turn on Settings → Options → “Load anyway”, then press ✨ Use the 8-bit copy here.`,
+                 pick: null, pickLabel: "" };
       if (!full && sharp) return { text: `✨ This Mac can run ${sharp.label.split(" · ")[0]} in 8-bit: finer detail (hair, fabric, skin texture), the same speed class${this.isInstalled(sharp) ? "" : ` (${Math.round(sharp.download_gb)} GB download)`}.`,
                                    pick: sharp, pickLabel: "✨ Use the 8-bit copy" };
       if (!full) return null;
