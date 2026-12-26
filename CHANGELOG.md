@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.6.53 (not released yet: test builds)
+- 💬 Tips: `tips.js` `fallbackTip` for controls with no title or table entry (cards → title: description; picks in a segment / numbers → setting: value; selects, sliders, tick boxes → what they set and the current value; summaries; action verbs), `contextOf` (nearby label / heading). A smoke audit (`UI_TIPS=1`) found 558 controls with no tip before; Chain's add-a-step menu items and the model type filter buttons got titles.
+- Fixed: `:value` + `@change` text / number boxes were reset by re-renders while typing (Chain width × height, × variations, LoRA trigger words, Hidden picture scene): `editBuf` holds what's typed until Return / click-away; a test checks no such box is left.
 - Fixed: Chain Hidden picture's “Black shape step” went in off the canvas's left edge; it's placed under the step and scrolled into view.
 - 🌀 Hidden picture: `edit_words` with recipe `tf_illusion` turns a picture that isn't black and white (`is_black_and_white`: under 85% of pixels near black / white) into a stencil first (`illusion_stencil`: grey, Gaussian blur, Otsu, open / close; flipped if nearly all black), unless `illusion_bw` is false (◐ Make it black and white first, in Image to image and the Chain step).
 - Fixed: Chain Hidden picture's scene box was disabled while the chain ran and was reset by re-renders while typing (it updated only on change): now `@input` with no `disabled`; the words box updates the scene box (`flowIllusionFromWords`), and your own words aren't rewritten by Draw with.

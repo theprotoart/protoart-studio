@@ -72,3 +72,23 @@ def test_picture_look_any_model():
     assert 'v-if="lookPicShown()"' in html and "lookPicInsert()" in html
     assert 'this.runJob("interrogate", { path: L.path, mode: "style" })' in app
     assert 'this.family !== "flux" && !(["sd15", "sdxl"].includes(this.family) && m.engine !== "mlx")' in app
+
+
+def test_boxes_keep_what_you_type():
+    """A text or number box that saves on Return / click-away keeps what's being typed when the page re-draws (it put
+    the old value back: Chain's Hidden picture scene “kept changing back to an Italian village”)."""
+    import re
+    html = (R / "index.html").read_text()
+    bad = []
+    for t in re.findall(r"<(?:input|textarea)\b[^>]*>", html, re.S):
+        ty = (re.search(r'type="(\w+)"', t) or [None, "text"])[1]
+        if ty in ("text", "number") and ":value=" in t and "@change" in t and "@input" not in t and "v-model" not in t:
+            bad.append(re.sub(r"\s+", " ", t)[:120])
+    assert not bad, bad
+
+
+def test_tips_for_everything():
+    """💬 tips.js explains controls with no title of their own (the audit found 558 that showed nothing)."""
+    js = (R / "tips.js").read_text()
+    assert "function fallbackTip(node)" in js and "function contextOf(node, near)" in js and "function cardTip(node)" in js
+    assert "|| (node.matches && node.matches(CONTROL + \", summary\") ? fallbackTip(node) : \"\")" in js

@@ -393,7 +393,7 @@
         <div v-if="fullModelNote()" class="hint full-model-note">{{ fullModelNote().text }} <button v-if="fullModelNote().pick" class="link" @click="useModel(fullModelNote().pick)">{{ fullModelNote().pickLabel }}</button></div>
         <div class="model-filter">
           <button v-for="f in modelFilters" :key="f.id" class="chip" :class="{on: modelFilter===f.id}"
-                  @click="pickModelFilter(f.id)" :title="typeDefault(f.id) ? 'Shows this type and picks its default model' : ''">{{ f.label }} <small>{{ f.count }}</small></button>
+                  @click="pickModelFilter(f.id)" :title="'Show only ' + f.label + ' models (' + f.count + ' here)' + (typeDefault(f.id) ? ', and pick its default model' : '')">{{ f.label }} <small>{{ f.count }}</small></button>
         </div>
         <div class="model-search-row">
           <input class="model-search" v-model="modelSearch" placeholder="Search models…">
@@ -1778,7 +1778,7 @@
         <button class="link small" :class="{on: form.seed < 0}" @click="form.seed = -1" title="A new seed each run">random</button>
         <button class="link small" :disabled="flowLastSeed() == null" @click="form.seed = flowLastSeed()" title="Keep the last picture's seed (change the words, keep the look)">♻ last</button></span>
       <span class="flow-vars" title="🎲 Variations: run the whole chain this many times, each with another seed (like DiffusionBee's number of images). Every picture lands in the Library. Steps that don't use the seed (tools before the first picture) run once and are re-used">
-        × <input type="number" min="1" max="20" step="1" :value="flow.vars" @change="flow.vars = Math.max(1, Math.min(20, Math.round(+$event.target.value || 1))); flowSave()" aria-label="Variations">
+        × <input type="number" min="1" max="20" step="1" :value="editBuf.vars ?? flow.vars" @input="editBuf.vars = $event.target.value" @change="flow.vars = Math.max(1, Math.min(20, Math.round(+$event.target.value || 1))); delete editBuf.vars; flowSave()" aria-label="Variations">
         <select v-if="flow.vars > 1" v-model="flow.varHow" @change="flowSave()" title="seed +1: the seed you set (or a random one), then +1, +2… (write down a good one to make it again); random: a new random seed each time">
           <option value="next">seed +1</option><option value="random">random seeds</option></select></span>
       <button class="ghost small" :disabled="!flow.nodes.some((x) => x.result && x.type !== 'pic')" @click="flowCompareChain" title="⇆ Before / after: the picture the chain started from and the selected step's result (or the last one), with a slider">⇆ Before / after</button>
@@ -2088,7 +2088,7 @@
         </div>
         <div v-if="flow.menu" class="flow-menu" :style="{left: flow.menu.x + 'px', top: flow.menu.y + 'px'}" @pointerdown.stop @dblclick.stop>
           <input ref="flowMenuQ" v-model="flow.menuQ" placeholder="Add a step… (type to search)" @keydown.enter.prevent="flowMenuPick(flowMenuItems()[0])" @keydown.esc="flow.menu = null">
-          <button v-for="it in flowMenuItems()" :key="it.key" class="flow-menu-item" @click="flowMenuPick(it)"><b>{{ it.label }}</b><small>{{ it.sub }}</small></button>
+          <button v-for="it in flowMenuItems()" :key="it.key" class="flow-menu-item" @click="flowMenuPick(it)" :title="it.tip || ''"><b>{{ it.label }}</b><small>{{ it.sub }}</small></button>
           <p v-if="!flowMenuItems().length" class="hint">Nothing matches</p>
         </div>
         <div v-if="flowUi.ctx && flowCtxNode()" class="flow-menu flow-ctx" :style="{left: flowUi.ctx.x + 'px', top: flowUi.ctx.y + 'px'}" @pointerdown.stop @dblclick.stop @contextmenu.prevent.stop>
@@ -2591,11 +2591,11 @@
                   <option v-for="sh in sizeShapes" :key="'fs' + sh.label" :value="sh.label">{{ sh.name }} {{ sh.label }}</option>
                   <option value="custom">✏️ Type a size…</option></select>
                 <template v-if="n.size && n.size.shape === 'custom'">
-                  <input type="number" class="fn-size-in" min="256" max="4096" step="16" :value="n.size.w" :disabled="flow.running" aria-label="Width"
-                         @change="flowMakeSizeCustom(n, 'w', $event.target.value); $event.target.value = n.size.w" title="Width in pixels (rounded to 16, 256–4096)">
+                  <input type="number" class="fn-size-in" min="256" max="4096" step="16" :value="editBuf['w' + n.id] ?? n.size.w" aria-label="Width" @input="editBuf['w' + n.id] = $event.target.value"
+                         @change="flowMakeSizeCustom(n, 'w', $event.target.value); delete editBuf['w' + n.id]; $event.target.value = n.size.w" title="Width in pixels (rounded to 16, 256–4096)">
                   <span>×</span>
-                  <input type="number" class="fn-size-in" min="256" max="4096" step="16" :value="n.size.h" :disabled="flow.running" aria-label="Height"
-                         @change="flowMakeSizeCustom(n, 'h', $event.target.value); $event.target.value = n.size.h" title="Height in pixels (rounded to 16, 256–4096)">
+                  <input type="number" class="fn-size-in" min="256" max="4096" step="16" :value="editBuf['h' + n.id] ?? n.size.h" aria-label="Height" @input="editBuf['h' + n.id] = $event.target.value"
+                         @change="flowMakeSizeCustom(n, 'h', $event.target.value); delete editBuf['h' + n.id]; $event.target.value = n.size.h" title="Height in pixels (rounded to 16, 256–4096)">
                   <button class="link small" :disabled="flow.running" @click="flowMakeSizeTurn(n)" title="Swap width and height">⇄</button>
                 </template>
                 <template v-else-if="n.size && n.size.shape">
@@ -3438,8 +3438,8 @@
             <tr v-for="l in trigList" :key="l.name">
               <td><input type="checkbox" :checked="trigBatch.sel.includes(l.name)" @change="trigBatch.sel = $event.target.checked ? [...trigBatch.sel, l.name] : trigBatch.sel.filter((x) => x !== l.name)"></td>
               <td class="tt-name">{{ l.name }}<div class="hint">{{ familyName(l.family) }}{{ trigInfo[l.name] && trigInfo[l.name].saved ? ' · your words' : ' · from the file' }}</div></td>
-              <td class="tt-words"><input :value="(trigInfo[l.name] ? activeTriggers(l.name) : []).join(', ')" :placeholder="trigInfo[l.name] ? 'no trigger words' : 'loading…'"
-                       @change="saveTriggerWords(l.name, $event.target.value)" title="Words separated by commas; press Return or click away to save"></td>
+              <td class="tt-words"><input :value="editBuf['trig:' + l.name] ?? (trigInfo[l.name] ? activeTriggers(l.name) : []).join(', ')" :placeholder="trigInfo[l.name] ? 'no trigger words' : 'loading…'"
+                       @input="editBuf['trig:' + l.name] = $event.target.value" @change="saveTriggerWords(l.name, $event.target.value); delete editBuf['trig:' + l.name]" title="Words separated by commas; press Return or click away to save"></td>
             </tr>
           </table>
           <p class="hint">Saved words are added to the prompt when you add the LoRA in Create (if “add trigger words” is on). Nothing in the LoRA files changes.</p>

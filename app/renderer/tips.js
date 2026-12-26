@@ -137,7 +137,7 @@
   const BY_PATTERN = [
     [/^(\/|~)/, "Open this folder in Finder"],
     [/^generate\b/, "Make the picture(s) with these settings (⌘↵). While something is running it's added to the queue"],
-    [/^add to queue$/, "Add this job to the queue: it runs when the one before it finishes"],
+    [/^(＋ )?add to queue\b/, "Add this job to the queue: it runs when the one before it finishes"],
     [/^make comparison grid/, "Make one picture for each value and put them side by side in a grid"],
     [/^(all|added|sd 1\.5|sdxl|flux|flux\.2|ernie|pony|illustrious|noobai|anima)( \d+)?$/, "Show only this type"],
     [/^(embeddings|vaes|controlnets) \d+$/, "Show this kind of file"],
@@ -228,11 +228,93 @@
     return "";
   }
 
+  // 💬 A control with no tip of its own and no entry above still says something useful, worked out from the page:
+  //  · a card (a title and a line under it): the whole card's words, title first ("Restyle: A new look, new light…")
+  //  · a size, a number or a short pick ("864×480", "2×", "Light"): what it picks, with the setting it belongs to
+  //  · a list, a slider, a tick box: what it sets (the words beside it) and what it's on now
+  //  · a section that folds: open / fold it
+  //  · any other button: what it does, where (its words, and the panel or setting it sits in)
+  const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const HEADING = "h1, h2, h3, h4, h5, legend, summary, .sec-title, .paint-sl-name, .cps-bif-name, .fn-ill-lab, .fn-pic-n, label, b, strong, .hint-title";
+  function contextOf(node, near) {
+    // the nearest words that name the setting or panel: a heading or label just before the control (or before one of
+    // the boxes it sits in), within a few levels (near: only right beside it, for an action button)
+    let cur = node;
+    for (let up = 0; cur && cur !== document.body && up < (near ? 2 : 4); up++, cur = cur.parentElement) {
+      for (let sib = cur.previousElementSibling, n = 0; sib && n < 4; sib = sib.previousElementSibling, n++) {
+        const h = sib.matches(HEADING) ? sib : sib.querySelector && sib.querySelector("h1, h2, h3, h4, legend, .sec-title, .paint-sl-name");
+        const t = h && clean(h.textContent);
+        if (t && t.length <= 60 && !/^(next:|or|and)$/i.test(t) && !/^\d+\s*·/.test(t)) return t.replace(/[:·]+$/, "");  // (not a numbered section's title)
+        if (/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(sib.tagName)) continue;
+      }
+    }
+    if (near) return "";
+    const panel = node.closest(".paint-modal, .flow-node, section, .card, .rack, .crop-modal, .flow-palette, .flow-tools-menu");
+    const head = panel && panel.querySelector("h2, h3, .fn-head span, .paint-head h3, .sec-title, label");
+    const t = head && clean(head.textContent);
+    return t && t.length <= 60 && !head.contains(node) ? t : "";
+  }
+  function cardTip(node) {
+    const kids = [...node.children].filter((c) => clean(c.textContent));
+    if (kids.length < 2) return "";
+    const title = clean(kids.find((c) => !/^[\p{Extended_Pictographic}\s]+$/u.test(clean(c.textContent))) ? kids.find((c) => !/^[\p{Extended_Pictographic}\s]+$/u.test(clean(c.textContent))).textContent : "");
+    const all = clean(node.textContent);
+    if (all.length < 18 || !title) return "";
+    const rest = clean(all.slice(all.indexOf(title) + title.length)).replace(/^[›>·:\-\s]+/, "").replace(/[›]+$/, "");
+    return rest ? `${title.replace(/[›]+$/, "")}: ${rest}` : "";
+  }
+  function fallbackTip(node) {
+    const tag = node.tagName, pick = tag !== "BUTTON" || !!node.closest(".seg, .chips, .chip-row, [role=group], [role=tablist]");
+    const ctx = contextOf(node, !pick && tag === "BUTTON");
+    if (tag === "SELECT") {
+      const now = node.options && node.selectedIndex >= 0 ? clean(node.options[node.selectedIndex].text) : "";
+      return `Choose ${ctx ? "the " + ctx.toLowerCase() : "from the list"}${now ? " (now: " + now + ")" : ""}`;
+    }
+    if (tag === "INPUT" && node.type === "range") return `${ctx || "Drag to change it"}${ctx ? ": drag to change it" : ""} (now ${node.value})`;
+    if (tag === "INPUT" && node.type === "checkbox") {
+      const l = node.closest("label"), t = clean(l && l.textContent);
+      return t ? `Tick to switch on: ${t}` : (ctx ? `Switch on or off: ${ctx}` : "");
+    }
+    if (tag === "INPUT" || tag === "TEXTAREA") return node.placeholder ? `Type here: ${node.placeholder}` : (ctx ? `Type the ${ctx.toLowerCase()}` : "");
+    if (tag === "SUMMARY") return `Open or fold: ${clean(node.textContent).slice(0, 80)}`;
+    if (!(tag === "BUTTON" || node.getAttribute("role") === "button")) return "";
+    const card = cardTip(node);
+    if (card) return card;
+    const label = clean(node.textContent || node.getAttribute("aria-label"));
+    if (!label) return ctx ? `${ctx}` : "";
+    if (/^[\d.,×x:%°\s-]+(px|s|gb|mb)?$/i.test(label) || label.length <= 3) return ctx ? `${ctx}: ${label}` : `Pick ${label}`;
+    if (/^(go to|open) /i.test(label)) return label.replace(/[→›]\s*$/, "").trim();
+    if (node.closest(".seg, .chips, .chip-row, [role=group], [role=tablist]")) return ctx ? `${ctx}: ${label}` : `Pick “${label}”`;
+    if (ctx && ctx.toLowerCase() !== label.toLowerCase()) return `${label} · ${ctx}`;
+    const verbs = [[/^(💾\s*)?save\b/i, "Save it"], [/\bto the library\b/i, "Saves the result in your Library (the original stays)"],
+                   [/^(✨\s*)?make it\b/i, "Make it with these settings"], [/^apply\b/i, "Apply these settings to the picture"],
+                   [/^(⬇\s*)?(download|get it)\b/i, "Download it (once; it stays on this Mac)"], [/^↻|look again|read it again/i, "Do it again"],
+                   [/^(✕\s*)?close\b/i, "Close this"], [/^show me\b/i, "Go to the step that needs it"], [/more to download/i, "More models you can download: opens the Models tab"],
+                   [/^(🗑\s*)?(remove|delete)\b/i, "Remove it (asks first when it can't be undone)"], [/^rename/i, "Give it a new name"],
+                   [/→\s*$/, "Go there"], [/…\s*$/, "Opens a window to choose"]];
+    const bare = label.replace(/^[^\p{L}\p{N}]+/u, "");  // (its words without the icon in front)
+    const v = verbs.find(([re]) => re.test(label) || re.test(bare));
+    if (v) return `${label}: ${v[1]}`;
+    const more = [[/^cancel\b/i, "Close without changing anything"], [/^(undo|↶)/i, "Take back the last change"], [/^re ?set\b/i, "Back to how it started"],
+                  [/^find\b/i, "Look for them in the picture"], [/^scan\b/i, "Look through the folder"], [/^show\b/i, "Show them"], [/^hide\b/i, "Hide them"],
+                  [/^open\b/i, "Open it"], [/^use\b/i, "Use it here"], [/^stop\b/i, "Stop it (what's made so far is kept)"], [/^write\b/i, "Type it in the box"],
+                  [/^add\b|^＋/i, "Add it"], [/^make\b/i, "Make it with these settings"], [/^take\b/i, "Take it out"], [/^(no|none)\b/i, "Without it"],
+                  [/^fill\b/i, "Fill it in with the model"], [/^recolou?r\b/i, "Give it the new colours"], [/^(\d+|end) · \d+%$/i, "A saved point of the training and its score: click to look at its test pictures"]];
+    more.push([/^(relight|edit|clear the text|new angle|fix hands?|fix feet|combine|swap faces?|expand)$/i, "Start: makes it with the settings above (it goes in the queue)"],
+              [/^done$/i, "Finish and go back"], [/^select the part$/i, "Paint over the part to change"], [/^canvas$/i, "Show the whole canvas to place the picture"],
+              [/^from (the library|your (mac|pc))$/i, "Pick a picture to start from"], [/^library$/i, "Open the Library"], [/^(all modules|patchbay)$/i, "Show this view of the modules"],
+              [/^(settings|⚙)/i, "Show or hide the settings"], [/^[－-] ?person\b/i, "Remove this person"], [/added · add again$/i, "It's added: click to add it again"],
+              [/^full list\b/i, "Show the full list, with links"]);
+    const w = more.find(([re]) => re.test(bare) || re.test(label));
+    if (w) return `${label}: ${w[1]}`;
+    return label.length > 28 ? label : "";  // (a long label says it all: shown in full, also when it's cut short on screen)
+  }
+
   // From what the pointer is on, up to the page: the first thing that has something to say.
   function findTip(target) {
     for (let node = target, depth = 0; node && node !== document.body && depth < 8; node = node.parentElement, depth++) {
       if (node.nodeType !== 1) continue;
-      const text = textFor(node) || borrowedTip(node);
+      const text = textFor(node) || borrowedTip(node) || (node.matches && node.matches(CONTROL + ", summary") ? fallbackTip(node) : "");
       if (text) return { node, text };
       if (node.matches && node.matches(CONTROL) && node.tagName !== "LABEL") {
         // a control with nothing to say: an enclosing label or card title may still explain it

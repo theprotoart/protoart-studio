@@ -79,16 +79,17 @@ const TIPS_AUDIT = `(() => {
   for (const e of document.querySelectorAll("button, select, input[type=range], input[type=checkbox], [role=button], summary")) {
     if (!vis(e) || e.disabled && e.tagName !== "BUTTON") continue;
     const hit = window.ProtoTips._find(e);
-    if (hit && hit.text) continue;
+    if (hit && hit.text) { if (hit.node === e && !e.dataset.tip && !e.getAttribute("title")) (window.__tipSamples = window.__tipSamples || []).push(hit.text.slice(0, 140)); continue; }
     const lab = (e.tagName === "INPUT" && e.closest("label") ? e.closest("label").textContent : e.tagName === "SELECT" ? (e.options[e.selectedIndex] || {}).text || "" : e.textContent || e.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 70);
     out.push(e.tagName.toLowerCase() + ": " + (lab || "(no words) ." + String(e.className).split(" ")[0]));
   }
   return out;
 })()`;
-const TIPS_MISSING = new Map();
+const TIPS_MISSING = new Map(), TIPS_SAMPLES = new Set();
 const tipsAudit = async (page, where) => {
   if (!process.env.UI_TIPS) return;
   for (const t of await page.evaluate(TIPS_AUDIT)) { if (!TIPS_MISSING.has(t)) TIPS_MISSING.set(t, where); }
+  for (const t of await page.evaluate(() => { const a = window.__tipSamples || []; window.__tipSamples = []; return a; })) TIPS_SAMPLES.add(where + " | " + t);
 };
 const CHECK = `
 (() => {
@@ -1829,6 +1830,7 @@ const CHECK = `
   }
   await browser.close();
   if (process.env.UI_TIPS) {
+    fs.writeFileSync(path.join(OUT, "tips-made.txt"), [...TIPS_SAMPLES].join("\n"));
     fs.writeFileSync(path.join(OUT, "tips-missing.json"), JSON.stringify([...TIPS_MISSING].map(([t, w]) => ({ control: t, first_seen: w })), null, 1));
     console.log(`💬 ${TIPS_MISSING.size} controls show no tip (out/tips-missing.json)`);
   }

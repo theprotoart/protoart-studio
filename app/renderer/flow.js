@@ -2363,8 +2363,8 @@
             const a = this.flow.nodes.find((x) => x.id === from), out = a && Logic.type(a.type).out;
             if ((t.in === "text") !== (out === "text")) continue;
           }
-          if (t.id === "tool") for (const x of TOOLS) items.push({ key: "tool:" + x.id, type: "tool", tool: x.id, label: `${x.icon} ${x.label}`, sub: "Tool" });
-          else items.push({ key: t.id, type: t.id, label: `${t.icon} ${t.label}`, sub: t.tip });
+          if (t.id === "tool") for (const x of TOOLS) items.push({ key: "tool:" + x.id, type: "tool", tool: x.id, label: `${x.icon} ${x.label}`, sub: "Tool", tip: x.hint || "" });
+          else items.push({ key: t.id, type: t.id, label: `${t.icon} ${t.label}`, sub: t.tip, tip: t.tip });
         }
         const q = (this.flow.menuQ || "").trim().toLowerCase();
         return q ? items.filter((i) => (i.label + " " + i.sub).toLowerCase().includes(q)) : items;

@@ -2598,6 +2598,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>💬 Tips everywhere</b> (the TIPS lever): every button, list, slider and tick box now says something when you point at it. Before, about 550 of them (cards, size and level buttons, lists, the newer tools) showed nothing. Controls without a written tip explain themselves from what's around them: a card shows its title and what it does, a size or level says which setting it picks, a list what it sets and what it's on now.",
+              "<b>Fixed</b>: a few boxes put back what they had while you typed (the page redraws every second or so): Chain's Hidden picture scene (“it kept changing back to an Italian village”), Chain's width × height and × variations, and LoRA trigger words. They keep what you type now.",
               "<b>🌀 Hidden picture from a photo or painting</b> (Image to image and Chain): the Optical Illusion LoRA hides <i>black-and-white shapes</i>, so a colour picture given as it is (a dragon scene, say) just came back redrawn, not hidden. <b>◐ Make it black and white first</b> (on) now turns it into a bold black-and-white stencil, its layout kept, before it's hidden; a picture that's already black and white (a logo, a QR code, a word) goes in as it is.",
               "<b>Fixed</b>: ⛓ Hidden picture's <b>Hide it in</b> box couldn't be changed while a chain was running (it was greyed out, and the step redrawing put the old scene back as you typed). It takes what you type at once now, and if you write your own words in the words box, the scene box follows them.",
               "<b>🖼 Picture look for every model</b> (Create, under the prompt): Z-Image, ERNIE, FLUX.2 Klein, Qwen, Krea 2 and the others now get a Picture look too. Drop a picture and its look (medium, light, colours, texture, not what's in it) is read into words you can change; <b>＋ Add to my prompt</b> puts them at the end of your prompt. FLUX.1 keeps 🧲 Redux and SD 1.5 / SDXL 🖼 Instant look, which take the picture itself.",
@@ -4944,6 +4946,7 @@ const protoartApp = createApp({
       civ: { url: "", busy: false, error: "", found: null, dest: "", key: "", keySet: false, msg: "", needKey: "", last: "", dupAsk: false },  // From Civitai     // {job, image, src}
       trigInfo: {},          // lora name -> {found, suggested, saved}
       trigEdit: { name: "", text: "" },
+      editBuf: {},  // ⌨ what's being typed in a box that saves on Return / click-away (a re-draw of the page put the old value back while typing)
       embeddings: [],
       vaes: [],
       recipeAlt: loadJSON("protoart.recipeAlt", {}),
