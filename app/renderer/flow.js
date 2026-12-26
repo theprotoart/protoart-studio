@@ -1469,6 +1469,44 @@
       // ✨ Enhance a step's words with the prompt enhancer (as in Create), written for the step's own model: an instruction
       // for Edit with words, tags for SD 1.5 / SDXL, sentences for the others. Empty words: Create's prompt is the start.
       // Pressed again on its own answer: another take on your words
+      // 📐 a Make step's own size: a shape and how big (n.size = {shape: "2:3", side: 1024}); none = Create's size
+      FLOW_MAKE_SIDES() { return [["S", 768], ["M", 1024], ["L", 1280], ["XL", 1536]]; },
+      flowMakeSize(n) {
+        const z = n && n.size;
+        if (!z || !z.shape) return null;
+        if (z.shape === "custom") {  // ✏️ typed in: any size, rounded to 16 (what the models take), 256…4096
+          const r16 = (v) => Math.max(256, Math.min(4096, Math.round((Number(v) || 1024) / 16) * 16));
+          return { w: r16(z.w), h: r16(z.h), custom: true };
+        }
+        const sh = (this.sizeShapes || []).find((x) => x.label === z.shape);
+        if (!sh || !this.sizeForShape) return null;
+        const m = this.models && this.models.find((x) => x.id === n.model);
+        // (SD 1.5 was trained at 512: its S / M / L / XL are 512 / 640 / 768 / 896)
+        const sd15 = m && m.family === "sd15", side = (Number(z.side) || 1024) * (sd15 ? 0.625 : 1) + (sd15 && Number(z.side) === 1536 ? -64 : 0);
+        return this.sizeForShape(sh.r, side, true);
+      },
+      flowMakeSizeSet(n, shape, side) {
+        if (!shape) n.size = null;
+        else if (shape === "custom") {  // starts from the size it was making (its shape's, or Create's)
+          const was = this.flowMakeSize(n) || { w: (this.form && this.form.width) || 1024, h: (this.form && this.form.height) || 1024 };
+          n.size = { shape: "custom", w: was.w, h: was.h };
+        }
+        else n.size = { shape, side: Number(side) || (n.size && n.size.side) || 1024 };
+        this.flowSave();
+      },
+      flowMakeSizeCustom(n, k, v) {  // ✏️ the width or height typed in
+        if (!n.size || n.size.shape !== "custom") return;
+        n.size = { ...n.size, [k]: Math.max(256, Math.min(4096, Math.round((Number(v) || 0) / 16) * 16 || 1024)) };
+        this.flowSave();
+      },
+      flowMakeSizeTurn(n) {  // ⇄ portrait ↔ landscape
+        const z = n.size;
+        if (!z || !z.shape) return;
+        if (z.shape === "custom") { n.size = { ...z, w: z.h, h: z.w }; this.flowSave(); return; }
+        const [a, b] = z.shape.split(":");
+        const t = b + ":" + a;
+        if ((this.sizeShapes || []).some((x) => x.label === t)) this.flowMakeSizeSet(n, t, z.side);
+      },
       async flowEnhance(n) {
         const m = this.models.find((x) => x.id === n.model);
         const mine = (n.prompt || "").trim() || (this.form.prompt || "").trim();
@@ -3005,7 +3043,7 @@
         const f = this.form;
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
-          n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [f.width, f.height, f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
+          n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [...((this.flowMakeSize && this.flowMakeSize(n)) ? [this.flowMakeSize(n).w, this.flowMakeSize(n).h] : [f.width, f.height]), f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
@@ -3256,6 +3294,8 @@
           const args = this.createArgs({ model: m.id, prompt: words || this.form.prompt, steps: d.steps || this.form.steps,
                                          cfg: d.cfg ?? this.form.cfg, sampler: n.sampler || "", num_images: 1, init_image: "",
                                          loras: m.family === this.family ? this.form.loras : [] });
+          const own = this.flowMakeSize(n);  // 📐 the step's own size (else Create's)
+          if (own) { args.width = own.w; args.height = own.h; args.use_init_size = false; delete args.size_preset; }
           if (n.guideOn) { delete args.pose_image; args.use_init_size = false; }
           return run("generate", extras(args));
         }

@@ -3865,3 +3865,8 @@ button.cmp-key.add { opacity: .75; }
   border: 1px solid rgba(255,255,255,.12); border-radius: 7px; padding: 3px 5px; }
 .cps-zoom-val { font-size: 11.5px; min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; color: #e9e4d8; }
 .cps-view.zoomed .cps-zoom { position: sticky; margin-left: auto; }
+/* 📐 Chain: a Make step's own size */
+.fn-size { flex-wrap: wrap; gap: 4px 6px; }
+.fn-size select { max-width: 13em; }
+.fn-size-wh { font-size: 10.5px; opacity: .8; font-variant-numeric: tabular-nums; }
+.fn-size-in { width: 5.2em; }

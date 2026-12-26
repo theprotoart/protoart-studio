@@ -2537,6 +2537,26 @@
                 <input v-if="n.model !== 'h3_image'" type="number" min="1" max="150" class="fn-steps" :value="flowEditStepsShown(n, flowModels(n.type).find((x) => x.id === n.model))"
                        @change="n.steps = Math.max(1, Math.min(150, Math.round(+$event.target.value) || 0)); n.speed = ''; flowSave()" :disabled="flow.running" title="Exactly this many steps (any number up to 150; ⚡ / ⚖ / ✨ are only suggestions)">
               </div>
+              <div v-if="n.type === 'make'" class="fn-scale fn-size" @pointerdown.stop><span>Size</span>
+                <select :value="(n.size && n.size.shape) || ''" @change="flowMakeSizeSet(n, $event.target.value)" :disabled="flow.running"
+                        title="📐 This step's own shape and size. “Create's size” uses whatever Size Create is set to">
+                  <option value="">Create's size ({{ form.width }} × {{ form.height }})</option>
+                  <option v-for="sh in sizeShapes" :key="'fs' + sh.label" :value="sh.label">{{ sh.name }} {{ sh.label }}</option>
+                  <option value="custom">✏️ Type a size…</option></select>
+                <template v-if="n.size && n.size.shape === 'custom'">
+                  <input type="number" class="fn-size-in" min="256" max="4096" step="16" :value="n.size.w" :disabled="flow.running" aria-label="Width"
+                         @change="flowMakeSizeCustom(n, 'w', $event.target.value); $event.target.value = n.size.w" title="Width in pixels (rounded to 16, 256–4096)">
+                  <span>×</span>
+                  <input type="number" class="fn-size-in" min="256" max="4096" step="16" :value="n.size.h" :disabled="flow.running" aria-label="Height"
+                         @change="flowMakeSizeCustom(n, 'h', $event.target.value); $event.target.value = n.size.h" title="Height in pixels (rounded to 16, 256–4096)">
+                  <button class="link small" :disabled="flow.running" @click="flowMakeSizeTurn(n)" title="Swap width and height">⇄</button>
+                </template>
+                <template v-else-if="n.size && n.size.shape">
+                  <div class="seg mod-seg"><button v-for="t in FLOW_MAKE_SIDES()" :key="'fz' + t[0]" :class="{on: (Number(n.size.side) || 1024) === t[1]}" :disabled="flow.running"
+                      @click="flowMakeSizeSet(n, n.size.shape, t[1])" :title="{S: 'Small: quickest', M: 'Medium: the usual size', L: 'Large: slower, needs more memory', XL: 'Extra large: slowest, for Macs with plenty of memory'}[t[0]]">{{ t[0] }}</button></div>
+                  <button v-if="n.size.shape !== '1:1'" class="link small" :disabled="flow.running" @click="flowMakeSizeTurn(n)" title="Swap portrait and landscape">⇄</button>
+                  <span class="fn-size-wh">{{ flowMakeSize(n) ? flowMakeSize(n).w + ' × ' + flowMakeSize(n).h : '' }}</span>
+                </template></div>
               <div v-if="['make', 'redraw', 'hires', 'edit', 'style'].includes(n.type) && flowSamplers(n).length > 1" class="fn-scale fn-sampler" @pointerdown.stop><span>Sampler</span>
                 <select :value="n.sampler || ''" @change="n.sampler = $event.target.value; flowSave()" :disabled="flow.running" title="🎛 How the picture is worked out step by step: the model's own, or another one (as in Create)">
                   <option value="">The model's own</option>
