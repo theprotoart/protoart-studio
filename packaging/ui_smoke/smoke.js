@@ -868,6 +868,8 @@ const CHECK = `
                                              catch (e) { window.__errors.push("chain-mockup3d: inpaint redraw failed: " + e.message); }
                                              finally { vm.runJob = oldRun; }
                                              if (!got || got[0] !== "generate" || got[1].mask !== "data:image/png;base64,AAAA" || got[1].strength !== 1) window.__errors.push("chain-mockup3d: inpaint args " + JSON.stringify(got && [got[0], got[1].strength, !!got[1].mask])); } }],
+      ["i2i-inpaint-list", async (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "inpaint"; await vm.$nextTick(); const g = vm.i2iModelGroups;
+                                      if (!Array.isArray(g)) window.__errors.push("i2i-inpaint-list: no groups"); vm.form.i2i_mode = "edit"; await vm.$nextTick(); }],
       ["mock3d-library", async (vm) => { vm.queue = []; vm.gm3.open = true; await vm.$nextTick(); vm.libPicker.open = true; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
                                       const lp = document.querySelector(".lib-pick-back"), m3 = document.querySelector(".m3d-back");
                                       const z = (el) => +getComputedStyle(el).zIndex || 0;

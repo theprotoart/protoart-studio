@@ -2599,6 +2599,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>🖌 Your own FLUX.2 Klein files in Inpaint</b>: your Klein 4B / 9B files (fine-tunes, merges) are in Inpaint's ⚡ Fast engine list, as in ✨ Edit with words, also when they're marked NSFW and Hide NSFW is on. Other fast models hidden that way are counted at the end of the list.",
               "<b>⛓ Inpaint in Chain</b>: the new template <b>🖌 Inpaint: paint a part, redraw only it</b> (📚 Templates → 🩹 Fix &amp; restore): 🎯 Select (press 🖌 to paint the part, or say what it is) → 🔄 Redraw at Change 100% with your words. Pick Z-Image, FLUX.2 Klein, Krea 2, FLUX.1, ERNIE or an SD model in the Redraw step.",
               "<b>🖌 Inpaint with ⚡ FLUX.2 Klein (4B, 9B and Base), Z-Image, Krea 2, FLUX.1 and ERNIE</b>, the Turbo models and the full ones (Z-Image Base, Krea 2 Raw, FLUX.1 Dev, ERNIE-Image Base) (Image to image → 🩹 Fix and extend → 🖌 Inpaint: pick one in the model list's ⚡ Fast engine group): paint over what to change, say what goes there (“realistic glasses”), and only the painted part is drawn, fitting the light and colours around it. It works the way Draw Things inpaints with any model: at every step, everything outside the paint is put back to your picture, so the model sees the real surroundings all the way. Strength 1.0 draws the painted part from scratch; lower keeps more of what was there. Outside the paint your picture's own pixels are kept.",
               "<b>🧷 Billboards and 📐 Straighten in Chain</b>: <b>🧷 Place on a billboard or sign</b> lays your design onto a billboard, sign, TV screen or poster in a photo, in its perspective and light (no AI): a 🎯 Select (“the billboard”) goes into its In, your design into its Design; ⚙ Fit (fill, whole design, stretch) and how much of the billboard's light and shade shows. <b>📐 Straighten (perspective)</b> is Tools → Perspective's ⚡ Auto as a step: leaning walls made upright and level, cut to a clean rectangle. Templates in 🧥 Mockups &amp; perspective: <b>Your design on a billboard</b> and <b>Straighten a leaning building, then upscale</b>.",
@@ -5816,7 +5817,7 @@ const protoartApp = createApp({
         const ins = this.sortModels(this.installedModels.filter((m) => m.inpaint && ok(m) && this.safeModel(m)));
         const rest = (fam) => this.sortModels(this.installedModels.filter((m) => m.family === fam && !m.inpaint))
           .map((m) => ({ ...m, i2iOk: false, why: " — not an inpainting model" }));
-        const fastP = this.sortModels(this.installedModels.filter((m) => m.engine === "mlx" && FAST_INPAINT.includes(m.family))).map((m) => ({ ...m, i2iOk: true }));
+        const fastP = [...this.fastPaintModels(), ...this.fastPaintHidden()];
         return [
           { name: "🎯 Inpainting models · made for filling in what you paint", models: ins.map((m) => ({ ...m, i2iOk: true })) },
           { name: "⚡ Fast engine · 🖌 fills what you paint (strength 1.0 redraws it from scratch)", models: fastP },
@@ -5825,8 +5826,7 @@ const protoartApp = createApp({
         ].filter((g) => g.models.length);
       }
       const mark = (list) => list.map((m) => ({ ...m, i2iOk: ok(m) }));
-      const fastPaint = this.sortModels(this.installedModels.filter((m) => m.engine === "mlx" && FAST_INPAINT.includes(m.family)))
-        .map((m) => ({ ...m, i2iOk: true }));  // 🖌 Inpaint with Z-Image Turbo (any-model inpainting: mlx_inpaint)
+      const fastPaint = [...this.fastPaintModels(), ...this.fastPaintHidden()];  // 🖌 Inpaint with Z-Image Turbo (any-model inpainting: mlx_inpaint)
       if (this.form.i2i_mode === "inpaint" && fastPaint.length) {
         const sd = [
           { name: "SD 1.5 · inpaint", models: mark(this.sortModels(this.installedModels.filter((m) => m.family === "sd15" && !m.inpaint))) },
@@ -16225,6 +16225,16 @@ const protoartApp = createApp({
     },
     editModel() {  // the model Edit with words uses
       return this.models.find((m) => m.id === "flux2_klein_mlx_q4") || null;
+    },
+    fastPaintModels() {  // 🖌 the fast-engine models that inpaint: installed ones, and your own FLUX.2 Klein files always (as ✨ Edit with words lists them)
+      const list = this.installedModels.filter((m) => m.engine === "mlx" && FAST_INPAINT.includes(m.family));
+      for (const k of this.editModelsOwnKlein()) if (!list.some((m) => m.id === k.id)) list.push(k);
+      return this.sortModels(list).map((m) => ({ ...m, i2iOk: true }));
+    },
+    fastPaintHidden() {  // 🖌 fast-engine models that could inpaint but are hidden (marked NSFW / People with Hide on): said, not shown
+      const own = new Set(this.editModelsOwnKlein().map((m) => m.id));
+      const n = this.models.filter((m) => m.engine === "mlx" && FAST_INPAINT.includes(m.family) && this.isInstalled(m) && !this.safeModel(m) && !own.has(m.id)).length;
+      return n ? [{ id: "__hidden_inpaint", label: `${n} more hidden (marked ${this.opts.hide_people ? "NSFW or People" : "NSFW"}: switch off Hide NSFW${this.opts.hide_people ? " / Hide People" : ""} at the top of Create to see ${n === 1 ? "it" : "them"})`, i2iOk: false, why: " ", cached: true }] : [];
     },
     editModelsOwnKlein() {  // 🧩 your own FLUX.2 Klein 4B / 9B files (a fine-tune or merge, e.g. a “dare merged int8”): edit like Klein
       return this.models.filter((m) => m.engine === "mlx" && m.family === "flux2" && m.klein && !KLEIN_EDIT_IDS.includes(m.id) && this.isInstalled(m));

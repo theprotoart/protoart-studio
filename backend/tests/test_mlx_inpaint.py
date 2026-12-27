@@ -57,3 +57,8 @@ def test_picking_a_fast_model_stays_in_inpaint():
 def test_chain_inpaint_template():
     f = (ROOT / "app" / "renderer" / "flow.js").read_text()
     assert '{ id: "inpaintfast", cat: "fix", icon: "🖌"' in f and '{ type: "redraw", at: [2, 0], strength: 1.0' in f
+
+
+def test_hidden_models_said():
+    a = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert "fastPaintHidden() {" in a and a.count("...this.fastPaintHidden()]") == 2 and "for (const k of this.editModelsOwnKlein()) if (!list.some((m) => m.id === k.id)) list.push(k);" in a
