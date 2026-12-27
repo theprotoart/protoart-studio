@@ -320,6 +320,7 @@ function defaultForm() {
     graft: "all",       // 🌗 from the edit take: "all", "light" (keep the original's light), "texture" (keep its colours too)
     cast_fix: false,    // 🎨 take off the colour cast the extra pictures put over the whole result
     ref_areas: [],      // 📍 where each extra picture acts in your picture ("any", "face", "body", "top"…), edit_refs' order
+    pic_likeness: 1,    // 💪 Likeness of your own picture (Picture 1) in Edit with words: 0.5–2, 1 = as the model does it
     ref_weights: [],    // 💪 Likeness of each extra picture (0–2, 1 = as the model does it), in edit_refs' order
     edit_refs: [],      // ✨ Edit with words: extra pictures to take a style, object or outfit from (🧩 Combine: what to add)
     keep_faces: true,  // ✨ Edit with words: each face redone close-up so it stays like the original
@@ -2599,6 +2600,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>💪 Keep your picture's likeness</b> (Image to image → ✨ Edit with words, under the options; ⛓ Chain's Edit step: 💪 Keep its likeness): how firmly the edit holds on to your picture, its face, expression, shapes and colours, through every step. Turn it up (1.3–1.6) when the result drifts into someone generic, e.g. a drawing made into a photo with a realism LoRA. FLUX.2 Klein (your own Klein files too), FLUX 3 Klein and FIBO 2.0.",
               "<b>🖌 Your own FLUX.2 Klein files in Inpaint</b>: your Klein 4B / 9B files (fine-tunes, merges) are in Inpaint's ⚡ Fast engine list, as in ✨ Edit with words, also when they're marked NSFW and Hide NSFW is on. Other fast models hidden that way are counted at the end of the list.",
               "<b>⛓ Inpaint in Chain</b>: the new template <b>🖌 Inpaint: paint a part, redraw only it</b> (📚 Templates → 🩹 Fix &amp; restore): 🎯 Select (press 🖌 to paint the part, or say what it is) → 🔄 Redraw at Change 100% with your words. Pick Z-Image, FLUX.2 Klein, Krea 2, FLUX.1, ERNIE or an SD model in the Redraw step.",
               "<b>🖌 Inpaint with ⚡ FLUX.2 Klein (4B, 9B and Base), Z-Image, Krea 2, FLUX.1 and ERNIE</b>, the Turbo models and the full ones (Z-Image Base, Krea 2 Raw, FLUX.1 Dev, ERNIE-Image Base) (Image to image → 🩹 Fix and extend → 🖌 Inpaint: pick one in the model list's ⚡ Fast engine group): paint over what to change, say what goes there (“realistic glasses”), and only the painted part is drawn, fitting the light and colours around it. It works the way Draw Things inpaints with any model: at every step, everything outside the paint is put back to your picture, so the model sees the real surroundings all the way. Strength 1.0 draws the painted part from scratch; lower keeps more of what was there. Outside the paint your picture's own pixels are kept.",
@@ -13730,10 +13732,15 @@ const protoartApp = createApp({
       if (this.editModelId() === "h3_image") return "";
       return (this.form.edit_refs || []).map((_, i) => this.refRoleWords(i)).filter(Boolean).join(" ");
     },
+    picLikenessOn(id) {  // 💪 Picture 1's Likeness: the edit models that share attention with your picture (not Krea 2: its own boosts)
+      const f = this.likenessFamily(id);
+      return !!f && f !== "krea2";
+    },
     likenessArgs() {  // what the Edit with words job gets for the extra pictures' roles and Likeness
       const n = Math.min((this.form.edit_refs || []).length, this.editRefMax());
       const roles = Array.from({ length: n }, (_, i) => this.h3RoleOf(i + 1));
       const out = { ref_roles: roles, cast_fix: !!this.form.cast_fix };
+      if (this.picLikenessOn() && Math.abs((+this.form.pic_likeness || 1) - 1) > 1e-3) out.picture_likeness = +this.form.pic_likeness;
       if (this.likenessFamily()) out.ref_weights = Array.from({ length: n }, (_, i) => this.refWeight(i));
       if (this.areaFamily()) out.ref_areas = Array.from({ length: n }, (_, i) => this.refArea(i));
       return out;

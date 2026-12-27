@@ -3937,3 +3937,7 @@ button.cmp-key.add { opacity: .75; }
 .fn-m3-colours { display: flex; flex-wrap: wrap; gap: 4px; }
 .fn-m3-dot { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); }
 .fn-m3-dot.on { outline: 2px solid #e8d48a; outline-offset: 1px; }
+
+/* 💪 Picture 1's likeness (Image to image's Edit with words, Chain's Edit step) */
+.pic-likeness, .fn-pic-like { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pic-likeness input[type=range], .fn-pic-like input[type=range] { flex: 1; min-width: 90px; }

@@ -9797,9 +9797,11 @@ class Engine:
         # 💪 Likeness per picture for the worker: your picture (Picture 1) at 1, each extra picture at its weight, a face
         # close-up at the weight of the picture it came from
         ref_weights = None
-        if likeness and refweights.needed(likeness):
-            ref_weights = [1.0] + [likeness[min(int(im.info.get("protoart_src", i)), len(likeness) - 1)]
-                                   for i, im in enumerate(ref_imgs)]
+        # 💪 your picture's own Likeness (Picture 1): higher holds on to its face and look through every step
+        pic_like = refweights.clean_weights([args.get("picture_likeness", 1.0)], 1)[0] if combine is None and not krea else 1.0
+        if (likeness and refweights.needed(likeness)) or abs(pic_like - 1.0) > 1e-3:
+            ref_weights = [pic_like] + [likeness[min(int(im.info.get("protoart_src", i)), len(likeness) - 1)]
+                                        for i, im in enumerate(ref_imgs)]
         # 📍 where each extra picture acts in your picture ("any" = everywhere); the boxes are found on the picture as
         # it goes to the model, just before it does
         areas = [str(a or "any") for a in (args.get("ref_areas") or [])] if combine is None else []

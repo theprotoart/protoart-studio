@@ -2563,6 +2563,11 @@
               <textarea v-model="n.prompt" rows="3" @change="flowIsIllusion(n) && flowIllusionFromWords(n); flowSave()"
                         :placeholder="n.type === 'handfix' ? (n.part === 'feet' ? 'What the feet are doing (optional), e.g. bare feet on the sand' : n.part === 'limbs' ? 'The pose (optional), e.g. sitting cross-legged' : 'What the hands are doing (optional), e.g. holding a cup') : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
               <div class="fn-grip" title="Drag down to make the words box taller, so you can see all of it (double-click: back to normal)" @pointerdown.stop.prevent="flowResizeNode($event, n, 's')" @dblclick.stop="flowResetSize(n, 's')"></div>
+              <div v-if="n.type === 'edit' && !flowIsIllusion(n) && picLikenessOn(n.model)" class="fn-row fn-pic-like" @pointerdown.stop title="💪 How firmly the edit holds on to the picture coming in: its face, expression, shapes and colours, through every step. 1 = as the model does it; higher = closer (when a style or realism LoRA turns it into someone generic); lower = freer. Double-click for 1">
+                <span class="hint">💪 Keep its likeness</span>
+                <input type="range" min="0.5" max="2" step="0.05" :value="n.picLikeness || 1" :disabled="flow.running" @input="n.picLikeness = +$event.target.value" @change="flowSave()" @dblclick="n.picLikeness = 1; flowSave()" aria-label="Keep its likeness">
+                <b>{{ (+(n.picLikeness || 1)).toFixed(2) }}</b>
+              </div>
               <div v-if="flowIsIllusion(n)" class="fn-illusion" @pointerdown.stop>
                 <div class="fn-ill-head">🌀 Hidden picture <span class="hint">the same steps as Image to image → 🔤 Fill a shape → 🌀 Hidden picture</span></div>
                 <div class="fn-ill-step"><b>1</b> Pick a shape</div>
@@ -6390,6 +6395,12 @@
             <input type="checkbox" v-model="form.match_colors"> 🎨 Keep the original's colours <span class="hint">(for edits that shouldn't change the colours)</span></label>
           <label class="check" title="After the edit, the app lines the result up with your picture, finds what really changed (not the model's slight colour drift or softening) and puts every other pixel back from the original, with a soft 5-pixel edge. Edits in a row stay sharp. A change to the whole picture (new light, another season) is left as the model made it. Also used by Chain's Edit with words steps. (AVS Pixel Perfect, MIT)">
             <input type="checkbox" :checked="form.pixel_keep !== false" @change="form.pixel_keep = $event.target.checked"> 🧷 Keep the untouched parts pixel-perfect <span class="hint">(only what changed comes from the model)</span></label>
+          <div v-if="picLikenessOn()" class="row pic-likeness" title="💪 How firmly the edit holds on to your picture (Picture 1): its face, expression, shapes and colours, through every step. 1 = as the model does it; higher = closer to your picture (when a style or realism LoRA turns it into someone generic); lower = freer. Double-click for 1">
+            <span class="hint">💪 Keep your picture's likeness</span>
+            <input type="range" min="0.5" max="2" step="0.05" :value="form.pic_likeness || 1" @input="form.pic_likeness = +$event.target.value" @dblclick="form.pic_likeness = 1" aria-label="Keep your picture's likeness">
+            <b>{{ (+(form.pic_likeness || 1)).toFixed(2) }}</b>
+            <span class="hint">{{ (form.pic_likeness || 1) > 1.05 ? 'closer to your picture' : (form.pic_likeness || 1) < 0.95 ? 'freer' : 'as the model does it' }}</span>
+          </div>
           <template v-if="editModelId() === 'h3_image'">
             <label>🧩 Compose with pictures <span class="hint">optional · pick a starting point, add the pictures, set what each one brings, then ✍ Write the prompt. Without one, just describe the change in the prompt (or use a Quick edit, like 🚶 Remove people) and press ✨ Edit</span></label>
             <div class="seg seg-wrap edit-recipes">

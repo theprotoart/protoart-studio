@@ -870,6 +870,10 @@ const CHECK = `
                                              if (!got || got[0] !== "generate" || got[1].mask !== "data:image/png;base64,AAAA" || got[1].strength !== 1) window.__errors.push("chain-mockup3d: inpaint args " + JSON.stringify(got && [got[0], got[1].strength, !!got[1].mask])); } }],
       ["i2i-inpaint-list", async (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "inpaint"; await vm.$nextTick(); const g = vm.i2iModelGroups;
                                       if (!Array.isArray(g)) window.__errors.push("i2i-inpaint-list: no groups"); vm.form.i2i_mode = "edit"; await vm.$nextTick(); }],
+      ["pic-likeness", async (vm) => { vm.tab = "i2i"; vm.form.i2i_mode = "edit"; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
+                                      if (vm.picLikenessOn() && !document.querySelector(".pic-likeness")) window.__errors.push("pic-likeness: no slider in Edit with words");
+                                      vm.form.pic_likeness = 1.5; const a = vm.likenessArgs(); if (vm.picLikenessOn() && a.picture_likeness !== 1.5) window.__errors.push("pic-likeness: not sent " + JSON.stringify(a));
+                                      vm.form.pic_likeness = 1; }],
       ["mock3d-library", async (vm) => { vm.queue = []; vm.gm3.open = true; await vm.$nextTick(); vm.libPicker.open = true; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
                                       const lp = document.querySelector(".lib-pick-back"), m3 = document.querySelector(".m3d-back");
                                       const z = (el) => +getComputedStyle(el).zIndex || 0;

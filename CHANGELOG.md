@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.53 (not released yet: test builds)
+- 💪 Picture 1's Likeness: `picture_likeness` (0.5–2) becomes the first weight of the refweights plan (`ref_weights = [pic_like] + …`), in Image to image's Edit with words (`form.pic_likeness`, `picLikenessOn`: Klein, FLUX 3, FIBO 2, not Krea 2) and Chain's Edit step (`n.picLikeness`, in its signature).
 - Fixed: Inpaint with FLUX.2 Klein (and your own Klein files) stopped at the image-to-image check (“For FLUX.2 or FLUX 3 Klein use ✨ Edit with words”): a Klein job with a painted mask now goes on to `mlx_inpaint`.
 - Inpaint's fast list (`fastPaintModels`) always includes your own Klein files (`editModelsOwnKlein`, as Edit with words does; a client's NSFW-marked 9B merge was hidden by Hide NSFW); other hidden ones are counted (`fastPaintHidden`).
 - Chain template `inpaintfast` (Fix & restore): Picture → Select (“the eyes”, or painted) → Redraw at strength 1.0 (“realistic glasses”), preferring Z-Image Turbo, then Klein 9B / 4B, Krea 2, SDXL, SD 1.5; the Select's mask reaches `generate`, which now inpaints on the fast engine (smoke check).
