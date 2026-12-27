@@ -1960,7 +1960,7 @@ try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent
 // Same list as engine.REGIONS_BY_PARTS.
 const REGIONS_BY_PARTS = ["flux", "ernie", "flux2", "zimage", "qwen21", "krea2"];
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
-const FAST_INPAINT = ["zimage", "krea2", "flux", "ernie"];  // 🖌 fast-engine models that fill a painted area (backend mlx_inpaint.FAMILIES)
+const FAST_INPAINT = ["zimage", "krea2", "flux", "ernie", "flux2"];  // 🖌 fast-engine models that fill a painted area (backend mlx_inpaint.FAMILIES)
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2", "moss"];  // (FLUX.2 Klein: 🔄 Change it with its picture as the start, mflux 0.24)
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
 // (set: what "Use these settings" applies; small: the size on Macs under 14 GB)
@@ -2599,7 +2599,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
-              "<b>🖌 Inpaint with ⚡ Z-Image, Krea 2, FLUX.1 and ERNIE</b>, the Turbo models and the full ones (Z-Image Base, Krea 2 Raw, FLUX.1 Dev, ERNIE-Image Base) (Image to image → 🩹 Fix and extend → 🖌 Inpaint: pick one in the model list's ⚡ Fast engine group): paint over what to change, say what goes there (“realistic glasses”), and only the painted part is drawn, fitting the light and colours around it. It works the way Draw Things inpaints with any model: at every step, everything outside the paint is put back to your picture, so the model sees the real surroundings all the way. Strength 1.0 draws the painted part from scratch; lower keeps more of what was there. Outside the paint your picture's own pixels are kept.",
+              "<b>🖌 Inpaint with ⚡ FLUX.2 Klein (4B, 9B and Base), Z-Image, Krea 2, FLUX.1 and ERNIE</b>, the Turbo models and the full ones (Z-Image Base, Krea 2 Raw, FLUX.1 Dev, ERNIE-Image Base) (Image to image → 🩹 Fix and extend → 🖌 Inpaint: pick one in the model list's ⚡ Fast engine group): paint over what to change, say what goes there (“realistic glasses”), and only the painted part is drawn, fitting the light and colours around it. It works the way Draw Things inpaints with any model: at every step, everything outside the paint is put back to your picture, so the model sees the real surroundings all the way. Strength 1.0 draws the painted part from scratch; lower keeps more of what was there. Outside the paint your picture's own pixels are kept.",
               "<b>🧷 Billboards and 📐 Straighten in Chain</b>: <b>🧷 Place on a billboard or sign</b> lays your design onto a billboard, sign, TV screen or poster in a photo, in its perspective and light (no AI): a 🎯 Select (“the billboard”) goes into its In, your design into its Design; ⚙ Fit (fill, whole design, stretch) and how much of the billboard's light and shade shows. <b>📐 Straighten (perspective)</b> is Tools → Perspective's ⚡ Auto as a step: leaning walls made upright and level, cut to a clean rectangle. Templates in 🧥 Mockups &amp; perspective: <b>Your design on a billboard</b> and <b>Straighten a leaning building, then upscale</b>.",
               "<b>🧥 3D Mockup and 📷 New camera angle in Chain</b>: two new steps (＋ Add a step → Tool → Mockups &amp; angles) and a new template group, <b>🧥 Mockups &amp; angles</b>: your picture on a 3D T-shirt (two views), a pattern all over a 3D hoodie, new camera angles (three-quarter, side and back), and a new angle then on a T-shirt. The 🧥 step prints the picture on a garment like Tools → 3D Mockup (no AI); its ⚙ settings choose the garment, front / back / all over, the view, colour, fabric, light, size and shape. The 📷 step redraws the subject from another side, height or distance with FLUX.2 Klein, as Image to image → Camera angle.",
               "<b>Fixed</b>: 📚 picking a picture from the Library in 🧥 3D Mockup (and the 3D viewer) opened the Library behind the window. It opens in front now.",
@@ -16126,6 +16126,8 @@ const protoartApp = createApp({
         const e = this.editModelId();
         return KLEIN_EDIT_IDS.includes(e) || !this.isKleinEdit(e) ? e : "edit:" + e;  // (your Klein file: its ✨ Edit with words entry)
       }
+      if (this.form.i2i_mode === "inpaint" && this.currentModel && this.currentModel.engine === "mlx" && FAST_INPAINT.includes(this.currentModel.family))
+        return this.form.model;  // 🖌 (a fast-engine model doing the painted part)
       if (this.i2iInpaintOnly) return (this.inpaintModel || {}).id || "";
       return this.form.model;
     },
@@ -16176,6 +16178,11 @@ const protoartApp = createApp({
       if (id === "flux3_klein_mlx_q4") {  // FLUX 3 Image Klein: ✨ Edit with words (not Expand or inpaint)
         this.form.edit_model = id;
         if (!["edit", "camera", "combine"].includes(this.form.i2i_mode)) this.setI2iMode("edit");
+        return;
+      }
+      if (this.form.i2i_mode === "inpaint" && m && m.engine === "mlx" && FAST_INPAINT.includes(m.family) && !ownEdit) {
+        this.selectModel(id);  // 🖌 a fast-engine model fills what you paint (stays in Inpaint: mlx_inpaint)
+        this.status = `🖌 ${(m.label || "").split(" · ")[0]} fills what you paint: paint over the part, say what goes there, strength 1.0 redraws it from scratch`;
         return;
       }
       if (KLEIN_EDIT_IDS.includes(id) || ownEdit) {  // (the ready-made Kleins, and your own Klein file's edit entry)

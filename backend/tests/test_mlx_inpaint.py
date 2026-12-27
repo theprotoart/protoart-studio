@@ -17,7 +17,7 @@ def test_mask_grid():
     m = Image.new("L", (512, 512), 0); ImageDraw.Draw(m).rectangle((0, 0, 255, 511), fill=255); m.save(p)
     g = mlx_inpaint.mask_grid(str(p), 64, 64, blur=1.0)
     assert g.shape == (64, 64) and g[32, 5] > 0.99 and g[32, 60] < 0.01 and 0.2 < g[32, 32] < 0.8  # (soft edge)
-    assert set(mlx_inpaint.FAMILIES) == {"zimage", "krea2", "flux", "ernie"} and mlx_inpaint.latent_creator("qwen21") is None
+    assert set(mlx_inpaint.FAMILIES) == {"zimage", "krea2", "flux", "ernie", "flux2"} and mlx_inpaint.latent_creator("qwen21") is None
 
 
 def test_wired_up():
@@ -25,7 +25,7 @@ def test_wired_up():
     a = (ROOT / "app" / "renderer" / "app.js").read_text(); mi = (ROOT / "backend" / "mlx_inpaint.py").read_text()
     assert "mlx_inpaint.masked_steps(m, self.family" in w and "with inpaint:" in w
     assert 'req.update(inpaint_mask=paint["path"]' in e and 'Image.composite(image, paint["picture"].convert("RGB"), paint["mask"])' in e
-    assert '"_mlx_mask": mask' in e and 'const FAST_INPAINT = ["zimage", "krea2", "flux", "ernie"]' in a and "fastInpaint" in a
+    assert '"_mlx_mask": mask' in e and 'const FAST_INPAINT = ["zimage", "krea2", "flux", "ernie", "flux2"]' in a and "fastInpaint" in a
     # mflux calls scheduler.step(noise=…, timestep=…, latents=…): the wrapper keeps those names
     assert "def step(self, noise, timestep, latents, **kw)" in mi and "grid.reshape((1,) * (enc.ndim - 2) + (gh, gw))" in mi
 
@@ -40,6 +40,15 @@ def test_full_models_too():
     import engine
     import mlx_inpaint
     ms = engine.all_models()
-    for mid in ("zimage_base_mlx_q4", "krea2_raw_mlx_q4", "flux_dev_mlx_q4", "ernie_base_mlx_q4"):
+    for mid in ("zimage_base_mlx_q4", "krea2_raw_mlx_q4", "flux_dev_mlx_q4", "ernie_base_mlx_q4", "flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4"):
         if mid in ms:
             assert ms[mid].get("engine") == "mlx" and ms[mid]["family"] in mlx_inpaint.FAMILIES, mid
+
+
+def test_picking_a_fast_model_stays_in_inpaint():
+    a = (ROOT / "app" / "renderer" / "app.js").read_text(); h = (ROOT / "app" / "renderer" / "index.html").read_text()
+    i = a.index('if (this.form.i2i_mode === "inpaint" && m && m.engine === "mlx" && FAST_INPAINT.includes(m.family) && !ownEdit)')
+    assert i < a.index("if (KLEIN_EDIT_IDS.includes(id) || ownEdit)") and "this.selectModel(id);  // 🖌" in a
+    assert "editModel() && form.i2i_mode !== 'inpaint'" in h
+    mi = (ROOT / "backend" / "mlx_inpaint.py").read_text()
+    assert "def _flux2_latents(" in mi and "Hl.bn_normalize_vae_encoded_latents(lc.patchify_latents(enc)" in mi
