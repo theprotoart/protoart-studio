@@ -874,6 +874,53 @@ const CHECK = `
                                       if (vm.picLikenessOn() && !document.querySelector(".pic-likeness")) window.__errors.push("pic-likeness: no slider in Edit with words");
                                       vm.form.pic_likeness = 1.5; const a = vm.likenessArgs(); if (vm.picLikenessOn() && a.picture_likeness !== 1.5) window.__errors.push("pic-likeness: not sent " + JSON.stringify(a));
                                       vm.form.pic_likeness = 1; }],
+      ["brush-accuracy", async (vm) => {
+        // 🖌 Compose's brush (Place on a surface / Double exposure): a pointer press at a known spot → where the mask darkens
+        const mk = async (w, h, col) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.fillStyle = col; x.fillRect(0, 0, w, h); return createImageBitmap(c); };
+        vm.paint = null; vm.cpsOpen("double", ""); vm.cpsSet("base", await mk(900, 600, "#246"), "", "a.jpg"); vm.cpsSet("top", await mk(900, 600, "#c84"), "", "b.jpg");
+        await new Promise((r) => setTimeout(r, 400)); vm.cps.painting = true; vm.cps.o.brushHide = true; vm.cps.o.brush = 0.03; await vm.$nextTick();
+        const res = [];
+        for (const z of [1, 0.5, 2]) {
+          vm.cps.zoom = z; vm.cpsMaskClear ? vm.cpsMaskClear() : null; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 120));
+          const cv = vm.$refs.cpsCanvas, st = document.querySelector(".cps-stage"), b = cv.getBoundingClientRect();
+          const fx = 0.3, fy = 0.6, X = b.left + b.width * fx, Y = b.top + b.height * fy;
+          const ev = (t, x, y) => new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 1, buttons: t === "pointerup" ? 0 : 1 });
+          const hit = document.elementFromPoint(X, Y);
+          (hit && st.contains(hit) ? hit : st).dispatchEvent(ev("pointerdown", X, Y)); window.dispatchEvent(ev("pointerup", X, Y));
+          const d = vm.cpsMaskDarkest();
+          res.push({ z, inView: !!(hit && st.contains(hit)), got: d && [+d[0].toFixed(3), +d[1].toFixed(3), d[2]] });
+          if (!d || Math.abs(d[0] - fx) > 0.01 || Math.abs(d[1] - fy) > 0.01) window.__errors.push("brush-accuracy: compose zoom " + z + " painted at " + JSON.stringify(d) + " not " + fx + "," + fy);
+        }
+        // a quick stroke (two far-apart pointer moves): painted all the way between, not in separate dots
+        vm.cps.zoom = 1; vm.cpsMaskClear(); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 100));
+        { const cv = vm.$refs.cpsCanvas, st = document.querySelector(".cps-stage"), b = cv.getBoundingClientRect();
+          const P = (fx, fy) => [b.left + b.width * fx, b.top + b.height * fy];
+          const ev = (t, [x, y]) => new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 1, buttons: t === "pointerup" ? 0 : 1 });
+          st.dispatchEvent(ev("pointerdown", P(0.2, 0.5))); window.dispatchEvent(ev("pointermove", P(0.5, 0.5))); window.dispatchEvent(ev("pointermove", P(0.8, 0.5))); window.dispatchEvent(ev("pointerup", P(0.8, 0.5)));
+          const v = [0.2, 0.3, 0.35, 0.42, 0.5, 0.6, 0.65, 0.72, 0.8].map((x) => vm.cpsMaskAt(x, 0.5));
+          res.push({ stroke: v });
+          if (Math.max(...v) > 130) window.__errors.push("brush-accuracy: a quick stroke left gaps / too faint " + JSON.stringify(v)); }
+        vm.cpsClose();
+        // 🖌 Image to image's brush (Inpaint, Edit with words, 🧷 Wrap, Keep what I paint): at Fit, zoomed in and moved
+        { const c = document.createElement("canvas"); c.width = 800; c.height = 600; const x = c.getContext("2d"); x.fillStyle = "#678"; x.fillRect(0, 0, 800, 600);
+          const url = c.toDataURL(), oldUrl = vm.fileUrl; vm.fileUrl = (p) => (p === "/tmp/brush.png" ? url : oldUrl(p));
+          vm.tab = "i2i"; vm.setI2iMode("inpaint"); vm.form.init_image = "/tmp/brush.png"; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 500));
+          vm.setMaskTool("brush"); vm.mask.size = 20;
+          for (const [z, pan] of [[1, [0, 0]], [2, [0, 0]], [3, [-120, -60]]]) {
+            vm.maskClear(); vm.zoom.i2iSrc.z = z; vm.zoom.i2iSrc.x = pan[0]; vm.zoom.i2iSrc.y = pan[1]; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 120));
+            const cv = vm.$refs.maskCanvas, b = cv.getBoundingClientRect();
+            const vis = cv.parentElement.closest(".i2i-src, .mask-editor") || cv.parentElement; const vb = vis.getBoundingClientRect();
+            const X = Math.max(b.left, vb.left) + 40, Y = Math.max(b.top, vb.top) + 40;  // (a spot that's on screen)
+            const fx = (X - b.left) / b.width, fy = (Y - b.top) / b.height;
+            const ev = (t) => new PointerEvent(t, { clientX: X, clientY: Y, bubbles: true, pointerId: 2, buttons: t === "pointerup" ? 0 : 1 });
+            cv.dispatchEvent(ev("pointerdown")); cv.dispatchEvent(ev("pointerup"));  // (a made-up pointer: its capture is refused, the stroke still paints)
+            const g = cv.getContext("2d"), px = Math.round(fx * cv.width), py = Math.round(fy * cv.height);
+            const a = g.getImageData(px, py, 1, 1).data[3], off = g.getImageData(Math.min(cv.width - 1, px + 60), py, 1, 1).data[3];
+            res.push({ i2i: z, a, off, w: cv.width, h: cv.height, b: [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)], X: Math.round(X), Y: Math.round(Y), hit: (document.elementFromPoint(X, Y) || {}).tagName, tool: vm.mask.tool, data: !!vm.mask.data });
+            if (a < 200 || off > 0) window.__errors.push("brush-accuracy: Image to image brush at zoom " + z + " painted " + a + " under the pointer, " + off + " beside it");
+          }
+          vm.zoomReset("i2iSrc"); vm.maskClear(); vm.fileUrl = oldUrl; vm.form.init_image = ""; }
+        console.error("BRUSH " + JSON.stringify(res)); }],
       ["mock3d-library", async (vm) => { vm.queue = []; vm.gm3.open = true; await vm.$nextTick(); vm.libPicker.open = true; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
                                       const lp = document.querySelector(".lib-pick-back"), m3 = document.querySelector(".m3d-back");
                                       const z = (el) => +getComputedStyle(el).zIndex || 0;

@@ -387,12 +387,23 @@
           mx.fillStyle = "#fff"; mx.fillRect(0, 0, W, H);
           if (prev) mx.drawImage(prev, 0, 0, W, H);
         }
+        // each press paints at once (a firm centre, a soft edge), and a quick stroke is filled in between the pointer's
+        // points (it used to leave a dot at each one, faint, so strokes looked like they hadn't registered)
+        let last = null;
+        const dabAt = (mx, px, py, r, col) => {
+          const g = mx.createRadialGradient(px, py, 0, px, py, r);
+          g.addColorStop(0, `rgba(${col},0.85)`); g.addColorStop(0.55, `rgba(${col},0.55)`); g.addColorStop(1, `rgba(${col},0)`);
+          mx.fillStyle = g; mx.beginPath(); mx.arc(px, py, r, 0, Math.PI * 2); mx.fill();
+        };
         const dab = (e) => {
           const [x, y] = this.cpsPoint(e), mx = S.mask.getContext("2d"), r = Math.max(4, c.o.brush * Math.max(W, H));
-          const g = mx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r);
-          const col = c.o.brushHide ? "0,0,0" : "255,255,255";
-          g.addColorStop(0, `rgba(${col},0.35)`); g.addColorStop(0.6, `rgba(${col},0.2)`); g.addColorStop(1, `rgba(${col},0)`);
-          mx.fillStyle = g; mx.beginPath(); mx.arc(x * W, y * H, r, 0, Math.PI * 2); mx.fill();
+          const col = c.o.brushHide ? "0,0,0" : "255,255,255", px = x * W, py = y * H;
+          if (last) {
+            const dist = Math.hypot(px - last[0], py - last[1]), step = Math.max(1, r * 0.3), n = Math.floor(dist / step);
+            for (let i = 1; i <= n; i++) dabAt(mx, last[0] + ((px - last[0]) * i) / (n + 1), last[1] + ((py - last[1]) * i) / (n + 1), r, col);
+          }
+          dabAt(mx, px, py, r, col);
+          last = [px, py];
           c.saved = null;
           this.cpsDraw();
         };
@@ -402,6 +413,18 @@
         const up = () => { window.removeEventListener("pointermove", dabRing); window.removeEventListener("pointerup", up); };
         window.addEventListener("pointermove", dabRing);
         window.addEventListener("pointerup", up);
+      },
+      cpsMaskAt(fx, fy) {  // (for the checks) the brushing's value at a point (255 = untouched)
+        if (!S.mask) return 255;
+        return S.mask.getContext("2d").getImageData(Math.round(fx * (S.mask.width - 1)), Math.round(fy * (S.mask.height - 1)), 1, 1).data[0];
+      },
+      cpsMaskDarkest() {  // (for the checks) where the brushing is strongest: [x, y] in 0-1 of the picture and its value
+        if (!S.mask) return null;
+        const W = S.mask.width, H = S.mask.height, d = S.mask.getContext("2d").getImageData(0, 0, W, H).data;
+        let best = 256, bx = 0, by = 0, sx = 0, sy = 0, n = 0;
+        for (let i = 0; i < W * H; i++) { const v = d[i * 4]; if (v < best) { best = v; bx = i % W; by = (i / W) | 0; } }
+        for (let i = 0; i < W * H; i++) if (d[i * 4] <= best + 2) { sx += i % W; sy += (i / W) | 0; n++; }
+        return n ? [sx / n / W, sy / n / H, best] : [bx / W, by / H, best];
       },
       // ↶ brush undo: the brushing as it was before each stroke (and before clear), up to 30 back
       cpsMaskKeep(copy) {

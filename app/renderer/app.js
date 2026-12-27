@@ -2600,6 +2600,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>Fixed: 🖌 brushing in 🧪 Compose</b> (Place on a surface, Double exposure): each dab painted only faintly and a quick stroke left separate dots, so strokes seemed not to register. A press now paints at once and a stroke is filled in all the way. Image to image's brush (Inpaint, 🧷 Wrap, Edit with words) checked at every zoom; a pen or trackpad stroke can no longer be dropped at its start.",
               "<b>💪 Keep your picture's likeness</b> (Image to image → ✨ Edit with words, under the options; ⛓ Chain's Edit step: 💪 Keep its likeness): how firmly the edit holds on to your picture, its face, expression, shapes and colours, through every step. Turn it up (1.3–1.6) when the result drifts into someone generic, e.g. a drawing made into a photo with a realism LoRA. FLUX.2 Klein (your own Klein files too), FLUX 3 Klein and FIBO 2.0.",
               "<b>🖌 Your own FLUX.2 Klein files in Inpaint</b>: your Klein 4B / 9B files (fine-tunes, merges) are in Inpaint's ⚡ Fast engine list, as in ✨ Edit with words, also when they're marked NSFW and Hide NSFW is on. Other fast models hidden that way are counted at the end of the list.",
               "<b>⛓ Inpaint in Chain</b>: the new template <b>🖌 Inpaint: paint a part, redraw only it</b> (📚 Templates → 🩹 Fix &amp; restore): 🎯 Select (press 🖌 to paint the part, or say what it is) → 🔄 Redraw at Change 100% with your words. Pick Z-Image, FLUX.2 Klein, Krea 2, FLUX.1, ERNIE or an SD model in the Redraw step.",
@@ -11247,6 +11248,9 @@ const protoartApp = createApp({
       ctx.arc(b.x, b.y, (this.mask.size * b.k) / 2, 0, Math.PI * 2);
       ctx.fill();
     },
+    maskCapture(e) {  // keep the stroke going when the pointer leaves the picture (never let a refused capture stop the stroke)
+      try { e.target.setPointerCapture?.(e.pointerId); } catch (_) { /* (a pen or trackpad pointer that's already gone) */ }
+    },
     maskDown(e) {
       if (!this.$refs.maskCanvas) return;
       const tool = this.mask.tool || "brush";
@@ -11257,19 +11261,19 @@ const protoartApp = createApp({
         const ctx = this.$refs.maskCanvas.getContext("2d"), cv = this.$refs.maskCanvas;
         this._healSel = ctx.getImageData(0, 0, cv.width, cv.height);
         ctx.clearRect(0, 0, cv.width, cv.height);
-        e.target.setPointerCapture?.(e.pointerId);
+        this.maskCapture(e);
         this.mask.painting = true;
         this.mask.erase = false;
         this.mask.last = p;
         this.maskDraw(p, p);
       } else if (tool === "brush" || tool === "erase") {
-        e.target.setPointerCapture?.(e.pointerId);
+        this.maskCapture(e);
         this.mask.painting = true;
         this.mask.erase = tool === "erase" || sub;
         this.mask.last = p;
         this.maskDraw(p, p);
       } else if (tool === "lasso") {
-        e.target.setPointerCapture?.(e.pointerId);
+        this.maskCapture(e);
         this.sel = { tool, pts: [p], sub };
       } else if (tool === "poly") {
         if (!this.sel || this.sel.tool !== "poly") this.sel = { tool, pts: [p], sub };
@@ -11279,7 +11283,7 @@ const protoartApp = createApp({
           this.sel.pts.push(p);
         }
       } else if (tool === "object" || tool === "rect") {
-        e.target.setPointerCapture?.(e.pointerId);
+        this.maskCapture(e);
         this.sel = { tool, start: p, end: p, sub };
       } else if (tool === "wand") {
         this.wandAt(p, sub);

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.53 (released December 27, 2026: Mac and PC)
+- Fixed: Compose's brush (`cpsBrushDown`) painted 35%-strength dots only at pointer events (gaps on quick strokes): dabs at 85% centre, interpolated every 0.3 × radius. Image to image's / Chain's mask brush: `maskCapture` (a refused pointer capture no longer throws before the stroke starts). Smoke case `brush-accuracy` checks where paint lands at several zooms and that a quick stroke has no gaps.
 - 💪 Picture 1's Likeness: `picture_likeness` (0.5–2) becomes the first weight of the refweights plan (`ref_weights = [pic_like] + …`), in Image to image's Edit with words (`form.pic_likeness`, `picLikenessOn`: Klein, FLUX 3, FIBO 2, not Krea 2) and Chain's Edit step (`n.picLikeness`, in its signature).
 - Fixed: Inpaint with FLUX.2 Klein (and your own Klein files) stopped at the image-to-image check (“For FLUX.2 or FLUX 3 Klein use ✨ Edit with words”): a Klein job with a painted mask now goes on to `mlx_inpaint`.
 - Inpaint's fast list (`fastPaintModels`) always includes your own Klein files (`editModelsOwnKlein`, as Edit with words does; a client's NSFW-marked 9B merge was hidden by Hide NSFW); other hidden ones are counted (`fastPaintHidden`).

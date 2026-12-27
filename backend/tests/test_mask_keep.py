@@ -54,3 +54,10 @@ def test_chain_mockup_and_angle_steps():
         assert f'{{ id: "{t}", cat: "mockup"' in flow
     assert "async gm3Render(path, o = {})" in m3 and "this.gm3Render(path," in flow and "camPrompt(az, el, zoom, said" in flow
     assert "n.tool === 'mockup3d'" in html and "n.tool === 'angle'" in html
+
+
+def test_brushes_register():
+    c = (ROOT / "app" / "renderer" / "compose_tool.js").read_text(); a = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert "rgba(${col},0.85)" in c and "step = Math.max(1, r * 0.3)" in c
+    i = a.index("    maskDown(e) {"); j = a.index("    maskMove(e) {")
+    assert "e.target.setPointerCapture" not in a[i:j] and "this.maskCapture(e);" in a[i:j]
