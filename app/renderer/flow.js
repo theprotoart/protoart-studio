@@ -1086,6 +1086,15 @@
           ready: (this.shapeList ? this.shapeList()[0].id : ""), size: 100, rot: 0, flipH: false, flipV: false, invert: false, thrOn: false, thr: 128, solid: false, lightIsShape: false };
         return n.ill;
       },
+      flowIllInfo(n, m) {  // 🌀 its settings, kept in the picture's info (the Library shows them, as for Image to image)
+        const s = this.flowIll(n), font = s.font || "";
+        const shape = s.how === "word" ? `the word “${s.word}” (${font}${s.stack ? ", stacked" : ""})`
+          : s.how === "ready" ? (((this.shapeList ? this.shapeList() : []).find((x) => x.id === s.ready) || {}).tip || s.ready) + (s.rot ? ` · turned ${s.rot}°` : "") + (s.flipH || s.flipV ? " · flipped" : "")
+          : s.thrOn ? `the picture coming in as a black shape · Threshold ${s.thr || 128}${s.solid ? " · solid silhouette" : ""}${s.lightIsShape ? " · light parts are the shape" : ""}`
+          : `the picture coming in${n.illusionBw !== false ? " · ◐ made black and white first (if it wasn't)" : " · sent as it is"}`;
+        return this.illusionInfo({ shape, scene: n.scene, model: /^qwen21_/.test((m && m.id) || n.model || "") ? "Qwen-Image 2.1" : "FLUX.2 Klein 9B",
+                                   strength: n.recipeWeight, invert: s.invert, size: s.how !== "pic" ? s.size : 0, extra: { "Made in": "🔗 Chain" } });
+      },
       flowIllHow(n) { return (n && n.ill && n.ill.how) || "pic"; },
       flowIllDrawn(n) { return this.flowIsIllusion(n) && ["word", "ready"].includes(this.flowIllHow(n)); },
       flowIllSet(n, key, v) {
@@ -3613,7 +3622,7 @@
           return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: ip,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
-                                     ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}), ...(r && r.id === "tf_illusion" ? { illusion_bw: n.illusionBw !== false && this.flowIllHow(n) === "pic" && !(n.ill && n.ill.thrOn) } : {}),
+                                     ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}), ...(r && r.id === "tf_illusion" ? { illusion_bw: n.illusionBw !== false && this.flowIllHow(n) === "pic" && !(n.ill && n.ill.thrOn) } : {}), ...(r && r.id === "tf_illusion" && this.illusionInfo ? { recipe_opts: this.flowIllInfo(n, m) } : {}),
                                      ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
                                      face_refs: n.faceRefs !== false && refs.length > 0, pixel_keep: this.form.pixel_keep !== false, ...pick,
                                      ...(n.graft && n.graft !== "all" ? { graft: n.graft } : {}) });

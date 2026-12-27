@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_recipe_opts_kept_short():
     ro = engine.recipe_opts({"recipe_opts": {"Shape": "the word “LOVE”", "Inverted": "", "x" * 50: "y" * 200}})
     assert ro["Shape"] == "the word “LOVE”" and "Inverted" not in ro
-    assert all(len(k) <= 30 and len(v) <= 80 for k, v in ro.items())
+    assert all(len(k) <= 30 and len(v) <= 120 for k, v in ro.items())
     assert engine.recipe_opts({}) is None and engine.recipe_opts({"recipe_opts": "nope"}) is None
 
 

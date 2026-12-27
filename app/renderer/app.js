@@ -2598,6 +2598,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>🌀 Hidden picture settings in the Library</b>: a hidden picture's info (📚 Library → the picture → Picked) shows how it was made: the shape (the word and font, the ready shape, or your picture and its ⬛ Threshold / Solid silhouette / Light parts), the scene it's hidden in, Drawn with, 🌀 How visible (e.g. 0.45 · barely there), Size, Inverted, and whether it was turned into a black-and-white stencil first. The same for Chain's Hidden picture steps.",
               "<b>🌀 Hidden picture in Chain: the same steps as Image to image</b>. <b>1 Pick a shape</b>: 🔤 Word (type it, pick a font), ⭐ Shape (heart, star, moon…, with size, turn and flip), or 🖼 Your own (the picture cabled in, with ⬛ Threshold, Solid silhouette and Light parts are the shape, or ◐ Make it black and white first). A preview shows the shape that gets hidden. <b>2 Hide it in</b>, Draw with, 🌀 How visible with Subtle / ★ Balanced / Bold, and ⚙ More options (stacked letters, invert). A Word or a Shape needs nothing cabled in. Fixed too: a word or ready shape in Image to image was turned into a hard stencil again on FLUX.2 Klein (its softer grey guide is kept now).",
               "<b>Clearer templates</b>: the hidden-picture templates are down to two: <b>🌀 Hidden picture</b> (one picture) and <b>🌀 Hidden picture → a moving clip</b> (a short video). The old “Optical illusion: a shape hidden in a scene” did the same as Hidden picture in more steps, so it's gone. Each of these cards now starts with what you get. The logo-on-a-shirt template has a 👕 icon so it doesn't look like a hidden picture. Tips explain things in plain words, without naming other apps.",
               "<b>💬 Tips everywhere</b> (the TIPS lever): every button, list, slider and tick box now says something when you point at it. Before, about 550 of them (cards, size and level buttons, lists, the newer tools) showed nothing. Controls without a written tip explain themselves from what's around them: a card shows its title and what it does, a size or level says which setting it picks, a list what it sets and what it's on now.",
@@ -10906,12 +10907,22 @@ const protoartApp = createApp({
       const p = this.shp, w = (this.form.tf && this.form.tf.words) || {};
       const shape = p.how === "word" ? `the word “${p.word}” (${this.shapeFontOwn() || p.font}${p.stack ? ", stacked" : ""})`
         : p.how === "ready" ? (SHAPES.find((x) => x.id === p.ready) || {}).tip || p.ready : "your own shape";
-      if (this.form.edit_recipe === "tf_illusion")
-        return { "Shape": shape, "Hidden in": String(w.scene || "").trim() || "a misty pine forest at dawn with sunbeams (example)",
-                 "Inverted": p.invert ? "yes" : "", "Strength": String(this.illusionStrength()), ...(extra || {}) };
+      if (this.form.edit_recipe === "tf_illusion") {
+        const own = p.how === "own" ? (p.src ? `your picture as a black shape · Threshold ${p.thr || 128}${p.solid ? " · solid silhouette" : ""}${p.lightIsShape ? " · light parts are the shape" : ""}`
+                                             : `your own picture${this.form.illusion_bw !== false ? " · ◐ made black and white first (if it wasn't)" : " · sent as it is"}`) : "";
+        return this.illusionInfo({ shape: own || shape, scene: w.scene, model: this.illusionQwen() ? "Qwen-Image 2.1" : "FLUX.2 Klein 9B",
+                                   strength: this.illusionStrength(), invert: p.invert, size: p.how !== "own" ? p.size : 0, extra });
+      }
       return { "Shape": shape, "Filled with": String(w.material || "").trim() || "yellow flowers (example)",
                "Put on": String(w.around || "").trim() || "a green meadow (example)", "Inverted": p.invert ? "yes" : "", "Text style": this.textFx() ? this.textFx().label : "",
                "Outline": p.how === "own" ? "" : p.exact ? "✂ More accurate (2 steps)" : "⚡ Quicker (1 step)", ...(extra || {}) };
+    },
+    illusionInfo(o) {  // 🌀 Hidden picture's settings, for the picture's info in the Library (Image to image and Chain)
+      const v = Number(o.strength) || 1.25;
+      const say = v < 0.7 ? "barely there" : v < 1.1 ? "well hidden" : v <= 1.4 ? "balanced" : v <= 1.8 ? "bold" : "very bold";
+      return { "Shape": o.shape, "Hidden in": String(o.scene || "").trim() || "a misty pine forest at dawn with sunbeams (example)",
+               "Drawn with": o.model, "How visible": `${v.toFixed(2)} · ${say}`, "Size": o.size && +o.size !== 100 ? o.size + "%" : "",
+               "Inverted": o.invert ? "yes" : "", ...(o.extra || {}) };
     },
     illusionStrength() {  // 🌀 how strongly the shape shows through: 0.3 (barely there) to 2.5 (stamped on); 1.25 as its maker suggests
       const v = +this.shp.ill;
@@ -16591,6 +16602,7 @@ const protoartApp = createApp({
         out.push(r ? r.label : s.recipe);
       }
       for (const [k, v] of Object.entries(s.recipe_opts || {})) out.push(`${k}: ${v}`);
+      if (s.recipe === "tf_illusion" && s.edit && s.edit.stencil) out.push("◐ Turned into a black-and-white stencil first (that's what was hidden)");
       if (s.h3_preset) out.push("🧠 Layout: " + s.h3_preset);
       if (s.h3_speed) out.push("MiniMax speed: " + ({ draft: "⚡ Draft (2 steps)", balanced: "Balanced (4 steps)", best: "★ Best (6 steps)" }[s.h3_speed] || s.h3_speed));
       if (Array.isArray(s.drawn_at)) out.push(`📐 Quick big picture: drawn at ${s.drawn_at[0]} × ${s.drawn_at[1]}, then made 2× bigger`);

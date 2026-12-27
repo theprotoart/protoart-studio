@@ -506,7 +506,7 @@ def recipe_opts(args):
     ro = args.get("recipe_opts")
     if not isinstance(ro, dict):
         return None
-    out = {str(k)[:30]: str(v)[:80] for k, v in list(ro.items())[:10] if v not in (None, "", False)}
+    out = {str(k)[:30]: str(v)[:120] for k, v in list(ro.items())[:12] if v not in (None, "", False)}
     return out or None
 
 
@@ -9714,7 +9714,9 @@ class Engine:
             raise UserError("Describe the change in the prompt, e.g. “make the jacket red” or “turn it into a watercolour”.")
         src, image = self._source_picture(args)
         image = image.convert("RGB")
+        stencilled = False
         if args.get("recipe") == "tf_illusion" and args.get("illusion_bw", True) is not False and not is_black_and_white(image):
+            stencilled = True
             # 🌀 Hidden picture works from a black-and-white shape (the Optical Illusion LoRA was trained on those): a
             # photo or a painting given as it is just came back redrawn. It's turned into a bold black-and-white
             # stencil first (its composition kept), unless “◐ Make it black and white first” is off
@@ -10125,6 +10127,8 @@ class Engine:
             settings["recipe"] = recipe
             if recipe_opts(args):
                 settings["recipe_opts"] = recipe_opts(args)
+            if recipe == "tf_illusion":  # 🌀 (shown in the Library's info: was it made black and white first?)
+                settings["edit"]["stencil"] = stencilled
         if h3:
             settings["h3_speed"] = {2: "draft", 4: "balanced"}.get(steps, "best")
         # ↺ Use these settings brings an edit back into Image to image: your picture, your own words, the extra pictures,

@@ -118,3 +118,16 @@ def test_chain_hidden_picture_same_steps_as_image_to_image():
     assert 'n.recipe === "tf_illusion" && !!n.ill && ["word", "ready"].includes(n.ill.how)' in js  # (a word needs no cable)
     app = (R / "app.js").read_text()
     assert "async shapeDraw(cv, W, H, st)" in app and "async shapeThresholdDraw(cv, src, p)" in app and 'this.shp.how === "own" } : {};' in app
+
+
+def test_hidden_picture_settings_in_library_info():
+    """🌀 The Library's info shows how a hidden picture was made: the shape (and Threshold), the scene, the model,
+    How visible, and whether it was made black and white first (Image to image and Chain)."""
+    import sys
+    sys.path.insert(0, str(R.parents[1] / "backend"))
+    app = (R / "app.js").read_text(); js = (R / "flow.js").read_text()
+    assert "illusionInfo(o) {" in app and '"How visible":' in app and '"Drawn with":' in app and "Threshold ${p.thr || 128}" in app
+    assert "Turned into a black-and-white stencil first" in app
+    assert "recipe_opts: this.flowIllInfo(n, m)" in js and "Threshold ${s.thr || 128}" in js
+    eng = (R.parents[1] / "backend" / "engine.py").read_text()
+    assert 'settings["edit"]["stencil"] = stencilled' in eng
