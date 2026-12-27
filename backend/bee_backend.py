@@ -996,6 +996,44 @@ def handle_quick(cmd, a):
                 os.remove(f)
             except OSError:
                 pass
+    if cmd == "place_surface":  # 🧷 (Chain) a design laid onto a billboard / sign / screen in a photo, in perspective
+        import uuid
+        import edits
+        import detailer
+        import place_surface
+        import pictures
+        from PIL import Image, ImageOps
+        src_path = str(a.get("path") or "")
+        photo = ImageOps.exif_transpose(Image.open(pictures.prepare(src_path))).convert("RGB")
+        design = ImageOps.exif_transpose(Image.open(pictures.prepare(str(a.get("design") or ""))))
+        W, H = photo.size
+        corners = a.get("corners")
+        if isinstance(corners, list) and len(corners) == 4:
+            q = [[float(x) * W, float(y) * H] for x, y in corners]
+        elif a.get("mask"):
+            q = place_surface.corners_from_mask(detailer.decode_mask(a["mask"], photo.size))
+            if q is None:
+                from engine import UserError
+                raise UserError("🧷 The selection is too small to place the picture on: select the billboard or sign itself.")
+        else:
+            from engine import UserError
+            raise UserError("🧷 Say where it goes: cable a 🎯 Select (e.g. “the billboard”) into Place on a surface.")
+        out = place_surface.place(photo, design, q, fit=a.get("fit") or "fill", shading=float(a.get("shading", 0.6)))
+        tmp_dir = os.path.realpath(str(paths.HOME / "adjust"))
+        os.makedirs(tmp_dir, exist_ok=True)
+        f = os.path.join(tmp_dir, f"surface_{uuid.uuid4().hex[:8]}.png")
+        out.save(f)
+        info = {"source_id": a.get("image_id"), "source_path": src_path, "editor": "Place on a surface", "settings": {}}
+        try:
+            return edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit,
+                                             extra={"place_surface": {"design": os.path.basename(str(a.get("design") or "")), "fit": a.get("fit") or "fill",
+                                                                      "shading": float(a.get("shading", 0.6)), "corners": [[round(x / W, 4), round(y / H, 4)] for x, y in q.tolist()] if hasattr(q, "tolist") else corners}},
+                                             suffix="placed")
+        finally:
+            try:
+                os.remove(f)
+            except OSError:
+                pass
     if cmd == "edit_check":
         import edits
         recs = edits.check(lambda f, info: edits.import_into_library(library, paths.IMAGES_DIR, thumbs, f, info, emit))
@@ -3272,7 +3310,7 @@ def run_side(mid, cmd, a):
 
 # quick commands that talk to a website (up to ~25 s if it's slow or blocked): run beside the reader, so the
 # app stays responsive (an unanswered Check used to leave every other button waiting)
-NET_QUICK = ("perspective_auto", "perspective_save", "style_preview_save", "select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
+NET_QUICK = ("perspective_auto", "perspective_save", "place_surface", "style_preview_save", "select_object", "film_preview", "fx_preview", "pattern_prompt", "pattern_prep", "kept_list", "sheet_crop", "save_drawing", "canvas_prep", "mockup_preview", "mockup_save", "make_shape", "papercut_preview", "civitai_inspect", "civitai_key_set", "hf_token_set", "model_inspect",
              "train_square_copies", "poselib_thumbs", "poselib_get", "pdf_prompts", "speed_report")  # (that one isn't online, but can take a while for a big folder)
 
 

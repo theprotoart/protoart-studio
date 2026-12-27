@@ -49,6 +49,8 @@
     { id: "depthmask", icon: "🎯", label: "Near / far (select by depth)", hint: "Picks the subject in front (or the background) by distance: the next ✏️ Edit with words or Redraw changes only that part" },
     { id: "normal", icon: "🧊", label: "Normal map", hint: "Which way each surface faces (RGB): for relighting in other apps, and 3-D and game textures" },
     { id: "stereo", icon: "👓", label: "Stereo 3D", hint: "A 3-D picture: red-cyan (glasses) or side by side" },
+    { id: "straighten", icon: "📐", label: "Straighten (perspective)", hint: "Leaning buildings and walls made straight, as Tools → 📐 Perspective's ⚡ Auto: the picture's own upright and level edges are found and corrected, cut to a clean rectangle. ⚙ settings: which lines, how much" },
+    { id: "surface", icon: "🧷", label: "Place on a billboard or sign", hint: "Your design laid onto a billboard, sign, screen or wall in perspective, keeping its light and shade (no AI). Cable a 🎯 Select (“the billboard”) into In and the design into Design" },
     { id: "mockup3d", icon: "🧥", label: "3D Mockup (on a T-shirt, hoodie…)", hint: "The picture printed on a 3D garment (T-shirt, hoodie, tote, cap…), front, back or all over, rendered as a photo like Tools → 🧥 3D Mockup. No AI: quick. ⚙ settings: garment, colour, fabric, light, view" },
     { id: "angle", icon: "📷", label: "New camera angle", hint: "The same subject seen from another side or height (as Image to image → 📷 Camera angle), drawn by FLUX.2 Klein. ⚙ settings: which side, how high, how close" },
     { id: "camera", icon: "🎬", label: "3D camera move (clip)", hint: "A few seconds of slow camera move from the picture and its depth (nearer things move more), saved as a video: the end of a chain" },
@@ -77,7 +79,7 @@
     { label: "Colour & look", tools: ["adjust", "gradmap", "film", "colorize", "harmonize", "fx"] },
     { label: "Cut out & shapes", tools: ["cutout", "shape", "paper"] },
     { label: "Depth & 3-D", tools: ["depth", "lens_blur", "fog", "depthmask", "normal", "stereo", "camera"] },
-    { label: "Mockups & angles", tools: ["mockup3d", "angle"] },
+    { label: "Mockups, angles & perspective", tools: ["mockup3d", "angle", "surface", "straighten"] },
     { label: "Guides for editing", tools: ["canny", "pose"] },
   ];
   // 🧭 Simple view's ＋ Add a step: the steps most chains are made of (the rest behind “All steps”)
@@ -116,7 +118,7 @@
     { id: "style", icon: "🎨", label: "Style & look", text: "Copy a style, a new look" },
     { id: "make", icon: "✨", label: "Make & refine", text: "New pictures, old model → new" },
     { id: "bigger", icon: "⬆", label: "Bigger", text: "Upscale with detail" },
-    { id: "mockup", icon: "🧥", label: "Mockups & angles", text: "On a 3D T-shirt, a logo on a shirt, new camera angles" },
+    { id: "mockup", icon: "🧥", label: "Mockups & perspective", text: "3D T-shirts, billboards, new angles, straighten" },
     { id: "depth", icon: "🌊", label: "Depth", text: "Layout, lens blur, fog, 3-D" },
     { id: "bymodel", icon: "🧠", label: "By model", text: "What each model can do" },
     { id: "expand", icon: "↔", label: "Expand canvas", text: "More picture around it (outpaint)" },
@@ -153,6 +155,13 @@
     { id: "mockup3dpattern", cat: "mockup", icon: "🧥", label: "A pattern all over a 3D hoodie", tip: "You get a photo of a 3D hoodie covered in your pattern (a seamless tile works best: Image to image → 🔁 Seamless pattern). Change the garment, colour and tile size in the 🧥 step's ⚙ settings",
       steps: [{ type: "pic", at: [0, 0], name: "the pattern" }, { type: "tool", tool: "mockup3d", at: [1, 0], opts: { garment: "hoodie", side: "all", scale: 1 } }],
       links: [[0, 1]] },
+    { id: "billboard", cat: "mockup", icon: "🧷", label: "Your design on a billboard (or a sign, a screen)", tip: "You get the photo with your design on the billboard, in its perspective and light (no AI). Picture 1 is the photo with the billboard, Picture 2 your design; 🎯 Select finds “the billboard” (change it to “the sign”, “the TV screen”, “the poster on the wall”)",
+      steps: [{ type: "pic", at: [0, 0], name: "the photo with the billboard" }, { type: "pic", at: [0, 1], name: "your design" },
+              { type: "select", at: [1, 0], words: "the billboard" }, { type: "tool", tool: "surface", at: [2, 0] }],
+      links: [[0, 2], [2, 3], [1, 3, "design"]] },
+    { id: "straightenup", cat: "mockup", icon: "📐", label: "Straighten a leaning building, then upscale", tip: "You get the photo with its leaning walls made upright and level (as Tools → 📐 Perspective's ⚡ Auto), cut to a clean rectangle, then sharpened and enlarged. Choose Verticals only, Horizontals only or Both in the 📐 step's ⚙ settings",
+      steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "tool", tool: "straighten", at: [1, 0] }, { type: "tool", tool: "enhance", at: [2, 0] }],
+      links: [[0, 1], [1, 2]] },
     { id: "angles", cat: "mockup", icon: "📷", label: "New camera angles: three-quarter, side and back", tip: "You get the same subject from three other angles (three-quarter, side and from behind), drawn by FLUX.2 Klein as Image to image → 📷 Camera angle does. Pick any side, height or distance in each 📷 step's ⚙ settings",
       steps: [{ type: "pic", at: [0, 0], name: "the subject" },
               { type: "tool", tool: "angle", at: [1, 0], opts: { az: 45 } }, { type: "tool", tool: "angle", at: [1, 1], opts: { az: 90 } }, { type: "tool", tool: "angle", at: [1, 2], opts: { az: 180 } }],
@@ -497,7 +506,8 @@
         for (let i = 2; i < 2 + Math.min(4, Number(n.facePics) || 0); i++) out.push({ key: "f" + i, kind: "picture", label: "same face " + i });
       }
       if (n.type === "style") out.push({ key: "style", kind: "picture", label: "style" });  // 🎨 the look to take
-      if (n.type === "wrap" && !n.wrapColourOn) out.push({ key: "design", kind: "picture", label: "design" });  // 🌀 what's printed on it (none with 🎨 Colour)
+      if (n.type === "wrap" && !n.wrapColourOn) out.push({ key: "design", kind: "picture", label: "design" });
+      if (n.type === "tool" && n.tool === "surface") out.push({ key: "design", kind: "picture", label: "design" });  // 🧷 what goes on the billboard  // 🌀 what's printed on it (none with 🎨 Colour)
       if (n.type === "moodboard")  // 🧩 the board's other pictures (In is the first)
         for (let i = 2; i <= Logic.moodCount(n); i++) out.push({ key: "m" + i, kind: "picture", label: "picture " + i, optional: i > 2 });
       if (n.type === "stack")  // 🧩 the layers, bottom to top (the picture into In is under them all)
@@ -2081,6 +2091,8 @@
         if (tool === "cutout") return { threshold: C.threshold ?? 0.5, grow: C.grow || 0 };
         if (tool === "canny") return { low: 100, high: 200 };
         if (tool === "shape") return { threshold: 128, solid: false, light: false };
+        if (tool === "straighten") return { mode: "vh", amount: 100, crop: true };
+        if (tool === "surface") return { fit: "fill", shading: 0.6 };
         if (tool === "mockup3d") return { garment: "tee", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio", side: "front", view: "front", scale: 0.8, shape: "square" };
         if (tool === "angle") return { az: 45, el: 0, zoom: 5 };
         const P = this.post || {};
@@ -3786,6 +3798,27 @@
           return { path, mask: r.mask };
         }
         if (n.tool === "camera") return run("depth_video", { path, ...this.flowToolBase("camera"), ...own });
+        if (n.tool === "straighten") {  // 📐 Tools → Perspective's ⚡ Auto, by itself
+          const PL = typeof window !== "undefined" && window.PerspectiveLogic;
+          if (!PL) throw new Error("📐 Perspective isn't available here");
+          const o = { ...this.flowToolBase("straighten"), ...own }, [W, H] = await this.flowDims(path);
+          const r = await call("perspective_auto", { path });
+          const g = PL.defaults(W, H), got = [];
+          if (r && r.v && o.mode !== "h") { g.v = r.v; got.push("v"); }
+          if (r && r.h && o.mode !== "v") { g.h = r.h; got.push("h"); }
+          if (!got.length) throw new Error("📐 No long straight edges found in the picture to straighten by (Tools → 📐 Perspective lets you place the guides yourself)");
+          const mode = got.length === 2 ? "vh" : got[0], sol = PL.solveUpTo(mode, g, Math.max(0.05, Math.min(1, (Number(o.amount) || 100) / 100)), W, H, o.crop !== false);
+          if (!sol) throw new Error("📐 Those edges can't be straightened (they meet too close to the picture): try Verticals or Horizontals only in ⚙ settings");
+          const s2 = sol.s;
+          return call("perspective_save", { path, src: s2.src, dst: s2.dst, crop: o.crop !== false, box: o.crop !== false ? { x: s2.box.x, y: s2.box.y, w: s2.box.w, h: s2.box.h } : null, mode, intensity: sol.used });
+        }
+        if (n.tool === "surface") {  // 🧷 the design on the selected billboard / sign, in perspective
+          const design = ins.design && ins.design.path;
+          if (!design) throw new Error("🧷 Cable your design (the poster, ad or logo) into Place on a surface's Design");
+          if (!(src && src.mask)) throw new Error("🧷 Cable a 🎯 Select (e.g. “the billboard”) into Place on a surface's In, so it knows where the design goes");
+          const o = { ...this.flowToolBase("surface"), ...own };
+          return call("place_surface", { path, design, mask: src.mask, fit: o.fit, shading: Number(o.shading) });
+        }
         if (n.tool === "mockup3d") {  // 🧥 printed on a 3D garment (no AI), saved to the Library
           if (!this.gm3Render) throw new Error("🧥 3D Mockup isn't available here");
           const rec = await this.gm3Render(path, { ...this.flowToolBase("mockup3d"), ...own });

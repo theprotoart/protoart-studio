@@ -2523,6 +2523,20 @@
                 <label>Shape</label>
                 <div class="seg"><button v-for="sh in [['square', '1:1'], ['portrait', '4:5'], ['story', '9:16'], ['wide', '16:9']]" :key="'fm3h' + sh[0]" :class="{on: flowOpt(n, 'shape') === sh[0]}" @click="flowSetOpt(n, 'shape', sh[0])">{{ sh[1] }}</button></div>
               </div>
+              <div v-if="n.showOpts && n.tool === 'straighten'" class="fn-opts">
+                <label>Straighten by</label>
+                <div class="seg"><button v-for="m in [['vh', '✥ Both'], ['v', '⇕ Verticals'], ['h', '⇔ Horizontals']]" :key="'fst' + m[0]" :class="{on: flowOpt(n, 'mode') === m[0]}" @click="flowSetOpt(n, 'mode', m[0])" :title="m[0] === 'v' ? 'Leaning walls stand upright' : m[0] === 'h' ? 'A wall seen from the side faces you' : 'Both, where the picture has them'">{{ m[1] }}</button></div>
+                <label>Intensity <span class="mod-val">{{ flowOpt(n, 'amount') }}%</span></label>
+                <input type="range" min="10" max="100" step="5" :value="flowOpt(n, 'amount')" @input="flowSetOptLive(n, 'amount', +$event.target.value)" @change="flowSave()">
+                <label class="check"><input type="checkbox" :checked="flowOpt(n, 'crop') !== false" @change="flowSetOpt(n, 'crop', $event.target.checked)"> Cut to a clean rectangle</label>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'surface'" class="fn-opts">
+                <label>Fit</label>
+                <div class="seg"><button v-for="f in [['fill', 'Fill'], ['fit', 'Whole design'], ['stretch', 'Stretch']]" :key="'fsf' + f[0]" :class="{on: flowOpt(n, 'fit') === f[0]}" @click="flowSetOpt(n, 'fit', f[0])" :title="f[0] === 'fill' ? 'Covers the whole billboard (the design\'s edges may be cut)' : f[0] === 'fit' ? 'The whole design, with a border in its own edge colour' : 'Squeezed to the billboard\'s shape'">{{ f[1] }}</button></div>
+                <label>Billboard's light &amp; shade <span class="mod-val">{{ Math.round(flowOpt(n, 'shading') * 100) }}%</span></label>
+                <input type="range" min="0" max="1" step="0.05" :value="flowOpt(n, 'shading')" @input="flowSetOptLive(n, 'shading', +$event.target.value)" @change="flowSave()">
+                <span class="hint">The design goes on the four corners of what the 🎯 Select before it found.</span>
+              </div>
               <div v-if="n.showOpts && n.tool === 'angle'" class="fn-opts">
                 <label>Which side</label>
                 <div class="seg seg-wrap"><button v-for="a in [[0, 'Front'], [45, '¾ right'], [90, 'Right side'], [135, '¾ back right'], [180, 'Back'], [225, '¾ back left'], [270, 'Left side'], [315, '¾ left']]" :key="'fan' + a[0]" :class="{on: +flowOpt(n, 'az') === a[0]}" @click="flowSetOpt(n, 'az', a[0])">{{ a[1] }}</button></div>

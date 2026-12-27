@@ -846,7 +846,17 @@ const CHECK = `
                                       try { const rec = await vm.gm3Render("/tmp/design.png", { garment: "tee", side: "front", view: "three" });
                                             if (!rec || rec.path !== "/tmp/m3.png" || !sent || !/^data:image\/png/.test(sent.data || "") || sent.look.view !== "three") window.__errors.push("chain-mockup3d: render not saved");
                                       } catch (e) { window.__errors.push("chain-mockup3d: render failed: " + e.message); }
-                                      finally { vm.readImageBytes = oldR; window.call = old; } }],
+                                      finally { vm.readImageBytes = oldR; window.call = old; }
+                                      // 📐 Straighten: Auto's leaning edges → a correction → perspective_save
+                                      const stn = vm.flowAdd("tool", { x: 30, y: 700 }, false); stn.tool = "straighten";
+                                      const oldD = vm.flowDims, old2 = window.call; let saved = null;
+                                      vm.flowDims = async () => [1000, 800];
+                                      window.call = async (cmd, a) => { if (cmd === "perspective_auto") return { v: [[[200, 100], [240, 700]], [[800, 100], [760, 700]]] };
+                                                                        if (cmd === "perspective_save") { saved = a; return { id: 2, path: "/tmp/st.png" }; } return old2(cmd, a); };
+                                      try { const rec = await vm.flowStep(vm.flow.nodes.find((x) => x.id === stn.id), { path: "/tmp/b.png" }, {});
+                                            if (!rec || rec.path !== "/tmp/st.png" || !saved || !Array.isArray(saved.src) || saved.mode !== "v") window.__errors.push("chain-mockup3d: straighten " + JSON.stringify(saved && saved.mode)); }
+                                      catch (e) { window.__errors.push("chain-mockup3d: straighten failed: " + e.message); }
+                                      finally { vm.flowDims = oldD; window.call = old2; } }],
       ["mock3d-library", async (vm) => { vm.queue = []; vm.gm3.open = true; await vm.$nextTick(); vm.libPicker.open = true; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
                                       const lp = document.querySelector(".lib-pick-back"), m3 = document.querySelector(".m3d-back");
                                       const z = (el) => +getComputedStyle(el).zIndex || 0;
