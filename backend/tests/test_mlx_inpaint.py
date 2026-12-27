@@ -28,3 +28,8 @@ def test_wired_up():
     assert '"_mlx_mask": mask' in e and 'const FAST_INPAINT = ["zimage"]' in a and "fastInpaint" in a
     # mflux calls scheduler.step(noise=…, timestep=…, latents=…): the wrapper keeps those names
     assert "def step(self, noise, timestep, latents, **kw)" in mi and "grid.reshape((1,) * (enc.ndim - 2) + (gh, gw))" in mi
+
+
+def test_inpaint_button_open_for_zimage():
+    a = (ROOT / "app" / "renderer" / "app.js").read_text()
+    assert '!(m.engine === "mlx" && FAST_INPAINT.includes(m.family))' in a

@@ -16209,8 +16209,8 @@ const protoartApp = createApp({
       const fast = m.engine === "mlx" && FAST_I2I.includes(m.family);
       const name = (m.label || "").split(" · ")[0];
       if (mode === "change" && !sd && !fast) return `${name} can't start from a picture: pick an SD 1.5, SDXL, Z-Image, ERNIE, FLUX or Klein model at the top`;
-      if (mode === "inpaint" && !sd && !this.installedModels.some((x) => x.inpaint))
-        return `${name} can't redraw a painted part: Inpaint uses an SD 1.5 / SDXL model (pick one at the top) or ✨ Edit with words`;
+      if (mode === "inpaint" && !sd && !(m.engine === "mlx" && FAST_INPAINT.includes(m.family)) && !this.installedModels.some((x) => x.inpaint))
+        return `${name} can't redraw a painted part: Inpaint uses ⚡ Z-Image Turbo or an SD 1.5 / SDXL model (pick one at the top), or ✨ Edit with words`;
       if (mode === "outpaint" && !sd && this.form.outpaint_engine === "model" && !this.outpaintAuto())
         return `${name} can't expand a picture: Expand with FLUX.2 Klein or the quick fill (in Expand's settings), or pick an SD 1.5 / SDXL model`;
       return "";
