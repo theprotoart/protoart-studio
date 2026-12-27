@@ -856,7 +856,18 @@ const CHECK = `
                                       try { const rec = await vm.flowStep(vm.flow.nodes.find((x) => x.id === stn.id), { path: "/tmp/b.png" }, {});
                                             if (!rec || rec.path !== "/tmp/st.png" || !saved || !Array.isArray(saved.src) || saved.mode !== "v") window.__errors.push("chain-mockup3d: straighten " + JSON.stringify(saved && saved.mode)); }
                                       catch (e) { window.__errors.push("chain-mockup3d: straighten failed: " + e.message); }
-                                      finally { vm.flowDims = oldD; window.call = old2; } }],
+                                      finally { vm.flowDims = oldD; window.call = old2; }
+                                      // 🖌 the Inpaint template: Select's mask and Change 100% reach the redraw job
+                                      vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("inpaintfast", false);
+                                      const rd = vm.flow.nodes.find((x) => x.type === "redraw");
+                                      if (!rd || rd.strength !== 1 || !vm.flow.nodes.some((x) => x.type === "select")) window.__errors.push("chain-mockup3d: no inpaint template");
+                                      else { const fm = vm.models.find((x) => x.engine === "mlx" && x.family === "zimage") || vm.models.find((x) => x.family === "sd15");
+                                             rd.model = fm ? fm.id : rd.model; const oldRun = vm.runJob; let got = null;
+                                             vm.runJob = async (cmd, a) => { got = [cmd, a]; return { id: 3, path: "/tmp/r.png" }; };
+                                             try { await vm.flowStep(vm.flow.nodes.find((x) => x.id === rd.id), { path: "/tmp/p.png", mask: "data:image/png;base64,AAAA" }, {}); }
+                                             catch (e) { window.__errors.push("chain-mockup3d: inpaint redraw failed: " + e.message); }
+                                             finally { vm.runJob = oldRun; }
+                                             if (!got || got[0] !== "generate" || got[1].mask !== "data:image/png;base64,AAAA" || got[1].strength !== 1) window.__errors.push("chain-mockup3d: inpaint args " + JSON.stringify(got && [got[0], got[1].strength, !!got[1].mask])); } }],
       ["mock3d-library", async (vm) => { vm.queue = []; vm.gm3.open = true; await vm.$nextTick(); vm.libPicker.open = true; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
                                       const lp = document.querySelector(".lib-pick-back"), m3 = document.querySelector(".m3d-back");
                                       const z = (el) => +getComputedStyle(el).zIndex || 0;

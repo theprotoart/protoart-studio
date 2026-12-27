@@ -52,3 +52,8 @@ def test_picking_a_fast_model_stays_in_inpaint():
     assert "editModel() && form.i2i_mode !== 'inpaint'" in h
     mi = (ROOT / "backend" / "mlx_inpaint.py").read_text()
     assert "def _flux2_latents(" in mi and "Hl.bn_normalize_vae_encoded_latents(lc.patchify_latents(enc)" in mi
+
+
+def test_chain_inpaint_template():
+    f = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    assert '{ id: "inpaintfast", cat: "fix", icon: "🖌"' in f and '{ type: "redraw", at: [2, 0], strength: 1.0' in f
