@@ -39,3 +39,8 @@ def test_wired_up():
     assert "🛡 Keep what I paint" in html and "this.mask.keep ? { mask_keep: true }" in app
     assert "🛡 Keep it" in html and "src && src.keep ? { mask_keep: true }" in flow and "keep: !!n.keep" in flow
     assert "    keep_mask(a)" in be and '"kept_painted": bool(args.get("mask_kept"))' in (ROOT / "backend" / "engine.py").read_text()
+
+
+def test_library_picker_over_3d_mockup():
+    html = (ROOT / "app" / "renderer" / "index.html").read_text(); css = (ROOT / "app" / "renderer" / "style.css").read_text()
+    assert "gm3.open || d3.open}" in html and ".modal.top.lib-pick-back.lib-over { z-index: 950; }" in css

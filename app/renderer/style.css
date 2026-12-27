@@ -153,7 +153,8 @@ td:first-child { color: var(--muted); white-space: nowrap; }
 .gallery.selecting .badge { left: 34px; }
 button.danger-outline { color: var(--danger); border-color: var(--danger); background: transparent; }
 .modal.top { z-index: 20; }
-.modal.top.lib-over { z-index: 450; }  /* 📚 the Library picker over 🖌 Paint and 📄 Paper lettering */
+.modal.top.lib-over { z-index: 450; }
+.modal.top.lib-pick-back.lib-over { z-index: 950; }  /* 📚 also over the 🧥 3D Mockup and 3D windows (z 900) */  /* 📚 the Library picker over 🖌 Paint and 📄 Paper lettering */
 .confirm { background: var(--panel); border-radius: 12px; padding: 20px; max-width: 440px; width: 100%; }
 .confirm h3 { margin: 0 0 8px; }
 .row.end { justify-content: flex-end; margin-top: 16px; }

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.53 (not released yet: test builds)
+- Fixed: the Library picker opened behind 🧥 3D Mockup / the 3D viewer (`.d3-back`, z 900): `lib-over` also when `gm3.open` / `d3.open`, at z 950 (`.lib-pick-back`); smoke case `mock3d-library`.
 - 🛡 Keep what I paint: `mask_keep` on any job turns the painted / selected mask round (`bee_backend.keep_mask`, before the job runs), so Edit with words, Redraw and the rest change everything except it. Image to image's Edit with words (`mask.keep`, ✏️ Change what I paint / 🛡 Keep what I paint) and Chain's Select step (`n.keep`: ✏️ Change it / 🛡 Keep it; carried as `keep` with the mask). `settings.edit.kept_painted` in the picture info.
 - Fixed: a missing comma in What's new (app.js) stopped the window's script, so the app stayed on “Starting the engine…”. New test `test_renderer_syntax` runs `node --check` on every window script.
 - Fixed: 🌀 Hidden picture (and 🔤 Fill a shape, 🔁 Seamless pattern) came back as an ink drawing of the shape: Edit with words' pixel keep (`keep_untouched`, since 2026-12-19) pasted the black-and-white shape's "untouched" parts back over the scene. These recipes are now in `whole_recipes` (no pixel keep). The soft-guide experiment was taken out again: the input goes in as it did before.

@@ -9217,7 +9217,7 @@
   <input ref="promptFile" type="file" accept=".json,.txt,application/json,text/plain,.pdf,application/pdf" hidden @change="loadPromptFile">
 
   <!-- ============================ 📚 PICK FROM THE LIBRARY ============================ -->
-  <div v-if="libPicker.open" class="modal top" :class="{'lib-over': !!paint || !!ptext || !!cps}" @click.self="libPicker.open = false">
+  <div v-if="libPicker.open" class="modal top lib-pick-back" :class="{'lib-over': !!paint || !!ptext || !!cps || gm3.open || d3.open}" @click.self="libPicker.open = false">
     <div class="confirm lib-picker">
       <div class="row"><h3 class="grow">📚 {{ libPicker.title }}: pick a picture</h3><button class="ghost small" @click="libPicker.open = false">✕ Close</button></div>
       <input type="text" v-model="libPicker.text" @input="libPickerSearch" placeholder="Search prompts…">

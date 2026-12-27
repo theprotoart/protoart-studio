@@ -826,6 +826,11 @@ const CHECK = `
                                       if (!document.querySelector(".fn-ill-ready button")) window.__errors.push("chain-hidden: no ready shapes");
                                       vm.flowIllSet(er, "how", "word"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300));
                                       const en = document.querySelector(".fn-illusion .fn-ill-scene + .fn-ill-row"); if (en) en.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 200)); }],
+      ["mock3d-library", async (vm) => { vm.queue = []; vm.gm3.open = true; await vm.$nextTick(); vm.libPicker.open = true; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
+                                      const lp = document.querySelector(".lib-pick-back"), m3 = document.querySelector(".m3d-back");
+                                      const z = (el) => +getComputedStyle(el).zIndex || 0;
+                                      if (!lp || !m3 || z(lp) <= z(m3)) window.__errors.push("mock3d-library: the Library is behind the 3D Mockup (" + (lp && z(lp)) + " vs " + (m3 && z(m3)) + ")");
+                                      vm.libPicker.open = false; vm.gm3.open = false; await vm.$nextTick(); }],
       ["chain-two-workflows", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
                                       const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";
