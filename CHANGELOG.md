@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.54 (not released yet)
+- Fixed: a 9B-only recipe LoRA (🧬 Smart character swap, 👤 Replace character) ran on the built-in Klein 9B instead of your own Klein 9B file: Image to image's `recipeEditArgsBase` (and the 🎭 looks tile maker) now pick `recipeKleinModel(r, file)` (your own Klein file when it's the LoRA's size); Chain's `flowRecipeFile` / `flowRecipeModel` count `flowOwnKlein9(id)`, and `flowPreferred` gives a Klein 9B template your own Klein 9B file when the built-in 9B isn't installed (instead of offering its download).
+
 ## 1.6.53 (released December 27, 2026: Mac and PC)
 - Fixed: Compose's brush (`cpsBrushDown`) painted 35%-strength dots only at pointer events (gaps on quick strokes): dabs at 85% centre, interpolated every 0.3 × radius. Image to image's / Chain's mask brush: `maskCapture` (a refused pointer capture no longer throws before the stroke starts). Smoke case `brush-accuracy` checks where paint lands at several zooms and that a quick stroke has no gaps.
 - 💪 Picture 1's Likeness: `picture_likeness` (0.5–2) becomes the first weight of the refweights plan (`ref_weights = [pic_like] + …`), in Image to image's Edit with words (`form.pic_likeness`, `picLikenessOn`: Klein, FLUX 3, FIBO 2, not Krea 2) and Chain's Edit step (`n.picLikeness`, in its signature).

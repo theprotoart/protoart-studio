@@ -1952,7 +1952,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.53";
+const APP_VERSION = "1.6.54";
 // 🖥 Protoart Studio Mac / PC: the splash (shown before the app's own page) says which edition this is
 const EDITION_NOW = /Win/i.test(navigator.platform || "") ? "pc" : /Mac/i.test(navigator.platform || "") ? "mac" : "pc";
 try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent = "Image processor · Model PA-1 " + (EDITION_NOW === "pc" ? "PC" : "Mac"); } catch (e) { /* (no splash) */ }
@@ -2599,6 +2599,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.54: 🧩 Your own Klein 9B in the swaps", items: [
+              "<b>Fixed: 🧬 Smart character swap and 👤 Replace character with your own FLUX.2 Klein 9B file</b> (a fine-tune or merge): they ran on the built-in Klein 9B instead (or downloaded it), because their LoRA is made for 9B only. Now a 9B-only LoRA runs on your own Klein 9B file when it's the edit model, in Image to image (🕺 Swap a character) and in ⛓ Chain's Edit step, and Chain's Klein 9B templates pick your own Klein 9B file when the built-in one isn't on this Mac.",
+            ] },
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
               "<b>Fixed: 🖌 brushing in 🧪 Compose</b> (Place on a surface, Double exposure): each dab painted only faintly and a quick stroke left separate dots, so strokes seemed not to register. A press now paints at once and a stroke is filled in all the way. Image to image's brush (Inpaint, 🧷 Wrap, Edit with words) checked at every zoom; a pen or trackpad stroke can no longer be dropped at its start.",
               "<b>💪 Keep your picture's likeness</b> (Image to image → ✨ Edit with words, under the options; ⛓ Chain's Edit step: 💪 Keep its likeness): how firmly the edit holds on to your picture, its face, expression, shapes and colours, through every step. Turn it up (1.3–1.6) when the result drifts into someone generic, e.g. a drawing made into a photo with a realism LoRA. FLUX.2 Klein (your own Klein files too), FLUX 3 Klein and FIBO 2.0.",
@@ -3907,6 +3910,7 @@ const protoartApp = createApp({
               "To copy a pose: press <b>🦴 Copy a pose</b>. Box 1 is the person (they keep their face, hair and clothes), box 2 the pose (a photo, a drawing or a 🧍 Pose library mannequin).",
               "<b>How</b>: the first way is picked for you. If the likeness isn't close enough, try the next one (the Replace subject LoRA, or MiniMax-H3 on a Mac that has it). ⇄ swaps the two pictures if you dropped them the wrong way round. With several people in box 1, ▭ Draw a box around the person to change.",
               "In Chain: 📚 Templates → Faces &amp; people → <b>Swap a character: put this person in that picture</b> or <b>… copy a pose</b>.",
+              "<b>Your own FLUX.2 Klein 9B file</b> (a fine-tune or merge): pick it as the model (Image to image's model list, or the Chain step's) and 🧬 Smart character swap and 👤 Replace character run on it with their 9B LoRA. A Klein 4B file uses the built-in Klein 9B for these two, as their LoRA is 9B only.",
             ] },
             { h: "🧲 FLUX Redux: a FLUX.1 picture that looks like yours", items: [
               "Once: open huggingface.co/black-forest-labs/FLUX.1-Redux-dev, accept the licence, and save a Hugging Face token in Settings → Models.",
@@ -14223,8 +14227,13 @@ const protoartApp = createApp({
         const base = (this.models || []).find((m) => m.id === "flux2_klein_base9b_mlx_q4");
         return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: base && this.isInstalled(base) ? base.id : "flux2_klein9b_mlx_q4" };
       }
-      return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [],
-               edit_model: this.recipeIs9b(r, file) ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" };
+      return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: this.recipeKleinModel(r, file) };
+    },
+    recipeKleinModel(r, file) {  // the Klein a recipe's LoRA runs on: your own Klein file when it's the LoRA's size (a custom
+      // Klein 9B ran 🧬 Smart character swap on the built-in 9B instead), else the built-in one of that size
+      const nine = this.recipeIs9b(r, file), id = this.editModelId();
+      if (this.editModelsOwnKlein().some((m) => m.id === id) && this.kleinSize(id) === (nine ? "9b" : "4b")) return id;
+      return nine ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4";
     },
     async loadStoppedTraining() {  // ▶ Continue: the last stopped training, if its progress is still there
       try { this.train.stopped = await call("train_stopped", {}); } catch { this.train.stopped = null; }
@@ -16579,7 +16588,7 @@ const protoartApp = createApp({
           for (const sl of r.slots || []) if (sl.ph) text = text.split(sl.ph).join(sl.dflt || "");
           const head = r.head || "Picture 1 is the reference photo of the person.";
           const lora = r.files ? this.editRecipeLora(r) : null, file = r.files ? this.editRecipeFile(r) : null;
-          const own = lora ? { loras: [{ name: lora.name, weight: 1.0 }], edit_model: this.recipeIs9b(r, file) ? "flux2_klein9b_mlx_q4" : "flux2_klein_mlx_q4" } : {};
+          const own = lora ? { loras: [{ name: lora.name, weight: 1.0 }], edit_model: this.recipeKleinModel(r, file) } : {};
           await this.runJob("edit_words", { edit_model: this.editModelId(), ...this.h3EditArgs(), init_image: f.init_image,
                                                         prompt: head + "\n" + text, refs: [], seed, recipe: r.id, ...own,
                                                         keep_faces: !!(r.set && r.set.keep_faces), match_colors: !!(r.set && r.set.match_colors) });

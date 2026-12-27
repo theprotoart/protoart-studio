@@ -937,6 +937,11 @@
       // the best one installed
       flowPreferred(type, prefer) {
         const have = this.flowModels(type);
+        // 🧩 a template made for Klein 9B: your own Klein 9B file when the built-in 9B isn't on this Mac (not a download)
+        if ((prefer || [])[0] === "flux2_klein9b_mlx_q4" && !have.some((m) => m.id === "flux2_klein9b_mlx_q4")) {
+          const own = have.find((m) => this.flowOwnKlein9(m.id));
+          if (own) return own;
+        }
         const can = this.sortModels(this.models.filter((m) => this.flowCanDownload(m) && !Logic.cantWhy(m, type)));
         return Logic.pickModel(prefer, have, can);
       },
@@ -954,13 +959,18 @@
         if (this.flowKrea && this.flowKrea(n)) return files.krea2 || null;  // 🎨 Krea 2: its own version, if the recipe has one
         if (files.qwen21 && /^qwen21_/.test(n.model || "")) return files.qwen21;  // 🌀 its Qwen-Image 2.1 version (🧑 Head swap)
         if (!files["4b"] && !files["9b"]) return files.qwen21 || null;  // 🧍 made only for Qwen-Image 2.1 (Body swap)
-        return (n.model === "flux2_klein9b_mlx_q4" && files["9b"]) || files["4b"] || files["9b"];  // (9B-only recipes: 9B)
+        const nine = n.model === "flux2_klein9b_mlx_q4" || (this.flowOwnKlein9(n.model));  // (your own Klein 9B file counts)
+        return (nine && files["9b"]) || files["4b"] || files["9b"];  // (9B-only recipes: 9B)
+      },
+      flowOwnKlein9(id) {  // 🧩 your own FLUX.2 Klein 9B file (a fine-tune or merge)
+        return !!(id && this.editModelsOwnKlein && this.kleinSize && this.editModelsOwnKlein().some((m) => m.id === id) && this.kleinSize(id) === "9b");
       },
       flowRecipeOn(n) { return !n.recipeLoraOff; },  // 🎚 the recipe's own LoRA: on unless you untick it in the step
       flowRecipeModel(n, m) {  // the model a recipe's LoRA needs (9B-only, Qwen-only), else the step's
         const r = this.flowRecipe(n), f = this.flowRecipeFile(n), files = r && r.files ? (this.recipeFiles ? this.recipeFiles(r) : r.files) : {};
         if (!f || !this.flowRecipeOn(n)) return m;
-        const want = f === files["9b"] && !files["4b"] ? "flux2_klein9b_mlx_q4" : f === files.qwen21 && !/^qwen21_/.test(m.id) ? "qwen21_turbo_mlx_q4" : null;
+        // (a 9B-only LoRA on your own Klein 9B file stays on it: 🧬 Smart character swap ran on the built-in 9B instead)
+        const want = f === files["9b"] && !files["4b"] && !this.flowOwnKlein9(m.id) ? "flux2_klein9b_mlx_q4" : f === files.qwen21 && !/^qwen21_/.test(m.id) ? "qwen21_turbo_mlx_q4" : null;
         return (want && this.models.find((x) => x.id === want)) || m;
       },
       flowKrea(n) { return !!n && ["edit", "style"].includes(n.type) && Logic.KREA2.ids.includes(n.model); },
