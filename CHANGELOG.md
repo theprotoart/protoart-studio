@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.53 (not released yet: test builds)
+- Fixed: a missing comma in What's new (app.js) stopped the window's script, so the app stayed on “Starting the engine…”. New test `test_renderer_syntax` runs `node --check` on every window script.
 - Fixed: 🌀 Hidden picture (and 🔤 Fill a shape, 🔁 Seamless pattern) came back as an ink drawing of the shape: Edit with words' pixel keep (`keep_untouched`, since 2026-12-19) pasted the black-and-white shape's "untouched" parts back over the scene. These recipes are now in `whole_recipes` (no pixel keep). The soft-guide experiment was taken out again: the input goes in as it did before.
 - 🌀 Hidden picture's settings in the picture info (Library → Picked): `illusionInfo` (shape + Threshold/solid/light, scene, model, How visible, size, invert) from Image to image's `shapeOpts` and Chain's `flowIllInfo` (sent as `recipe_opts`); engine records `settings.edit.stencil` when the picture was made black and white first; `recipe_opts` values up to 120 letters, 12 entries.
 - Chain 🌀 Hidden picture panel rebuilt to match Image to image's card: `n.ill` (how word/ready/pic, word, font, stack, ready, size, rot, flips, invert, thrOn/thr/solid/lightIsShape); `flowIllDraw` / `flowIllInput` draw the word or shape with app.js `shapeDraw(cv, W, H, st)` (+ `shapeSoften` for Klein) or run `make_shape` at the Threshold; In is optional for word/ready; preview via `flowIllPrevUrl` (`shapeThresholdDraw`). `illusion_bw` only for your own picture (Image to image and Chain): a drawn word/shape's soft Klein guide isn't re-stencilled.
