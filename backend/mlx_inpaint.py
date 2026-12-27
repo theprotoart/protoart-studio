@@ -8,7 +8,16 @@ it's the same code for every mflux model whose latents come from LatentCreator (
 FAMILIES lists the ones checked on a Mac. Written for the app (same idea as moss_worker's painted-area keep)."""
 from contextlib import contextmanager
 
-FAMILIES = {"zimage": "mflux.models.z_image.latent_creator.ZImageLatentCreator"}
+FAMILIES = {"zimage": "mflux.models.z_image.latent_creator.ZImageLatentCreator",
+            "krea2": "mflux.models.krea2.latent_creator.krea2_latent_creator.Krea2LatentCreator",
+            "flux": "mflux.models.flux.latent_creator.flux_latent_creator.FluxLatentCreator",
+            "ernie": "mflux.models.ernie_image.latent_creator.ErnieLatentCreator"}
+# the steppers each family's loop calls: ("sched", module, class) = step(noise=, timestep=, latents=) on a scheduler;
+# ("krea", module, class) = Krea 2's own steppers, step(i, x, v, denoised)
+STEPPERS = [("sched", "mflux.models.common.schedulers.linear_scheduler", "LinearScheduler"),
+            ("sched", "mflux.models.common.schedulers.flow_match_euler_discrete_scheduler", "FlowMatchEulerDiscreteScheduler"),
+            ("krea", "mflux.models.krea2.model.krea2_sampler", "EulerStepper"),
+            ("krea", "mflux.models.krea2.model.krea2_sampler", "ErSdeStepper")]
 
 
 def latent_creator(family):
@@ -33,16 +42,18 @@ def mask_grid(mask_path, w, h, blur=1.0):
 @contextmanager
 def masked_steps(model, family, image_path, mask_path, seed, width, height, blur=1.0):
     """While active, every mflux scheduler step keeps your picture outside the painted area (see the module note)."""
+    import importlib
     import mlx.core as mx
     from mflux.models.common.latent_creator.latent_creator import LatentCreator
-    from mflux.models.common.schedulers.flow_match_euler_discrete_scheduler import FlowMatchEulerDiscreteScheduler
-    from mflux.models.common.schedulers.linear_scheduler import LinearScheduler
     lc = latent_creator(family)
     if lc is None:
         raise RuntimeError(f"painted-area inpainting isn't set up for {family} on the fast engine yet")
     enc = LatentCreator.encode_image(vae=model.vae, image_path=image_path, height=height, width=width,
                                      tiling_config=getattr(model, "tiling_config", None))
-    clean = lc.pack_latents(enc, height, width).astype(mx.float32)
+    clean = lc.pack_latents(enc, height, width)
+    if family == "ernie":  # (ERNIE's latents are normalised by its VAE's batch-norm, as its own image to image does)
+        clean = lc.bn_normalize_latents(clean, vae=model.vae)
+    clean = clean.astype(mx.float32)
     noise0 = lc.create_noise(seed, height, width).astype(mx.float32)  # (the same noise the picture starts from)
     gh, gw = int(enc.shape[-2]), int(enc.shape[-1])
     grid = mx.array(mask_grid(mask_path, gw, gh, blur))
@@ -52,22 +63,30 @@ def masked_steps(model, family, image_path, mask_path, seed, width, height, blur
         raise RuntimeError(f"painted-area inpainting: mask {keep.shape} vs picture {clean.shape}")
     saved = {}
 
-    def wrap(cls):
+    def blend(out, sig, i):
+        nxt = float(sig[int(i) + 1]) if int(i) + 1 < sig.shape[0] else 0.0
+        ref = (1.0 - nxt) * clean + nxt * noise0
+        return (keep * out.astype(mx.float32) + (1.0 - keep) * ref).astype(out.dtype)
+
+    def wrap(style, cls):
         orig = cls.step
-
-        def step(self, noise, timestep, latents, **kw):  # (mflux calls it with noise=, timestep=, latents=)
-            out = orig(self, noise=noise, timestep=timestep, latents=latents, **kw)
-            sig = kw.get("sigmas", self.sigmas)
-            nxt = float(sig[int(timestep) + 1]) if int(timestep) + 1 < sig.shape[0] else 0.0
-            ref = (1.0 - nxt) * clean + nxt * noise0
-            return (keep * out.astype(mx.float32) + (1.0 - keep) * ref).astype(out.dtype)
-
+        if style == "sched":
+            def step(self, noise, timestep, latents, **kw):  # (mflux calls it with noise=, timestep=, latents=)
+                out = orig(self, noise=noise, timestep=timestep, latents=latents, **kw)
+                return blend(out, kw.get("sigmas", self.sigmas), timestep)
+        else:
+            def step(self, i, x, v, denoised):  # (Krea 2's Euler / ER-SDE steppers)
+                return blend(orig(self, i, x, v, denoised), self.sigmas, i)
         saved[cls] = orig
         cls.step = step
 
     try:
-        for cls in (LinearScheduler, FlowMatchEulerDiscreteScheduler):
-            wrap(cls)
+        for style, mod, name in STEPPERS:
+            try:
+                cls = getattr(importlib.import_module(mod), name)
+            except (ImportError, AttributeError):
+                continue  # (an mflux without that model)
+            wrap(style, cls)
         yield
     finally:
         for cls, orig in saved.items():

@@ -17,7 +17,7 @@ def test_mask_grid():
     m = Image.new("L", (512, 512), 0); ImageDraw.Draw(m).rectangle((0, 0, 255, 511), fill=255); m.save(p)
     g = mlx_inpaint.mask_grid(str(p), 64, 64, blur=1.0)
     assert g.shape == (64, 64) and g[32, 5] > 0.99 and g[32, 60] < 0.01 and 0.2 < g[32, 32] < 0.8  # (soft edge)
-    assert "zimage" in mlx_inpaint.FAMILIES and mlx_inpaint.latent_creator("ernie") is None
+    assert set(mlx_inpaint.FAMILIES) == {"zimage", "krea2", "flux", "ernie"} and mlx_inpaint.latent_creator("qwen21") is None
 
 
 def test_wired_up():
@@ -25,7 +25,7 @@ def test_wired_up():
     a = (ROOT / "app" / "renderer" / "app.js").read_text(); mi = (ROOT / "backend" / "mlx_inpaint.py").read_text()
     assert "mlx_inpaint.masked_steps(m, self.family" in w and "with inpaint:" in w
     assert 'req.update(inpaint_mask=paint["path"]' in e and 'Image.composite(image, paint["picture"].convert("RGB"), paint["mask"])' in e
-    assert '"_mlx_mask": mask' in e and 'const FAST_INPAINT = ["zimage"]' in a and "fastInpaint" in a
+    assert '"_mlx_mask": mask' in e and 'const FAST_INPAINT = ["zimage", "krea2", "flux", "ernie"]' in a and "fastInpaint" in a
     # mflux calls scheduler.step(noise=…, timestep=…, latents=…): the wrapper keeps those names
     assert "def step(self, noise, timestep, latents, **kw)" in mi and "grid.reshape((1,) * (enc.ndim - 2) + (gh, gw))" in mi
 
