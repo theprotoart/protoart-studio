@@ -92,3 +92,13 @@ def test_tips_for_everything():
     js = (R / "tips.js").read_text()
     assert "function fallbackTip(node)" in js and "function contextOf(node, near)" in js and "function cardTip(node)" in js
     assert "|| (node.matches && node.matches(CONTROL + \", summary\") ? fallbackTip(node) : \"\")" in js
+
+
+def test_no_brand_comparisons_in_hints():
+    """Hints and templates explain things in plain words, not by another app's name (“like Photoshop's …”)."""
+    import re
+    for name in ("flow.js", "app.js", "index.html"):
+        txt = re.sub(r"//[^\n]*", "", (R / name).read_text())  # (code comments don't show)
+        assert not re.search(r"like (a )?Photoshop|Photoshop('s| style)|style of Photoshop", txt), name
+    js = (R / "flow.js").read_text()
+    assert 'id: "illusion",' not in js and 'id: "illusionclip"' in js and "tool: \"camera\", at: [2, 0]" in js

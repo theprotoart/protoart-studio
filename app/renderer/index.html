@@ -2185,7 +2185,7 @@
             <template v-else-if="n.type === 'peel'">
               <input v-model="n.describe" @change="flowSave" :placeholder="(n.peelOut || 'layer') === 'all' ? 'What to peel off, e.g. the bottle (or several: the person, the dog)' : 'What to peel off, e.g. the person, the car'" title="Found in the picture by its words. Leave it empty to peel what a 🎯 Select (or the area marked on the Picture step) gives it">
               <div class="seg fn-peel-out">
-                <button class="fn-peel-all" :class="{on: (n.peelOut || 'layer') === 'all'}" @click="n.peelOut = 'all'; flowSave()" title="Like Image to image's Peel layers: every part named (comma-separated) goes onto its own layer, what was behind is filled in, and you get a layered Photoshop file (.psd) plus each layer in the Library. One step. Out: the filled-in background">🧅 All into layers</button>
+                <button class="fn-peel-all" :class="{on: (n.peelOut || 'layer') === 'all'}" @click="n.peelOut = 'all'; flowSave()" title="Like Image to image's Peel layers: every part named (comma-separated) goes onto its own layer, what was behind is filled in, and you get a layered .psd file plus each layer in the Library. One step. Out: the filled-in background">🧅 All into layers</button>
                 <button :class="{on: (n.peelOut || 'layer') === 'layer'}" @click="n.peelOut = 'layer'; flowSave()" title="Out: the part lifted off, as a see-through layer, to change on its own (then 🧩 Stack layers)">The layer</button>
                 <button :class="{on: n.peelOut === 'rest'}" @click="n.peelOut = 'rest'; flowSave()" title="Out: the picture without that part, with what was behind it filled in">The rest</button>
               </div>
@@ -2199,10 +2199,10 @@
             </template>
             <template v-else-if="n.type === 'wrap'">
               <div class="fn-scale"><span>Bend by</span>
-                <div class="seg mod-seg"><button v-for="o in [['light', 'Light & shade', 'The picture\'s own folds, creases and wrinkles (Photoshop\'s usual displacement map)'], ['depth', 'Depth', 'How near each part is (Depth Anything): round things like a chest, a mug, a ball'], ['off', 'Flat', 'Printed flat, not bent']]" :key="o[0]" :class="{on: (n.wrapMap || 'light') === o[0]}" :title="o[2]" @click="n.wrapMap = o[0]; flowSave()">{{ o[1] }}</button></div></div>
+                <div class="seg mod-seg"><button v-for="o in [['light', 'Light & shade', 'The picture\'s own folds, creases and wrinkles (the usual displacement map)'], ['depth', 'Depth', 'How near each part is (Depth Anything): round things like a chest, a mug, a ball'], ['off', 'Flat', 'Printed flat, not bent']]" :key="o[0]" :class="{on: (n.wrapMap || 'light') === o[0]}" :title="o[2]" @click="n.wrapMap = o[0]; flowSave()">{{ o[1] }}</button></div></div>
               <template v-if="(n.wrapMap || 'light') !== 'off'">
-                <label class="fn-range" title="How far the design moves left / right with the shape (Photoshop's Horizontal scale)">↔ <input type="range" min="0" max="2" step="0.05" :value="n.wrapX ?? 0.6" @input="n.wrapX = +$event.target.value" @change="flowSave()"> {{ Math.round((n.wrapX ?? 0.6) * 100) }}%</label>
-                <label class="fn-range" title="How far the design moves up / down with the shape (Photoshop's Vertical scale)">↕ <input type="range" min="0" max="2" step="0.05" :value="n.wrapY ?? 0.6" @input="n.wrapY = +$event.target.value" @change="flowSave()"> {{ Math.round((n.wrapY ?? 0.6) * 100) }}%</label>
+                <label class="fn-range" title="How far the design moves left / right with the shape">↔ <input type="range" min="0" max="2" step="0.05" :value="n.wrapX ?? 0.6" @input="n.wrapX = +$event.target.value" @change="flowSave()"> {{ Math.round((n.wrapX ?? 0.6) * 100) }}%</label>
+                <label class="fn-range" title="How far the design moves up / down with the shape">↕ <input type="range" min="0" max="2" step="0.05" :value="n.wrapY ?? 0.6" @input="n.wrapY = +$event.target.value" @change="flowSave()"> {{ Math.round((n.wrapY ?? 0.6) * 100) }}%</label>
               </template>
               <label class="fn-range" title="The design's size in the area (100% = as big as fits)">⤢ <input type="range" min="0.2" max="1.5" step="0.05" :value="n.wrapScale ?? 0.8" @input="n.wrapScale = +$event.target.value" @change="flowSave()"> {{ Math.round((n.wrapScale ?? 0.8) * 100) }}%</label>
               <div class="fn-scale"><span>Look</span>
@@ -2238,7 +2238,7 @@
                 <label title="Size (100% = as it is)">⤢ <input type="range" min="0.25" max="2" step="0.05" :value="flowLayerOpt(n, i, 'scale', 1)" @input="flowSetLayerOpt(n, i, 'scale', +$event.target.value)" @change="flowSave()"></label>
                 <button class="link small" @click="flowResetLayer(n, i)" title="Back to where it was, as it was">reset</button>
               </div>
-              <label class="check small" title="Also save a Photoshop file (.psd) with each layer on its own, beside the picture"><input type="checkbox" v-model="n.psd" @change="flowSave"> Also a layered .psd</label>
+              <label class="check small" title="Also save a layered .psd file with each layer on its own, beside the picture"><input type="checkbox" v-model="n.psd" @change="flowSave"> Also a layered .psd</label>
               <div class="hint">The picture into In is the bottom; layer 1 goes on it, then 2… A layer that came from a 🧅 Peel layer keeps its outline, even after an edit or a redraw.</div>
             </template>
             <template v-else-if="n.type === 'describe'">
@@ -5759,7 +5759,7 @@
           <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup' && !mock.torn}" @click="mock.torn = false; pickI2iMode('mockup'); mockPreview()" title="Print your design on a blank product (a skateboard deck, a t-shirt, a mug): exactly as it is, with the product's light and shade, no AI redraw. 🌀 Wrap bends it with the folds and curves, with a displacement map">🛹 Mockup &amp; 🌀 Wrap</button>
           <button v-show="inI2iGroup('mockup')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'mockup' && mock.torn}" @click="mockKind(true)" title="A torn piece of paper: paint around the eyes (or a face, an object) and a second picture shows through a ragged hole with a white paper edge and a soft shadow (no AI)">📜 Torn paper</button>
           <button v-show="inI2iGroup('camera')" :class="{cant: !!i2iModeWhy('camera'), on: i2iView !== 'canvas' && form.i2i_mode === 'camera'}" @click="pickI2iMode('camera')" :title="i2iModeWhy('camera') ? '⛔ ' + i2iModeWhy('camera') : `See the same picture from another angle: turn the camera around the subject, up or down, nearer or further also turnarounds, character and expression sheets (FLUX.2 Klein)`">📷 Camera angle</button>
-          <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered Photoshop file">🧅 Peel layers</button>
+          <button v-show="inI2iGroup('peel')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'peel'}" @click="pickI2iMode('peel')" title="Lift parts of the picture onto their own layers, one at a time (what was behind each is filled in), then save them all as a layered .psd file">🧅 Peel layers</button>
           <button v-for="k in ['swap', 'pose']" v-show="i2iGroup() === 'people'" :key="'cs' + k" :class="{on: i2iView !== 'canvas' && isCharSwap() && i2iChar === k}" @click="pickCharSwap(k)"
                   :title="k === 'swap' ? 'The person in Picture 2 takes the place of the person in Picture 1: same pose, framing, background and light, with Picture 2\'s face, hair, body and outfit' : 'The person in Picture 1 takes the pose of Picture 2 (a photo, a drawing or a mannequin), keeping their own face, hair and clothes'">{{ CHAR_SWAP[k].label }}</button>
           <button v-show="inI2iGroup('faceswap')" :class="{on: i2iView !== 'canvas' && form.i2i_mode === 'faceswap' && !isHeadSwap()}" @click="pickI2iMode('faceswap')" title="Put the face from another photo onto the person in this picture (only faces you have permission to use)">🔁 Face swap</button>
@@ -6504,8 +6504,8 @@
           </div>
           <label class="mock-slider" title="How strong the design is: lower lets the product show through more">Opacity <input type="range" min="0" max="1" step="0.01" :value="mock.opacity" @input="mockSet('opacity', +$event.target.value)"> {{ Math.round(mock.opacity * 100) }}%</label>
           <label v-if="mock.blend === 'multiply'" class="mock-slider" title="How much of the product's light and shade (wood grain, folds, shine) shows through the design">Texture <input type="range" min="0" max="1" step="0.01" :value="mock.print" @input="mockSet('print', +$event.target.value)"> {{ Math.round(mock.print * 100) }}%</label>
-          <div class="row mock-row" title="Photoshop's Displace filter: the design bends with the folds of a shirt or the curve of a mug, by a map of the picture">🌀 Wrap
-            <div class="seg"><button v-for="o in [['off', 'Flat', 'Printed flat (as before)'], ['light', 'Light & shade', 'Bent by the picture’s own light and shade: folds, creases and wrinkles (Photoshop’s usual displacement map)'], ['depth', 'Depth', 'Bent by how near each part is (Depth Anything, read once per picture): round things like a chest, a mug, a ball']]" :key="o[0]" :class="{on: mock.wrap === o[0]}" :disabled="mock.depthBusy" @click="mockWrap(o[0])" :title="o[2]">{{ o[1] }}</button></div>
+          <div class="row mock-row" title="Displace: the design bends with the folds of a shirt or the curve of a mug, by a map of the picture">🌀 Wrap
+            <div class="seg"><button v-for="o in [['off', 'Flat', 'Printed flat (as before)'], ['light', 'Light & shade', 'Bent by the picture’s own light and shade: folds, creases and wrinkles (the usual displacement map)'], ['depth', 'Depth', 'Bent by how near each part is (Depth Anything, read once per picture): round things like a chest, a mug, a ball']]" :key="o[0]" :class="{on: mock.wrap === o[0]}" :disabled="mock.depthBusy" @click="mockWrap(o[0])" :title="o[2]">{{ o[1] }}</button></div>
             <span v-if="mock.depthBusy" class="hint">reading the depth…</span>
           </div>
           <div class="row mock-row" title="🎨 A flat colour instead of the design, only in the print area (a fill layer with a clipping mask): with Multiply, a light shirt or object takes the colour and keeps its folds and shading">🎨 Colour layer
@@ -6513,7 +6513,7 @@
             <input v-if="mock.colourOn" type="color" :value="mock.colour" @input="mockSet('colour', $event.target.value)" aria-label="Colour">
             <span v-if="mock.colourOn" class="hint">Multiply darkens: works on light clothes and objects</span>
           </div>
-          <div class="mock-blendif" title="Photoshop's Blending Options → Blend If → Underlying Layer: where the product under it is very dark or very light, the design (or colour) is left off, so shadows, seams and shine come through. Each end has two handles: apart, it fades in between">
+          <div class="mock-blendif" title="Blend If → Underlying Layer: where the product under it is very dark or very light, the design (or colour) is left off, so shadows, seams and shine come through. Each end has two handles: apart, it fades in between">
             <div class="row mock-row">🎚 Blend if · underlying layer <button v-if="mockUnderOn()" class="link small" @click="mockSet('under', [0, 0, 255, 255])">reset</button></div>
             <label class="mock-slider">Shadows from <input type="range" min="0" max="255" step="1" :value="mock.under[0]" @input="mockUnder(0, +$event.target.value)"> {{ mock.under[0] }}</label>
             <label class="mock-slider">… fully on at <input type="range" min="0" max="255" step="1" :value="mock.under[1]" @input="mockUnder(1, +$event.target.value)"> {{ mock.under[1] }}</label>
@@ -6521,8 +6521,8 @@
             <label class="mock-slider">… gone at <input type="range" min="0" max="255" step="1" :value="mock.under[3]" @input="mockUnder(3, +$event.target.value)"> {{ mock.under[3] }}</label>
           </div>
           <template v-if="mock.wrap !== 'off'">
-            <label class="mock-slider" title="How far the design moves left / right with the shape (Photoshop's Horizontal scale)">↔ Horizontal <input type="range" min="0" max="2" step="0.05" :value="mock.wrapX" @input="mockSet('wrapX', +$event.target.value)"> {{ Math.round(mock.wrapX * 100) }}%</label>
-            <label class="mock-slider" title="How far the design moves up / down with the shape (Photoshop's Vertical scale)">↕ Vertical <input type="range" min="0" max="2" step="0.05" :value="mock.wrapY" @input="mockSet('wrapY', +$event.target.value)"> {{ Math.round(mock.wrapY * 100) }}%</label>
+            <label class="mock-slider" title="How far the design moves left / right with the shape">↔ Horizontal <input type="range" min="0" max="2" step="0.05" :value="mock.wrapX" @input="mockSet('wrapX', +$event.target.value)"> {{ Math.round(mock.wrapX * 100) }}%</label>
+            <label class="mock-slider" title="How far the design moves up / down with the shape">↕ Vertical <input type="range" min="0" max="2" step="0.05" :value="mock.wrapY" @input="mockSet('wrapY', +$event.target.value)"> {{ Math.round(mock.wrapY * 100) }}%</label>
           </template>
           </template>
           <div class="mock-head">🖌 {{ mock.torn ? 'Where it tears' : 'Print area' }} <span class="hint">{{ mock.torn ? '(paint it)' : '(optional)' }}</span></div>
@@ -6613,7 +6613,7 @@
         <template v-else-if="form.i2i_mode === 'peel'">
           <div class="hint">Select or paint a part (the <b>👤 Subject</b> and <b>⬚ Object</b> tools find it for you), then press
             <b>🧅 Peel off</b>: it goes onto its own layer and what was behind it is filled in. Repeat for the next part; each peel takes
-            a few seconds. Then <b>💾 Save layers</b>: one layered Photoshop file (.psd) plus each layer in the Library.</div>
+            a few seconds. Then <b>💾 Save layers</b>: one layered .psd file plus each layer in the Library.</div>
           <div class="mask-tools">
             <div class="sel-tools" role="toolbar" aria-label="Painting and selection tools">
               <button v-for="t in selToolsHeal()" :key="t.id" class="sel-tool" :class="{on: (mask.tool || 'brush') === t.id}" @click="setMaskTool(t.id)" :title="t.tip"><span>{{ t.icon }}</span><small>{{ t.label }}</small></button>
@@ -9022,7 +9022,7 @@
       <input v-model.lazy="opts.editor" @change="saveOpts" placeholder="or type an app name, e.g. Krita" style="max-width:260px">
       <button v-if="opts.editor === 'PhotoCraft'" class="link" @click="getPhotoCraft">Get PhotoCraft (free, open source)</button>
     </div>
-    <p class="hint" v-if="opts.editor === 'PhotoCraft'">PhotoCraft is a free, open-source editor in the style of Photoshop (layers, masks,
+    <p class="hint" v-if="opts.editor === 'PhotoCraft'">PhotoCraft is a free, open-source photo editor (layers, masks,
       adjustments, selections, PSD files), early test version. It's a separate app: install it from its download page once.</p>
 
     </section>

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.53 (not released yet: test builds)
+- Chain templates: removed `illusion` (Klein-drawn stencil + illusion; `hidden` now makes the stencil itself), `illusionclip` rebuilt on the Hidden picture step (picture → tf_illusion → camera) and renamed “Hidden picture → a moving clip”; `hidden`, `illusionclip`, `wrapshirt` (now 👕) and `colourlayer` tips start with what you get. Hints no longer compare to another app by name (test).
 - 💬 Tips: `tips.js` `fallbackTip` for controls with no title or table entry (cards → title: description; picks in a segment / numbers → setting: value; selects, sliders, tick boxes → what they set and the current value; summaries; action verbs), `contextOf` (nearby label / heading). A smoke audit (`UI_TIPS=1`) found 558 controls with no tip before; Chain's add-a-step menu items and the model type filter buttons got titles.
 - Fixed: `:value` + `@change` text / number boxes were reset by re-renders while typing (Chain width × height, × variations, LoRA trigger words, Hidden picture scene): `editBuf` holds what's typed until Return / click-away; a test checks no such box is left.
 - Fixed: Chain Hidden picture's “Black shape step” went in off the canvas's left edge; it's placed under the step and scrolled into view.
