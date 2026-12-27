@@ -1559,6 +1559,8 @@ class Worker:
         kw = dict(seed=int(a["seed"]), prompt=a["prompt"], num_inference_steps=int(a["steps"]),
                   width=int(a["width"]), height=int(a["height"]), guidance=cfg)
         samp = str(a.get("sampler") or "")
+        if a.get("inpaint_mask"):  # 🖌 (mlx_inpaint wraps mflux's own schedulers: the model's flow sampler)
+            samp = ""
         if samp not in ("", "flow_euler", "default") and self.family in MFLUX_SAMPLER_FAMILIES:
             # 🎛 Draw Things' samplers (Euler A, DPM++ 2M, UniPC, Substep) on the model's own schedule (mflux_samplers)
             import inspect
@@ -1587,6 +1589,15 @@ class Worker:
             if self.family != "flux" or not (self.key and self.key[3] == "fill"):
                 raise RuntimeError("filling a painted area needs FLUX.1 Fill loaded")
             kw["image_path"], kw["masked_image_path"] = a["fill_image"], a["fill_mask"]
+        inpaint = None
+        if a.get("inpaint_mask"):  # 🖌 a painted area redrawn by a model not made for inpainting (mlx_inpaint)
+            import mlx_inpaint
+            if not a.get("init_image"):
+                raise RuntimeError("inpainting needs the picture")
+            inpaint = mlx_inpaint.masked_steps(m, self.family, a["init_image"], a["inpaint_mask"], int(a.get("seed") or 0),
+                                               int(a["width"]), int(a["height"]), float(a.get("inpaint_blur", 1.0)))
+            if float(a.get("image_strength") or 0.0) <= 0.02:  # (redraw it all: start from noise, the rest is kept by the steps)
+                a = {**a, "init_image": None}
         if a.get("init_image"):  # start from a picture: how much of it to keep (mflux image strength)
             import inspect
             if "image_path" not in inspect.signature(m.generate_image).parameters:
@@ -1644,6 +1655,9 @@ class Worker:
                     res = m.generate_image(**kw)
                 print(f"[mlx] 💪 likeness {likeness['weights']} on {likeness['applied']} attention calls "
                       f"(pictures {likeness['lens']} tokens, drawing {likeness['draw']})", file=sys.stderr, flush=True)
+            elif inpaint is not None:
+                with inpaint:
+                    res = m.generate_image(**kw)
             else:
                 res = m.generate_image(**kw)
         finally:

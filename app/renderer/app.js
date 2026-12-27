@@ -1960,6 +1960,7 @@ try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent
 // Same list as engine.REGIONS_BY_PARTS.
 const REGIONS_BY_PARTS = ["flux", "ernie", "flux2", "zimage", "qwen21", "krea2"];
 // ⚡ fast-engine kinds that can start from a picture (mflux image strength): Image to image → Change it
+const FAST_INPAINT = ["zimage"];  // 🖌 fast-engine models that fill a painted area (backend mlx_inpaint.FAMILIES)
 const FAST_I2I = ["zimage", "ernie", "flux", "qwen21", "krea2", "flux2", "moss"];  // (FLUX.2 Klein: 🔄 Change it with its picture as the start, mflux 0.24)
 // 💡 Suggested settings for the newer models, shown as a card in Create and in Image to image → Change it
 // (set: what "Use these settings" applies; small: the size on Macs under 14 GB)
@@ -2598,6 +2599,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>🖌 Inpaint with ⚡ Z-Image Turbo</b> (Image to image → Inpaint: pick Z-Image Turbo in the model list's ⚡ Fast engine group): paint over what to change, say what goes there (“realistic glasses”), and only the painted part is drawn, fitting the light and colours around it. It works the way Draw Things inpaints with any model: at every step, everything outside the paint is put back to your picture, so the model sees the real surroundings all the way. Strength 1.0 draws the painted part from scratch; lower keeps more of what was there. Outside the paint your picture's own pixels are kept.",
               "<b>🧷 Billboards and 📐 Straighten in Chain</b>: <b>🧷 Place on a billboard or sign</b> lays your design onto a billboard, sign, TV screen or poster in a photo, in its perspective and light (no AI): a 🎯 Select (“the billboard”) goes into its In, your design into its Design; ⚙ Fit (fill, whole design, stretch) and how much of the billboard's light and shade shows. <b>📐 Straighten (perspective)</b> is Tools → Perspective's ⚡ Auto as a step: leaning walls made upright and level, cut to a clean rectangle. Templates in 🧥 Mockups &amp; perspective: <b>Your design on a billboard</b> and <b>Straighten a leaning building, then upscale</b>.",
               "<b>🧥 3D Mockup and 📷 New camera angle in Chain</b>: two new steps (＋ Add a step → Tool → Mockups &amp; angles) and a new template group, <b>🧥 Mockups &amp; angles</b>: your picture on a 3D T-shirt (two views), a pattern all over a 3D hoodie, new camera angles (three-quarter, side and back), and a new angle then on a T-shirt. The 🧥 step prints the picture on a garment like Tools → 3D Mockup (no AI); its ⚙ settings choose the garment, front / back / all over, the view, colour, fabric, light, size and shape. The 📷 step redraws the subject from another side, height or distance with FLUX.2 Klein, as Image to image → Camera angle.",
               "<b>Fixed</b>: 📚 picking a picture from the Library in 🧥 3D Mockup (and the 3D viewer) opened the Library behind the window. It opens in front now.",
@@ -5813,13 +5815,24 @@ const protoartApp = createApp({
         const ins = this.sortModels(this.installedModels.filter((m) => m.inpaint && ok(m) && this.safeModel(m)));
         const rest = (fam) => this.sortModels(this.installedModels.filter((m) => m.family === fam && !m.inpaint))
           .map((m) => ({ ...m, i2iOk: false, why: " — not an inpainting model" }));
+        const fastP = this.sortModels(this.installedModels.filter((m) => m.engine === "mlx" && FAST_INPAINT.includes(m.family))).map((m) => ({ ...m, i2iOk: true }));
         return [
           { name: "🎯 Inpainting models · made for filling in what you paint", models: ins.map((m) => ({ ...m, i2iOk: true })) },
+          { name: "⚡ Fast engine · 🖌 fills what you paint (strength 1.0 redraws it from scratch)", models: fastP },
           { name: "SD 1.5 · used with Change it, ControlNet…", models: rest("sd15") },
           { name: "SDXL / Pony · used with Change it, ControlNet…", models: rest("sdxl") },
         ].filter((g) => g.models.length);
       }
       const mark = (list) => list.map((m) => ({ ...m, i2iOk: ok(m) }));
+      const fastPaint = this.sortModels(this.installedModels.filter((m) => m.engine === "mlx" && FAST_INPAINT.includes(m.family)))
+        .map((m) => ({ ...m, i2iOk: true }));  // 🖌 Inpaint with Z-Image Turbo (any-model inpainting: mlx_inpaint)
+      if (this.form.i2i_mode === "inpaint" && fastPaint.length) {
+        const sd = [
+          { name: "SD 1.5 · inpaint", models: mark(this.sortModels(this.installedModels.filter((m) => m.family === "sd15" && !m.inpaint))) },
+          { name: "SDXL / Pony · inpaint", models: mark(this.sortModels(this.installedModels.filter((m) => m.family === "sdxl" && !m.inpaint))) },
+        ];
+        return [{ name: "⚡ Fast engine · 🖌 fills what you paint (strength 1.0 redraws it from scratch)", models: fastPaint }, ...sd].filter((g) => g.models.length);
+      }
       // ⚡ fast-engine models that can start from a picture (Change it only: no inpaint, ControlNet or image prompt)
       const fastOk = this.form.i2i_mode === "change" && !this.form.control.type;
       const fast = this.sortModels(this.installedModels.filter((m) => m.engine === "mlx" && FAST_I2I.includes(m.family)))
@@ -16023,7 +16036,8 @@ const protoartApp = createApp({
         return (this.error = `${this.currentModel.label} changes your picture with Change it only: tick “Start from this picture”, or pick an SD 1.5 / SDXL model to use a ControlNet.`);
       if (fastChange && /^\s*(replace|make|turn|change|add|remove|give|put|swap)\b/i.test(f.prompt || ""))
         this.status = `Tip: ${this.currentModel.label} draws what the prompt describes, it doesn't follow instructions: write the result (“Santa Claus in a red suit lifting a barbell in a gym”), use a change strength of 0.65 or more for big changes, or use ✨ Edit with words for instructions.`;
-      if (!fastChange && !["sd15", "sdxl"].includes(this.family)) return (this.error = "Image to image works with SD 1.5 and SDXL models (and ⚡ Z-Image, ERNIE… for Change it): pick one at the top.");
+      const fastInpaint = f.i2i_mode === "inpaint" && this.currentModel?.engine === "mlx" && FAST_INPAINT.includes(this.family);  // 🖌 Z-Image Turbo
+      if (!fastChange && !fastInpaint && !["sd15", "sdxl"].includes(this.family)) return (this.error = "Image to image works with SD 1.5 and SDXL models (and ⚡ Z-Image, ERNIE… for Change it; ⚡ Z-Image Turbo for Inpaint): pick one at the top.");
       const cnFam = f.i2i_mode === "change" && f.control.type && !skipCN ? (this.controlTypeInfo?.family || "sd15") : null;
       if (cnFam && cnFam !== this.family) return (this.error = `This ControlNet is made for ${cnFam === "sdxl" ? "SDXL (Pony, Illustrious, NoobAI)" : "SD 1.5"} models: pick one in the model list at the top, or another ControlNet.`);
       if (!(await this.slowCheck("i2i"))) return;
@@ -16051,7 +16065,7 @@ const protoartApp = createApp({
       }
       delete args.inpaint;
       const im = this.inpaintModel;
-      if (im && ["inpaint", "outpaint"].includes(f.i2i_mode)) args.model = im.id;  // a model made for inpainting
+      if (im && ["inpaint", "outpaint"].includes(f.i2i_mode) && !fastInpaint) args.model = im.id;  // a model made for inpainting
       const res = await this.runJob("generate", args);
       if (res) this.models = await call("list_models");
     },

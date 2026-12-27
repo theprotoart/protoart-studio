@@ -1,0 +1,30 @@
+"""🖌 Inpaint with Z-Image Turbo (any-model inpainting on the fast engine): the painted area is drawn, the rest is put
+back to the picture at every step (mlx_inpaint wraps mflux's schedulers). The MLX part runs on a Mac; this checks the
+mask on the latent grid and the wiring."""
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+
+
+def test_mask_grid():
+    import mlx_inpaint
+    p = Path(tempfile.mkdtemp()) / "m.png"
+    m = Image.new("L", (512, 512), 0); ImageDraw.Draw(m).rectangle((0, 0, 255, 511), fill=255); m.save(p)
+    g = mlx_inpaint.mask_grid(str(p), 64, 64, blur=1.0)
+    assert g.shape == (64, 64) and g[32, 5] > 0.99 and g[32, 60] < 0.01 and 0.2 < g[32, 32] < 0.8  # (soft edge)
+    assert "zimage" in mlx_inpaint.FAMILIES and mlx_inpaint.latent_creator("ernie") is None
+
+
+def test_wired_up():
+    w = (ROOT / "backend" / "mlx_worker.py").read_text(); e = (ROOT / "backend" / "engine.py").read_text()
+    a = (ROOT / "app" / "renderer" / "app.js").read_text(); mi = (ROOT / "backend" / "mlx_inpaint.py").read_text()
+    assert "mlx_inpaint.masked_steps(m, self.family" in w and "with inpaint:" in w
+    assert 'req.update(inpaint_mask=paint["path"]' in e and 'Image.composite(image, paint["picture"].convert("RGB"), paint["mask"])' in e
+    assert '"_mlx_mask": mask' in e and 'const FAST_INPAINT = ["zimage"]' in a and "fastInpaint" in a
+    # mflux calls scheduler.step(noise=…, timestep=…, latents=…): the wrapper keeps those names
+    assert "def step(self, noise, timestep, latents, **kw)" in mi and "grid.reshape((1,) * (enc.ndim - 2) + (gh, gw))" in mi

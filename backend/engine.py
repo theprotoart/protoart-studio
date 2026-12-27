@@ -2576,6 +2576,14 @@ class Engine:
             src.save(mlx_init)
             # mflux's image strength is how much of the picture to keep: the opposite of "change strength"
             mlx_strength = max(0.05, min(0.95, 1.0 - float(args.get("strength", 0.6))))
+        paint = None  # 🖌 inpaint on the fast engine (mlx_inpaint): the mask at the drawing size, and the picture to put back
+        if args.get("_mlx_mask") is not None and mlx_init:
+            pm = args["_mlx_mask"].convert("L").resize((width, height), _Im.LANCZOS) if hasattr(args["_mlx_mask"], "convert") else None
+            if pm is not None:
+                paint_path = str(paths.HOME / "tmp" / f"mlx_mask_{int(time.time() * 1000)}.png")
+                pm.save(paint_path)
+                paint = {"path": paint_path, "mask": pm, "picture": src}
+                mlx_strength = max(0.0, min(0.95, 1.0 - float(args.get("strength", 1.0))))  # (100%: the painted area from scratch)
         from PIL import Image
         transparent = None
         if args.get("transparent") and spec["family"] == "flux2" and not args.get("init_image") and not args.get("pose_image"):
@@ -2684,6 +2692,8 @@ class Engine:
                         req["sampler"] = fast_sampler
                     if mlx_init:  # start from a picture (model chain, image to image): FLUX.1 and ERNIE
                         req.update(init_image=mlx_init, image_strength=mlx_strength)
+                    if paint:  # 🖌 only the painted area is drawn; the rest is your picture at every step
+                        req.update(inpaint_mask=paint["path"], inpaint_blur=1.0)
                     if transparent:  # 🫥 the alpha branch makes it an RGBA picture
                         req["rgba"] = transparent["rgba"]
                     if redux:  # 🧲 FLUX.1 Redux: the reference pictures' look goes in beside the words
@@ -2707,6 +2717,8 @@ class Engine:
                 image = Image.open(out)
                 image = image.convert("RGBA") if transparent and image.mode == "RGBA" else image.convert("RGB")
                 image.load()
+                if paint and image.size == paint["mask"].size:  # 🖌 outside the painted area: your picture's own pixels
+                    image = Image.composite(image, paint["picture"].convert("RGB"), paint["mask"])
                 try:
                     out.unlink()
                 except OSError:
@@ -2755,6 +2767,8 @@ class Engine:
                     settings["face_restore"] = face_info
                 if mlx_init and not pose:  # Image to image → Change it on the fast engine
                     settings.update(init_image=str(args["init_image"]), strength=float(args.get("strength", 0.6)))
+                if paint:
+                    settings["inpaint"] = {"engine": "mlx", "how": "painted area kept at every step (any model)"}
                 if redux:
                     settings["redux"] = {"pictures": redux["names"], "strength": round(redux["strengths"][0], 2),
                                          "by": "FLUX.1 Redux", "licence": "FLUX.1 [dev] Non-Commercial"}
@@ -6425,6 +6439,12 @@ class Engine:
             return self._keep_from(keep, self._generate_moss(args, model_id, spec, prompts, negatives, width, height,
                                                              steps, cfg, n, seed, originals, force=force))
         if spec.get("engine") == "mlx":
+            if mask is not None and init_image is not None and not outpaint:
+                import mlx_inpaint
+                if family not in mlx_inpaint.FAMILIES:
+                    raise UserError(f"{spec['label']} can't fill in a painted area yet: pick Z-Image Turbo, an SD 1.5 / SDXL model, "
+                                    "or ✨ Edit with words (FLUX.2 Klein) with the area painted.")
+                args = {**args, "_mlx_mask": mask, "strength": strength}  # 🖌 the painted area, drawn by a model not made for it
             return self._keep_from(keep, self._generate_mlx(args, model_id, spec, prompts, negatives, width, height,
                                                             steps, cfg, n, seed, originals, force=force))
         if family == "anima":

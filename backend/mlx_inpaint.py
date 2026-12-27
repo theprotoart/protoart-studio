@@ -1,0 +1,74 @@
+"""🖌 Inpaint with a model that wasn't made for it, on the fast engine (Z-Image Turbo first), the way Draw Things and
+ComfyUI's "VAE Encode for inpaint" do it with ordinary models: at every step, outside the painted area the latents are
+put back to your picture, noised to where that step is; only the painted area is drawn. The model sees the real
+surroundings all the way, so what it draws fits them (light, colours, the face around new glasses).
+
+It works by wrapping mflux's schedulers' step() for the length of one picture (the model's own loop is untouched), so
+it's the same code for every mflux model whose latents come from LatentCreator (picture → VAE → pack_latents):
+FAMILIES lists the ones checked on a Mac. Written for the app (same idea as moss_worker's painted-area keep)."""
+from contextlib import contextmanager
+
+FAMILIES = {"zimage": "mflux.models.z_image.latent_creator.ZImageLatentCreator"}
+
+
+def latent_creator(family):
+    path = FAMILIES.get(family)
+    if not path:
+        return None
+    import importlib
+    mod, name = path.rsplit(".", 1)
+    return getattr(importlib.import_module(mod), name)
+
+
+def mask_grid(mask_path, w, h, blur=1.0):
+    """The painted area (white = redraw) on the latent grid (w × h), softened by `blur` latent pixels: 0-1 floats."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    m = Image.open(mask_path).convert("L").resize((w, h), Image.BOX)
+    if blur > 0:
+        m = m.filter(ImageFilter.GaussianBlur(blur))
+    return np.asarray(m, np.float32) / 255.0
+
+
+@contextmanager
+def masked_steps(model, family, image_path, mask_path, seed, width, height, blur=1.0):
+    """While active, every mflux scheduler step keeps your picture outside the painted area (see the module note)."""
+    import mlx.core as mx
+    from mflux.models.common.latent_creator.latent_creator import LatentCreator
+    from mflux.models.common.schedulers.flow_match_euler_discrete_scheduler import FlowMatchEulerDiscreteScheduler
+    from mflux.models.common.schedulers.linear_scheduler import LinearScheduler
+    lc = latent_creator(family)
+    if lc is None:
+        raise RuntimeError(f"painted-area inpainting isn't set up for {family} on the fast engine yet")
+    enc = LatentCreator.encode_image(vae=model.vae, image_path=image_path, height=height, width=width,
+                                     tiling_config=getattr(model, "tiling_config", None))
+    clean = lc.pack_latents(enc, height, width).astype(mx.float32)
+    noise0 = lc.create_noise(seed, height, width).astype(mx.float32)  # (the same noise the picture starts from)
+    gh, gw = int(enc.shape[-2]), int(enc.shape[-1])
+    grid = mx.array(mask_grid(mask_path, gw, gh, blur))
+    keep = lc.pack_latents(mx.broadcast_to(grid.reshape((1,) * (enc.ndim - 2) + (gh, gw)), enc.shape), height, width)
+    keep = keep.astype(mx.float32)
+    if keep.shape != clean.shape:
+        raise RuntimeError(f"painted-area inpainting: mask {keep.shape} vs picture {clean.shape}")
+    saved = {}
+
+    def wrap(cls):
+        orig = cls.step
+
+        def step(self, noise, timestep, latents, **kw):  # (mflux calls it with noise=, timestep=, latents=)
+            out = orig(self, noise=noise, timestep=timestep, latents=latents, **kw)
+            sig = kw.get("sigmas", self.sigmas)
+            nxt = float(sig[int(timestep) + 1]) if int(timestep) + 1 < sig.shape[0] else 0.0
+            ref = (1.0 - nxt) * clean + nxt * noise0
+            return (keep * out.astype(mx.float32) + (1.0 - keep) * ref).astype(out.dtype)
+
+        saved[cls] = orig
+        cls.step = step
+
+    try:
+        for cls in (LinearScheduler, FlowMatchEulerDiscreteScheduler):
+            wrap(cls)
+        yield
+    finally:
+        for cls, orig in saved.items():
+            cls.step = orig
