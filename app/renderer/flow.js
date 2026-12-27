@@ -3312,7 +3312,7 @@
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [...((this.flowMakeSize && this.flowMakeSize(n)) ? [this.flowMakeSize(n).w, this.flowMakeSize(n).h] : [f.width, f.height]), f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false, n.recipe === "tf_illusion" ? [Number(n.recipeWeight) || 1.25, n.illusionBw !== false, n.ill || ""] : ""] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
-          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
+          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", n.type === "select" && n.keep ? "keep" : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
           n.type === "wrap" ? Logic.wrapPlace(n) : ""]);
       },
@@ -3420,7 +3420,7 @@
                 results.set(n.id, sameRun.get(sig)); n.status = "♻ same as the variation before"; continue;
               }
               if (reuse && !["pic", "prompts"].includes(n.type) && n.result && n.lastSig === sig) {  // ♻ nothing changed
-                results.set(n.id, { path: n.result, mask: n.resultMask || null, text: n.resultText || "" });
+                results.set(n.id, { path: n.result, mask: n.resultMask || null, keep: !!(n.resultMask && n.type === "select" && n.keep), text: n.resultText || "" });
                 n.status = "♻ unchanged, re-used"; reused++; continue;
               }
               let out;
@@ -3432,7 +3432,7 @@
                 let rec = await this.flowStep(n, src, ins);
                 if (Array.isArray(rec)) rec = rec[rec.length - 1] || null;
                 if (!rec || !(rec.path || rec.text)) { n.status = this.flow.stopped ? "stopped" : "didn't finish"; this.flow.stopped = true; break; }
-                out = { path: rec.path || (src && src.path) || "", mask: rec.mask || null, text: rec.text || "",
+                out = { path: rec.path || (src && src.path) || "", mask: rec.mask || null, keep: !!(rec.mask && rec.keep), text: rec.text || "",
                         // ▭ an area marked on the picture (0–1 of its size) goes on through steps that keep the framing
                         box: !["make", "expand"].includes(n.type) && src && src.box ? src.box : null };
                 n.rec = rec.id != null ? rec : null;
@@ -3540,7 +3540,8 @@
       },
       // one step: src = what comes into its In ({path, mask, text}), ins = its guide / reference pictures
       async flowStep(n, src, ins = {}) {
-        const run = (cmd, args, ...rest) => this.runJob(cmd, { ...args, from_chain: true }, ...rest);  // 🔗 Chain's own job
+        // 🔗 Chain's own job (🛡 a Select set to Keep it: the area is kept and everything else changes)
+        const run = (cmd, args, ...rest) => this.runJob(cmd, { ...args, from_chain: true, ...(args && args.mask && src && src.keep ? { mask_keep: true } : {}) }, ...rest);
         const path = src && src.path, said = (src && src.text) || "";
         // 🎯 a Select's mask; else ▭ the area marked on the 🖼 Picture step: only that part changes
         const mask = (src && src.mask) || (src && src.box && ["edit", "redraw", "style", "wrap"].includes(n.type) ? Logic.boxMask(src.box) : null);
@@ -3719,12 +3720,12 @@
           return run("chain_stack", { init_image: path, layers, psd: !!n.psd });
         }
         if (n.type === "select") {  // 🎯 a selection on the picture, carried to the next step
-          if (n.paint && n.paint.data) return { path, mask: n.paint.data };  // 🖌 painted or picked by hand: no model
+          if (n.paint && n.paint.data) return { path, mask: n.paint.data, keep: !!n.keep };  // 🖌 painted or picked by hand: no model
           const dims = await this.flowDims(path);
           const r = await call("find_words", { path, words: n.words, width: dims[0], height: dims[1],
                                                ...(Number(n.which) && Number(n.of) ? { which: Number(n.which), of: Number(n.of) } : {}) });
           if (!r || !r.found) throw new Error(`🎯 Couldn't find “${n.words}” in the picture: try other words`);
-          return { path, mask: r.mask };
+          return { path, mask: r.mask, keep: !!n.keep };
         }
         if (n.type === "describe") {  // 📝 the picture in words, for the next step's prompt
           const r = await run("interrogate", { path, mode: "describe", detail: "detailed" });

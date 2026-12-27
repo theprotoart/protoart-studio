@@ -2278,7 +2278,7 @@ const protoartApp = createApp({
       ],
       fillGrow: 0,  // 🖌 FLUX.1 Fill: the painted area made this many pixels bigger all round
       mask: { erase: false, size: 40, data: null, for: "", tab: "", painting: false, last: null,
-              tool: "brush", subtract: false, tolerance: 32 },
+              tool: "brush", subtract: false, tolerance: 32, keep: false },  // keep: 🛡 Keep what I paint, change the rest
       sel: null,           // a selection being drawn: {tool, pts, start, end, hover, sub}
       SEL_TOOLS: [
         { id: "brush", icon: "🖌", label: "Brush", tip: "Paint the area (B)" },
@@ -2598,6 +2598,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>🛡 Keep what I paint</b> (Image to image → ✨ Edit with words, beside ＋ Add / － Subtract; and ⛓ Chain's 🎯 Select step: <b>🛡 Keep it</b>): the part you paint or select stays exactly as it is (a face, the hair, a logo), and the edit changes everything else. <b>✏️ Change what I paint</b> is the usual way round. The picture's info in the Library says when it was used.",
               "<b>Fixed: 🌀 Hidden picture came back as an ink drawing of your shape</b> (a black-and-white face turned into a cartoon of that face, and 🌀 How visible didn't help). Since an update on December 19, every Edit with words pasted back the parts of the original it judged untouched, and with Hidden picture that put your black shape back over the scene. Hidden picture, 🔤 Fill a shape and 🔁 Seamless pattern redraw the whole picture, so they skip that now: it works as it did for the penguin and the Italian village.",
               "<b>🌀 Hidden picture settings in the Library</b>: a hidden picture's info (📚 Library → the picture → Picked) shows how it was made: the shape (the word and font, the ready shape, or your picture and its ⬛ Threshold / Solid silhouette / Light parts), the scene it's hidden in, Drawn with, 🌀 How visible (e.g. 0.45 · barely there), Size, Inverted, and whether it was turned into a black-and-white stencil first. The same for Chain's Hidden picture steps.",
               "<b>🌀 Hidden picture in Chain: the same steps as Image to image</b>. <b>1 Pick a shape</b>: 🔤 Word (type it, pick a font), ⭐ Shape (heart, star, moon…, with size, turn and flip), or 🖼 Your own (the picture cabled in, with ⬛ Threshold, Solid silhouette and Light parts are the shape, or ◐ Make it black and white first). A preview shows the shape that gets hidden. <b>2 Hide it in</b>, Draw with, 🌀 How visible with Subtle / ★ Balanced / Bold, and ⚙ More options (stacked letters, invert). A Word or a Shape needs nothing cabled in. Fixed too: a word or ready shape in Image to image was turned into a hard stencil again on FLUX.2 Klein (its softer grey guide is kept now).",
@@ -15959,7 +15960,7 @@ const protoartApp = createApp({
           this.status = `${rec.label}: the prompt didn't have its wording (its LoRA learned it), so it's back in the prompt; add to it if you like`;
         }
         await this.runJob("edit_words", { edit_model: this.editModelId(), ...this.h3EditArgs(), ...(fill && this.fillGrow > 0 ? { fill_grow: this.fillGrow } : {}),
-                                          init_image: shapeInit || f.init_image, mask: shapeInit ? null : painted,
+                                          init_image: shapeInit || f.init_image, mask: shapeInit ? null : painted, ...(painted && !shapeInit && this.mask.keep ? { mask_keep: true } : {}),
                                           prompt: tfb ? tfb.prompt : [f.prompt, this.refRoleSentences()].filter((x) => (x || "").trim()).join(" "),
                                           ...(f.graft && f.graft !== "all" ? { graft: f.graft } : {}),
                                           ...(tfb ? {} : this.likenessArgs()),
@@ -16603,6 +16604,7 @@ const protoartApp = createApp({
         out.push(r ? r.label : s.recipe);
       }
       for (const [k, v] of Object.entries(s.recipe_opts || {})) out.push(`${k}: ${v}`);
+      if (s.edit && s.edit.kept_painted) out.push("🛡 Kept what was painted or selected: only the rest changed");
       if (s.recipe === "tf_illusion" && s.edit && s.edit.stencil) out.push("◐ Turned into a black-and-white stencil first (that's what was hidden)");
       if (s.h3_preset) out.push("🧠 Layout: " + s.h3_preset);
       if (s.h3_speed) out.push("MiniMax speed: " + ({ draft: "⚡ Draft (2 steps)", balanced: "Balanced (4 steps)", best: "★ Best (6 steps)" }[s.h3_speed] || s.h3_speed));

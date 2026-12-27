@@ -3461,8 +3461,38 @@ def download_problem(e):
     return None
 
 
+def keep_mask(a):
+    """🛡 “Keep what I painted, change the rest”: the painted / selected area turned round, so every job that reads a
+    mask (Edit with words, Redraw, inpaint…) changes everything except it. Returns the job's args (changed in place)."""
+    if not (a.get("mask_keep") and isinstance(a.get("mask"), str) and a["mask"]):
+        return a
+    import base64
+    import io
+    from PIL import Image, ImageOps
+    import detailer
+    from engine import UserError
+    src = a.get("init_image") or a.get("path")
+    try:
+        size = Image.open(src).size if src and os.path.exists(str(src)) else None
+    except Exception:
+        size = None
+    raw = a["mask"]
+    if size is None:
+        im = Image.open(io.BytesIO(base64.b64decode(raw.split(",", 1)[1]))) if raw.startswith("data:") else Image.open(raw)
+        size = im.size
+    m = ImageOps.invert(detailer.decode_mask(raw, size).convert("L"))
+    if not m.getbbox():
+        raise UserError("🛡 Everything is kept: paint or select only what must stay as it is, and the rest changes.")
+    buf = io.BytesIO()
+    m.save(buf, "PNG")
+    a["mask"] = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    a["mask_kept"] = True
+    return a
+
+
 def run_job(kind, a):
     sfw_check(kind, a)
+    keep_mask(a)
     if kind == "convert_tdict":
         return convert_tdict_job(a, jobs.running["id"] if jobs.running else None)
     eng = engine()

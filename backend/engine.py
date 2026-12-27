@@ -10105,7 +10105,7 @@ class Engine:
         settings = {"model": edit_id, "prompt": prompt, "negative_prompt": "", "width": result.width,
                     "height": result.height, "steps": steps, "cfg": 1.0, "sampler": "flow_euler", "seed": seed,
                     "engine": "h3" if h3 else "mlx", "loras": [], "seconds": round(secs, 1),
-                    "edit": {"painted": mask is not None, "extra_pictures": len(refs), "faces_redone": faces_redone,
+                    "edit": {"painted": mask is not None, "kept_painted": bool(args.get("mask_kept")), "extra_pictures": len(refs), "faces_redone": faces_redone,
                              "match_colors": bool(args.get("match_colors")) and mask is None}}
         if k2:
             settings["edit"]["krea2_kind"] = k2["kind"]
