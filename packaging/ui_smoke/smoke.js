@@ -151,7 +151,7 @@ const CHECK = `
         if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
         if (a.q.left < b.q.right - 2 && b.q.left < a.q.right - 2 && a.q.top < b.q.bottom - 3 && b.q.top < a.q.bottom - 3) { hit = [a, b]; break; }
       }
-    if (hit) bad.push({ kind: "words drawn over each other in a Chain step", what: name + " › " + label(hit[0].el) + " / " + label(hit[1].el) });
+    if (hit) bad.push({ kind: "words drawn over each other in a Chain step", what: name + " › " + label(hit[0].el) + " / " + label(hit[1].el) + " [" + hit[0].el.textContent.trim().slice(0, 40) + " | " + hit[1].el.textContent.trim().slice(0, 30) + "]" });
   }
   const steps = [...document.querySelectorAll(".flow-node")].filter(visible).map((e) => ({ e, r: e.getBoundingClientRect() }));
   for (let i = 0; i < steps.length; i++)
@@ -812,10 +812,20 @@ const CHECK = `
                                       vm.flow.running = false;
                                       e.prompt = "turn the image into a snowy harbour while preserving the outlines and shapes of the original image"; vm.flowIllusionFromWords(e);
                                       if (e.scene !== "a snowy harbour") window.__errors.push("chain-hidden: words → scene " + e.scene);
-                                      vm.flowIllusionShapeFirst(e); await vm.$nextTick();
-                                      const sh = vm.flow.nodes.find((x) => x.type === "tool" && x.tool === "shape");
-                                      if (!sh || sh.x < 0 || sh.y <= e.y) window.__errors.push("chain-hidden: black shape step placed at " + (sh && [sh.x, sh.y]));
-                                      if (!document.querySelector(".fn-illusion input[type=checkbox]")) window.__errors.push("chain-hidden: no ◐ black-and-white tick"); }],
+                                      // 1 Pick a shape, as in Image to image: 🖼 Your own with ⬛ Threshold, then 🔤 Word (no cable needed)
+                                      const er = vm.flow.nodes.find((x) => x.id === e.id);  // (the step as the page has it: changes to it re-draw)
+                                      if (vm.flowIllHow(er) !== "pic" || !document.querySelector(".fn-ill-how")) window.__errors.push("chain-hidden: no Pick a shape");
+                                      vm.flowIllSet(er, "thrOn", true); await vm.$nextTick();
+                                      if (!document.querySelector('.fn-illusion input[aria-label="Threshold"]')) window.__errors.push("chain-hidden: no Threshold slider");
+                                      vm.flowIllSet(er, "how", "word"); vm.flowIll(er).word = "LOVE"; vm.flowSave();
+                                      vm.flow.links = []; await vm.$nextTick(); vm.flowIllPrevUrl(er); await new Promise((r) => setTimeout(r, 400)); await vm.$nextTick();
+                                      if (!document.querySelector(".fn-ill-prev")) window.__errors.push("chain-hidden: no shape preview");
+                                      if (/Cable a picture/.test(vm.flowProblem(er) || "")) window.__errors.push("chain-hidden: a Word still asks for a cable");
+                                      vm.flowIllSet(er, "how", "ready"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 100));
+                                      if (!document.querySelector(".fn-ill-ready")) window.__errors.push("chain-hidden: ready panel missing, how=" + vm.flowIllHow(er) + " n=" + vm.shapeList().length);
+                                      if (!document.querySelector(".fn-ill-ready button")) window.__errors.push("chain-hidden: no ready shapes");
+                                      vm.flowIllSet(er, "how", "word"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300));
+                                      const en = document.querySelector(".fn-illusion .fn-ill-scene + .fn-ill-row"); if (en) en.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 200)); }],
       ["chain-two-workflows", async (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.flow.tpl = false; vm.flowUi.more = false; vm.flowUi.saving = false; vm.tab = "flow";
                                       vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = "";
                                       const a = vm.flowAdd("pic", { x: 40, y: 40 }, false); a.path = "/tmp/a.png";

@@ -2520,18 +2520,59 @@
                         :placeholder="n.type === 'handfix' ? (n.part === 'feet' ? 'What the feet are doing (optional), e.g. bare feet on the sand' : n.part === 'limbs' ? 'The pose (optional), e.g. sitting cross-legged' : 'What the hands are doing (optional), e.g. holding a cup') : n.type === 'style' ? 'More words (optional), e.g. keep the colours of Picture 1' : n.type === 'edit' ? 'What to change (e.g. make it night, add rain)' : n.type === 'make' ? 'What to make (empty: the words coming in, or Create\'s prompt)' : n.type === 'facedetail' ? 'How the faces should look (optional)' : 'Describe the picture (empty: Create\'s prompt)'"></textarea>
               <div class="fn-grip" title="Drag down to make the words box taller, so you can see all of it (double-click: back to normal)" @pointerdown.stop.prevent="flowResizeNode($event, n, 's')" @dblclick.stop="flowResetSize(n, 's')"></div>
               <div v-if="flowIsIllusion(n)" class="fn-illusion" @pointerdown.stop>
-                <div class="fn-ill-head">🌀 Hidden picture <span class="hint">the picture coming in, hidden in a scene</span></div>
-                <label class="fn-ill-lab">Hide it in</label>
-                <input class="fn-ill-scene" :value="n.scene || ''" placeholder="e.g. a misty pine forest at dawn with sunbeams" @input="flowIllusionScene(n, $event.target.value, true)" @change="flowSave()" @keydown.enter="$event.target.blur()">
-                <div class="fn-ill-row"><span class="hint">Draw with</span>
-                  <span class="seg small"><button :class="{on: String(n.model || '').startsWith('flux2_klein')}" :disabled="flow.running" @click="flowIllusionDraw(n, 'klein')">FLUX.2 Klein 9B</button><button :class="{on: flowIllusionQwen(n)}" :disabled="flow.running" @click="flowIllusionDraw(n, 'qwen')">Qwen-Image 2.1</button></span></div>
-                <div class="fn-ill-row"><span class="hint">🌀 How visible</span> <b>{{ flowIllusionLabel(n) }}</b></div>
-                <input type="range" min="0.3" max="2.5" step="0.05" :value="n.recipeWeight || 1.25" :disabled="flow.running" @input="flowIllusionVisible(n, $event.target.value)" aria-label="How visible">
-                <div class="fn-ill-ends"><span>🙈 more hidden</span><span>stands out 👁</span></div>
-                <div class="fn-ill-row"><span class="hint">Recommended</span>
-                  <span class="seg small"><button v-for="pk in [[1.0, 'Subtle'], [1.25, '★ Balanced'], [1.5, 'Bold']]" :key="'ill' + pk[0]" :class="{on: Math.abs((n.recipeWeight || 1.25) - pk[0]) < 0.01}" :disabled="flow.running" @click="flowIllusionVisible(n, pk[0])">{{ pk[1] }}</button></span></div>
-                <label class="check" title="The Optical Illusion LoRA hides black-and-white shapes: a photo or painting is turned into a bold black-and-white stencil first (its layout kept); skipped when it already is black and white"><input type="checkbox" :checked="n.illusionBw !== false" @change="n.illusionBw = $event.target.checked; flowSave()"> ◐ Make it black and white first</label>
-                <button class="link small" :disabled="flow.running" @click="flowIllusionShapeFirst(n)" title="A photo or a busy picture hides best as a clean black shape on white: adds a ◼ Black shape step before this one">◼ Or add a Black shape step (with a Threshold)…</button>
+                <div class="fn-ill-head">🌀 Hidden picture <span class="hint">the same steps as Image to image → 🔤 Fill a shape → 🌀 Hidden picture</span></div>
+                <div class="fn-ill-step"><b>1</b> Pick a shape</div>
+                <span class="seg small fn-ill-how">
+                  <button :class="{on: flowIllHow(n) === 'word'}" :disabled="flow.running" @click="flowIllSet(n, 'how', 'word')" title="A word, drawn in a thick font (nothing needs to be cabled in)">🔤 Word</button>
+                  <button :class="{on: flowIllHow(n) === 'ready'}" :disabled="flow.running" @click="flowIllSet(n, 'how', 'ready')" title="A ready shape: heart, star, moon… (nothing needs to be cabled in)">⭐ Shape</button>
+                  <button :class="{on: flowIllHow(n) === 'pic'}" :disabled="flow.running" @click="flowIllSet(n, 'how', 'pic')" title="Your own: the picture cabled into In (a silhouette, a logo, a QR code, a photo)">🖼 Your own</button>
+                </span>
+                <template v-if="flowIllHow(n) === 'word'">
+                  <input class="fn-ill-scene" :value="flowIll(n).word" placeholder="Type a word, e.g. LOVE" maxlength="30" @input="flowIll(n).word = $event.target.value" @change="flowSave()" @keydown.enter="$event.target.blur()">
+                  <div class="fn-ill-fonts"><button v-for="ft in shapeFonts()" :key="ft.name" :class="{on: flowIll(n).font === ft.name}" :style="{fontFamily: ft.css}" :title="ft.name + ': ' + ft.tip" @click="flowIllSet(n, 'font', ft.name)">Aa</button></div>
+                </template>
+                <div v-else-if="flowIllHow(n) === 'ready'" class="fn-ill-ready">
+                  <button v-for="sh in shapeList()" :key="sh.id" :class="{on: flowIll(n).ready === sh.id}" :title="sh.tip" @click="flowIllSet(n, 'ready', sh.id)">{{ sh.label }}</button>
+                </div>
+                <div v-if="flowIllHow(n) !== 'pic'" class="fn-ill-row">
+                  <span class="hint" title="Make the shape or word smaller (more background round it) or bigger (it runs off the edges)">⤢ Size</span>
+                  <input type="range" min="20" max="160" step="5" :value="flowIll(n).size || 100" @input="flowIll(n).size = +$event.target.value" @change="flowSave()" aria-label="Shape size">
+                  <span class="hint">{{ flowIll(n).size || 100 }}%</span>
+                  <template v-if="flowIllHow(n) === 'ready'">
+                    <button class="ghost small" @click="flowIllTurn(n, 90)" title="Turn the shape a quarter turn clockwise">↻</button>
+                    <button class="ghost small" :class="{on: flowIll(n).flipH}" @click="flowIllSet(n, 'flipH', !flowIll(n).flipH)" title="Flip it left to right (a mirror image)">⇋</button>
+                    <button class="ghost small" :class="{on: flowIll(n).flipV}" @click="flowIllSet(n, 'flipV', !flowIll(n).flipV)" title="Flip it upside down">⇵</button>
+                  </template>
+                </div>
+                <img v-if="flowIllPrevUrl(n)" class="fn-ill-prev" :src="flowIllPrevUrl(n)" alt="" title="The shape that gets hidden">
+                <template v-if="flowIllHow(n) === 'pic'">
+                  <span v-if="!flowInPicture(n)" class="hint">Cable your shape or picture into In (a silhouette, a logo, a QR code, a photo): it shows here once there's one.</span>
+                  <label class="check" title="A photo or a drawing that isn't black on white yet: make it one, with a threshold slider (as Image to image's ⬛ Turn this picture into a black shape)"><input type="checkbox" :checked="!!flowIll(n).thrOn" @change="flowIllSet(n, 'thrOn', $event.target.checked)"> ⬛ Turn it into a black shape (Threshold)</label>
+                  <template v-if="flowIll(n).thrOn">
+                    <div class="fn-ill-row"><span class="hint" title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold</span> <b>{{ flowIll(n).thr || 128 }}</b></div>
+                    <input type="range" min="1" max="254" step="1" :value="flowIll(n).thr || 128" @input="flowIll(n).thr = +$event.target.value" @change="flowSave()" aria-label="Threshold">
+                    <div class="fn-ill-ends"><span>only the darkest parts</span><span>lighter parts too</span></div>
+                    <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!flowIll(n).solid" @change="flowIllSet(n, 'solid', $event.target.checked)"> ⬛ Solid silhouette (fill the inside)</label>
+                    <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!flowIll(n).lightIsShape" @change="flowIllSet(n, 'lightIsShape', $event.target.checked)"> Light parts are the shape</label>
+                  </template>
+                  <label v-else class="check" title="The Optical Illusion LoRA hides black-and-white shapes: a photo or a painting given as it is just comes back redrawn. On: a picture that isn't black and white yet is turned into a bold black-and-white stencil first (its layout kept). Off: sent exactly as it is"><input type="checkbox" :checked="n.illusionBw !== false" @change="n.illusionBw = $event.target.checked; flowSave()"> ◐ Make it black and white first <small class="hint">(needed for photos and paintings; skipped when it already is)</small></label>
+                </template>
+                <div class="fn-ill-step"><b>2</b> Hide it in</div>
+                <input class="fn-ill-scene" :value="n.scene || ''" placeholder="e.g. a misty pine forest at dawn with sunbeams" @input="flowIllusionScene(n, $event.target.value, true)" @change="flowSave()" @keydown.enter="$event.target.blur()" title="A whole scene: the shape is hidden in it (in the trees, roofs, clouds, waves…)">
+                <div class="fn-ill-row"><span class="hint">Draw with:</span>
+                  <span class="seg small"><button :class="{on: String(n.model || '').startsWith('flux2_klein')}" :disabled="flow.running" @click="flowIllusionDraw(n, 'klein')" title="FLUX.2 Klein 9B with the LoRA's Klein version (strength 1.0–1.5, 1.25 suggested)">FLUX.2 Klein 9B</button><button :class="{on: flowIllusionQwen(n)}" :disabled="flow.running" @click="flowIllusionDraw(n, 'qwen')" title="Qwen-Image 2.1 Edit with the LoRA's Qwen 2.1 version (strength 1.0, about 152 MB; non-commercial)">Qwen-Image 2.1</button></span></div>
+                <div class="fn-ill-row"><span class="hint" title="How strongly the shape shows through: lower hides it more (you have to squint), higher shows it boldly (it can look painted on)">🌀 How visible</span> <b>{{ flowIllusionLabel(n) }}</b></div>
+                <input type="range" min="0.3" max="2.5" step="0.05" :value="n.recipeWeight || 1.25" :disabled="flow.running" @input="flowIllusionVisible(n, $event.target.value)" aria-label="How visible the hidden shape is">
+                <div class="fn-ill-ends"><span title="Lower: it looks like an ordinary picture of your scene, and the shape only appears when you squint or step back">🙈 more hidden · looks like a normal scene</span><span title="Higher: the shape is plain to see, but the scene bends around it and it can look painted on">shape stands out · can look painted on 👁</span></div>
+                <div class="fn-ill-row"><span class="hint">Recommended:</span>
+                  <span class="seg small"><button v-for="pk in [[1.0, 'Subtle', 'Hidden: a normal-looking scene, the shape shows when you squint'], [1.25, '★ Balanced', 'The LoRA maker\'s setting: you see the scene first, then the shape'], [1.45, 'Bold', 'The shape at a glance: good for a word or a logo']]" :key="'ill' + pk[0]" :class="{on: Math.abs((n.recipeWeight || 1.25) - pk[0]) < 0.01}" :disabled="flow.running" @click="flowIllusionVisible(n, pk[0])" :title="pk[2]">{{ pk[1] }}</button></span></div>
+                <div class="hint">💡 Best results: a bold, simple shape with thick parts (a spiral, a heart, a logo, a short word in a heavy font) on plain white; a busy scene with lots of small things to hide it in (a forest, a city, a crowd, clouds, a market); Balanced to start, then Subtle or Bold.</div>
+                <div class="hint">Then press <b>▶▶</b> or <b>▶ Run chain</b>. Pictures made with Klein 9B are for <b>non-commercial use</b> (its FLUX licence); the LoRA itself allows selling images.</div>
+                <button class="link small fn-ill-more" @click="flowUi.illMore = {...(flowUi.illMore || {}), [n.id]: !(flowUi.illMore || {})[n.id]}" title="Open or fold the extra options">{{ (flowUi.illMore || {})[n.id] ? '▾' : '▸' }} ⚙ More options: stacked letters, invert</button>
+                <template v-if="(flowUi.illMore || {})[n.id]">
+                  <label v-if="flowIllHow(n) === 'word'" class="check"><input type="checkbox" :checked="!!flowIll(n).stack" @change="flowIllSet(n, 'stack', $event.target.checked)"> Stack the letters on top of each other</label>
+                  <label v-if="flowIllHow(n) !== 'pic' || flowIll(n).thrOn" class="check" title="Swap black and white: the scene's light and dark swap round the shape"><input type="checkbox" :checked="!!flowIll(n).invert" @change="flowIllSet(n, 'invert', $event.target.checked)"> ◐ Invert: swap black and white</label>
+                </template>
               </div>
               <div v-if="['make', 'redraw', 'hires', 'edit', 'style', 'facedetail'].includes(n.type)" class="fn-enh">
                 <button class="link small" :disabled="flow.running || !!n.enhancing || !(n.prompt || '').trim() && !(form.prompt || '').trim()" @click="flowEnhance(n)"

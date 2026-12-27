@@ -102,3 +102,19 @@ def test_no_brand_comparisons_in_hints():
         assert not re.search(r"like (a )?Photoshop|Photoshop('s| style)|style of Photoshop", txt), name
     js = (R / "flow.js").read_text()
     assert 'id: "illusion",' not in js and 'id: "illusionclip"' in js and "tool: \"camera\", at: [2, 0]" in js
+
+
+def test_chain_hidden_picture_same_steps_as_image_to_image():
+    """🌀 Chain's Hidden picture has Image to image's steps: 1 Pick a shape (Word / Shape / Your own, Threshold, Solid,
+    Light parts, black and white first), 2 Hide it in, Draw with, How visible + Recommended, More options."""
+    html = (R / "index.html").read_text()
+    a = html.index('class="fn-illusion"'); panel = html[a:html.index('class="fn-enh"', a)]
+    for s in ("Pick a shape", "🔤 Word", "⭐ Shape", "🖼 Your own", 'aria-label="Threshold"', "Solid silhouette", "Light parts are the shape",
+              "Make it black and white first", "Hide it in", "Draw with:", "How visible", "Recommended:", "Subtle", "★ Balanced", "Bold",
+              "Best results", "Stack the letters", "Invert", "shapeFonts()", "shapeList()", "flowIllPrevUrl(n)"):
+        assert s in panel, s
+    js = (R / "flow.js").read_text()
+    assert "await this.flowIllInput(n, path)" in js and 'call("make_shape"' in js and "this.shapeDraw(cv, W, H, s)" in js
+    assert 'n.recipe === "tf_illusion" && !!n.ill && ["word", "ready"].includes(n.ill.how)' in js  # (a word needs no cable)
+    app = (R / "app.js").read_text()
+    assert "async shapeDraw(cv, W, H, st)" in app and "async shapeThresholdDraw(cv, src, p)" in app and 'this.shp.how === "own" } : {};' in app

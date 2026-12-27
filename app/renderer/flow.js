@@ -456,7 +456,7 @@
     ports(n) {
       const t = Logic.type(n.type);
       const out = [];
-      if (t.in) out.push({ key: "in", kind: t.in === "text" ? "text" : "picture", optional: t.in === "text",
+      if (t.in) out.push({ key: "in", kind: t.in === "text" ? "text" : "picture", optional: t.in === "text" || (n.type === "edit" && n.recipe === "tf_illusion" && !!n.ill && ["word", "ready"].includes(n.ill.how)),
                            // (✏️ with more pictures: the one coming into In is Picture 1, named as clearly as 2, 3, 4)
                            label: t.in === "text" ? "words" : n.type === "edit" && Number(n.pics) > 0 ? "picture 1" : "picture" });
       if (n.type === "hand")  // ✋ the picture to open beside it (optional: else the photo the chain started from)
@@ -832,7 +832,7 @@
       const saved = load();
       return {
         flowLooks: (() => { try { const v = JSON.parse(localStorage.getItem("protoart.flowLooks") || "null"); return Array.isArray(v) ? v : []; } catch { return []; } })(),
-        flowUi: { looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineFolder: "", folders: null, folderRename: null, mineRename: null, mineDrag: "", mineDragFolder: "", mineOver: null, mergeAsk: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
+        flowUi: { illPrev: {}, looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineFolder: "", folders: null, folderRename: null, mineRename: null, mineDrag: "", mineDragFolder: "", mineOver: null, mergeAsk: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
         FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flowThumbs: {},
@@ -1067,6 +1067,8 @@
       flowIsIllusion(n) { return !!n && n.type === "edit" && n.recipe === "tf_illusion"; },
       flowMakeIllusion(n) {
         n.recipe = "tf_illusion"; n.faceRefs = false; n.pics = 0;
+        this.flowIll(n);
+        if (!(+n.w > 0)) n.w = 400;  // (wider: its shape pickers, preview and sliders, as on Image to image's card)
         if (n.scene == null) n.scene = "";
         if (!(Number(n.recipeWeight) > 0)) n.recipeWeight = 1.25;
         const k9 = this.flowModels("edit").find((m) => m.id === "flux2_klein9b_mlx_q4")
@@ -1077,6 +1079,76 @@
         return n;
       },
       flowIllusionQwen(n) { return /^qwen21_/.test((n && n.model) || ""); },
+      // 1 Pick a shape, as on Image to image's card: 🔤 Word, ⭐ Shape (drawn by the step itself: nothing needs to come in),
+      // or 🖼 the picture coming in (with ⬛ Threshold / Solid / Light parts, or ◐ black and white first)
+      flowIll(n) {
+        if (!n.ill || typeof n.ill !== "object") n.ill = { how: "pic", word: "", font: (this.shapeFonts ? this.shapeFonts()[0].name : ""), stack: false,
+          ready: (this.shapeList ? this.shapeList()[0].id : ""), size: 100, rot: 0, flipH: false, flipV: false, invert: false, thrOn: false, thr: 128, solid: false, lightIsShape: false };
+        return n.ill;
+      },
+      flowIllHow(n) { return (n && n.ill && n.ill.how) || "pic"; },
+      flowIllDrawn(n) { return this.flowIsIllusion(n) && ["word", "ready"].includes(this.flowIllHow(n)); },
+      flowIllSet(n, key, v) {
+        this.flowIll(n)[key] = v;
+        if (key === "how" && v !== "pic") {  // 🔤 ⭐ drawn by the step itself: an empty 🖼 Picture step cabled in isn't needed
+          const l = this.flow.links.find((x) => x.to === n.id && (x.port || "in") === "in");
+          const a = l && this.flow.nodes.find((x) => x.id === l.from);
+          if (a && a.type === "pic" && !a.path && !this.flow.links.some((x) => x.from === a.id && x.to !== n.id)) {
+            this.flow.links = this.flow.links.filter((x) => x.from !== a.id && x.to !== a.id);
+            this.flow.nodes = this.flow.nodes.filter((x) => x !== a);
+          }
+        }
+        this.flowSave();
+      },
+      flowIllTurn(n, deg) { const s = this.flowIll(n); s.rot = (((+s.rot || 0) + deg) % 360 + 360) % 360; this.flowSave(); },
+      flowIllPrevUrl(n) {  // the shape as it'll go in (a small preview, drawn again when a setting or the picture coming in changes)
+        if (!this.flowIsIllusion(n)) return "";
+        const s = this.flowIll(n), src = s.how === "pic" ? this.flowInPicture(n) : "";
+        const key = JSON.stringify([s, src]);
+        this._illKeys = this._illKeys || {};
+        if (this._illKeys[n.id] !== key) {
+          this._illKeys[n.id] = key;
+          Promise.resolve(this.flowIllDraw(n, 360)).then((url) => { if (this._illKeys[n.id] === key) this.flowUi.illPrev = { ...(this.flowUi.illPrev || {}), [n.id]: url || "" }; }).catch(() => {});
+        }
+        return (this.flowUi.illPrev || {})[n.id] || "";
+      },
+      async flowIllDraw(n, small) {  // -> a data URL: the word / shape (or the picture coming in at its Threshold)
+        if (typeof document === "undefined" || !this.shapeDraw) return "";
+        const s = this.flowIll(n);
+        let cv = document.createElement("canvas");
+        if (s.how === "pic") {
+          const src = this.flowInPicture(n);
+          if (!src) return "";
+          if (s.thrOn) { if (!(await this.shapeThresholdDraw(cv, src, s))) return ""; }
+          else return this.fileUrl ? this.fileUrl(src) : "";
+          if (s.invert) { const g = cv.getContext("2d"); g.globalCompositeOperation = "difference"; g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); }
+          return cv.toDataURL("image/png");
+        }
+        const [W, H] = this.shapeSize(s);
+        if (!(await this.shapeDraw(cv, W, H, s))) return "";
+        if (small) {
+          const k = small / Math.max(W, H), out = document.createElement("canvas");
+          out.width = Math.round(W * k); out.height = Math.round(H * k);
+          out.getContext("2d").drawImage(cv, 0, 0, out.width, out.height);
+          cv = out;
+        } else if (String(n.model || "").startsWith("flux2_klein")) cv = this.shapeSoften(cv, s.invert);  // (as Image to image gives Klein)
+        return cv.toDataURL("image/png");
+      },
+      async flowIllInput(n, path) {  // -> the picture the step hides: drawn, or the one coming in (at its Threshold)
+        if (!this.flowIsIllusion(n)) return path;
+        const s = this.flowIll(n);
+        if (s.how !== "pic") {
+          const url = await this.flowIllDraw(n, 0);
+          if (!url) throw new Error(s.how === "word" ? "🌀 Type the word to hide (1 Pick a shape)" : "🌀 Pick a shape to hide");
+          return (await call("save_drawing", { data: url, name: "hidden_shape" })).path;
+        }
+        if (!path) return path;
+        if (s.thrOn) {
+          const r = await call("make_shape", { path, dark: false, invert: !!s.lightIsShape !== !!s.invert, threshold: +s.thr || 128, solid: !!s.solid });
+          path = (r && r.path) || path;
+        }
+        return path;
+      },
       flowIllusionWords(n) {  // the recipe's own wording (Klein's or Qwen's) with your scene in it
         const r = this.flowRecipe(n) || (typeof EDIT_RECIPES !== "undefined" ? EDIT_RECIPES.find((x) => x.id === "tf_illusion") : null);
         if (!r) return;
@@ -3229,7 +3301,7 @@
         const usesCreate = ["make", "redraw", "hires", "facedetail"].includes(n.type) && !(n.prompt || "").trim();
         return JSON.stringify([n.type, n.model, n.prompt, ["redraw", "hires", "facedetail"].includes(n.type) ? n.strength : 0, n.type === "hires" ? n.scale : 0,
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [...((this.flowMakeSize && this.flowMakeSize(n)) ? [this.flowMakeSize(n).w, this.flowMakeSize(n).h] : [f.width, f.height]), f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
-          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false, n.recipe === "tf_illusion" ? [Number(n.recipeWeight) || 1.25, n.illusionBw !== false] : ""] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
+          ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false, n.recipe === "tf_illusion" ? [Number(n.recipeWeight) || 1.25, n.illusionBw !== false, n.ill || ""] : ""] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
           n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
@@ -3537,10 +3609,11 @@
           if (r && r.prompt_krea2 && this.flowKrea && this.flowKrea(n) && lora && (!words || words === r.prompt)) words = r.prompt_krea2;
           const loras = [...(lora ? [{ name: lora.name, weight: (r.id === "tf_illusion" && Number(n.recipeWeight)) || (r.files && r.files.qwen21 && /^qwen21_/.test(m.id) && r.files.qwen21.weight) || r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
-          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
+          const ip = r && r.id === "tf_illusion" ? await this.flowIllInput(n, path) : path;  // 🌀 the word / shape, or the picture at its Threshold
+          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: ip,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
-                                     ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}), ...(r && r.id === "tf_illusion" ? { illusion_bw: n.illusionBw !== false } : {}),
+                                     ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}), ...(r && r.id === "tf_illusion" ? { illusion_bw: n.illusionBw !== false && this.flowIllHow(n) === "pic" && !(n.ill && n.ill.thrOn) } : {}),
                                      ...(r && r.h3 ? { pose_first: !!r.pose_first, recipe_sampler: r.sampler || "" } : {}),
                                      face_refs: n.faceRefs !== false && refs.length > 0, pixel_keep: this.form.pixel_keep !== false, ...pick,
                                      ...(n.graft && n.graft !== "all" ? { graft: n.graft } : {}) });

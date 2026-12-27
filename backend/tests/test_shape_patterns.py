@@ -21,7 +21,7 @@ def test_drawn_with_turns_and_flips():
         return
     start = APP.index("const SHAPES = [")
     shapes = APP[start:APP.index("const CHOICE_THUMBS", start)]  # the shapes and the patterns pushed after them
-    i = APP.index("    async shapeDraw(cv, W, H) {")
+    i = APP.index("    async shapeDraw(cv, W, H, st) {")
     draw = APP[i:APP.index("\n    },", i)].strip().replace("async shapeDraw(", "async function shapeDraw(", 1) + "\n}"
     js = r"""
 const { chromium } = require('playwright');

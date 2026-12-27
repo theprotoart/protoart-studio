@@ -2598,6 +2598,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.53: 🌀 Hidden picture in Chain", items: [
+              "<b>🌀 Hidden picture in Chain: the same steps as Image to image</b>. <b>1 Pick a shape</b>: 🔤 Word (type it, pick a font), ⭐ Shape (heart, star, moon…, with size, turn and flip), or 🖼 Your own (the picture cabled in, with ⬛ Threshold, Solid silhouette and Light parts are the shape, or ◐ Make it black and white first). A preview shows the shape that gets hidden. <b>2 Hide it in</b>, Draw with, 🌀 How visible with Subtle / ★ Balanced / Bold, and ⚙ More options (stacked letters, invert). A Word or a Shape needs nothing cabled in. Fixed too: a word or ready shape in Image to image was turned into a hard stencil again on FLUX.2 Klein (its softer grey guide is kept now).",
               "<b>Clearer templates</b>: the hidden-picture templates are down to two: <b>🌀 Hidden picture</b> (one picture) and <b>🌀 Hidden picture → a moving clip</b> (a short video). The old “Optical illusion: a shape hidden in a scene” did the same as Hidden picture in more steps, so it's gone. Each of these cards now starts with what you get. The logo-on-a-shirt template has a 👕 icon so it doesn't look like a hidden picture. Tips explain things in plain words, without naming other apps.",
               "<b>💬 Tips everywhere</b> (the TIPS lever): every button, list, slider and tick box now says something when you point at it. Before, about 550 of them (cards, size and level buttons, lists, the newer tools) showed nothing. Controls without a written tip explain themselves from what's around them: a card shows its title and what it does, a size or level says which setting it picks, a list what it sets and what it's on now.",
               "<b>Fixed</b>: a few boxes put back what they had while you typed (the page redraws every second or so): Chain's Hidden picture scene (“it kept changing back to an Italian village”), Chain's width × height and × variations, and LoRA trigger words. They keep what you type now.",
@@ -10810,22 +10811,22 @@ const protoartApp = createApp({
     shpSave() { saveJSON("protoart.fillshape", this.shp); this.$nextTick(() => this.shapePreview()); },
     shpTurn(deg) { this.shp.rot = (((+this.shp.rot || 0) + deg) % 360 + 360) % 360; this.shpSave(); },
     shpFlip(which) { if (which === "h") this.shp.flipH = !this.shp.flipH; else this.shp.flipV = !this.shp.flipV; this.shpSave(); },
-    shapeSize() {  // the picture's size: square for a ready shape, wide for a long word, tall for stacked letters
-      const s = this.shp;
+    shapeSize(st) {  // the picture's size: square for a ready shape, wide for a long word, tall for stacked letters
+      const s = st || this.shp;  // (Chain's 🌀 Hidden picture passes its own settings)
       if (s.how === "ready") return [1024, 1024];
-      const lines = this.shapeLines();
+      const lines = this.shapeLines(s);
       const longest = Math.max(1, ...lines.map((l) => l.length));
       if (lines.length >= 3) return [1024, 1365];
       if (lines.length === 1 && longest <= 3) return [1024, 1024];
       return [1536, lines.length > 1 ? 1024 : 864];
     },
-    shapeLines() {
-      const w = String(this.shp.word || "").trim().toUpperCase();
+    shapeLines(st) {
+      const s = st || this.shp, w = String(s.word || "").trim().toUpperCase();
       if (!w) return [];
-      return this.shp.stack ? [...w.replace(/\s+/g, "")] : w.split(/\s+/).filter(Boolean);
+      return s.stack ? [...w.replace(/\s+/g, "")] : w.split(/\s+/).filter(Boolean);
     },
-    async shapeDraw(cv, W, H) {  // the shape in black on white onto a canvas (fonts loaded first)
-      const s = this.shp, g = cv.getContext("2d");
+    async shapeDraw(cv, W, H, st) {  // the shape in black on white onto a canvas (fonts loaded first)
+      const s = st || this.shp, g = cv.getContext("2d");
       cv.width = W; cv.height = H;
       const [bg, fg] = s.invert ? ["#000000", "#ffffff"] : ["#ffffff", "#000000"];  // ◐ Invert: white shape on black
       g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -10845,7 +10846,7 @@ const protoartApp = createApp({
         g.restore();
         return true;
       }
-      const lines = this.shapeLines();
+      const lines = this.shapeLines(s);
       if (!lines.length) return false;
       // a built-in font, or one of this Mac's fonts / a font file you loaded (by its name)
       const fam = SHAPE_FONTS.find((x) => x.name === s.font) || (s.font ? { name: s.font, css: `"${s.font.replace(/"/g, "")}", sans-serif` } : SHAPE_FONTS[0]);
@@ -10958,23 +10959,24 @@ const protoartApp = createApp({
       const [W, H] = this.shapeSize();
       let cv = document.createElement("canvas");
       if (!(await this.shapeDraw(cv, W, H))) { this.error = "🔤 Fill a shape: type a word first (or pick a ready shape)."; return null; }
-      if (soft) {
-        const out = document.createElement("canvas"), g = out.getContext("2d");
-        out.width = W; out.height = H;
-        g.fillStyle = this.shp.invert ? "#000" : "#fff"; g.fillRect(0, 0, W, H);
-        g.filter = `blur(${Math.round(Math.min(W, H) / 180)}px)`;
-        g.drawImage(cv, 0, 0);
-        g.filter = "none";
-        g.globalCompositeOperation = "lighter";  // black → mid grey, white stays white
-        g.fillStyle = "rgb(118,118,118)"; g.fillRect(0, 0, W, H);
-        cv = out;
-      }
+      if (soft) cv = this.shapeSoften(cv, this.shp.invert);
       try {
         const r = await call("save_drawing", { data: cv.toDataURL("image/png"), name: "shape" });
         if (!r || !r.path) return null;
         this._shapeKey = key; this._shapePath = r.path;
         return r.path;
       } catch (e) { this.error = "Couldn't draw the shape: " + (e.message || e); return null; }
+    },
+    shapeSoften(cv, invert) {  // FLUX.2 Klein's softer guide: the shape in mid grey, its edges blurred
+      const W = cv.width, H = cv.height, out = document.createElement("canvas"), g = out.getContext("2d");
+      out.width = W; out.height = H;
+      g.fillStyle = invert ? "#000" : "#fff"; g.fillRect(0, 0, W, H);
+      g.filter = `blur(${Math.round(Math.min(W, H) / 180)}px)`;
+      g.drawImage(cv, 0, 0);
+      g.filter = "none";
+      g.globalCompositeOperation = "lighter";  // black → mid grey, white stays white
+      g.fillStyle = "rgb(118,118,118)"; g.fillRect(0, 0, W, H);
+      return out;
     },
     shapeRemake(now) {  // ⬛ the threshold / solid / light-parts settings changed: draw the shape again from the original
       clearTimeout(this._shapeT);
@@ -10983,11 +10985,15 @@ const protoartApp = createApp({
     // ⬛ the shape drawn here as the Threshold slider moves (instant: no trip to the backend for every step of the slider,
     // which made it lag); the finished shape (cropped and centred, from the backend) replaces it when you let go
     async shapeLiveDraw() {
-      const p = this.shp, cv = this.$refs.shapeLive;
-      if (!p.src || !cv) return;
-      if (!this._shapeImg || this._shapeImg.src !== p.src) {
-        const im = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = this.fileUrl(p.src); });
-        if (!im) return;
+      const p = this.shp;
+      if (await this.shapeThresholdDraw(this.$refs.shapeLive, p.src, p)) this.shpLive = true;
+    },
+    // ⬛ a picture as a black shape at a Threshold, drawn here at once (Image to image's card and Chain's 🌀 Hidden picture)
+    async shapeThresholdDraw(cv, src, p) {
+      if (!src || !cv) return false;
+      if (!this._shapeImg || this._shapeImg.src !== src) {
+        const im = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = this.fileUrl(src); });
+        if (!im) return false;
         const k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
         const c = document.createElement("canvas"); c.width = w; c.height = h;
         const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
@@ -10998,7 +11004,7 @@ const protoartApp = createApp({
           alpha[i] = d[i * 4 + 3];
           if (alpha[i] < 13) clear++;
         }
-        this._shapeImg = { src: p.src, w, h, lum, alpha, cutout: clear / (w * h) > 0.05 };
+        this._shapeImg = { src, w, h, lum, alpha, cutout: clear / (w * h) > 0.05 };
       }
       const S = this._shapeImg, thr = p.thr || 128, n = S.w * S.h, shape = new Uint8Array(n);
       for (let i = 0; i < n; i++) shape[i] = S.cutout ? S.alpha[i] > 127 : (p.lightIsShape ? S.lum[i] >= thr : S.lum[i] < thr);
@@ -11020,7 +11026,7 @@ const protoartApp = createApp({
       const g = cv.getContext("2d"), out = g.createImageData(S.w, S.h);
       for (let i = 0; i < n; i++) { const v = shape[i] ? 0 : 255; out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = v; out.data[i * 4 + 3] = 255; }
       g.putImageData(out, 0, 0);
-      this.shpLive = true;
+      return true;
     },
     async shapeFrom(src, again = false) {  // ⬛ any picture -> a black shape on white (kept: the original, for the slider)
       if (!src) return;
@@ -14165,7 +14171,7 @@ const protoartApp = createApp({
       const off = this.recipeLoraOff(r);  // 🎚 its LoRA turned off: the recipe's words alone, on the same model
       const l = off ? null : this.editRecipeLora(r), file = this.editRecipeFile(r);
       const weight = r.id === "tf_illusion" ? this.illusionStrength() : r.weight || 1.0;  // 🌀 its strength slider
-      const bw = r.id === "tf_illusion" ? { illusion_bw: this.form.illusion_bw !== false } : {};  // 🌀 ◐ a photo made black and white first
+      const bw = r.id === "tf_illusion" ? { illusion_bw: this.form.illusion_bw !== false && this.shp.how === "own" } : {};  // (a word or ready shape is drawn black and white already: Klein's soft grey one is kept)  // 🌀 ◐ a photo made black and white first
       if (file && file === this.recipeFiles(r).qwen21)  // 🌀 Qwen-Image 2.1 Edit with the recipe's Qwen version of the LoRA
         return { ...bw, recipe: r.id, loras: l ? [{ name: l.name, weight }] : [], edit_model: "qwen21_turbo_mlx_q4" };
       if (file && file === this.recipeFiles(r).krea2)  // 🎨 Krea 2 edits with the recipe's Krea 2 version (on top of its identity edit LoRA)
