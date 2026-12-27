@@ -33,3 +33,13 @@ def test_wired_up():
 def test_inpaint_button_open_for_zimage():
     a = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert '!(m.engine === "mlx" && FAST_INPAINT.includes(m.family))' in a
+
+
+def test_full_models_too():
+    """The full (Base) fast-engine models share their Turbo's family, so they inpaint too."""
+    import engine
+    import mlx_inpaint
+    ms = engine.all_models()
+    for mid in ("zimage_base_mlx_q4", "krea2_raw_mlx_q4", "flux_dev_mlx_q4", "ernie_base_mlx_q4"):
+        if mid in ms:
+            assert ms[mid].get("engine") == "mlx" and ms[mid]["family"] in mlx_inpaint.FAMILIES, mid
