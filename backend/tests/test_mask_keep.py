@@ -49,7 +49,7 @@ def test_library_picker_over_3d_mockup():
 def test_chain_mockup_and_angle_steps():
     flow = (ROOT / "app" / "renderer" / "flow.js").read_text(); m3 = (ROOT / "app" / "renderer" / "mockup3d.js").read_text()
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
-    assert '{ id: "mockup3d", icon: "🧥"' in flow and '{ id: "angle", icon: "📷"' in flow and '"Mockups & angles", tools: ["mockup3d", "angle"]' in flow
+    assert '{ id: "mockup3d", icon: "🧥"' in flow and '{ id: "angle", icon: "📷"' in flow and '"Mockups, angles & perspective", tools: ["mockup3d", "angle", "surface", "straighten"]' in flow
     for t in ("mockup3dtee", "mockup3dpattern", "angles", "anglemockup"):
         assert f'{{ id: "{t}", cat: "mockup"' in flow
     assert "async gm3Render(path, o = {})" in m3 and "this.gm3Render(path," in flow and "camPrompt(az, el, zoom, said" in flow
