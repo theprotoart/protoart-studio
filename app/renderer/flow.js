@@ -49,6 +49,8 @@
     { id: "depthmask", icon: "🎯", label: "Near / far (select by depth)", hint: "Picks the subject in front (or the background) by distance: the next ✏️ Edit with words or Redraw changes only that part" },
     { id: "normal", icon: "🧊", label: "Normal map", hint: "Which way each surface faces (RGB): for relighting in other apps, and 3-D and game textures" },
     { id: "stereo", icon: "👓", label: "Stereo 3D", hint: "A 3-D picture: red-cyan (glasses) or side by side" },
+    { id: "mockup3d", icon: "🧥", label: "3D Mockup (on a T-shirt, hoodie…)", hint: "The picture printed on a 3D garment (T-shirt, hoodie, tote, cap…), front, back or all over, rendered as a photo like Tools → 🧥 3D Mockup. No AI: quick. ⚙ settings: garment, colour, fabric, light, view" },
+    { id: "angle", icon: "📷", label: "New camera angle", hint: "The same subject seen from another side or height (as Image to image → 📷 Camera angle), drawn by FLUX.2 Klein. ⚙ settings: which side, how high, how close" },
     { id: "camera", icon: "🎬", label: "3D camera move (clip)", hint: "A few seconds of slow camera move from the picture and its depth (nearer things move more), saved as a video: the end of a chain" },
     // 🎚 the Tools tab's adjusters (each with Tools' settings, and its own in ⚙ settings)
     { id: "adjust", icon: "🎚", label: "Adjust (a look or your preset)", hint: "Light and colour from Adjust: one of its Looks (Punchy, Detail pop, Moody, Film…) or a preset you saved there. No model: quick" },
@@ -75,6 +77,7 @@
     { label: "Colour & look", tools: ["adjust", "gradmap", "film", "colorize", "harmonize", "fx"] },
     { label: "Cut out & shapes", tools: ["cutout", "shape", "paper"] },
     { label: "Depth & 3-D", tools: ["depth", "lens_blur", "fog", "depthmask", "normal", "stereo", "camera"] },
+    { label: "Mockups & angles", tools: ["mockup3d", "angle"] },
     { label: "Guides for editing", tools: ["canny", "pose"] },
   ];
   // 🧭 Simple view's ＋ Add a step: the steps most chains are made of (the rest behind “All steps”)
@@ -113,6 +116,7 @@
     { id: "style", icon: "🎨", label: "Style & look", text: "Copy a style, a new look" },
     { id: "make", icon: "✨", label: "Make & refine", text: "New pictures, old model → new" },
     { id: "bigger", icon: "⬆", label: "Bigger", text: "Upscale with detail" },
+    { id: "mockup", icon: "🧥", label: "Mockups & angles", text: "On a 3D T-shirt, a logo on a shirt, new camera angles" },
     { id: "depth", icon: "🌊", label: "Depth", text: "Layout, lens blur, fog, 3-D" },
     { id: "bymodel", icon: "🧠", label: "By model", text: "What each model can do" },
     { id: "expand", icon: "↔", label: "Expand canvas", text: "More picture around it (outpaint)" },
@@ -141,6 +145,21 @@
               { type: "edit", at: [1, 0], recipe: "tf_illusion", faceRefs: false, scene: "a misty pine forest at dawn with sunbeams", recipeWeight: 1.25, prefer: ["flux2_klein9b_mlx_q4", "qwen21"], prompt: "turn the image into a misty pine forest at dawn with sunbeams while preserving the outlines and shapes of the original image" },
               { type: "tool", tool: "camera", at: [2, 0] }],
       links: [[0, 1], [1, 2]] },
+    { id: "mockup3dtee", cat: "mockup", icon: "🧥", label: "Your picture on a 3D T-shirt (two views)", tip: "You get two photos of a 3D T-shirt with your picture printed on the front: one straight on, one turned ¾ (no AI, quick). Change the garment (hoodie, tote, cap…), colour, fabric and light in each 🧥 step's ⚙ settings",
+      steps: [{ type: "pic", at: [0, 0], name: "the design" },
+              { type: "tool", tool: "mockup3d", at: [1, 0], opts: { side: "front", view: "front" } },
+              { type: "tool", tool: "mockup3d", at: [1, 1], opts: { side: "front", view: "three" } }],
+      links: [[0, 1], [0, 2]] },
+    { id: "mockup3dpattern", cat: "mockup", icon: "🧥", label: "A pattern all over a 3D hoodie", tip: "You get a photo of a 3D hoodie covered in your pattern (a seamless tile works best: Image to image → 🔁 Seamless pattern). Change the garment, colour and tile size in the 🧥 step's ⚙ settings",
+      steps: [{ type: "pic", at: [0, 0], name: "the pattern" }, { type: "tool", tool: "mockup3d", at: [1, 0], opts: { garment: "hoodie", side: "all", scale: 1 } }],
+      links: [[0, 1]] },
+    { id: "angles", cat: "mockup", icon: "📷", label: "New camera angles: three-quarter, side and back", tip: "You get the same subject from three other angles (three-quarter, side and from behind), drawn by FLUX.2 Klein as Image to image → 📷 Camera angle does. Pick any side, height or distance in each 📷 step's ⚙ settings",
+      steps: [{ type: "pic", at: [0, 0], name: "the subject" },
+              { type: "tool", tool: "angle", at: [1, 0], opts: { az: 45 } }, { type: "tool", tool: "angle", at: [1, 1], opts: { az: 90 } }, { type: "tool", tool: "angle", at: [1, 2], opts: { az: 180 } }],
+      links: [[0, 1], [0, 2], [0, 3]] },
+    { id: "anglemockup", cat: "mockup", icon: "📷", label: "A new angle, then on a 3D T-shirt", tip: "You get your subject redrawn from a three-quarter angle (FLUX.2 Klein), then printed on a 3D T-shirt (no AI). Change the angle and the garment in their ⚙ settings",
+      steps: [{ type: "pic", at: [0, 0], name: "the subject" }, { type: "tool", tool: "angle", at: [1, 0], opts: { az: 45 } }, { type: "tool", tool: "mockup3d", at: [2, 0] }],
+      links: [[0, 1], [1, 2]] },
     { id: "restyle", cat: "style", icon: "🧸", label: "Rebuild a photo in a new look (toy, clay, comic…)", tip: "Picture 1 is rebuilt as a glossy plastic toy (or clay, a comic, a watercolour…: change the words in brackets), keeping the scene, pose, framing and faces",
       steps: [{ type: "pic", at: [0, 0], name: "your photo" },
               { type: "edit", at: [1, 0], faceRefs: true, prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "h3_image"], prompt: "Rebuild picture 1 as a (glossy plastic toy), keeping the scene, pose, framing and faces of the original." },
@@ -167,7 +186,7 @@
                 prompt: "a cosy reading nook by a large window, soft afternoon light, highly detailed" },
               { type: "tool", tool: "faces", at: [3, 0] }, { type: "tool", tool: "enhance", at: [4, 0] }],
       links: [[0, 1], [1, 3, "guide"], [2, 3, "ref"], [3, 4], [4, 5]] },
-    { id: "wrapshirt", cat: "style", icon: "👕", label: "A logo or number on a shirt (wrapped)", tip: "You get the same photo with your logo printed on the shirt, following its folds. Picture 1 is the photo, Picture 2 the logo or number (a PNG with a see-through background is best). 🎯 Select finds the shirt, 🌀 Wrap onto shape prints the design there and bends it with the folds (no AI, so it stays sharp). Change “the shirt” to where it goes (the mug, the cap, the left sleeve)",
+    { id: "wrapshirt", cat: "mockup", icon: "👕", label: "A logo or number on a shirt (wrapped)", tip: "You get the same photo with your logo printed on the shirt, following its folds. Picture 1 is the photo, Picture 2 the logo or number (a PNG with a see-through background is best). 🎯 Select finds the shirt, 🌀 Wrap onto shape prints the design there and bends it with the folds (no AI, so it stays sharp). Change “the shirt” to where it goes (the mug, the cap, the left sleeve)",
       steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "pic", at: [0, 1], name: "the logo or number" },
               { type: "select", at: [1, 0], words: "the shirt" }, { type: "wrap", at: [2, 0] }],
       links: [[0, 2], [2, 3], [1, 3, "design"]] },
@@ -2062,6 +2081,8 @@
         if (tool === "cutout") return { threshold: C.threshold ?? 0.5, grow: C.grow || 0 };
         if (tool === "canny") return { low: 100, high: 200 };
         if (tool === "shape") return { threshold: 128, solid: false, light: false };
+        if (tool === "mockup3d") return { garment: "tee", color: "#f2f0eb", fabric: "cotton", wash: "none", light: "studio", side: "front", view: "front", scale: 0.8, shape: "square" };
+        if (tool === "angle") return { az: 45, el: 0, zoom: 5 };
         const P = this.post || {};
         if (tool === "adjust") return { adjust: "look:" + (((window.ProtoAdjust && window.ProtoAdjust.LOOKS) || [])[0] || { id: "punchy" }).id };
         if (tool === "extract") return { deAmount: 0.5, deContrast: 0, deSaturation: 0, deRadius: 1 };
@@ -3765,6 +3786,21 @@
           return { path, mask: r.mask };
         }
         if (n.tool === "camera") return run("depth_video", { path, ...this.flowToolBase("camera"), ...own });
+        if (n.tool === "mockup3d") {  // 🧥 printed on a 3D garment (no AI), saved to the Library
+          if (!this.gm3Render) throw new Error("🧥 3D Mockup isn't available here");
+          const rec = await this.gm3Render(path, { ...this.flowToolBase("mockup3d"), ...own });
+          if (!rec || !rec.path) throw new Error("🧥 The 3D Mockup couldn't be saved");
+          return rec;
+        }
+        if (n.tool === "angle") {  // 📷 the same subject from another angle (Image to image's Camera angle, one view)
+          const o = { ...this.flowToolBase("angle"), ...own }, az = Number(o.az) || 0, el = Number(o.el) || 0, zoom = Number(o.zoom) || 5;
+          const k = this.flowModels("edit").find((x) => x.id === "flux2_klein9b_mlx_q4") || this.flowModels("edit").find((x) => String(x.id).startsWith("flux2_klein"));
+          if (!k) throw new Error("📷 New camera angle draws with FLUX.2 Klein: get it in 📦 Models");
+          const label = typeof camWords === "function" ? camWords(az, el, zoom).label : "";
+          const prompt = typeof camPrompt === "function" ? camPrompt(az, el, zoom, said, "single") : `Show the same subject from the ${label}.`;
+          return run("edit_words", { edit_model: k.id, init_image: path, prompt, seed: this.form.seed,
+                                     camera: { az: Math.round(az), el: Math.round(el), zoom, layout: "single", view: label } });
+        }
         if (n.tool === "canny") return run("postprocess", { ...cur, action: "canny", low: 100, high: 200, ...own });
         if (n.tool === "pose") return run("postprocess", { ...cur, action: "pose", ...own });
         if (n.tool === "shape") {  // ⬛ a black shape on white (no model: quick)

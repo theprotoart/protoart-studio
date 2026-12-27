@@ -826,6 +826,27 @@ const CHECK = `
                                       if (!document.querySelector(".fn-ill-ready button")) window.__errors.push("chain-hidden: no ready shapes");
                                       vm.flowIllSet(er, "how", "word"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300));
                                       const en = document.querySelector(".fn-illusion .fn-ill-scene + .fn-ill-row"); if (en) en.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 200)); }],
+      ["chain-mockup3d", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
+                                      vm.flowTemplate("anglemockup", false);
+                                      let st = vm.flow.nodes.find((x) => x.type === "tool" && x.tool === "mockup3d");
+                                      if (!st) { const p = vm.flowAdd("pic", { x: 30, y: 40 }, false); st = vm.flowAdd("tool", { x: 380, y: 40 }, false); st.tool = "mockup3d"; vm.flow.links.push({ from: p.id, to: st.id }); }
+                                      if (!vm.FLOW_TPL_CATS.some((c) => c.id === "mockup") || vm.FLOW_TEMPLATES.filter((t) => t.cat === "mockup").length < 4) window.__errors.push("chain-mockup3d: no Mockups & angles templates");
+                                      const sr = vm.flow.nodes.find((x) => x.id === st.id); sr.showOpts = true;
+                                      const an = vm.flowAdd("tool", { x: 760, y: 40 }, false); an.tool = "angle"; const ar = vm.flow.nodes.find((x) => x.id === an.id); ar.showOpts = true;
+                                      await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
+                                      const txt = [...document.querySelectorAll(".fn-opts")].map((e) => e.textContent).join(" ");
+                                      if (!/Garment/.test(txt) || !/Seen from/.test(txt)) window.__errors.push("chain-mockup3d: no 3D Mockup settings");
+                                      if (!/Which side/.test(txt) || !/How high/.test(txt)) window.__errors.push("chain-mockup3d: no camera angle settings");
+                                      // the headless render: a picture on the tee, snapshot sent to mockup3d_save
+                                      const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"); g.fillStyle = "#c00"; g.fillRect(0, 0, 64, 64);
+                                      const bytes = new Uint8Array(await (await new Promise((r) => cv.toBlob(r))).arrayBuffer());
+                                      const oldR = vm.readImageBytes, old = window.call; let sent = null;
+                                      vm.readImageBytes = async () => bytes;
+                                      window.call = async (cmd, a) => { if (cmd === "mockup3d_save") { sent = a; return { id: 1, path: "/tmp/m3.png" }; } return old(cmd, a); };
+                                      try { const rec = await vm.gm3Render("/tmp/design.png", { garment: "tee", side: "front", view: "three" });
+                                            if (!rec || rec.path !== "/tmp/m3.png" || !sent || !/^data:image\/png/.test(sent.data || "") || sent.look.view !== "three") window.__errors.push("chain-mockup3d: render not saved");
+                                      } catch (e) { window.__errors.push("chain-mockup3d: render failed: " + e.message); }
+                                      finally { vm.readImageBytes = oldR; window.call = old; } }],
       ["mock3d-library", async (vm) => { vm.queue = []; vm.gm3.open = true; await vm.$nextTick(); vm.libPicker.open = true; await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
                                       const lp = document.querySelector(".lib-pick-back"), m3 = document.querySelector(".m3d-back");
                                       const z = (el) => +getComputedStyle(el).zIndex || 0;

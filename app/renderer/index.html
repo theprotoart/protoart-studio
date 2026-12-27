@@ -2505,6 +2505,33 @@
                 <label>3-D strength <span class="mod-val">{{ Math.round(flowOpt(n, 'strength') * 100) }}%</span></label>
                 <input type="range" min="0.1" max="1" step="0.05" :value="flowOpt(n, 'strength')" @input="flowSetOptLive(n, 'strength', +$event.target.value)" @change="flowSave()">
               </div>
+              <div v-if="n.showOpts && n.tool === 'mockup3d'" class="fn-opts">
+                <label>Garment</label>
+                <select :value="flowOpt(n, 'garment')" @change="flowSetOpt(n, 'garment', $event.target.value)"><option v-for="g in gm3Garments" :key="g.id" :value="g.id">{{ g.label }}</option></select>
+                <label>Print</label>
+                <div class="seg"><button v-for="sd in [['front', 'Front'], ['back', 'Back'], ['all', 'All over']]" :key="'fm3s' + sd[0]" :class="{on: flowOpt(n, 'side') === sd[0]}" @click="flowSetOpt(n, 'side', sd[0])">{{ sd[1] }}</button></div>
+                <label>Seen from</label>
+                <div class="seg"><button v-for="vw in [['front', 'Front'], ['three', '¾ turned'], ['back', 'Back']]" :key="'fm3v' + vw[0]" :class="{on: flowOpt(n, 'view') === vw[0]}" @click="flowSetOpt(n, 'view', vw[0])">{{ vw[1] }}</button></div>
+                <label>Colour</label>
+                <div class="fn-m3-colours"><button v-for="c in gm3Colors" :key="'fm3c' + c[0]" class="fn-m3-dot" :class="{on: flowOpt(n, 'color') === c[0]}" :style="{background: c[0]}" :title="c[1]" @click="flowSetOpt(n, 'color', c[0])"></button></div>
+                <label>Fabric</label>
+                <div class="seg"><button v-for="fb in gm3Fabrics" :key="'fm3f' + fb[0]" :class="{on: flowOpt(n, 'fabric') === fb[0]}" @click="flowSetOpt(n, 'fabric', fb[0])">{{ fb[1] }}</button></div>
+                <label>Light</label>
+                <select :value="flowOpt(n, 'light')" @change="flowSetOpt(n, 'light', $event.target.value)"><option v-for="lt in gm3Lights" :key="'fm3l' + lt[0]" :value="lt[0]">{{ lt[1] }}</option></select>
+                <label>{{ flowOpt(n, 'side') === 'all' ? 'Tile size' : 'Print size' }} <span class="mod-val">{{ Math.round(flowOpt(n, 'scale') * 100) }}%</span></label>
+                <input type="range" min="0.2" max="2" step="0.05" :value="flowOpt(n, 'scale')" @input="flowSetOptLive(n, 'scale', +$event.target.value)" @change="flowSave()">
+                <label>Shape</label>
+                <div class="seg"><button v-for="sh in [['square', '1:1'], ['portrait', '4:5'], ['story', '9:16'], ['wide', '16:9']]" :key="'fm3h' + sh[0]" :class="{on: flowOpt(n, 'shape') === sh[0]}" @click="flowSetOpt(n, 'shape', sh[0])">{{ sh[1] }}</button></div>
+              </div>
+              <div v-if="n.showOpts && n.tool === 'angle'" class="fn-opts">
+                <label>Which side</label>
+                <div class="seg seg-wrap"><button v-for="a in [[0, 'Front'], [45, '¾ right'], [90, 'Right side'], [135, '¾ back right'], [180, 'Back'], [225, '¾ back left'], [270, 'Left side'], [315, '¾ left']]" :key="'fan' + a[0]" :class="{on: +flowOpt(n, 'az') === a[0]}" @click="flowSetOpt(n, 'az', a[0])">{{ a[1] }}</button></div>
+                <label>How high</label>
+                <div class="seg"><button v-for="e in [[-30, 'Low, looking up'], [0, 'Eye level'], [30, 'A little above'], [60, 'From above']]" :key="'fae' + e[0]" :class="{on: +flowOpt(n, 'el') === e[0]}" @click="flowSetOpt(n, 'el', e[0])">{{ e[1] }}</button></div>
+                <label>How close</label>
+                <div class="seg"><button v-for="z in [[1.5, 'Wide'], [5, 'Medium'], [8.5, 'Close-up']]" :key="'faz' + z[0]" :class="{on: +flowOpt(n, 'zoom') === z[0]}" @click="flowSetOpt(n, 'zoom', z[0])">{{ z[1] }}</button></div>
+                <span class="hint">Runs on FLUX.2 Klein (9B if you have it), as Image to image → 📷 Camera angle.</span>
+              </div>
               <div v-if="n.showOpts && n.tool === 'camera'" class="fn-opts">
                 <div class="seg"><button v-for="mv in [['push', 'Push in'], ['pull', 'Pull back'], ['orbit', 'Orbit'], ['rise', 'Rise']]" :key="'fcm' + mv[0]" :class="{on: flowOpt(n, 'motion') === mv[0]}" @click="flowSetOpt(n, 'motion', mv[0])">{{ mv[1] }}</button></div>
                 <label>Length <span class="mod-val">{{ flowOpt(n, 'seconds') }} s</span></label>

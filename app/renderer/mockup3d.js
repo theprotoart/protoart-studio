@@ -662,6 +662,34 @@
         } finally { m.busy = false; m.clip = null; }
       },
       gm3Stop() { this.gm3.clip = null; },
+      // ⛓ Chain's 🧥 3D Mockup step: the picture on a garment, rendered without the window (its own hidden viewer)
+      // and saved to the Library. o: { garment, color, fabric, wash, light, side (front / back / all), view (front / back / three) }
+      async gm3Render(path, o = {}) {
+        if (!window.Mockup3D) throw new Error("🧥 3D Mockup isn't available here (three.js didn't load)");
+        const cv = document.createElement("canvas");
+        cv.width = 1080; cv.height = 1080;
+        const v = new window.Mockup3D(cv);
+        try {
+          const g = this.gm3Garments.find((x) => x.id === o.garment) || this.gm3Garments[0];
+          if (g.own) {
+            window.PROTOART_GARMENTS = window.PROTOART_GARMENTS || {};
+            if (!window.PROTOART_GARMENTS[g.id]) window.PROTOART_GARMENTS[g.id] = await call("mockup3d_model_get", { id: g.id });
+          }
+          await v.setGarment(g.id, g.file);
+          v.setColor(o.color || "#f2f0eb"); v.setFabric(o.fabric || "cotton"); v.setWash(o.wash || "none"); v.setLight(o.light || "studio", null); v.setMotion("still");
+          const side = ["front", "back", "all"].includes(o.side) ? o.side : "front";
+          const bmp = await createImageBitmap(new Blob([await this.readImageBytes(path)]));
+          v.setDesign(side, bmp, side === "all" ? { ...place0(), scale: Number(o.scale) || 1 } : { ...place0(), scale: Number(o.scale) || 0.8 });
+          const cap = g.id === "cap", view = o.view || (side === "back" ? "back" : "front");
+          v.yaw = (view === "back" ? Math.PI : view === "three" ? 0.6 : 0) + (cap ? 0.55 : 0);
+          v.pitch = cap ? 0.32 : 0;
+          await new Promise((r) => setTimeout(r, 120));  // (a frame for the textures to go up)
+          const [w, h] = SHAPES[o.shape] || SHAPES.square;
+          const look = { garment: g.id, color: o.color || "#f2f0eb", fabric: o.fabric || "cotton", wash: o.wash || "none", light: o.light || "studio",
+                         backdrop: null, motion: "still", [side === "all" ? "all_over" : side]: path.split("/").pop(), view, from_chain: true };
+          return await call("mockup3d_save", { data: v.snapshot(w, h), design: path, look });
+        } finally { v.dispose(); }
+      },
       gm3Snap(yaw, pitch) {  // (the UI check's pictures; yaw / pitch: a camera angle to look from)
         if (!viewer) return "";
         if (yaw != null) { viewer.yaw = yaw; viewer.pitch = pitch || 0; }
