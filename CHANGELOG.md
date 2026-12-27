@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.54 (not released yet)
+- 🫧 Glossy bubble: a new `TEXT_FX` text style (Fill a shape → Word): inflated, candy-gloss 3D plastic lettering with a raised darker rim, on a matching background (pink by default; the colour words are in the boxes).
 - Fixed: a 9B-only recipe LoRA (🧬 Smart character swap, 👤 Replace character) ran on the built-in Klein 9B instead of your own Klein 9B file: Image to image's `recipeEditArgsBase` (and the 🎭 looks tile maker) now pick `recipeKleinModel(r, file)` (your own Klein file when it's the LoRA's size); Chain's `flowRecipeFile` / `flowRecipeModel` count `flowOwnKlein9(id)`, and `flowPreferred` gives a Klein 9B template your own Klein 9B file when the built-in 9B isn't installed (instead of offering its download).
 
 ## 1.6.53 (released December 27, 2026: Mac and PC)
