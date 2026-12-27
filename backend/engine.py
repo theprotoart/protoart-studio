@@ -781,6 +781,42 @@ def illusion_stencil(image, detail=0.5):
     return Image.fromarray(bw).convert("RGB")
 
 
+def has_true_black(image, share=0.03):
+    """Some real black in it (a hard shape, not Image to image's soft mid-grey guide for a word)?"""
+    import numpy as np
+    a = np.asarray(image.convert("L").resize((128, 128)))
+    return float((a < 50).mean()) >= share
+
+
+def illusion_guide(image, visible=1.25):
+    """🌀 FLUX.2 Klein copies a hard black-and-white picture into the result as black ink (a face came back as a
+    drawing of that face, not hidden): it gets a softer guide, as Image to image gives a typed word: the black in
+    mid grey, its edges blurred. How visible sets how soft: lower is lighter and blurrier (better hidden), higher
+    darker and crisper. Returns the guide (RGB)."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    v = max(0.3, min(2.5, float(visible or 1.25)))
+    g = np.asarray(image.convert("L"), np.float32)
+    h, w = g.shape
+    sigma = min(w, h) / 180 * max(0.7, min(2.5, 1 + (1.25 - v) * 1.2))
+    g = cv2.GaussianBlur(g, (0, 0), sigma)
+    grey = max(70.0, min(190.0, 118 + (1.25 - v) * 60))
+    out = grey + (g / 255.0) * (255 - grey)  # black → grey, white stays white
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).convert("RGB")
+
+
+def illusion_visible(args):
+    """🌀 The Optical Illusion LoRA's strength in this job (How visible), 1.25 if it can't be told."""
+    for l in args.get("loras") or []:
+        if isinstance(l, dict) and "qrcode" in str(l.get("name", "")).lower().replace(" ", ""):
+            try:
+                return float(l.get("weight", 1.25))
+            except (TypeError, ValueError):
+                break
+    return 1.25
+
+
 def _gguf_unpack_others(model, dtype):
     """diffusers' GGUF loader only unpacks quantized weights inside Linear layers (GGUFLinear); a quantized weight
     anywhere else (ERNIE's x_embedder patch Conv2d in the Q6_K file) stayed packed bytes and the first step failed
@@ -9722,6 +9758,11 @@ class Engine:
             # stencil first (its composition kept), unless “◐ Make it black and white first” is off
             image = illusion_stencil(image, float(args.get("illusion_detail") or 0.5))
             self.emit({"type": "status", "msg": "🌀 Your picture was turned into a black-and-white stencil first (that's what gets hidden)."})
+        softened = False
+        if args.get("recipe") == "tf_illusion" and spec.get("family") == "flux2" and is_black_and_white(image) and has_true_black(image):
+            # 🌀 a hard black-and-white picture on FLUX.2 Klein: softened first, or it comes back as an ink drawing of itself
+            image = illusion_guide(image, illusion_visible(args))
+            softened = True
         if args.get("recipe") == "depth_ref" and not _looks_grey(image):  # 🌊 a photo, not a depth map yet: its depth first
             import numpy as np
             d = (self._depth_of(image, args.get("depth_model")) * 255).round().astype(np.uint8)
@@ -10129,6 +10170,7 @@ class Engine:
                 settings["recipe_opts"] = recipe_opts(args)
             if recipe == "tf_illusion":  # 🌀 (shown in the Library's info: was it made black and white first?)
                 settings["edit"]["stencil"] = stencilled
+                settings["edit"]["soft_guide"] = softened
         if h3:
             settings["h3_speed"] = {2: "draft", 4: "balanced"}.get(steps, "best")
         # ↺ Use these settings brings an edit back into Image to image: your picture, your own words, the extra pictures,
