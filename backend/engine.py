@@ -6243,7 +6243,8 @@ class Engine:
         # image-to-image
         init_image, strength = None, None
         if args.get("init_image"):
-            if not is_sd and family not in ("anima", "h3") and not (spec.get("engine") == "mlx" and family not in ("flux2", "flux3", "fibo2")):
+            klein_paint = family == "flux2" and spec.get("engine") == "mlx" and bool(args.get("mask"))  # 🖌 Inpaint with Klein (mlx_inpaint)
+            if not is_sd and family not in ("anima", "h3") and not klein_paint and not (spec.get("engine") == "mlx" and family not in ("flux2", "flux3", "fibo2")):
                 raise UserError("Image-to-image works with SD 1.5, SDXL, Anima and the fast-engine models. "
                                 "For FLUX.2 or FLUX 3 Klein use ✨ Edit with words; FIBO 2 only makes new pictures here.")
             init_image = open_image(args["init_image"], "start image for image-to-image")

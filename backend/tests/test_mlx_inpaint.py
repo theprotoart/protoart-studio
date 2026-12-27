@@ -62,3 +62,10 @@ def test_chain_inpaint_template():
 def test_hidden_models_said():
     a = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert "fastPaintHidden() {" in a and a.count("...this.fastPaintHidden()]") == 2 and "for (const k of this.editModelsOwnKlein()) if (!list.some((m) => m.id === k.id)) list.push(k);" in a
+
+
+def test_klein_inpaint_passes_the_image_to_image_check():
+    """The image-to-image check sent Klein to Edit with words, also for Inpaint (the client's custom 9B failed)."""
+    e = (ROOT / "backend" / "engine.py").read_text()
+    assert 'klein_paint = family == "flux2" and spec.get("engine") == "mlx" and bool(args.get("mask"))' in e
+    assert 'family not in ("anima", "h3") and not klein_paint and not' in e
