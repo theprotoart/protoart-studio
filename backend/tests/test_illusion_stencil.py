@@ -24,19 +24,14 @@ def test_stencil():
     assert 'args.get("recipe") == "tf_illusion" and args.get("illusion_bw", True) is not False' in src
 
 
-def test_soft_guide_for_klein():
-    """🌀 A hard black-and-white picture is softened for FLUX.2 Klein (it inked it instead of hiding it); How
-    visible sets how soft; the soft guide isn't softened again."""
+
+def test_hidden_picture_skips_pixel_keep():
+    """🌀 Pixel keep pasted the black-and-white shape back over the hidden picture (an ink drawing of it): the
+    whole-picture shape recipes skip it, and the shape goes in as it is (no softening)."""
     import engine
     from pathlib import Path
-    from PIL import Image
-    a = np.full((256, 256), 255, np.uint8); a[64:192, 64:192] = 0
-    im = Image.fromarray(a).convert("RGB")
-    assert engine.has_true_black(im)
-    lo, hi = engine.illusion_guide(im, 0.45), engine.illusion_guide(im, 2.0)
-    cl, ch = np.asarray(lo.convert("L"))[128, 128], np.asarray(hi.convert("L"))[128, 128]
-    assert cl > ch > 40 and not engine.has_true_black(lo)  # (lower: lighter grey)
-    assert engine.illusion_visible({"loras": [{"name": "QRCodeMonster_000002750", "weight": 0.45}]}) == 0.45
-    assert engine.illusion_visible({}) == 1.25
-    src = (Path(engine.__file__)).read_text()
-    assert 'spec.get("family") == "flux2" and is_black_and_white(image) and has_true_black(image)' in src
+    src = Path(engine.__file__).read_text()
+    i = src.index("whole_recipes = (")
+    line = src[i:src.index("\n", i)]
+    assert all(r in line for r in ('"tf_illusion"', '"tf_shape"', '"tf_pattern"'))
+    assert "illusion_guide(" not in src and "soft_guide" not in src
