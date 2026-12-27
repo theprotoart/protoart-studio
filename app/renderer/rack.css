@@ -3722,7 +3722,7 @@ nav .nav-home { flex: 0 0 auto; min-width: 0; padding-left: 14px; padding-right:
 .flow-paintpick .sel-tools { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .fn-paintmark { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; pointer-events: none; border-radius: inherit; }
 .fn-sel-thumb { margin: 4px 0; }
-.fn-paint-btn.done { border-color: #e0b54a; color: #f3d27a; }
+.fn-paint-btn.done { border-color: #b8902e; background: linear-gradient(#f4e6b8, #e2cd85); color: #2a2208; text-shadow: none; }  /* (dark words on the light button: the pale gold on grey was unreadable) */
 /* ⊕ ⊖ ◌ the selection's edge (Select → Modify) */
 .sel-mod { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .sel-mod .sel-mod-px { width: 52px; padding: 2px 4px; font-size: 12px; }
