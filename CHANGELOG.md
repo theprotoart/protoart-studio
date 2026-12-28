@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.55 (not released yet)
+- ✒️ Separate line art: a new 🖌 Paint look (`kind: "lineart"` in paint_engine.js, no AI): a grey-level closing minus the picture (`rankFilter` dilate then erode, radius `side × 0.006 × Thickest line kept`, a "black-hat") keeps dark lines thinner than the radius and drops flat fills and shading; Lines (`level`) sets the threshold, Detail pre-smooths grain, `solid` keeps big black areas, `colour` > 0 keeps the lines' own colours, `clear` (default on) writes alpha for a transparent PNG (off: on `sheet`). The Paint preview shows a checkerboard; thumbnails go on white. Also ⚡ Quick tools → ✒️ Separate line art, and Chain's 🖌 step (Lines slider, See-through background, ⬛ Solid blacks).
+- Image to image → 🎨 Restyle: `tf_fx_lineart` (✏️ Line art / colouring page, Simple / Medium / Detailed), `tf_fx_sketchclean` (🧹 Rough sketch → clean line art), `tf_fx_colorin` (🖍 Colour in line art, with Colours).
+- Chain: a ✒️ Line art & colouring template group (`lineartsep`, `coloringpage`, `sketchink`, `lineartcolour`, `sketchcolour`) and 🩹 `removebg` (✂ Cut out → a see-through PNG).
+
 ## 1.6.54 (released December 27, 2026: Mac and PC)
 - 🫧 Glossy bubble: a new `TEXT_FX` text style (Fill a shape → Word): inflated, candy-gloss 3D plastic lettering with a raised darker rim, on a matching background (pink by default; the colour words are in the boxes).
 - Fixed: a 9B-only recipe LoRA (🧬 Smart character swap, 👤 Replace character) ran on the built-in Klein 9B instead of your own Klein 9B file: Image to image's `recipeEditArgsBase` (and the 🎭 looks tile maker) now pick `recipeKleinModel(r, file)` (your own Klein file when it's the LoRA's size); Chain's `flowRecipeFile` / `flowRecipeModel` count `flowOwnKlein9(id)`, and `flowPreferred` gives a Klein 9B template your own Klein 9B file when the built-in 9B isn't installed (instead of offering its download).

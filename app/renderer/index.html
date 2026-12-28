@@ -2261,6 +2261,11 @@
                 <option v-for="l in PAINT_LOOKS" :key="l.id" :value="l.id">{{ l.icon }} {{ l.label }}</option>
               </select>
               <label class="check" title="The photo across one side of a slanted line, the painting or drawing across the other: a before / after in one picture (great for thumbnails)"><input type="checkbox" :checked="!!(n.paintOpts && n.paintOpts.split)" @change="n.paintOpts = { ...(n.paintOpts || {}), split: $event.target.checked }; flowSave()"> ◩ Half photo, half {{ ['strokes', 'dots'].includes((PAINT_LOOKS.find((l) => l.id === (n.look || 'oil')) || {}).kind) ? 'painting' : 'drawing' }}</label>
+              <template v-if="n.look === 'lineart'">
+                <label class="fn-paint-lines" title="How faint a line still counts: more to the right">✒️ Lines <span class="hint">fewer</span> <input type="range" min="0.05" max="0.95" step="0.01" :value="(n.paintOpts && n.paintOpts.level) ?? 0.5" @change="n.paintOpts = { ...(n.paintOpts || {}), level: +$event.target.value }; flowSave()"> <span class="hint">more</span></label>
+                <label class="check" title="On: only the lines, on a see-through background (a transparent PNG). Off: black lines on white paper"><input type="checkbox" :checked="!(n.paintOpts && n.paintOpts.clear === false)" @change="n.paintOpts = { ...(n.paintOpts || {}), clear: $event.target.checked, sheet: '#ffffff' }; flowSave()"> See-through background</label>
+                <label class="check" title="On: big solid black areas (hair, shadows, filled shapes) are kept with the lines. Off: only lines"><input type="checkbox" :checked="!(n.paintOpts && n.paintOpts.solid === false)" @change="n.paintOpts = { ...(n.paintOpts || {}), solid: $event.target.checked }; flowSave()"> ⬛ Solid blacks</label>
+              </template>
               <div class="hint">{{ (PAINT_LOOKS.find((l) => l.id === (n.look || 'oil')) || {}).tip }}. To fine-tune the strokes, 🖌 Paint the picture in its own window.</div>
             </template>
             <template v-else-if="n.type === 'relight'">
@@ -9636,7 +9641,7 @@
     <div class="paint-modal" role="dialog" aria-label="Paint">
       <div ref="paintView" class="paint-view" :class="{drag: paint.drag}">
         <template v-if="paint.name">
-          <canvas ref="paintCanvas" class="paint-canvas" v-show="!paint.hold"></canvas>
+          <canvas ref="paintCanvas" class="paint-canvas" :class="{'paint-checker': paintLook().kind === 'lineart' && paint.o.clear !== false}" v-show="!paint.hold"></canvas>
           <img v-if="paint.hold" :src="paintOriginal()" class="paint-canvas" alt="the photo before" :style="paint.holdSize ? {width: paint.holdSize.w + 'px', height: paint.holdSize.h + 'px'} : null">
           <div class="paint-badges">
             <span v-if="paint.busy || paint.msg" class="paint-busy">{{ paint.msg || 'painting…' }}</span>
@@ -9691,6 +9696,13 @@
           <label title="The ink colour">Ink <input type="color" :value="paint.o.ink || '#121212'" :disabled="!paint.name" @input="paintSet('ink', $event.target.value)"></label>
           <label title="The paper colour">Paper <input type="color" :value="paint.o.sheet || '#f4f1ea'" :disabled="!paint.name" @input="paintSet('sheet', $event.target.value)"></label>
         </div>
+        <div v-if="paintLook().kind === 'lineart'" class="paint-slider paint-stencil-row paint-lineart-row">
+          <label title="The colour of the lines (with Line colour at Ink colour)">Lines <input type="color" :value="paint.o.ink || '#121212'" :disabled="!paint.name" @input="paintSet('ink', $event.target.value)"></label>
+          <label class="check" title="On: only the lines, on a see-through background (a transparent PNG: colour underneath it in another app). Off: the lines on paper"><input type="checkbox" :checked="paint.o.clear !== false" :disabled="!paint.name" @change="paintSet('clear', $event.target.checked)"> See-through background</label>
+          <label v-if="paint.o.clear === false" title="The paper colour">Paper <input type="color" :value="paint.o.sheet || '#ffffff'" :disabled="!paint.name" @input="paintSet('sheet', $event.target.value)"></label>
+          <label class="check" title="On: big solid black areas (hair, shadows, filled shapes) are kept with the lines. Off: only lines"><input type="checkbox" :checked="paint.o.solid !== false" :disabled="!paint.name" @change="paintSet('solid', $event.target.checked)"> ⬛ Solid blacks</label>
+          <div class="hint">For drawings, comics and sketches: flat colours and soft shading drop out, the lines stay. A photo has no lines to keep: use ✎ Pencil outline, or Image to image → ✏️ Line art for an AI drawing of it.</div>
+        </div>
         <button class="link small" @click="paint.more = !paint.more">{{ paint.more ? '▾ Fewer controls' : '▸ More controls' }}</button>
         <template v-if="paint.more">
           <template v-for="sl in PAINT_MORE" :key="sl.k">
@@ -9711,7 +9723,7 @@
         <div class="paint-keep">
         <div class="paint-step"><b>3</b> Keep it</div>
         <button class="primary paint-save" :disabled="!paint.name || paint.saving" @click="paintSave()">{{ paint.saving ? 'Saving…' : paint.saved ? '✓ Saved in the Library' : '💾 Save to the Library' }}</button>
-        <button class="ghost paint-ai" :disabled="!paint.name || paint.saving" @click="paintRefine()" title="Optional: Image to image redraws your painting lightly (30%) with the words for this look: real brush strokes plus AI detail. Takes a few minutes">✨ Make it richer with AI <span class="hint">(optional)</span></button>
+        <button v-if="paintLook().kind !== 'lineart'" class="ghost paint-ai" :disabled="!paint.name || paint.saving" @click="paintRefine()" title="Optional: Image to image redraws your painting lightly (30%) with the words for this look: real brush strokes plus AI detail. Takes a few minutes">✨ Make it richer with AI <span class="hint">(optional)</span></button>
         <div v-if="paint.name" class="row small paint-another">Use another photo: <button class="link small" @click="paintFromLibrary()">📚 from the Library</button> · <button class="link small" @click="$refs.paintFile.click()">📁 from your Mac</button></div>
         </div>
       </div>

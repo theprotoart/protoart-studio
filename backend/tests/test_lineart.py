@@ -1,0 +1,73 @@
+"""✒️ Separate line art (no AI, a see-through PNG), the line art / colouring page / colour in looks, and their
+Chain templates and quick tool."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+R = ROOT / "app" / "renderer"
+
+FAKE = """
+class Ctx { constructor(c) { this.c = c; } createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; }
+  putImageData(im) { this.c.img = im; } getImageData() { return this.c.img; } }
+globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return new Ctx(this); } };
+"""
+
+
+def _picture_js():
+    # white paper; a light-blue filled shape with a dark circle line drawn on it; a line on white; a solid black block
+    return """
+const W = 300, H = 200, data = new Uint8ClampedArray(W * H * 4);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  let r = 255, g = 255, b = 255;
+  if (x > 30 && x < 150 && y > 30 && y < 175) { r = 120; g = 170; b = 230; }  // (a big share: not stretched to black)
+  if (Math.abs(Math.hypot(x - 90, y - 100) - 45) < 1.6) { r = g = b = 20; }
+  if (Math.abs(y - 20) < 1.2 && x > 160 && x < 280) { r = g = b = 30; }
+  if (x > 200 && x < 260 && y > 80 && y < 160) { r = g = b = 10; }
+  const j = (y * W + x) * 4; data[j] = r; data[j + 1] = g; data[j + 2] = b; data[j + 3] = 255;
+}
+"""
+
+
+def _run(js):
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+def test_lines_lifted_off_onto_see_through():
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data }), res = [];
+(async () => {
+  for (const o of [{}, { solid: false }, { clear: false, sheet: "#ffffff" }]) {
+    const cv = await L.render(A, "lineart", Object.assign({}, L.DEFAULTS, o), W, H), d = cv.img.data;
+    const px = (x, y) => Array.from(d.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
+    res.push({ lineOnFill: px(135, 100), fill: px(70, 70), white: px(20, 180), lineOnWhite: px(220, 20), blob: px(230, 120), fillEdge: px(41, 100) });
+  }
+  console.log(JSON.stringify(res));
+})();
+"""
+    see, nosolid, paper = _run(js)
+    assert see["lineOnFill"][3] > 200 and see["lineOnWhite"][3] > 200  # the lines, wherever they are
+    assert see["fill"][3] == 0 and see["white"][3] == 0 and see["fillEdge"][3] < 40  # a flat colour fill isn't a line
+    assert see["blob"][3] > 200 and nosolid["blob"][3] == 0 and nosolid["lineOnFill"][3] > 200  # ⬛ Solid blacks
+    assert paper["white"] == [255, 255, 255, 255] and paper["fill"] == [255, 255, 255, 255] and paper["lineOnFill"][0] < 60
+
+
+def test_wired_up():
+    app = (R / "app.js").read_text()
+    flow = (R / "flow.js").read_text()
+    html = (R / "index.html").read_text()
+    tool = (R / "paint_tool.js").read_text()
+    assert '{ id: "lineart", icon: "✒️", label: "Separate line art"' in app and 'lineart: () => this.paintOpen(' in app
+    assert 'lineart: ["Lines", "Fewer", "More"]' in tool and 'cx.fillStyle = "#fff"' in tool
+    assert "paint-checker" in html and "paintSet('clear'" in html and "paintSet('solid'" in html and "n.look === 'lineart'" in html
+    for t in ("tf_fx_lineart", "tf_fx_sketchclean", "tf_fx_colorin"):
+        assert f'{{ id: "{t}",' in app
+    assert '{ id: "lines", icon: "✒️", label: "Line art & colouring"' in flow
+    for t in ("lineartsep", "coloringpage", "sketchink", "lineartcolour", "sketchcolour"):
+        assert f'{{ id: "{t}", cat: "lines"' in flow
+    assert '{ id: "removebg", cat: "fix"' in flow and '{ type: "tool", tool: "cutout" }' in flow
+    assert '{ h: "✒️ Line art, colouring pages and colouring in"' in app and '"1.6.55: ✒️ Line art and colouring pages"' in app

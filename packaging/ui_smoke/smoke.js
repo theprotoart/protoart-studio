@@ -826,6 +826,36 @@ const CHECK = `
                                       if (!document.querySelector(".fn-ill-ready button")) window.__errors.push("chain-hidden: no ready shapes");
                                       vm.flowIllSet(er, "how", "word"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300));
                                       const en = document.querySelector(".fn-illusion .fn-ill-scene + .fn-ill-row"); if (en) en.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 200)); }],
+      ["lineart", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
+                               // ✒️ the templates, the 🖌 step's line art settings, and a headless run that saves a see-through PNG
+                               if (!vm.FLOW_TPL_CATS.some((c) => c.id === "lines") || vm.FLOW_TEMPLATES.filter((t) => t.cat === "lines").length < 5) window.__errors.push("lineart: no Line art & colouring templates");
+                               vm.flowTemplate("coloringpage", false);
+                               const st = vm.flow.nodes.find((x) => x.type === "paint");
+                               if (!st || st.look !== "lineart" || !vm.flow.nodes.some((x) => x.type === "edit" && /colouring book/.test(x.prompt || ""))) window.__errors.push("lineart: colouring page template steps");
+                               if (st) { st.showOpts = true; vm.flowSel = st.id; }
+                               await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
+                               const txt = document.body.textContent;
+                               if (!/See-through background/.test(txt) || !/Solid blacks/.test(txt)) window.__errors.push("lineart: no line art settings on the 🖌 step");
+                               const cv = document.createElement("canvas"); cv.width = 240; cv.height = 160; const g = cv.getContext("2d");
+                               g.fillStyle = "#fff"; g.fillRect(0, 0, 240, 160); g.fillStyle = "#7ab"; g.fillRect(30, 30, 100, 100);
+                               g.strokeStyle = "#111"; g.lineWidth = 3; g.beginPath(); g.arc(80, 80, 40, 0, 7); g.stroke();
+                               const bytes = new Uint8Array(await (await new Promise((r) => cv.toBlob(r))).arrayBuffer());
+                               const oldR = vm.readImageBytes, old = window.call; let sent = null;
+                               vm.readImageBytes = async () => bytes;
+                               window.call = async (cmd, a) => { if (cmd === "adjust_save") { sent = a; return { id: 1, path: "/tmp/la.png", width: 240, height: 160 }; } return old(cmd, a); };
+                               try {
+                                 await vm.paintHeadless("/tmp/d.png", "lineart", {});
+                                 if (!sent) throw new Error("not saved");
+                                 const im = new Image(); im.src = "data:image/png;base64," + sent.data_b64; await im.decode();
+                                 const c2 = document.createElement("canvas"); c2.width = im.width; c2.height = im.height; const x2 = c2.getContext("2d"); x2.drawImage(im, 0, 0);
+                                 const a = (px, py) => x2.getImageData(Math.round(px * im.width / 240), Math.round(py * im.height / 160), 1, 1).data[3];
+                                 if (!(a(120, 80) > 150)) window.__errors.push("lineart: the line isn't kept " + a(120, 80));
+                                 if (a(60, 60) > 30 || a(200, 140) > 30) window.__errors.push("lineart: the fill or the paper isn't see-through " + a(60, 60) + " " + a(200, 140));
+                               } catch (e) { window.__errors.push("lineart: headless run failed: " + e.message); }
+                               finally { vm.readImageBytes = oldR; window.call = old; }
+                               if (!vm.QUICK_TOOLS.some((q) => q.id === "lineart")) window.__errors.push("lineart: no quick tool");
+                               const ER = typeof EDIT_RECIPES !== "undefined" ? EDIT_RECIPES : [];
+                               if (!["tf_fx_lineart", "tf_fx_sketchclean", "tf_fx_colorin"].every((id) => ER.some((r) => r.id === id))) window.__errors.push("lineart: Restyle looks missing"); }],
       ["chain-mockup3d", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
                                       vm.flowTemplate("anglemockup", false);
                                       let st = vm.flow.nodes.find((x) => x.type === "tool" && x.tool === "mockup3d");

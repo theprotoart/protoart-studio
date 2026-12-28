@@ -38,6 +38,8 @@
       words: "a charcoal portrait study on toned grey paper with white chalk highlights, smudged soft shading, bold loose strokes, old master drawing" },
     { id: "stencil", icon: "◐", label: "Stencil", kind: "stencil", tip: "A threshold stencil: the photo in solid ink and paper, no greys (2 or 3 tones too)",
       size: 0.0022, texture: "none", tex: 0, spray: 0.09, words: "a high-contrast threshold stencil, solid black ink on white, street-art spray stencil" },
+    { id: "lineart", icon: "✒️", label: "Separate line art", kind: "lineart", tip: "The drawing's lines on their own, on a see-through background (a transparent PNG), ready to colour underneath in another app. For drawings, comics and sketches; for a photo, try ✎ Pencil outline",
+      words: "clean black line art on a white background, crisp outlines, no colour, no shading" },
     { id: "pointillism", icon: "⚫", label: "Dots", kind: "dots", tip: "Painted with small dots of pure colour (pointillism)",
       size: 0.007, layers: [1, 0.6], paper: "#f3efe6", texture: "paper", tex: 0.2, sat: 0.25, words: "a pointillist painting made of small dots of pure colour" },
   ];
@@ -47,13 +49,35 @@
   ];
   // the settings a beginner sees (0..1 or a multiplier), and the rest under "More controls"
   const DEFAULTS = { brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7,
-                     level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", hatch: 1, hatch_gap: 1, fade: null, split: false, split_at: 0.5 };  // (fade: the graphite looks edges; null = the look default)  // (◐ Stencil: threshold, 1-3 tones, its two colours)
+                     level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", clear: true, solid: true, hatch: 1, hatch_gap: 1, fade: null, split: false, split_at: 0.5 };  // (fade: the graphite looks edges; null = the look default)  // (◐ Stencil: threshold, 1-3 tones, its two colours)
 
   // ------------------------------------------------------------------ small helpers
   function rng(seed) { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
   function mkCanvas(w, h) {
     if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
     const c = document.createElement("canvas"); c.width = w; c.height = h; return c;
+  }
+  // ✒️ grey-level dilate / erode (max / min over a square of radius r), separable: closing = erode(dilate(L)) fills in
+  // dark lines thinner than about 2r, so closing − L is the lines alone (a "black-hat"), whatever colour is round them
+  function rankFilter(src, w, h, r, useMax) {
+    const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    const pick = useMax ? Math.max : Math.min;
+    for (let y = 0; y < h; y++) {
+      const o = y * w;
+      for (let x = 0; x < w; x++) {
+        let v = src[o + x];
+        for (let k = Math.max(0, x - r), e = Math.min(w - 1, x + r); k <= e; k++) v = pick(v, src[o + k]);
+        tmp[o + x] = v;
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      for (let y = 0; y < h; y++) {
+        let v = tmp[y * w + x];
+        for (let k = Math.max(0, y - r), e = Math.min(h - 1, y + r); k <= e; k++) v = pick(v, tmp[k * w + x]);
+        out[y * w + x] = v;
+      }
+    }
+    return out;
   }
   // a fast blur: three box passes (close to a Gaussian), separable, on one float channel
   function boxBlur(src, w, h, r) {
@@ -599,6 +623,54 @@
       return cv;
     }
 
+    if (look.kind === "lineart") {  // ✒️ the lines alone, on a see-through background (or paper)
+      // Line width: the thickest line kept (a "black-hat": the picture with its thin dark lines closed over, minus the
+      // picture, so flat colour fills and shading drop out); Lines (fewer ↔ more): how faint a line still counts;
+      // Detail (clean ↔ detailed): paper grain and speckles smoothed away first; ⬛ Solid blacks: big black areas
+      // (hair, shadows) kept too; Colour → the lines keep their own colours
+      const r = Math.max(3, Math.round(side * 0.006 * o.brush));
+      const pre = Math.max(0, (1 - o.detail) * side / 900);
+      // (the picture's own brightness, not the levelled one: a big flat colour area mustn't be stretched to black)
+      const base = layer(A, "lab" + pre.toFixed(2), () => pre > 0.3 ? boxBlur(A.L, w, h, pre) : A.L);
+      const bh = layer(A, "lah" + r + "_" + pre.toFixed(2), () => {
+        const c = rankFilter(rankFilter(base, w, h, r, true), w, h, r, false), out = new Float32Array(w * h);
+        for (let i = 0; i < out.length; i++) out[i] = Math.max(0, c[i] - base[i]);
+        return out;
+      });
+      const lvl = Math.min(0.95, Math.max(0.05, o.level == null ? 0.5 : o.level));
+      const thr = 0.32 - 0.27 * lvl;  // (more lines to the right: fainter ones count)
+      const solidCut = o.solid === false ? -1 : 0.08 + 0.12 * lvl;
+      const inkC = parseHex(o.ink || "#121212"), paperC = parseHex(o.sheet || "#ffffff"), own = o.colour > 0.02;
+      const sample = (arr, fx, fy) => {
+        const x0 = Math.min(w - 1, Math.max(0, Math.floor(fx))), y0 = Math.min(h - 1, Math.max(0, Math.floor(fy)));
+        const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
+        return (arr[y0 * w + x0] * (1 - ax) + arr[y0 * w + x1] * ax) * (1 - ay) + (arr[y1 * w + x0] * (1 - ax) + arr[y1 * w + x1] * ax) * ay;
+      };
+      const img = x.createImageData(outW, outH), d = img.data, clear = o.clear !== false;
+      for (let Y = 0; Y < outH; Y++) {
+        const fy = (Y + 0.5) / scale - 0.5, sy = Math.min(h - 1, Math.max(0, Math.round(fy)));
+        for (let X = 0; X < outW; X++) {
+          const fx = (X + 0.5) / scale - 0.5, i = sy * w + Math.min(w - 1, Math.max(0, Math.round(fx)));
+          let a = Math.min(1, Math.max(0, (sample(bh, fx, fy) - thr * 0.55) / (thr * 0.9)));
+          if (solidCut > 0) a = Math.max(a, Math.min(1, Math.max(0, (solidCut - sample(base, fx, fy)) / 0.06)));
+          let c = inkC;
+          if (own) {  // the line's own colour, a little deeper (the line's middle is darker than its antialiased edge)
+            const m = Math.min(1, o.colour * 1.7);
+            c = [inkC[0] * (1 - m) + A.R[i] * 0.85 * m, inkC[1] * (1 - m) + A.G[i] * 0.85 * m, inkC[2] * (1 - m) + A.B[i] * 0.85 * m];
+          }
+          const j = (Y * outW + X) * 4;
+          if (clear) {
+            d[j] = c[0] * 255; d[j + 1] = c[1] * 255; d[j + 2] = c[2] * 255; d[j + 3] = a * 255;
+          } else {
+            d[j] = (paperC[0] + (c[0] - paperC[0]) * a) * 255; d[j + 1] = (paperC[1] + (c[1] - paperC[1]) * a) * 255;
+            d[j + 2] = (paperC[2] + (c[2] - paperC[2]) * a) * 255; d[j + 3] = 255;
+          }
+        }
+      }
+      x.putImageData(img, 0, 0);
+      return cv;
+    }
+
     if (look.kind === "stencil") {  // ◐ a threshold stencil: solid ink or paper, no greys (or 2-3 flat tones)
       // smoothed first (Brush size: bigger, rounder shapes; Detail: small shapes kept by local contrast), then cut at the
       // Threshold with a soft edge one output pixel wide, sampled smoothly so the edges stay clean when enlarged
@@ -686,7 +758,7 @@
     return x.getImageData(0, 0, w, h);
   }
 
-  const Logic = { LOOKS, PAPERS, DEFAULTS, analyse, render, loadImage, pixels, boxBlur, xdog, makeStrokes };
+  const Logic = { LOOKS, PAPERS, DEFAULTS, analyse, render, loadImage, pixels, boxBlur, xdog, makeStrokes, rankFilter };
   if (typeof window !== "undefined") window.PaintLogic = Logic;
   if (typeof globalThis !== "undefined") globalThis.PaintLogic = Logic;
 })();

@@ -7,20 +7,20 @@
   const PREVIEW = 640, THUMB = 150, FULL = 2400;
   // the sliders everyone sees (plain words at both ends; kinds: only for those looks; not: hidden for those looks)
   const SIMPLE = [
-    { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.05, max: 0.95, step: 0.01, kinds: ["stencil", "outline"], labels: { outline: ["Darkness", "Light", "Dark"] } },
-    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"] } },
-    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1, step: 0.02, labels: { outline: ["Find edges", "Off", "Strong"] } },
+    { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.05, max: 0.95, step: 0.01, kinds: ["stencil", "outline", "lineart"], labels: { outline: ["Darkness", "Light", "Dark"], lineart: ["Lines", "Fewer", "More"] } },
+    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.5, max: 2, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"], lineart: ["Thickest line kept", "Thin", "Thick"] } },
+    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1, step: 0.02, labels: { outline: ["Find edges", "Off", "Strong"], lineart: ["Detail", "Clean", "Detailed"] } },
     { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 2, step: 0.05, kinds: ["ink", "pencil", "graphite"] },
     { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite"] },
-    { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 2, step: 0.05, labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
+    { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 2, step: 0.05, not: ["lineart"], labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
     { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -0.6, max: 0.6, step: 0.02, not: ["ink", "sketch", "graphite", "outline"],
-      labels: { stencil: ["Colour", "Ink only", "Photo colours"] } },
+      labels: { stencil: ["Colour", "Ink only", "Photo colours"], lineart: ["Line colour", "Ink colour", "Their own colours"] } },
   ];
   const MORE = [
     { k: "length", label: "Stroke length", lo: "Short", hi: "Long", min: 0.4, max: 2, step: 0.05, strokes: true },
     { k: "curve", label: "Strokes follow the shapes", lo: "Straight", hi: "Curvy", min: 0, max: 1.6, step: 0.05, strokes: true },
     { k: "coverage", label: "Coverage", lo: "Sparse", hi: "Dense", min: 0.6, max: 1.6, step: 0.05, strokes: true },
-    { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05 },
+    { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05, not: ["lineart"] },
     { k: "lines", label: "Outlines", lo: "None", hi: "Strong", min: 0, max: 2, step: 0.05, lines: true },
     { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.5, max: 2.5, step: 0.05, kinds: ["ink", "pencil", "graphite"] },
   ];
@@ -107,7 +107,9 @@
           if (!this.paint || S.thumbToken !== token || !S.At) return;
           const cv = await L.render(S.At, lk.id, { seed: 7 }, S.At.w, S.At.h);
           const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
-          c.getContext("2d").drawImage(cv, 0, 0);
+          const cx = c.getContext("2d");
+          cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height);  // (✒️ see-through line art: on white, not black)
+          cx.drawImage(cv, 0, 0);
           p.thumbs = Object.assign({}, p.thumbs, { [lk.id]: c.toDataURL("image/jpeg", 0.8) });
           await new Promise((ok) => setTimeout(ok, 0));
         }

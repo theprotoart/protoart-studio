@@ -963,6 +963,29 @@ const EDIT_RECIPES = [
     slots: [{ id: "style", kind: "style", label: "A look to follow (optional)" }],
     prompt: "Keep the subject exactly recognizable: the same face, features, proportions, hairstyle, expression, pose and clothes for a person, the same shape and details for a thing or a place, and the same composition.\nRedraw it as an old-master portrait study in charcoal and white chalk on mid-grey toned paper.\nThe shadows in soft smudged charcoal with bold dark accents; the lights picked out in strokes and dabs of white chalk on the forehead, nose, cheekbones and hair; the paper's grey left as the middle tone.\nLoose confident strokes and diagonal hatching, a softly smudged background darker around the head, the paper's texture showing.\nOnly black charcoal, white chalk and the grey paper, no other colour.",
     licence: "no LoRA: the edit model alone" },
+  { id: "tf_fx_lineart", label: "✏️ Line art / colouring page", group: "transform", by: "", files: null, p1: "the photo or illustration",
+    head: "Picture 1 is the reference picture (a photo, a painting or an illustration).",
+    tip: "Any photo or coloured illustration turned into clean black line art on white: crisp outlines, no colour, no shading, the shapes closed so it can be coloured in (a colouring page). For a drawing that already has lines, 🖌 Paint → ✒️ Separate line art lifts its own lines off instead (no AI).",
+    slots: [{ id: "style", kind: "style", label: "A look to follow (optional)" },
+            { id: "detail", kind: "choice", label: "How much detail", dflt: "medium",
+              options: [["simple", "Simple", "Keep it simple, for young children: only the main outlines, big open shapes and no small details."],
+                        ["medium", "Medium", "A balanced amount of detail: the main outlines plus the important inner lines (eyes, folds, edges of objects)."],
+                        ["detailed", "Detailed", "Rich detail for adults: fine inner lines, patterns and textures drawn as lines, still no shading."]] }],
+    prompt: "Keep the subject exactly recognizable: the same shapes, proportions, features, pose and composition.\nRedraw it as clean black line art on a plain white background, like a page from a colouring book.\nCrisp, smooth, even black outlines of a steady weight; every shape outlined and closed so it can be coloured in.\nNo colour, no grey, no shading, no hatching and no filled black areas: only black lines on pure white.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_fx_sketchclean", label: "🧹 Rough sketch → clean line art", group: "transform", by: "", files: null, p1: "the sketch",
+    head: "Picture 1 is a rough pencil sketch or rough line art (a phone photo of paper is fine).",
+    tip: "Your rough sketch inked: one clean, confident black line where there were many loose ones, on pure white, the drawing itself kept exactly. Ready to colour in, to colour with 🖍 Colour in line art, or to ✒️ separate in Paint.",
+    slots: [{ id: "style", kind: "style", label: "A look to follow (optional)" }],
+    prompt: "Keep the drawing exactly as drawn: the same shapes, proportions, poses, faces, overlaps and composition. Don't add anything new and don't redesign anything.\nInk it as clean finished line art: replace the loose, repeated and searching pencil strokes with one smooth, confident black line each, of an even weight, slightly thicker on the outer outlines.\nRemove the construction lines, smudges, erased marks, paper texture and shadows from the photo of the paper.\nPure black lines on a plain white background, no colour, no grey and no shading.",
+    licence: "no LoRA: the edit model alone" },
+  { id: "tf_fx_colorin", label: "🖍 Colour in line art", group: "transform", by: "", files: null, p1: "the line art",
+    head: "Picture 1 is black line art (a drawing, a colouring page or an inked sketch).",
+    tip: "Your line art coloured in: every line kept where it is, flat colours with soft shading inside them. Say the colours you want, or leave it to the model.",
+    slots: [{ id: "colours", kind: "item", label: "Colours (optional)", add: "Use mainly {x}." },
+            { id: "style", kind: "style", label: "A look to follow (optional)" }],
+    prompt: "Keep every line of the drawing exactly where it is: the same outlines, shapes, faces and composition, nothing redrawn, moved or added.\nColour it in as a finished illustration: clean flat colours filling each shape right up to its lines, with soft cel shading and gentle highlights.\nThe black outlines stay crisp and visible on top of the colour.\nA simple background colour that suits the picture.",
+    licence: "no LoRA: the edit model alone" },
   { id: "tf_fx_watercolour", label: "🎨 Watercolour splash", group: "transform", by: "", files: null, p1: "the photo",
     head: "Picture 1 is the reference photograph (a person, a thing or a place).",
     tip: "A watercolour painting on white paper: the subject's colours bleeding out into splashes, drips and spatters, the background left as bare paper.",
@@ -1953,7 +1976,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.54";
+const APP_VERSION = "1.6.55";
 // 🖥 Protoart Studio Mac / PC: the splash (shown before the app's own page) says which edition this is
 const EDITION_NOW = /Win/i.test(navigator.platform || "") ? "pc" : /Mac/i.test(navigator.platform || "") ? "mac" : "pc";
 try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent = "Image processor · Model PA-1 " + (EDITION_NOW === "pc" ? "PC" : "Mac"); } catch (e) { /* (no splash) */ }
@@ -2076,6 +2099,7 @@ const QUICK_TOOLS = [
   { id: "surface", icon: "🧷", label: "Place on a surface", text: "Wrap round a building, stairs, a wall", tip: "🧷 Wrap words or a picture onto this photo in perspective: round a building's corners, down stairs, or on a wall or road, shaded by the photo", free: true },
   { id: "fire", icon: "🔥", label: "Fire trail", text: "Words or a logo in flames", tip: "🔥 Fire trail: words or a logo smeared into flames along a curve you bend with three points", free: true },
   { id: "skin", icon: "🧴", label: "Skin detail", text: "Real pores and texture on smooth skin", tip: "🧴 Skin detail brush: paint realistic pores, fine bumps, skin lines and uneven redness onto smooth, waxy-looking skin (opens Adjust, ready to paint)" },
+  { id: "lineart", icon: "✒️", label: "Separate line art", text: "A drawing's lines alone, see-through", tip: "✒️ Separate line art: a drawing's lines on their own, on a see-through background (a transparent PNG), in a second, no AI. Opens 🖌 Paint on that look", free: true },
   { id: "paint", icon: "🖌", label: "Paint", text: "Oil, watercolour, pencil, comic…", tip: "🖌 Paint: turn the picture into a painting or drawing in a second, no AI (pick a look, move a slider, save)", free: true },
   { id: "paper_text", icon: "📄", label: "Paper lettering", text: "Your words, cut and folded", tip: "📄 Type words and get them as cut and folded paper (peeled down, folded up, swung open, ribbon, pressed in): no picture needed", free: true },
 ];
@@ -2600,6 +2624,11 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.55: ✒️ Line art and colouring pages", items: [
+              "<b>✒️ Separate line art</b> (🖌 Paint, Tools → ⚡ Quick tools, and Chain's 🖌 step): a drawing's lines on their own, on a see-through background (a transparent PNG), in a second, no AI. Flat colours and soft shading drop out, the lines stay, ready to colour underneath in another app. <b>Lines</b> (fewer ↔ more), <b>Thickest line kept</b>, <b>Detail</b> (clean ↔ detailed), the line colour (or <b>Their own colours</b>), <b>⬛ Solid blacks</b> (keep big black areas like hair) and <b>See-through background</b> (off: lines on paper). A checkerboard shows what's see-through.",
+              "<b>Image to image → 🎨 Restyle</b>, three new AI looks: <b>✏️ Line art / colouring page</b> (any photo or coloured illustration as clean black outlines on white, with Simple, Medium or Detailed), <b>🧹 Rough sketch → clean line art</b> (your sketch inked, one clean line where there were many) and <b>🖍 Colour in line art</b> (your lines kept, colours filled in; say the colours you want).",
+              "<b>⛓ Chain → 📚 Templates → ✒️ Line art &amp; colouring</b>: Separate line art (no AI), Photo or illustration → colouring page, Rough sketch → clean line art, Line art → coloured in, and Rough sketch → clean lines → coloured in. And <b>🩹 Fix &amp; restore → ✂ Remove the background</b> (a see-through PNG with ✂ Cut out).",
+            ] },
             { h: "1.6.54: 🫧 Glossy bubble letters, 🧩 your own Klein 9B in the swaps", items: [
               "<b>🫧 Glossy bubble</b> text style (Image to image → ✨ Edit with words → 🔤 Fill a shape → 🔤 Word → Text style): your word as puffy, inflated 3D plastic letters with a candy-gloss shine, a raised rim round each letter and soft shadows, on a matching background. Bubblegum pink to start: change “pink” and “raspberry-pink” in Fill it with and Put it on for any colour (“mint green” and “dark green”, “sky blue” and “navy”). The round Protoart Bubble font suits it best.",
               "<b>Fixed: 🧬 Smart character swap and 👤 Replace character with your own FLUX.2 Klein 9B file</b> (a fine-tune or merge): they ran on the built-in Klein 9B instead (or downloaded it), because their LoRA is made for 9B only. Now a 9B-only LoRA runs on your own Klein 9B file when it's the edit model, in Image to image (🕺 Swap a character) and in ⛓ Chain's Edit step, and Chain's Klein 9B templates pick your own Klein 9B file when the built-in one isn't on this Mac.",
@@ -4082,6 +4111,7 @@ const protoartApp = createApp({
             { h: "🖌 Paint a photo: a painting or drawing in a second", items: [
               "Open it with <b>🖌 Paint</b> in the menu bar at the top (between Tools and Library), the <b>🖌 Paint a photo</b> card on Home, ⚡ Quick tools in Tools, or the <b>🖌 Paint</b> button on any picture (in Create, the Library, Image to image, Tools, or right-click). Then pick a photo <b>📚 from the Library</b> or <b>📁 from your Mac</b>, or drop one on the window.",
               "<b>◐ Stencil</b>: the photo as a threshold stencil, solid ink and paper with no greys. <b>Threshold</b> (light ↔ dark) sets how much turns to ink; <b>Shapes</b> (fine ↔ bold) rounds the shapes off; <b>Detail</b> keeps small shapes; <b>Spray</b> (clean ↔ sprayed) roughens the edges like a spray can. <b>Tones</b>: 1 (ink only), 2 or 3 layers of ink, like a multi-layer spray stencil. Pick the <b>Ink</b> and <b>Paper</b> colours, or move <b>Colour</b> to <i>Photo colours</i> for a colour stencil.",
+              "<b>✒️ Separate line art</b> (also Tools → ⚡ Quick tools → ✒️ Separate line art): a drawing's lines on their own, on a see-through background (a transparent PNG), so you can colour underneath them in another app. Flat colours and soft shading drop out; the lines stay. <b>Lines</b> (fewer ↔ more) sets how faint a line still counts; <b>Thickest line kept</b> (thin ↔ thick): lines thicker than this count as filled areas; <b>Detail</b> (clean ↔ detailed) smooths paper grain and specks away; <b>Line colour</b>: your ink colour, or the lines' own colours. <b>⬛ Solid blacks</b> keeps big black areas (hair, shadows); <b>See-through background</b> off puts the lines on paper (pick its colour). A checkerboard behind the preview shows what's see-through. For drawings, comics and sketches: a photo has no lines to keep, so use ✎ Pencil outline or Image to image → 🎨 Restyle → ✏️ Line art / colouring page.",
               "<b>✎ Pencil outline</b>: the photo-to-pencil trick done for you (desaturate, invert, colour dodge, find edges, levels): grey pencil outlines on white. <b>Line width</b> is the blur's size, <b>Find edges</b> adds the outlines of shapes, <b>Darkness</b> sets the levels.",
               "<b>◩ Half photo, half drawing</b> (under the sliders, for every look): the photo on one side of a slanted line, the painting or drawing on the other, like a before / after thumbnail. Its slider moves the line.",
               "<b>✏️ Graphite portrait</b> and <b>◼ Charcoal &amp; chalk</b>: finished tonal drawings, the kind a portrait artist does. The shading is made of fine diagonal hatching (crossing in the darks) on paper with a visible tooth. <b>Edges</b> (full ↔ faded) lets the drawing give out towards the sides, like an unfinished study. Charcoal adds white chalk on the lights of grey paper. For a hand-drawn version by the AI, use Image to image → Restyle → ✏️ Graphite portrait (or ✨ Make it richer with AI here).",
@@ -4090,6 +4120,13 @@ const protoartApp = createApp({
               "<b>2 · Adjust</b> (optional): <b>Brush size</b> (small ↔ big), <b>Detail</b> (loose ↔ detailed), <b>Texture</b> (smooth ↔ rough paper or canvas) and <b>Colour</b> (muted ↔ vivid). The picture changes as you move them. <b>▸ More controls</b>: stroke length, how much strokes curve with the shapes, coverage, variation, outlines, the surface, and 🎲 Another version. ↺ reset goes back. Hold <b>👁 Hold to compare</b> to see the photo as it was.",
               "<b>3 · Keep it</b>: <b>💾 Save to the Library</b> paints it at full size (up to 2400 px). <b>✨ Make it richer with AI</b> (optional, a few minutes) opens it in Image to image with the words for that look and a light redraw (30%): real brush strokes, with AI detail on top. Press the big button there to run it.",
               "No AI and nothing to download: it's done by the app, so it's instant and works on any Mac. In Chain, the <b>🖌 Paint (no AI)</b> step does the same between other steps; the template <b>Paint it, then let AI refine it</b> is ready-made. Picked a painted 🎨 Style or a painted look in 🧭 Atlas? A 🖌 button paints a photo that way.",
+            ] },
+            { h: "✒️ Line art, colouring pages and colouring in", items: [
+              "<b>Lift a drawing's own lines off (no AI)</b>: 🖌 Paint → <b>✒️ Separate line art</b> (or Tools → ⚡ Quick tools → ✒️ Separate line art). The lines come out on a see-through background (a transparent PNG) to colour underneath in another app; turn <b>See-through background</b> off for lines on paper. Best for drawings, comics and sketches that already have lines.",
+              "<b>Turn a photo or a coloured illustration into line art / a colouring page</b>: Image to image → 🎨 Restyle → <b>✏️ Line art / colouring page</b>, with <b>Simple</b> (big shapes, for young children), <b>Medium</b> or <b>Detailed</b> (for adults). FLUX.2 Klein is quick; MiniMax-H3-Image is the most careful. In Chain: 📚 Templates → ✒️ Line art &amp; colouring → <b>📒 Photo or illustration → colouring page</b>, which also cleans the result to pure black lines on white (no AI).",
+              "<b>Clean up a rough sketch</b>: 🎨 Restyle → <b>🧹 Rough sketch → clean line art</b> (a phone photo of the paper is fine): one clean, even line where there were many loose ones, the drawing kept, smudges and paper gone. Chain: <b>🧹 Rough sketch → clean line art</b> (also lifts the lines onto a see-through background).",
+              "<b>Colour line art in</b>: 🎨 Restyle → <b>🖍 Colour in line art</b>: every line kept where it is, flat colours with soft shading inside; type the colours you want in <b>Colours</b> (e.g. pastel pink, mint and lilac) and drop a picture into <b>A look to follow</b> to match its style. Chain: <b>🖍 Line art → coloured in</b>, or <b>🎨 Rough sketch → clean lines → coloured in</b> for both steps at once (the clean line art lands in your Library too).",
+              "<b>Remove the background</b>: Tools → <b>✂ Cut out</b> (or ⚡ Quick tools → ✂ Cut out, or Chain → 🩹 Fix &amp; restore → ✂ Remove the background): the subject kept on a see-through background. For drawings and anime pick the <b>Anime &amp; drawings</b> finder; Best all-round (BiRefNet) for photos.",
             ] },
             { h: "📄 Paper lettering: your words cut and folded", items: [
               "Tools → ⚡ Quick tools → <b>📄 Paper lettering</b> (no picture needed). Type your words; a new line makes a new line of letters.",
@@ -9420,10 +9457,11 @@ const protoartApp = createApp({
                     fire: () => this.cpsOpen("fire", ""),
                     skin: () => this.openSkinTexture(this.tool.latest && !this.tool.working ? this.tool.latest : (this.tool.source.image_id != null ? { id: this.tool.source.image_id, path: this.tool.source.path } : { path: this.tool.source.path })),
                     paint: () => this.paintOpen(this.tool.source ? this.tool.source.path : ""),
+                    lineart: () => this.paintOpen(this.tool.source ? this.tool.source.path : "", "lineart"),
                     lensblur: () => { this.post.dfxPick = "lens_blur"; return this.toolDepthFx(); } }[id];
       if (!run) return;
       await run();
-      if (!this.error && !["perspective", "paper_text", "paint", "skin", "double", "surface", "fire"].includes(id)) this.quickLast = q.label;  // (📐 / 📄 open their own window)
+      if (!this.error && !["perspective", "paper_text", "paint", "lineart", "skin", "double", "surface", "fire"].includes(id)) this.quickLast = q.label;  // (📐 / 📄 open their own window)
     },
     patchSave() {
       saveJSON("protoart.patch", this.patch.cables);
