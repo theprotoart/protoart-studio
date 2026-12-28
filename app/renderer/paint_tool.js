@@ -4,17 +4,17 @@
 // ✨ Make it richer with AI (optional) sends the painting to Image to image for a light redraw in the same look.
 (function () {
   const S = { img: null, A: null, At: null, token: 0, timer: null };  // (big arrays kept out of Vue's reach)
-  const PREVIEW = 640, THUMB = 150, FULL = 2400;
+  const PREVIEW = 1280, THUMB = 240, FULL = 2400;  // (the preview sharp on a Retina screen)
   // the sliders everyone sees (plain words at both ends; kinds: only for those looks; not: hidden for those looks)
   const SIMPLE = [
     { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.02, max: 0.98, step: 0.01, kinds: ["stencil", "outline", "lineart"], labels: { outline: ["Darkness", "Light", "Dark"], lineart: ["Lines", "Fewer", "More"] } },
     { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.3, max: 4, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"], lineart: ["Thickest line kept", "Thin", "Thick"] } },
     { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1.5, step: 0.02, labels: { outline: ["Find edges", "Off", "Strong"], lineart: ["Detail", "Clean", "Detailed"] } },
-    { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 3, step: 0.05, kinds: ["ink", "pencil", "graphite"] },
-    { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite"] },
+    { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 3, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
+    { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite", "watercolor"] },
     { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 3, step: 0.05, not: ["lineart"], labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
     { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -1, max: 1, step: 0.02, not: ["ink", "sketch", "graphite", "outline"],
-      labels: { stencil: ["Colour", "Ink only", "Photo colours"], lineart: ["Line colour", "Ink colour", "Their own colours"] } },
+      labels: { stencil: ["Colour", "Ink only", "Photo colours"], lineart: ["Line colour", "Ink colour", "Their own colours"], engraving: ["Colour", "Black and white", "Hand-tinted"] } },
   ];
   const MORE = [
     { k: "length", label: "Stroke length", lo: "Short", hi: "Long", min: 0.2, max: 3.5, step: 0.05, strokes: true },
@@ -22,7 +22,7 @@
     { k: "coverage", label: "Coverage", lo: "Sparse", hi: "Dense", min: 0.4, max: 2.2, step: 0.05, strokes: true },
     { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05, not: ["lineart"] },
     { k: "lines", label: "Outlines", lo: "None", hi: "Strong", min: 0, max: 3, step: 0.05, lines: true },
-    { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.3, max: 4, step: 0.05, kinds: ["ink", "pencil", "graphite"] },
+    { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.3, max: 4, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
   ];
 
   const Mixin = {
@@ -138,8 +138,8 @@
         const lk = this.paintLook(), k = lk.kind;
         if (sl.kinds) return sl.kinds.includes(k);
         if (sl.not && (sl.not.includes(k) || sl.not.includes(lk.id))) return false;
-        if (sl.strokes) return k === "strokes" || (sl.k === "coverage" && k === "dots") || (sl.k === "length" && k === "graphite");
-        if (sl.lines) return ["watercolor", "pencil", "ink", "comic"].includes(k);
+        if (sl.strokes) return k === "strokes" || (sl.k === "coverage" && k === "dots") || (sl.k === "length" && (k === "graphite" || lk.scratch));
+        if (sl.lines) return ["watercolor", "pencil", "ink", "comic", "engrave"].includes(k);
         return true;
       },
       // the preview: repainted a moment after the last change; a newer change cancels this one

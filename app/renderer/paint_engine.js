@@ -17,15 +17,17 @@
     { id: "impasto", icon: "🎨", label: "Thick paint", kind: "strokes", tip: "Thick, raised paint you could touch (impasto)",
       size: 0.03, layers: [1, 0.55, 0.3], len: 4, curve: 0.35, bristles: 3, alpha: 1, bg: "blur", texture: "canvas", tex: 0.25, sat: 0.12, relief: 1, words: "a thick impasto oil painting, heavy palette-knife texture and raised paint" },
     { id: "watercolor", icon: "💧", label: "Watercolour", kind: "watercolor", tip: "Soft washes of colour that pool at their edges, on white paper",
-      size: 0.006, texture: "paper", tex: 0.55, sat: 0.08, lines: 0.35, words: "a watercolour painting, soft washes and pooled edges on textured paper" },
+      size: 0.006, texture: "paper", tex: 0.32, sat: 0.22, lines: 0.5, fade: 0.45, words: "a watercolour painting, soft washes and pooled edges on textured paper" },
     { id: "pastel", icon: "🖍", label: "Pastel", kind: "strokes", tip: "Chalky strokes on toned paper, the paper showing through",
       size: 0.016, layers: [1, 0.55, 0.3], len: 3, curve: 0.25, bristles: 3, alpha: 0.7, bg: "paper", paper: "#e9e2d3", texture: "paper", tex: 0.7, chalk: true, sat: 0.1, words: "a soft pastel drawing, chalky strokes on toned paper" },
     { id: "colorpencil", icon: "✏️", label: "Colour pencil", kind: "pencil", tip: "Coloured pencil hatching on white paper", color: true,
       size: 0.006, texture: "paper", tex: 0.5, sat: 0.15, lines: 0.5, words: "a coloured pencil drawing, fine hatching on white paper" },
     { id: "sketch", icon: "✎", label: "Pencil sketch", kind: "pencil", tip: "A graphite sketch: outlines and soft shading", color: false,
       size: 0.006, texture: "paper", tex: 0.45, lines: 0.8, words: "a graphite pencil sketch, outlines and soft shading on paper" },
-    { id: "ink", icon: "🖋", label: "Pen and ink", kind: "ink", tip: "Black ink lines and cross-hatching",
-      size: 0.006, texture: "paper", tex: 0.25, lines: 1, words: "a pen and ink drawing, crisp black lines and cross-hatching" },
+    { id: "ink", icon: "🖋", label: "Pen and ink", kind: "engrave", bw: true, scratch: true, tip: "A pen-and-ink illustration: thousands of short pen strokes in patches that follow the shapes, crossing in the shadows, with solid blacks",
+      size: 0.006, gap: 1, weight: 0.8, start: 0.3, len: 5, texture: "paper", tex: 0.25, lines: 1, words: "a pen and ink drawing, crisp black lines and cross-hatching" },
+    { id: "engraving", icon: "🪵", label: "Engraving", kind: "engrave", tip: "An old engraved print: fine parallel lines that follow the shapes, thicker in the shadows, cross-hatched in the darks, bold outlines. Colour → hand-tinted, like an old coloured print",
+      size: 0.006, gap: 0.8, weight: 1.1, start: 0.24, texture: "paper", tex: 0.2, lines: 1.1, words: "a detailed engraving, fine parallel hatching lines following the forms, cross-hatching in the shadows, bold outlines, woodcut print" },
     { id: "comic", icon: "💥", label: "Comic", kind: "comic", tip: "Bold outlines, flat colours and halftone dots",
       size: 0.008, texture: "none", tex: 0, sat: 0.25, lines: 1, words: "a comic book panel, bold ink outlines, flat colours and halftone dots" },
     { id: "outline", icon: "✎", label: "Pencil outline", kind: "outline", tip: "The classic photo-to-pencil trick: clean grey outlines on white, from desaturate, invert, dodge and find edges",
@@ -79,6 +81,48 @@
     }
     return out;
   }
+  // the plain average over a (2r+1)² square (one box pass, separable): the building block of the Kuwahara filter
+  function boxMean(src, w, h, r) {
+    r = Math.max(0, Math.round(r));
+    if (!r) return src.slice();
+    const t = new Float32Array(src.length), out = new Float32Array(src.length), d = 2 * r + 1;
+    for (let y = 0; y < h; y++) {
+      const o = y * w; let acc = 0;
+      for (let x = -r; x <= r; x++) acc += src[o + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) { t[o + x] = acc / d; acc += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)]; }
+    }
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let y = -r; y <= r; y++) acc += t[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) { out[y * w + x] = acc / d; acc += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; }
+    }
+    return out;
+  }
+  // 🎨 Kuwahara (M. Kuwahara et al., 1976): each pixel takes the average colour of the calmest of the four squares it
+  // is a corner of, so areas go flat like paint and edges stay sharp (the base of 💧 washes and 💥 flat comic colour)
+  function kuwahara(src, w, h, r) {
+    const q = Math.max(1, Math.round(r / 2)), n = w * h, L2 = new Float32Array(n), Lc = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const l = 0.299 * src.R[i] + 0.587 * src.G[i] + 0.114 * src.B[i]; Lc[i] = l; L2[i] = l * l; }
+    const mR = boxMean(src.R, w, h, q), mG = boxMean(src.G, w, h, q), mB = boxMean(src.B, w, h, q);
+    const mL = boxMean(Lc, w, h, q), mL2 = boxMean(L2, w, h, q);
+    const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let best = 1e9, bi = y * w + x;
+      for (let k = 0; k < 4; k++) {
+        const xx = Math.min(w - 1, Math.max(0, x + (k & 1 ? q : -q))), yy = Math.min(h - 1, Math.max(0, y + (k & 2 ? q : -q)));
+        const j = yy * w + xx, v = mL2[j] - mL[j] * mL[j];
+        if (v < best) { best = v; bi = j; }
+      }
+      const i = y * w + x; R[i] = mR[bi]; G[i] = mG[bi]; B[i] = mB[bi];
+    }
+    return { w, h, R, G, B };
+  }
+  function bilinear(arr, w, h, fx, fy) {
+    const x0 = Math.min(w - 1, Math.max(0, Math.floor(fx))), y0 = Math.min(h - 1, Math.max(0, Math.floor(fy)));
+    const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
+    return (arr[y0 * w + x0] * (1 - ax) + arr[y0 * w + x1] * ax) * (1 - ay) + (arr[y1 * w + x0] * (1 - ax) + arr[y1 * w + x1] * ax) * ay;
+  }
+  const smooth01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   // a fast blur: three box passes (close to a Gaussian), separable, on one float channel
   function boxBlur(src, w, h, r) {
     r = Math.max(0, Math.round(r));
@@ -416,31 +460,177 @@
     const E = S ? layer(A, "emb" + tex + texAmt.toFixed(2), () => emboss(S, w, h, 0.9 * texAmt)) : null;
     const sz = Math.max(1, side * look.size * o.brush);
 
-    if (look.kind === "watercolor") {  // 💧 washes: simplified colour, pigment that pools at edges, white paper
-      const wash = layer(A, "wash" + sz.toFixed(1), () => blurRGB(A, sz));
-      const lv = 6 + Math.round(o.detail * 8);
-      const pig = layer(A, "pig", () => fbm(w, h, side / 45, 21, 4));
-      const edge = layer(A, "wedge" + sz.toFixed(1) + lv, () => {  // where two washes meet, the pigment gathers
-        const q = new Float32Array(w * h);
-        for (let i = 0; i < q.length; i++) q[i] = Math.round((0.299 * wash.R[i] + 0.587 * wash.G[i] + 0.114 * wash.B[i]) * lv) / lv;
-        const b = boxBlur(q, w, h, Math.max(1, sz * 0.25)), e = new Float32Array(w * h);
-        for (let i = 0; i < q.length; i++) e[i] = Math.min(1, Math.abs(q[i] - b[i]) * 3);
+    if (look.kind === "watercolor") {  // 💧 transparent washes on white paper
+      // 1 the picture simplified into flat washes (Kuwahara: areas go flat, edges stay); 2 the washes' edges wobble like
+      // paint that spread on wet paper; 3 the pigment: lighter than the photo, uneven (blooms and back-runs), darker
+      // where it dried at a wash's edge, settling into the paper's tooth in the darks (granulation); 4 the lightest
+      // parts left as bare paper, the picture fading out to paper at its edges (Edges), a light pencil drawing under it
+      // (Outlines) and a few splatters (Variation)
+      const kr = Math.max(2, Math.round(side * 0.0035 * o.brush * (1.7 - Math.min(1.5, o.detail))));
+      const K = layer(A, "wcK" + kr, () => { const k1 = kuwahara(A, w, h, kr); return blurRGB(kuwahara(k1, w, h, Math.max(2, kr * 0.6)), Math.max(1, kr * 0.25)); });
+      if (abort && abort()) return null;
+      const wob = layer(A, "wcW", () => [fbm(w, h, side / 38, 61, 3), fbm(w, h, side / 38, 62, 3)]);
+      const bloom = layer(A, "wcB" + o.seed, () => fbm(w, h, side / 9, 71 + (o.seed % 97), 3));
+      const gran = layer(A, "wcG", () => fbm(w, h, Math.max(1, side / 420), 81, 2));
+      const KL = layer(A, "wcL" + kr, () => { const q = new Float32Array(w * h); for (let i = 0; i < q.length; i++) q[i] = 0.299 * K.R[i] + 0.587 * K.G[i] + 0.114 * K.B[i]; return q; });
+      const rim = layer(A, "wcR" + kr, () => {  // pigment that dried at a wash's edge: on the darker side of each edge
+        const b = boxBlur(KL, w, h, Math.max(1.5, side / 320)), e = new Float32Array(w * h);
+        for (let i = 0; i < e.length; i++) e[i] = Math.min(1, Math.max(0, (b[i] - KL[i]) * 7));
         return e;
       });
-      const ln = lineAmt > 0 ? xdog(A, Math.max(1, side / 900), 18, 0.5, 12) : null;
-      px((i) => {
-        let [r, g, b] = tone(A, wash.R[i], wash.G[i], wash.B[i], o);
+      const lite = layer(A, "wcH", () => boxBlur(A.Ln, w, h, Math.max(1, side / 500)));
+      const ln = lineAmt > 0 ? xdog(A, Math.max(0.8, side / 1100), 18, 0.55, 10) : null;
+      const fade = o.fade == null ? (look.fade ?? 0.45) : o.fade, amp = side * 0.005, varA = 0.5 + o.variation;
+      const P = [0.985, 0.978, 0.962];
+      px((i, X, Y) => {
+        const xx = X / scale, yy = Y / scale;
+        const fx = xx + (wob[0][i] - 0.5) * amp * 2, fy = yy + (wob[1][i] - 0.5) * amp * 2;
+        let [r, g, b] = tone(A, bilinear(K.R, w, h, fx, fy), bilinear(K.G, w, h, fx, fy), bilinear(K.B, w, h, fx, fy), o);
         const l = 0.299 * r + 0.587 * g + 0.114 * b;
-        const lq = Math.round(l * lv) / lv, k = l > 0 ? Math.min(1.3, 0.5 + 0.5 * (lq + 0.03) / l) : 1;  // (softly: washes, not posters)
-        r *= k; g *= k; b *= k;
-        // transparent paint: lighter than the photo, thinner in some places, darker where it pools at a wash's edge
-        const dens = 0.72 + 0.35 * (pig[i] - 0.5) * (0.5 + o.variation) + 0.28 * edge[i];
-        r = 1 - (1 - r) * dens; g = 1 - (1 - g) * dens; b = 1 - (1 - b) * dens;
-        const ln2 = A.Ln[i];
-        if (ln2 > 0.88) { const p = Math.min(1, (ln2 - 0.88) * 6); r += (1 - r) * p; g += (1 - g) * p; b += (1 - b) * p; }  // the paper left white
-        if (ln) { const v = 1 - (1 - ln[i]) * lineAmt * 0.35; r *= v; g *= v; b *= v; }  // (a light pencil drawing under the paint)
+        // pigment density: transparent (lighter than the photo), uneven, pooled at edges, granulating in the darks
+        let D = 0.9 + (bloom[i] - 0.5) * 0.6 * varA;
+        D *= 1 + 0.75 * bilinear(rim, w, h, fx, fy);
+        D *= 1 + (gran[i] - 0.5) * 1.6 * Math.max(0.25, texAmt) * (1 - l);
+        D *= 0.86 + 0.14 * l;  // (watercolour never gets as dark as a photo's blacks)
+        r = 1 - (1 - r) * D; g = 1 - (1 - g) * D; b = 1 - (1 - b) * D;
+        // bare paper: the lightest parts, with a ragged edge; and the picture fading out towards its edges
+        let paper = smooth01(0.8, 0.93, lite[i] + (bloom[i] - 0.5) * 0.12);
+        if (fade > 0.01) {
+          const ex = Math.min(xx, w - 1 - xx) / w, ey = Math.min(yy, h - 1 - yy) / h;
+          const m = Math.min(ex, ey) + (wob[0][i] - 0.5) * 0.035;
+          paper = Math.max(paper, 1 - smooth01(0, 0.09 * fade + 0.005, m));
+        }
+        r += (P[0] - r) * paper; g += (P[1] - g) * paper; b += (P[2] - b) * paper;
+        if (ln) { const v = 1 - (1 - ln[i]) * lineAmt * 0.32; r *= v; g *= v; b *= v; }  // (the pencil drawing under the paint)
         const e = E ? E[i] : 1;
         return [Math.min(1, r * e), Math.min(1, g * e), Math.min(1, b * e)];
+      });
+      // splatters: a few drops of the nearby colour
+      const nd = Math.round(o.variation * 46), rr = rng(o.seed + 5);
+      for (let k = 0; k < nd; k++) {
+        const sx = rr() * w, sy = rr() * h, j = Math.min(w * h - 1, (sy | 0) * w + (sx | 0));
+        if (lite[j] > 0.9) continue;
+        const c = tone(A, K.R[j], K.G[j], K.B[j], o), rad = (0.6 + rr() * 2.4) * side / 900 * scale;
+        x.globalAlpha = 0.35 + rr() * 0.35; x.fillStyle = hex(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8);
+        x.beginPath(); x.arc(sx * scale, sy * scale, rad, 0, Math.PI * 2); x.fill();
+      }
+      x.globalAlpha = 1;
+      return cv;
+    }
+
+    if (look.kind === "engrave") {  // 🖋 🪵 engraving-style hatching: parallel lines that follow the shapes
+      // the lines run along the picture's own edges (a widely smoothed structure tensor; flat areas fall back to a
+      // diagonal), blended between four directions so they bend smoothly; each line is as thick as the tone is dark,
+      // a second set crosses it in the darker tones and a third in the darkest, the very darkest go solid; bold
+      // outlines on top. Colour → hand-tinted: flat, light colour under the lines, like an old coloured print
+      const tr = Math.max(1, side * 0.0022 * (1.6 - Math.min(1.5, o.detail)));
+      // (the tones half evened out (histogram equalisation): a photo's mid-tones get hatched, not left white)
+      const T = layer(A, "egT" + tr.toFixed(1), () => {
+        const t = boxBlur(A.L, w, h, tr), hist = new Float64Array(256);  // (the picture's own brightness: the levelled one clips a lit face to white)
+        for (let i = 0; i < t.length; i++) hist[Math.min(255, (t[i] * 255) | 0)]++;
+        for (let v = 1; v < 256; v++) hist[v] += hist[v - 1];
+        // and local contrast (each spot against its surroundings): a lit face against a dark room still gets its shading
+        const R = side / 14, m = boxBlur(t, w, h, R), sq = new Float32Array(t.length);
+        for (let i = 0; i < t.length; i++) sq[i] = t[i] * t[i];
+        const m2 = boxBlur(sq, w, h, R), out = new Float32Array(t.length);
+        for (let i = 0; i < t.length; i++) {
+          const sd = Math.sqrt(Math.max(0, m2[i] - m[i] * m[i])), loc = Math.min(1, Math.max(0, t[i] + (t[i] - m[i]) * 0.5 / (2.6 * sd + 0.1)));  // (a flat area keeps its own tone)
+          out[i] = 0.35 * t[i] + 0.3 * hist[Math.min(255, (t[i] * 255) | 0)] / t.length + 0.35 * loc;
+        }
+        return out;
+      });
+      const dir = layer(A, "egD", () => {
+        const n = w * h, c = new Float32Array(n), s2 = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const wt = A.coh[i] * Math.min(1, A.mag[i] * 4); c[i] = Math.cos(2 * A.ang[i]) * wt; s2[i] = Math.sin(2 * A.ang[i]) * wt; }
+        const cb = boxBlur(c, w, h, side / 32), sb = boxBlur(s2, w, h, side / 32), ph = new Float32Array(n);
+        for (let i = 0; i < n; i++) ph[i] = 0.5 * Math.atan2(sb[i] + 0.03, cb[i]);  // (+0.03: flat areas lean to 45°)
+        return ph;
+      });
+      if (abort && abort()) return null;
+      const wig = layer(A, "egW", () => fbm(w, h, side / 60, 41, 2));
+      const grain = texAmt > 0 ? layer(A, "egG", () => fbm(w, h, Math.max(1, side / 600), 43, 2)) : null;
+      const ln = lineAmt > 0 ? xdog(A, Math.max(0.9, side / 950) * Math.min(2, o.brush), 24, 0.4, 45) : null;
+      const sp = Math.max(2.4, side * 0.0042 * (look.gap || 1) * (o.hatch_gap || 1));
+      const hz = Math.max(0, o.hatch == null ? 1 : o.hatch), wt = (look.weight || 1) * Math.sqrt(o.brush);
+      const aa = 1 / (sp * Math.max(scale, 0.5));
+      const tint = Math.max(0, o.colour) > 0.02 && !look.bw ? Math.min(1, o.colour * 1.6) : 0;
+      const K = tint ? layer(A, "egK", () => blurRGB(kuwahara(A, w, h, Math.max(2, side * 0.004)), Math.max(1, side / 500))) : null;
+      const inkC = look.bw ? [0.07, 0.065, 0.06] : [0.1, 0.085, 0.07], P = look.bw ? [0.985, 0.98, 0.968] : [0.975, 0.962, 0.93];
+      const ANG = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4];
+      const set = (xx, yy, ph, off, hw, wob) => {  // ink cover of one set of parallel lines at this spot
+        if (hw <= 0) return 0;
+        let cov = 0, ws = 0;
+        for (let k = 0; k < 4; k++) {
+          const a = ANG[k], wk = Math.pow(Math.max(0, Math.cos(2 * (ph + off - a))), 5);
+          if (wk < 1e-3) continue;
+          const u = (-xx * Math.sin(a) + yy * Math.cos(a)) / sp + wob, d = Math.abs(u - Math.round(u));
+          cov += wk * Math.min(1, Math.max(0, (hw - d) / aa + 0.5)); ws += wk;
+        }
+        return ws ? cov / ws : 0;
+      };
+      if (look.scratch) {  // 🖋 pen and ink: thousands of short tapered pen strokes, laid in patches that follow the form
+        // (scratchboard / pen illustration: each patch of strokes runs along the shapes, nearby patches turn a little
+        // so they read as separate strokes of the pen; darker tones get more strokes, crossing ones, then solid black)
+        const ink2 = new Float32Array(outW * outH), rr = rng(o.seed + 11);
+        const g = Math.max(2.6, Math.max(outW, outH) / 420, sp * 0.9 * scale), cols = Math.ceil(outW / g) + 1, rows = Math.ceil(outH / g) + 1;
+        const patch = layer(A, "egP" + o.seed, () => fbm(w, h, side / 26, 47 + (o.seed % 31), 2));
+        const lenK = Math.min(9, (look.len || 5) * (o.length || 1)), wid = Math.max(0.45, 0.24 * g * wt);
+        const passes = [[0, look.start || 0.2], [Math.PI / 2 - 0.35, 0.6], [Math.PI / 4 + 0.2, 0.8]];
+        for (const [off, from] of passes) {
+          if (hz < 0.01) break;
+          for (let gy = 0; gy < rows; gy++) for (let gx = 0; gx < cols; gx++) {
+            const cx = (gx + rr()) * g, cy = (gy + rr()) * g;
+            const sx = Math.min(w - 1, Math.max(0, (cx / scale) | 0)), sy = Math.min(h - 1, Math.max(0, (cy / scale) | 0)), i = sy * w + sx;
+            const dk = Math.min(1, Math.pow(Math.max(0, 1 - T[i]), 1.05) * (0.6 + 0.4 * hz));
+            if (dk < from + (rr() - 0.5) * 0.12 || rr() > Math.min(1, 5.5 / lenK)) continue;  // (longer strokes: fewer of them)
+            // the direction: along the form, turned by its patch (more in flat areas), a little jitter per stroke
+            const flat = 1 - Math.min(1, A.coh[i] * 1.4);
+            const turn = (Math.round(patch[i] * 5) - 2) * 0.42 * (0.35 + flat) * (0.4 + o.variation);
+            const a = dir[i] + off + turn + (rr() - 0.5) * 0.18;
+            const L = g * lenK * (0.6 + rr() * 0.8) * (0.7 + 0.3 * (1 - dk)), ca = Math.cos(a), sa = Math.sin(a);
+            const ww = wid * (0.4 + 0.7 * dk) * (0.8 + rr() * 0.4);
+            const x0 = cx - ca * L / 2, y0 = cy - sa * L / 2;
+            const bx0 = Math.max(0, Math.floor(Math.min(x0, x0 + ca * L) - ww - 1)), bx1 = Math.min(outW - 1, Math.ceil(Math.max(x0, x0 + ca * L) + ww + 1));
+            const by0 = Math.max(0, Math.floor(Math.min(y0, y0 + sa * L) - ww - 1)), by1 = Math.min(outH - 1, Math.ceil(Math.max(y0, y0 + sa * L) + ww + 1));
+            for (let Y = by0; Y <= by1; Y++) for (let X = bx0; X <= bx1; X++) {
+              const dx = X + 0.5 - x0, dy = Y + 0.5 - y0, t = (dx * ca + dy * sa) / L;
+              if (t < 0 || t > 1) continue;
+              const d = Math.abs(-dx * sa + dy * ca), half = ww * Math.sqrt(Math.sin(Math.PI * t));  // (tapered at both ends)
+              const cv2 = half - d + 0.5;
+              if (cv2 > 0) { const j = Y * outW + X; ink2[j] = Math.max(ink2[j], Math.min(1, cv2)); }
+            }
+          }
+          if (abort && abort()) return null;
+        }
+        px((i, X, Y) => {
+          const dk = Math.min(1, Math.pow(Math.max(0, 1 - T[i]), 1.05) * (0.6 + 0.4 * hz));
+          let ink = Math.max(ink2[Y * outW + X] * smooth01(0.08, 0.3, dk), smooth01(0.84, 0.95, dk + (hz > 0.01 ? 0 : 0.2)));  // (strokes stop where the picture turns light)
+          if (ln) ink = Math.max(ink, (1 - ln[i]) * Math.min(1, lineAmt));
+          const gr = grain ? 1 + (grain[i] - 0.5) * 0.1 * texAmt : 1;
+          return [(P[0] + (inkC[0] - P[0]) * ink) * gr, (P[1] + (inkC[1] - P[1]) * ink) * gr, (P[2] + (inkC[2] - P[2]) * ink) * gr];
+        });
+        return cv;
+      }
+      px((i, X, Y) => {
+        const xx = X / scale, yy = Y / scale, ph = dir[i];
+        const dk = Math.min(1, Math.pow(Math.max(0, 1 - T[i]), 1.1) * (0.6 + 0.4 * hz));
+        const wob = (wig[i] - 0.5) * 0.5 * o.variation;
+        let ink = 0;
+        if (hz > 0.01) {
+          ink = set(xx, yy, ph, 0, smooth01(look.start || 0.25, 1, dk) * 0.5 * wt, wob);  // along the shapes, thicker where darker
+          ink = Math.max(ink, set(xx, yy, ph, Math.PI / 2, smooth01(0.5, 1, dk) * 0.42 * wt, -wob));  // crossing, in the darks
+          ink = Math.max(ink, set(xx, yy, ph, Math.PI / 4, smooth01(0.78, 1, dk) * 0.4 * wt, wob));  // and again in the darkest
+        }
+        ink = Math.max(ink, smooth01(0.86, 0.97, dk + (hz > 0.01 ? 0 : 0.2)));  // solid blacks
+        if (ln) ink = Math.max(ink, (1 - ln[i]) * Math.min(1, lineAmt));
+        let p = P;
+        if (K) {  // hand-tinted: light, flat colour under the ink
+          const c = tone(A, K.R[i], K.G[i], K.B[i], { sat: 0.35 });
+          p = [P[0] * (1 - tint * 0.7 * (1 - c[0])), P[1] * (1 - tint * 0.7 * (1 - c[1])), P[2] * (1 - tint * 0.7 * (1 - c[2]))];
+        }
+        let gr = 1;
+        if (grain) gr = 1 + (grain[i] - 0.5) * 0.1 * texAmt;
+        return [(p[0] + (inkC[0] - p[0]) * ink) * gr, (p[1] + (inkC[1] - p[1]) * ink) * gr, (p[2] + (inkC[2] - p[2]) * ink) * gr];
       });
       return cv;
     }
@@ -519,7 +709,7 @@
         const fx = (X + 0.5) / scale - 0.5, fy = (Y + 0.5) / scale - 0.5;
         let v = Math.pow(bilin(G, fx, fy), gamma);
         if (E) v *= 1 - Math.min(0.7, bilin(E, fx, fy) * o.detail * 0.6);
-        if (grain) v = Math.min(1, Math.max(0, v + (1 - v) * (grain[i] - 0.5) * 0.35 * o.texture));
+        if (grain) v = Math.min(1, Math.max(0, v + (1 - v) * (grain[i] - 0.5) * 0.15 * o.texture));
         return [P[0] * v, P[1] * v, P[2] * v];
       });
       return cv;
@@ -651,7 +841,7 @@
         const fy = (Y + 0.5) / scale - 0.5, sy = Math.min(h - 1, Math.max(0, Math.round(fy)));
         for (let X = 0; X < outW; X++) {
           const fx = (X + 0.5) / scale - 0.5, i = sy * w + Math.min(w - 1, Math.max(0, Math.round(fx)));
-          let a = Math.min(1, Math.max(0, (sample(bh, fx, fy) - thr * 0.55) / (thr * 0.9)));
+          let a = Math.min(1, Math.max(0, (sample(bh, fx, fy) - thr * 0.45) / (thr * 0.6)));
           if (solidCut > 0) a = Math.max(a, Math.min(1, Math.max(0, (solidCut - sample(base, fx, fy)) / 0.06)));
           let c = inkC;
           if (own) {  // the line's own colour, a little deeper (the line's middle is darker than its antialiased edge)
@@ -712,24 +902,35 @@
       return cv;
     }
 
-    if (look.kind === "comic") {  // 💥 flat colours, bold outlines, halftone dots in the shadows
-      const flat = layer(A, "flat" + Math.round(sz), () => blurRGB(A, sz * 0.7));
-      const lv = 3 + Math.round(o.detail * 4);
-      const ln = xdog(A, Math.max(1, side / 800) * o.brush, 24, 0.38, 60);
-      const dot = Math.max(3, side * 0.007 * o.brush);
+    if (look.kind === "comic") {  // 💥 flat colour cel-shaded in a few bands, bold ink outlines, halftone in the shadows
+      const kr = Math.max(2, Math.round(side * 0.004 * o.brush));
+      const K = layer(A, "cmK" + kr, () => blurRGB(kuwahara(kuwahara(A, w, h, kr), w, h, kr), Math.max(1, kr * 0.3)));
+      if (abort && abort()) return null;
+      const lv = 2 + Math.round(Math.min(1.5, o.detail) * 3);  // (Detail: how many shading bands)
+      const ln = xdog(A, Math.max(1, side / 850) * Math.min(2, o.brush), 24, 0.42, 40);
+      const dot = Math.max(3, side * 0.0065 * o.brush), c45 = Math.SQRT1_2, aa = 1.2 / (dot * scale);
+      const grain = texAmt > 0 || o.texture > 0.02 ? layer(A, "cmG", () => fbm(w, h, Math.max(1, side / 700), 91, 2)) : null;
+      const tx = o.texture;
       px((i, X, Y) => {
-        let [r, g, b] = tone(A, flat.R[i], flat.G[i], flat.B[i], o);
-        const q = (v) => Math.round(v * lv) / lv;
-        r = q(r); g = q(g); b = q(b);
-        const l = 0.299 * r + 0.587 * g + 0.114 * b;
-        // halftone: dots on a 45° grid, bigger where it's darker
-        const xx = X / scale, yy = Y / scale, c = Math.SQRT1_2;
-        const u = (xx * c + yy * c) / dot, v = (-xx * c + yy * c) / dot;
+        let [r, g, b] = tone(A, K.R[i], K.G[i], K.B[i], o);
+        // cel shading: the brightness in a few flat bands with soft (anti-aliased) steps, the colour kept
+        const l = 0.299 * r + 0.587 * g + 0.114 * b, f = l * lv, fl = Math.floor(f);
+        const lq = Math.min(1, (fl + smooth01(0.45, 0.55, f - fl)) / lv * 0.9 + 0.1);
+        const k = (lq + 0.05) / (l + 0.05);
+        r = Math.min(1, r * k); g = Math.min(1, g * k); b = Math.min(1, b * k);
+        // halftone: round dots on a 45° grid, bigger in the shadows, with soft edges
+        const xx = X / scale, yy = Y / scale, u = (xx * c45 + yy * c45) / dot, v = (-xx * c45 + yy * c45) / dot;
         const du = u - Math.round(u), dv = v - Math.round(v), dist = Math.sqrt(du * du + dv * dv);
-        const shade = Math.max(0, 0.55 - l) * 1.4;
-        if (dist < shade * 0.7) { r *= 0.35; g *= 0.35; b *= 0.4; }
-        const k = 1 - (1 - ln[i]) * lineAmt;
-        return [r * k, g * k, b * k];
+        const rad = Math.max(0, 0.62 - l) * 0.85;
+        const cov = rad > 0 ? Math.min(1, Math.max(0, (rad - dist) / aa + 0.5)) : 0;
+        const m = 1 - cov * 0.6; r *= m; g *= m; b *= m * 1.04;
+        // newsprint: warm paper in the lights and a little grain (Texture)
+        if (grain && tx > 0.02) {
+          const t = Math.min(1, tx) * 0.5, gr = 1 + (grain[i] - 0.5) * 0.12 * tx;
+          r = (r * (1 - t * 0.04 * l)) * gr; g = (g * (1 - t * 0.07 * l)) * gr; b = (b * (1 - t * 0.16 * l)) * gr;
+        }
+        const ink = 1 - (1 - ln[i]) * Math.min(1, lineAmt);
+        return [Math.min(1, r * ink), Math.min(1, g * ink), Math.min(1, b * ink)];
       });
       return cv;
     }

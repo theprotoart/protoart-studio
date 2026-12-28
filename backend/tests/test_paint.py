@@ -17,7 +17,7 @@ def _node(code):
 
 def test_looks():
     looks = _node("console.log(JSON.stringify(globalThis.PaintLogic.LOOKS.map((l) => [l.id, l.kind, !!l.words])))")
-    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "comic", "outline", "graphite", "charcoal", "stencil", "lineart", "pointillism"]
+    assert [l[0] for l in looks] == ["oil", "impasto", "watercolor", "pastel", "colorpencil", "sketch", "ink", "engraving", "comic", "outline", "graphite", "charcoal", "stencil", "lineart", "pointillism"]
     assert all(l[2] for l in looks)  # (each has its words for ✨ Make it richer with AI)
 
 

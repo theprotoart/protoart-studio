@@ -1603,9 +1603,8 @@
         </div>
       </div>
       <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
-        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
-        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
-        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        macOS uses free disk space as extra memory, so with this little left, big pictures crawl and the Mac can freeze.
+        Free some space (empty the Trash, move big files or unused models to another drive) or pick a smaller size.
         <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
         <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
@@ -5742,9 +5741,8 @@
 
       <div v-if="busy" class="hint">{{ progressText }}{{ queue.length > 1 ? ' · ' + queue.length + ' jobs in queue' : '' }}</div>
       <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
-        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
-        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
-        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        macOS uses free disk space as extra memory, so with this little left, big pictures crawl and the Mac can freeze.
+        Free some space (empty the Trash, move big files or unused models to another drive) or pick a smaller size.
         <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
         <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
@@ -7731,9 +7729,8 @@
 
     <section class="i2i-right">
       <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
-        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
-        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
-        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        macOS uses free disk space as extra memory, so with this little left, big pictures crawl and the Mac can freeze.
+        Free some space (empty the Trash, move big files or unused models to another drive) or pick a smaller size.
         <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
         <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:
@@ -10039,9 +10036,8 @@
           </div>
           <div v-if="busy" class="hint">{{ progressText }}{{ queue.length > 1 ? ' · ' + queue.length + ' jobs in queue' : '' }}</div>
           <div v-if="diskLow && diskLowShown" class="mem-low disk-low"><span><b>Your Mac's startup disk is almost full</b> (only {{ diskLow.free }} GB free).
-        When a big picture needs more memory than the Mac has, macOS moves memory to that disk; with little space left
-        every step crawls and the Mac can freeze. Free some space (empty the Trash, move big files or unused models to another
-        drive), or pick a smaller size. 📐 Quick big picture draws at what fits, then enlarges.
+        macOS uses free disk space as extra memory, so with this little left, big pictures crawl and the Mac can freeze.
+        Free some space (empty the Trash, move big files or unused models to another drive) or pick a smaller size.
         <button class="link" @click="openKeptCopies">See the model copies this app keeps on this Mac…</button></span>
         <button class="ghost small" @click="diskLowShown = false" title="Hide this note">✕</button></div>
       <div v-if="memLow && memLowShown" class="mem-low"><span><b>Your Mac is short of memory</b>, so this will be slow:

@@ -1228,9 +1228,10 @@ label:has(> input[type=checkbox]:checked), [data-theme="dark"] label:has(> input
 
 /* "Your Mac is short of memory" note above the pictures */
 .mem-low { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; padding: 9px 12px; border-radius: 3px;
-  background: linear-gradient(180deg, #ffe2a6, #f4c264); color: #3a2400; border: 1px solid #7a4a00; font-size: 13px; line-height: 1.4; }
+  background: linear-gradient(180deg, #ffe2a6, #f4c264); color: #2a1a00; border: 1px solid #7a4a00; font-size: 14px; line-height: 1.45; }
 .mem-low > span { flex: 1; }
 .mem-low button { flex: none; }
+.mem-low button.link { color: #3a2400; font-weight: 700; text-decoration: underline; text-decoration-style: solid; border: 0; }  /* (readable on the yellow) */
 
 /* Train: square framing of each picture */
 .frame-all { flex-wrap: wrap; gap: 6px; }
