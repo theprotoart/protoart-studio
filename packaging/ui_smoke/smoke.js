@@ -834,6 +834,8 @@ const CHECK = `
                                  const toIn = vm.flow.links.find((l) => l.to === rd.id && !l.port), toRef = vm.flow.links.find((l) => l.to === rd.id && l.port === "ref");
                                  if (!toIn || !toRef || toIn.from === toRef.from) window.__errors.push("chain-style-ipa: base → In and style → reference not wired " + JSON.stringify(vm.flow.links));
                                }
+                               vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("styleeasy", false);
+                               if (!vm.flow.nodes.some((x) => x.type === "style") || vm.flow.nodes.filter((x) => x.type === "pic").length !== 2) window.__errors.push("chain-style-ipa: Copy a style: Easy steps");
                                await vm.$nextTick(); }],
       ["lineart", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
                                // ✒️ the templates, the 🖌 step's line art settings, and a headless run that saves a see-through PNG

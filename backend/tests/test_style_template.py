@@ -18,3 +18,12 @@ def test_base_plus_style():
     assert 'links: [[0, 2], [1, 2, "ref"]]' in t  # base into In, style into the 🖼 reference
     w = _tpl("stylewords")
     assert 'type: "make", refOn: true' in w
+
+
+def test_beginner_names():
+    i = FLOW.index('{ id: "styleeasy", cat: "style"')
+    j = FLOW.index('{ id: "style", cat: "style"'); k = FLOW.index('{ id: "styletransfer", cat: "style"')
+    assert i < j < k  # Easy, Plus, Plus Plus in that order
+    assert 'label: "Copy a style: Easy (start here)"' in FLOW and 'label: "Copy a style: Plus (IP-Adapter' in FLOW and 'label: "Copy a style: Plus Plus' in FLOW
+    e = FLOW[i:FLOW.index("links:", i) + 40]
+    assert 'type: "style"' in e and 'links: [[0, 2], [1, 2, "style"]]' in e
