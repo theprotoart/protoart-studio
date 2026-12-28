@@ -826,6 +826,15 @@ const CHECK = `
                                       if (!document.querySelector(".fn-ill-ready button")) window.__errors.push("chain-hidden: no ready shapes");
                                       vm.flowIllSet(er, "how", "word"); await vm.$nextTick(); await new Promise((r) => setTimeout(r, 300));
                                       const en = document.querySelector(".fn-illusion .fn-ill-scene + .fn-ill-row"); if (en) en.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 200)); }],
+      ["chain-style-ipa", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
+                               vm.flowTemplate("style", false);
+                               const pics = vm.flow.nodes.filter((x) => x.type === "pic"), rd = vm.flow.nodes.find((x) => x.type === "redraw");
+                               if (pics.length !== 2 || !rd || !rd.refOn) window.__errors.push("chain-style-ipa: needs two pictures and a Redraw with its reference on");
+                               else {
+                                 const toIn = vm.flow.links.find((l) => l.to === rd.id && !l.port), toRef = vm.flow.links.find((l) => l.to === rd.id && l.port === "ref");
+                                 if (!toIn || !toRef || toIn.from === toRef.from) window.__errors.push("chain-style-ipa: base → In and style → reference not wired " + JSON.stringify(vm.flow.links));
+                               }
+                               await vm.$nextTick(); }],
       ["lineart", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
                                // ✒️ the templates, the 🖌 step's line art settings, and a headless run that saves a see-through PNG
                                if (!vm.FLOW_TPL_CATS.some((c) => c.id === "lines") || vm.FLOW_TEMPLATES.filter((t) => t.cat === "lines").length < 5) window.__errors.push("lineart: no Line art & colouring templates");
