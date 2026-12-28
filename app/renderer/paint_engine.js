@@ -637,7 +637,7 @@
         for (let i = 0; i < out.length; i++) out[i] = Math.max(0, c[i] - base[i]);
         return out;
       });
-      const lvl = Math.min(0.95, Math.max(0.05, o.level == null ? 0.5 : o.level));
+      const lvl = Math.min(0.98, Math.max(0.02, o.level == null ? 0.5 : o.level));
       const thr = 0.32 - 0.27 * lvl;  // (more lines to the right: fainter ones count)
       const solidCut = o.solid === false ? -1 : 0.08 + 0.12 * lvl;
       const inkC = parseHex(o.ink || "#121212"), paperC = parseHex(o.sheet || "#ffffff"), own = o.colour > 0.02;
@@ -687,7 +687,7 @@
         return a * (1 - ay) + b * ay;
       };
       const tones = Math.max(1, Math.min(3, Math.round(o.tones || 1)));
-      const lvl = 1 - Math.min(0.95, Math.max(0.05, o.level));  // (the slider: more ink to the right)
+      const lvl = 1 - Math.min(0.98, Math.max(0.02, o.level));  // (the slider: more ink to the right)
       const cuts = tones === 1 ? [lvl] : tones === 2 ? [lvl - 0.14, lvl + 0.14] : [lvl - 0.2, lvl, lvl + 0.2];
       const inkC = parseHex(o.ink || "#121212"), paperC = parseHex(o.sheet || "#f4f1ea");
       const colr = o.colour > 0.02 ? layer(A, "stc", () => blurRGB(A, side * 0.035)) : null;  // (flat colour areas, not the photo)

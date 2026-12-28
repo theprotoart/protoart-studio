@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.6.55 (not released yet)
+- 🖌 Paint: wider slider ranges (`paint_tool.js` SIMPLE / MORE): brush 0.3–4, detail 0–1.5, hatch / texture / lines 0–3, colour −1–1, level 0.02–0.98 (and the engine's stencil / line art clamps), length 0.2–3.5, curve 0–2.5, coverage 0.4–2.2, hatch spacing 0.3–4; Chain's ✒️ Lines slider too.
 - ✒️ Separate line art: a new 🖌 Paint look (`kind: "lineart"` in paint_engine.js, no AI): a grey-level closing minus the picture (`rankFilter` dilate then erode, radius `side × 0.006 × Thickest line kept`, a "black-hat") keeps dark lines thinner than the radius and drops flat fills and shading; Lines (`level`) sets the threshold, Detail pre-smooths grain, `solid` keeps big black areas, `colour` > 0 keeps the lines' own colours, `clear` (default on) writes alpha for a transparent PNG (off: on `sheet`). The Paint preview shows a checkerboard; thumbnails go on white. Also ⚡ Quick tools → ✒️ Separate line art, and Chain's 🖌 step (Lines slider, See-through background, ⬛ Solid blacks).
 - Image to image → 🎨 Restyle: `tf_fx_lineart` (✏️ Line art / colouring page, Simple / Medium / Detailed), `tf_fx_sketchclean` (🧹 Rough sketch → clean line art), `tf_fx_colorin` (🖍 Colour in line art, with Colours).
 - Chain: a ✒️ Line art & colouring template group (`lineartsep`, `coloringpage`, `sketchink`, `lineartcolour`, `sketchcolour`) and 🩹 `removebg` (✂ Cut out → a see-through PNG).
