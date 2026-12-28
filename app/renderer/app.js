@@ -591,6 +591,12 @@ const KREA2_EDIT_IDS = ["krea2_turbo_mlx_mixed", "krea2_turbo_mlx_q4"];
 const KLEIN_EDIT_IDS = ["flux2_klein_mlx_q4", "flux2_klein9b_mlx_q4"];  // the ready-made Kleins (your own Klein files edit too)
 const KREA2_EDIT_REPO = "conradlocke/krea2-identity-edit";
 const KREA2_EDIT_LORAS = { identity: "krea2_identity_edit_v2_r64.safetensors", general: "krea2_general_edit_v2_r64.safetensors" };
+// 🎨 Style transfer's line for a three-dimensional style, added only when the style's words say it's 3D
+const STYLE_3D_LINE = "The style is three-dimensional, so the result is three-dimensional too: real sculpted volumes with the material's own texture, physical studio light with soft shadows and a shallow depth of field, as a photo of a handmade model; never a flat drawing or 2D cartoon.";
+const STYLE_3D_RE = /\b(clay|claymation|plasticine|stop[- ]motion|needle[- ]felt\w*|felt(ed)? (puppets?|figures?|toys?)|figurines?|toys?|3d[- ]render\w*|3d (animation|model|cgi)|cgi|vinyl)\b/i;  // (strong words only: a flat style's "rendered in a clean manner" isn't 3D)
+// …and a line that keeps a flat style flat (the edit model otherwise drifts towards a glossy 3D look)
+const STYLE_2D_LINE = "The style is flat and two-dimensional, so the result stays a flat 2D picture in that same rendering, line and shading.";
+const STYLE_2D_RE = /\b(flat|2d|two[- ]dimensional|illustration|drawing|drawn|anime|manga|cartoon|cel[- ]shad\w*|comic|watercolou?r|ink|pencil|painting|painted|gouache|vector)\b/i;
 const EDIT_RECIPES = [
   // two-picture recipes without a LoRA (files: null): they work with any edit model (Klein, FLUX 3, MiniMax-H3)
   { id: "anime_to_real", label: "📸 Anime → Real", by: "", files: null, p1: "the anime picture", p2: "a real photo (the look)",
@@ -1117,7 +1123,7 @@ const EDIT_RECIPES = [
             { id: "words", kind: "item", label: "Or describe the style (optional)", add: "The style: {x}." },
             { id: "engine", kind: "choice", label: "Made with", dflt: "edit",
               options: [["edit", "✨ Edit model", ""], ["sdxl", "🖌 SDXL · InstantStyle", ""], ["face", "👤 Keep the face", ""]] }],
-    prompt: "Style transfer: redraw Picture 1 in the style of the style reference, keeping the content and characteristics of Picture 1.\nTake from the style reference only its style: the medium (paint, ink, pencil, 3D, photo), the brushwork or line, the way shapes are simplified, the colour palette, the lighting and the finish. Never copy its subject, its people, its objects or its layout.\nIf the style is three-dimensional (stop-motion clay, plasticine, felt, plastic toys, a 3D render), the result is three-dimensional too: real sculpted volumes with the material's own texture (fingerprints and tool marks on clay), physical studio light with soft shadows, and a shallow depth of field, as a photo of a handmade model; never a flat drawing or 2D cartoon.\nFrom Picture 1 keep everything that is there: the same people with the same faces, identity and expressions, the same clothes, objects, background and composition.",
+    prompt: "Style transfer: redraw Picture 1 in the style of the style reference, keeping the content and characteristics of Picture 1.\nTake from the style reference only its style: the medium (paint, ink, pencil, 3D, photo), the brushwork or line, the way shapes are simplified, the colour palette, the lighting and the finish. Never copy its subject, its people, its objects or its layout.\nFrom Picture 1 keep everything that is there: the same people with the same faces, identity and expressions, the same clothes, objects, background and composition.",
     licence: "no LoRA: the edit model alone" },
   // 🫥 Hidden parts (amodal segmentation): a mask of the whole of something, parts hidden behind other things included
   // (nomadoor's FLUX.2 Klein 9B Schematic LoRA, trained on 9B Base; experimental by its author's own account)
@@ -2630,6 +2636,7 @@ const protoartApp = createApp({
               "<b>🖌 Paint, much better looking</b>: the preview is twice as sharp (crisp on a Retina screen) and the look buttons are clearer. <b>💧 Watercolour</b> is new from the ground up: flat transparent washes with edges that wander like wet paint, pigment that dries darker at a wash's edge and settles into the paper in the darks, blooms, bare white paper in the lights, a light pencil drawing underneath, the picture fading out at its edges (<b>Edges</b>) and a few splatters (<b>Variation</b>). <b>💥 Comic</b>: clean flat colours in a few shading bands (no more blotchy, posterised colour), smooth halftone dots in the shadows, and <b>Texture</b> now gives a newsprint paper. <b>🖋 Pen and ink</b> is now a real pen illustration: thousands of short, tapered pen strokes laid in patches that follow the shapes, more of them and crossing ones in the shadows, solid blacks in the darkest parts (Variation turns the patches more; Stroke length in ▸ More controls). ✎ Pencil outline and ✒️ Separate line art are cleaner.",
               "<b>🪵 Engraving</b>, a new 🖌 Paint look: an old engraved print, with fine parallel lines that follow the shapes, get thicker in the shadows and cross-hatch in the darks, bold outlines and solid blacks. A photo's mid-tones get lines too, so a lit face keeps its shading. Turn <b>Colour</b> up for a <b>hand-tinted</b> print (soft flat colour under the lines). <b>Hatching</b>, <b>Hatch spacing</b>, <b>Outlines</b> and <b>Variation</b> (a hand-cut wobble) adjust it.",
               "<b>🖌 Paint: wider sliders</b>: Brush size goes from much smaller to twice as big (0.3–4), Detail further (up to 1.5), Texture, Hatching and Outlines up to 3, Colour from black and white to very vivid, the Threshold / Lines further at both ends, and in ▸ More controls longer and curvier strokes, sparser or denser coverage and wider hatch spacing. Very small brushes and dense coverage take a little longer to paint.",
+              "<b>Fixed: 🎨 Style transfer turned flat styles into claymation.</b> Its words always said “if the style is three-dimensional (stop-motion clay…)”, and naming clay was enough to pull a flat illustration towards a clay look. Now that line is added only when the style really is 3D (its words say clay, felt, toys or a 3D render), and a flat style (an illustration, anime, ink, watercolour…) gets a line that keeps it flat and 2D instead. A prompt box still holding the old line is cleaned when you press Generate. The automatic style description also no longer leads with clay as its first example.",
               "<b>⛓ Chain → 🎨 Style & look: three clear ways to copy a style</b>, each with two picture boxes (your picture, then the style you like): <b>Copy a style: Easy (start here)</b> (FLUX.2 Klein, fine on 8 GB Macs), <b>Copy a style: Plus</b> (IP-Adapter: pick any SD 1.5 / SDXL model, your own checkpoints and LoRAs too) and <b>Copy a style: Plus Plus</b> (Easy, then extra detail and a bigger picture). Fixed: the IP-Adapter template had only the style picture and made a new picture from words, so there was nowhere to put the picture you wanted restyled; that words-only version is now <b>🖌 A new picture from words in a picture's style</b>.",
               "<b>⛓ Chain → 📚 Templates → ✒️ Line art &amp; colouring</b>: Separate line art (no AI), Photo or illustration → colouring page, Rough sketch → clean line art, Line art → coloured in, and Rough sketch → clean lines → coloured in. And <b>🩹 Fix &amp; restore → ✂ Remove the background</b> (a see-through PNG with ✂ Cut out).",
             ] },
@@ -16726,6 +16733,15 @@ const protoartApp = createApp({
     tfBuild(r = this.editRecipe(), prompt = this.form.prompt) {  // -> {prompt, refs}: the pictures in order and the prompt filled in
       const pics = this.form.tf.pics || {}, words = this.form.tf.words || {}, refs = [], adds = [], roles = [];
       let text = String(prompt || "");
+      // 🎨 Style transfer: the three-dimensional line only when the style IS 3D (clay, felt, toys, a 3D render). Always
+      // asking "if it's clay…" put clay in the model's mind, and a flat illustration style came out as claymation
+      if (r.sec === "style") {
+        // (a prompt box still holding the old always-on "If the style is three-dimensional…" line: taken out)
+        text = text.replace(/\n?If the style is three-dimensional \(stop-motion clay[^\n]*?2D cartoon\./, "");
+        const said = Object.values(words).join(" ");
+        if (STYLE_3D_RE.test(said)) { if (!text.includes(STYLE_3D_LINE)) text += "\n" + STYLE_3D_LINE; }
+        else if (STYLE_2D_RE.test(said) && !text.includes(STYLE_2D_LINE)) text += "\n" + STYLE_2D_LINE;
+      }
       for (const sl of r.slots || []) {
         if (sl.kind === "word") continue;  // 🔤 the word becomes Picture 1 itself (shapeWordPicture)
         if (sl.kind === "choice") {  // a few buttons (💥 Dispersion's direction): the picked one, or its default
