@@ -345,3 +345,59 @@ def keep_untouched(original, edited):
     out, restored = restore_rgb8(np.ascontiguousarray(src), np.ascontiguousarray(ed))
     how = "whole" if not restored.any() else "same" if restored.all() else "kept"
     return Image.fromarray(np.ascontiguousarray(out[:, :, :3])), how
+
+
+
+def detail_back(original, edited, strength=1.0):
+    """🧲 SnapBack after a change to the whole picture (new light, a film look, another season), where the colours
+    change everywhere: the edit's colours and light are kept, and the original's fine detail (texture, edges, sharpness:
+    what a model softens or redraws) is put back wherever the shapes didn't change. A shape that changed (a new object,
+    another face) keeps the edit's own detail. PIL in -> (PIL out, share of the picture that got its detail back)."""
+    from PIL import Image
+    src = np.asarray(original.convert("RGB"), np.float32)
+    ed_img = edited.convert("RGB")
+    if ed_img.size != original.size:
+        ed_img = ed_img.resize(original.size, Image.LANCZOS)
+    ed = np.asarray(ed_img, np.float32)
+    h, w = src.shape[:2]
+    side = min(h, w)
+    sig = max(1.2, side / 340.0)  # the fine detail: finer than ~3 px on a 1 MP picture
+    lo_s, lo_e = cv2.GaussianBlur(src, (0, 0), sig), cv2.GaussianBlur(ed, (0, 0), sig)
+    # did the shape change? local structure compared with each picture's own contrast taken out (so new light and new
+    # colours don't count, a new object or a moved edge does)
+    def z(img):
+        g = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+        m = cv2.GaussianBlur(g, (0, 0), sig * 4)
+        sd = np.sqrt(np.maximum(cv2.GaussianBlur((g - m) ** 2, (0, 0), sig * 4), 1e-3))
+        return (g - m) / (sd + 4.0)
+    d = cv2.GaussianBlur(np.abs(z(src) - z(ed)), (0, 0), sig * 3)
+    keep = np.clip((0.75 - d) / 0.35, 0.0, 1.0) * float(max(0.0, min(1.0, strength)))
+    keep = cv2.GaussianBlur(keep, (0, 0), sig * 2)[..., None]
+    out = lo_e + keep * (src - lo_s) + (1 - keep) * (ed - lo_e)
+    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8)), float((keep > 0.5).mean())
+
+
+def snap_back(original, edited, whole_detail=True):
+    """🧲 SnapBack (a Chain step, after any model). A local edit: every pixel the edit didn't really change is put back
+    exactly from the original (AVS Pixel Perfect). A change to the whole picture (new light, a new look): with
+    whole_detail, the edit's colours and light stay and the original's fine detail comes back where the shapes didn't
+    change (detail_back); without, it's left as the edit made it.
+    -> (picture, how: "kept" / "same" / "detail" / "whole", share of the picture put back 0..1)"""
+    from PIL import Image
+    src = np.asarray(original.convert("RGB"))
+    ed = edited.convert("RGB")
+    if ed.size != original.size:
+        ed = ed.resize(original.size, Image.LANCZOS)
+    ed_a = np.asarray(ed)
+    small = (max(1, src.shape[1] // 4), max(1, src.shape[0] // 4))
+    shift = np.abs(cv2.resize(src, small, interpolation=cv2.INTER_AREA).astype(np.int16)
+                   - cv2.resize(ed_a, small, interpolation=cv2.INTER_AREA).astype(np.int16)).max(axis=2)
+    if np.median(shift) > WHOLE_SHIFT:
+        if not whole_detail:
+            return Image.fromarray(np.ascontiguousarray(ed_a)), "whole", 0.0
+        out, share = detail_back(original, ed)
+        return out, "detail", share
+    out, restored = restore_rgb8(np.ascontiguousarray(src), np.ascontiguousarray(ed_a))
+    share = float(np.asarray(restored, dtype=bool).mean())
+    how = "whole" if share <= 0 else "same" if share >= 1 else "kept"
+    return Image.fromarray(np.ascontiguousarray(out[:, :, :3])), how, share

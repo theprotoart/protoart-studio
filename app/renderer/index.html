@@ -2215,6 +2215,10 @@
               <label class="fn-range" title="🎚 Blend if · underlying layer: left off over the darkest parts under it (shadows, seams), fading in a little above this">🎚 shadows <input type="range" min="0" max="160" step="1" :value="n.wrapShadows ?? 0" @input="n.wrapShadows = +$event.target.value" @change="flowSave()"> {{ n.wrapShadows ?? 0 }}</label>
               <div class="hint">Cable the logo or number into <b>design</b> (or turn on 🎨 Colour: no design needed). After a 🎯 Select (“the shirt”) it goes only there, else on the product's outline (or the whole picture). Image to image → 🛹 Mockup shows it live.</div>
             </template>
+            <template v-else-if="n.type === 'snapback'">
+              <label class="check" title="When the step changed the whole picture (new light, night, a film look): keep its new colours and light, and put the original's sharp detail (texture, edges) back wherever the shapes didn't change. Off: a whole-picture change is left as the model made it"><input type="checkbox" :checked="n.wholeDetail !== false" @change="n.wholeDetail = $event.target.checked; flowSave()"> Whole-picture changes: keep the original's detail</label>
+              <div class="hint">No AI. A small edit: every pixel the step before it didn't really change is put back exactly from the picture that went into that step. A whole-picture change: its new colours and light stay, with the original's detail. Its <b>original</b> is found by itself; cable another picture in to choose.</div>
+            </template>
             <template v-else-if="n.type === 'moodboard'">
               <div class="fn-scale"><span>Pictures</span>
                 <button class="ghost small" :disabled="flowMoodCount(n) <= 2" @click="flowSetMood(n, -1)" title="One picture input fewer">－</button>

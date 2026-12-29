@@ -11754,6 +11754,42 @@ class Engine:
         return {"faces": [{"box": [f["box"][0] / W, f["box"][1] / H, f["box"][2] / W, f["box"][3] / H],
                            "score": round(f["score"], 3)} for f in faces]}
 
+    def snapback(self, args):
+        """🧲 SnapBack (a Chain step, after any model): the edited picture (path) with every pixel the edit didn't really
+        change put back exactly from the original (original), so only the real change comes from the model (AVS Pixel
+        Perfect: lined up, the true changes found, a 5-pixel blend at their edges). After a change to the whole picture
+        the new colours and light stay and the original's fine detail comes back where the shapes didn't change
+        (whole_detail, on unless False). -> the library record."""
+        from PIL import Image
+        from postprocess.pixel_perfect import snap_back
+        path, orig = args.get("path"), args.get("original")
+        if not path or not orig:
+            raise UserError("🧲 SnapBack needs the edited picture and the original: cable the picture from before the edit into its Original.")
+        rec, edited = self._source_picture({"path": path})
+        original = Image.open(orig)
+        alpha = edited.getchannel("A") if edited.mode == "RGBA" else None
+        if abs(original.width / original.height - edited.width / edited.height) > 0.03:
+            raise UserError("🧲 SnapBack: the edited picture isn't framed like the original (expanded, cropped or turned), so there's nothing to put back.")
+        started = time.time()
+        self.emit({"type": "status", "msg": "🧲 SnapBack: putting every unchanged pixel back from the original…"})
+        out, how, share = snap_back(original, edited, whole_detail=args.get("whole_detail", True) is not False)
+        if alpha is not None and alpha.size == out.size:
+            out = out.convert("RGBA")
+            out.putalpha(alpha)
+        settings = dict(rec.get("settings") or {}) if isinstance(rec, dict) else {}
+        settings.update(width=out.width, height=out.height, snapback={"how": how, "kept": round(share * 100, 1)},
+                        seconds=round(time.time() - started, 1))
+        self.emit({"type": "status", "msg": {"kept": f"🧲 SnapBack: {share * 100:.0f}% of the picture put back exactly from the original",
+                                             "same": "🧲 SnapBack: nothing had changed, the original is back",
+                                             "detail": f"🧲 SnapBack: the whole picture changed, so its new colours and light stay; the original's fine detail is back on {share * 100:.0f}% of it",
+                                             "whole": "🧲 SnapBack: the whole picture changed (new light or a new look), so it's left as the edit made it"}[how]})
+        path_out = self._save(out, settings, suffix="snapback")
+        record = self.library.add_image(path_out, settings, parent_id=rec.get("id") if isinstance(rec, dict) else None, kind="snapback")
+        record["thumb"] = str(thumbs.make(record["id"], path_out, out) or "") or None
+        record = self._content_check(record, out)
+        self.emit({"type": "image", "record": record})
+        return record
+
     def _expression_prepare(self, image, expr, prompt):
         """😀 Copy an expression: the area that may change (the face in Picture 1: its exact outline from the face
         points, grown a little; or an oval), Picture 2 cut to a close-up of its face (the expression is what's read

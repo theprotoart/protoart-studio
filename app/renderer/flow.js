@@ -28,6 +28,7 @@
     { id: "handfix", icon: "🖐", label: "Fix hands & feet", in: true, out: "picture", group: "finish", tip: "Finds each hand (or 🦶 each foot; or 🦵 the arms and legs in the area ▭ marked on the 🖼 step), cuts it out with room around it and draws it again properly (FLUX.2 Klein, FLUX 3 Klein and Qwen-Image 2.1 are told what to fix; Z-Image, ERNIE or FLUX.1 redraw it at about 50%), then puts it back (like ComfyUI's hand detailer)" },
     { id: "relight", icon: "💡", label: "Relight", in: true, out: "picture", group: "finish", tip: "Lights the subject again as you describe (Tools → Relight's settings, IC-Light on an SD 1.5 model)" },
     { id: "describe", icon: "📝", label: "Describe", in: true, out: "text", group: "finish", tip: "Writes a prompt from the picture (Image → prompt). The next step uses it when its own words are empty; into a Make step it re-imagines the picture" },
+    { id: "snapback", icon: "🧲", label: "SnapBack (keep unchanged pixels)", in: true, out: "picture", group: "finish", tip: "After any step that changed the picture (any model: Edit with words, Redraw, Inpaint, Face swap, Style…), every pixel the step didn't really change is put back exactly from the picture that went into that step, so only the real change comes from the model: no colour drift, softening or tiny shifts anywhere else. After a change to the whole picture (new light, a new look) the new colours stay and the original's sharp detail comes back where the shapes didn't change. Put one after each edit: each result goes on as the next step's picture. Its Original is found by itself (the picture before the step in front of it); cable another one in to choose. No AI, a few seconds" },
     { id: "hand", icon: "✋", label: "Touch up by hand", in: true, out: "picture", group: "finish", tip: "The chain pauses here and opens the picture in PhotoCraft, with the original photo beside it. Fix it by hand (copy the original face over, for one), save (⌘S) and the chain carries on with your picture" },
     { id: "tool", icon: "🧰", label: "Tool", in: true, out: "picture", group: "finish", tip: "Enhance & upscale, SeedVR2 upscale, restore faces, tiled upscale, cut out, film look, depth map, edge map (Canny)" },
   ];
@@ -285,6 +286,9 @@
       steps: [{ type: "pic", at: [0, 0], name: "the photo" }, { type: "select", at: [1, 0], words: "the eyes" },
               { type: "redraw", at: [2, 0], strength: 1.0, prompt: "realistic glasses", prefer: ["zimage_turbo_mlx_q8", "zimage_turbo_mlx_q4", "flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "krea2_turbo_mlx_q4", "sdxl", "sd15"] }],
       links: [[0, 1], [1, 2]] },
+    { id: "snapback", cat: "fix", icon: "🧲", label: "Edit, then SnapBack (only the change is new)", tip: "✏️ Edit with words (or swap it for any model step), then 🧲 SnapBack: every pixel the edit didn't really change is put back exactly from your picture, so small precise edits leave the rest untouched, with no colour drift or softening. Add more Edit → SnapBack pairs after it: each result is the next one's picture",
+      steps: [{ type: "pic", at: [0, 0] }, { type: "edit", at: [1, 0], prefer: ["flux2_klein9b_mlx_q4", "flux2_klein_mlx_q4", "qwen21_mlx_q4", "flux3_klein_mlx_q4"] }, { type: "snapback", at: [2, 0] }],
+      links: [[0, 1], [1, 2]] },
     { id: "inpaint", cat: "fix", icon: "🎯", label: "Change one thing (inpaint)", tip: "Select something by name, then change only that part with words",
       steps: [{ type: "pic" }, { type: "select", words: "the shirt" }, { type: "edit", prompt: "Make it a red leather jacket", prefer: ["flux2_klein_mlx_q4", "flux3_klein_mlx_q4", "h3_image"] }], links: [[0, 1], [1, 2]] },
     { id: "posestyle", cat: "faces", icon: "🐈", label: "Your character, a pose, a new style", tip: "Picture 1 sets the pose and framing, Picture 2 is who it is (your cat, a person); an edit model paints them in your style, then it's sharpened and enlarged. Works with any style, on 8 GB Macs (FLUX.2 Klein)",
@@ -539,6 +543,8 @@
       if (t.in) out.push({ key: "in", kind: t.in === "text" ? "text" : "picture", optional: t.in === "text" || (n.type === "edit" && n.recipe === "tf_illusion" && !!n.ill && ["word", "ready"].includes(n.ill.how)),
                            // (✏️ with more pictures: the one coming into In is Picture 1, named as clearly as 2, 3, 4)
                            label: t.in === "text" ? "words" : n.type === "edit" && Number(n.pics) > 0 ? "picture 1" : "picture" });
+      if (n.type === "snapback")  // 🧲 the picture to put back from (optional: else the one that went into the step before it)
+        out.push({ key: "original", kind: "picture", label: "original", optional: true });
       if (n.type === "hand")  // ✋ the picture to open beside it (optional: else the photo the chain started from)
         out.push({ key: "original", kind: "picture", label: "original", optional: true });
       if (["make", "redraw", "hires"].includes(n.type)) {
@@ -2227,6 +2233,19 @@
       flowPersonsOf(n) { return Logic.persons(n); },
       // 🔁 Face swap → Face from: which 🖼 Picture step's face goes in (the character's, by default in the templates)
       flowPicSteps() { return this.flow.nodes.filter((x) => x.type === "pic"); },
+      // 🧲 SnapBack's original by itself: what went into the step in front of it (that step's ⇆ Before), going back past
+      // other SnapBacks and bypassed steps; "" when the step in front is a 🖼 Picture (nothing was changed)
+      flowBeforeOf(n) {
+        let id = n.id;
+        for (let guard = 0; guard < 50; guard++) {
+          const l = this.flow.links.find((x) => x.to === id && (x.port || "in") === "in");
+          const up = l && this.flow.nodes.find((x) => x.id === l.from);
+          if (!up || up.type === "pic") return "";
+          if (up.type !== "snapback" && !up.bypass && up.before) return up.before;
+          id = up.id;
+        }
+        return "";
+      },
       flowFaceFrom(n) { const l = this.flow.links.find((x) => x.to === n.id && x.port === "face"); return l ? l.from : ""; },
       flowSetFaceFrom(n, id) {
         this.flow.links = this.flow.links.filter((x) => !(x.to === n.id && x.port === "face"));
@@ -3498,7 +3517,7 @@
               this.status = `🔗 Chain${this.flow.run ? " " + this.flow.run : ""} · step ${k} of ${steps.length}: ${this.flowTitle(n)}`;
               const into = this.flow.links.filter((l) => l.to === n.id);
               const from = (key) => { const l = into.find((x) => (x.port || "in") === key); return l ? results.get(l.from) : null; };
-              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4"), face: from("face"), style: from("style"), design: from("design"),
+              const src = from("in"), ins = { guide: from("guide"), ref: from("ref"), p2: from("p2"), p3: from("p3"), p4: from("p4"), face: from("face"), style: from("style"), design: from("design"), original: from("original"),
                                               l1: from("l1"), l2: from("l2"), l3: from("l3"), l4: from("l4"), l5: from("l5"), l6: from("l6") };
               const inSig = into.map((l) => (l.port || "in") + "=" + sigs.get(l.from)).join("|");
               const sig = this.flowSig(n, inSig, lines[li]);
@@ -3680,6 +3699,11 @@
           return run("generate", extras(args));
         }
         if (n.type === "paint") return this.paintHeadless(path, n.look || "oil", n.paintOpts || {});  // 🖌 in the window itself, no job
+        if (n.type === "snapback") {  // 🧲 every unchanged pixel back from the picture before the edit (no model)
+          const orig = (ins.original && ins.original.path) || this.flowBeforeOf(n);
+          if (!orig) throw new Error("🧲 SnapBack: put it right after a step that changes the picture (or cable the picture from before the edit into its Original)");
+          return run("snapback", { path, original: orig, whole_detail: n.wholeDetail !== false });
+        }
         if (n.type === "redraw") return run("generate", fromPicture({ redraw_graft: n.graft || "all", redraw_cast_fix: !!n.castFix }));
         if (n.type === "hires") {  // enlarged, then a light redraw at the new size
           const dims = await this.flowDims(path);

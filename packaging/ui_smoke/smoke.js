@@ -887,6 +887,11 @@ const CHECK = `
                                  const ms = vm.flow.nodes.filter((x) => x.type === "edit").map((e) => e.model);
                                  if (ms.length !== 3 || ms.some((m) => m !== "flux2_klein9b_mlx_q4")) window.__errors.push("chain-style-ipa: 3 styles should start on Klein 9B " + JSON.stringify(ms));
                                  vm.models = had; }
+                               vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("snapback", false);
+                               { const ed = vm.flow.nodes.find((x) => x.type === "edit"), sb = vm.flow.nodes.find((x) => x.type === "snapback");
+                                 if (!ed || !sb || !vm.flow.links.some((l) => l.from === ed.id && l.to === sb.id)) window.__errors.push("chain-style-ipa: snapback template");
+                                 else { ed.before = "/tmp/before.png"; if (vm.flowBeforeOf(sb) !== "/tmp/before.png") window.__errors.push("chain-style-ipa: SnapBack's original should be the edit's Before");
+                                        if (!vm.flowPorts(sb).some((p) => p.key === "original" && p.optional)) window.__errors.push("chain-style-ipa: SnapBack has no optional original port"); } }
                                vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("retrotv", false);
                                { const e = vm.flow.nodes.find((x) => x.type === "edit");
                                  if (!e || e.recipe !== "tf_retro_tv" || !(e.prompt || "").includes("late-1970s TV movie") || !vm.flowRecipes().some((r) => r.id === "tf_retro_tv"))
