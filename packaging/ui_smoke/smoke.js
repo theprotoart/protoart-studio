@@ -966,7 +966,7 @@ const CHECK = `
                                if (st) { st.showOpts = true; vm.flowSel = st.id; }
                                await vm.$nextTick(); await new Promise((r) => setTimeout(r, 150));
                                const txt = document.body.textContent;
-                               if (!/See-through background/.test(txt) || !/Solid blacks/.test(txt)) window.__errors.push("lineart: no line art settings on the 🖌 step");
+                               if (!/See-through background/.test(txt) || !/Solid blacks/.test(txt) || !/Darkness → see-through/.test(txt)) window.__errors.push("lineart: no line art settings on the 🖌 step");
                                const cv = document.createElement("canvas"); cv.width = 240; cv.height = 160; const g = cv.getContext("2d");
                                g.fillStyle = "#fff"; g.fillRect(0, 0, 240, 160); g.fillStyle = "#7ab"; g.fillRect(30, 30, 100, 100);
                                g.strokeStyle = "#111"; g.lineWidth = 3; g.beginPath(); g.arc(80, 80, 40, 0, 7); g.stroke();
@@ -1705,6 +1705,15 @@ const CHECK = `
       ["show-redraw-light", async (vm) => { vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.setI2iMode("change");
         vm.form.i2i_use_init = true; vm.form.redraw_graft = "light"; vm.form.redraw_cast_fix = true; await vm.$nextTick();
         setTimeout(() => { const e = document.querySelector(".graft-row"); if (!e) window.__errors.push("show-redraw-light: no 🌗 menu"); else e.scrollIntoView({ block: "center" }); }, 300); }],
+      ["paint-lineart-how", async (vm) => {  // ◑ Separate line art: the two ways, Darkness → see-through hides ⬛ Solid blacks
+        vm.tab = "paint"; await vm.$nextTick(); await vm.paintOpen("/tmp/sl_before.png", "lineart"); vm.paint.name = vm.paint.name || "sl_before.png";
+        await new Promise((r) => setTimeout(r, 400));
+        const seg = document.querySelector(".paint-lineart-how");
+        if (!seg) { window.__errors.push("paint-lineart-how: no method choice"); return; }
+        seg.querySelectorAll("button")[1].click(); await new Promise((r) => setTimeout(r, 200));
+        const row = document.querySelector(".paint-lineart-row").textContent;
+        if (vm.paint.o.method !== "exact" || /Solid blacks/.test(row) || !/as much ink as it is dark/.test(row)) window.__errors.push("paint-lineart-how: Darkness → see-through not chosen (" + vm.paint.o.method + ", disabled " + seg.querySelectorAll("button")[1].disabled + ", look " + vm.paint.look + ")");
+      }],
       ["show-paint-clear", async (vm) => { vm.session.shift(); vm.tab = "paint"; await vm.$nextTick(); await vm.paintOpen("/tmp/sl_before.png"); vm.paint.name = vm.paint.name || "sl_before.png";
         setTimeout(() => { if (!document.querySelector(".paint-clear")) window.__errors.push("show-paint-clear: no Clear canvas button"); }, 600); }],
       ["show-paint-cleared", (vm) => { vm.paintClear(); setTimeout(() => { if (!document.querySelector(".paint-empty")) window.__errors.push("show-paint-cleared: not cleared"); }, 300); }],

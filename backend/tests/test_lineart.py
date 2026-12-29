@@ -56,6 +56,30 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data }), r
     assert paper["white"] == [255, 255, 255, 255] and paper["fill"] == [255, 255, 255, 255] and paper["lineOnFill"][0] < 60
 
 
+def test_darkness_to_see_through():
+    """◑ The mask way (a black layer, the picture inverted as its mask): ink as dark as the pixel, greys kept exactly,
+    off-white paper see-through."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + """
+const W = 200, H = 100, data = new Uint8ClampedArray(W * H * 4);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const v = x < 50 ? 236 : x < 100 ? 128 : x < 150 ? 10 : 255;  // (off-white scan paper, a pencil grey, ink, white)
+  const j = (y * W + x) * 4; data[j] = data[j + 1] = data[j + 2] = v; data[j + 3] = 255;
+}
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+(async () => {
+  const cv = await L.render(A, "lineart", Object.assign({}, L.DEFAULTS, { method: "exact" }), W, H), d = cv.img.data;
+  const px = (x, y) => Array.from(d.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
+  console.log(JSON.stringify({ paper: px(25, 50), grey: px(75, 50), ink: px(125, 50), white: px(175, 50) }));
+})();
+"""
+    r = _run(js)
+    assert r["paper"][3] == 0 and r["white"][3] == 0  # the paper, even off-white, goes see-through
+    assert r["ink"][3] > 245 and r["ink"][:3] == [18, 18, 18]  # ink: solid, in the ink colour
+    assert 90 < r["grey"][3] < 170  # a pencil grey: half see-through (kept, not cut to ink or paper)
+
+
 def test_wired_up():
     app = (R / "app.js").read_text()
     flow = (R / "flow.js").read_text()

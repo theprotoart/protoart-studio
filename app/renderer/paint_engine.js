@@ -1028,11 +1028,16 @@
       // picture, so flat colour fills and shading drop out); Lines (fewer ↔ more): how faint a line still counts;
       // Detail (clean ↔ detailed): paper grain and speckles smoothed away first; ⬛ Solid blacks: big black areas
       // (hair, shadows) kept too; Colour → the lines keep their own colours
+      const exact = o.method === "exact";
+      // ◑ Darkness → see-through (the mask way: a black layer, the picture inverted as its mask): every pixel keeps
+      // as much ink as it is dark, so soft edges, pencil greys and solid blacks all stay exactly; Lines (fewer ↔ more)
+      // sets how grey the paper may be and still go see-through (a scan's off-white paper drops out)
+      const paperPt = 0.62 + 0.36 * Math.min(0.98, Math.max(0.02, o.level == null ? 0.5 : o.level)), inkPt = 0.04;
       const r = Math.max(3, Math.round(side * 0.006 * o.brush));
       const pre = Math.max(0, (1 - o.detail) * side / 900);
       // (the picture's own brightness, not the levelled one: a big flat colour area mustn't be stretched to black)
       const base = layer(A, "lab" + pre.toFixed(2), () => pre > 0.3 ? boxBlur(A.L, w, h, pre) : A.L);
-      const bh = layer(A, "lah" + r + "_" + pre.toFixed(2), () => {
+      const bh = exact ? null : layer(A, "lah" + r + "_" + pre.toFixed(2), () => {
         const c = rankFilter(rankFilter(base, w, h, r, true), w, h, r, false), out = new Float32Array(w * h);
         for (let i = 0; i < out.length; i++) out[i] = Math.max(0, c[i] - base[i]);
         return out;
@@ -1051,8 +1056,12 @@
         const fy = (Y + 0.5) / scale - 0.5, sy = Math.min(h - 1, Math.max(0, Math.round(fy)));
         for (let X = 0; X < outW; X++) {
           const fx = (X + 0.5) / scale - 0.5, i = sy * w + Math.min(w - 1, Math.max(0, Math.round(fx)));
-          let a = Math.min(1, Math.max(0, (sample(bh, fx, fy) - thr * 0.45) / (thr * 0.6)));
-          if (solidCut > 0) a = Math.max(a, Math.min(1, Math.max(0, (solidCut - sample(base, fx, fy)) / 0.06)));
+          let a;
+          if (exact) a = Math.min(1, Math.max(0, (paperPt - sample(A.L, fx, fy)) / (paperPt - inkPt)));
+          else {
+            a = Math.min(1, Math.max(0, (sample(bh, fx, fy) - thr * 0.45) / (thr * 0.6)));
+            if (solidCut > 0) a = Math.max(a, Math.min(1, Math.max(0, (solidCut - sample(base, fx, fy)) / 0.06)));
+          }
           let c = inkC;
           if (own) {  // the line's own colour, a little deeper (the line's middle is darker than its antialiased edge)
             const m = Math.min(1, o.colour * 1.7);
