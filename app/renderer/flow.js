@@ -765,7 +765,7 @@
       if (n.type === "pic") return n.path ? null : "Choose a picture";
       if (n.type === "prompts") return (n.prompt || "").split("\n").some((x) => x.trim()) ? null : "Write one prompt per line";
       if (n.type === "qr") return (n.prompt || "").trim() ? (String(n.prompt).length > 1200 ? "Too long for one QR code: keep it under about 1200 letters (a short web address scans best)" : null) : "Write the web address or words the QR code opens";
-      if (n.type === "select") return (n.words || "").trim() || (n.paint && n.paint.data) ? null : "Say what to select (e.g. the shirt), or 🖌 paint it";
+      if (n.type === "select") return (n.words || "").trim() || (n.paint && n.paint.data) || n.facePart ? null : "Say what to select (e.g. the shirt), pick a 🙂 face part, or 🖌 paint it";
       if (n.type === "peel") {  // 🧅 what to lift: named here, or a 🎯 Select coming in
         if ((n.describe || "").trim()) return null;
         const l = links.find((x) => x.to === n.id && (x.port || "in") === "in");
@@ -1457,6 +1457,37 @@
       },
       // 🔍 a step's picture shown bigger than the small library preview (384 px) would fill (a wide or stretched step,
       // zoomed in, a Retina screen): the full-size file, so it isn't drawn blurry from the preview
+      // 🙂 Select → a part of every face (Face / Eyes / Mouth / Nose exactly, from the face points; Head + hair an oval):
+      // the selection as a picture-sized mask, as a painted one
+      async flowFaceFind(path, part) {  // (the faces' boxes, and their exact parts unless Head + hair)
+        const r = await call("faceswap_faces", { path, init_image: path });
+        const boxes = ((r && r.faces) || []).map((f) => f.box);
+        if (!boxes.length || part === "head") return { boxes, parts: [] };
+        const o = await call("face_outlines", { path, boxes }).catch(() => null);
+        return { boxes, parts: (o && o.faces) || [] };
+      },
+      async flowFaceMask(path, part) {
+        const { boxes, parts } = await this.flowFaceFind(path, part);
+        if (!boxes.length) throw new Error("🎯 No face was found in the picture: paint it with 🖌 instead");
+        const [W, H] = await this.flowDims(path);
+        const cv = document.createElement("canvas");
+        cv.width = W; cv.height = H;
+        const ctx = cv.getContext("2d");
+        ctx.fillStyle = "rgba(255, 64, 129, 1)";
+        const fill = (pts) => { ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.fill(); };
+        const was = [this.selFaces, this.selFacePart];
+        try {
+          this.selFaces = { for: path, boxes, parts };
+          this.selFacePart = part;
+          const els = this.selFaceEllipses(W, H);
+          els.forEach((e, i) => {
+            const polys = this.selFacePolys(i, W, H);
+            if (polys) polys.forEach(fill);
+            else fill(Array.from({ length: 48 }, (_, k) => ({ x: e.cx + e.rx * Math.cos(k / 48 * Math.PI * 2), y: e.cy + e.ry * Math.sin(k / 48 * Math.PI * 2) })));
+          });
+        } finally { [this.selFaces, this.selFacePart] = was; }
+        return cv.toDataURL("image/png");
+      },
       flowPicSharp(n, path) {
         if (!path) return "";
         const shown = this.flowNodeW(n) * (Number(this.flow.zoom) || 1) * (window.devicePixelRatio || 1);
@@ -3433,7 +3464,7 @@
           n.tool, n.opts || {}, n.path, !!n.bypass, inSig || "", usesCreate ? f.prompt : "", n.type === "make" ? [...((this.flowMakeSize && this.flowMakeSize(n)) ? [this.flowMakeSize(n).w, this.flowMakeSize(n).h] : [f.width, f.height]), f.seed, f.negative_prompt, f.loras] : "", n.vae || "",
           ["edit", "expand", "style"].includes(n.type) ? f.seed : "", n.type === "style" ? n.styleAmount || "balanced" : "", n.type === "edit" ? [n.recipe || "", n.faceRefs !== false, Number(n.picLikeness) || 1, n.recipe === "tf_illusion" ? [Number(n.recipeWeight) || 1.25, n.illusionBw !== false, n.ill || ""] : ""] : "", n.type === "faceswap" ? [f.swap, n.which, n.facePics, n.persons, n.swapModel || "", n.faceback ? [Number(n.facebackAmount ?? 1), !!n.thenHand] : ""] : "", tools, n.loras || [], n.guideOn ? [n.guideType, n.guideScale, n.guideStart || 0, n.guideEnd ?? 1] : "", n.refOn ? n.refScale : "", n.sampler || "",
           n.words || "", n.type === "expand" ? [n.sides, n.amount, Logic.exactPads(n)] : "", ["edit", "style"].includes(n.type) ? [n.speed || "", Number(n.steps) || 0] : "", n.type === "relight" ? this.post.relight : "", n.type === "prompts" ? line : "",
-          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", n.type === "select" && n.keep ? "keep" : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
+          n.type === "facedetail" ? f.face_detailer : "", n.type === "pic" ? n.box || "" : "", n.type === "qr" ? [n.qrLevel || "H", n.qrGray !== false] : "", n.type === "select" && Number(n.which) ? [n.which, n.of] : "", n.type === "select" && n.keep ? "keep" : "", n.type === "select" && n.facePart && !(n.paint && n.paint.data) ? "face:" + n.facePart : "", ["pic", "select"].includes(n.type) && n.paint ? n.paint.at || 1 : "",
           n.type === "peel" ? [n.describe || "", n.peelOut || "layer", n.peelFill !== false, n.peelFinder || "quick"] : "", n.type === "stack" ? [Logic.layerCount(n), n.layerOpts || {}, !!n.psd] : "",
           n.type === "wrap" ? Logic.wrapPlace(n) : ""]);
       },
@@ -3856,6 +3887,7 @@
         }
         if (n.type === "select") {  // 🎯 a selection on the picture, carried to the next step
           if (n.paint && n.paint.data) return { path, mask: n.paint.data, keep: !!n.keep };  // 🖌 painted or picked by hand: no model
+          if (n.facePart) return { path, mask: await this.flowFaceMask(path, n.facePart), keep: !!n.keep };  // 🙂 a part of every face
           const dims = await this.flowDims(path);
           const r = await call("find_words", { path, words: n.words, width: dims[0], height: dims[1],
                                                ...(Number(n.which) && Number(n.of) ? { which: Number(n.which), of: Number(n.of) } : {}) });

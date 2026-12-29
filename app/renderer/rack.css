@@ -3956,3 +3956,7 @@ button.cmp-key.add { opacity: .75; }
 .fn-snapmap { margin: 4px 0 6px; }
 .fn-snapmap img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 6px; border: 1px solid rgba(255, 174, 43, .45); background: #111; display: block; }
 .fn-snapmap figcaption { font-size: 11px; opacity: .75; margin-top: 3px; }
+
+/* 🙂 Chain → Select: a part of every face */
+.fn-faceparts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
+.fn-faceparts .chip { font-size: 11px; padding: 2px 8px; }

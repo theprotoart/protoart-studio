@@ -2173,9 +2173,14 @@
             <template v-else-if="n.type === 'select'">
               <button class="ghost small fn-paint-btn" :class="{done: n.paint && n.paint.data}" @click="flowPaintOpen(n)" title="Select it yourself on the picture with Image to image's tools: 👤 Subject, 🖌 Brush, ➰ Lasso, 🪄 Wand, 🔍 Words… Quick, and no model runs when the chain does">🖌 {{ n.paint && n.paint.data ? 'Selected by hand: change it' : 'Select on the picture…' }}</button>
               <div v-if="n.paint && n.paint.data" class="fn-boxwrap fn-sel-thumb"><img v-if="flowInPath(n)" :src="fileUrl(flowInPath(n))" class="fn-thumb" alt=""><img :src="n.paint.data" class="fn-paintmark" alt=""></div>
-              <input v-if="!(n.paint && n.paint.data)" v-model="n.words" @change="flowSave" placeholder="or say what to select, e.g. the dog, the sky" title="Florence-2 finds it in the picture when the chain runs; cable this step into Edit with words or Redraw: only that part changes">
-              <button v-else class="link small" @click="n.paint = null; flowSave()" title="Forget the hand-made selection (then say what to select in words)">✕ clear the selection</button>
-              <label v-if="!(n.paint && n.paint.data)" class="fn-which" title="With several people (or things) side by side: only one of them, counted from the left. The faces mark where each person is; without them the picture is split evenly">👥 Only
+              <div v-if="!(n.paint && n.paint.data)" class="fn-faceparts" @pointerdown.stop title="🙂 A part of every face in the picture, found when the chain runs: Face, Eyes, Mouth and Nose with their exact outline (Google's face points), Head + hair as an oval. Click again to go back to words">
+                <span class="hint">🙂</span>
+                <button v-for="o in [['face', 'Face'], ['eyes', 'Eyes'], ['mouth', 'Mouth'], ['nose', 'Nose'], ['head', 'Head + hair']]" :key="o[0]" class="chip"
+                        :class="{on: n.facePart === o[0]}" @click="n.facePart = n.facePart === o[0] ? '' : o[0]; flowSave()">{{ o[1] }}</button>
+              </div>
+              <input v-if="!(n.paint && n.paint.data) && !n.facePart" v-model="n.words" @change="flowSave" placeholder="or say what to select, e.g. the dog, the sky" title="Florence-2 finds it in the picture when the chain runs; cable this step into Edit with words or Redraw: only that part changes">
+              <button v-if="n.paint && n.paint.data" class="link small" @click="n.paint = null; flowSave()" title="Forget the hand-made selection (then say what to select in words)">✕ clear the selection</button>
+              <label v-if="!(n.paint && n.paint.data) && !n.facePart" class="fn-which" title="With several people (or things) side by side: only one of them, counted from the left. The faces mark where each person is; without them the picture is split evenly">👥 Only
                 <select :value="Number(n.which) || 0" @change="n.which = +$event.target.value; n.of = n.of || 3; flowSave()">
                   <option :value="0">every one found</option><option v-for="k in 5" :key="k" :value="k">the {{ ['1st', '2nd', '3rd', '4th', '5th'][k - 1] }} from the left</option></select>
                 <template v-if="Number(n.which)">of <select :value="Number(n.of) || 3" @change="n.of = +$event.target.value; flowSave()"><option v-for="k in [2, 3, 4, 5]" :key="k" :value="k">{{ k }}</option></select></template></label>

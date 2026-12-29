@@ -42,3 +42,13 @@ def test_ui_and_args():
     assert '"face_grain", "face_grain_size", "face_soft", "do_faces"' in app
     assert 'restore(image, fs, model=key, fidelity=fid, pick=pick)' in eng and "blend_in(before, image" in eng
     assert '"face_pick": args.get("face_pick")' in eng
+
+
+def test_chain_select_face_parts():
+    root = Path(__file__).resolve().parents[2]
+    flow = (root / "app" / "renderer" / "flow.js").read_text()
+    assert "async flowFaceMask(path, part)" in flow and 'call("face_outlines", { path, boxes })' in flow
+    assert 'if (n.facePart) return { path, mask: await this.flowFaceMask(path, n.facePart), keep: !!n.keep };' in flow
+    assert '"face:" + n.facePart' in flow  # (part of the step's signature: a new part re-runs it)
+    html = (root / "app" / "renderer" / "index.html").read_text()
+    assert 'class="fn-faceparts"' in html

@@ -513,6 +513,28 @@ const CHECK = `
         ta3.focus(); document.execCommand("undo"); await wait(200);
         if (ta3.value !== before) window.__errors.push("chain-words-undo: undo gave " + JSON.stringify(ta3.value) + " (same element after change: " + (ta2 === ta) + ", after blur: " + (ta3 === ta2) + ")");
         vm.flow.nodes = []; vm.flow.links = []; await wait(100); }],
+      ["chain-select-face", async (vm) => {  // 🙂 Chain → Select: a face part picked, the mask covers it when the chain runs
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        vm.error = ""; vm.tab = "flow"; vm.flowClear && vm.flowClear(true); await wait(200);
+        vm.flowAdd("select"); await wait(200);
+        const n = vm.flow.nodes[vm.flow.nodes.length - 1];
+        await wait(200);
+        const el = document.querySelector('[data-flow-node="' + n.id + '"] .fn-faceparts');
+        if (!el || el.querySelectorAll("button.chip").length !== 5) { window.__errors.push("chain-select-face: no face parts in the Select step"); return; }
+        el.querySelectorAll("button.chip")[1].click(); await wait(100);
+        if (n.facePart !== "eyes" || /Say what to select/.test(vm.flowProblem(n) || "")) window.__errors.push("chain-select-face: Eyes not picked or still a problem: " + vm.flowProblem(n));
+        vm.flowFaceFind = async () => ({ boxes: [[0.3, 0.2, 0.6, 0.7]], parts: [{ face: [[[0.3, 0.2], [0.6, 0.2], [0.6, 0.7], [0.3, 0.7]]],
+          eyes: [[[0.35, 0.35], [0.42, 0.3], [0.45, 0.38]]], mouth: [[[0.4, 0.6], [0.45, 0.58], [0.5, 0.6]]], nose: [[[0.44, 0.4], [0.46, 0.5], [0.42, 0.5]]] }] });
+        const dims = vm.flowDims; vm.flowDims = async () => [400, 300];
+        const url = await vm.flowFaceMask("/tmp/x.png", "eyes");
+        vm.flowDims = dims;
+        const img = new Image(); img.src = url; await img.decode();
+        const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+        const a = (x, y) => g.getImageData(x, y, 1, 1).data[3];
+        if (!(a(Math.round(0.41 * 400), Math.round(0.34 * 300)) > 200) || a(Math.round(0.45 * 400), Math.round(0.6 * 300)) > 0)
+          window.__errors.push("chain-select-face: the eyes mask is wrong");
+        el.scrollIntoView({ block: "center" });
+      }],
       ["i2i-quick-face", async (vm) => {  // 🙂 the face bar under the picture: one click selects the face exactly
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#987"; g.fillRect(0, 0, 400, 300);
