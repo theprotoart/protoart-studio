@@ -4574,6 +4574,20 @@
           <div class="mod-head"><i class="mod-lamp" :class="{on: !!tool.source}"></i><span class="mod-icon">🙂</span>
             <h3>Restore faces</h3><button class="mod-reset" @click.stop="resetToolPart('faces')" title="This module's settings back to the start (only this one; ↺ Reset Tools settings at the top resets them all)">↺</button><span v-if="patchPicked('faces')" class="mod-editing" title="The patchbay module these settings belong to">⚙ {{ patchPickLabel() }}</span><span class="mod-sub">{{ faceModelLabel(post.face_model) }}</span></div>
           <p class="mod-desc">Repairs blurry or distorted faces and eyes.</p>
+          <label>Which faces</label>
+          <div class="seg mod-seg" @click.stop>
+            <button :class="{on: facePick.mode !== 'choose'}" @click="facePickMode('all')" title="Every face in the picture">All faces</button>
+            <button :class="{on: facePick.mode === 'choose'}" @click="facePickMode('choose')" title="Only the faces you tick; the others stay exactly as they are">🙂 Choose faces</button>
+          </div>
+          <div v-if="facePick.mode === 'choose'" class="face-pick" @click.stop>
+            <template v-if="tool.source && facePick.for === tool.source.path && facePick.boxes.length">
+              <button v-for="(b, i) in facePick.boxes" :key="'fpk' + i" class="face-pick-chip" :class="{on: facePick.on.includes(i)}"
+                      :style="facePickChipStyle(b)" :title="'Face ' + (i + 1) + (facePick.on.includes(i) ? ': will be restored (click to leave it as it is)' : ': left as it is (click to restore it)')"
+                      @click="facePickToggle(i)"><span>{{ facePick.on.includes(i) ? '✓' : i + 1 }}</span></button>
+              <p class="mod-note">{{ facePick.on.length }} of {{ facePick.boxes.length }} face{{ facePick.boxes.length === 1 ? '' : 's' }} ticked: only these are restored.</p>
+            </template>
+            <button v-else class="ghost small" :disabled="!tool.source || facePick.finding" @click="facePickFind">{{ facePick.finding ? 'Finding the faces…' : '🔍 Find faces' }}</button>
+          </div>
           <label>Model</label>
           <div class="seg mod-seg mod-seg-wrap" @click.stop>
             <button v-for="fm in faceModels" :key="'tfm' + fm.id" :class="{on: (post.face_model || 'codeformer') === fm.id}" @click="post.face_model = fm.id"
@@ -4591,6 +4605,15 @@
             <input type="range" min="0" max="1" step="0.05" v-model.number="post.face_fidelity">
             <p class="mod-note">CodeFormer: non-commercial licence</p>
           </template>
+          <label title="Restored faces come out clean and sharp; on a soft, grainy or film-look picture they stand out. These change only the restored faces, so they fit in again.">🎞 Match the picture</label>
+          <label>Grain <span class="mod-val">{{ post.face_grain ? post.face_grain.toFixed(2) : 'off' }}</span></label>
+          <input type="range" min="0" max="1" step="0.05" v-model.number="post.face_grain" title="Film grain on the restored faces (0 = none)">
+          <template v-if="post.face_grain > 0">
+            <label>Grain size <span class="mod-val">{{ Number(post.face_grain_size).toFixed(1) }} px</span></label>
+            <input type="range" min="1" max="4" step="0.25" v-model.number="post.face_grain_size" title="Fine (1) to coarse, clumpy grain (4)">
+          </template>
+          <label>Softness <span class="mod-val">{{ post.face_soft ? post.face_soft.toFixed(2) : 'off' }}</span></label>
+          <input type="range" min="0" max="1" step="0.05" v-model.number="post.face_soft" title="Softens the restored faces to match a soft-focus picture (0 = as sharp as restored)">
           <div class="row small face-repair-row">
             <button class="ghost small" :disabled="!tool.source" @click.stop="flowFaceRepairFrom(tool.source && tool.source.path)"
                     title="Heavy damage (stains, paint, tears, a face mostly gone)? Repair it with clear photos of the same person: opens Chain's 🩹 face-repair chain with this picture in it; add one or two photos of them, then Run">🩹 Repair with photos of them…</button>

@@ -7456,8 +7456,16 @@ class Engine:
         fs = float(args.get("face_strength") if args.get("face_strength") is not None else 0.8)
         fid = float(args.get("face_fidelity") if args.get("face_fidelity") is not None else 0.5)
         self.emit({"type": "status", "msg": f"Restoring faces ({model_label(key)})…"})
-        image, n_faces = self.get_face_restorer().restore(image, fs, model=key, fidelity=fid)
-        info = {"model": key, "strength": fs, "faces": n_faces}
+        pick = [list(map(float, b))[:4] for b in (args.get("face_pick") or []) if isinstance(b, (list, tuple)) and len(b) >= 4] or None
+        before = image
+        image, n_faces = self.get_face_restorer().restore(image, fs, model=key, fidelity=fid, pick=pick)
+        info = {"model": key, "strength": fs, "faces": n_faces, **({"chosen": True} if pick else {})}
+        grain, soft = float(args.get("face_grain") or 0), float(args.get("face_soft") or 0)
+        if n_faces and (grain > 0 or soft > 0):  # 🎞 Match the picture: the clean faces softened and grained to fit in
+            from postprocess.face_restore import blend_in
+            gsize = float(args.get("face_grain_size") or 1.5)
+            image = blend_in(before, image, grain=grain, grain_size=gsize, soft=soft, seed=int(args.get("seed") or 0) if str(args.get("seed") or "0").lstrip("-").isdigit() else 0)
+            info.update({k: v for k, v in (("grain", grain), ("grain_size", gsize), ("soft", soft)) if v and (k != "grain_size" or grain > 0)})
         if key == "codeformer":
             info["fidelity"] = fid
         return image, info
@@ -7959,10 +7967,13 @@ class Engine:
                     self.release_memory()
                 restored, info = self._restore_faces(out, {"face_strength": args.get("strength", 0.8),
                                                            "face_model": args.get("face_model"),
-                                                           "face_fidelity": args.get("face_fidelity")})
+                                                           "face_fidelity": args.get("face_fidelity"),
+                                                           "face_pick": args.get("face_pick"),
+                                                           **{k: args.get(k) for k in ("face_grain", "face_grain_size", "face_soft")}})
                 if info["faces"] == 0:
                     if len(steps) == 1:
-                        raise UserError("No faces were found in this image.")
+                        raise UserError("The faces you chose weren't found: press 🔍 Find faces again." if args.get("face_pick")
+                                        else "No faces were found in this image.")
                     self.emit({"type": "status", "msg": "No faces found; saved the enhanced image only"})
                 else:
                     out = restored

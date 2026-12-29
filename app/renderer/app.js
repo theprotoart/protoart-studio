@@ -241,6 +241,7 @@ function defaultPost() {  // Tools settings on a fresh install
     face_strength: 0.8,
     face_model: "codeformer",   // or "restoreformer", "gpen512", "gpen1024"
     face_fidelity: 0.5,            // CodeFormer only
+    face_grain: 0, face_grain_size: 1.5, face_soft: 0,  // 🎞 Match the picture: grain and softness on the restored faces only
     do_enhance: true,
     do_faces: false,
     enh: { creativity: 4, upscale_factor: 2, num_inference_steps: 18, denoise_strength: 0.35, controlnet_scale: 0.6,
@@ -267,7 +268,7 @@ function defaultPost() {  // Tools settings on a fresh install
 }
 // each Tools module's own starting settings (its ↺ reset button); the big ↺ Reset Tools settings does them all
 const TOOL_PARTS = {
-  enhance: { post: ["enh", "do_enhance"] }, faces: { post: ["face_strength", "face_model", "face_fidelity", "do_faces"] },
+  enhance: { post: ["enh", "do_enhance"] }, faces: { post: ["face_strength", "face_model", "face_fidelity", "face_grain", "face_grain_size", "face_soft", "do_faces"] },
   depth: { post: ["depth"] }, colorize: { post: ["colorize"] }, gradmap: { post: ["gradmap"] }, repair: { post: ["repair"] }, dfx: { post: ["dfx", "dfxPick"] }, vector: { post: ["vec"] }, detail: { post: ["det"] }, cutout: { post: ["cut"] }, paper: { post: ["paper"] }, film: { post: ["film"] }, fx: { post: ["fx"] }, relight: { post: ["relight"] }, harmonize: { post: ["harmonize"] }, mesh3d: { post: ["mesh3d"] },
   heal: {}, tiled: {}, quant: {}, merge: {}, convert: {},
 };
@@ -2345,6 +2346,7 @@ const protoartApp = createApp({
       ],
       brush: { show: false, x: 0, y: 0 },
       objFinding: false,   // object selection is working out the outline
+      facePick: { mode: "all", for: "", boxes: [], on: [], finding: false },  // 🙂 Tools → Restore faces → Choose faces: the faces found in the source, and the ones ticked
       selFaces: null,      // 🙂 Faces: {for: picture, boxes: [[x0,y0,x1,y1] as 0..1]} found in the picture being painted
       selWords: "",        // 🔍 Select by words: what to select
       selMod: 8,           // ⊕ Expand / ⊖ Contract / ◌ Feather the selection by this many pixels (of the picture)
@@ -2651,6 +2653,7 @@ const protoartApp = createApp({
               "<b>🖌 Paint, every look reworked</b>: <b>💧 Watercolour</b> is now built up in transparent glazes like a real watercolour (and like Waterlogue-style apps): flat, hard-edged wash shapes laid over each other so the darks build up where they overlap, darker dried edges, colour that bleeds a little past the shapes, lots of white paper, a broken pencil line underneath. <b>✏️ Colour pencil</b> and <b>✎ Pencil sketch</b>: soft, layered pencil strokes along the shapes with the paper's tooth showing (no more washed-out, rough-plaster look). <b>🖍 Pastel</b>: wide chalk strokes in strong colour on toned paper, dragged into streaks. <b>⚫ Dots</b>: separate dots of pure colour on light paper (real pointillism). <b>🖼 Oil</b> and <b>🎨 Thick paint</b> are now painted alla prima, the way painters work: flat, square-ended brush marks laid side by side as planes of colour along the shapes (big first, smaller only where the picture needs them), bristle streaks, a dry-brush drag at the end of each stroke, and raised paint lit from the top left (Thick paint: palette-knife marks, thicker paint with a little shine).",
               "<b>⛓ Chain → 🎨 Style & look → 🎭 One picture → 3 illustration styles</b>: put in one picture and you get three versions side by side, each redrawn with Edit with words: clean anime cel art, a realistic 3D figure and a hand-painted illustration. The subject, pose and outfit stay the same. Change the words in any of the three steps to make your own set of styles.",
               "<b>📺 Retro TV-movie still</b> (a new look in Image to image, in the Recipe menu of the 🪄 Edit with words step in ⛓ Chain, and as a ⛓ template): turns a modern photo of a person or character into a still from a late-1970s TV movie: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room. The words are kept short on purpose (Klein keeps the person better), and 🙂 Keep faces redoes each face close up, so the face, skin colour, hair and beard stay theirs. <b>Period styling</b>: To suit them, <b>Glamour</b> (big curls, bold makeup, a satin dress) or <b>Menswear</b> (a wide-collared shirt or wide-lapel suit, no makeup); <b>What changes → Only the film look</b> keeps their clothes and background.",
+              "<b>🙂 Tools → Restore faces: Choose faces</b>: restore only the faces you tick (each found face is shown as a small square), and <b>🎞 Match the picture</b>: Grain, Grain size and Softness on the restored faces only, so a clean face fits into a grainy or soft picture.",
               "<b>⭐ My settings in 🖌 Paint</b>: set a look the way you like it, press <b>＋ Save these settings</b> and give it a name; it's a button under the looks from then on (✕ removes it). Chain's 🖌 step has <b>Use my saved settings…</b> too.",
               "<b>🖌 Paint opens faster</b>: it shows a quick painting at once, then sharpens it for your screen a moment later (and again each time you stop moving a slider).",
               "<b>🎨 Style transfer: Use from the style picture → Only its look</b> (the new default): the style picture is cut into small shuffled pieces before the model sees it, so it copies how the picture is drawn, shaded and coloured, but not its subject (an elf's teal hair no longer turns up on your rabbit). <b>The whole picture</b> sends it as it is.",
@@ -4399,6 +4402,8 @@ const protoartApp = createApp({
               "Speed-ups from ProtoArt Beautify (automatic): the detail add-ons are merged into the model once; the fewest tiles that fit your Mac's memory (a 768 px picture is one tile instead of many); memory handed back to macOS after every pass; the upscaler in small pieces on 8 GB Macs.",
               "The result appears under the original with the time left; <b>■ Stop</b> works within seconds." ] },
             { h: "Restore faces", items: [
+              "<b>🙂 Which faces</b>: <b>All faces</b>, or <b>🙂 Choose faces</b>: it finds the faces and shows each one as a small square; tick the ones to restore (the biggest starts ticked) and the others stay exactly as they are.",
+              "<b>🎞 Match the picture</b>: restored faces come out clean and sharp, which shows on a soft, grainy or film-look picture. <b>Grain</b> adds film grain to the restored faces only (<b>Grain size</b>: fine to coarse) and <b>Softness</b> softens them, so they fit in. Both are off at 0.",
               "Fixes blurry or distorted faces. Pick the model: <b>CodeFormer</b> (the default) repairs even badly blurred or damaged faces, with a Fidelity slider (non-commercial licence); <b>RestoreFormer</b> is natural, faithful and free for commercial use; <b>GPEN 512</b> gives crisp eyes, lashes and skin texture, a real-photo look, and <b>GPEN 1024</b> works on each face at 1024 px for the finest detail on big faces in big pictures (slower; both ~280–290 MB the first time, non-commercial licence).",
               "<b>Strength</b> blends the result with the original (0.7–0.8 looks most natural). <b>Fidelity</b> (CodeFormer only): low gives the cleanest face, high (0.7+) keeps more of the person's own features.",
               "Each model downloads once, the first time you use it (RestoreFormer ~280 MB, CodeFormer ~360 MB), and is checked against a pinned SHA-256. CodeFormer's licence allows <b>non-commercial use only</b>.",
@@ -8245,6 +8250,7 @@ const protoartApp = createApp({
       const d = defaultPost(), part = TOOL_PARTS[id] || {};
       for (const k of part.post || []) this.post[k] = d[k];
       if (id === "heal") this.form.heal_method = "lama";
+      if (id === "faces") this.facePick.mode = "all";
       if (id === "tiled") this.tup = TOOL_STATE_DEFAULTS.tup();
       if (id === "quant" && !this.quantJob) this.qnt = TOOL_STATE_DEFAULTS.qnt();
       if (id === "merge" && !this.mrgJob) this.mrg = TOOL_STATE_DEFAULTS.mrg();
@@ -9469,10 +9475,52 @@ const protoartApp = createApp({
       const { seed, ...options } = this.post.enh;
       const area = this.enhAreaArgs();
       if (!area) return null;
-      return this.toolRun("Enhancing, then restoring faces", { action: "both", seed, options, ...area, ...this.enhProtectArgs(), ...this.faceArgs() });
+      const pick = this.facePickArgs();
+      if (!pick) return null;
+      return this.toolRun("Enhancing, then restoring faces", { action: "both", seed, options, ...area, ...this.enhProtectArgs(), ...this.faceArgs(), ...pick });
     },
     async toolRestore() {
-      return this.toolRun("Restoring faces", { action: "faces", ...this.faceArgs() });
+      const pick = this.facePickArgs();
+      if (!pick) return null;
+      return this.toolRun("Restoring faces", { action: "faces", ...this.faceArgs(), ...pick });
+    },
+    // 🙂 Choose faces: only the ticked faces are restored (the others stay as they are)
+    facePickArgs() {
+      const fp = this.facePick, src = this.tool.source && this.tool.source.path;
+      if (fp.mode !== "choose") return {};
+      if (fp.for !== src || !fp.boxes.length) { this.facePickFind(); this.error = "🙂 Choose faces: press 🔍 Find faces, then tick the faces to restore"; return null; }
+      const boxes = fp.on.map((i) => fp.boxes[i]).filter(Boolean);
+      if (!boxes.length) { this.error = "🙂 Choose faces: tick at least one face (or pick All faces)"; return null; }
+      return { face_pick: boxes };
+    },
+    facePickMode(m) {
+      this.facePick.mode = m;
+      if (m === "choose") this.facePickFind();
+    },
+    async facePickFind() {
+      const fp = this.facePick, src = this.tool.source && this.tool.source.path;
+      if (!src || fp.finding || (fp.for === src && fp.boxes.length)) return;
+      fp.finding = true;
+      try {
+        const r = await call("faceswap_faces", { path: src, init_image: src });
+        fp.boxes = ((r && r.faces) || []).map((f) => f.box);
+        fp.for = src;
+        fp.on = fp.boxes.length ? [0] : [];  // (biggest first: the main face starts ticked)
+        if (!fp.boxes.length) this.error = "🙂 No faces were found in this picture.";
+      } catch (e) {
+        this.error = "Finding the faces failed: " + (e.message || e);
+      } finally { fp.finding = false; }
+    },
+    facePickToggle(i) {
+      const fp = this.facePick, k = fp.on.indexOf(i);
+      if (k >= 0) fp.on.splice(k, 1); else fp.on.push(i);
+    },
+    facePickChipStyle(b) {  // a face as a small square cut from the picture (the box grown so the whole head shows)
+      const [x0, y0, x1, y1] = b, w = Math.max(0.01, x1 - x0), h = Math.max(0.01, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const side = Math.max(w, h) * 1.5, scale = 1 / side;
+      const left = Math.min(Math.max(cx - side / 2, 0), Math.max(0, 1 - side)), top = Math.min(Math.max(cy - side / 2, 0), Math.max(0, 1 - side));
+      return { backgroundImage: `url("${this.fileUrl(this.tool.source.path)}")`, backgroundSize: `${scale * 100}% auto`,
+               backgroundPosition: `${side >= 1 ? 0 : left / (1 - side) * 100}% ${side >= 1 ? 0 : top / (1 - side) * 100}%` };
     },
     // -------------------------------------------------------------- Tools → Patchbay
     patchToggle() {
@@ -9979,7 +10027,9 @@ const protoartApp = createApp({
     },
     faceArgs() {
       // Tools / picture detail: strength + which face model (RestoreFormer or CodeFormer) + CodeFormer fidelity
-      return { strength: this.post.face_strength, face_model: this.post.face_model, face_fidelity: this.post.face_fidelity };
+      const p = this.post, g = Number(p.face_grain) || 0, sf = Number(p.face_soft) || 0;
+      return { strength: p.face_strength, face_model: p.face_model, face_fidelity: p.face_fidelity,
+               ...(g > 0 ? { face_grain: g, face_grain_size: Number(p.face_grain_size) || 1.5 } : {}), ...(sf > 0 ? { face_soft: sf } : {}) };
     },
     async copyPromptText() {
       try { await navigator.clipboard.writeText(this.tool.promptText || ""); } catch { /* clipboard blocked: nothing to do */ }

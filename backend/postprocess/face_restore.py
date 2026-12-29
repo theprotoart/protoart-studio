@@ -88,6 +88,56 @@ def _download(url, dest: Path, emit=None, sha256=None, label=None, mb=None):
     return dest
 
 
+
+
+def blend_in(original, restored, grain=0.0, grain_size=1.5, soft=0.0, seed=0):
+    """🎞 Match the picture: soften and add film grain to the restored faces only, so a clean, sharp face sits in a
+    soft or grainy picture. Where the face changed is found from the difference to the original (grown and
+    feathered). grain 0-1 (amount), grain_size 1-4 px (clump size), soft 0-1. -> PIL image"""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    grain, soft = max(0.0, min(1.0, float(grain or 0))), max(0.0, min(1.0, float(soft or 0)))
+    if grain <= 0 and soft <= 0:
+        return restored
+    a = np.asarray(original.convert("RGB"), np.float32)
+    b = np.asarray(restored.convert("RGB"), np.float32)
+    if a.shape != b.shape:
+        return restored
+    h, w = b.shape[:2]
+    scale = max(1.0, min(h, w) / 700.0)
+    changed = (np.abs(a - b).max(axis=2) > 3).astype(np.uint8) * 255
+    m = Image.fromarray(changed, "L").filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(6 * scale))
+    mask = np.asarray(m, np.float32)[..., None] / 255.0
+    out = b
+    if soft > 0:
+        out = np.asarray(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(soft * 2.5 * scale)), np.float32)
+    if grain > 0:
+        rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+        size = max(1.0, min(4.0, float(grain_size or 1.5))) * scale
+        gh, gw = max(1, int(h / size)), max(1, int(w / size))
+        lum = rng.normal(0, 1, (gh, gw)).astype(np.float32)
+        col = rng.normal(0, 1, (gh, gw, 3)).astype(np.float32)
+        lum = np.asarray(Image.fromarray(lum, "F").resize((w, h), Image.BICUBIC), np.float32)[..., None]
+        col = np.stack([np.asarray(Image.fromarray(col[..., c], "F").resize((w, h), Image.BICUBIC), np.float32) for c in range(3)], -1)
+        tone = out.mean(axis=2, keepdims=True) / 255.0
+        amp = grain * 22.0 * (0.55 + 0.9 * tone * (1 - tone) * 4 / 1.0) / 1.45  # (most visible in the mid-tones, like film)
+        out = out + (lum * 0.85 + col * 0.15) * amp
+    res = b * (1 - mask) + out * mask
+    return Image.fromarray(np.clip(res, 0, 255).astype(np.uint8))
+
+def pick_indices(det_faces, pick, w, h):
+    """🙂 Choose faces: which found faces (pixel boxes from the detector) are the picked ones: a face whose centre is
+    inside a picked box (0..1 of the picture, grown a little, since two finders don't draw identical boxes)."""
+    keep = []
+    for i, b in enumerate(det_faces):
+        cx, cy = (b[0] + b[2]) / 2 / w, (b[1] + b[3]) / 2 / h
+        for x0, y0, x1, y1 in pick:
+            gx, gy = (x1 - x0) * 0.25, (y1 - y0) * 0.25
+            if x0 - gx <= cx <= x1 + gx and y0 - gy <= cy <= y1 + gy:
+                keep.append(i)
+                break
+    return keep
+
 class FaceRestorer:
     def __init__(self, weights_dir: Path, device: str, emit=None):
         import torch
@@ -150,11 +200,12 @@ class FaceRestorer:
         self.models[key] = net
         return net
 
-    def restore(self, pil_image, strength=0.8, model="restoreformer", fidelity=0.5):
+    def restore(self, pil_image, strength=0.8, model="restoreformer", fidelity=0.5, pick=None):
         """Return (new PIL image, number of faces restored).
 
         model: "codeformer", "restoreformer", "gpen512" or "gpen1024". fidelity (CodeFormer only, 0-1): higher keeps
-        more of the person's own features, lower gives a cleaner face.
+        more of the person's own features, lower gives a cleaner face. pick: only the faces inside these boxes
+        ([x0, y0, x1, y1] as 0..1 of the picture, from 🙂 Choose faces); None = every face.
         """
         import time
         import cv2
@@ -174,6 +225,10 @@ class FaceRestorer:
         # side is 800 px, then restore at full quality (each face is still cut from the full picture at 512 px)
         short = min(bgr.shape[:2])
         h.get_face_landmarks_5(only_center_face=False, eye_dist_threshold=5, resize=800 if short > 1000 else None)
+        if pick:
+            keep = pick_indices(h.det_faces, pick, bgr.shape[1], bgr.shape[0])
+            h.det_faces = [h.det_faces[i] for i in keep]
+            h.all_landmarks_5 = [h.all_landmarks_5[i] for i in keep]
         h.align_warp_face()
         if not h.cropped_faces:
             return pil_image, 0

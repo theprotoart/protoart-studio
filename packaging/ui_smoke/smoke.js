@@ -438,6 +438,23 @@ const CHECK = `
         const b = px();
         if (!(b[0] > b[2] + 40)) window.__errors.push("tools-gradmap-live: didn't follow the new colour " + b);
         vm.tool.view = "split"; vm.tool.split = 0.5; await new Promise((r) => setTimeout(r, 300)); }],
+      ["tools-face-pick", async (vm) => {  // 🙂 Restore faces → Choose faces: ticked faces only, and 🎞 grain / softness sent
+        const c = document.createElement("canvas"); c.width = 400; c.height = 300; const cg = c.getContext("2d"); cg.fillStyle = "#a77"; cg.fillRect(0, 0, 400, 300);
+        const url = c.toDataURL(), oldUrl = vm.fileUrl; vm.fileUrl = (p) => (p === "/tmp/fp.png" ? url : oldUrl(p));
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        vm.tab = "tools"; vm.setToolsView("modules"); vm.tool.latest = null; vm.tool.source = { path: "/tmp/fp.png", label: "fp.png", width: 400, height: 300 };
+        vm.facePick = { mode: "choose", for: "/tmp/fp.png", boxes: [[0.1, 0.1, 0.3, 0.4], [0.6, 0.2, 0.75, 0.42]], on: [0], finding: false };
+        vm.post.face_grain = 0.4; vm.post.face_soft = 0.3; await wait(300);
+        const chips = document.querySelectorAll("#rack-faces .face-pick-chip");
+        if (chips.length !== 2) window.__errors.push("tools-face-pick: " + chips.length + " face chips");
+        document.querySelector("#rack-faces")?.scrollIntoView({ block: "center" });
+        vm.facePickToggle(1); vm.facePickToggle(0);
+        const sent = []; const old = vm.toolRun; vm.toolRun = async (label, args) => { sent.push(args); return null; };
+        await vm.toolRestore(); vm.toolRun = old;
+        const a = sent[0] || {};
+        if (!a.face_pick || a.face_pick.length !== 1 || a.face_pick[0][0] !== 0.6) window.__errors.push("tools-face-pick: picked " + JSON.stringify(a.face_pick));
+        if (a.face_grain !== 0.4 || a.face_soft !== 0.3 || !a.face_grain_size) window.__errors.push("tools-face-pick: grain/soft " + JSON.stringify(a));
+        await wait(200); }],
       ["tools-gradmap-areas", async (vm) => {  // 🌈 a colour area: painted, its colour shows live under the paint, then in the views
         const c = document.createElement("canvas"); c.width = 400; c.height = 300; const cg = c.getContext("2d"); cg.fillStyle = "#808080"; cg.fillRect(0, 0, 400, 300);
         const url = c.toDataURL(), oldUrl = vm.fileUrl; vm.fileUrl = (p) => (p === "/tmp/ga.png" ? url : oldUrl(p));
