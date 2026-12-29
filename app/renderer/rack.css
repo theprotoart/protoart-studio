@@ -3942,3 +3942,7 @@ button.cmp-key.add { opacity: .75; }
 /* 💪 Picture 1's likeness (Image to image's Edit with words, Chain's Edit step) */
 .pic-likeness, .fn-pic-like { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pic-likeness input[type=range], .fn-pic-like input[type=range] { flex: 1; min-width: 90px; }
+
+/* a slider's two ends named under it (Film Grain: Small … Big, Hard … Soft) */
+.adj-ends { grid-column: 2 / 3; display: flex; justify-content: space-between; margin-top: -6px; font-size: 10px; opacity: .7; pointer-events: none; }
+.slider-ends { display: flex; justify-content: space-between; margin: -4px 0 4px; font-size: 10px; opacity: .7; pointer-events: none; }

@@ -4187,6 +4187,7 @@
                     <label>{{ sl.label }}</label>
                     <input type="range" v-bind="adjSlider(sl)" v-model.number="adj.p[sl.k]" @dblclick="adj.p[sl.k] = adjDefault(sl.k)">
                     <span class="adj-val">{{ adjValue(sl.k) }}</span>
+                    <div v-if="sl.ends" class="adj-ends"><span>{{ sl.ends[0] }}</span><span>{{ sl.ends[1] }}</span></div>
                   </div>
                   <div v-if="adjFilters[id].seg" class="adj-row"><label>{{ adjFilters[id].seg.label }}</label>
                     <div class="seg"><button v-for="o in adjFilters[id].seg.options" :key="o[0]" :class="{on: adj.p[adjFilters[id].seg.k] === o[0]}"
@@ -4606,14 +4607,17 @@
             <p class="mod-note">CodeFormer: non-commercial licence</p>
           </template>
           <label title="Restored faces come out clean and sharp; on a soft, grainy or film-look picture they stand out. These change only the restored faces, so they fit in again.">🎞 Match the picture</label>
-          <label>Grain <span class="mod-val">{{ post.face_grain ? post.face_grain.toFixed(2) : 'off' }}</span></label>
+          <label>Grain intensity <span class="mod-val">{{ post.face_grain ? post.face_grain.toFixed(2) : 'off' }}</span></label>
           <input type="range" min="0" max="1" step="0.05" v-model.number="post.face_grain" title="Film grain on the restored faces (0 = none)">
+          <div class="slider-ends"><span>None</span><span>Strong</span></div>
           <template v-if="post.face_grain > 0">
             <label>Grain size <span class="mod-val">{{ Number(post.face_grain_size).toFixed(1) }} px</span></label>
             <input type="range" min="1" max="4" step="0.25" v-model.number="post.face_grain_size" title="Fine (1) to coarse, clumpy grain (4)">
+          <div class="slider-ends"><span>Small</span><span>Big</span></div>
           </template>
           <label>Softness <span class="mod-val">{{ post.face_soft ? post.face_soft.toFixed(2) : 'off' }}</span></label>
           <input type="range" min="0" max="1" step="0.05" v-model.number="post.face_soft" title="Softens the restored faces to match a soft-focus picture (0 = as sharp as restored)">
+          <div class="slider-ends"><span>Hard</span><span>Soft</span></div>
           <div class="row small face-repair-row">
             <button class="ghost small" :disabled="!tool.source" @click.stop="flowFaceRepairFrom(tool.source && tool.source.path)"
                     title="Heavy damage (stains, paint, tears, a face mostly gone)? Repair it with clear photos of the same person: opens Chain's 🩹 face-repair chain with this picture in it; add one or two photos of them, then Run">🩹 Repair with photos of them…</button>

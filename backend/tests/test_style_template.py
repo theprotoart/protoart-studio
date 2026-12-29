@@ -43,7 +43,8 @@ def test_retro_tv_look_and_template():
     rec = app[i:app.index('licence:', i)]
     base = rec[rec.index('prompt: "'):]
     assert base.startswith('prompt: "Make this a still from a late-1970s TV movie.') and len(base) < 560  # short: Klein keeps more
-    assert "Replace their modern clothes with 1970s clothes" in base and "Keep their face, skin colour, hair, beard, expression and pose." in base
+    assert "Replace their modern clothes with 1970s clothes that suit them" in base and "add nothing to the face" in base
+    assert "beard" not in base and "shirt" not in base and "jacket" not in base  # (a woman came out bearded: the word itself pulls)
     assert "set: { keep_faces: true, match_colors: false }" in rec and "rec.set.match_colors === false" in app
     assert "woman" not in base and "satin" not in base and "makeup" not in base
     assert '"Menswear: no makeup"' in rec and '"Glamour: curls and makeup"' in rec 
