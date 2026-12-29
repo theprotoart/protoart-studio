@@ -840,6 +840,12 @@ const CHECK = `
                                { const ed = vm.flow.nodes.filter((x) => x.type === "edit"), pc = vm.flow.nodes.find((x) => x.type === "pic");
                                  if (ed.length !== 3 || !pc || ed.some((e) => !vm.flow.links.some((l) => l.from === pc.id && l.to === e.id)) || ed.some((e) => !(e.prompt || "").includes("only the way it is drawn")))
                                    window.__errors.push("chain-style-ipa: 3 styles template " + JSON.stringify(ed.map((e) => [e.id, (e.prompt || "").slice(0, 30)]))); }
+                               { const base = vm.models.find((m) => m.family === "flux2") || vm.models[0], had = vm.models.slice();
+                                 vm.models = [...had, Object.assign({}, base, { id: "flux2_klein9b_mlx_q4", family: "flux2", label: "FLUX.2 Klein 9B", cached: true })];
+                                 vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("threestyles", false);
+                                 const ms = vm.flow.nodes.filter((x) => x.type === "edit").map((e) => e.model);
+                                 if (ms.length !== 3 || ms.some((m) => m !== "flux2_klein9b_mlx_q4")) window.__errors.push("chain-style-ipa: 3 styles should start on Klein 9B " + JSON.stringify(ms));
+                                 vm.models = had; }
                                await vm.$nextTick(); }],
       ["lineart", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
                                // ✒️ the templates, the 🖌 step's line art settings, and a headless run that saves a see-through PNG
