@@ -7287,7 +7287,7 @@ class Engine:
             import face_points as fp
             import net
             if fp.library_ok() and not fp.ready():
-                fp.ensure(self.emit, allow_download=net.is_online())
+                fp.ensure(self.emit, allow_download=True)
         except Exception as e:  # noqa: BLE001
             print("[face points] not available:", e, flush=True)
 
@@ -11797,11 +11797,16 @@ class Engine:
         import numpy as np
         import face_points as fp
         import net
+        print("[face points] outlines asked for", len(args.get("boxes") or []), "face(s); library:", fp.library_ok(), "model:", fp.ready(), flush=True)
         if not fp.library_ok():
+            try:
+                import ai_edge_litert.interpreter  # noqa: F401
+            except Exception as e:  # noqa: BLE001
+                return {"missing": f"the face points library didn't load ({e})"}
             return {"missing": "the face points library isn't installed"}
         try:
-            if not fp.ensure(self.emit, allow_download=net.is_online()):
-                return {"missing": "the face points model needs the internet once"}
+            if not fp.ensure(self.emit, allow_download=True):
+                return {"missing": "the face points model couldn't be downloaded (Strict offline is on, or no internet)"}
         except Exception as e:  # noqa: BLE001
             return {"missing": str(e)}
         _, image = self._source_picture({"image_id": args.get("image_id"), "path": args.get("path")})

@@ -11826,9 +11826,10 @@ const protoartApp = createApp({
         const r = await call("faceswap_faces", { path: src, init_image: src });
         this.selFaces = { for: src, boxes: ((r && r.faces) || []).map((f) => f.box), parts: [] };
         if (this.selFaces.boxes.length) {  // 🎯 the exact outlines (Google GLR face points; the ovals if it can't run)
-          const o = await call("face_outlines", { path: src, boxes: this.selFaces.boxes }).catch(() => null);
+          const o = await call("face_outlines", { path: src, boxes: this.selFaces.boxes }).catch((e) => ({ missing: String((e && e.message) || e) }));
           if (o && o.faces) this.selFaces.parts = o.faces;
-          else if (o && o.missing && this.selFacePart !== "head") this.status = "🎯 Exact outlines aren't available (" + o.missing + "): using the ovals";
+          this.selFaces.missing = (o && o.missing) || (o && o.faces && !o.faces.some(Boolean) ? "the face points didn't fit these faces" : "");
+          if (this.selFaces.missing) console.warn("[face outlines]", this.selFaces.missing);
         }
         this.status = this.selFaces.boxes.length
           ? `🙂 ${this.selFaces.boxes.length} face${this.selFaces.boxes.length === 1 ? "" : "s"} found (yellow outlines): click the ones to select, ⌥ Option-click to take one away`
@@ -11889,7 +11890,7 @@ const protoartApp = createApp({
       this.selDraw();
       const what = { head: "head and hair", face: "face", eyes: "eyes", mouth: "mouth", nose: "nose" }[part];
       const exact = part !== "head" && (this.selFaces.parts || []).some(Boolean);
-      this.status = `🙂 ${els.length > 1 ? `${els.length} faces': ` : ""}${what} selected${exact ? " (exact outline)" : part !== "head" ? " (an oval: the exact outline isn't available)" : ""}. Now describe the change in 3 · Prompt and press ✨ Edit. ⌥ Option-click a face to take it away.`;
+      this.status = `🙂 ${els.length > 1 ? `${els.length} faces': ` : ""}${what} selected${exact ? " (exact outline)" : part !== "head" ? ` (an oval: the exact outline isn't available${this.selFaces.missing ? ": " + this.selFaces.missing : ""})` : ""}. Now describe the change in 3 · Prompt and press ✨ Edit. ⌥ Option-click a face to take it away.`;
     },
     selFill(pts, sub) {  // fill a closed outline into the painted area (or cut it out)
       const ctx = this.$refs.maskCanvas.getContext("2d");

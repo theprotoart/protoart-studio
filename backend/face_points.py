@@ -72,20 +72,28 @@ def ensure(emit=None, allow_download=True):
         return False
     if not allow_download:
         return False
-    from huggingface_hub import hf_hub_download
+    import net
+    if net.strict:  # Settings → Privacy → Strict offline: nothing is downloaded
+        return False
     d = folder()
     d.mkdir(parents=True, exist_ok=True)
     if emit:
         emit({"type": "status", "msg": f"🎯 Downloading the face points model (one time, ~{DOWNLOAD_MB} MB; Google GLR v4, Apache-2.0)…"})
-    for name, sha in FILES.items():
-        if (d / name).is_file():
-            continue
-        src = hf_hub_download(REPO, f"{SUBDIR}/{name}")
-        if _sha(src) != sha:
-            raise FacePointsError(f"The face points model's {name} didn't match its checksum, so it wasn't used.")
-        tmp = d / (name + ".part")
-        shutil.copyfile(src, tmp)
-        tmp.replace(d / name)
+    was = net.is_online()
+    net.set_online(True)  # (the app opens the connection only while something downloads)
+    try:
+        from huggingface_hub import hf_hub_download
+        for name, sha in FILES.items():
+            if (d / name).is_file():
+                continue
+            src = hf_hub_download(REPO, f"{SUBDIR}/{name}")
+            if _sha(src) != sha:
+                raise FacePointsError(f"The face points model's {name} didn't match its checksum, so it wasn't used.")
+            tmp = d / (name + ".part")
+            shutil.copyfile(src, tmp)
+            tmp.replace(d / name)
+    finally:
+        net.set_online(was)
     return ready()
 
 
