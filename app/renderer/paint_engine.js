@@ -1028,7 +1028,7 @@
       // picture, so flat colour fills and shading drop out); Lines (fewer ↔ more): how faint a line still counts;
       // Detail (clean ↔ detailed): paper grain and speckles smoothed away first; ⬛ Solid blacks: big black areas
       // (hair, shadows) kept too; Colour → the lines keep their own colours
-      const exact = o.method === "exact";
+      const exact = lineartMethod(A, o.method) === "exact";
       // ◑ Darkness → see-through (the mask way: a black layer, the picture inverted as its mask): every pixel keeps
       // as much ink as it is dark, so soft edges, pencil greys and solid blacks all stay exactly; Lines (fewer ↔ more)
       // sets how grey the paper may be and still go see-through (a scan's off-white paper drops out)
@@ -1178,7 +1178,24 @@
     return x.getImageData(0, 0, w, h);
   }
 
-  const Logic = { LOOKS, PAPERS, DEFAULTS, analyse, render, loadImage, pixels, boxBlur, xdog, makeStrokes, rankFilter };
+  // ✒️ which way Separate line art lifts the lines: "exact" (◑ Darkness → see-through) or "find" (🔍 Find the lines);
+  // "auto" (the default): a black-and-white drawing (under 3% of it coloured) gets exact, so every soft edge and
+  // grey stays; a coloured one gets find, as exact would turn its colours into grey ink
+  function lineartMethod(A, method) {
+    if (method === "exact" || method === "find") return method;
+    if (A._lam) return A._lam;
+    const n = A.R.length, step = Math.max(1, Math.floor(n / 60000));
+    let coloured = 0, seen = 0;
+    for (let i = 0; i < n; i += step) {
+      const mx = Math.max(A.R[i], A.G[i], A.B[i]), mn = Math.min(A.R[i], A.G[i], A.B[i]);
+      if (mx - mn > 0.16) coloured++;
+      seen++;
+    }
+    A._lam = coloured / seen < 0.03 ? "exact" : "find";
+    return A._lam;
+  }
+
+  const Logic = { LOOKS, PAPERS, DEFAULTS, analyse, render, lineartMethod, loadImage, pixels, boxBlur, xdog, makeStrokes, rankFilter };
   if (typeof window !== "undefined") window.PaintLogic = Logic;
   if (typeof globalThis !== "undefined") globalThis.PaintLogic = Logic;
 })();

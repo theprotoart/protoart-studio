@@ -80,6 +80,21 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
     assert 90 < r["grey"][3] < 170  # a pencil grey: half see-through (kept, not cut to ink or paper)
 
 
+def test_auto_picks_the_way_by_colour():
+    """✒️ Auto (the default): a black-and-white drawing → ◑ Darkness → see-through; a coloured one → 🔍 Find the lines."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+const g = new Uint8ClampedArray(data); for (let j = 0; j < g.length; j += 4) { const v = (g[j] + g[j + 1] + g[j + 2]) / 3; g[j] = g[j + 1] = g[j + 2] = v; }
+const B = L.analyse({ width: W, height: H, data: g });
+console.log(JSON.stringify({ colour: L.lineartMethod(A, "auto"), bw: L.lineartMethod(B, undefined), forced: L.lineartMethod(B, "find"),
+                             dflt: L.DEFAULTS.method || "auto" }));
+"""
+    r = _run(js)
+    assert r == {"colour": "find", "bw": "exact", "forced": "find", "dflt": "auto"}
+
+
 def test_wired_up():
     app = (R / "app.js").read_text()
     flow = (R / "flow.js").read_text()

@@ -1710,7 +1710,8 @@ const CHECK = `
         await new Promise((r) => setTimeout(r, 400));
         const seg = document.querySelector(".paint-lineart-how");
         if (!seg) { window.__errors.push("paint-lineart-how: no method choice"); return; }
-        seg.querySelectorAll("button")[1].click(); await new Promise((r) => setTimeout(r, 200));
+        if (!/^Auto/.test(seg.querySelector("button.on").textContent.trim())) window.__errors.push("paint-lineart-how: Auto isn't the default");
+        seg.querySelectorAll("button")[2].click(); await new Promise((r) => setTimeout(r, 200));
         const row = document.querySelector(".paint-lineart-row").textContent;
         if (vm.paint.o.method !== "exact" || /Solid blacks/.test(row) || !/as much ink as it is dark/.test(row)) window.__errors.push("paint-lineart-how: Darkness → see-through not chosen (" + vm.paint.o.method + ", disabled " + seg.querySelectorAll("button")[1].disabled + ", look " + vm.paint.look + ")");
       }],

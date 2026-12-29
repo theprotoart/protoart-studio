@@ -97,6 +97,7 @@
         // ⚡ quick first: the picture analysed at a small size so the painting shows at once; the sharp size (for
         // a Retina screen) is analysed a moment later, and each change paints quick, then sharp when you stop
         S.A = L.analyse(L.pixels(S.img, FAST));
+        p.lam = L.lineartMethod(S.A, "auto");  // (✒️ Auto: black-and-white or coloured, shown on the button)
         S.Ab = null;
         const ob = L.pixels(S.img, 1600), oc2 = document.createElement("canvas");  // (sharp at the painting's size on screen)
         oc2.width = ob.width; oc2.height = ob.height; oc2.getContext("2d").putImageData(ob, 0, 0);
@@ -149,6 +150,9 @@
       paintFavStore() { try { localStorage.setItem("protoart.paintFavs", JSON.stringify(this.paintFavs)); } catch (e) { /* private window */ } },
       paintFavLabel(f) { const l = this.PAINT_LOOKS.find((x) => x.id === f.look); return (l ? l.icon + " " : "") + f.name; },
       paintPick(id) { if (this.paint) { this.paint.look = id; this.paint.saved = null; this.paintDraw(true); } },
+      // ✒️ the way Separate line art lifts the lines for this picture (Auto: by whether it's coloured)
+      paintLineartAuto() { return (this.paint && this.paint.lam) || ""; },
+      paintLineartWay() { const m = this.paint && this.paint.o.method; return m === "exact" || m === "find" ? m : this.paintLineartAuto(); },
       paintSet(k, v) { if (this.paint) { this.paint.o[k] = v; this.paint.saved = null; this.paintDraw(); } },
       paintReset() {
         if (!this.paint) return;
