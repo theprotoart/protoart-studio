@@ -3,8 +3,8 @@
 // analysed once; the preview repaints as a slider moves (a newer move cancels the older one); 💾 paints full size.
 // ✨ Make it richer with AI (optional) sends the painting to Image to image for a light redraw in the same look.
 (function () {
-  const S = { img: null, A: null, At: null, token: 0, timer: null };  // (big arrays kept out of Vue's reach)
-  const PREVIEW = 1280, THUMB = 240, FULL = 2400;  // (the preview sharp on a Retina screen)
+  const S = { img: null, A: null, Ab: null, At: null, token: 0, timer: null, sharp: null };  // (big arrays kept out of Vue's reach)
+  const PREVIEW = 1280, FAST = 720, THUMB = 200, FULL = 2400;  // (a quick preview first, then a sharp one for a Retina screen)
   // the sliders everyone sees (plain words at both ends; kinds: only for those looks; not: hidden for those looks)
   const SIMPLE = [
     { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.02, max: 0.98, step: 0.01, kinds: ["stencil", "outline", "lineart"], labels: { outline: ["Darkness", "Light", "Dark"], lineart: ["Lines", "Fewer", "More"] } },
@@ -13,7 +13,7 @@
     { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 3, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
     { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite", "watercolor"] },
     { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 3, step: 0.05, not: ["lineart"], labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
-    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -1, max: 1, step: 0.02, not: ["ink", "sketch", "graphite", "outline"],
+    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -1, max: 1, step: 0.02, not: ["ink", "sketch", "graphite", "outline", "charcoal"],
       labels: { stencil: ["Colour", "Ink only", "Photo colours"], lineart: ["Line colour", "Ink colour", "Their own colours"], engraving: ["Colour", "Black and white", "Hand-tinted"] } },
   ];
   const MORE = [
@@ -35,6 +35,10 @@
         PAINT_LOOKS: (window.PaintLogic || {}).LOOKS || [],
         PAINT_PAPERS: (window.PaintLogic || {}).PAPERS || [],
         PAINT_SIMPLE: SIMPLE, PAINT_MORE: MORE,
+        // ⭐ your saved Paint settings (a look and its sliders, with a name), kept on this Mac
+        paintFavs: (() => { try { return JSON.parse(localStorage.getItem("protoart.paintFavs")) || []; } catch (e) { return []; } })(),
+        paintFavName: null,  // (the name box while saving: null = closed)
+        PAINT_DEFAULTS: (window.PaintLogic || {}).DEFAULTS || {},
       };
     },
     methods: {
@@ -44,18 +48,18 @@
         const last = this.paintLast || {};
         this.paint = { path: "", name: "", look: look || last.look || "oil", o: Object.assign({}, L.DEFAULTS, last.o || {}),
                        busy: false, thumbs: {}, more: false, hold: false, msg: "", saved: null, drag: false };
-        S.img = S.A = S.At = null;
+        S.img = S.A = S.Ab = S.At = null;
         if (path) await this.paintLoad(path);
       },
       paintFromLibrary() {  // 📚 a picture already in the Library
         if (!this.openLibPicker) return;
         this.openLibPicker("🖌 Paint: pick a photo", (r) => { if (this.paint && r && r.path) this.paintLoad(r.path); });
       },
-      paintClose() { S.token++; S.img = S.A = S.At = null; this.paint = null; },
+      paintClose() { S.token++; S.img = S.A = S.Ab = S.At = null; this.paint = null; },
       paintClear() {  // 🗑 start over: the photo and its painting off the canvas (the look and its settings stay)
         const p = this.paint;
         if (!p) return;
-        S.token++; S.img = S.A = S.At = null;
+        S.token++; S.img = S.A = S.Ab = S.At = null;
         Object.assign(p, { path: "", name: "", thumbs: {}, hold: false, msg: "", saved: null, busy: false });
       },
       async paintLoad(path) {
@@ -90,8 +94,10 @@
         const L = window.PaintLogic, p = this.paint;
         p.msg = "Getting the picture ready…";
         await new Promise((ok) => setTimeout(ok, 10));
-        const pv = L.pixels(S.img, PREVIEW);
-        S.A = L.analyse(pv);
+        // ⚡ quick first: the picture analysed at a small size so the painting shows at once; the sharp size (for
+        // a Retina screen) is analysed a moment later, and each change paints quick, then sharp when you stop
+        S.A = L.analyse(L.pixels(S.img, FAST));
+        S.Ab = null;
         const ob = L.pixels(S.img, 1600), oc2 = document.createElement("canvas");  // (sharp at the painting's size on screen)
         oc2.width = ob.width; oc2.height = ob.height; oc2.getContext("2d").putImageData(ob, 0, 0);
         S.orig = oc2.toDataURL("image/jpeg", 0.9);
@@ -99,7 +105,12 @@
         p.msg = "";
         await this.$nextTick();
         this.paintDraw(true);
-        this.paintThumbs();
+        setTimeout(() => {  // (after the quick painting is on screen)
+          if (!this.paint || !S.img) return;
+          S.Ab = L.analyse(L.pixels(S.img, PREVIEW));
+          this.paintRender(true);
+          this.paintThumbs();
+        }, 60);
       },
       async paintThumbs() {  // every look shown on your own photo
         const L = window.PaintLogic, p = this.paint, token = ++S.thumbToken;
@@ -114,6 +125,29 @@
           await new Promise((ok) => setTimeout(ok, 0));
         }
       },
+      // ⭐ saved settings: save the look + sliders under a name, use one again, remove one
+      paintFavStart() { this.paintFavName = `${this.paintLook().label} ${this.paintFavs.filter((f) => f.look === this.paint.look).length + 1}`; },
+      paintFavSave() {
+        const name = String(this.paintFavName || "").trim().slice(0, 40);
+        if (!name || !this.paint) return;
+        const o = Object.assign({}, this.paint.o); delete o.split; delete o.split_at;
+        const i = this.paintFavs.findIndex((f) => f.name === name);
+        const fav = { name, look: this.paint.look, o };
+        if (i >= 0) this.paintFavs.splice(i, 1, fav); else this.paintFavs.push(fav);
+        this.paintFavName = null;
+        this.paintFavStore();
+        this.status = `⭐ Saved “${name}”: pick it any time under ⭐ My settings`;
+      },
+      paintFavUse(f) {
+        if (!this.paint || !f) return;
+        this.paint.look = this.PAINT_LOOKS.some((l) => l.id === f.look) ? f.look : this.paint.look;
+        this.paint.o = Object.assign({}, window.PaintLogic.DEFAULTS, f.o || {});
+        this.paint.saved = null;
+        this.paintDraw(true);
+      },
+      paintFavRemove(f) { this.paintFavs = this.paintFavs.filter((x) => x !== f); this.paintFavStore(); },
+      paintFavStore() { try { localStorage.setItem("protoart.paintFavs", JSON.stringify(this.paintFavs)); } catch (e) { /* private window */ } },
+      paintFavLabel(f) { const l = this.PAINT_LOOKS.find((x) => x.id === f.look); return (l ? l.icon + " " : "") + f.name; },
       paintPick(id) { if (this.paint) { this.paint.look = id; this.paint.saved = null; this.paintDraw(true); } },
       paintSet(k, v) { if (this.paint) { this.paint.o[k] = v; this.paint.saved = null; this.paintDraw(); } },
       paintReset() {
@@ -138,25 +172,28 @@
         const lk = this.paintLook(), k = lk.kind;
         if (sl.kinds) return sl.kinds.includes(k);
         if (sl.not && (sl.not.includes(k) || sl.not.includes(lk.id))) return false;
-        if (sl.strokes) return k === "strokes" || (sl.k === "coverage" && k === "dots") || (sl.k === "length" && (k === "graphite" || lk.scratch));
+        if (sl.strokes) return k === "strokes" || (sl.k === "length" && (k === "graphite" || k === "chalk" || k === "flatbrush" || lk.scratch));
         if (sl.lines) return ["watercolor", "pencil", "ink", "comic", "engrave"].includes(k);
         return true;
       },
       // the preview: repainted a moment after the last change; a newer change cancels this one
       paintDraw(now) {
-        clearTimeout(S.timer);
-        S.timer = setTimeout(() => this.paintRender(), now ? 0 : 40);
+        clearTimeout(S.timer); clearTimeout(S.sharp);
+        S.timer = setTimeout(() => this.paintRender(false), now ? 0 : 40);
       },
-      async paintRender() {
+      async paintRender(sharp) {
         const p = this.paint, cv = this.$refs && this.$refs.paintCanvas;
-        if (!p || !S.A || !cv) return;
+        const A = sharp && S.Ab ? S.Ab : S.A;
+        if (!p || !A || !cv) return;
         const token = ++S.token;
         p.busy = true;
-        // painted at the size it's shown (up to 1.8× the analysis: strokes stay crisp on a big screen)
-        const view = this.$refs.paintView, vw = view ? view.clientWidth - 24 : S.A.w, vh = view ? view.clientHeight - 24 : S.A.h;
-        const k = Math.max(0.5, Math.min(1.8, vw / S.A.w, vh / S.A.h));
-        const out = await window.PaintLogic.render(S.A, p.look, p.o, Math.round(S.A.w * k), Math.round(S.A.h * k), () => S.token !== token || !this.paint);
+        // quick: at the small analysis' size (shown a little enlarged); sharp: at the size it's shown, in screen pixels
+        const view = this.$refs.paintView, vw = view ? view.clientWidth - 24 : A.w, vh = view ? view.clientHeight - 24 : A.h;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const k = A === S.Ab ? Math.max(0.3, Math.min(1, vw * dpr / A.w, vh * dpr / A.h)) : Math.max(0.5, Math.min(1, vw / A.w, vh / A.h));
+        const out = await window.PaintLogic.render(A, p.look, p.o, Math.round(A.w * k), Math.round(A.h * k), () => S.token !== token || !this.paint);
         if (!out || S.token !== token || !this.paint) return;
+        if (!sharp && S.Ab) { clearTimeout(S.sharp); S.sharp = setTimeout(() => { if (S.token === token) this.paintRender(true); }, 350); }
         cv.width = out.width; cv.height = out.height;
         cv.getContext("2d").drawImage(out, 0, 0);
         p.busy = false;

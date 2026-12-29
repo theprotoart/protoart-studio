@@ -1061,3 +1061,10 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .stage3d-box { position: relative; width: min(1500px, 96vw); height: 92vh; border-radius: 10px; overflow: hidden; background: #131316; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
 .stage3d-frame { width: 100%; height: 100%; border: 0; display: block; color-scheme: dark; }
 .stage3d-msg { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: #2a241c; border: 1px solid rgba(255, 176, 60, .6); padding: 8px 14px; border-radius: 8px; color: #f3e6cf; }
+
+/* ⭐ Paint: your saved settings */
+.paint-favs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.paint-favs-h { font-weight: 700; margin-right: 2px; }
+.paint-fav { display: inline-flex; align-items: center; gap: 2px; }
+.paint-fav.on > button.ghost { border-color: #e8c66a; color: #f3d27a; }
+.paint-fav-name { width: 150px; }

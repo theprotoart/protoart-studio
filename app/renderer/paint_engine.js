@@ -12,18 +12,18 @@
   // size: the biggest brush as a share of the picture's long side; layers: brush sizes, coarse → fine (× size);
   // len: stroke length in brush widths; bristles: thin lines per stroke; alpha: paint opacity; bg: what's under it
   const LOOKS = [
-    { id: "oil", icon: "🖼", label: "Oil paint", kind: "strokes", tip: "Soft, blended brush strokes that follow the shapes",
-      size: 0.022, layers: [1, 0.5, 0.25], len: 6, curve: 0.6, bristles: 3, alpha: 0.9, bg: "blur", texture: "canvas", tex: 0.35, sat: 0.08, words: "an oil painting with visible, blended brushstrokes on canvas" },
-    { id: "impasto", icon: "🎨", label: "Thick paint", kind: "strokes", tip: "Thick, raised paint you could touch (impasto)",
-      size: 0.03, layers: [1, 0.55, 0.3], len: 4, curve: 0.35, bristles: 3, alpha: 1, bg: "blur", texture: "canvas", tex: 0.25, sat: 0.12, relief: 1, words: "a thick impasto oil painting, heavy palette-knife texture and raised paint" },
+    { id: "oil", icon: "🖼", label: "Oil paint", kind: "flatbrush", tip: "An alla prima oil painting: flat, square-ended brush marks laid side by side as planes of colour, following the shapes, with bristle streaks and a little raised paint catching the light",
+      size: 0.042, layers: [1, 0.5, 0.26, 0.14], len: 1.8, relief: 0.3, lightK: 1.1, texture: "canvas", tex: 0.12, sat: 0.14, words: "an oil painting with visible, blended brushstrokes on canvas" },
+    { id: "impasto", icon: "🎨", label: "Thick paint", kind: "flatbrush", tip: "Thick impasto paint laid on with a palette knife: big, bold, flat marks of rich colour standing up from the canvas, with ridges and shine you could touch",
+      size: 0.044, layers: [1, 0.5, 0.27, 0.15], len: 1.6, relief: 0.7, lightK: 1.2, shine: 0.2, texture: "canvas", tex: 0.1, sat: 0.2, words: "a thick impasto oil painting, heavy palette-knife texture and raised paint" },
     { id: "watercolor", icon: "💧", label: "Watercolour", kind: "watercolor", tip: "Soft washes of colour that pool at their edges, on white paper",
-      size: 0.006, texture: "paper", tex: 0.32, sat: 0.22, lines: 0.5, fade: 0.45, words: "a watercolour painting, soft washes and pooled edges on textured paper" },
-    { id: "pastel", icon: "🖍", label: "Pastel", kind: "strokes", tip: "Chalky strokes on toned paper, the paper showing through",
-      size: 0.016, layers: [1, 0.55, 0.3], len: 3, curve: 0.25, bristles: 3, alpha: 0.7, bg: "paper", paper: "#e9e2d3", texture: "paper", tex: 0.7, chalk: true, sat: 0.1, words: "a soft pastel drawing, chalky strokes on toned paper" },
-    { id: "colorpencil", icon: "✏️", label: "Colour pencil", kind: "pencil", tip: "Coloured pencil hatching on white paper", color: true,
-      size: 0.006, texture: "paper", tex: 0.5, sat: 0.15, lines: 0.5, words: "a coloured pencil drawing, fine hatching on white paper" },
-    { id: "sketch", icon: "✎", label: "Pencil sketch", kind: "pencil", tip: "A graphite sketch: outlines and soft shading", color: false,
-      size: 0.006, texture: "paper", tex: 0.45, lines: 0.8, words: "a graphite pencil sketch, outlines and soft shading on paper" },
+      size: 0.006, texture: "paper", tex: 0.18, sat: 0.3, lines: 0.6, fade: 0.45, words: "a watercolour painting, soft washes and pooled edges on textured paper" },
+    { id: "pastel", icon: "🖍", label: "Pastel", kind: "chalk", tip: "Soft pastel on toned paper: short, wide chalk strokes in strong colour, laid along the shapes, the paper showing between them and through the chalk's grain",
+      size: 0.016, paper: "#cfc3ad", texture: "paper", tex: 0.3, sat: 0.28, words: "a soft pastel drawing, chalky strokes on toned paper" },
+    { id: "colorpencil", icon: "✏️", label: "Colour pencil", kind: "engrave", scratch: true, pencil: true, color: true, tip: "Coloured pencil on white paper: soft strokes in each area's own colours, laid along the shapes and layered in the shadows, the paper's tooth showing through",
+      size: 0.006, gap: 0.75, weight: 0.6, start: 0.22, len: 4.5, texture: "paper", tex: 0.5, sat: 0.3, lines: 0.45, words: "a coloured pencil drawing, fine hatching on white paper" },
+    { id: "sketch", icon: "✎", label: "Pencil sketch", kind: "engrave", scratch: true, pencil: true, bw: true, tip: "A graphite sketch: light outlines and soft pencil shading laid along the shapes, layered in the shadows, the paper's tooth showing through",
+      size: 0.006, gap: 0.8, weight: 0.55, start: 0.26, len: 4.5, texture: "paper", tex: 0.45, lines: 0.75, words: "a graphite pencil sketch, outlines and soft shading on paper" },
     { id: "ink", icon: "🖋", label: "Pen and ink", kind: "engrave", bw: true, scratch: true, tip: "A pen-and-ink illustration: thousands of short pen strokes in patches that follow the shapes, crossing in the shadows, with solid blacks",
       size: 0.006, gap: 1, weight: 0.8, start: 0.3, len: 5, texture: "paper", tex: 0.25, lines: 1, words: "a pen and ink drawing, crisp black lines and cross-hatching" },
     { id: "engraving", icon: "🪵", label: "Engraving", kind: "engrave", tip: "An old engraved print: fine parallel lines that follow the shapes, thicker in the shadows, cross-hatched in the darks, bold outlines. Colour → hand-tinted, like an old coloured print",
@@ -42,8 +42,8 @@
       size: 0.0022, texture: "none", tex: 0, spray: 0.09, words: "a high-contrast threshold stencil, solid black ink on white, street-art spray stencil" },
     { id: "lineart", icon: "✒️", label: "Separate line art", kind: "lineart", tip: "The drawing's lines on their own, on a see-through background (a transparent PNG), ready to colour underneath in another app. For drawings, comics and sketches; for a photo, try ✎ Pencil outline",
       words: "clean black line art on a white background, crisp outlines, no colour, no shading" },
-    { id: "pointillism", icon: "⚫", label: "Dots", kind: "dots", tip: "Painted with small dots of pure colour (pointillism)",
-      size: 0.007, layers: [1, 0.6], paper: "#f3efe6", texture: "paper", tex: 0.2, sat: 0.25, words: "a pointillist painting made of small dots of pure colour" },
+    { id: "pointillism", icon: "⚫", label: "Dots", kind: "pointil", tip: "Pointillism: the picture made of separate dots of pure colour on light paper, a neighbouring hue now and then, which your eye mixes from a distance",
+      size: 0.007, paper: "#f6f2e8", texture: "paper", tex: 0.12, sat: 0.3, words: "a pointillist painting made of small dots of pure colour" },
   ];
   const PAPERS = [
     { id: "auto", label: "The look's own" }, { id: "canvas", label: "Canvas" }, { id: "paper", label: "Paper" },
@@ -248,7 +248,7 @@
         cr += v; cg += v; cb += v;
         if (look.kind === "dots") {  // ⚫ pure colour: a nudge away from grey, and a neighbour hue now and then
           const j = r();
-          if (j < 0.18 * o.variation) { const t = cr; cr = cg; cg = cb; cb = t; }
+          if (j < 0.05 * o.variation) { const t = cr; cr = cg; cg = cb; cb = t; }
           strokes.push({ dot: true, x: px, y: py, r: R0 * (0.55 + 0.3 * r()), c: [cr, cg, cb] });
           continue;
         }
@@ -258,7 +258,8 @@
           const ii = (cy | 0) * w + (cx | 0);
           let dx = Math.cos(A.ang[ii]), dy = Math.sin(A.ang[ii]);
           if (dx * pdx + dy * pdy < 0) { dx = -dx; dy = -dy; }  // (keep going the same way)
-          const c = look.curve * o.curve;  // how much the stroke bends to follow the picture (0: straight)
+          const ci = Math.min(h - 1, cy | 0) * w + Math.min(w - 1, cx | 0);
+          const c = look.curve * o.curve * Math.min(1, 0.25 + A.coh[ci] * 1.3);  // how much the stroke bends to follow the picture (0: straight; in flat areas less, no curls)
           if (k2) { dx = pdx * (1 - c) + dx * c; dy = pdy * (1 - c) + dy * c; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; }
           const sl = R0 * 0.6;
           const nx = cx + dx * sl, ny = cy + dy * sl;
@@ -351,7 +352,7 @@
   function surface(kind, w, h, scale, seed) {
     const out = new Float32Array(w * h);
     if (kind === "canvas") {
-      const n = fbm(w, h, 6 * scale, seed, 2), f = 2 * Math.PI / Math.max(3, 4.5 * scale);
+      const n = fbm(w, h, 5 * scale, seed, 2), f = 2 * Math.PI / Math.max(2.5, 3.2 * scale);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const i = y * w + x, wx = Math.sin(x * f), wy = Math.sin(y * f);
         out[i] = 0.5 + 0.25 * (Math.abs(wx) - Math.abs(wy)) * (Math.sin((x + y) * f * 0.5) > 0 ? 1 : -1) + (n[i] - 0.5) * 0.5;
@@ -460,58 +461,239 @@
     const E = S ? layer(A, "emb" + tex + texAmt.toFixed(2), () => emboss(S, w, h, 0.9 * texAmt)) : null;
     const sz = Math.max(1, side * look.size * o.brush);
 
-    if (look.kind === "watercolor") {  // 💧 transparent washes on white paper
-      // 1 the picture simplified into flat washes (Kuwahara: areas go flat, edges stay); 2 the washes' edges wobble like
-      // paint that spread on wet paper; 3 the pigment: lighter than the photo, uneven (blooms and back-runs), darker
-      // where it dried at a wash's edge, settling into the paper's tooth in the darks (granulation); 4 the lightest
-      // parts left as bare paper, the picture fading out to paper at its edges (Edges), a light pencil drawing under it
-      // (Outlines) and a few splatters (Variation)
-      const kr = Math.max(2, Math.round(side * 0.0035 * o.brush * (1.7 - Math.min(1.5, o.detail))));
-      const K = layer(A, "wcK" + kr, () => { const k1 = kuwahara(A, w, h, kr); return blurRGB(kuwahara(k1, w, h, Math.max(2, kr * 0.6)), Math.max(1, kr * 0.25)); });
+    if (look.kind === "flatbrush") {  // 🖼 🎨 alla prima oil: flat, square-ended brush marks laid as planes of colour
+      // Coarse to fine (after Hertzmann 1998, with flat brushes): big marks cover everything, smaller ones only where the
+      // painting so far is still far from the picture (so big planes stay big); each mark is a flat, square-ended stroke
+      // along the form in one mixed colour, with bristle streaks; the paint's thickness is kept as a height and lit
+      // from the top left (Thick paint: much thicker, palette-knife marks, with shine)
+      const n = outW * outH, rr = rng(o.seed + 31);
+      const kr = Math.max(2, Math.round(side * 0.0045));
+      const K = layer(A, "fbK" + kr, () => blurRGB(kuwahara(A, w, h, kr), Math.max(1, kr * 0.4)));
       if (abort && abort()) return null;
-      const wob = layer(A, "wcW", () => [fbm(w, h, side / 38, 61, 3), fbm(w, h, side / 38, 62, 3)]);
-      const bloom = layer(A, "wcB" + o.seed, () => fbm(w, h, side / 9, 71 + (o.seed % 97), 3));
-      const gran = layer(A, "wcG", () => fbm(w, h, Math.max(1, side / 420), 81, 2));
-      const KL = layer(A, "wcL" + kr, () => { const q = new Float32Array(w * h); for (let i = 0; i < q.length; i++) q[i] = 0.299 * K.R[i] + 0.587 * K.G[i] + 0.114 * K.B[i]; return q; });
-      const rim = layer(A, "wcR" + kr, () => {  // pigment that dried at a wash's edge: on the darker side of each edge
-        const b = boxBlur(KL, w, h, Math.max(1.5, side / 320)), e = new Float32Array(w * h);
-        for (let i = 0; i < e.length; i++) e[i] = Math.min(1, Math.max(0, (b[i] - KL[i]) * 7));
-        return e;
+      const dirF = layer(A, "mkD2", () => {
+        const c = new Float32Array(w * h), s2 = new Float32Array(w * h);
+        for (let i = 0; i < c.length; i++) { const wt = A.coh[i] * Math.min(1, A.mag[i] * 4); c[i] = Math.cos(2 * A.ang[i]) * wt; s2[i] = Math.sin(2 * A.ang[i]) * wt; }
+        const cb = boxBlur(c, w, h, side / 60), sb = boxBlur(s2, w, h, side / 60), ph = new Float32Array(w * h);
+        for (let i = 0; i < ph.length; i++) ph[i] = 0.5 * Math.atan2(sb[i] + 0.06, cb[i] + 0.03);
+        return ph;
       });
-      const lite = layer(A, "wcH", () => boxBlur(A.Ln, w, h, Math.max(1, side / 500)));
-      const ln = lineAmt > 0 ? xdog(A, Math.max(0.8, side / 1100), 18, 0.55, 10) : null;
-      const fade = o.fade == null ? (look.fade ?? 0.45) : o.fade, amp = side * 0.005, varA = 0.5 + o.variation;
-      const P = [0.985, 0.978, 0.962];
-      px((i, X, Y) => {
-        const xx = X / scale, yy = Y / scale;
-        const fx = xx + (wob[0][i] - 0.5) * amp * 2, fy = yy + (wob[1][i] - 0.5) * amp * 2;
-        let [r, g, b] = tone(A, bilinear(K.R, w, h, fx, fy), bilinear(K.G, w, h, fx, fy), bilinear(K.B, w, h, fx, fy), o);
-        const l = 0.299 * r + 0.587 * g + 0.114 * b;
-        // pigment density: transparent (lighter than the photo), uneven, pooled at edges, granulating in the darks
-        let D = 0.9 + (bloom[i] - 0.5) * 0.6 * varA;
-        D *= 1 + 0.75 * bilinear(rim, w, h, fx, fy);
-        D *= 1 + (gran[i] - 0.5) * 1.6 * Math.max(0.25, texAmt) * (1 - l);
-        D *= 0.86 + 0.14 * l;  // (watercolour never gets as dark as a photo's blacks)
-        r = 1 - (1 - r) * D; g = 1 - (1 - g) * D; b = 1 - (1 - b) * D;
-        // bare paper: the lightest parts, with a ragged edge; and the picture fading out towards its edges
-        let paper = smooth01(0.8, 0.93, lite[i] + (bloom[i] - 0.5) * 0.12);
-        if (fade > 0.01) {
-          const ex = Math.min(xx, w - 1 - xx) / w, ey = Math.min(yy, h - 1 - yy) / h;
-          const m = Math.min(ex, ey) + (wob[0][i] - 0.5) * 0.035;
-          paper = Math.max(paper, 1 - smooth01(0, 0.09 * fade + 0.005, m));
+      const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), Ht = new Float32Array(n);
+      { const ground = layer(A, "fbBg" + kr, () => blurRGB(K, side / 40));  // (a thin, loose underpainting)
+        for (let Y = 0; Y < outH; Y++) for (let X = 0; X < outW; X++) {
+          const i = Math.min(h - 1, (Y / scale) | 0) * w + Math.min(w - 1, (X / scale) | 0), j = Y * outW + X;
+          const t = tone(A, ground.R[i], ground.G[i], ground.B[i], o); R[j] = t[0]; G[j] = t[1]; B[j] = t[2];
+        } }
+      const thick = look.relief || 0.4, sizes = look.layers || [1, 0.55, 0.3];
+      const g0 = Math.max(4, side * look.size * o.brush) * scale;
+      const thr = 0.12 * (1.6 - Math.min(1.5, o.detail));
+      for (let pi = 0; pi < sizes.length; pi++) {
+        const gg = Math.max(2.5, g0 * sizes[pi]), cc = Math.ceil(outW / gg) + 2, rw = Math.ceil(outH / gg) + 2;
+        const order = [];
+        for (let gy = -1; gy < rw; gy++) for (let gx = -1; gx < cc; gx++) order.push([(gx + rr()) * gg, (gy + rr()) * gg]);
+        for (let q = order.length - 1; q > 0; q--) { const z = (rr() * (q + 1)) | 0; const t = order[q]; order[q] = order[z]; order[z] = t; }  // (laid in random order)
+        for (const [cx, cy] of order) {
+          const X0 = Math.min(outW - 1, Math.max(0, cx | 0)), Y0 = Math.min(outH - 1, Math.max(0, cy | 0)), j0 = Y0 * outW + X0;
+          const sx = Math.min(w - 1, Math.max(0, (cx / scale) | 0)), sy = Math.min(h - 1, Math.max(0, (cy / scale) | 0)), i = sy * w + sx;
+          let [cr, cg, cb] = tone(A, K.R[i], K.G[i], K.B[i], o);
+          if (pi > 0 && Math.abs(cr - R[j0]) + Math.abs(cg - G[j0]) + Math.abs(cb - B[j0]) < thr * (1 + pi * 0.3)) continue;
+          const v = (rr() - 0.5) * 0.09 * (0.4 + o.variation), hv = (rr() - 0.5) * 0.04 * (0.4 + o.variation);
+          cr = Math.min(1, Math.max(0, cr + v + hv)); cg = Math.min(1, Math.max(0, cg + v)); cb = Math.min(1, Math.max(0, cb + v - hv));
+          const flat = 1 - Math.min(1, A.coh[i] * 1.5);  // (flat areas: longer, calmer marks in one broad direction, as painters lay a background)
+          const a = dirF[i] + (rr() - 0.5) * (0.3 - 0.12 * flat), ca = Math.cos(a), sa = Math.sin(a);
+          const L = gg * (look.len || 1.6) * (0.7 + rr() * 0.7) * (1 + flat * 1.1) * (o.length || 1), ww = gg * (0.42 + rr() * 0.16);
+          const x0 = cx - ca * L / 2, y0 = cy - sa * L / 2, seedS = rr() * 100, load = 0.75 + rr() * 0.25;
+          const bx0 = Math.max(0, Math.floor(Math.min(x0, x0 + ca * L) - ww - 1)), bx1 = Math.min(outW - 1, Math.ceil(Math.max(x0, x0 + ca * L) + ww + 1));
+          const by0 = Math.max(0, Math.floor(Math.min(y0, y0 + sa * L) - ww - 1)), by1 = Math.min(outH - 1, Math.ceil(Math.max(y0, y0 + sa * L) + ww + 1));
+          const bristle = Math.max(1.2, ww / 4);
+          for (let Y = by0; Y <= by1; Y++) for (let X = bx0; X <= bx1; X++) {
+            const dx = X + 0.5 - x0, dy = Y + 0.5 - y0, along = dx * ca + dy * sa, acr = -dx * sa + dy * ca;
+            if (along < -0.5 || along > L + 0.5) continue;
+            const d = Math.abs(acr);
+            // flat brush: square ends and straight sides (a soft pixel at the edge), the paint thinning towards its end
+            let cv2 = Math.min(1, ww - d + 0.5) * Math.min(1, along + 0.5) * Math.min(1, L - along + 0.5);
+            if (cv2 <= 0) continue;
+            const t = along / L, sv = ((Math.sin(Math.floor(acr / bristle + seedS) * 12.9898 + seedS) * 43758.5453) % 1 + 1) % 1;
+            const dry = t > 0.65 ? smooth01(0.15, 0.55, sv + (1 - t) * 1.4 - 0.2 + load - 0.75) : 1;  // (the end of the stroke drags dry)
+            cv2 *= dry * (0.9 + 0.1 * load);
+            const k = 1 + (sv - 0.5) * 0.08, j = Y * outW + X;
+            R[j] += (cr * k - R[j]) * cv2; G[j] += (cg * k - G[j]) * cv2; B[j] += (cb * k - B[j]) * cv2;
+            const hh = thick * (0.55 + 0.45 * sv) * (0.6 + 0.4 * (1 - t)) * (0.7 + 0.3 * Math.min(1, (ww - d) / 2));  // (ridges along the bristles)
+            Ht[j] = Ht[j] * (1 - cv2 * 0.85) + hh * cv2;
+          }
         }
-        r += (P[0] - r) * paper; g += (P[1] - g) * paper; b += (P[2] - b) * paper;
-        if (ln) { const v = 1 - (1 - ln[i]) * lineAmt * 0.32; r *= v; g *= v; b *= v; }  // (the pencil drawing under the paint)
+        if (abort && abort()) return null;
+      }
+      // the paint's surface lit from the top left (and, for thick paint, a little shine on the ridges)
+      const Hb = boxBlur(Ht, outW, outH, Math.max(1, outW / 800));
+      const sh = (look.shine || 0) * 1;
+      px((i, X, Y) => {
+        const j = Y * outW + X, xm = Math.max(0, X - 1), ym = Math.max(0, Y - 1), xp = Math.min(outW - 1, X + 1), yp = Math.min(outH - 1, Y + 1);
+        const gx = Hb[Y * outW + xp] - Hb[Y * outW + xm], gy = Hb[yp * outW + X] - Hb[ym * outW + X];
+        const lit = 1 - (gx + gy) * 0.9 * (look.lightK || 2.2) * scale ** 0;
+        let r = R[j] * lit, g = G[j] * lit, b = B[j] * lit;
+        if (sh > 0) { const s = Math.max(0, -(gx + gy) * 6 - 0.15) * sh; r += s; g += s; b += s * 0.95; }
         const e = E ? E[i] : 1;
         return [Math.min(1, r * e), Math.min(1, g * e), Math.min(1, b * e)];
       });
-      // splatters: a few drops of the nearby colour
+      return cv;
+    }
+
+    if (look.kind === "chalk" || look.kind === "pointil") {  // 🖍 soft pastel on toned paper · ⚫ pointillist dots
+      const chalk = look.kind === "chalk", n = outW * outH, rr = rng(o.seed + 23);
+      const paper = parseHex(look.paper || (chalk ? "#cfc3ad" : "#f6f2e8"));
+      const R = new Float32Array(n).fill(paper[0]), G = new Float32Array(n).fill(paper[1]), B = new Float32Array(n).fill(paper[2]);
+      const col = layer(A, "mkC" + Math.round(side / 300), () => blurRGB(A, Math.max(1, side / 300)));
+      const tooth = layer(A, "mkT", () => fbm(w, h, Math.max(1, side / 520), 61, 2));
+      const dirF = layer(A, "mkD", () => {
+        const c = new Float32Array(w * h), s2 = new Float32Array(w * h);
+        for (let i = 0; i < c.length; i++) { const wt = A.coh[i] * Math.min(1, A.mag[i] * 4); c[i] = Math.cos(2 * A.ang[i]) * wt; s2[i] = Math.sin(2 * A.ang[i]) * wt; }
+        const cb = boxBlur(c, w, h, side / 40), sb = boxBlur(s2, w, h, side / 40), ph = new Float32Array(w * h);
+        for (let i = 0; i < ph.length; i++) ph[i] = 0.5 * Math.atan2(sb[i] + 0.04, cb[i]);
+        return ph;
+      });
+      const g = Math.max(3, side * (chalk ? 0.012 : 0.0068) * o.brush) * scale, cols = Math.ceil(outW / g) + 2, rows = Math.ceil(outH / g) + 2;
+      const passes = chalk ? [0.75, 0.5, 0.32] : [1, 0.72];
+      for (let pi = 0; pi < passes.length; pi++) {
+        const gg = g * passes[pi] * (chalk ? 1 : 1);
+        const cc = Math.ceil(outW / gg) + 2, rw = Math.ceil(outH / gg) + 2;
+        for (let gy = -1; gy < rw; gy++) for (let gx = -1; gx < cc; gx++) {
+          const cx = (gx + rr()) * gg, cy = (gy + rr()) * gg;
+          const sx = Math.min(w - 1, Math.max(0, (cx / scale) | 0)), sy = Math.min(h - 1, Math.max(0, (cy / scale) | 0)), i = sy * w + sx;
+          if (pi > 0 && A.mag[i] < (chalk ? 0.02 : 0.015) * (1.6 - Math.min(1.5, o.detail)) / pi && (chalk || A.L[i] > 0.35)) continue;  // (dots: the darks get the second pass too)  // (the finer passes only where there's detail)
+          let [cr, cg, cb] = tone(A, col.R[i], col.G[i], col.B[i], o);
+          const v = (rr() - 0.5) * 0.16 * (0.4 + o.variation);
+          if (!chalk) {  // ⚫ pure colour: pushed away from grey, a neighbouring hue now and then (the eye mixes them)
+            const l = 0.299 * cr + 0.587 * cg + 0.114 * cb, k = 1.45;
+            cr = l + (cr - l) * k; cg = l + (cg - l) * k; cb = l + (cb - l) * k;
+            const j = rr();
+            if (j < 0.12 * (0.5 + o.variation)) { cr += 0.12; cb -= 0.08; } else if (j < 0.24 * (0.5 + o.variation)) { cb += 0.12; cr -= 0.08; }
+          }
+          cr = Math.min(1, Math.max(0, cr + v)); cg = Math.min(1, Math.max(0, cg + v)); cb = Math.min(1, Math.max(0, cb + v));
+          if (chalk) {  // 🖍 a short, wide chalk stroke along the shapes
+            const a = dirF[i] + (rr() - 0.5) * 0.5, ca = Math.cos(a), sa = Math.sin(a);
+            const L = gg * (2.4 + rr() * 1.4) * Math.min(2, o.length || 1), ww = gg * (0.6 + rr() * 0.2);
+            const x0 = cx - ca * L / 2, y0 = cy - sa * L / 2;
+            const bx0 = Math.max(0, Math.floor(Math.min(x0, x0 + ca * L) - ww - 1)), bx1 = Math.min(outW - 1, Math.ceil(Math.max(x0, x0 + ca * L) + ww + 1));
+            const by0 = Math.max(0, Math.floor(Math.min(y0, y0 + sa * L) - ww - 1)), by1 = Math.min(outH - 1, Math.ceil(Math.max(y0, y0 + sa * L) + ww + 1));
+            const press = 0.75 + rr() * 0.25, seedS = rr() * 100;
+            { const v2 = (rr() - 0.5) * 0.22; cr = Math.min(1, Math.max(0, cr + v2)); cg = Math.min(1, Math.max(0, cg + v2 * 0.9)); cb = Math.min(1, Math.max(0, cb + v2 * 0.8)); }  // (each stroke a slightly different stick)
+            for (let Y = by0; Y <= by1; Y++) for (let X = bx0; X <= bx1; X++) {
+              const dx = X + 0.5 - x0, dy = Y + 0.5 - y0, t = (dx * ca + dy * sa) / L;
+              if (t < 0 || t > 1) continue;
+              const d = Math.abs(-dx * sa + dy * ca), half = ww * Math.pow(Math.sin(Math.PI * t), 0.3);
+              let cv2 = Math.min(1, half - d + 0.5);
+              if (cv2 <= 0) continue;
+              const ti = Math.min(h - 1, (Y / scale) | 0) * w + Math.min(w - 1, (X / scale) | 0);
+              // the chalk drags into streaks along the stroke (grain across it), and skips the paper's hollows (Texture)
+              const across = (-dx * sa + dy * ca) * 1.3 + seedS, sv = ((Math.sin(Math.floor(across) * 12.9898 + seedS) * 43758.5453) % 1 + 1) % 1;
+              const grainV = 0.6 * sv + 0.4 * tooth[ti] + (press - 0.75) * 0.5;
+              cv2 *= smooth01(0.2 + 0.14 * o.texture, 0.42 + 0.12 * o.texture, grainV) * press;
+              const j = Y * outW + X;
+              R[j] += (cr - R[j]) * cv2; G[j] += (cg - G[j]) * cv2; B[j] += (cb - B[j]) * cv2;
+            }
+          } else {  // ⚫ a round dot with a soft edge
+            const rad = gg * (0.36 + rr() * 0.1);
+            const bx0 = Math.max(0, Math.floor(cx - rad - 1)), bx1 = Math.min(outW - 1, Math.ceil(cx + rad + 1));
+            const by0 = Math.max(0, Math.floor(cy - rad - 1)), by1 = Math.min(outH - 1, Math.ceil(cy + rad + 1));
+            for (let Y = by0; Y <= by1; Y++) for (let X = bx0; X <= bx1; X++) {
+              const cv2 = Math.min(1, rad - Math.hypot(X + 0.5 - cx, Y + 0.5 - cy) + 0.5);
+              if (cv2 <= 0) continue;
+              const j = Y * outW + X;
+              R[j] += (cr - R[j]) * cv2 * 0.95; G[j] += (cg - G[j]) * cv2 * 0.95; B[j] += (cb - B[j]) * cv2 * 0.95;
+            }
+          }
+        }
+        if (abort && abort()) return null;
+      }
+      px((i, X, Y) => {
+        const j = Y * outW + X, e = E ? E[i] : 1;
+        return [Math.min(1, R[j] * e), Math.min(1, G[j] * e), Math.min(1, B[j] * e)];
+      });
+      return cv;
+    }
+
+    if (look.kind === "watercolor") {  // 💧 watercolour built up in transparent glazes, the way a painter does it
+      // The picture is simplified (Kuwahara) and split by brightness into a few glazes, lightest first: each glaze is a
+      // flat, hard-edged wash shape (its edge wobbling, as paint spreads on wet paper) laid over the ones under it, so
+      // the darks build up where they overlap. Each wash is a little darker at its edge where the pigment dried, its
+      // colour bleeds slightly past the shape, the darks granulate in the paper's tooth, the lightest parts are left as
+      // white paper, the picture fades out at its edges (Edges), a light pencil drawing shows under it (Outlines) and
+      // a few drops are splattered (Variation)
+      const kr = Math.max(2, Math.round(side * 0.0048 * o.brush * (1.6 - Math.min(1.5, o.detail))));
+      const K = layer(A, "wcK" + kr, () => blurRGB(kuwahara(kuwahara(A, w, h, kr), w, h, Math.max(2, kr * 0.6)), Math.max(1, kr * 0.3)));
+      if (abort && abort()) return null;
+      const nG = 3 + Math.round(Math.min(1.5, o.detail) * 2);  // (Detail: more glazes)
+      const cuts = Array.from({ length: nG }, (_, k) => 0.86 - (0.7 * k) / (nG - 1 || 1));
+      const gkey = "wcG" + kr + "_" + nG + "_" + o.seed;
+      const G = layer(A, gkey, () => {  // the glazes: per glaze a soft-cornered, hard-edged mask and its dried-edge rim
+        const n = w * h, KL = new Float32Array(n);
+        for (let i = 0; i < n; i++) KL[i] = 0.299 * K.R[i] + 0.587 * K.G[i] + 0.114 * K.B[i];
+        // (brightness spread over the picture's own range, 2nd to 98th percentile: a grey photo still gets white paper)
+        const hist = new Uint32Array(256);
+        for (let i = 0; i < n; i++) hist[Math.min(255, (KL[i] * 255) | 0)]++;
+        let acc = 0, lo = 0, hi = 255;
+        for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc < n * 0.02) lo = v; if (acc < n * 0.98) hi = v; }
+        lo /= 255; hi = Math.max(lo + 0.15, hi / 255);
+        const Ls = boxBlur(KL, w, h, Math.max(1.5, side / 320 * Math.max(0.5, o.brush)));  // (bigger, simpler wash shapes)
+        for (let i = 0; i < n; i++) Ls[i] = Math.min(1, Math.max(0, (Ls[i] - lo) / (hi - lo)));
+        const out = [];
+        for (let k = 0; k < nG; k++) {
+          const nz = fbm(w, h, side / 16, 101 + k * 7 + (o.seed % 50), 2), m = new Float32Array(n);
+          const t = cuts[k], soft = 0.02;
+          for (let i = 0; i < n; i++) m[i] = smooth01(-soft, soft, t - (Ls[i] + (nz[i] - 0.5) * 0.06));
+          // (specks and slivers smaller than a brush mark are cleaned away: clean washes, not a noisy cut-out)
+          const mc = boxBlur(m, w, h, Math.max(1.5, side / 240));
+          for (let i = 0; i < n; i++) m[i] = smooth01(0.38, 0.62, mc[i]);
+          const b = boxBlur(m, w, h, Math.max(1.5, side / 260)), rim = new Float32Array(n);
+          for (let i = 0; i < n; i++) rim[i] = Math.min(1, Math.max(0, (m[i] - b[i]) * 2.4));
+          out.push({ m, rim });
+        }
+        return out;
+      });
+      if (abort && abort()) return null;
+      const tint = layer(A, "wcT" + kr, () => blurRGB(K, Math.max(2, side / 90)));  // (colour bleeds past the shapes)
+      const gran = layer(A, "wcGr", () => fbm(w, h, Math.max(1, side / 380), 81, 2));
+      const bloom = layer(A, "wcB" + o.seed, () => fbm(w, h, side / 10, 71 + (o.seed % 97), 3));
+      const ln = lineAmt > 0 ? xdog(A, Math.max(0.8, side / 1100), 18, 0.55, 10) : null;
+      const brk = ln ? layer(A, "wcBr", () => fbm(w, h, side / 120, 55, 2)) : null;
+      const fade = o.fade == null ? (look.fade ?? 0.45) : o.fade, varA = 0.5 + o.variation;
+      const P = [0.985, 0.978, 0.962], alpha = 0.42;
+      px((i, X, Y) => {
+        const xx = X / scale, yy = Y / scale;
+        // the glaze colour: the picture's colour here, lifted to a mid value (each glaze is transparent; overlaps darken)
+        let [tr, tg, tb] = tone(A, tint.R[i] * 0.5 + K.R[i] * 0.5, tint.G[i] * 0.5 + K.G[i] * 0.5, tint.B[i] * 0.5 + K.B[i] * 0.5, o);
+        const tl = 0.299 * tr + 0.587 * tg + 0.114 * tb, up = Math.min(2.2, 0.62 / Math.max(0.05, tl));
+        tr = Math.min(1, tr * up); tg = Math.min(1, tg * up); tb = Math.min(1, tb * up);
+        let r = P[0], g = P[1], b = P[2];
+        const flow = 0.85 + (bloom[i] - 0.5) * 0.5 * varA;
+        for (let k = 0; k < nG; k++) {
+          const gm = G[k].m[i];
+          if (gm <= 0.002) break;  // (the glazes nest: a darker one only where the lighter ones are)
+          const d = gm * alpha * flow * (1 + 0.9 * G[k].rim[i]);
+          r *= 1 - d * (1 - tr); g *= 1 - d * (1 - tg); b *= 1 - d * (1 - tb);
+          const dk = d * 0.55;  // (each glaze also darkens a little: the darks come from overlapping)
+          r *= 1 - dk * 0.5; g *= 1 - dk * 0.5; b *= 1 - dk * 0.5;
+        }
+        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        const gr = 1 - Math.max(0, gran[i] - 0.5) * 0.4 * Math.max(0.3, texAmt) * (1 - l);  // granulation in the darks (only darker: no white flecks)
+        r *= gr; g *= gr; b *= gr;
+        let paper = 0;
+        if (fade > 0.01) {
+          const ex = Math.min(xx, w - 1 - xx) / w, ey = Math.min(yy, h - 1 - yy) / h;
+          const m = Math.min(ex, ey) + (bloom[i] - 0.5) * 0.04;
+          paper = 1 - smooth01(0, 0.09 * fade + 0.005, m);
+        }
+        r += (P[0] - r) * paper; g += (P[1] - g) * paper; b += (P[2] - b) * paper;
+        if (ln && brk[i] > 0.3) { const v = 1 - (1 - ln[i]) * Math.min(1, lineAmt * 0.75); r *= v; g *= v; b *= v; }  // (a broken pencil line)
+        const e = E ? E[i] : 1;
+        return [Math.min(1, r * e), Math.min(1, g * e), Math.min(1, b * e)];
+      });
       const nd = Math.round(o.variation * 46), rr = rng(o.seed + 5);
       for (let k = 0; k < nd; k++) {
         const sx = rr() * w, sy = rr() * h, j = Math.min(w * h - 1, (sy | 0) * w + (sx | 0));
-        if (lite[j] > 0.9) continue;
+        if (!G[0].m[j]) continue;
         const c = tone(A, K.R[j], K.G[j], K.B[j], o), rad = (0.6 + rr() * 2.4) * side / 900 * scale;
-        x.globalAlpha = 0.35 + rr() * 0.35; x.fillStyle = hex(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8);
+        x.globalAlpha = 0.3 + rr() * 0.35; x.fillStyle = hex(c[0] * 0.85, c[1] * 0.85, c[2] * 0.85);
         x.beginPath(); x.arc(sx * scale, sy * scale, rad, 0, Math.PI * 2); x.fill();
       }
       x.globalAlpha = 1;
@@ -572,6 +754,12 @@
         // (scratchboard / pen illustration: each patch of strokes runs along the shapes, nearby patches turn a little
         // so they read as separate strokes of the pen; darker tones get more strokes, crossing ones, then solid black)
         const ink2 = new Float32Array(outW * outH), rr = rng(o.seed + 11);
+        // ✏️ pencil: soft, see-through strokes that layer (each one darkens what's under it), in graphite grey or the
+        // area's own colour (colour pencil), skipping the paper's hollows (its tooth)
+        const pen = !!look.pencil, nOut = outW * outH;
+        const cR = pen ? new Float32Array(nOut).fill(1) : null, cG = pen ? new Float32Array(nOut).fill(1) : null, cB = pen ? new Float32Array(nOut).fill(1) : null;
+        const tooth = pen ? layer(A, "egTooth", () => fbm(w, h, Math.max(1, side / 700), 59, 2)) : null;
+        const PC = pen && look.color ? layer(A, "egPC", () => blurRGB(A, Math.max(1, side / 400))) : null;
         const g = Math.max(2.6, Math.max(outW, outH) / 420, sp * 0.9 * scale), cols = Math.ceil(outW / g) + 1, rows = Math.ceil(outH / g) + 1;
         const patch = layer(A, "egP" + o.seed, () => fbm(w, h, side / 26, 47 + (o.seed % 31), 2));
         const lenK = Math.min(9, (look.len || 5) * (o.length || 1)), wid = Math.max(0.45, 0.24 * g * wt);
@@ -590,6 +778,11 @@
             const L = g * lenK * (0.6 + rr() * 0.8) * (0.7 + 0.3 * (1 - dk)), ca = Math.cos(a), sa = Math.sin(a);
             const ww = wid * (0.4 + 0.7 * dk) * (0.8 + rr() * 0.4);
             const x0 = cx - ca * L / 2, y0 = cy - sa * L / 2;
+            let sc = null;  // (✏️ the stroke's colour: graphite, or the area's own colour a little deeper)
+            if (pen) {
+              if (PC) { const t = tone(A, PC.R[i], PC.G[i], PC.B[i], o), k = 0.82 - 0.35 * dk; sc = [t[0] * k, t[1] * k, t[2] * k]; }
+              else { const gv = 0.42 - 0.25 * dk; sc = [gv, gv, gv * 1.03]; }
+            }
             const bx0 = Math.max(0, Math.floor(Math.min(x0, x0 + ca * L) - ww - 1)), bx1 = Math.min(outW - 1, Math.ceil(Math.max(x0, x0 + ca * L) + ww + 1));
             const by0 = Math.max(0, Math.floor(Math.min(y0, y0 + sa * L) - ww - 1)), by1 = Math.min(outH - 1, Math.ceil(Math.max(y0, y0 + sa * L) + ww + 1));
             for (let Y = by0; Y <= by1; Y++) for (let X = bx0; X <= bx1; X++) {
@@ -597,10 +790,27 @@
               if (t < 0 || t > 1) continue;
               const d = Math.abs(-dx * sa + dy * ca), half = ww * Math.sqrt(Math.sin(Math.PI * t));  // (tapered at both ends)
               const cv2 = half - d + 0.5;
-              if (cv2 > 0) { const j = Y * outW + X; ink2[j] = Math.max(ink2[j], Math.min(1, cv2)); }
+              if (cv2 > 0) {
+                const j = Y * outW + X;
+                if (pen) {
+                  const ti = Math.min(h - 1, (Y / scale) | 0) * w + Math.min(w - 1, (X / scale) | 0);
+                  const a2 = Math.min(1, cv2) * 0.5 * (0.45 + 0.75 * tooth[ti]);
+                  cR[j] *= 1 - a2 * (1 - sc[0]); cG[j] *= 1 - a2 * (1 - sc[1]); cB[j] *= 1 - a2 * (1 - sc[2]);
+                } else ink2[j] = Math.max(ink2[j], Math.min(1, cv2));
+              }
             }
           }
           if (abort && abort()) return null;
+        }
+        if (pen) {  // ✏️ the layered strokes on white paper, light pencil outlines over them
+          px((i, X, Y) => {
+            const j = Y * outW + X;
+            let r = P[0] * cR[j], g = P[1] * cG[j], b = P[2] * cB[j];
+            if (ln) { const v = 1 - (1 - ln[i]) * Math.min(1, lineAmt) * 0.55 * (0.5 + 0.6 * tooth[i]); r *= v; g *= v; b *= v; }
+            const gr = grain ? 1 + (grain[i] - 0.5) * 0.06 * texAmt : 1;
+            return [r * gr, g * gr, b * gr];
+          });
+          return cv;
         }
         px((i, X, Y) => {
           const dk = Math.min(1, Math.pow(Math.max(0, 1 - T[i]), 1.05) * (0.6 + 0.4 * hz));

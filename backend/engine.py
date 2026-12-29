@@ -9774,6 +9774,9 @@ class Engine:
                 ref_imgs.append(ImageOps.exif_transpose(Image.open(pictures.prepare(r))))
             except Exception:
                 raise UserError(f"Couldn't read the extra picture: {os.path.basename(r)}")
+        if args.get("recipe") == "tf_style_transfer" and args.get("style_swatch") and ref_imgs:
+            import style_swatch  # 🎨 the style picture as cut-up swatches: its look, none of its subject (hair, face…)
+            ref_imgs[0] = style_swatch.swatch(ref_imgs[0], seed=args.get("seed") or 0)
         if (args.get("recipe") in PERSON_RECIPES + ("into_pose",) and ref_imgs and combine is None
                 and "birthmark" not in prompt.lower() and args.get("swap_face_items", False)):
             # 🕶 swaps used to keep the old person's glasses (or drop the new one's), invent glasses, or lose vitiligo

@@ -2260,7 +2260,8 @@
                 <option v-for="l in PAINT_LOOKS" :key="l.id" :value="l.id">{{ l.icon }} {{ l.label }}</option>
               </select>
               <label class="check" title="The photo across one side of a slanted line, the painting or drawing across the other: a before / after in one picture (great for thumbnails)"><input type="checkbox" :checked="!!(n.paintOpts && n.paintOpts.split)" @change="n.paintOpts = { ...(n.paintOpts || {}), split: $event.target.checked }; flowSave()"> ◩ Half photo, half {{ ['strokes', 'dots'].includes((PAINT_LOOKS.find((l) => l.id === (n.look || 'oil')) || {}).kind) ? 'painting' : 'drawing' }}</label>
-              <template v-if="n.look === 'lineart'">
+              <label v-if="paintFavs.length" class="fn-paint-fav" title="Your ⭐ saved Paint settings: the look and its sliders">⭐ <select @change="(e) => { const f = paintFavs[+e.target.value]; if (f) { n.look = f.look; n.paintOpts = { ...f.o }; flowSave(); } e.target.value = ''; }"><option value="">Use my saved settings…</option><option v-for="(f, fi) in paintFavs" :key="f.name" :value="fi">{{ paintFavLabel(f) }}</option></select></label>
+            <template v-if="n.look === 'lineart'">
                 <label class="fn-paint-lines" title="How faint a line still counts: more to the right">✒️ Lines <span class="hint">fewer</span> <input type="range" min="0.02" max="0.98" step="0.01" :value="(n.paintOpts && n.paintOpts.level) ?? 0.5" @change="n.paintOpts = { ...(n.paintOpts || {}), level: +$event.target.value }; flowSave()"> <span class="hint">more</span></label>
                 <label class="check" title="On: only the lines, on a see-through background (a transparent PNG). Off: black lines on white paper"><input type="checkbox" :checked="!(n.paintOpts && n.paintOpts.clear === false)" @change="n.paintOpts = { ...(n.paintOpts || {}), clear: $event.target.checked, sheet: '#ffffff' }; flowSave()"> See-through background</label>
                 <label class="check" title="On: big solid black areas (hair, shadows, filled shapes) are kept with the lines. Off: only lines"><input type="checkbox" :checked="!(n.paintOpts && n.paintOpts.solid === false)" @change="n.paintOpts = { ...(n.paintOpts || {}), solid: $event.target.checked }; flowSave()"> ⬛ Solid blacks</label>
@@ -9671,6 +9672,20 @@
             <span v-else class="paint-look-ph">{{ l.icon }}</span>
             <span class="paint-look-name">{{ l.label }}</span>
           </button>
+        </div>
+        <div class="paint-favs">
+          <span class="paint-favs-h" title="Settings you saved: a look with its sliders. Click one to use it again">⭐ My settings</span>
+          <span v-for="f in paintFavs" :key="f.name" class="paint-fav" :class="{on: paint.look === f.look && JSON.stringify(Object.assign({}, paint.o, {split: false, split_at: 0.5})) === JSON.stringify(Object.assign({}, PAINT_DEFAULTS, f.o, {split: false, split_at: 0.5}))}">
+            <button class="ghost small" :disabled="!paint.name" @click="paintFavUse(f)" :title="'Use ' + f.name + ' again'">{{ paintFavLabel(f) }}</button><button class="link small" @click="paintFavRemove(f)" :title="'Remove ' + f.name + ' (your pictures stay)'">✕</button>
+          </span>
+          <span v-if="!paintFavs.length" class="hint">none yet: set a look the way you like it, then save it</span>
+          <template v-if="paintFavName === null">
+            <button class="link small" :disabled="!paint.name" @click="paintFavStart()" title="Save this look with its sliders under a name, to use again on other pictures (and in Chain's 🖌 step)">＋ Save these settings</button>
+          </template>
+          <template v-else>
+            <input class="paint-fav-name" v-model="paintFavName" maxlength="40" @keydown.enter="paintFavSave()" @keydown.esc="paintFavName = null" aria-label="A name for these settings">
+            <button class="ghost small" @click="paintFavSave()">Save</button><button class="link small" @click="paintFavName = null">cancel</button>
+          </template>
         </div>
         <div class="paint-step"><b>2</b> Adjust <span class="hint">(optional)</span> <button class="link small" :disabled="!paint.name" @click="paintReset()" title="Back to the look's own settings">↺ reset</button></div>
         <template v-for="sl in PAINT_SIMPLE" :key="sl.k">
