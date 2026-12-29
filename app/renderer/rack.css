@@ -3960,3 +3960,16 @@ button.cmp-key.add { opacity: .75; }
 /* 🙂 Chain → Select: a part of every face */
 .fn-faceparts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
 .fn-faceparts .chip { font-size: 11px; padding: 2px 8px; }
+
+/* 📚 Chain templates: one row of kinds (tabs) with the search beside them, then the templates */
+.flow-tpl-tabs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 2px; }
+.flow-tpl-tab { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; white-space: nowrap; }
+.flow-tpl-tab small { font-size: 10.5px; opacity: .65; margin-left: 2px; }
+.flow-tpl-tab.on { box-shadow: 0 0 0 2px #e8a33c inset; color: #ffd38a; }
+.flow-tpl-tab.aside { opacity: .9; font-style: normal; }
+.flow-tpl-top { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+.flow-tpl-top .flow-tpl-q { flex: 0 1 420px; height: 30px; margin: 0; }
+.flow-tpl-top .flow-tpl-close { margin-left: auto; }
+.flow-tpl-tabs.in-empty { justify-content: center; max-width: 900px; margin: 10px auto 0; }
+.flow-tpl-about { grid-column: 1 / -1; margin: 0 0 2px; }
+.flow-tpl-h { grid-column: 1 / -1; margin: 8px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #e8a33c; font-weight: 600; }

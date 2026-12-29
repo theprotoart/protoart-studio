@@ -393,7 +393,19 @@ const CHECK = `
                                   vm.flowUi.ctx = { x: 60, y: 40, node: n.id }; }],
       ["flow-edit-speed", (vm) => { vm.tab = "flow"; vm.flowTemplate("swapanything", false); const e = vm.flow.nodes.find((x) => x.type === "edit"); e.speed = "fast"; }],
       ["flow-colours", (vm) => { vm.tab = "flow"; vm.flowTemplate("poseoutfit", false); ["yellow", "blue", "red", "green", "purple", "orange"].forEach((c, i) => { if (vm.flow.nodes[i]) vm.flow.nodes[i].color = c; }); }],
-      ["flow-tpl-expand", (vm) => { vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.tpl = true; vm.flow.tplCat = "expand"; }],
+      ["flow-tpl-groups", async (vm) => {  // 📚 a big kind (Style & look) under headings, every template once; a search has none
+        vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.tpl = true; vm.flowUi.tplQ = ""; vm.flow.tplCat = "style";
+        await new Promise((r) => setTimeout(r, 300));
+        const hs = [...document.querySelectorAll(".flow-tpl-h")].map((h) => h.textContent.trim());
+        const n = vm.FLOW_TEMPLATES.filter((t) => t.cat === "style").length;
+        if (hs.length < 4 || hs.includes("More")) window.__errors.push("flow-tpl-groups: headings " + hs.join(", "));
+        if (document.querySelectorAll(".flow-templates .flow-tpl").length !== n) window.__errors.push("flow-tpl-groups: not every Style template shown once");
+        vm.flowUi.tplQ = "pencil"; await new Promise((r) => setTimeout(r, 200));
+        if (document.querySelectorAll(".flow-tpl-h").length) window.__errors.push("flow-tpl-groups: headings while searching");
+        vm.flowUi.tplQ = ""; vm.flow.tplCat = "faces";
+      }],
+      ["flow-tpl-expand", (vm) => { vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.tpl = true; vm.flow.tplCat = "bigger";
+                                    vm.$nextTick(() => { if (!vm.flowTplShown().some((t) => t.id === "widen" || /outpaint|wider/i.test(t.label + t.tip))) window.__errors.push("flow-tpl-expand: no expand templates under Bigger & wider"); }); }],
       ["flow-preset-del", (vm) => { vm.tab = "flow"; vm.flowTemplate("swapanything", false);
                                     vm.editPresets = [{ name: "Cartoon to real", settings: {} }, { name: "A very long preset name that has to be cut short", settings: {} }];
                                     const e = vm.flow.nodes.find((x) => x.type === "edit"); vm.flowUi.editDel = e.id; vm.flowUi.editDelAsk = "Cartoon to real"; }],
@@ -1150,7 +1162,7 @@ const CHECK = `
                                  const st = vm.flow.nodes.find((n) => n.type === "stack");
                                  if (!st || !vm.flow.links.some((l) => l.to === st.id && l.port === "l1")) window.__errors.push("chain-layers: the template's layer isn't cabled into Stack");
                                  if (st) { st.layerCount = 3; vm.flowSetLayerOpt(st, 1, "dx", 0.2); }
-                                 if (!vm.FLOW_TPL_CATS.some((c) => c.id === "layers")) window.__errors.push("chain-layers: no Layers template group"); }],
+                                 if ((vm.FLOW_TEMPLATES.find((x) => x.id === "peellayers") || {}).cat !== "mockup") window.__errors.push("chain-layers: the layers templates aren't under Mockups & layers"); }],
       ["chain-compare-zoom", (vm) => { vm.queue = []; vm.dropAdd.files = null; vm.error = ""; vm.tab = "flow"; vm.flow.tpl = false;
                                        vm.flowUi.cmp = { a: "/tmp/a.png", b: "/tmp/b.png", x: 40, z: 1, tx: 0, ty: 0, title: "Edit with words" };
                                        setTimeout(() => {

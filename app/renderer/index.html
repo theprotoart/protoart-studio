@@ -1815,20 +1815,26 @@
       <button v-if="!flow.full" class="link small flow-allsteps" @click="flowUi.allSteps = !flowUi.allSteps" :title="flowUi.allSteps ? 'Just the steps most chains are made of' : 'Every kind of step: Hi-res fix, Select, Style transfer, Expand, Face detail, Fix hands, Relight, Describe, Prompt list and more tools'">{{ flowUi.allSteps ? '▴ fewer steps' : '▾ all steps' }}</button>
     </div>
     <div v-if="flow.tpl" class="flow-templates" @click="flowUi.mineCtx = null">
-      <button class="ghost small flow-tpl-close" @click="flow.tpl = false" title="Close the templates (📚 Templates opens them again)">✕ Close</button>
+      <div class="flow-tpl-top">
+        <input class="flow-tpl-q" v-model="flowUi.tplQ" placeholder="🔍 Find a template (depth, face, pose, upscale…)" aria-label="Find a template">
+        <button class="ghost small flow-tpl-close" @click="flow.tpl = false" title="Close the templates (📚 Templates opens them again)">✕ Close</button>
+      </div>
       <label v-if="flow.nodes.length" class="check flow-tpl-add" title="On: the template or ⭐ saved chain you click goes under the steps already on the canvas, so two can be stacked (a real-to-cartoon chain, then a pose chain). Off: it replaces them."><input type="checkbox" v-model="flow.tplAdd" @change="flowTplPref('flowTplAdd', flow.tplAdd)"> ＋ Keep the steps already on the canvas (add it below them; off: it replaces them)</label>
       <label v-if="flow.nodes.length && flow.tplAdd" class="check flow-tpl-add" title="On: the template's first 🖼 Picture is replaced by a cable from the last picture of the chain already on the canvas (the step whose Out goes nowhere)"><input type="checkbox" :checked="flow.tplJoin === true" @change="flow.tplJoin = $event.target.checked; flowTplPref('flowTplJoin', flow.tplJoin)"> 🔗 Start it from the last picture on the canvas</label>
-      <div class="flow-tpl-cats">
-        <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" :class="{on: flow.tplCat === c.id}" @click="flow.tplCat = c.id">
-          <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
+      <div class="flow-tpl-tabs" role="tablist">
+        <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="flow-tpl-tab" role="tab" :class="{on: !(flowUi.tplQ || '').trim() && ({ expand: 'bigger', layers: 'mockup' }[flow.tplCat] || flow.tplCat) === c.id, aside: c.id === 'mine' || c.id === 'bymodel'}"
+                @click="flow.tplCat = c.id; flowUi.tplQ = ''" :title="c.text"><span>{{ c.icon }}</span>{{ c.label }}<small v-if="flowTplCount(c.id)">{{ flowTplCount(c.id) }}</small></button>
       </div>
+      <p v-if="!(flowUi.tplQ || '').trim() && FLOW_TPL_CATS.find((c) => c.id === ({ expand: 'bigger', layers: 'mockup' }[flow.tplCat] || flow.tplCat))" class="hint flow-tpl-about">{{ FLOW_TPL_CATS.find((c) => c.id === ({ expand: 'bigger', layers: 'mockup' }[flow.tplCat] || flow.tplCat)).text }}</p>
       <div v-if="flow.tplCat === 'bymodel'" class="flow-tpl-models">
         <button v-for="m in FLOW_TPL_MODELS" :key="m.id" class="ghost small" :class="{on: (flowUi.tplModel || 'klein') === m.id}" @click="flowUi.tplModel = m.id" :title="m.about">
           {{ m.label }} <span :class="flowTplModelHave(m.id) ? 'have' : 'need'">{{ flowTplModelHave(m.id) ? '✓' : '⤓' }}</span></button>
         <p class="hint">{{ (FLOW_TPL_MODELS.find((m) => m.id === (flowUi.tplModel || 'klein')) || {}).about }}<template v-if="!flowTplModelHave(flowUi.tplModel || 'klein')"> · Not on this Mac yet: get it in 📦 Models (a chain opened without it uses the closest model you have and shows ⚠ on its step).</template></p>
       </div>
-      <input class="flow-tpl-q" v-model="flowUi.tplQ" placeholder="🔍 Find a template (depth, reference, face, pose, upscale…)" aria-label="Find a template">
-      <button v-for="t in flowTplShown()" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+      <template v-for="g in flowTplGrouped()" :key="'g' + g.h">
+        <h4 v-if="g.h" class="flow-tpl-h">{{ g.h }}</h4>
+        <button v-for="t in g.items" :key="t.id" class="flow-tpl" @click="flowTemplate(t.id)" :title="t.tip"><b>{{ t.icon }} {{ t.label }}</b><small>{{ t.tip }}</small></button>
+      </template>
       <p v-if="flowUi.tplQ && !flowTplShown().length" class="hint">No template has those words: try fewer, or pick a kind above.</p>
       <template v-if="flow.tplCat === 'mine' && !(flowUi.tplQ || '').trim()">
         <div v-if="flowUi.mineFolder" class="flow-folder-bar" :class="{over: flowUi.mineOver && flowUi.mineOver.name === '🏠'}" @dragover="flowMineHomeOver" @drop="flowMineHomeDrop"
@@ -2073,17 +2079,17 @@
         </svg>
         <div v-if="!flow.nodes.length" class="flow-empty">
           <p class="flow-recipe-line"><b>A chain is a recipe.</b> Each step takes the picture from the step before it, changes it, and hands it on. <b>▶ Run chain</b> makes them in order, and every picture lands in the Library.</p>
-          <div class="flow-start">
+          <div v-if="!flow.tpl" class="flow-start">
             <button class="flow-start-card" @click.stop="flow.tpl = true; flowMineLoad()" @dblclick.stop><span>📚</span><b>Start from a template</b><small>a ready-made chain: pick one, add your picture, run</small></button>
             <button class="flow-start-card" @click.stop="flowStartWith('picture')" @dblclick.stop><span>🖼</span><b>Start from a picture</b><small>one of yours (or drop it here), then ＋ what to do with it</small></button>
             <button class="flow-start-card" @click.stop="flowStartWith('words')" @dblclick.stop><span>✨</span><b>Start from words</b><small>a new picture from a prompt, then ＋ what comes next</small></button>
           </div>
+          <template v-if="!flow.tpl">  <!-- (with the templates open above, not twice) -->
           <p class="hint">Or jump to a kind of template:</p>
-          <div class="flow-tpl-cats in-empty">
-            <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="i2i-group" @click.stop="flow.tplCat = c.id; flow.tpl = true; flowMineLoad()" @dblclick.stop>
-              <span class="ig-icon">{{ c.icon }}</span><b>{{ c.label }}</b><small>{{ c.text }}</small></button>
+          <div class="flow-tpl-tabs in-empty">
+            <button v-for="c in FLOW_TPL_CATS" :key="c.id" class="flow-tpl-tab" :class="{aside: c.id === 'mine' || c.id === 'bymodel'}" @click.stop="flow.tplCat = c.id; flow.tpl = true; flowMineLoad()" @dblclick.stop :title="c.text"><span>{{ c.icon }}</span>{{ c.label }}</button>
           </div>
-          <button class="ghost" @click.stop="flow.tpl = true; flowMineLoad()" @dblclick.stop>All templates…</button>
+          </template>
         </div>
         <div v-if="flow.menu" class="flow-menu" :style="{left: flow.menu.x + 'px', top: flow.menu.y + 'px'}" @pointerdown.stop @dblclick.stop>
           <input ref="flowMenuQ" v-model="flow.menuQ" placeholder="Add a step… (type to search)" @keydown.enter.prevent="flowMenuPick(flowMenuItems()[0])" @keydown.esc="flow.menu = null">

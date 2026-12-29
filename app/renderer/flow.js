@@ -112,20 +112,34 @@
   };
   const GROUPS = [{ id: "start", label: "Start" }, { id: "change", label: "Change" }, { id: "finish", label: "Finish" }];
   // 📚 the templates by what you want to do (like Image to image's four big choices)
-  const TPL_CATS = [
+  const TPL_CATS = [  // (one row of tabs; the description is each tab's tip)
     { id: "mine", icon: "⭐", label: "My chains", text: "Saved by you, and workflows you opened" },
     { id: "faces", icon: "👤", label: "Faces & people", text: "Swap faces or heads, poses, portraits" },
     { id: "fix", icon: "🩹", label: "Fix & restore", text: "Hands, faces, old photos, one thing" },
     { id: "style", icon: "🎨", label: "Style & look", text: "Copy a style, a new look" },
     { id: "make", icon: "✨", label: "Make & refine", text: "New pictures, old model → new" },
-    { id: "bigger", icon: "⬆", label: "Bigger", text: "Upscale with detail" },
+    { id: "bigger", icon: "⬆", label: "Bigger & wider", text: "Upscale with detail, more picture around it (outpaint)" },
     { id: "lines", icon: "✒️", label: "Line art & colouring", text: "Separate the lines, colouring pages, ink a sketch, colour it in" },
-    { id: "mockup", icon: "🧥", label: "Mockups & perspective", text: "3D T-shirts, billboards, new angles, straighten" },
+    { id: "mockup", icon: "🧥", label: "Mockups & layers", text: "3D T-shirts, billboards, new angles, straighten; peel parts off onto layers" },
     { id: "depth", icon: "🌊", label: "Depth", text: "Layout, lens blur, fog, 3-D" },
     { id: "bymodel", icon: "🧠", label: "By model", text: "What each model can do" },
-    { id: "expand", icon: "↔", label: "Expand canvas", text: "More picture around it (outpaint)" },
-    { id: "layers", icon: "🧅", label: "Layers", text: "Peel parts off, change each, stack them back" },
   ];
+  // 📚 the bigger kinds in smaller groups, each under a heading (a template not listed goes under “More”)
+  const TPL_GROUPS = {
+    faces: [["Swap a person or character", ["swapperson", "swapsmart", "swapbody", "charswap", "replacesubject", "swapanything"]],
+            ["Faces and heads", ["faceswap", "faceblend", "headswap", "copyexpr", "portrait"]],
+            ["Groups of people", ["addperson", "faceeach", "three_people"]],
+            ["Poses and outfits", ["copyposesimple", "copypose", "faceposed", "posestyle", "poseoutfit"]]],
+    fix: [["Hands, feet and faces", ["fixhandsfaces", "fixfeet", "fixlimbs", "facerepair"]],
+          ["Old photos", ["restore", "restorefull", "adonis"]],
+          ["Change or remove one thing", ["snapback", "inpaint", "inpaintfast", "removething", "paintrefine"]],
+          ["Cut out", ["removebg", "product"]]],
+    style: [["Copy a style", ["styleeasy", "style", "styletransfer", "stylewords", "img2img", "threestyles", "moodlook", "moodmake"]],
+            ["A new look", ["restyle", "retrotv", "reimagine", "mossedit"]],
+            ["Sketch and pencil", ["sketchrender", "sketchflat", "photopencil", "photopencilsplit"]],
+            ["Recolour", ["colourlayer", "recolour"]],
+            ["Hidden pictures", ["hidden", "illusionclip", "qrklein"]]],
+  };
   // 🧠 Templates by model: the model a template likes best (its steps' prefer lists) -> one of these
   const TPL_MODELS = [
     { id: "klein", label: "FLUX.2 Klein", test: /klein|^flux2$/, about: "Fast editing with words and pictures: swaps, poses, repairs, styles" },
@@ -299,7 +313,7 @@
       steps: [{ type: "pic", at: [0, 0], name: "the picture" }, { type: "pic", at: [0, 1], name: "the face" },
               { type: "faceswap", at: [1, 0] }, { type: "facedetail", strength: 0.3, prefer: ["zimage", "ernie", "flux", "sdxl", "sd15"], at: [2, 0] },
               { type: "tool", tool: "enhance", at: [3, 0] }], links: [[0, 2], [1, 2, "face"], [2, 3], [3, 4]] },
-    { id: "peellayers", cat: "layers", icon: "🧅", label: "Change the person and the background apart, then put them back", tip: "The person is peeled off as a layer and the background filled in behind them; each is changed on its own (the person's outfit with Edit with words, the background redrawn as a new place), then 🧩 Stack layers puts the person back on the new background, with their outline kept. Say what to peel off and what to change in each step; move or size the person in Stack layers",
+    { id: "peellayers", cat: "mockup", icon: "🧅", label: "Change the person and the background apart, then put them back", tip: "The person is peeled off as a layer and the background filled in behind them; each is changed on its own (the person's outfit with Edit with words, the background redrawn as a new place), then 🧩 Stack layers puts the person back on the new background, with their outline kept. Say what to peel off and what to change in each step; move or size the person in Stack layers",
       steps: [{ type: "pic", at: [0, 0], name: "the picture" },
               { type: "peel", at: [1, 0], describe: "the person", peelOut: "layer" },
               { type: "peel", at: [1, 1], describe: "the person", peelOut: "rest" },
@@ -307,7 +321,7 @@
               { type: "edit", at: [2, 1], prefer: ["flux2_klein_mlx_q4"], prompt: "Make it a snowy city street at night, keep the layout." },
               { type: "stack", at: [3, 0], layerCount: 1 }],
       links: [[0, 1], [0, 2], [1, 3], [2, 4], [4, 5], [3, 5, "l1"]] },
-    { id: "peelmove", cat: "layers", icon: "🧩", label: "Peel something off, restyle it, and move it", tip: "What you name is peeled off as a layer, the picture filled in behind it; the layer gets a new look (Adjust) and 🧩 Stack layers puts it back where you like (move and size it there), with a layered .psd beside the picture for Photoshop",
+    { id: "peelmove", cat: "mockup", icon: "🧩", label: "Peel something off, restyle it, and move it", tip: "What you name is peeled off as a layer, the picture filled in behind it; the layer gets a new look (Adjust) and 🧩 Stack layers puts it back where you like (move and size it there), with a layered .psd beside the picture for Photoshop",
       steps: [{ type: "pic", at: [0, 0], name: "the picture" },
               { type: "peel", at: [1, 0], describe: "the car", peelOut: "layer" },
               { type: "peel", at: [1, 1], describe: "the car", peelOut: "rest" },
@@ -479,15 +493,15 @@
     { id: "product", cat: "fix", icon: "💡", label: "Product shot: cut out + relight", tip: "The subject cut out of its background, then lit like a studio photo",
       steps: [{ type: "pic" }, { type: "tool", tool: "cutout" }, { type: "relight", prompt: "soft studio light from the left, clean background" }], links: [[0, 1], [1, 2]] },
     // ↔ Expand canvas: more picture around it, the new part filled in to match (FLUX.2 Klein's outpaint LoRA)
-    { id: "expand", cat: "expand", icon: "↔", label: "Make it wider (outpaint)", tip: "More picture on the left and right, filled in to match: a portrait becomes a wider scene",
+    { id: "expand", cat: "bigger", icon: "↔", label: "Make it wider (outpaint)", tip: "More picture on the left and right, filled in to match: a portrait becomes a wider scene",
       steps: [{ type: "pic" }, { type: "expand", sides: "wide", amount: 256 }], links: [[0, 1]] },
-    { id: "expandtall", cat: "expand", icon: "↕", label: "Make it taller", tip: "More picture above and below, filled in to match: room for the sky, the feet, or a phone-shaped picture",
+    { id: "expandtall", cat: "bigger", icon: "↕", label: "Make it taller", tip: "More picture above and below, filled in to match: room for the sky, the feet, or a phone-shaped picture",
       steps: [{ type: "pic" }, { type: "expand", sides: "tall", amount: 256 }], links: [[0, 1]] },
-    { id: "expandall", cat: "expand", icon: "⛶", label: "Zoom out (all sides)", tip: "More picture on every side, as if the camera stepped back. Say what's around it in the step's words for a better fill",
+    { id: "expandall", cat: "bigger", icon: "⛶", label: "Zoom out (all sides)", tip: "More picture on every side, as if the camera stepped back. Say what's around it in the step's words for a better fill",
       steps: [{ type: "pic" }, { type: "expand", sides: "all", amount: 256 }], links: [[0, 1]] },
-    { id: "expandtwice", cat: "expand", icon: "🔭", label: "Zoom out twice", tip: "Two zoom-outs one after the other (256 px on each side, twice): a much wider view than one big step gives, with less smearing at the edges",
+    { id: "expandtwice", cat: "bigger", icon: "🔭", label: "Zoom out twice", tip: "Two zoom-outs one after the other (256 px on each side, twice): a much wider view than one big step gives, with less smearing at the edges",
       steps: [{ type: "pic" }, { type: "expand", sides: "all", amount: 256 }, { type: "expand", sides: "all", amount: 256 }], links: [[0, 1], [1, 2]] },
-    { id: "expandup", cat: "expand", icon: "⬆", label: "Expand, then upscale", tip: "Wider first, then ⬆ Upscale makes the whole picture sharper and bigger, so the new part and the old match in detail",
+    { id: "expandup", cat: "bigger", icon: "⬆", label: "Expand, then upscale", tip: "Wider first, then ⬆ Upscale makes the whole picture sharper and bigger, so the new part and the old match in detail",
       steps: [{ type: "pic" }, { type: "expand", sides: "wide", amount: 256 }, { type: "tool", tool: "enhance" }], links: [[0, 1], [1, 2]] },
     { id: "zdetail", cat: "bigger", icon: "🔍", label: "Add detail with Z-Image Tile", tip: "More detail and sharper edges with the newest model, the picture kept (as Image to image → Add detail): the same size, or ⚙ settings → 2× bigger",
       steps: [{ type: "pic" }, { type: "tool", tool: "detail" }], links: [[0, 1]] },
@@ -921,7 +935,7 @@
         flowLooks: (() => { try { const v = JSON.parse(localStorage.getItem("protoart.flowLooks") || "null"); return Array.isArray(v) ? v : []; } catch { return []; } })(),
         flowUi: { illPrev: {}, looks: false, lookCat: "", lookNew: "", lookName: "", lookPrompt: "", allSteps: false, add: false, more: false, ctx: null, hand: false, panning: false, saving: false, saveName: "", importName: "", cmp: null, issues: false, msgFull: false, tplQ: "", depthPick: null, depthMaps: [], depthSave: null, depthLib: false, depthFolder: "", depthDel: "", dEdit: null, editSave: null, editSaveName: "", editDel: null, editDelAsk: "", box: null, paint: null, tplModel: "klein", queueFold: false, qOpen: {}, mineCtx: null, mineFolder: "", folders: null, folderRename: null, mineRename: null, mineDrag: "", mineDragFolder: "", mineOver: null, mergeAsk: null, cmpPanning: false, toolsMenu: false, picked: [], selBox: null, boxMode: false },
         flowFaces: {},  // node id -> {path, boxes (0..1, left to right)}: Face swap's 🔍 Which face is which?  // ctx: the right-click menu {x, y, node | link}  // (the toolbar's ＋ Add a step and ⋯ menus)
-        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
+        FLOW_TYPES: TYPES, FLOW_COLORS: COLORS, FLOW_TOOLS: TOOLS, FLOW_TOOL_GROUPS: TOOL_GROUPS, FLOW_QUICK: QUICK, FLOW_SIMPLE_STEPS: SIMPLE_STEPS, FLOW_SIMPLE_QUICK: SIMPLE_QUICK, FLOW_GROUPS: GROUPS, FLOW_TEMPLATES: TEMPLATES, FLOW_TPL_CATS: TPL_CATS, FLOW_TPL_MODELS: TPL_MODELS, FLOW_TPL_GROUPS: TPL_GROUPS, FLOW_PORT_GAP: PORT_GAP, FLOW_STYLE_AMOUNTS: STYLE_AMOUNTS,
         flowThumbs: {},
         flowSamplerCache: {},  // 🎛 "family|engine" → the samplers list_samplers gave  // 🖼 path → its Library thumbnail (null: asked, none yet)
         flow: { nodes: ((saved && saved.nodes) || []).map((n) => ({ ...Mixin.nodeDefaults(), ...n })), links: (saved && saved.links) || [], next: (saved && saved.next) || 1,
@@ -1488,6 +1502,23 @@
         } finally { [this.selFaces, this.selFacePart] = was; }
         return cv.toDataURL("image/png");
       },
+      // 📚 the templates shown, under headings for a big kind (no search): [{ h, items }]; one group without a heading else
+      flowTplGrouped() {
+        const shown = this.flowTplShown();
+        const cat = { expand: "bigger", layers: "mockup" }[this.flow.tplCat] || this.flow.tplCat;
+        const groups = !(this.flowUi.tplQ || "").trim() && TPL_GROUPS[cat];
+        if (!groups) return [{ h: "", items: shown }];
+        const placed = new Set(), out = [];
+        for (const [h, ids] of groups) {
+          const items = ids.map((id) => shown.find((t) => t.id === id)).filter(Boolean);
+          items.forEach((t) => placed.add(t.id));
+          if (items.length) out.push({ h, items });
+        }
+        const rest = shown.filter((t) => !placed.has(t.id));
+        if (rest.length) out.push({ h: "More", items: rest });
+        return out;
+      },
+      flowTplCount(id) { return id === "mine" ? (this.flow.mine || []).length : id === "bymodel" ? 0 : TEMPLATES.filter((x) => (x.cat || "make") === id).length; },
       flowPicSharp(n, path) {
         if (!path) return "";
         const shown = this.flowNodeW(n) * (Number(this.flow.zoom) || 1) * (window.devicePixelRatio || 1);
@@ -1844,7 +1875,8 @@
       flowTplShown() {  // 📚 the templates of the kind picked, or with 🔍 words: every template whose name or tip has them all
         const q = (this.flowUi.tplQ || "").toLowerCase().split(/\s+/).filter(Boolean);
         if (!q.length && this.flow.tplCat === "bymodel") return TEMPLATES.filter((x) => Logic.tplModels(x).includes(this.flowUi.tplModel || "klein"));
-        if (!q.length) return TEMPLATES.filter((x) => (x.cat || "make") === this.flow.tplCat);
+        const cat = { expand: "bigger", layers: "mockup" }[this.flow.tplCat] || this.flow.tplCat;  // (the old kinds, merged)
+        if (!q.length) return TEMPLATES.filter((x) => (x.cat || "make") === cat);
         return TEMPLATES.filter((x) => { const hay = (x.label + " " + x.tip).toLowerCase(); return q.every((w) => hay.includes(w)); });
       },
       flowTplModelHave(mid) {  // 🧠 is a model of that kind on this Mac (for the By model buttons)
