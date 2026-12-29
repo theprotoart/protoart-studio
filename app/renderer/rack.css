@@ -3946,3 +3946,13 @@ button.cmp-key.add { opacity: .75; }
 /* a slider's two ends named under it (Film Grain: Small … Big, Hard … Soft) */
 .adj-ends { grid-column: 2 / 3; display: flex; justify-content: space-between; margin-top: -6px; font-size: 10px; opacity: .7; pointer-events: none; }
 .slider-ends { display: flex; justify-content: space-between; margin: -4px 0 4px; font-size: 10px; opacity: .7; pointer-events: none; }
+
+/* (the empty Chain canvas's template kinds: long names wrap instead of spilling out of the button) */
+.flow-tpl-cats .i2i-group { height: auto; min-height: 0; }
+.flow-tpl-cats .i2i-group small, .flow-tpl-cats .i2i-group b { white-space: normal; overflow-wrap: anywhere; }
+
+/* 🧲 SnapBack: what it did */
+.fn-snapinfo { font-size: 12px; margin: 6px 0 4px; color: #ffcf7a; }
+.fn-snapmap { margin: 4px 0 6px; }
+.fn-snapmap img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 6px; border: 1px solid rgba(255, 174, 43, .45); background: #111; display: block; }
+.fn-snapmap figcaption { font-size: 11px; opacity: .75; margin-top: 3px; }

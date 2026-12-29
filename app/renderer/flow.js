@@ -3702,7 +3702,14 @@
         if (n.type === "snapback") {  // 🧲 every unchanged pixel back from the picture before the edit (no model)
           const orig = (ins.original && ins.original.path) || this.flowBeforeOf(n);
           if (!orig) throw new Error("🧲 SnapBack: put it right after a step that changes the picture (or cable the picture from before the edit into its Original)");
-          return run("snapback", { path, original: orig, whole_detail: n.wholeDetail !== false });
+          const rec = await run("snapback", { path, original: orig, whole_detail: n.wholeDetail !== false });
+          const sb = rec && rec.settings && rec.settings.snapback;
+          n.snapMap = (sb && sb.map) || "";
+          n.snapInfo = !sb ? "" : sb.how === "kept" ? `🧲 ${Math.round(sb.kept)}% of the picture put back exactly from the original: only the lit part is the model's`
+            : sb.how === "same" ? "🧲 Nothing had really changed: the original is back"
+            : sb.how === "detail" ? `🧲 The whole picture changed: its new colours stay, with the original's detail back on ${Math.round(sb.kept)}% of it`
+            : "🧲 The whole picture changed, so it's left as the model made it";
+          return rec;
         }
         if (n.type === "redraw") return run("generate", fromPicture({ redraw_graft: n.graft || "all", redraw_cast_fix: !!n.castFix }));
         if (n.type === "hires") {  // enlarged, then a light redraw at the new size

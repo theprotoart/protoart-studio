@@ -487,6 +487,21 @@ const CHECK = `
         if (!args || args.base_on !== false || !args.areas || args.areas.length !== 1 || !args.areas[0].mask) window.__errors.push("tools-gradmap-areas: wrong job " + JSON.stringify(args && { base_on: args.base_on, n: (args.areas || []).length }));
         vm.post.gradmap.base_on = true; await wait(100); const m = document.querySelector(".gmap-area") || document.querySelector("#rack-gradmap"); if (m) m.scrollIntoView({ block: "center" });
         await wait(500); }],
+      ["chain-words-undo", async (vm) => {  // ⌘Z in a Chain step's words box brings the words back (after typing, a click away and back)
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("snapback", false); await wait(500);
+        const ta = [...document.querySelectorAll(".flow-node textarea")].find((t) => t.offsetParent);
+        if (!ta) { window.__errors.push("chain-words-undo: no words box"); return; }
+        ta.focus(); document.execCommand("insertText", false, "change the helmet blue"); ta.dispatchEvent(new Event("change")); await wait(300);
+        const before = ta.value;
+        const ta2 = [...document.querySelectorAll(".flow-node textarea")].find((t) => t.offsetParent);
+        window.__log = "same element after change: " + (ta2 === ta);
+        ta2.focus(); ta2.select(); document.execCommand("delete"); ta2.dispatchEvent(new Event("input")); await wait(100);
+        ta2.blur(); ta2.dispatchEvent(new Event("change")); await wait(400);
+        const ta3 = [...document.querySelectorAll(".flow-node textarea")].find((t) => t.offsetParent);
+        ta3.focus(); document.execCommand("undo"); await wait(200);
+        if (ta3.value !== before) window.__errors.push("chain-words-undo: undo gave " + JSON.stringify(ta3.value) + " (same element after change: " + (ta2 === ta) + ", after blur: " + (ta3 === ta2) + ")");
+        vm.flow.nodes = []; vm.flow.links = []; await wait(100); }],
       ["i2i-quick-face", async (vm) => {  // 🙂 the face bar under the picture: one click selects the face exactly
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#987"; g.fillRect(0, 0, 400, 300);

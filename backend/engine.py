@@ -11772,7 +11772,7 @@ class Engine:
             raise UserError("🧲 SnapBack: the edited picture isn't framed like the original (expanded, cropped or turned), so there's nothing to put back.")
         started = time.time()
         self.emit({"type": "status", "msg": "🧲 SnapBack: putting every unchanged pixel back from the original…"})
-        out, how, share = snap_back(original, edited, whole_detail=args.get("whole_detail", True) is not False)
+        out, how, share, from_orig = snap_back(original, edited, whole_detail=args.get("whole_detail", True) is not False, with_map=True)
         if alpha is not None and alpha.size == out.size:
             out = out.convert("RGBA")
             out.putalpha(alpha)
@@ -11784,6 +11784,14 @@ class Engine:
                                              "detail": f"🧲 SnapBack: the whole picture changed, so its new colours and light stay; the original's fine detail is back on {share * 100:.0f}% of it",
                                              "whole": "🧲 SnapBack: the whole picture changed (new light or a new look), so it's left as the edit made it"}[how]})
         path_out = self._save(out, settings, suffix="snapback")
+        try:  # 🧲 What changed: the picture dimmed where the original came back, in colour where the model's change stayed
+            from postprocess.pixel_perfect import changes_view
+            view = changes_view(original, out, from_orig if how != "detail" else (from_orig > 0.5))
+            map_path = Path(path_out).with_name(Path(path_out).stem + "_changes.jpg")
+            view.save(map_path, quality=88)
+            settings["snapback"]["map"] = str(map_path)
+        except Exception as e:  # noqa: BLE001
+            print("[snapback] What changed view skipped:", e, flush=True)
         record = self.library.add_image(path_out, settings, parent_id=rec.get("id") if isinstance(rec, dict) else None, kind="snapback")
         record["thumb"] = str(thumbs.make(record["id"], path_out, out) or "") or None
         record = self._content_check(record, out)

@@ -2217,6 +2217,8 @@
             </template>
             <template v-else-if="n.type === 'snapback'">
               <label class="check" title="When the step changed the whole picture (new light, night, a film look): keep its new colours and light, and put the original's sharp detail (texture, edges) back wherever the shapes didn't change. Off: a whole-picture change is left as the model made it"><input type="checkbox" :checked="n.wholeDetail !== false" @change="n.wholeDetail = $event.target.checked; flowSave()"> Whole-picture changes: keep the original's detail</label>
+              <div v-if="n.snapInfo" class="fn-snapinfo">{{ n.snapInfo }}</div>
+              <figure v-if="n.snapMap" class="fn-snapmap" title="What changed: grey = put back exactly from the original; in colour (amber edge) = the model's change, kept"><img :src="flowPic(n.snapMap)" alt="What SnapBack kept from the model" loading="lazy" @pointerdown.stop><figcaption>What changed: in colour = the model's change · grey = put back from the original</figcaption></figure>
               <div class="hint">No AI. A small edit: every pixel the step before it didn't really change is put back exactly from the picture that went into that step. A whole-picture change: its new colours and light stay, with the original's detail. Its <b>original</b> is found by itself; cable another picture in to choose.</div>
             </template>
             <template v-else-if="n.type === 'moodboard'">

@@ -374,15 +374,17 @@ def detail_back(original, edited, strength=1.0):
     keep = np.clip((0.75 - d) / 0.35, 0.0, 1.0) * float(max(0.0, min(1.0, strength)))
     keep = cv2.GaussianBlur(keep, (0, 0), sig * 2)[..., None]
     out = lo_e + keep * (src - lo_s) + (1 - keep) * (ed - lo_e)
+    detail_back.last_keep = keep[..., 0]  # (for SnapBack's What changed view)
     return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8)), float((keep > 0.5).mean())
 
 
-def snap_back(original, edited, whole_detail=True):
+def snap_back(original, edited, whole_detail=True, with_map=False):
     """🧲 SnapBack (a Chain step, after any model). A local edit: every pixel the edit didn't really change is put back
     exactly from the original (AVS Pixel Perfect). A change to the whole picture (new light, a new look): with
     whole_detail, the edit's colours and light stay and the original's fine detail comes back where the shapes didn't
     change (detail_back); without, it's left as the edit made it.
-    -> (picture, how: "kept" / "same" / "detail" / "whole", share of the picture put back 0..1)"""
+    -> (picture, how: "kept" / "same" / "detail" / "whole", share of the picture put back 0..1[, from_original map
+    0..1 float, 1 = put back from the original])"""
     from PIL import Image
     src = np.asarray(original.convert("RGB"))
     ed = edited.convert("RGB")
@@ -394,10 +396,33 @@ def snap_back(original, edited, whole_detail=True):
                    - cv2.resize(ed_a, small, interpolation=cv2.INTER_AREA).astype(np.int16)).max(axis=2)
     if np.median(shift) > WHOLE_SHIFT:
         if not whole_detail:
-            return Image.fromarray(np.ascontiguousarray(ed_a)), "whole", 0.0
+            res = (Image.fromarray(np.ascontiguousarray(ed_a)), "whole", 0.0)
+            return res + (np.zeros(src.shape[:2], np.float32),) if with_map else res
         out, share = detail_back(original, ed)
-        return out, "detail", share
+        res = (out, "detail", share)
+        return res + (np.asarray(detail_back.last_keep, np.float32),) if with_map else res
     out, restored = restore_rgb8(np.ascontiguousarray(src), np.ascontiguousarray(ed_a))
-    share = float(np.asarray(restored, dtype=bool).mean())
+    restored = np.asarray(restored, dtype=bool)
+    share = float(restored.mean())
     how = "whole" if share <= 0 else "same" if share >= 1 else "kept"
-    return Image.fromarray(np.ascontiguousarray(out[:, :, :3])), how, share
+    res = (Image.fromarray(np.ascontiguousarray(out[:, :, :3])), how, share)
+    return res + (restored.astype(np.float32),) if with_map else res
+
+
+def changes_view(original, result, from_original):
+    """🧲 What changed: the picture greyed and dimmed where SnapBack put the original back, in full colour with an amber
+    edge where the model's change was kept. -> PIL RGB"""
+    from PIL import Image
+    res = np.asarray(result.convert("RGB"), np.float32)
+    m = np.clip(np.asarray(from_original, np.float32), 0, 1)
+    if m.shape != res.shape[:2]:
+        m = cv2.resize(m, (res.shape[1], res.shape[0]), interpolation=cv2.INTER_LINEAR)
+    grey = res.mean(axis=2, keepdims=True) * 0.35 + 20
+    new = 1.0 - m[..., None]
+    out = grey * (1 - new) + res * new
+    edge = cv2.morphologyEx((m < 0.5).astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
+    k = max(1, int(min(res.shape[:2]) / 400))
+    if k > 1:
+        edge = cv2.dilate(edge.astype(np.uint8), np.ones((k, k), np.uint8)) > 0
+    out[edge] = [255, 174, 43]
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))

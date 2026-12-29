@@ -52,3 +52,17 @@ def test_wiring():
     assert 'run("snapback", { path, original: orig, whole_detail: n.wholeDetail !== false })' in flow and "flowBeforeOf(n)" in flow
     assert '{ id: "snapback", cat: "fix"' in flow
     assert "def snapback(self, args):" in eng and 'if kind == "snapback":' in bee
+
+
+def test_what_changed_view():
+    from postprocess.pixel_perfect import changes_view
+    a = _picture()
+    b = np.asarray(a).copy()
+    b[80:140, 100:180] = [220, 30, 30]
+    out, how, share, m = snap_back(a, Image.fromarray(b), with_map=True)
+    v = np.asarray(changes_view(a, out, m)).astype(int)
+    assert m.shape == (240, 320) and m[10, 10] == 1 and m[110, 140] == 0
+    assert list(v[110, 140]) == [220, 30, 30]               # the model's change: in full colour
+    assert v[10, 10].max() - v[10, 10].min() <= 2          # put back: grey
+    flow = (R / "app/renderer/flow.js").read_text()
+    assert "n.snapMap = (sb && sb.map)" in flow and 'settings["snapback"]["map"]' in (R / "backend/engine.py").read_text()
