@@ -70,15 +70,13 @@ def exact_face(image, box):
         if not fp.ready():
             return None
         b = list(map(float, box[:4]))
-        pts = None
-        for _ in range(2):
-            got = fp.find(image, b)
-            if got is None:
-                return None
-            pts = got[0]
-            h = np.asarray(fp.hull(pts, fp.FACE))
-            b = [*h.min(0), *h.max(0)]
-        return fp.hull(pts, fp.FACE) if fp.plausible(pts, b) else None
+        got = fp.find(image, b)
+        if got is None or not fp.plausible(got[0], b, got[1]):  # (checked against the finder's own box)
+            return None
+        h = np.asarray(fp.hull(got[0], fp.FACE))  # then once more on the points' own face outline: tighter, as GLR expects
+        again = fp.find(image, [*h.min(0), *h.max(0)])
+        pts = again[0] if again is not None and fp.plausible(again[0], b, again[1]) else got[0]
+        return fp.hull(pts, fp.FACE)
     except Exception as e:  # noqa: BLE001
         print("[detailer] exact face outline skipped:", e, flush=True)
         return None

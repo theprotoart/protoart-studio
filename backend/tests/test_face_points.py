@@ -84,10 +84,14 @@ def test_real_model_when_downloaded():
     if not fp.ready():
         return  # (only where the 33 MB model is on this machine)
     from PIL import Image, ImageDraw
+    import detailer
     im = Image.new("RGB", (400, 400), (90, 70, 60))
     ImageDraw.Draw(im).ellipse([120, 90, 280, 310], fill=(200, 160, 130))
     got = fp.find(im, [120, 90, 280, 310])
     assert got is not None and got[0].shape == (729, 2)
+    assert not fp.plausible(got[0], [120, 90, 280, 310], got[1])  # a plain oval is no face: the model is unsure
+    blank = Image.new("RGB", (300, 200), (50, 50, 50))
+    assert detailer.exact_face(blank, (120, 60, 170, 120)) is None  # no face here: the oval mask, not a made-up outline
 
 
 def test_wiring():

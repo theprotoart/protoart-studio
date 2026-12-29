@@ -11785,7 +11785,7 @@ class Engine:
         said = ""
         if fp.ready():
             got = fp.find(expr, theirs[0])
-            if got is not None and fp.plausible(got[0], theirs[0]):
+            if got is not None and fp.plausible(got[0], theirs[0], got[1]):
                 said = " In Picture 2 the face has " + ", ".join(fp.expression(got[0])["words"]) + "."
         return mask, close, prompt.rstrip() + said
 
@@ -11816,17 +11816,13 @@ class Engine:
         for b in args.get("boxes") or []:
             try:
                 box = [b[0] * W, b[1] * H, b[2] * W, b[3] * H]
-                pts = None
-                for _ in range(2):  # the finder's box, then the points' own face outline (tighter, as GLR expects)
-                    got = fp.find(image, box)
-                    if got is None:
-                        break
-                    pts = got[0]
-                    h = np.asarray(fp.hull(pts, fp.FACE))
-                    box = [*h.min(0), *h.max(0)]
-                if pts is None or not fp.plausible(pts, box):
+                got = fp.find(image, box)
+                if got is None or not fp.plausible(got[0], box, got[1]):  # (against the finder's own box)
                     out.append(None)
                     continue
+                h = np.asarray(fp.hull(got[0], fp.FACE))  # once more on the points' own outline: tighter, as GLR expects
+                again = fp.find(image, [*h.min(0), *h.max(0)])
+                pts = again[0] if again is not None and fp.plausible(again[0], box, again[1]) else got[0]
                 norm = lambda poly: [[round(x / W, 5), round(y / H, 5)] for x, y in poly]  # noqa: E731
                 out.append({k: [norm(p) for p in fp.outlines(pts, k)] for k in ("face", "eyes", "mouth", "nose")})
             except Exception as e:  # noqa: BLE001

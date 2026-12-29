@@ -168,12 +168,16 @@ def outlines(pts, what="face"):
     return [hull(pts, SHAPES.get(what, FACE))]
 
 
-def plausible(pts, box):
-    """Whether the points look like a real face in the box (a statue, a cartoon or a back of a head can give nonsense):
-    the face outline must be about the size of the box and centred near it."""
+def plausible(pts, box, spread=None):
+    """Whether the points look like a real face in the box (a statue, a cartoon, a blank area or a back of a head can
+    give nonsense): the model must be sure of them (its own spread: about 1 % of the box on real faces, 14-43 % on a
+    blank picture or a plain oval) and the face outline about the size of the finder's box and centred near it.
+    `box` must be the finder's box, never one made from these points."""
     import cv2
     x0, y0, x1, y1 = map(float, box[:4])
     bw, bh = max(1.0, x1 - x0), max(1.0, y1 - y0)
+    if spread is not None and float(np.median(np.asarray(spread)[PARTS["face"]])) / bw > 0.05:
+        return False
     face = np.asarray(hull(pts, FACE), np.float32)
     area = cv2.contourArea(face)
     cx, cy = face.mean(0)
