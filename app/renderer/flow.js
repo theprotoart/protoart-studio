@@ -1455,6 +1455,13 @@
         if (t === undefined) this.flowThumbAsk(path);
         return this.fileUrl(t || path);
       },
+      // 🔍 a step's picture shown bigger than the small library preview (384 px) would fill (a wide or stretched step,
+      // zoomed in, a Retina screen): the full-size file, so it isn't drawn blurry from the preview
+      flowPicSharp(n, path) {
+        if (!path) return "";
+        const shown = this.flowNodeW(n) * (Number(this.flow.zoom) || 1) * (window.devicePixelRatio || 1);
+        return shown > 300 ? this.fileUrl(path) : this.flowPic(path);
+      },
       flowThumbAsk(path) {  // (no state change while drawing: asked once, answered together a moment later)
         this._thumbAsked = this._thumbAsked || new Set();
         if (this._thumbAsked.has(path)) return;
