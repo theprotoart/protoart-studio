@@ -35,3 +35,12 @@ def test_three_styles_template():
     assert block.count("only the way it is drawn changes") == 3
     app = (Path(__file__).resolve().parents[2] / "app/renderer/app.js").read_text()
     assert "3 illustration styles</b>" in app
+
+
+def test_retro_tv_look_and_template():
+    app = (Path(__file__).resolve().parents[2] / "app/renderer/app.js").read_text()
+    i = app.index('{ id: "tf_retro_tv", label: "📺 Retro TV-movie still", group: "transform", chain: true')
+    rec = app[i:app.index('licence:', i)]
+    assert "35mm colour film" in rec and "Keep the same person or character" in rec and '"Only the film look"' in rec
+    t = _tpl("retrotv")
+    assert 'recipe: "tf_retro_tv"' in t and 'prefer: ["flux2_klein9b_mlx_q4"' in t and "links: [[0, 1]]" in t
