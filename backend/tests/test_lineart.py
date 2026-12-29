@@ -41,7 +41,7 @@ def test_lines_lifted_off_onto_see_through():
     js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
 const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data }), res = [];
 (async () => {
-  for (const o of [{}, { solid: false }, { clear: false, sheet: "#ffffff" }]) {
+  for (const o of [{ method: "find" }, { method: "find", solid: false }, { method: "find", clear: false, sheet: "#ffffff" }]) {
     const cv = await L.render(A, "lineart", Object.assign({}, L.DEFAULTS, o), W, H), d = cv.img.data;
     const px = (x, y) => Array.from(d.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
     res.push({ lineOnFill: px(135, 100), fill: px(70, 70), white: px(20, 180), lineOnWhite: px(220, 20), blob: px(230, 120), fillEdge: px(41, 100) });
@@ -71,17 +71,22 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
 (async () => {
   const cv = await L.render(A, "lineart", Object.assign({}, L.DEFAULTS, { method: "exact" }), W, H), d = cv.img.data;
   const px = (x, y) => Array.from(d.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
-  console.log(JSON.stringify({ paper: px(25, 50), grey: px(75, 50), ink: px(125, 50), white: px(175, 50) }));
+  const cv2 = await L.render(A, "lineart", Object.assign({}, L.DEFAULTS, { inkx: 2 }), W, H), d2 = cv2.img.data;  // (the default: ◑)
+  const px2 = (x, y) => d2[(y * W + x) * 4 + 3];
+  console.log(JSON.stringify({ paper: px(25, 50), grey: px(75, 50), ink: px(125, 50), white: px(175, 50),
+                               x2: { paper: px2(25, 50), grey: px2(75, 50), ink: px2(125, 50) } }));
 })();
 """
     r = _run(js)
     assert r["paper"][3] == 0 and r["white"][3] == 0  # the paper, even off-white, goes see-through
     assert r["ink"][3] > 245 and r["ink"][:3] == [18, 18, 18]  # ink: solid, in the ink colour
     assert 90 < r["grey"][3] < 170  # a pencil grey: half see-through (kept, not cut to ink or paper)
+    g = r["grey"][3] / 255  # 💪 Ink strength ×2 = the layer duplicated and merged: 1 − (1 − a)²
+    assert abs(r["x2"]["grey"] / 255 - (1 - (1 - g) ** 2)) < 0.03 and r["x2"]["paper"] == 0 and r["x2"]["ink"] > 250
 
 
 def test_auto_picks_the_way_by_colour():
-    """✒️ Auto (the default): a black-and-white drawing → ◑ Darkness → see-through; a coloured one → 🔍 Find the lines."""
+    """✒️ Auto: a black-and-white drawing → ◑ Darkness → see-through; a coloured one → 🔍 Find the lines."""
     if not shutil.which("node"):
         return
     js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
@@ -89,10 +94,10 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
 const g = new Uint8ClampedArray(data); for (let j = 0; j < g.length; j += 4) { const v = (g[j] + g[j + 1] + g[j + 2]) / 3; g[j] = g[j + 1] = g[j + 2] = v; }
 const B = L.analyse({ width: W, height: H, data: g });
 console.log(JSON.stringify({ colour: L.lineartMethod(A, "auto"), bw: L.lineartMethod(B, undefined), forced: L.lineartMethod(B, "find"),
-                             dflt: L.DEFAULTS.method || "auto" }));
+                             dflt: L.DEFAULTS.method }));
 """
     r = _run(js)
-    assert r == {"colour": "find", "bw": "exact", "forced": "find", "dflt": "auto"}
+    assert r == {"colour": "find", "bw": "exact", "forced": "find", "dflt": "exact"}  # (◑ is the default; Auto on request)
 
 
 def test_wired_up():

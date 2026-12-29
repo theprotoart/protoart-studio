@@ -50,7 +50,7 @@
     { id: "rough", label: "Rough paper" }, { id: "none", label: "None (smooth)" },
   ];
   // the settings a beginner sees (0..1 or a multiplier), and the rest under "More controls"
-  const DEFAULTS = { brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7,
+  const DEFAULTS = { method: "exact", inkx: 1, brush: 1, detail: 0.5, texture: 1, colour: 0, length: 1, curve: 1, coverage: 1, variation: 0.5, lines: 1, paper: "auto", seed: 7,
                      level: 0.5, tones: 1, ink: "#121212", sheet: "#f4f1ea", clear: true, solid: true, hatch: 1, hatch_gap: 1, fade: null, split: false, split_at: 0.5 };  // (fade: the graphite looks edges; null = the look default)  // (◐ Stencil: threshold, 1-3 tones, its two colours)
 
   // ------------------------------------------------------------------ small helpers
@@ -1067,6 +1067,7 @@
             const m = Math.min(1, o.colour * 1.7);
             c = [inkC[0] * (1 - m) + A.R[i] * 0.85 * m, inkC[1] * (1 - m) + A.G[i] * 0.85 * m, inkC[2] * (1 - m) + A.B[i] * 0.85 * m];
           }
+          if (o.inkx > 1.01) a = 1 - Math.pow(1 - a, o.inkx);  // (💪 Ink strength: as the layer duplicated and merged ×N)
           const j = (Y * outW + X) * 4;
           if (clear) {
             d[j] = c[0] * 255; d[j + 1] = c[1] * 255; d[j + 2] = c[2] * 255; d[j + 3] = a * 255;
@@ -1179,7 +1180,7 @@
   }
 
   // ✒️ which way Separate line art lifts the lines: "exact" (◑ Darkness → see-through) or "find" (🔍 Find the lines);
-  // "auto" (the default): a black-and-white drawing (under 3% of it coloured) gets exact, so every soft edge and
+  // "auto": a black-and-white drawing (under 3% of it coloured) gets exact, so every soft edge and
   // grey stays; a coloured one gets find, as exact would turn its colours into grey ink
   function lineartMethod(A, method) {
     if (method === "exact" || method === "find") return method;

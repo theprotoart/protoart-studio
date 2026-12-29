@@ -152,7 +152,8 @@
       paintPick(id) { if (this.paint) { this.paint.look = id; this.paint.saved = null; this.paintDraw(true); } },
       // ✒️ the way Separate line art lifts the lines for this picture (Auto: by whether it's coloured)
       paintLineartAuto() { return (this.paint && this.paint.lam) || ""; },
-      paintLineartWay() { const m = this.paint && this.paint.o.method; return m === "exact" || m === "find" ? m : this.paintLineartAuto(); },
+      paintLineartPick() { const m = this.paint && this.paint.o.method; return m === "find" || m === "auto" ? m : "exact"; },
+      paintLineartWay() { const m = this.paintLineartPick(); return m === "auto" ? this.paintLineartAuto() : m; },
       paintSet(k, v) { if (this.paint) { this.paint.o[k] = v; this.paint.saved = null; this.paintDraw(); } },
       paintReset() {
         if (!this.paint) return;

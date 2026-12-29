@@ -975,7 +975,7 @@ const CHECK = `
                                vm.readImageBytes = async () => bytes;
                                window.call = async (cmd, a) => { if (cmd === "adjust_save") { sent = a; return { id: 1, path: "/tmp/la.png", width: 240, height: 160 }; } return old(cmd, a); };
                                try {
-                                 await vm.paintHeadless("/tmp/d.png", "lineart", {});
+                                 await vm.paintHeadless("/tmp/d.png", "lineart", { method: "find" });
                                  if (!sent) throw new Error("not saved");
                                  const im = new Image(); im.src = "data:image/png;base64," + sent.data_b64; await im.decode();
                                  const c2 = document.createElement("canvas"); c2.width = im.width; c2.height = im.height; const x2 = c2.getContext("2d"); x2.drawImage(im, 0, 0);
@@ -1710,8 +1710,11 @@ const CHECK = `
         await new Promise((r) => setTimeout(r, 400));
         const seg = document.querySelector(".paint-lineart-how");
         if (!seg) { window.__errors.push("paint-lineart-how: no method choice"); return; }
-        if (!/^Auto/.test(seg.querySelector("button.on").textContent.trim())) window.__errors.push("paint-lineart-how: Auto isn't the default");
-        seg.querySelectorAll("button")[2].click(); await new Promise((r) => setTimeout(r, 200));
+        if (!/Darkness/.test(seg.querySelector("button.on").textContent)) window.__errors.push("paint-lineart-how: ◑ Darkness → see-through isn't the default");
+        if (!document.querySelector(".paint-inkx input")) window.__errors.push("paint-lineart-how: no Ink strength");
+        seg.querySelectorAll("button")[1].click(); await new Promise((r) => setTimeout(r, 200));
+        if (!/Solid blacks/.test(document.querySelector(".paint-lineart-row").textContent)) window.__errors.push("paint-lineart-how: 🔍 Find the lines has no Solid blacks");
+        seg.querySelectorAll("button")[0].click(); await new Promise((r) => setTimeout(r, 200));
         const row = document.querySelector(".paint-lineart-row").textContent;
         if (vm.paint.o.method !== "exact" || /Solid blacks/.test(row) || !/as much ink as it is dark/.test(row)) window.__errors.push("paint-lineart-how: Darkness → see-through not chosen (" + vm.paint.o.method + ", disabled " + seg.querySelectorAll("button")[1].disabled + ", look " + vm.paint.look + ")");
       }],
