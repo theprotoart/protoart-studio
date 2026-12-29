@@ -204,7 +204,7 @@ def engine():
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
             "texture_vae": True, "ultraflux_vae": False, "h3_full": False, "h3_bf16": False, "fast_vision": True}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "face_outlines", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -379,6 +379,8 @@ def job_label(cmd, a):
         return "Plan the layout"
     if cmd == "faceswap_faces":
         return "Face swap · find the faces"
+    if cmd == "face_outlines":
+        return "🎯 Face outlines"
     if cmd == "faceswap":
         return "Face swap"
     if cmd == "depth_mask":
@@ -3232,7 +3234,7 @@ def _handle_line(line):
             return
         jobs.make_way(a.get("model") or (a.get("base") or {}).get("model"), preload=cmd == "preload")
         # Image -> prompt is quick and the user is waiting on it, so it jumps the queue.
-        jobs.put(job, front=cmd in ("fibo_caption", "interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "find_words", "find_text"))
+        jobs.put(job, front=cmd in ("fibo_caption", "interrogate", "enhance_prompt", "plan_regions", "control_preview", "faceswap_faces", "face_outlines", "find_words", "find_text"))
         return
     if cmd in NET_QUICK or cmd in LIB_QUICK:  # the internet, or 🖼 the Library: never wait behind other commands
         threading.Thread(target=run_quick, args=(mid, cmd, a), daemon=True).start()
@@ -3681,6 +3683,8 @@ def run_job(kind, a):
         return eng.edit_words(a)
     if kind == "faceswap_faces":
         return eng.faceswap_faces(a)
+    if kind == "face_outlines":
+        return eng.face_outlines(a)
     if kind == "faceswap":
         return eng.faceswap(a)
     if kind == "faceswap_files":

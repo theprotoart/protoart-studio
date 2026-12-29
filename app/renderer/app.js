@@ -757,6 +757,12 @@ const EDIT_RECIPES = [
             { id: "place", kind: "item", label: "Where it was taken", add: "The snapshot was taken here: {x}." }],
     prompt: "Recreate the person in the reference photograph as though they were photographed using a disposable 35mm film camera during the 1990s.\nPreserve their recognizable facial features, hairstyle, skin tone, and natural appearance.\nGive the photograph an authentic candid snapshot aesthetic with direct on-camera flash, slightly imperfect exposure, visible analog film grain, subtle color shifts, soft image imperfections, and natural photographic texture.\nDress and style the scene with authentic 1990s fashion, accessories, and environmental details.\nUse warm nostalgic color tones, slightly faded highlights, deep natural shadows, subtle lens imperfections, and the characteristic appearance of inexpensive consumer film photography.\nFrame the image like a spontaneous photograph taken by a friend rather than a professional studio portrait.\nThe finished photograph should feel like a genuine rediscovered memory from a family photo album, complete with authentic analog film character.",
     licence: "no LoRA: the edit model alone" },
+  { id: "tf_copy_expression", label: "😀 Copy an expression", group: "transform", sec: "fix", chain: true, by: "", files: null, p1: "the person", p2: "the expression to copy",
+    nostyle: true, set: { keep_faces: false }, head: "Picture 1 is the person whose expression changes.",
+    tip: "Put the person in Picture 1 and a photo of the expression you want in Picture 2 (a smile, a laugh, surprise, a wink…): only the face in Picture 1 changes, to that expression. 🎯 Google's face points outline the face exactly (downloaded once, ~33 MB) and measure how open the mouth is; Picture 2 is cut to a close-up of its face, so only its expression is used, not that person.",
+    slots: [{ id: "expr", kind: "item", label: "The expression to copy (a photo of a face)", noun: "expression to copy", add: "The expression to copy: {x}." }],
+    prompt: "Change only the facial expression of the person in Picture 1 so it matches the facial expression in Picture 2: the same mouth shape, smile or frown, how open the mouth is, the eyes, eyelids and eyebrows. Keep the person in Picture 1 exactly the same: their identity, face shape, skin color, skin texture, hair, facial hair, glasses, makeup, head angle and lighting. Picture 2 only shows the expression to copy, not the person.",
+    licence: "no LoRA: the edit model alone; Google GLR v4 face points (Apache-2.0)" },
   { id: "tf_retro_tv", label: "📺 Retro TV-movie still", group: "transform", chain: true, by: "", files: null, p1: "the person or character",
     tip: "The person or character as if filmed for a late-1970s TV movie on 35 mm film: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room, with the same face, skin colour, hair, glasses, expression and pose (🙂 Keep faces redoes each face close up). Period styling: To suit them, Glamour (big curls, bold makeup, a satin dress) or Menswear (a wide-collared shirt or wide-lapel suit, no makeup). What changes → Only the film look keeps their own clothes and background.",
     slots: [{ id: "style", kind: "style", label: "A look to follow (optional)" },
@@ -2341,12 +2347,13 @@ const protoartApp = createApp({
         { id: "object", icon: "⬚", label: "Object", tip: "Object selection: drag a box around something and its outline is found (O)" },
         { id: "text", icon: "🔤", label: "Text", tip: "Select text: finds the writing in the picture by itself (signs, logos, captions, watermarks), e.g. to peel it onto its own layer or remove it (T). To change the words, use Tools → 🔤 Replace text (picture models can't spell). Uses Florence-2 (~1.5 GB the first time)" },
         { id: "words", icon: "🔍", label: "Words", tip: "Select by words: type what to select (“the red shirt”, “the dog”, “the sky”) and press Return; Florence-2 finds it (the model Quick describe uses: ~1.5 GB once)" },
-        { id: "faces", icon: "🙂", label: "Faces", tip: "Select faces: finds the faces in the picture and outlines them; click a face to add it (with its hair) to the area, ⌥ Option-click to take it away. E.g. to repair or restore only some of the faces in an old photo (F)" },
+        { id: "faces", icon: "🙂", label: "Faces", tip: "Select faces: finds the faces in the picture and outlines them; click a face to add it (with its hair, or 🎯 exactly the face, eyes, mouth or nose: pick which next to the tools) to the area, ⌥ Option-click to take it away. E.g. to repair or restore only some of the faces in an old photo (F)" },
         { id: "subject", icon: "👤", label: "Subject", tip: "Select subject: finds the people, animals or main thing in the picture by itself. ~224 MB download the first time" },
       ],
       brush: { show: false, x: 0, y: 0 },
       objFinding: false,   // object selection is working out the outline
       facePick: { mode: "all", for: "", boxes: [], on: [], finding: false },  // 🙂 Tools → Restore faces → Choose faces: the faces found in the source, and the ones ticked
+      selFacePart: "head",  // 🙂 Faces: what a click selects: the head with its hair (an oval), or 🎯 exactly the face, eyes, mouth or nose
       selFaces: null,      // 🙂 Faces: {for: picture, boxes: [[x0,y0,x1,y1] as 0..1]} found in the picture being painted
       selWords: "",        // 🔍 Select by words: what to select
       selMod: 8,           // ⊕ Expand / ⊖ Contract / ◌ Feather the selection by this many pixels (of the picture)
@@ -2654,6 +2661,8 @@ const protoartApp = createApp({
               "<b>⛓ Chain → 🎨 Style & look → 🎭 One picture → 3 illustration styles</b>: put in one picture and you get three versions side by side, each redrawn with Edit with words: clean anime cel art, a realistic 3D figure and a hand-painted illustration. The subject, pose and outfit stay the same. Change the words in any of the three steps to make your own set of styles.",
               "<b>📺 Retro TV-movie still</b> (a new look in Image to image, in the Recipe menu of the 🪄 Edit with words step in ⛓ Chain, and as a ⛓ template): turns a modern photo of a person or character into a still from a late-1970s TV movie: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room. The words are kept short on purpose (Klein keeps the person better), and 🙂 Keep faces redoes each face close up, so the face, skin colour and hair stay theirs. <b>Period styling</b>: To suit them, <b>Glamour</b> (big curls, bold makeup, a satin dress) or <b>Menswear</b> (a wide-collared shirt or wide-lapel suit, no makeup); <b>What changes → Only the film look</b> keeps their clothes and background.",
               "<b>🙂 Tools → Restore faces: Choose faces</b>: restore only the faces you tick (each found face is shown as a small square), and <b>🎞 Match the picture</b>: Grain, Grain size and Softness on the restored faces only, so a clean face fits into a grainy or soft picture.",
+              "<b>🎯 Exact face outlines</b> (Google's GLR face points, Apache-2.0; the small model, ~33 MB, downloads once): Image to image's 🙂 <b>Faces</b> selection can now pick <b>🎯 Face</b>, <b>Eyes</b>, <b>Mouth</b> or <b>Nose</b> exactly (or Head + hair, the oval as before), and ✨ Keep faces and 🔍 Face detail blend along the face's own outline instead of an oval.",
+              "<b>😀 Copy an expression</b> (Image to image → Fix, and a ⛓ Chain template in 👤 Faces): Picture 1 is the person, Picture 2 a photo of the expression (a smile, a laugh, surprise…). Only the face in Picture 1 changes: it's edited close up and stitched back, Picture 2 is cut to its face so only the expression is used, and the mouth is measured from it (open, wide open, closed).",
               "<b>⭐ My settings in 🖌 Paint</b>: set a look the way you like it, press <b>＋ Save these settings</b> and give it a name; it's a button under the looks from then on (✕ removes it). Chain's 🖌 step has <b>Use my saved settings…</b> too.",
               "<b>🖌 Paint opens faster</b>: it shows a quick painting at once, then sharpens it for your screen a moment later (and again each time you stop moving a slider).",
               "<b>🎨 Style transfer: Use from the style picture → Only its look</b> (the new default): the style picture is cut into small shuffled pieces before the model sees it, so it copies how the picture is drawn, shaded and coloured, but not its subject (an elf's teal hair no longer turns up on your rabbit). <b>The whole picture</b> sends it as it is.",
@@ -4401,6 +4410,11 @@ const protoartApp = createApp({
               "Size: the enhancer first resizes every picture to a fixed short side, then upscales by the factor you pick, so a big photo isn't slower than a small one. <b>Work at</b>: <b>768 px</b> (2× gives about 1536 px) or <b>512 px</b> (2× gives about 1024 px, less than half the work). <b>Auto</b> uses 512 px for Instant / Turbo / Fast on Macs with less than 16 GB and 768 px otherwise. The → size next to Enhance shows exactly what you'll get.",
               "Speed-ups from ProtoArt Beautify (automatic): the detail add-ons are merged into the model once; the fewest tiles that fit your Mac's memory (a 768 px picture is one tile instead of many); memory handed back to macOS after every pass; the upscaler in small pieces on 8 GB Macs.",
               "The result appears under the original with the time left; <b>■ Stop</b> works within seconds." ] },
+            { h: "🎯 Exact face outlines and 😀 Copy an expression", items: [
+              "<b>🎯 Selecting exactly</b>: Image to image → paint → 🙂 <b>Faces</b>, then pick what a click selects: <b>Head + hair</b> (an oval, as before), <b>🎯 Face</b>, <b>Eyes</b>, <b>Mouth</b> or <b>Nose</b>. The outlines come from Google's GLR face points (729 points on a face; the small model, ~33 MB, downloads the first time). ⌥ Option-click takes one away.",
+              "<b>Faces blend better</b>: ✨ Keep faces and 🔍 Face detail use the face's own outline when the face points model is on this Mac (statues and cartoons it can't read still get the oval).",
+              "<b>😀 Copy an expression</b>: Image to image → pick <b>😀 Copy an expression</b>, put the person in Picture 1 and a photo of the expression in Picture 2, then ▶ Run (FLUX.2 Klein 9B works best). Only the face in Picture 1 changes. In ⛓ Chain: 👤 Faces → <b>Copy an expression</b>.",
+            ] },
             { h: "Restore faces", items: [
               "<b>🙂 Which faces</b>: <b>All faces</b>, or <b>🙂 Choose faces</b>: it finds the faces and shows each one as a small square; tick the ones to restore (the biggest starts ticked) and the others stay exactly as they are.",
               "<b>🎞 Match the picture</b>: restored faces come out clean and sharp, which shows on a soft, grainy or film-look picture. <b>Grain</b> adds film grain to the restored faces only (<b>Grain size</b>: fine to coarse) and <b>Softness</b> softens them, so they fit in. Both are off at 0.",
@@ -11635,9 +11649,12 @@ const protoartApp = createApp({
       if (this.mask.tool === "faces" && this.selFaces && this.selFaces.for === this.maskTarget()) {  // 🙂 the faces to click
         const kk = c.width / Math.max(1, c.getBoundingClientRect().width || c.width);
         ctx.lineWidth = 2 * kk; ctx.setLineDash([]);
-        for (const e of this.selFaceEllipses(c.width, c.height)) {
-          ctx.strokeStyle = "rgba(255, 210, 80, .95)"; ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.rx, e.ry, 0, 0, Math.PI * 2); ctx.stroke();
-        }
+        this.selFaceEllipses(c.width, c.height).forEach((e, i) => {
+          ctx.strokeStyle = "rgba(255, 210, 80, .95)";
+          const polys = this.selFacePolys(i, c.width, c.height);
+          if (polys) polys.forEach((pts) => { ctx.beginPath(); pts.forEach((q, j) => (j ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.stroke(); });
+          else { ctx.beginPath(); ctx.ellipse(e.cx, e.cy, e.rx, e.ry, 0, 0, Math.PI * 2); ctx.stroke(); }
+        });
       }
       const s = this.sel;
       if (!s) return;
@@ -11805,7 +11822,12 @@ const protoartApp = createApp({
       this.status = "Finding the faces…";
       try {
         const r = await call("faceswap_faces", { path: src, init_image: src });
-        this.selFaces = { for: src, boxes: ((r && r.faces) || []).map((f) => f.box) };
+        this.selFaces = { for: src, boxes: ((r && r.faces) || []).map((f) => f.box), parts: [] };
+        if (this.selFaces.boxes.length) {  // 🎯 the exact outlines (Google GLR face points; the ovals if it can't run)
+          const o = await call("face_outlines", { path: src, boxes: this.selFaces.boxes }).catch(() => null);
+          if (o && o.faces) this.selFaces.parts = o.faces;
+          else if (o && o.missing && this.selFacePart !== "head") this.status = "🎯 Exact outlines aren't available (" + o.missing + "): using the ovals";
+        }
         this.status = this.selFaces.boxes.length
           ? `🙂 ${this.selFaces.boxes.length} face${this.selFaces.boxes.length === 1 ? "" : "s"} found (yellow outlines): click the ones to select, ⌥ Option-click to take one away`
           : "🙂 No faces found: paint them with 🖌 Brush or drag a ▭ Box instead";
@@ -11819,6 +11841,16 @@ const protoartApp = createApp({
         return { cx: (x0 + x1) / 2 * W, cy: (y0 + y1) / 2 * H - h * 0.08, rx: w * 0.78, ry: h * 0.85 };
       });
     },
+    // 🎯 a face's exact outlines for the part picked (canvas pixels), each grown a little from its middle; null = oval
+    selFacePolys(i, W, H) {
+      const part = this.selFacePart, f = this.selFaces && (this.selFaces.parts || [])[i];
+      if (part === "head" || !f || !f[part]) return null;
+      const grow = { face: 1.04, eyes: 1.45, mouth: 1.3, nose: 1.2 }[part] || 1.1;
+      return f[part].map((poly) => {
+        const cx = poly.reduce((a, q) => a + q[0], 0) / poly.length, cy = poly.reduce((a, q) => a + q[1], 0) / poly.length;
+        return poly.map(([x, y]) => ({ x: (cx + (x - cx) * grow) * W, y: (cy + (y - cy) * grow) * H }));
+      });
+    },
     selFaceAt(p, sub) {  // 🙂 a click: the face under it (or the nearest one) joins the area, or leaves it with ⌥
       const cv = this.$refs.maskCanvas;
       if (!this.selFaces || this.selFaces.for !== this.maskTarget()) return this.selFindFaces();
@@ -11827,6 +11859,12 @@ const protoartApp = createApp({
       const inside = (e) => ((p.x - e.cx) / e.rx) ** 2 + ((p.y - e.cy) / e.ry) ** 2;
       const e = els.reduce((a, b) => (inside(b) < inside(a) ? b : a));
       if (inside(e) > 9) return (this.status = "🙂 Click on one of the yellow outlines");
+      const polys = this.selFacePolys(els.indexOf(e), cv.width, cv.height);
+      if (polys) {
+        polys.forEach((pts) => this.selFill(pts, sub));
+        const what = { face: "Face", eyes: "Eyes", mouth: "Mouth", nose: "Nose" }[this.selFacePart];
+        return (this.status = sub ? `🎯 ${what} taken away` : `🎯 ${what} added (exact outline): click more faces, or describe the change and press ✨ Edit`);
+      }
       const pts = Array.from({ length: 48 }, (_, i) => ({ x: e.cx + e.rx * Math.cos(i / 48 * Math.PI * 2), y: e.cy + e.ry * Math.sin(i / 48 * Math.PI * 2) }));
       this.selFill(pts, sub);
       this.status = sub ? "🙂 Face taken away" : "🙂 Face added: click more faces, or describe the change and press ✨ Edit";

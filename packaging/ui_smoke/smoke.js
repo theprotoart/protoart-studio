@@ -454,6 +454,13 @@ const CHECK = `
         const a = sent[0] || {};
         if (!a.face_pick || a.face_pick.length !== 1 || a.face_pick[0][0] !== 0.6) window.__errors.push("tools-face-pick: picked " + JSON.stringify(a.face_pick));
         if (a.face_grain !== 0.4 || a.face_soft !== 0.3 || !a.face_grain_size) window.__errors.push("tools-face-pick: grain/soft " + JSON.stringify(a));
+        // 🎯 the selection tool's exact parts: a face's eyes come back as two outlines in canvas pixels; Head + hair = the oval
+        vm.selFaces = { for: "x", boxes: [[0.1, 0.1, 0.5, 0.6]], parts: [{ face: [[[0.1, 0.1], [0.5, 0.1], [0.5, 0.6], [0.1, 0.6]]],
+          eyes: [[[0.2, 0.3], [0.25, 0.28], [0.3, 0.3]], [[0.35, 0.3], [0.4, 0.28], [0.45, 0.3]]], mouth: [[[0.25, 0.5], [0.35, 0.48], [0.4, 0.5]]], nose: [[[0.3, 0.35], [0.32, 0.45], [0.28, 0.45]]] }] };
+        vm.selFacePart = "eyes"; const ey = vm.selFacePolys(0, 1000, 1000);
+        if (!ey || ey.length !== 2 || !(ey[0][0].x > 150 && ey[0][0].x < 250)) window.__errors.push("tools-face-pick: eyes outline " + JSON.stringify(ey));
+        vm.selFacePart = "head"; if (vm.selFacePolys(0, 1000, 1000) !== null) window.__errors.push("tools-face-pick: head should be the oval");
+        vm.selFaces = null;
         await wait(200); }],
       ["tools-gradmap-areas", async (vm) => {  // 🌈 a colour area: painted, its colour shows live under the paint, then in the views
         const c = document.createElement("canvas"); c.width = 400; c.height = 300; const cg = c.getContext("2d"); cg.fillStyle = "#808080"; cg.fillRect(0, 0, 400, 300);

@@ -7277,9 +7277,24 @@ class Engine:
         return pipe(**call).images[0]
 
     # ------------------------------------------------------------ face detailer
+    def _face_points_once(self):
+        """🎯 The face points model (33 MB), downloaded once when online, so faces get their exact outline in Keep
+        faces and Face detail; a failure only means the ovals are used."""
+        if getattr(self, "_fp_tried", False):
+            return
+        self._fp_tried = True
+        try:
+            import face_points as fp
+            import net
+            if fp.library_ok() and not fp.ready():
+                fp.ensure(self.emit, allow_download=net.is_online())
+        except Exception as e:  # noqa: BLE001
+            print("[face points] not available:", e, flush=True)
+
     def _face_detail_mlx(self, image, opts, req, prompt, steps, cfg, img_seed, out, on_event, family):
         """👤 The face detailer on the fast engine: the same faces, crops, masks, strength and steps as with PyTorch
         (_face_detail), each face redrawn as a masked redraw of its crop by the worker, then pasted back."""
+        self._face_points_once()
         import detailer
         from PIL import Image
         if self.face_finder is None:
@@ -7379,6 +7394,7 @@ class Engine:
     # ------------------------------------------------------------ comparison grid
     def compare(self, args, force=False, low_memory=False):
         """The same picture with different settings, side by side (plus each picture on its own)."""
+        self._face_points_once()
         import grid
         xa, ya = args.get("x_axis"), args.get("y_axis") or None
         if xa not in grid.AXES or (ya and ya not in grid.AXES):
@@ -9788,6 +9804,11 @@ class Engine:
         if args.get("recipe") == "tf_style_transfer" and args.get("style_swatch") and ref_imgs:
             import style_swatch  # 🎨 the style picture as cut-up swatches: its look, none of its subject (hair, face…)
             ref_imgs[0] = style_swatch.swatch(ref_imgs[0], seed=args.get("seed") or 0)
+        if args.get("recipe") == "tf_copy_expression" and ref_imgs and mask is None and combine is None:
+            image_mask, ref0, prompt = self._expression_prepare(image, ref_imgs[0], prompt)
+            if image_mask is not None:
+                mask = image_mask  # 😀 only the face may change: it's edited close up and stitched back
+            ref_imgs[0] = ref0
         if (args.get("recipe") in PERSON_RECIPES + ("into_pose",) and ref_imgs and combine is None
                 and "birthmark" not in prompt.lower() and args.get("swap_face_items", False)):
             # 🕶 swaps used to keep the old person's glasses (or drop the new one's), invent glasses, or lose vitiligo
@@ -10366,6 +10387,7 @@ class Engine:
         """🙂 Keep faces (Edit with words): find the faces in the original; for each, the same edit is made again on a
         close-up crop of the original face (with that face as a reference picture too), then blended into the result
         with its light matched. -> (result, how many faces were redone)"""
+        self._face_points_once()
         import detailer
         from PIL import Image
         base = original.resize(result.size, Image.LANCZOS)
@@ -11731,6 +11753,81 @@ class Engine:
         W, H = target.size
         return {"faces": [{"box": [f["box"][0] / W, f["box"][1] / H, f["box"][2] / W, f["box"][3] / H],
                            "score": round(f["score"], 3)} for f in faces]}
+
+    def _expression_prepare(self, image, expr, prompt):
+        """😀 Copy an expression: the area that may change (the face in Picture 1: its exact outline from the face
+        points, grown a little; or an oval), Picture 2 cut to a close-up of its face (the expression is what's read
+        from it, not the person), and the mouth measured from Picture 2 in words. -> (mask or None, picture 2, prompt)"""
+        import numpy as np
+        import detailer
+        from PIL import Image, ImageDraw, ImageFilter
+        if self.face_finder is None:
+            self.emit({"type": "status", "msg": "Preparing the face finder…"})
+            self.face_finder = detailer.FaceFinder(paths.WEIGHTS_DIR / "facexlib")
+        self._face_points_once()
+        import face_points as fp
+        mine = self.face_finder.find(image, min_score=0.6, min_size=24)
+        theirs = self.face_finder.find(expr, min_score=0.6, min_size=24)
+        if not theirs:
+            raise UserError("No face was found in Picture 2: add a clear photo of the expression to copy.")
+        if not mine:
+            raise UserError("No face was found in Picture 1.")
+        mask = Image.new("L", image.size, 0)
+        b = mine[0]
+        poly = detailer.exact_face(image, b)
+        fw = b[2] - b[0]
+        if poly is not None:
+            ImageDraw.Draw(mask).polygon([tuple(q) for q in poly], fill=255)
+            mask = mask.filter(ImageFilter.MaxFilter(int(max(3, fw * 0.06)) // 2 * 2 + 1))
+        else:
+            ImageDraw.Draw(mask).ellipse([b[0] - fw * 0.08, b[1] - fw * 0.2, b[2] + fw * 0.08, b[3] + fw * 0.1], fill=255)
+        close, _region, _m = detailer.face_crop(expr, theirs[0], padding=1.7, work=768)
+        said = ""
+        if fp.ready():
+            got = fp.find(expr, theirs[0])
+            if got is not None and fp.plausible(got[0], theirs[0]):
+                said = " In Picture 2 the face has " + ", ".join(fp.expression(got[0])["words"]) + "."
+        return mask, close, prompt.rstrip() + said
+
+    def face_outlines(self, args):
+        """🎯 Exact outlines of each face and its parts (face, eyes, mouth, nose), from Google's GLR face points, for the
+        selection tools' 🙂 Faces. args: path, boxes ([x0, y0, x1, y1] as 0..1, from faceswap_faces). Downloads the
+        small model once (~33 MB) when online. -> {"faces": [{face, eyes, mouth, nose} as 0..1 polygons, or None]},
+        or {"missing": reason} when it can't run here (the ovals are used then)."""
+        import numpy as np
+        import face_points as fp
+        import net
+        if not fp.library_ok():
+            return {"missing": "the face points library isn't installed"}
+        try:
+            if not fp.ensure(self.emit, allow_download=net.is_online()):
+                return {"missing": "the face points model needs the internet once"}
+        except Exception as e:  # noqa: BLE001
+            return {"missing": str(e)}
+        _, image = self._source_picture({"image_id": args.get("image_id"), "path": args.get("path")})
+        image = image.convert("RGB")
+        W, H = image.size
+        out = []
+        for b in args.get("boxes") or []:
+            try:
+                box = [b[0] * W, b[1] * H, b[2] * W, b[3] * H]
+                pts = None
+                for _ in range(2):  # the finder's box, then the points' own face outline (tighter, as GLR expects)
+                    got = fp.find(image, box)
+                    if got is None:
+                        break
+                    pts = got[0]
+                    h = np.asarray(fp.hull(pts, fp.FACE))
+                    box = [*h.min(0), *h.max(0)]
+                if pts is None or not fp.plausible(pts, box):
+                    out.append(None)
+                    continue
+                norm = lambda poly: [[round(x / W, 5), round(y / H, 5)] for x, y in poly]  # noqa: E731
+                out.append({k: [norm(p) for p in fp.outlines(pts, k)] for k in ("face", "eyes", "mouth", "nose")})
+            except Exception as e:  # noqa: BLE001
+                print("[face points] failed:", e, flush=True)
+                out.append(None)
+        return {"faces": out}
 
     def protect_merge(self, args):
         """Patchbay 🛡 Protect: put back the original picture wherever you painted, over the chain's result, with a

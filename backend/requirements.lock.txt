@@ -78,3 +78,5 @@ urllib3==2.8.0
 wadler_lindig==0.1.7
 zipp==4.1.1
 pypdf==6.17.0
+ai-edge-litert==2.5.0
+backports.strenum==1.2.8

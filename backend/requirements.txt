@@ -18,6 +18,8 @@ gguf
 # Face restoration (RestoreFormer + RetinaFace detection)
 facexlib
 opencv-python
+# 🎯 Face points (Google GLR v4 face landmarks, a TFLite model): exact face outlines, 😀 Copy an expression
+ai-edge-litert
 # Finegrain Image Enhancer (same refiners version as the original app)
 refiners @ git+https://github.com/finegrain-ai/refiners@a5d3c2971b84f6faa4762b1cf5a07f4f812bb1f5
 # Image -> prompt (WD Danbooru tagger runs on ONNX Runtime; Florence-2 uses transformers)

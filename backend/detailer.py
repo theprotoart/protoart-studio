@@ -61,10 +61,34 @@ def face_prompts(text, n):
     return [parts[min(k, len(parts) - 1)] for k in range(n)]
 
 
-def face_crop(image, box, padding=1.8, work=512, grow=0.18, blur=1.0, hair=False):
+def exact_face(image, box):
+    """🎯 The face's outline (picture pixels) from the face points model, or None (not downloaded, no library, or the
+    points don't look like this face). Never downloads: face_outlines and the selection tool do that once."""
+    try:
+        import numpy as np
+        import face_points as fp
+        if not fp.ready():
+            return None
+        b = list(map(float, box[:4]))
+        pts = None
+        for _ in range(2):
+            got = fp.find(image, b)
+            if got is None:
+                return None
+            pts = got[0]
+            h = np.asarray(fp.hull(pts, fp.FACE))
+            b = [*h.min(0), *h.max(0)]
+        return fp.hull(pts, fp.FACE) if fp.plausible(pts, b) else None
+    except Exception as e:  # noqa: BLE001
+        print("[detailer] exact face outline skipped:", e, flush=True)
+        return None
+
+
+def face_crop(image, box, padding=1.8, work=512, grow=0.18, blur=1.0, hair=False, exact=True):
     """Square region around a face, its size in the image, and the mask (ellipse) in work-size coords.
     grow: how far the mask reaches past the face (fraction of its width); blur: edge softness (1 = normal);
-    hair: the mask also covers the hair above and beside the face."""
+    hair: the mask also covers the hair above and beside the face. exact: the face's own outline from the face points
+    model when it's on this Mac (else, or for a statue or cartoon it can't read, the oval)."""
     from PIL import Image, ImageDraw, ImageFilter
     x1, y1, x2, y2 = box
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
@@ -79,7 +103,13 @@ def face_crop(image, box, padding=1.8, work=512, grow=0.18, blur=1.0, hair=False
     fx1, fy1, fx2, fy2 = (x1 - left) * s, (y1 - top) * s, (x2 - left) * s, (y2 - top) * s
     g = max(0.0, min(1.0, float(grow))) * (fx2 - fx1)
     mask = Image.new("L", (work, work), 0)
-    if hair:  # the hair: a taller, wider shape reaching up over the head and down to the ears
+    poly = None if hair or not exact else exact_face(image, box)
+    if poly is not None:  # 🎯 the face's own outline (Google GLR face points), grown a little, in place of the oval
+        ImageDraw.Draw(mask).polygon([((x - left) * s, (y - top) * s) for x, y in poly], fill=255)
+        k = int(g * 0.5) * 2 + 1
+        if k > 1:
+            mask = mask.filter(ImageFilter.MaxFilter(min(k, 61)))
+    elif hair:  # the hair: a taller, wider shape reaching up over the head and down to the ears
         fw = fx2 - fx1
         ImageDraw.Draw(mask).ellipse([fx1 - g - 0.25 * fw, fy1 - g - 0.55 * fw, fx2 + g + 0.25 * fw, fy2 + g], fill=255)
     else:
