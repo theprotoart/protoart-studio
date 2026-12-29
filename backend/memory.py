@@ -84,6 +84,9 @@ def make_room(eng, kind, free_gb=None, total_gb=None, settle=0.5):
 FIT_DEFAULTS = {  # pixels a picture can be drawn at without macOS swapping, before this Mac has measured its own
     "generate": ((12, 1_100_000), (24, 2_400_000)),
     "edit_words": ((12, 600_000), (24, 1_300_000)),
+    # 🔍 Edit with words asked for detail (Sharp / Full size): drawn at the size asked; made smaller (and 🌾 Steppe)
+    # only once this Mac's ⏱ reports show it swapping at that size
+    "edit_words_hq": ((12, 2_400_000), (24, 4_200_000)),
     # MOSS-Image: not memory but time (each step ~35 s at 768 on an 8 GB Mac): past ~0.6 MP, half the size + Steppe
     "moss": ((16, 600_000), (24, 1_100_000)),
 }

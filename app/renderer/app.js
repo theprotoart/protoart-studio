@@ -185,6 +185,9 @@ function call(cmd, args = {}) {
       && typeof loadJSON === "function" && loadJSON("protoart.fastDefault", true) === false)
     plainArgs.step_reuse = false, plainArgs.fit_memory = false;  // 📐 nor drawing smaller + 🌾 Steppe
   if (cmd === "generate" && plainArgs.fit_draw === false) plainArgs.fit_memory = false;  // (its own tick, under the size)
+  // 🔍 Edit with words' detail (Image to image's choice, for every edit: Chain's steps, looks, recipes)
+  if (cmd === "edit_words" && plainArgs.edit_detail === undefined && typeof loadJSON === "function")
+    plainArgs.edit_detail = loadJSON("protoart.editDetail", "sharp");
   if (HEAVY.has(cmd)) jobArgs.set(id, { cmd, args: plainArgs });
   // the tab the job belongs to. An edit of a picture (✨ Edit with words, 🎭 looks, 🩹 Remove, 🧅 Peel) is Image to
   // image's (or Tools', when sent from there) even when a run of looks queues it after you've moved to Create
@@ -2291,6 +2294,7 @@ const protoartApp = createApp({
       frame: { size: 512, busy: false, msg: "", copied: null },  // Train tab: square framing of the pictures
       cropEd: null,
       dlAsk: null,
+      editDetail: loadJSON("protoart.editDetail", "sharp"),  // 🔍 Edit with words' work size: standard / sharp / full (also Chain's edit steps)
       enhanceWriter: loadJSON("protoart.enhanceWriter", "auto"),  // ✨ Enhance writes with: auto / zeng_v6 / zeng_v4 / small
       zeng: null,
       reader: null,
@@ -2661,6 +2665,7 @@ const protoartApp = createApp({
               "<b>⛓ Chain → 🎨 Style & look → 🎭 One picture → 3 illustration styles</b>: put in one picture and you get three versions side by side, each redrawn with Edit with words: clean anime cel art, a realistic 3D figure and a hand-painted illustration. The subject, pose and outfit stay the same. Change the words in any of the three steps to make your own set of styles.",
               "<b>📺 Retro TV-movie still</b> (a new look in Image to image, in the Recipe menu of the 🪄 Edit with words step in ⛓ Chain, and as a ⛓ template): turns a modern photo of a person or character into a still from a late-1970s TV movie: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room. The words are kept short on purpose (Klein keeps the person better), and 🙂 Keep faces redoes each face close up, so the face, skin colour and hair stay theirs. <b>Period styling</b>: To suit them, <b>Glamour</b> (big curls, bold makeup, a satin dress) or <b>Menswear</b> (a wide-collared shirt or wide-lapel suit, no makeup); <b>What changes → Only the film look</b> keeps their clothes and background.",
               "<b>🙂 Tools → Restore faces: Choose faces</b>: restore only the faces you tick (each found face is shown as a small square), and <b>🎞 Match the picture</b>: Grain, Grain size and Softness on the restored faces only, so a clean face fits into a grainy or soft picture.",
+              "<b>🔍 Sharper edits: Edit with words → Detail</b> (Image to image, under 🧷 Keep the untouched parts; Chain's edit steps use it too): <b>★ Sharp</b>, now the default, edits at your picture's own size (up to 1280 px, never below 1024), not 768 px on Macs under 12 GB, so what the model changes is as sharp as the rest. Example: a tall 828 × 1792 phone picture was edited at 512 × 1120 and enlarged; now at 816 × 1776. <b>Full size</b> goes up to 1536 px; <b>⚡ Standard</b> is the old, quicker size. Sharp takes longer: about 2 to 3 times as long for a phone picture on an 8 GB Mac.",
               "<b>🧲 SnapBack</b> (⛓ Chain, a new step after any model, and the template 🩹 Fix & restore → Edit, then SnapBack): every pixel the step before it didn't really change is put back exactly from the picture that went into it, so only the real change comes from the model (no colour drift, softening or tiny shifts). After a change to the whole picture (new light, a film look) the new colours stay and the original's sharp detail comes back where the shapes didn't change. Put one after each edit: each result is the next step's picture. The step says how much of the picture it put back and shows <b>What changed</b> (in colour: the model's change; grey: put back from the original). Pictures in Chain steps are now shown from the full-size file, so they no longer look blurry when a step is wide.",
               "<b>🙂 Select: Face · Eyes · Mouth · Nose · Head + hair</b>, right under the picture in Image to image: one click selects that part of every face, so ✨ Edit changes only it.",
               "<b>🎯 Exact face outlines</b> (Google's GLR face points, Apache-2.0; the small model, ~33 MB, downloads once): Image to image's 🙂 <b>Faces</b> selection can now pick <b>🎯 Face</b>, <b>Eyes</b>, <b>Mouth</b> or <b>Nose</b> exactly (or Head + hair, the oval as before), and ✨ Keep faces and 🔍 Face detail blend along the face's own outline instead of an oval.",
@@ -4417,6 +4422,7 @@ const protoartApp = createApp({
               "<b>Several edits in a row</b>: Picture → ✏️ Edit → 🧲 SnapBack → ✏️ Edit → 🧲 SnapBack…: each result is the next step's picture, and each SnapBack compares with the picture that went into the step just before it (found by itself; cable another picture into its <b>original</b> to choose). Template: 🩹 Fix & restore → <b>Edit, then SnapBack</b>.",
               "<b>Whole-picture changes</b> (new light, night, a film look): the new colours and light stay, and the original's sharp detail (texture, edges) comes back wherever the shapes didn't change. Turn off <b>Whole-picture changes: keep the original's detail</b> to leave such a change as the model made it.",
               "<b>Seeing what it did</b>: under the result, a line says how much of the picture was put back exactly from the original, and <b>What changed</b> shows it: in colour (with an amber edge) is what the model changed and kept; grey is what was put back. The model's own part is drawn at the size the model works at, so it can be a little softer than the rest.",
+              "<b>For the sharpest result</b>: leave Image to image → Edit with words → <b>🔍 Detail</b> on ★ Sharp (the default) or Full size, so the model draws its change at your picture's own size; SnapBack keeps the rest exactly as it was. ⚡ Standard is quicker but softer on big pictures.",
             ] },
             { h: "🎯 Exact face outlines and 😀 Copy an expression", items: [
               "<b>🙂 The quickest way</b>: under the picture in Image to image (✏️ Edit with words), click <b>🙂 Select: Face</b>, <b>Eyes</b>, <b>Mouth</b>, <b>Nose</b> or <b>Head + hair</b>: that part of every face is selected at once; describe the change in 3 · Prompt and press ✨ Edit. ✕ clear takes it away.",
@@ -13864,6 +13870,7 @@ const protoartApp = createApp({
       return [g.fast.length && { k: "f", label: "⚡ Fastest for " + name, items: g.fast }, g.qualityOnly.length && { k: "q", label: "★ Best quality for " + name, items: g.qualityOnly },
               ...g.restGroups].filter(Boolean);
     },
+    setEditDetail(v) { this.editDetail = v; saveJSON("protoart.editDetail", v); },
     h3EditArgs() {  // MiniMax-H3-Image's edit size (768 / 896 / 1024) and how big the extra pictures go in
       // on a Mac under 16 GB an edit has no ⚡ speed (it needs a 2048 work size, which runs out of memory there)
       return { h3_side: this.form.h3_side || "", h3_ref_detail: !!this.form.h3_ref_detail, h3_speed: this.h3SpeedEdit() ? this.form.h3_speed || "" : "",

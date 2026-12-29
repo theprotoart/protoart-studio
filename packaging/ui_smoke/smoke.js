@@ -415,6 +415,17 @@ const CHECK = `
                                      vm.editPresets = [{ name: "Keep my face", settings: { edit_model: "flux2_klein_mlx_q4", loras: [] } }];
                                      vm.editPresetOpen = true; vm.form.edit_loras = [{ name: "skin detail", weight: 0.7 }];
                                      vm.$nextTick(() => { const e = document.querySelector(".edit-presets-card"); if (e) e.scrollIntoView({ block: "center" }); }); }],
+      ["i2i-edit-detail", async (vm) => {  // 🔍 Detail: Sharp by default, the choice is remembered and sent with every edit
+        vm.tab = "i2i"; vm.form.init_image = "/tmp/p1.png"; vm.form.i2i_mode = "edit"; vm.setUiMode("advanced");
+        await new Promise((r) => setTimeout(r, 300));
+        const row = document.querySelector(".edit-detail");
+        if (!row) { window.__errors.push("i2i-edit-detail: no Detail choice"); return; }
+        const on = () => (row.querySelector("button.on") || {}).textContent || "";
+        if (!/Sharp/.test(on())) window.__errors.push("i2i-edit-detail: Sharp isn't the default: " + on());
+        row.querySelectorAll("button")[2].click(); await new Promise((r) => setTimeout(r, 100));
+        if (!/Full/.test(on()) || localStorage.getItem("protoart.editDetail") !== '"full"') window.__errors.push("i2i-edit-detail: Full size not kept");
+        row.querySelectorAll("button")[1].click(); row.scrollIntoView({ block: "center" });
+      }],
       ["i2i-cant", (vm) => { vm.tab = "i2i"; vm.setUiMode("advanced"); const m = vm.models.find((x) => ["fibo2", "anima", "ideogram4", "h3"].includes(x.family));
                              if (m) vm.form.model = m.id; vm.form.i2i_mode = "inpaint"; vm.form.init_image = "/tmp/p1.png"; }],
       ["create-speed", (vm) => { vm.tab = "create"; vm.setUiMode("advanced"); const m = vm.models.find((x) => x.family === "sdxl") || vm.models[0];

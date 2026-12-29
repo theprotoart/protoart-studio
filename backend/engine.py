@@ -1009,6 +1009,22 @@ def _max_side(family):
     return 1024 if ram < 24 else 1536
 
 
+def edit_work_side(w, h, ram, detail=None):
+    """🔍 The size Edit with words works at (the square root of its pixels; small pictures are worked on up to 2× bigger).
+    "standard": 768 on Macs under 12 GB, else 1024 (fastest: a tall 828 × 1792 phone picture is edited at 512 × 1120
+    and enlarged, so what the model changes comes out soft). "sharp" (the default): at least 1024, and the picture's own
+    size up to 1280 (2048 on Macs with 24 GB or more). "full": the picture's own size, up to 1536 (2048 with 24 GB+).
+    Never less than "standard"."""
+    small = 0 < ram < 12
+    standard = 768 if small else 1024
+    own = (max(1, w) * max(1, h)) ** 0.5
+    detail = detail if detail in ("standard", "sharp", "full") else "sharp"
+    if detail == "standard":
+        return standard
+    cap = (1280 if small else 2048) if detail == "sharp" else (1536 if 0 < ram < 24 else 2048)
+    return int(max(standard, 1024, min(own, cap)))
+
+
 def init_size(w, h, family, max_side=None, scale=1.0):
     """The picture's own size for image to image: capped for this Mac (and by max_side), then Full · ¾ · ½ (scale)."""
     cap = _max_side(family)
@@ -9867,7 +9883,7 @@ class Engine:
                 if where:
                     prompt = f"{prompt.rstrip(' .')}. Only the person {where} of Picture 1 changes; anyone else stays exactly as they are."
         ram = total_ram_gb()
-        side = 768 if 0 < ram < 12 else 1024
+        side = edit_work_side(image.width, image.height, ram, "standard" if krea else args.get("edit_detail"))  # (✏️ Krea 2: its LoRA makers' sizes)
         k2fast = krea and args.get("krea2_speed") == "fast"
         if k2fast:  # ⚡ Krea 2 Faster: about 30 % fewer pixels (and 6 steps, below): about half the time
             side = 640 if 0 < ram < 12 else 864
@@ -9956,7 +9972,8 @@ class Engine:
                 ew, eh = width, height
                 if mask is None and args.get("fit_memory", True) is not False:
                     import memory
-                    if width * height > memory.fits_px(edit_id, "edit_words") \
+                    hq = str(args.get("edit_detail") or "") in ("sharp", "full")  # 🔍 asked for detail: halved only once this Mac swapped
+                    if width * height > memory.fits_px(edit_id, "edit_words", defaults="edit_words_hq" if hq else None) \
                             and self._steppe_available():
                         ew, eh = max(256, round(width / 32) * 16), max(256, round(height / 32) * 16)
                         self.emit({"type": "drawn_size", "width": ew, "height": eh})

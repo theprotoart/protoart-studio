@@ -32,7 +32,7 @@ def test_vendored_reference_is_unchanged_and_licensed():
 def test_wired_in():
     e = (ROOT / "engine.py").read_text()
     assert "def steppe_upscale(self" in e and '"cmd": "steppe"' in e
-    assert 'memory.fits_px(model_id, "generate")' in e and 'memory.fits_px(edit_id, "edit_words")' in e
+    assert 'memory.fits_px(model_id, "generate")' in e and 'memory.fits_px(edit_id, "edit_words", defaults="edit_words_hq" if hq else None)' in e
     assert 'settings["drawn_at"]' in e and '"type": "drawn_size"' in e
     w = (ROOT / "mlx_worker.py").read_text()
     assert 'elif cmd == "steppe":' in w and "def _flux2_vae_only(" in w and "normalize_latents" in w
