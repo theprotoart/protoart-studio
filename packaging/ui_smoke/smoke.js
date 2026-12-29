@@ -836,6 +836,10 @@ const CHECK = `
                                }
                                vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("styleeasy", false);
                                if (!vm.flow.nodes.some((x) => x.type === "style") || vm.flow.nodes.filter((x) => x.type === "pic").length !== 2) window.__errors.push("chain-style-ipa: Copy a style: Easy steps");
+                               vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("threestyles", false);
+                               { const ed = vm.flow.nodes.filter((x) => x.type === "edit"), pc = vm.flow.nodes.find((x) => x.type === "pic");
+                                 if (ed.length !== 3 || !pc || ed.some((e) => !vm.flow.links.some((l) => l.from === pc.id && l.to === e.id)) || ed.some((e) => !(e.prompt || "").includes("only the way it is drawn")))
+                                   window.__errors.push("chain-style-ipa: 3 styles template " + JSON.stringify(ed.map((e) => [e.id, (e.prompt || "").slice(0, 30)]))); }
                                await vm.$nextTick(); }],
       ["lineart", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
                                // ✒️ the templates, the 🖌 step's line art settings, and a headless run that saves a see-through PNG

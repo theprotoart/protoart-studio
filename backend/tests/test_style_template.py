@@ -27,3 +27,11 @@ def test_beginner_names():
     assert 'label: "Copy a style: Easy (start here)"' in FLOW and 'label: "Copy a style: Plus (IP-Adapter' in FLOW and 'label: "Copy a style: Plus Plus' in FLOW
     e = FLOW[i:FLOW.index("links:", i) + 40]
     assert 'type: "style"' in e and 'links: [[0, 2], [1, 2, "style"]]' in e
+
+
+def test_three_styles_template():
+    block = _tpl("threestyles")
+    assert block.count('type: "edit"') == 3 and "links: [[0, 1], [0, 2], [0, 3]]" in block
+    assert block.count("only the way it is drawn changes") == 3
+    app = (Path(__file__).resolve().parents[2] / "app/renderer/app.js").read_text()
+    assert "3 illustration styles</b>" in app
