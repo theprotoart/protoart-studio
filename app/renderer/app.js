@@ -762,13 +762,13 @@ const EDIT_RECIPES = [
             { id: "who", kind: "choice", label: "Period styling", dflt: "auto",
               options: [["auto", "To suit them", ""],
                         ["glam", "Glamour: curls and makeup", "Give them 1970s glamour: their hair set in big curls, bold 1970s makeup with glossy red lips, and a shiny satin dress."],
-                        ["menswear", "Menswear: no makeup", "Dress him in 1970s menswear: a wide-collared shirt or a suit with wide lapels in earthy colours; no makeup."]] },
+                        ["menswear", "Menswear: no makeup", "Dress him in 1970s menswear: a wide-collared shirt with a suede or corduroy jacket, or a suit with wide lapels, in earthy colours; no makeup."]] },
             { id: "change", kind: "choice", label: "What changes", dflt: "full",
               options: [["full", "Clothes and room too", ""],
                         ["look", "Only the film look", "Keep their own clothes and background too: change only the film, the light and the colours."]] },
             { id: "place", kind: "item", label: "The room or set (optional)", add: "The set is {x}." }],
-    prompt: "Turn this photo into a still from a late-1970s TV movie, shot on 35mm film: warm golden light, soft film grain, a gentle glow and slightly faded colours, 1970s clothes, and a cosy, cluttered 1970s living room behind them. Keep the person exactly the same: the same face, skin colour, hair, beard, expression and pose.",
-    set: { keep_faces: true },
+    prompt: "Make this a still from a late-1970s TV movie. Replace their modern clothes with 1970s clothes (such as a wide-collared patterned shirt, a knitted top or a suede jacket), put them in a cosy, cluttered 1970s living room, and give the whole picture the look of faded 35mm film: a warm yellow-orange colour cast, soft focus, low contrast, a gentle glow around the lights and visible film grain. Keep their face, skin colour, hair, beard, expression and pose.",
+    set: { keep_faces: true, match_colors: false },
     licence: "no LoRA: the edit model alone" },
   { id: "tf_miniature", label: "🔍 Tiny human diorama", group: "transform", by: "", files: null, p1: "the person",
     tip: "The person shrunk to miniature size in a world of giant everyday objects, shot like macro / tilt-shift photography. Drop or type the giant object or place.",
@@ -4277,7 +4277,7 @@ const protoartApp = createApp({
               "To put a character from another picture into this scene just by asking, use <b>🧩 Combine</b> itself; <b>🛹 Mockup</b> prints a design on a product.",
             ] },
             { h: "🎨 Styles: pick a look for your picture", items: [
-              "<b>📺 Retro TV-movie still</b>: Image to image → pick <b>📺 Retro TV-movie still</b>, put in your picture and ▶ Run (FLUX.2 Klein 9B works best). The person stays the same (face, skin colour, hair, beard, pose; 🙂 Keep faces redoes each face close up, about a minute more per face) and the rest becomes a late-1970s TV-movie still: warm golden light, grain, glow, faded colours, 1970s clothes and a cluttered 1970s room. <b>Period styling</b>: To suit them (the default), <b>Glamour</b> or <b>Menswear</b>. <b>What changes → Only the film look</b> keeps their clothes and background; <b>The room or set</b> says where it is. In ⛓ Chain: the template <b>🎨 Style & look → 📺 Retro TV-movie still</b>, or pick it in the Recipe menu of any 🪄 Edit with words step. Tip: short words keep the person better with Klein; each thing you describe about the person is something it redraws.",
+              "<b>📺 Retro TV-movie still</b>: Image to image → pick <b>📺 Retro TV-movie still</b>, put in your picture and ▶ Run (FLUX.2 Klein 9B works best). The person stays the same (face, skin colour, hair, beard, pose; 🙂 Keep faces redoes each face close up, about a minute more per face) and the rest becomes a late-1970s TV-movie still: warm golden light, grain, glow, faded colours, 1970s clothes and a cluttered 1970s room. <b>Period styling</b>: To suit them (the default), <b>Glamour</b> or <b>Menswear</b>. <b>What changes → Only the film look</b> keeps their clothes and background; <b>The room or set</b> says where it is. In ⛓ Chain: the template <b>🎨 Style & look → 📺 Retro TV-movie still</b>, or pick it in the Recipe menu of any 🪄 Edit with words step. Tip: short words keep the person better with Klein; each thing you describe about the person is something it redraws. 🎨 Keep the original\'s colours is skipped for this look (the colour is the change).",
               "<b>Three styles at once</b>: ⛓ Chain → 🎨 Style & look → <b>🎭 One picture → 3 illustration styles</b>. Put your picture in the first box and ▶ Run; three Edit with words steps redraw it as anime cel art, a realistic 3D figure and a hand-painted illustration. Click a 🪄 step and change its words for any other style (keep the last sentence, which tells the model to keep the subject, pose and outfit).",
               "Create → <b>🎨 Styles</b> (beside 🎞 Film look). Type what the picture shows, then click a style card: it wraps your prompt. Click another to swap, the same one (or <b>No Style</b>) to take it off.",
               "<b>Tabs</b>: ★ Popular (it opens there), All, ♥ Favourites (press ♡ on a card), then Photo, Illustration, Art (painting, drawing, printmaking), Design (craft, 3D, logos, stickers), Wild and Effects. The search box finds a style by name.",
@@ -16083,7 +16083,7 @@ const protoartApp = createApp({
                                           prompt: tfb ? tfb.prompt : [f.prompt, this.refRoleSentences()].filter((x) => (x || "").trim()).join(" "),
                                           ...(f.graft && f.graft !== "all" ? { graft: f.graft } : {}),
                                           ...(tfb ? {} : this.likenessArgs()),
-                                          keep_faces: !painted && f.keep_faces !== false && (!rec || !!(rec.set && rec.set.keep_faces)), match_colors: !painted && !!f.match_colors && !(rec && rec.group === "shape"),  // 🔤 never: the guide is black and white
+                                          keep_faces: !painted && f.keep_faces !== false && (!rec || !!(rec.set && rec.set.keep_faces)), match_colors: !painted && !!f.match_colors && !(rec && rec.group === "shape") && !(rec && rec.set && rec.set.match_colors === false),  // (📺 a look that is the colour change: never put the old colours back)  // 🔤 never: the guide is black and white
                                           move_boxes: this.editModelId() === "flux3_klein_mlx_q4" && this.mvReady().length ? this.mvReady() : null,
                                           refs: tfb ? tfb.refs : (f.edit_refs || []).slice(0, this.editRefMax()), seed: f.seed, ...this.editLoraArgs(),
                                           // 🎨 Style transfer: the style picture cut into swatches (its look, not its subject)

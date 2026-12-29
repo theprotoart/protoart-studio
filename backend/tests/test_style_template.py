@@ -42,10 +42,11 @@ def test_retro_tv_look_and_template():
     i = app.index('{ id: "tf_retro_tv", label: "📺 Retro TV-movie still", group: "transform", chain: true')
     rec = app[i:app.index('licence:', i)]
     base = rec[rec.index('prompt: "'):]
-    assert base.startswith('prompt: "Turn this photo into a still from a late-1970s TV movie') and len(base) < 420  # short: Klein keeps more
-    assert "Keep the person exactly the same: the same face, skin colour, hair, beard" in base
+    assert base.startswith('prompt: "Make this a still from a late-1970s TV movie.') and len(base) < 560  # short: Klein keeps more
+    assert "Replace their modern clothes with 1970s clothes" in base and "Keep their face, skin colour, hair, beard, expression and pose." in base
+    assert "set: { keep_faces: true, match_colors: false }" in rec and "rec.set.match_colors === false" in app
     assert "woman" not in base and "satin" not in base and "makeup" not in base
-    assert '"Menswear: no makeup"' in rec and '"Glamour: curls and makeup"' in rec and "set: { keep_faces: true }" in rec
+    assert '"Menswear: no makeup"' in rec and '"Glamour: curls and makeup"' in rec 
     flow = (Path(__file__).resolve().parents[2] / "app/renderer/flow.js").read_text()
     assert "r.set.keep_faces && !mask ? { keep_faces: true }" in flow
     t = _tpl("retrotv")
