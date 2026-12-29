@@ -5851,6 +5851,12 @@
           </div>
           <span class="i2i-src-links"><button class="link" @click="pcropOpen(form.init_image, true)" title="✂ Crop the picture (free, or a shape such as 1:1 or 16:9): the cropped copy is saved in the Library and used here">✂ crop</button><button class="link" @click="perspOpen(form.init_image, 'i2i')" title="📐 Straighten leaning buildings and walls (a perspective fix): the straightened copy is saved in the Library and used here">📐 straighten</button>
           <button class="link" @click="form.init_image = ''; controlMap = null">remove</button></span>
+          <div class="quick-face" title="Select only part of the person, so ✨ Edit changes just that: the exact face, eyes, mouth or nose (Google's face points), or the head with its hair">
+            <span>🙂 Select:</span>
+            <button v-for="o in [['face', 'Face'], ['eyes', 'Eyes'], ['mouth', 'Mouth'], ['nose', 'Nose'], ['head', 'Head + hair']]" :key="'qf' + o[0]"
+                    class="chip" :class="{on: mask.tool === 'faces' && selFacePart === o[0]}" :disabled="objFinding" @click="quickFaceSelect(o[0])">{{ o[1] }}</button>
+            <button class="link small" @click="maskClear(); selDraw()" title="Take the selection away">✕ clear</button>
+          </div>
         </div>
         <div v-else class="i2i-src" :class="{over: startDragOver}" @dragover.prevent="startDragOver=true" @dragleave="startDragOver=false" @drop.prevent="onStartDrop" title="Drop another picture here to replace this one">
           <img :src="fileUrl(form.init_image)" @load="onInitLoad">

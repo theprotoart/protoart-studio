@@ -487,6 +487,23 @@ const CHECK = `
         if (!args || args.base_on !== false || !args.areas || args.areas.length !== 1 || !args.areas[0].mask) window.__errors.push("tools-gradmap-areas: wrong job " + JSON.stringify(args && { base_on: args.base_on, n: (args.areas || []).length }));
         vm.post.gradmap.base_on = true; await wait(100); const m = document.querySelector(".gmap-area") || document.querySelector("#rack-gradmap"); if (m) m.scrollIntoView({ block: "center" });
         await wait(500); }],
+      ["i2i-quick-face", async (vm) => {  // 🙂 the face bar under the picture: one click selects the face exactly
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#987"; g.fillRect(0, 0, 400, 300);
+        const url = c.toDataURL(), oldUrl = vm.fileUrl; vm.fileUrl = (p) => (p === "/tmp/qf.png" ? url : oldUrl(p));
+        vm.error = ""; vm.tab = "i2i"; vm.form.init_image = "/tmp/qf.png"; vm.pickI2iMode("edit"); await wait(700);
+        const bar = document.querySelector(".quick-face");
+        if (!bar || bar.querySelectorAll("button.chip").length !== 5) { window.__errors.push("i2i-quick-face: no face bar under the picture"); return; }
+        bar.scrollIntoView({ block: "center" });
+        vm.selFindFaces = async () => { vm.selFaces = { for: vm.maskTarget(), boxes: [[0.3, 0.2, 0.6, 0.7]], parts: [{ face: [[[0.3, 0.2], [0.6, 0.2], [0.6, 0.7], [0.3, 0.7]]],
+          eyes: [[[0.35, 0.35], [0.4, 0.33], [0.45, 0.35]], [[0.5, 0.35], [0.55, 0.33], [0.58, 0.35]]], mouth: [[[0.4, 0.6], [0.45, 0.58], [0.5, 0.6]]], nose: [[[0.44, 0.4], [0.46, 0.5], [0.42, 0.5]]] }] }; };
+        await vm.quickFaceSelect("face"); await wait(200);
+        const cv = vm.$refs.maskCanvas, px = (x, y) => cv.getContext("2d").getImageData(Math.round(cv.width * x), Math.round(cv.height * y), 1, 1).data[3];
+        if (!(px(0.45, 0.45) > 200) || px(0.1, 0.1) > 0) window.__errors.push("i2i-quick-face: face not selected " + px(0.45, 0.45) + " / " + px(0.1, 0.1));
+        if (vm.mask.tool !== "faces" || vm.selFacePart !== "face") window.__errors.push("i2i-quick-face: Faces tool not on");
+        await vm.quickFaceSelect("mouth"); await wait(100);
+        if (px(0.35, 0.3) > 0) window.__errors.push("i2i-quick-face: picking Mouth should replace the face selection");
+        vm.maskClear(); delete vm.selFindFaces; vm.selFaces = null; vm.mask.tool = "brush"; await wait(100); }],
       ["i2i-recolor-live", async (vm) => {  // 🌈 Image to image: the colour shows live on the picture (its own settings)
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         if (!vm._gaPatched) {  // its own grey test picture (it used to borrow the one an earlier test set up)

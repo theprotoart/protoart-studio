@@ -10,7 +10,7 @@ const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
 const LIB_CACHE_KEY = "protoart.libFirstPage";  // 🖼 the Library's newest pictures, shown at once on start-up
-const HEAVY = new Set(["svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["face_outlines", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize", "gradient_map"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -2661,6 +2661,7 @@ const protoartApp = createApp({
               "<b>⛓ Chain → 🎨 Style & look → 🎭 One picture → 3 illustration styles</b>: put in one picture and you get three versions side by side, each redrawn with Edit with words: clean anime cel art, a realistic 3D figure and a hand-painted illustration. The subject, pose and outfit stay the same. Change the words in any of the three steps to make your own set of styles.",
               "<b>📺 Retro TV-movie still</b> (a new look in Image to image, in the Recipe menu of the 🪄 Edit with words step in ⛓ Chain, and as a ⛓ template): turns a modern photo of a person or character into a still from a late-1970s TV movie: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room. The words are kept short on purpose (Klein keeps the person better), and 🙂 Keep faces redoes each face close up, so the face, skin colour and hair stay theirs. <b>Period styling</b>: To suit them, <b>Glamour</b> (big curls, bold makeup, a satin dress) or <b>Menswear</b> (a wide-collared shirt or wide-lapel suit, no makeup); <b>What changes → Only the film look</b> keeps their clothes and background.",
               "<b>🙂 Tools → Restore faces: Choose faces</b>: restore only the faces you tick (each found face is shown as a small square), and <b>🎞 Match the picture</b>: Grain, Grain size and Softness on the restored faces only, so a clean face fits into a grainy or soft picture.",
+              "<b>🙂 Select: Face · Eyes · Mouth · Nose · Head + hair</b>, right under the picture in Image to image: one click selects that part of every face, so ✨ Edit changes only it.",
               "<b>🎯 Exact face outlines</b> (Google's GLR face points, Apache-2.0; the small model, ~33 MB, downloads once): Image to image's 🙂 <b>Faces</b> selection can now pick <b>🎯 Face</b>, <b>Eyes</b>, <b>Mouth</b> or <b>Nose</b> exactly (or Head + hair, the oval as before), and ✨ Keep faces and 🔍 Face detail blend along the face's own outline instead of an oval.",
               "<b>😀 Copy an expression</b> (Image to image → Fix, and a ⛓ Chain template in 👤 Faces): Picture 1 is the person, Picture 2 a photo of the expression (a smile, a laugh, surprise…). Only the face in Picture 1 changes: it's edited close up and stitched back, Picture 2 is cut to its face so only the expression is used, and the mouth is measured from it (open, wide open, closed).",
               "<b>⭐ My settings in 🖌 Paint</b>: set a look the way you like it, press <b>＋ Save these settings</b> and give it a name; it's a button under the looks from then on (✕ removes it). Chain's 🖌 step has <b>Use my saved settings…</b> too.",
@@ -4411,6 +4412,7 @@ const protoartApp = createApp({
               "Speed-ups from ProtoArt Beautify (automatic): the detail add-ons are merged into the model once; the fewest tiles that fit your Mac's memory (a 768 px picture is one tile instead of many); memory handed back to macOS after every pass; the upscaler in small pieces on 8 GB Macs.",
               "The result appears under the original with the time left; <b>■ Stop</b> works within seconds." ] },
             { h: "🎯 Exact face outlines and 😀 Copy an expression", items: [
+              "<b>🙂 The quickest way</b>: under the picture in Image to image (✏️ Edit with words), click <b>🙂 Select: Face</b>, <b>Eyes</b>, <b>Mouth</b>, <b>Nose</b> or <b>Head + hair</b>: that part of every face is selected at once; describe the change in 3 · Prompt and press ✨ Edit. ✕ clear takes it away.",
               "<b>🎯 Selecting exactly</b>: Image to image → paint → 🙂 <b>Faces</b>, then pick what a click selects: <b>Head + hair</b> (an oval, as before), <b>🎯 Face</b>, <b>Eyes</b>, <b>Mouth</b> or <b>Nose</b>. The outlines come from Google's GLR face points (729 points on a face; the small model, ~33 MB, downloads the first time). ⌥ Option-click takes one away.",
               "<b>Faces blend better</b>: ✨ Keep faces and 🔍 Face detail use the face's own outline when the face points model is on this Mac (statues and cartoons it can't read still get the oval).",
               "<b>😀 Copy an expression</b>: Image to image → pick <b>😀 Copy an expression</b>, put the person in Picture 1 and a photo of the expression in Picture 2, then ▶ Run (FLUX.2 Klein 9B works best). Only the face in Picture 1 changes. In ⛓ Chain: 👤 Faces → <b>Copy an expression</b>.",
@@ -11868,6 +11870,26 @@ const protoartApp = createApp({
       const pts = Array.from({ length: 48 }, (_, i) => ({ x: e.cx + e.rx * Math.cos(i / 48 * Math.PI * 2), y: e.cy + e.ry * Math.sin(i / 48 * Math.PI * 2) }));
       this.selFill(pts, sub);
       this.status = sub ? "🙂 Face taken away" : "🙂 Face added: click more faces, or describe the change and press ✨ Edit";
+    },
+    // 🙂 the quick face bar under the picture: one click selects the face (or its eyes, mouth or nose) of every face
+    // found, exactly; Faces stays the selection tool, so a click on a face adds or (⌥) takes one away afterwards
+    async quickFaceSelect(part) {
+      if (!this.$refs.maskCanvas) return (this.status = "🙂 Pick ✏️ Edit with words first: the face is selected on its picture");
+      this.selFacePart = part;
+      if (this.mask.tool !== "faces") { this.mask.tool = "faces"; this.mask.erase = false; this.sel = null; }
+      if (!this.selFaces || this.selFaces.for !== this.maskTarget()) await this.selFindFaces();
+      const cv = this.$refs.maskCanvas, els = this.selFaceEllipses(cv.width, cv.height);
+      if (!els.length) return this.selDraw();
+      this.maskClear();
+      els.forEach((e, i) => {
+        const polys = this.selFacePolys(i, cv.width, cv.height);
+        if (polys) polys.forEach((pts) => this.selFill(pts, false));
+        else this.selFill(Array.from({ length: 48 }, (_, k) => ({ x: e.cx + e.rx * Math.cos(k / 48 * Math.PI * 2), y: e.cy + e.ry * Math.sin(k / 48 * Math.PI * 2) })), false);
+      });
+      this.selDraw();
+      const what = { head: "head and hair", face: "face", eyes: "eyes", mouth: "mouth", nose: "nose" }[part];
+      const exact = part !== "head" && (this.selFaces.parts || []).some(Boolean);
+      this.status = `🙂 ${els.length > 1 ? `${els.length} faces': ` : ""}${what} selected${exact ? " (exact outline)" : part !== "head" ? " (an oval: the exact outline isn't available)" : ""}. Now describe the change in 3 · Prompt and press ✨ Edit. ⌥ Option-click a face to take it away.`;
     },
     selFill(pts, sub) {  // fill a closed outline into the painted area (or cut it out)
       const ctx = this.$refs.maskCanvas.getContext("2d");
