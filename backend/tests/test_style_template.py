@@ -41,10 +41,12 @@ def test_retro_tv_look_and_template():
     app = (Path(__file__).resolve().parents[2] / "app/renderer/app.js").read_text()
     i = app.index('{ id: "tf_retro_tv", label: "📺 Retro TV-movie still", group: "transform", chain: true')
     rec = app[i:app.index('licence:', i)]
-    assert "not softened, slimmed or beautified" in rec and "the same gender, age" in rec
     base = rec[rec.index('prompt: "'):]
-    assert "woman" not in base and "satin" not in base and "glossy" not in base  # (gendered styling only in the Period styling choice)
-    assert '"Menswear: no makeup"' in rec and "no lipstick" in rec and '"Glamour: curls and makeup"' in rec
-    assert "35mm colour film" in rec and "Keep the same person or character" in rec and '"Only the film look"' in rec
+    assert base.startswith('prompt: "Turn this photo into a still from a late-1970s TV movie') and len(base) < 420  # short: Klein keeps more
+    assert "Keep the person exactly the same: the same face, skin colour, hair, beard" in base
+    assert "woman" not in base and "satin" not in base and "makeup" not in base
+    assert '"Menswear: no makeup"' in rec and '"Glamour: curls and makeup"' in rec and "set: { keep_faces: true }" in rec
+    flow = (Path(__file__).resolve().parents[2] / "app/renderer/flow.js").read_text()
+    assert "r.set.keep_faces && !mask ? { keep_faces: true }" in flow
     t = _tpl("retrotv")
     assert 'recipe: "tf_retro_tv"' in t and 'prefer: ["flux2_klein9b_mlx_q4"' in t and "links: [[0, 1]]" in t

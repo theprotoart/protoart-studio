@@ -848,7 +848,7 @@ const CHECK = `
                                  vm.models = had; }
                                vm.flow.nodes = []; vm.flow.links = []; vm.flowTemplate("retrotv", false);
                                { const e = vm.flow.nodes.find((x) => x.type === "edit");
-                                 if (!e || e.recipe !== "tf_retro_tv" || !(e.prompt || "").includes("television movie") || !vm.flowRecipes().some((r) => r.id === "tf_retro_tv"))
+                                 if (!e || e.recipe !== "tf_retro_tv" || !(e.prompt || "").includes("late-1970s TV movie") || !vm.flowRecipes().some((r) => r.id === "tf_retro_tv"))
                                    window.__errors.push("chain-style-ipa: retro TV template " + JSON.stringify(e && [e.recipe, (e.prompt || "").slice(0, 40)])); }
                                await vm.$nextTick(); }],
       ["lineart", async (vm) => { vm.queue = []; vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.msg = ""; vm.flow.tpl = false;
