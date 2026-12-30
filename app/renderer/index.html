@@ -1019,7 +1019,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
-          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="form.loras.splice(i,1)" title="Remove" aria-label="Remove">✕</button></span>
+          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="loraRemove(i)" title="Remove" aria-label="Remove">✕</button></span>
         </div>
         <div class="lora-default-row">
           <button class="link small-link" :class="{on: loraDefaultWeight(l.name) === l.weight}" @click="setLoraDefaultWeight(l.name, l.weight)"
@@ -7601,7 +7601,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num">
-          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="form.loras.splice(i,1)" title="Remove" aria-label="Remove">✕</button></span>
+          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="loraRemove(i)" title="Remove" aria-label="Remove">✕</button></span>
         </div>
         <div class="lora-search-row">
           <input class="lora-search" v-model="i2iLora.q" @focus="i2iLora.open = true"

@@ -94,7 +94,7 @@ MODELS = {
         "defaults": {"width": 1024, "height": 1024, "steps": 15, "cfg": 3.0},
     },
     "moss_mlx": {
-        "label": "MOSS-Image · best quality (50 steps, slow)", "family": "moss", "quant": "8-bit MLX",
+        "label": "MOSS-Image · best quality (⚡ 4 steps with its mini turbo, or 50)", "family": "moss", "quant": "8-bit MLX",
         "engine": "mlx", "moss": True,
         "mlx_repo": "VisualInference/MOSS-Image-SFT-MLX-compact", "mlx_revision": "310ab44798e3711eb134c1b7d30a73083c91af58",
         "mlx_patterns": ["*.json", "*.jinja", "LICENSE", "NOTICE", "scheduler/*", "text_encoder/*", "tokenizer/*",

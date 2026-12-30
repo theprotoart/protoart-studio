@@ -23,3 +23,15 @@ def test_wired():
     assert "loraTurboApply(name) {" in js and 'm.family !== "moss" || row.family !== "moss"' in js
     assert "Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: \"er_sde\" })" in js
     assert js.count("this.loraTurboApply(") >= 2  # (both ways of adding a LoRA)
+
+
+def test_moss_best_quality_loads_its_mini_turbo():
+    root = Path(__file__).resolve().parents[2]
+    js = (root / "app" / "renderer" / "app.js").read_text()
+    assert 'url: "https://civitai.com/models/3077665?modelVersionId=3507917"' in js  # (Apache-2.0, fetched on first use)
+    assert "this.mossMiniApply();" in js and 'm.id !== "moss_mlx" || loadJSON("protoart.mossMiniOff", false)' in js
+    assert 'saveJSON("protoart.mossMiniOff", true)' in js and 'saveJSON("protoart.mossMiniOff", false)' in js
+    html = (root / "app" / "renderer" / "index.html").read_text()
+    assert '@click="form.loras.splice(i,1)"' not in html and '@click="loraRemove(i)"' in html
+    import engine
+    assert "4 steps" in engine.MODELS["moss_mlx"]["label"]

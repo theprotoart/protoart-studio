@@ -30,6 +30,7 @@ const MOCK = `
       { id: "flux_schnell_mlx_q4", label: "FLUX.1 Schnell · 4-bit · ⚡ fast engine", family: "flux", engine: "mlx", downloaded: true, installed: true },
       { id: "krea2_turbo_mlx_mixed", label: "Krea 2 Turbo · mixed 2/4-bit · ⚡ fast engine (8 GB Macs, experimental)", family: "krea2", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
       { id: "moss_base_mlx", label: "MOSS-Image · Base (for LoRAs trained on Base)", family: "moss", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true, defaults: { width: 1024, height: 1024, steps: 25, cfg: 2.5, sampler: "er_sde" } },
+      { id: "moss_mlx", label: "MOSS-Image · best quality (⚡ 4 steps with its mini turbo, or 50)", family: "moss", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true, defaults: { width: 1024, height: 1024, steps: 50, cfg: 3 } },
       { id: "kromoss_mlx", label: "Kromoss · MOSS-Image fine-tune by lodestones", family: "moss", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true, defaults: { width: 1024, height: 1024, steps: 50, cfg: 3, sampler: "flow_euler" } },
       { id: "qwen21_turbo_mlx_q4", label: "Qwen-Image 2.1 Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "qwen21", engine: "mlx", downloaded: true, installed: true, cached: true, enough_ram: true },
       { id: "fibo2_turbo_mlx_q4", label: "FIBO 2.0 Edit Turbo · 4-bit · ⚡ fast engine (non-commercial)", family: "fibo2", engine: "mlx", downloaded: true, installed: true, cached: true,
@@ -1812,6 +1813,20 @@ const CHECK = `
                                     vm.form.model = "moss_base_mlx"; vm.form.cfg = 2.5; vm.form.cfg_zero = true;
                                     setTimeout(() => { const c = document.querySelector(".cfg-zero"); if (!c) window.__errors.push("create-cfg-zero: no switch (family " + vm.family + ")"); else c.scrollIntoView({ block: "center" });
                                                        if (!vm.createArgs().cfg_zero) window.__errors.push("create-cfg-zero: not sent"); }, 80); }],
+      ["create-moss-mini", async (vm) => {  // ⚡ MOSS-Image · best quality: its 4-step mini turbo on by default, ✕ turns it off (remembered)
+        vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.mossMiniOff");
+        const mini = "moss_image_sft_4step_v2.0_rank1_bf16";
+        vm.loras = [...(vm.loras || []).filter((l) => l.name !== mini), { name: mini, family: "moss", few_steps: 4 }];
+        vm.form.loras = []; vm.form.model = "moss_mlx"; await vm.onModelChange(); await vm.$nextTick();
+        if (!vm.form.loras.some((l) => l.name === mini) || vm.form.steps !== 4 || vm.form.cfg !== 1) window.__errors.push("create-moss-mini: not on by default (" + vm.form.steps + " steps)");
+        vm.loraRemove(vm.form.loras.findIndex((l) => l.name === mini));
+        if (vm.form.steps !== 50 || localStorage.getItem("protoart.mossMiniOff") !== "true") window.__errors.push("create-moss-mini: ✕ didn't turn it off");
+        vm.form.model = "kromoss_mlx"; await vm.onModelChange(); vm.form.model = "moss_mlx"; await vm.onModelChange();
+        if (vm.form.loras.some((l) => l.name === mini)) window.__errors.push("create-moss-mini: came back after being turned off");
+        vm.loraToAdd = mini; vm.addLora();
+        if (localStorage.getItem("protoart.mossMiniOff") !== "false" || vm.form.steps !== 4) window.__errors.push("create-moss-mini: adding it back didn't turn it on");
+        await vm.$nextTick(); const c = document.querySelector(".lora-x"); if (c) c.scrollIntoView({ block: "center" });
+      }],
       ["create-kromoss", async (vm) => { vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = "";  // 🧪 Kromoss: Full / Mix / Turbo
                                     vm.form.model = "kromoss_mlx"; vm.form.loras = [];
                                     vm.loras = [...(vm.loras || []).filter((l) => l.name !== "opd-priming-8-steps-dmd-lora_cfg-static_46000"), { name: "opd-priming-8-steps-dmd-lora_cfg-static_46000", family: "moss" }];
