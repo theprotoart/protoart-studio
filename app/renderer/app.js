@@ -7153,6 +7153,7 @@ const protoartApp = createApp({
         this.loadContentStatus();
         call("privacy_get").then((r) => { this.strictOffline = !!(r && r.strict); this.updateAuto(); setTimeout(() => { this.upd.askReady = !!window.bee.updateCheck; }, 20000); }).catch(() => {});
         await this.refreshLoras();
+        this.defaultTurboApply();  // ⚡ (the model you had open last time: its default turbo LoRA too, not only when picked)
         call("diffusionbee_info").then((d) => { this.dbee = d; }).catch(() => {});
         call("list_embeddings").then((e) => { this.embeddings = e; }).catch(() => {});
         // the ControlNet types: Create's 🎛 ControlNet needs them from the start (Image to image used to load them)

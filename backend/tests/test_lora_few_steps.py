@@ -52,3 +52,9 @@ def test_moss_base_turbo_and_sdxl_dmd2():
     assert "HfApi().list_repo_files(repo)" in bb
     import loras
     assert loras.few_steps_of("moss_base_8steps_dmd2_lora") == 8 and loras.few_steps_of("dmd2_sdxl_4step_lora_fp16") == 4
+
+
+def test_default_turbo_at_start_too():
+    js = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
+    # the model open when the app starts gets its turbo too (Mac: MOSS-Image · Base was open, nothing was fetched)
+    assert "await this.refreshLoras();\n        this.defaultTurboApply();" in js
