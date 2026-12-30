@@ -1828,6 +1828,25 @@ const CHECK = `
         if (!document.querySelector('select[title^="How small"]')) window.__errors.push("train-shrink: no small-copy size in LoRA training");
         vm.train.small_copy = false; vm.setTrainMode("shrink");
       }],
+      ["create-turbo-defaults", async (vm) => {  // ⚡ MOSS-Image · Base: its 8-step turbo by default; SDXL: DMD2 offered, off
+        vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
+        const base = "moss_base_8steps_dmd2_lora", dmd = "dmd2_sdxl_4step_lora_fp16";
+        vm.loras = [...(vm.loras || []).filter((l) => ![base, dmd].includes(l.name)), { name: base, family: "moss", few_steps: 8 }, { name: dmd, family: "sdxl", few_steps: 4 }];
+        vm.form.loras = []; vm.form.model = "moss_base_mlx"; await vm.onModelChange(); await vm.$nextTick();
+        if (!vm.form.loras.some((l) => l.name === base) || vm.form.steps !== 8 || vm.form.cfg !== 1) window.__errors.push("create-turbo-defaults: Base's turbo not on (" + vm.form.steps + ")");
+        vm.loraRemove(vm.form.loras.findIndex((l) => l.name === base));
+        if (vm.form.steps !== 25 || localStorage.getItem("protoart.turboOff.moss_base_mlx") !== "true") window.__errors.push("create-turbo-defaults: ✕ on Base's turbo");
+        localStorage.removeItem("protoart.turboOff.moss_base_mlx");
+        vm.form.loras = []; vm.form.model = "sdxl"; await vm.onModelChange(); await vm.$nextTick();
+        if (vm.form.loras.some((l) => l.name === dmd)) window.__errors.push("create-turbo-defaults: DMD2 came on by itself");
+        const box = document.querySelector(".dmd2-row input");
+        if (!box) { window.__errors.push("create-turbo-defaults: no DMD2 choice for SDXL"); return; }
+        await vm.sdxlDmd2(true); await vm.$nextTick();
+        if (!vm.sdxlDmd2On() || vm.form.steps !== 4 || vm.form.cfg !== 1 || vm.form.fast) window.__errors.push("create-turbo-defaults: DMD2 settings");
+        vm.toggleFast(true, false);
+        if (vm.sdxlDmd2On()) window.__errors.push("create-turbo-defaults: Fast mode and DMD2 both on");
+        await vm.sdxlDmd2(true); await vm.$nextTick(); document.querySelector(".dmd2-row").scrollIntoView({ block: "center" });
+      }],
       ["create-moss-mini", async (vm) => {  // ⚡ MOSS-Image · best quality: its 4-step mini turbo on by default, ✕ turns it off (remembered)
         vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.mossMiniOff");
         const mini = "moss_image_sft_4step_v2.0_rank1_bf16";

@@ -39,5 +39,5 @@ def test_engine_indicator_wiring():
 def test_fast_mode_on_by_default():
     src = APP.read_text()
     assert 'fastDefault: loadJSON("protoart.fastDefault", true)' in src
-    assert "if (m.fast_mode && this.fastDefault) {" in src
+    assert "if (m.fast_mode && this.fastDefault && !this.sdxlDmd2On()) {" in src  # (not with ⚡ DMD2 on)
     assert "toggleFast(on, byYou = true)" in src

@@ -2982,6 +2982,11 @@ def civitai_job(a, eng):
 # ✨ Edit with words recipes whose LoRA is on Hugging Face: only these files can be fetched this way
 # (repo, file) -> the model type it's for (its LoRA folder and type). Recommended LoRAs (Z-Image's Flow-DPO) too.
 RECIPE_HF_LORAS = {
+    # ⚡ MOSS-Image · Base's default 8-step turbo: lodestones' DMD2 LoRA distilled from MOSS-Image-Base, shipped in the
+    # Kromoss repo (Apache-2.0). "*name": found by its file name in the repo (whatever folder it's in), saved as save_as
+    ("lodestones/Kromoss", "*8-steps-dmd2-lora.safetensors"): "moss",
+    # ⚡ SDXL in 4 steps: DMD2 (tianweiy; CC BY-NC-SA 4.0, non-commercial): offered, never on by default, never shipped
+    ("tianweiy/DMD2", "dmd2_sdxl_4step_lora_fp16.safetensors"): "sdxl",
     ("n8te0/adonis_flux2klein", "adonis_refine.safetensors"): "flux2",  # ✨ Adonis (LoKr; no licence stated: fetched, never shipped)
     ("n8te0/adonis_flux2klein", "adonis_post.safetensors"): "flux2",
     ("Alissonerdx/BFS-Best-Face-Swap", "bfs_head_v1_flux-klein_4b.safetensors"): "flux2",
@@ -3032,7 +3037,12 @@ def lora_hf_job(a, eng):
     dests = [d["path"] for d in civitai_destinations({"kind": "lora", "family": family})]
     if not dests:
         raise UserError("No LoRA folder to save it in.")
+    find = fname[1:] if fname.startswith("*") else ""
     base = os.path.basename(fname)  # (a file in a folder of the repo, e.g. lora/…, goes straight into the LoRA folder)
+    if find:
+        base = re.sub(r"[^\w.\-]+", "_", str(a.get("save_as") or find))
+        if not base.endswith(".safetensors"):
+            base += ".safetensors"
     dest = os.path.join(dests[0], base)
     if os.path.exists(dest):
         return {"path": dest, "name": os.path.splitext(base)[0], "already": True}
@@ -3041,6 +3051,12 @@ def lora_hf_job(a, eng):
     net.set_online(True)
     try:
         from huggingface_hub import hf_hub_download
+        if find:  # (the repo's file list: the one ending in that name)
+            from huggingface_hub import HfApi
+            hits = [f for f in HfApi().list_repo_files(repo) if f == find or f.endswith("/" + find)]
+            if not hits:
+                raise UserError(f"{find} isn't in {repo} any more.")
+            fname = sorted(hits, key=len)[0]
         src = hf_hub_download(repo, fname)
     except Exception as e:
         raise UserError(net.hf_auth_problem(e, repo) or f"Couldn't download {base}: {e}")

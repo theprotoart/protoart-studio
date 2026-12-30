@@ -365,7 +365,19 @@ const QUALITY_NEG = {
 // MOSS-Image-SFT-4-steps v2.0; Apache-2.0, 4.7 MB, Civitai only): 4 steps, guidance 1, ER-SDE in place of 50 steps.
 // On by default; ✕ on its chip turns it off (remembered) and adding it back turns it on again
 const MOSS_MINI = { name: "moss_image_sft_4step_v2.0_rank1_bf16", match: /^moss_image_sft_4step_v2\.0_rank1/i, steps: 4, mb: 4.7,
-                    url: "https://civitai.com/models/3077665?modelVersionId=3507917" };
+                    url: "https://civitai.com/models/3077665?modelVersionId=3507917", cfg: 1, sampler: "er_sde",
+                    off: "protoart.mossMiniOff", label: "4-step mini turbo" };
+// ⚡ the turbo LoRA each model loads with by default (✕ turns it off for that model, remembered; adding it back turns it
+// on). MOSS-Image · Base: lodestones' 8-step DMD2 LoRA distilled from MOSS-Image-Base (in the Kromoss repo, Apache-2.0)
+const DEFAULT_TURBO = {
+  moss_mlx: MOSS_MINI,
+  moss_base_mlx: { name: "moss_base_8steps_dmd2_lora", match: /^moss_base_8steps_dmd2_lora/i, steps: 8, mb: 0, cfg: 1, sampler: "flow_euler",
+                   hf: { repo: "lodestones/Kromoss", file: "*8-steps-dmd2-lora.safetensors", save_as: "moss_base_8steps_dmd2_lora" },
+                   off: "protoart.turboOff.moss_base_mlx", label: "8-step turbo (lodestones' DMD2)" },
+};
+// ⚡ SDXL in 4 steps with DMD2 (tianweiy; CC BY-NC-SA 4.0: non-commercial): offered next to ⚡ Fast, never on by default
+const SDXL_DMD2 = { name: "dmd2_sdxl_4step_lora_fp16", hf: { repo: "tianweiy/DMD2", file: "dmd2_sdxl_4step_lora_fp16.safetensors" },
+                    steps: 4, cfg: 1, sampler: "lcm", mb: 394 };
 const KROMOSS_TURBO = "opd-priming-8-steps-dmd-lora_cfg-static_46000";  // 🧪 Kromoss's 8-step LoRA (lodestones, Apache-2.0)
 const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for each model type (no sampler in both)
   sd15: { fast: ["unipc", "dpmpp_2m_karras", "dpmpp_2m_ays"], quality: ["dpmpp_sde_karras", "dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp"] },
@@ -435,7 +447,7 @@ const OTHER_SPEEDS = [
 ];
 // 🎚 Denoise in Create works with the model types that can start from a picture
 const DENOISE_FAMILIES = ["sd15", "sdxl", "anima", "zimage", "ernie", "flux", "qwen21", "krea2", "moss"];
-const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "H3 Character Sheet Designer (prompt builder, by ukr8b3g-cmyk)", "licence": "MIT", "note": "code only; its artwork is not included"}, {"model": "Inkling 2 Mini (bigger picture reader, 16 GB+ Macs; Thinking Machines, MLX builds by VisualInference)", "licence": "Apache-2.0", "note": "also follow Thinking Machines' acceptable use policy"}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "AlphaFace (Face swap)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial; only faces you have permission to use"}, {"model": "GhostFace v1 / v2 / v3 (Face swap, ai-forever)", "licence": "Apache-2.0", "note": "only faces you have permission to use"}, {"model": "XSeg 1 / 2 / 3 (Face swap: keep what's in front)", "licence": "DeepFaceLab: GPL-3.0 (model files, downloaded on first use)", "note": ""}, {"model": "GPEN-BFR 512 / 1024 (face restore)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial"}, {"model": "DDColor (🎨 Colourise)", "licence": "Apache-2.0", "note": ""}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "AVS Pixel Perfect (🧷 Keep the untouched parts after an edit; code by Alexander Safin)", "licence": "MIT", "note": "code only, no model"}, {"model": "MiniMax-H3-Image (MiniMax; INT8 and, on 64 GB+ Macs, BF16 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "Sol-H3-VAE (🎬 ⚡ Faster decoder; NVIDIA Efficient-Large-Model)", "licence": "weights: MiniMax H3 Community License (distilled from its VAE); NVIDIA's code Apache-2.0", "note": "downloaded on first use"}, {"model": "MiniMax-H3 CrispVAE (🎬 ✨ Crisp decoder; indhic-ai)", "licence": "weights: MiniMax H3 Community License (a Model Derivative); its decoder code (dheeai/ComfyUI-H3-CrispVAE) GPL-3.0", "note": "not part of the app: weights and code downloaded on your Mac on first use and run as a separate program"}, {"model": "MiniMax-H3 video (MiniMax; INT8 and, on 64 GB+ Macs, BF16 files and turbo LoRA by Comfy-Org)", "licence": "MiniMax H3 Community License", "note": "Powered by MiniMax H3; read the licence for where and how it may be used. Runs with h3-image-mlx and PipeNetwork/minimax-h3-mlx's decoders (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}, {"model": "MOSS-Image-SFT Mini Turbo 4-step (⚡ best quality's default add-on; BakaPotatoLord's rank-1 cut of akhaliq/MOSS-Image-SFT-4-steps v2.0)", "licence": "Apache-2.0", "note": "downloaded from Civitai on first use (4.7 MB), not part of the app"}];
+const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "Stable Diffusion XL", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "ERNIE-Image (and its community builds)", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX.1 [schnell]", "licence": "Apache-2.0", "note": ""}, {"model": "FLUX 3 Image Klein (Black Forest Labs; 4-bit MLX by mflux-community)", "licence": "FLUX Kommunity License v1.0", "note": "non-commercial use; selling pictures is allowed if you (with your business) make under US$5M a year; text encoder Qwen3-VL-4B (Apache-2.0)"}, {"model": "FLUX.2 [klein] 4B", "licence": "Apache-2.0", "note": "the 4-bit build's page also carries a non-commercial tag: check it before selling pictures"}, {"model": "Qwen3.5 4B (picture reader)", "licence": "Apache-2.0", "note": ""}, {"model": "H3 Character Sheet Designer (prompt builder, by ukr8b3g-cmyk)", "licence": "MIT", "note": "code only; its artwork is not included"}, {"model": "Inkling 2 Mini (bigger picture reader, 16 GB+ Macs; Thinking Machines, MLX builds by VisualInference)", "licence": "Apache-2.0", "note": "also follow Thinking Machines' acceptable use policy"}, {"model": "Qwen2.5 (prompt enhancer)", "licence": "Apache-2.0", "note": ""}, {"model": "Florence-2 (Quick describe)", "licence": "MIT", "note": ""}, {"model": "WD v3 tagger (Danbooru tags)", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Small", "licence": "Apache-2.0", "note": ""}, {"model": "Depth Anything V2 Base / Large", "licence": "CC BY-NC 4.0", "note": "non-commercial"}, {"model": "CodeFormer (face restore)", "licence": "S-Lab License 1.0", "note": "non-commercial"}, {"model": "RestoreFormer (face restore)", "licence": "see the GFPGAN repository", "note": ""}, {"model": "LaMa (Smart fill)", "licence": "Apache-2.0", "note": ""}, {"model": "Juggernaut Reborn (Enhance)", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "4x-UltraSharp (Enhance upscaler)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial"}, {"model": "IP-Adapter", "licence": "Apache-2.0", "note": ""}, {"model": "ControlNet 1.1", "licence": "CreativeML OpenRAIL-M", "note": ""}, {"model": "LCM-LoRA (⚡ fast mode)", "licence": "CreativeML OpenRAIL++-M", "note": ""}, {"model": "Anima / Anima Turbo (CircleStone Labs)", "licence": "CircleStone Labs Non-Commercial License + NVIDIA Open Model License", "note": "non-commercial: the model may not be used commercially; pictures made with it may"}, {"model": "Xinsir ControlNet Union ProMax (SDXL)", "licence": "Apache-2.0", "note": ""}, {"model": "HyperSwap 1c (Face swap, FaceFusion)", "licence": "ResearchRAIL", "note": "research use; only faces you have permission to use"}, {"model": "AlphaFace (Face swap)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial; only faces you have permission to use"}, {"model": "GhostFace v1 / v2 / v3 (Face swap, ai-forever)", "licence": "Apache-2.0", "note": "only faces you have permission to use"}, {"model": "XSeg 1 / 2 / 3 (Face swap: keep what's in front)", "licence": "DeepFaceLab: GPL-3.0 (model files, downloaded on first use)", "note": ""}, {"model": "GPEN-BFR 512 / 1024 (face restore)", "licence": "non-commercial (as FaceFusion lists it)", "note": "non-commercial"}, {"model": "DDColor (🎨 Colourise)", "licence": "Apache-2.0", "note": ""}, {"model": "inswapper_128 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "ArcFace w600k_r50 (Face swap)", "licence": "InsightFace: non-commercial research only", "note": "non-commercial"}, {"model": "IP-Adapter FaceID Plus v2 (👤 Keep the face, SD 1.5)", "licence": "non-commercial research use only (it uses InsightFace's ArcFace)", "note": "non-commercial; only faces you have permission to use"}, {"model": "InstantID (👤 Keep the face on 16 GB+ Macs, SDXL; InstantX)", "licence": "code Apache-2.0; checkpoints released for research; InsightFace antelopev2: non-commercial research only", "note": "non-commercial; only faces you have permission to use"}, {"model": "Models and LoRAs from Civitai or your own files", "licence": "whatever their authors chose", "note": "check each model's page"}, {"model": "BiRefNet lite (✂ Cut out, 👤 Subject, 📄 Paper cut-out)", "licence": "MIT", "note": ""}, {"model": "AVS Pixel Perfect (🧷 Keep the untouched parts after an edit; code by Alexander Safin)", "licence": "MIT", "note": "code only, no model"}, {"model": "MiniMax-H3-Image (MiniMax; INT8 and, on 64 GB+ Macs, BF16 files by Comfy-Org, made 4-bit on your Mac)", "licence": "MiniMax-H3-Image Community License", "note": "not for use in the US, EU, UK or Republic of Korea; pictures may not be used to improve other AI models; commercial products must show its name; written permission over US$1M yearly revenue or as a hosted service. Runs with h3-image-mlx (Apache-2.0)"}, {"model": "Sol-H3-VAE (🎬 ⚡ Faster decoder; NVIDIA Efficient-Large-Model)", "licence": "weights: MiniMax H3 Community License (distilled from its VAE); NVIDIA's code Apache-2.0", "note": "downloaded on first use"}, {"model": "MiniMax-H3 CrispVAE (🎬 ✨ Crisp decoder; indhic-ai)", "licence": "weights: MiniMax H3 Community License (a Model Derivative); its decoder code (dheeai/ComfyUI-H3-CrispVAE) GPL-3.0", "note": "not part of the app: weights and code downloaded on your Mac on first use and run as a separate program"}, {"model": "MiniMax-H3 video (MiniMax; INT8 and, on 64 GB+ Macs, BF16 files and turbo LoRA by Comfy-Org)", "licence": "MiniMax H3 Community License", "note": "Powered by MiniMax H3; read the licence for where and how it may be used. Runs with h3-image-mlx and PipeNetwork/minimax-h3-mlx's decoders (Apache-2.0)"}, {"model": "Ideogram 4 (Ideogram; official FP8 files, made 4-bit as they load)", "licence": "Ideogram 4 Non-Commercial License", "note": "non-commercial; gated: accept the licence on Hugging Face first"}, {"model": "MOSS-Image (OpenMOSS; MLX weights by VisualInference, turbo adapters by VisualInference and nynxz)", "licence": "Apache-2.0", "note": "runs with moss-image-mlx (Apache-2.0); text encoder Qwen3.5-9B and FLUX.2 small VAE (Apache-2.0)"}, {"model": "MOSS-Image-SFT Mini Turbo 4-step (⚡ best quality's default add-on; BakaPotatoLord's rank-1 cut of akhaliq/MOSS-Image-SFT-4-steps v2.0)", "licence": "Apache-2.0", "note": "downloaded from Civitai on first use (4.7 MB), not part of the app"}, {"model": "MOSS-Image Base 8-step DMD2 turbo LoRA (⚡ MOSS-Image · Base's default add-on; lodestones, from the Kromoss repo)", "licence": "Apache-2.0", "note": "downloaded on first use, not part of the app"}, {"model": "DMD2 4-step LoRA for SDXL (⚡ DMD2, optional; tianweiy)", "licence": "CC BY-NC-SA 4.0", "note": "non-commercial; off unless you tick it; downloaded on first use, not part of the app"}];
 const LINKS = { discord: "https://discord.gg/zRC6zrufYE", donate: "https://www.buymeacoffee.com/theprotoarb", paypal: "https://www.paypal.com/qrcodes/p2pqrc/UUTNQRKN2MEU8", youtube: "https://www.youtube.com/@theprotoart", issues: "https://github.com/theprotoart/protoart-studio/issues/new", repo: "https://github.com/theprotoart/protoart-studio", notices: "https://github.com/theprotoart/protoart-studio/blob/main/THIRD_PARTY_NOTICES.md", civitai: "https://civitai.com/user/theprotoartent677", zpower: "https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes", ernie_gallery: "https://ernieimageprompt.com",
   youtube: "https://www.youtube.com/@theprotoart", tut_create: "https://www.youtube.com/watch?v=rqVMhQy5Jf4",
   tut_i2i: "https://www.youtube.com/watch?v=nylugZEY3oM", tut_tools: "https://www.youtube.com/watch?v=7hDtAgGweO4" };
@@ -2671,6 +2683,7 @@ const protoartApp = createApp({
               "<b>📺 Retro TV-movie still</b> (a new look in Image to image, in the Recipe menu of the 🪄 Edit with words step in ⛓ Chain, and as a ⛓ template): turns a modern photo of a person or character into a still from a late-1970s TV movie: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room. The words are kept short on purpose (Klein keeps the person better), and 🙂 Keep faces redoes each face close up, so the face, skin colour and hair stay theirs. <b>Period styling</b>: To suit them, <b>Glamour</b> (big curls, bold makeup, a satin dress) or <b>Menswear</b> (a wide-collared shirt or wide-lapel suit, no makeup); <b>What changes → Only the film look</b> keeps their clothes and background.",
               "<b>🙂 Tools → Restore faces: Choose faces</b>: restore only the faces you tick (each found face is shown as a small square), and <b>🎞 Match the picture</b>: Grain, Grain size and Softness on the restored faces only, so a clean face fits into a grainy or soft picture.",
               "<b>◑ Separate line art: Darkness → see-through</b> (🖌 Paint → ✒️ Separate line art, and Chain's 🖌 step): a second way, like a black layer with the picture, inverted, as its mask (the Procreate way): every pixel keeps as much ink as it is dark, so thin strokes, soft edges and pencil greys stay exactly as drawn, and the paper (even an off-white scan) goes see-through. 🔍 Find the lines is still there for coloured drawings (it drops flat colours and shading). ◑ is the default (on a coloured picture, its colours become grey ink); <b>Auto</b> picks for you: ◑ for a black-and-white drawing, 🔍 for a coloured one. New <b>💪 Ink strength</b>: like duplicating the line layer and merging it (×2, ×3…): greys and faint lines get more solid, the paper stays see-through.",
+              "<b>⚡ MOSS-Image · Base in 8 steps, by default</b>: it now loads with lodestones' 8-step DMD2 turbo LoRA (made from MOSS-Image Base, Apache 2.0; downloaded the first time): 8 steps at guidance 1 in place of 25. ✕ turns it off (remembered), adding it back turns it on. And for SDXL, a new <b>⚡ DMD2 · 4 steps</b> tick box under ⚡ Fast mode: sharper than Fast mode's LCM, 4 steps at guidance 1 (394 MB once). It's off unless you tick it, because DMD2's licence is non-commercial (CC BY-NC-SA 4.0).",
               "<b>🗜 Shrink a LoRA</b> (Train tab, new): the MOSS-Image mini turbo's trick for any LoRA. Each layer keeps only its strongest directions (plain SVD, no retraining), so a 228 MB LoRA can become a few MB; it says how much of the effect it kept, and the original isn't changed. And <b>🗜 Also save a small copy</b> when you train a LoRA.",
               "<b>⚡ MOSS-Image · best quality in 4 steps, by default</b>: it now loads with its 4-step mini turbo (BakaPotatoLord's 4.7 MB cut of akhaliq's MOSS-Image-SFT 4-step LoRA, Apache 2.0; downloaded from Civitai the first time): 4 steps at guidance 1 in place of 50, nearly the same picture. It's an ordinary LoRA in the list: ✕ turns it off (the full 50 steps, remembered), adding it back turns it on again.",
               "<b>⚡ Turbo LoRAs for MOSS-Image set themselves up</b>: add a few-step LoRA (its name says how many steps, e.g. the 4.7 MB <i>MOSS-Image-SFT Mini Turbo</i> 4-step on Civitai, Apache 2.0) to MOSS-Image · best quality and the steps go to its count, guidance to 1 and the sampler to ER-SDE, as its makers say: a picture in 4 steps instead of 50. Use one turbo LoRA at a time (the app says so if you add a second).",
@@ -8067,6 +8080,9 @@ const protoartApp = createApp({
         this.fastDefault = !!on;
         saveJSON("protoart.fastDefault", this.fastDefault);
       }
+      if (on && this.sdxlDmd2On()) {  // (one speed-up at a time: Fast mode's LCM in place of DMD2)
+        this.form.loras = this.form.loras.filter((l) => l.name !== SDXL_DMD2.name);
+      }
       if (on) {
         this.form.fast_prev = { steps: this.form.steps, cfg: this.form.cfg, sampler: this.form.sampler };
         Object.assign(this.form, { fast: true, steps: 6, cfg: 1.5, sampler: "lcm" });
@@ -8351,7 +8367,7 @@ const protoartApp = createApp({
         this.status = `Size set to Medium (768) for ${FAMILY_LABEL[m.family]} on this Mac; Large (1024) takes about twice as long`;
       }
       if (this.form.size_link) this.form.size_ratio = this.form.width / this.form.height;
-      if (m.fast_mode && this.fastDefault) {  // ⚡ Fast mode is on by default (until you switch it off yourself)
+      if (m.fast_mode && this.fastDefault && !this.sdxlDmd2On()) {  // ⚡ Fast mode is on by default (not with ⚡ DMD2 on)
         this.form.fast_prev = { steps: this.form.steps, cfg: this.form.cfg, sampler: this.form.sampler };
         Object.assign(this.form, { fast: true, steps: 6, cfg: 1.5, sampler: "lcm" });
       } else if (this.form.fast) {
@@ -8383,7 +8399,7 @@ const protoartApp = createApp({
       if (!this.form.fast && m.defaults && m.defaults.sampler && this.samplers.some((x) => x.id === m.defaults.sampler)) this.form.sampler = m.defaults.sampler;
       if (this.form.fast && m.fast_mode && this.samplers.some((x) => x.id === "lcm")) this.form.sampler = "lcm";
       this.applyModelDefaults(m, true);  // your own starting settings for this model, if you saved some
-      this.mossMiniApply();  // ⚡ (MOSS-Image · best quality: its 4-step mini turbo, unless you turned it off)
+      this.defaultTurboApply();  // ⚡ (MOSS-Image · best quality / Base: their turbo LoRA, unless you turned it off)
     },
     // ⚡ Fast / ⚖ Balanced / ✨ Best: one switch for steps (and, in Create, size) from the model's own defaults. Balanced
     // = the model's defaults; Fast = fewer steps and ~60% of the pixels; Best = more steps (and, on 16 GB+ Macs, ~30% more
@@ -8476,52 +8492,93 @@ const protoartApp = createApp({
     // ⚡ a few-step turbo LoRA (e.g. MOSS-Image-SFT Mini Turbo, 4 steps) added to MOSS-Image: its steps, guidance 1 and
     // ER-SDE, as its makers say; one turbo LoRA at a time (they replace each other, not add up)
     loraTurboApply(name) {
-      if (MOSS_MINI.match.test(name)) saveJSON("protoart.mossMiniOff", false);  // (added back: on again)
+      for (const t of Object.values(DEFAULT_TURBO)) if (t.match.test(name)) saveJSON(t.off, false);  // (added back: on again)
       const row = (this.loras || []).find((l) => l.name === name);
       const m = this.currentModel;
+      if (row && name === SDXL_DMD2.name && m && m.family === "sdxl") { this.sdxlDmd2(true); return; }
       if (!row || !row.few_steps || !m || m.family !== "moss" || row.family !== "moss") return;
       const others = this.form.loras.filter((l) => l.name !== name && ((this.loras || []).find((x) => x.name === l.name) || {}).few_steps);
-      Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: "er_sde" });
+      const dt = Object.values(DEFAULT_TURBO).find((t) => t.match.test(name));  // (its own sampler: Base's turbo is Euler)
+      Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: dt ? dt.sampler : "er_sde" });
       this.status = `⚡ ${name}: ${row.few_steps} steps, guidance 1, ER-SDE (its makers' settings; about 1 megapixel, e.g. 832 × 1248)`
         + (others.length ? `. Take out ${others.map((l) => l.name).join(", ")}: use one turbo LoRA at a time, not together` : "");
     },
-    mossMiniRow() {  // (the bf16 file, or the fp32 one if that's what you have)
-      const all = (this.loras || []).filter((l) => MOSS_MINI.match.test(l.name));
-      return all.find((l) => l.name === MOSS_MINI.name) || all[0];
+    turboFor(m = this.currentModel) { return m ? DEFAULT_TURBO[m.id] || null : null; },
+    turboRow(t) {  // (the file on this Mac: by its name, any variant)
+      if (!t) return null;
+      const all = (this.loras || []).filter((l) => t.match.test(l.name));
+      return all.find((l) => l.name === t.name) || all[0] || null;
     },
-    // ⚡ MOSS-Image · best quality picked: its 4-step mini turbo goes on (downloaded once, 4.7 MB) unless you turned it off
-    async mossMiniApply() {
-      const m = this.currentModel;
-      if (!m || m.id !== "moss_mlx" || loadJSON("protoart.mossMiniOff", false)) return;
-      if (!this.mossMiniRow()) {
-        if (this._mossMiniTried) return;  // (once a session; it shows why if it couldn't)
-        this._mossMiniTried = true;
-        this.status = `⚡ Getting MOSS-Image's 4-step mini turbo (${MOSS_MINI.mb} MB, once)…`;
-        try {
-          const found = await callWithin(90000, "civitai_inspect", { url: MOSS_MINI.url });
-          const dest = (found.destinations[0] || {}).path || "";
-          await call("civitai_download", { url: MOSS_MINI.url, dest, name: found.name, skip_existing: true });
-          await this.refreshLoras();
-        } catch (e) {
-          if (!e.cancelled) this.status = "⚡ Couldn't get MOSS-Image's 4-step mini turbo (" + String(e.message || e).slice(0, 120)
-            + "): it runs at 50 steps. Civitai may want your API key (Models → Add from Civitai).";
+    mossMiniRow() { return this.turboRow(MOSS_MINI); },
+    async turboFetch(t) {  // the turbo LoRA downloaded once (Hugging Face or Civitai)
+      if (t.hf) await call("lora_hf_download", t.hf);
+      else {
+        const found = await callWithin(90000, "civitai_inspect", { url: t.url });
+        const dest = (found.destinations[0] || {}).path || "";
+        await call("civitai_download", { url: t.url, dest, name: found.name, skip_existing: true });
+      }
+      await this.refreshLoras();
+    },
+    // ⚡ a model with a default turbo LoRA picked (MOSS-Image · best quality, MOSS-Image · Base): it goes on, downloaded
+    // once, unless you turned it off for that model
+    async defaultTurboApply() {
+      const m = this.currentModel, t = this.turboFor(m);
+      if (!t || loadJSON(t.off, false)) return;
+      if (!this.turboRow(t)) {
+        this._turboTried = this._turboTried || {};
+        if (this._turboTried[m.id]) return;  // (once a session; it shows why if it couldn't)
+        this._turboTried[m.id] = true;
+        this.status = `⚡ Getting ${m.label.split(" (")[0]}'s ${t.label} (${t.mb ? "~" + t.mb + " MB, " : ""}once)…`;
+        try { await this.turboFetch(t); } catch (e) {
+          if (!e.cancelled) this.status = `⚡ Couldn't get the ${t.label} (` + String(e.message || e).slice(0, 120)
+            + `): it runs at its full ${(m.defaults || {}).steps || ""} steps.` + (t.url ? " Civitai may want your API key (Models → Add from Civitai)." : "");
           return;
         }
-        if (!this.mossMiniRow() || !this.currentModel || this.currentModel.id !== "moss_mlx") return;
+        if (!this.turboRow(t) || !this.currentModel || this.currentModel.id !== m.id) return;
       }
-      if (!this.form.loras.some((l) => MOSS_MINI.match.test(l.name))) this.form.loras.push({ name: this.mossMiniRow().name, weight: 1.0 });
-      Object.assign(this.form, { steps: MOSS_MINI.steps, cfg: 1, sampler: "er_sde" });
-      this.status = "⚡ MOSS-Image · best quality with its 4-step mini turbo: 4 steps, guidance 1 (✕ on the LoRA turns it off for 50 steps)";
+      if (!this.form.loras.some((l) => t.match.test(l.name))) this.form.loras.push({ name: this.turboRow(t).name, weight: 1.0 });
+      Object.assign(this.form, { steps: t.steps, cfg: t.cfg, sampler: t.sampler });
+      this.status = `⚡ ${m.label.split(" (")[0]} with its ${t.label}: ${t.steps} steps, guidance ${t.cfg} (✕ on the LoRA turns it off for the full steps)`;
     },
-    loraRemove(i) {  // ✕ on a LoRA chip (the mini turbo: off until you add it back)
+    mossMiniApply() { return this.defaultTurboApply(); },
+    loraRemove(i) {  // ✕ on a LoRA chip (a model's default turbo: off for that model until you add it back)
       const l = this.form.loras[i];
       this.form.loras.splice(i, 1);
-      if (l && MOSS_MINI.match.test(l.name)) {
-        saveJSON("protoart.mossMiniOff", true);
-        const md = (this.currentModel && this.currentModel.defaults) || {};
-        if (this.currentModel && this.currentModel.id === "moss_mlx") Object.assign(this.form, { steps: md.steps || 50, cfg: md.cfg || 3 });
-        this.status = "⚡ 4-step mini turbo off: MOSS-Image · best quality runs its full 50 steps. Add the LoRA back to turn it on again.";
+      const m = this.currentModel, t = this.turboFor(m);
+      if (l && t && t.match.test(l.name)) {
+        saveJSON(t.off, true);
+        const md = m.defaults || {};
+        Object.assign(this.form, { steps: md.steps || 50, cfg: md.cfg || 3 });
+        if (md.sampler) this.form.sampler = md.sampler;
+        this.status = `⚡ ${t.label} off: ${m.label.split(" (")[0]} runs its full ${md.steps || 50} steps. Add the LoRA back to turn it on again.`;
       }
+      if (l && l.name === SDXL_DMD2.name) this.status = "⚡ DMD2 taken out: set the steps back up (about 30) for SDXL";
+    },
+    sdxlDmd2On() { return this.form.loras.some((l) => l.name === SDXL_DMD2.name); },
+    // ⚡ SDXL in 4 steps with DMD2 (non-commercial): downloaded once (394 MB), added with 4 steps, guidance 1, LCM; ⚡ Fast off
+    async sdxlDmd2(on = true) {
+      if (!on) {
+        const i = this.form.loras.findIndex((l) => l.name === SDXL_DMD2.name);
+        if (i >= 0) this.form.loras.splice(i, 1);
+        const md = (this.currentModel && this.currentModel.defaults) || {};
+        Object.assign(this.form, { steps: md.steps || 30, cfg: md.cfg || 6 });
+        this.status = "⚡ DMD2 off: SDXL back to its own steps";
+        return;
+      }
+      if (!(this.loras || []).some((l) => l.name === SDXL_DMD2.name)) {
+        if (this.recLoraBusy) return;
+        this.recLoraBusy = true;
+        this.status = `⚡ Getting DMD2 for SDXL (~${SDXL_DMD2.mb} MB, once; non-commercial)…`;
+        try { await call("lora_hf_download", SDXL_DMD2.hf); await this.refreshLoras(); } catch (e) {
+          if (!e.cancelled) this.error = "Couldn't download DMD2: " + (e.message || e);
+          return;
+        } finally { this.recLoraBusy = false; }
+      }
+      if (this.form.fast) { this.form.fast = false; this.form.fast_prev = null; }  // (one speed-up at a time)
+      if (!this.sdxlDmd2On()) this.form.loras.push({ name: SDXL_DMD2.name, weight: 1.0 });
+      Object.assign(this.form, { steps: SDXL_DMD2.steps, cfg: SDXL_DMD2.cfg });
+      if (this.samplers.some((x) => x.id === SDXL_DMD2.sampler)) this.form.sampler = SDXL_DMD2.sampler;
+      this.status = "⚡ SDXL with DMD2: 4 steps, guidance 1, LCM (non-commercial licence: CC BY-NC-SA 4.0)";
     },
     addLoraByName(name) {
       if (!this.form.loras.some((l) => l.name === name)) {
