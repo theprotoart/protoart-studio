@@ -9883,7 +9883,15 @@ class Engine:
                 if where:
                     prompt = f"{prompt.rstrip(' .')}. Only the person {where} of Picture 1 changes; anyone else stays exactly as they are."
         ram = total_ram_gb()
-        side = edit_work_side(image.width, image.height, ram, "standard" if krea else args.get("edit_detail"))  # (✏️ Krea 2: its LoRA makers' sizes)
+        detail = "standard" if krea else args.get("edit_detail")
+        nine_small = 0 < ram < 12 and (spec.get("klein_size") == "9b" or "9b" in str(spec.get("mlx_base") or "")) \
+            and str(detail or "sharp") == "sharp"
+        if nine_small:  # 🔍 a 9B Klein on an 8 GB Mac: ★ Sharp at the picture's own size swapped 85 GB and took 30 minutes
+            # (190 s a step, own 9B file + 3 LoRAs, 816 × 1376); it edits at Standard's size (Full size still asks for more)
+            detail = "standard"
+            self.emit({"type": "status", "msg": "🔍 Klein 9B on this Mac edits at the quicker size (★ Sharp at full size took "
+                                                "about 30 minutes here); pick 🔍 Detail → Full size to force it, or use Klein 4B for ★ Sharp"})
+        side = edit_work_side(image.width, image.height, ram, detail)  # (✏️ Krea 2: its LoRA makers' sizes)
         k2fast = krea and args.get("krea2_speed") == "fast"
         if k2fast:  # ⚡ Krea 2 Faster: about 30 % fewer pixels (and 6 steps, below): about half the time
             side = 640 if 0 < ram < 12 else 864
@@ -9973,12 +9981,15 @@ class Engine:
                 if mask is None and args.get("fit_memory", True) is not False:
                     import memory
                     hq = str(args.get("edit_detail") or "") in ("sharp", "full")  # 🔍 asked for detail: halved only once this Mac swapped
+                    hq = hq and not nine_small
                     if width * height > memory.fits_px(edit_id, "edit_words", defaults="edit_words_hq" if hq else None) \
                             and self._steppe_available():
                         ew, eh = max(256, round(width / 32) * 16), max(256, round(height / 32) * 16)
                         self.emit({"type": "drawn_size", "width": ew, "height": eh})
                         self.emit({"type": "status", "msg": f"📐 Editing at {ew}×{eh} (what fits in this Mac's memory), "
                                                             f"then 🌾 Steppe makes it {width}×{height}"})
+                if (ew, eh) == (width, height):  # ⏱ the size drawn, so the speed report learns what swaps on this Mac
+                    self.emit({"type": "drawn_size", "width": ew, "height": eh})
                 self._edit_fit(image, ew * eh).save(first)
                 ref_files = [str(first)]
                 ref_area = min(ew * eh, (640 * 640) if 0 < ram < 12 else (1024 * 1024))
@@ -11397,8 +11408,19 @@ class Engine:
         while times > 1 and w * h * 4 ** times > limit:
             times -= 1
         if w * h * 4 > limit:
-            side = int((limit / 4) ** 0.5)
-            raise UserError(f"That picture is too big to double on this Mac: up to about {side} × {side} px goes in.")
+            # 🌾 too big to double here: made as big as this Mac can (the picture taken down to what doubles, then
+            # doubled), so a 816 × 1376 picture still comes out about 1.7× bigger on an 8 GB Mac, not an error
+            if w * h * 1.2 >= limit:
+                side = int(limit ** 0.5)
+                raise UserError(f"That picture is already as big as 🌾 Steppe makes on this Mac (about {side} × {side} px).")
+            f = (limit / 4 / (w * h)) ** 0.5
+            nw, nh = max(64, int(w * f) // 16 * 16), max(64, int(h * f) // 16 * 16)
+            image = image.resize((nw, nh), Image.LANCZOS)
+            if alpha is not None:
+                alpha = alpha.resize((nw, nh), Image.LANCZOS)
+            self.emit({"type": "status", "msg": f"🌾 {w}×{h} is too big to double on this Mac: making it {nw * 2}×{nh * 2} "
+                                                f"(as big as fits, {nw * 2 / w:.1f}×)"})
+            w, h = nw, nh
         weights = try_to_load_from_cache(self.STEPPE_REPO, self.STEPPE_FILE)
         if not isinstance(weights, str):
             self.emit({"type": "status", "msg": f"Downloading Steppe (first time only, ~{self.STEPPE_GB:.1f} GB)…"})
