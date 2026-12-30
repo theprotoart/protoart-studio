@@ -3049,28 +3049,62 @@ def lora_hf_job(a, eng):
     eng.emit({"type": "status", "msg": f"Downloading {base} from Hugging Face…"})
     was = net.is_online()
     net.set_online(True)
+    src = None
     try:
-        from huggingface_hub import hf_hub_download
-        if find:  # (the repo's file list: the one ending in that name)
-            from huggingface_hub import HfApi
-            hits = [f for f in HfApi().list_repo_files(repo) if f == find or f.endswith("/" + find)]
-            if not hits:
-                raise UserError(f"{find} isn't in {repo} any more.")
-            fname = sorted(hits, key=len)[0]
-        src = hf_hub_download(repo, fname)
-    except Exception as e:
+        try:
+            from huggingface_hub import hf_hub_download
+            if find:  # (the repo's file list: the one ending in that name)
+                from huggingface_hub import HfApi
+                hits = [f for f in HfApi().list_repo_files(repo) if f == find or f.endswith("/" + find)]
+                if not hits:
+                    raise UserError(f"{find} isn't in {repo} any more.")
+                fname = sorted(hits, key=len)[0]
+            src = hf_hub_download(repo, fname)
+        except UserError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            # 🧱 a firewall or VPN that blocks Python (the Mac's log: "a site was blocked for Python"): the same file
+            # with curl, the way the app's other downloads get around it; a "*name" is found by trying its usual folders
+            if net.hf_auth_problem(e, repo):
+                raise UserError(net.hf_auth_problem(e, repo))
+            print(f"[lora] {repo}: Python couldn't download ({e}); trying with curl", flush=True)
+            fname = _hf_curl_find(repo, find) if find else fname
+            if not fname:
+                raise UserError(f"Couldn't find {find} in {repo} (Python's downloads are blocked here and curl didn't find it).")
+            net.curl_download(f"https://huggingface.co/{repo}/resolve/main/{fname}", dest, label=base, emit=eng.emit,
+                              cancel_event=eng.cancel_event)
+    except UserError:
+        raise
+    except Exception as e:  # noqa: BLE001
         raise UserError(net.hf_auth_problem(e, repo) or f"Couldn't download {base}: {e}")
     finally:
         net.set_online(was)
-    import shutil
-    tmp = dest + ".part"
-    shutil.copyfile(src, tmp)
-    os.replace(tmp, dest)
+    if src:
+        import shutil
+        tmp = dest + ".part"
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dest)
     loras.NAME_FAMILY[os.path.splitext(base)[0]] = family
     library.set_setting("lora_families", dict(loras.NAME_FAMILY))
     eng.emit({"type": "status", "msg": f"{base} downloaded to {dests[0]}"})
     return {"path": dest, "name": os.path.splitext(base)[0]}
 
+
+
+def _hf_curl_find(repo, name):
+    """A file's path in a Hugging Face repo found with curl (for Macs where Python's connections are blocked): the
+    name itself, then in the folders such files usually sit in. None if none answers."""
+    import subprocess
+    for path in (name, f"loras/{name}", f"lora/{name}", f"experimental/{name}", f"turbo/{name}", f"diffusion_models/{name}"):
+        try:
+            code = subprocess.run(["curl", "-sIL", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "20",
+                                   f"https://huggingface.co/{repo}/resolve/main/{path}"],
+                                  capture_output=True, text=True, timeout=30).stdout.strip()
+        except Exception:  # noqa: BLE001
+            continue
+        if code == "200":
+            return path
+    return None
 
 def kept_list():
     """The downloaded Hugging Face models (picture models and the fast engine's), with their size, whether their files
