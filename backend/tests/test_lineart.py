@@ -159,3 +159,21 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
 """
     r = _run(js)
     assert r["thin"] < r["mid"] < r["thick"], r
+
+
+def test_detail_in_darkness_mode():
+    """◑ Darkness → see-through: Clean ↔ Detailed changes the result both ways (Mac: "same with the clean and
+    detailed slider"); the middle is the lines as drawn."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+(async () => {
+  const run = async (detail) => (await L.render(A, "lineart", Object.assign({}, L.DEFAULTS, { method: "exact", detail }), W, H)).img.data;
+  const mid = await run(0.5), clean = await run(0), det = await run(1.5);
+  const diff = (a, b) => { let n = 0; for (let i = 3; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) > 8 ? 1 : 0; return n / (a.length / 4); };
+  console.log(JSON.stringify({ clean: diff(mid, clean), detailed: diff(mid, det) }));
+})();
+"""
+    r = _run(js)
+    assert r["clean"] > 0.002 and r["detailed"] > 0.002, r

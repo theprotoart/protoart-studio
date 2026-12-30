@@ -1039,12 +1039,22 @@
       const base = layer(A, "lab" + pre.toFixed(2), () => pre > 0.3 ? boxBlur(A.L, w, h, pre) : A.L);
       // ◑ Line weight (the Thin ↔ Thick slider, which only 🔍 Find the lines used before): at 1 the lines as drawn;
       // thicker spreads the dark (a min filter, side / 700 px per step), thinner pulls it in (a max filter, 1 px)
+      // ◑ Detail (Clean ↔ Detailed): below the middle, paper grain and specks are smoothed away (a blur up to
+      // side ÷ 500 px, so faint specks fall under the paper point); above it, fine lines are sharpened (unsharp mask);
+      // at the middle (the default) the lines as drawn
+      const dt = o.detail == null ? 0.5 : Number(o.detail);
+      const detL = !exact || Math.abs(dt - 0.5) < 0.02 ? A.L : layer(A, "lad" + dt.toFixed(2), () => {
+        if (dt < 0.5) return boxBlur(A.L, w, h, (0.5 - dt) * side / 250);
+        const bl = boxBlur(A.L, w, h, Math.max(1, side / 600)), amt = (dt - 0.5) * 1.5, out = new Float32Array(w * h);
+        for (let i = 0; i < out.length; i++) out[i] = Math.min(1, Math.max(0, A.L[i] + (A.L[i] - bl[i]) * amt));
+        return out;
+      });
       const wb = Number(o.brush) || 1;
-      const exactL = !exact || Math.abs(wb - 1) < 0.05 ? A.L : layer(A, "law" + wb.toFixed(2), () => {
+      const exactL = !exact || Math.abs(wb - 1) < 0.05 ? detL : layer(A, "law" + wb.toFixed(2) + "_" + dt.toFixed(2), () => {
         const thick = wb > 1, amt = thick ? (wb - 1) * side / 700 : 1, rr = Math.max(1, Math.ceil(amt));
-        const m = rankFilter(A.L, w, h, rr, !thick), t = thick ? Math.min(1, amt / rr) : Math.min(1, (1 - wb) / 0.7);
+        const m = rankFilter(detL, w, h, rr, !thick), t = thick ? Math.min(1, amt / rr) : Math.min(1, (1 - wb) / 0.7);
         const out = new Float32Array(w * h);
-        for (let i = 0; i < out.length; i++) out[i] = A.L[i] * (1 - t) + m[i] * t;
+        for (let i = 0; i < out.length; i++) out[i] = detL[i] * (1 - t) + m[i] * t;
         return out;
       });
       const bh = exact ? null : layer(A, "lah" + r + "_" + pre.toFixed(2), () => {
