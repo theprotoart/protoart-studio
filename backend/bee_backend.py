@@ -3034,6 +3034,7 @@ def lora_hf_job(a, eng):
     if net.strict:
         raise UserError("Strict offline mode is on (Settings → Privacy): turn it off to download the LoRA.")
     family = RECIPE_HF_LORAS[(repo, fname)]
+    log(f"LoRA from Hugging Face: {repo} {fname}")
     dests = [d["path"] for d in civitai_destinations({"kind": "lora", "family": family})]
     if not dests:
         raise UserError("No LoRA folder to save it in.")
@@ -4030,6 +4031,7 @@ def main():
         except Cancelled:
             emit({"type": "error", "id": mid, "msg": "Stopped", "cancelled": True})
         except UserError as e:
+            log(f"{kind}: {str(e)[:300]}")  # (said to you on screen; written here too, so a quiet failure can be traced)
             emit({"type": "error", "id": mid, "msg": str(e)})
         except Exception as e:
             log(traceback.format_exc())

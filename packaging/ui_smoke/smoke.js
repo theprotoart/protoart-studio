@@ -1828,6 +1828,15 @@ const CHECK = `
         if (!document.querySelector('select[title^="How small"]')) window.__errors.push("train-shrink: no small-copy size in LoRA training");
         vm.train.small_copy = false; vm.setTrainMode("shrink");
       }],
+      ["create-turbo-fetch", async (vm) => {  // ⚡ the turbo not on this Mac yet: it's fetched (MOSS-Image · Base)
+        vm.queue = []; vm.error = ""; vm.tab = "create"; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
+        vm._turboTried = {}; vm.loras = (vm.loras || []).filter((l) => !/moss_base_8steps/.test(l.name));
+        const asked = []; const old = window.call;
+        window.call = async (cmd, a) => { asked.push(cmd); if (cmd === "lora_hf_download") return { name: "moss_base_8steps_dmd2_lora" }; if (cmd === "list_loras") return [{ name: "moss_base_8steps_dmd2_lora", family: "moss", few_steps: 8 }]; return old(cmd, a); };
+        vm.form.loras = []; vm.form.model = "moss_base_mlx"; await vm.defaultTurboApply(); window.call = old;
+        if (!asked.includes("lora_hf_download")) window.__errors.push("create-turbo-fetch: not fetched (asked: " + asked.join(",") + "; status: " + vm.status + ")");
+        if (vm.form.steps !== 8) window.__errors.push("create-turbo-fetch: steps " + vm.form.steps + " · " + vm.status);
+      }],
       ["create-turbo-defaults", async (vm) => {  // ⚡ MOSS-Image · Base: its 8-step turbo by default; SDXL: DMD2 offered, off
         vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
         const base = "moss_base_8steps_dmd2_lora", dmd = "dmd2_sdxl_4step_lora_fp16";
