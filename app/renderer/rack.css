@@ -3973,3 +3973,7 @@ button.cmp-key.add { opacity: .75; }
 .flow-tpl-tabs.in-empty { justify-content: center; max-width: 900px; margin: 10px auto 0; }
 .flow-tpl-about { grid-column: 1 / -1; margin: 0 0 2px; }
 .flow-tpl-h { grid-column: 1 / -1; margin: 8px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #e8a33c; font-weight: 600; }
+.flow-caps td.flow-caps-note { color: var(--muted); font-style: italic; text-align: left; }
+.flow-caps-own { display: block; max-width: 720px; color: var(--muted); font-size: 11px; line-height: 1.35; white-space: normal; }
+.flow-tpl-models .flow-caps { flex: 1 1 100%; width: 100%; margin-top: 6px; }
+.flow-tpl-models .flow-caps table { width: 100%; }

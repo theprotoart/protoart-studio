@@ -24,3 +24,12 @@ def test_kinds_merged():
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     assert 'class="flow-tpl-tabs" role="tablist"' in html and "flowTplGrouped()" in html
     assert '<template v-if="!flow.tpl">' in html  # (the empty canvas doesn't show the kinds twice)
+
+
+def test_model_table_in_by_model_and_grouped():
+    html = (ROOT / "app" / "renderer" / "index.html").read_text()
+    i = html.index('class="flow-tpl-models"')
+    assert html.count('class="flow-caps"') == 1 and i < html.index('class="flow-caps"') < html.index("flowTplGrouped()", i)
+    s = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    assert '/^(file|tdict):/.test(String(m.id))' in s and 'inpaint: !!m.inpaint' in s
+    assert "transform: 'scale(' + (1 / (flow.zoom || 1)) + ')'" in html  # (the welcome readable zoomed out)

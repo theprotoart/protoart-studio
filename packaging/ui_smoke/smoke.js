@@ -393,6 +393,28 @@ const CHECK = `
                                   vm.flowUi.ctx = { x: 60, y: 40, node: n.id }; }],
       ["flow-edit-speed", (vm) => { vm.tab = "flow"; vm.flowTemplate("swapanything", false); const e = vm.flow.nodes.find((x) => x.type === "edit"); e.speed = "fast"; }],
       ["flow-colours", (vm) => { vm.tab = "flow"; vm.flowTemplate("poseoutfit", false); ["yellow", "blue", "red", "green", "purple", "orange"].forEach((c, i) => { if (vm.flow.nodes[i]) vm.flow.nodes[i].color = c; }); }],
+      ["chain-empty-zoom", async (vm) => {  // the empty canvas's welcome readable when zoomed out; inpainting models explained in the table
+        vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.tpl = false; vm.flow.zoom = 0.4;
+        await new Promise((r) => setTimeout(r, 300));
+        const card = document.querySelector(".flow-empty .flow-start-card");
+        const fs = card ? parseFloat(getComputedStyle(card.querySelector("b")).fontSize) * (card.getBoundingClientRect().width / card.offsetWidth) : 0;
+        if (fs < 11) window.__errors.push("chain-empty-zoom: the welcome is drawn too small at 40% zoom (" + fs.toFixed(1) + " px)");
+        if (document.querySelector(".flow-wrap ~ .flow-caps, main > .flow-caps")) window.__errors.push("chain-empty-zoom: the model table is still under the canvas");
+        vm.flow.tpl = true; vm.flow.tplCat = "bymodel"; await new Promise((r) => setTimeout(r, 200));
+        if (!document.querySelector(".flow-tpl-models .flow-caps")) window.__errors.push("chain-empty-zoom: no model table in Templates → By model");
+        const was = vm.models;  // your own files: one row per kind, not one each
+        vm.models = was.concat([1, 2, 3].map((k) => ({ id: "tdict:m" + k + ".tdict", label: "m" + k + " (DiffusionBee)", family: "sd15", installed: true })));
+        await new Promise((r) => setTimeout(r, 100));
+        const ownRows = vm.flowCapRows.filter((r) => r.own && /m1/.test(r.own));
+        if (ownRows.length !== 1 || !/· 3$/.test(ownRows[0].label)) window.__errors.push("chain-empty-zoom: own models not grouped: " + JSON.stringify(ownRows.map((r) => r.label)));
+        vm.models = was;
+        const ip = vm.flowCapRows.find((r) => r.inpaint);
+        if (ip && ip.make) window.__errors.push("chain-empty-zoom: an inpainting model can Make?");
+        const det = document.querySelector(".flow-caps"); if (det) det.open = true;
+        await new Promise((r) => setTimeout(r, 100));
+        if (ip && !document.querySelector(".flow-caps .flow-caps-note")) window.__errors.push("chain-empty-zoom: no note for the inpainting model");
+        vm.flow.zoom = 1;
+      }],
       ["flow-tpl-groups", async (vm) => {  // 📚 a big kind (Style & look) under headings, every template once; a search has none
         vm.tab = "flow"; vm.flow.nodes = []; vm.flow.links = []; vm.flow.tpl = true; vm.flowUi.tplQ = ""; vm.flow.tplCat = "style";
         await new Promise((r) => setTimeout(r, 300));

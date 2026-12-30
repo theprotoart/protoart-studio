@@ -1830,6 +1830,15 @@
         <button v-for="m in FLOW_TPL_MODELS" :key="m.id" class="ghost small" :class="{on: (flowUi.tplModel || 'klein') === m.id}" @click="flowUi.tplModel = m.id" :title="m.about">
           {{ m.label }} <span :class="flowTplModelHave(m.id) ? 'have' : 'need'">{{ flowTplModelHave(m.id) ? '✓' : '⤓' }}</span></button>
         <p class="hint">{{ (FLOW_TPL_MODELS.find((m) => m.id === (flowUi.tplModel || 'klein')) || {}).about }}<template v-if="!flowTplModelHave(flowUi.tplModel || 'klein')"> · Not on this Mac yet: get it in 📦 Models (a chain opened without it uses the closest model you have and shows ⚠ on its step).</template></p>
+        <details class="flow-caps">  <!-- (here, not under the canvas) -->
+          <summary>Which of your models can do which step?</summary>
+          <table>
+            <tr><th>Model</th><th title="Make a new picture from words">✨ Make</th><th title="Start from a picture (image to image)">🔄 Redraw</th><th title="Change a picture by saying what to change">✏️ Edit with words</th></tr>
+            <tr v-for="r in flowCapRows" :key="r.id"><td :title="r.own || ''">{{ r.label }}<small v-if="r.own" class="flow-caps-own">{{ r.own }}</small></td>
+              <td v-if="r.inpaint" colspan="3" class="flow-caps-note" title="An inpainting model only fills in areas you paint over: Image to image → 🖌 Inpaint (or ↔ Expand). A chain changes one part with ✏️ Edit with words and a 🎯 Select step instead">🖌 fills painted areas only: Image to image → Inpaint</td>
+              <template v-else><td>{{ r.make ? '✓' : '—' }}</td><td>{{ r.redraw ? '✓' : '—' }}</td><td>{{ r.edit ? '✓' : '—' }}</td></template></tr>
+          </table>
+        </details>
       </div>
       <template v-for="g in flowTplGrouped()" :key="'g' + g.h">
         <h4 v-if="g.h" class="flow-tpl-h">{{ g.h }}</h4>
@@ -2077,7 +2086,7 @@
           <path v-for="l in flowWires" :key="l.key" :d="l.d" class="flow-wire" :class="['k-' + l.kind, {live: l.live, tinted: !!l.color}]" :style="l.color ? {stroke: l.color} : null" @click="flowUnlink(l)" @contextmenu.prevent.stop="flowUnlink(l)"><title>Click to take this cable out</title></path>
           <path v-if="flow.wire" :d="flow.wire.d" class="flow-wire drawing"></path>
         </svg>
-        <div v-if="!flow.nodes.length" class="flow-empty">
+        <div v-if="!flow.nodes.length" class="flow-empty" :style="{transform: 'scale(' + (1 / (flow.zoom || 1)) + ')', transformOrigin: '0 0'}">  <!-- (readable at any zoom) -->
           <p class="flow-recipe-line"><b>A chain is a recipe.</b> Each step takes the picture from the step before it, changes it, and hands it on. <b>▶ Run chain</b> makes them in order, and every picture lands in the Library.</p>
           <div v-if="!flow.tpl" class="flow-start">
             <button class="flow-start-card" @click.stop="flow.tpl = true; flowMineLoad()" @dblclick.stop><span>📚</span><b>Start from a template</b><small>a ready-made chain: pick one, add your picture, run</small></button>
@@ -2854,13 +2863,6 @@
       </div>
     </div>
     <input ref="flowPic" type="file" accept="image/*" hidden @change="flowPicPicked">
-    <details class="flow-caps">
-      <summary>Which model can do which step?</summary>
-      <table>
-        <tr><th>Model</th><th title="Make a new picture from words">✨ Make</th><th title="Start from a picture (image to image)">🔄 Redraw</th><th title="Change a picture by saying what to change">✏️ Edit with words</th></tr>
-        <tr v-for="r in flowCapRows" :key="r.id"><td>{{ r.label }}</td><td>{{ r.make ? '✓' : '—' }}</td><td>{{ r.redraw ? '✓' : '—' }}</td><td>{{ r.edit ? '✓' : '—' }}</td></tr>
-      </table>
-    </details>
   </main>
 
   <!-- 🎬 Video: MiniMax-H3 clips with sound (video.js, backend/h3_video_engine.py) -->

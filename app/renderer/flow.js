@@ -966,9 +966,20 @@
         for (const n of this.flow.nodes) { w = Math.max(w, n.x + nodeW(n) + 200); h = Math.max(h, n.y + 420); }
         return { w, h };
       },
-      flowCapRows() {  // the table: what each installed model can do in a chain
-        return this.sortModels(this.models.filter((m) => this.isInstalled(m)))
-          .map((m) => ({ id: m.id, label: m.label, ...Logic.caps(m) }));
+      flowCapRows() {  // the table: what each installed model can do in a chain; your own files (checkpoints and
+        // DiffusionBee models, often dozens) as one row per kind, their names under it, so the list stays short
+        const rows = [], own = new Map();
+        for (const m of this.sortModels(this.models.filter((m) => this.isInstalled(m)))) {
+          const r = { id: m.id, label: m.label, inpaint: !!m.inpaint, ...Logic.caps(m) };
+          if (!/^(file|tdict):/.test(String(m.id))) { rows.push(r); continue; }
+          const fam = { sd15: "SD 1.5", sdxl: "SDXL" }[m.family] || m.family || "";
+          const key = [fam, r.inpaint, r.make, r.redraw, r.edit].join("|");
+          if (!own.has(key)) own.set(key, { ...r, id: "own:" + key, fam, names: [] });
+          own.get(key).names.push(String(m.label).replace(/\s*\((SD 1\.5|SDXL)[^)]*\)$|\s*\(DiffusionBee[^)]*\)$/, ""));
+        }
+        for (const g of own.values())
+          rows.push({ ...g, label: `Your ${g.fam} ${g.inpaint ? "inpainting " : ""}model${g.names.length > 1 ? "s" : ""} · ${g.names.length}`, own: g.names.join(", ") });
+        return rows;
       },
     },
     methods: {
