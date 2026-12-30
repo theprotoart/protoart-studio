@@ -379,8 +379,31 @@
   // A: analyse() of the picture at work size; outW/outH: the size to paint at (the preview, or the full picture);
   // abort(): true when a newer slider move came in (the preview stops, nothing half-drawn is shown)
   // ◩ half photo, half drawing: the photo across the lower-left half, cut on the diagonal with a thin white line
+  // ✂ Remove the background: the subject's matte (from ✂ Cut out, a grey picture: white = subject) on the analysis,
+  // at its own size; render() then makes everything outside it see-through, for every look
+  function attachMask(A, matteImg) {
+    const p = pixels(matteImg, Math.max(A.w, A.h)), d = p.data, m = new Float32Array(p.width * p.height);
+    for (let i = 0, j = 0; i < m.length; i++, j += 4) m[i] = d[j] / 255;
+    A.mask = { w: p.width, h: p.height, m };
+    return A;
+  }
+
+  function applyMask(cv, A, outW, outH) {
+    const M = A.mask, x = cv.getContext("2d"), im = x.getImageData(0, 0, outW, outH), d = im.data;
+    const sx = M.w / outW, sy = M.h / outH;
+    for (let Y = 0; Y < outH; Y++) {
+      const my = Math.min(M.h - 1, Math.floor((Y + 0.5) * sy)) * M.w;
+      for (let X = 0; X < outW; X++) {
+        const a = M.m[my + Math.min(M.w - 1, Math.floor((X + 0.5) * sx))], j = (Y * outW + X) * 4 + 3;
+        d[j] = Math.round(d[j] * a);
+      }
+    }
+    x.putImageData(im, 0, 0);
+  }
+
   async function render(A, lookId, opts, outW, outH, abort) {
     const cv = await renderLook(A, lookId, opts, outW, outH, abort);
+    if (cv && opts && opts.nobg && A.mask) applyMask(cv, A, outW, outH);  // ✂ (before ◩ Half photo: the photo half keeps its background)
     if (!cv || !(opts && opts.split)) return cv;
     const src = mkCanvas(A.w, A.h), sx = src.getContext("2d"), im = sx.createImageData(A.w, A.h), d = im.data;
     for (let i = 0, j = 0; i < A.w * A.h; i++, j += 4) { d[j] = A.R[i] * 255; d[j + 1] = A.G[i] * 255; d[j + 2] = A.B[i] * 255; d[j + 3] = 255; }
@@ -1217,7 +1240,7 @@
     return A._lam;
   }
 
-  const Logic = { LOOKS, PAPERS, DEFAULTS, analyse, render, lineartMethod, loadImage, pixels, boxBlur, xdog, makeStrokes, rankFilter };
+  const Logic = { LOOKS, PAPERS, DEFAULTS, analyse, render, lineartMethod, attachMask, loadImage, pixels, boxBlur, xdog, makeStrokes, rankFilter };
   if (typeof window !== "undefined") window.PaintLogic = Logic;
   if (typeof globalThis !== "undefined") globalThis.PaintLogic = Logic;
 })();

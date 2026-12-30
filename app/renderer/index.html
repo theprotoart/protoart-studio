@@ -2289,6 +2289,7 @@
               <select v-model="n.look" @change="flowSave" title="The look this step paints (no AI, a second or two)">
                 <option v-for="l in PAINT_LOOKS" :key="l.id" :value="l.id">{{ l.icon }} {{ l.label }}</option>
               </select>
+              <label class="check" title="✂ Remove the background: the subject found with ✂ Cut out, everything around it see-through"><input type="checkbox" :checked="!!(n.paintOpts && n.paintOpts.nobg)" @change="n.paintOpts = { ...(n.paintOpts || {}), nobg: $event.target.checked }; flowSave()"> ✂ Remove the background</label>
               <label class="check" title="The photo across one side of a slanted line, the painting or drawing across the other: a before / after in one picture (great for thumbnails)"><input type="checkbox" :checked="!!(n.paintOpts && n.paintOpts.split)" @change="n.paintOpts = { ...(n.paintOpts || {}), split: $event.target.checked }; flowSave()"> ◩ Half photo, half {{ ['strokes', 'dots'].includes((PAINT_LOOKS.find((l) => l.id === (n.look || 'oil')) || {}).kind) ? 'painting' : 'drawing' }}</label>
               <label v-if="paintFavs.length" class="fn-paint-fav" title="Your ⭐ saved Paint settings: the look and its sliders">⭐ <select @change="(e) => { const f = paintFavs[+e.target.value]; if (f) { n.look = f.look; n.paintOpts = { ...f.o }; flowSave(); } e.target.value = ''; }"><option value="">Use my saved settings…</option><option v-for="(f, fi) in paintFavs" :key="f.name" :value="fi">{{ paintFavLabel(f) }}</option></select></label>
             <template v-if="n.look === 'lineart'">
@@ -9812,6 +9813,10 @@
           </div>
         </template>
         <div class="paint-slider paint-stencil-row paint-split-row">
+          <span class="paint-nobg" title="✂ Remove the background: the subject is found once with ✂ Cut out, then everything around it is see-through (save it as a see-through PNG). Photo uses BiRefNet; Drawing uses the anime and illustration finder">
+            <button class="ghost small" :class="{on: !!paint.o.nobg}" :disabled="!paint.name || !paint.path" @click="paintNoBg(!paint.o.nobg)">✂ Remove the background</button>
+            <span v-if="paint.o.nobg" class="seg small"><button :class="{on: (paint.o.nobg_finder || 'birefnet') === 'birefnet'}" @click="paintNoBg(true, 'birefnet')">Photo</button><button :class="{on: paint.o.nobg_finder === 'isnet-anime'}" @click="paintNoBg(true, 'isnet-anime')">Drawing</button></span>
+          </span>
           <button class="ghost small" :class="{on: !!paint.o.split}" :disabled="!paint.name" @click="paintSet('split', !paint.o.split)" title="The photo across the lower-left half and the drawing across the rest, cut on a slanted line: a before / after in one picture (great for thumbnails)">◩ Half photo, half {{ paintLook().kind === 'strokes' || paintLook().kind === 'dots' ? 'painting' : 'drawing' }}</button>
           <input v-if="paint.o.split" type="range" min="0.15" max="0.85" step="0.01" :value="paint.o.split_at ?? 0.5" @input="paintSet('split_at', +$event.target.value)" title="Where the line sits" aria-label="Where the line sits">
         </div>

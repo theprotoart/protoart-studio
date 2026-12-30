@@ -177,3 +177,31 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
 """
     r = _run(js)
     assert r["clean"] > 0.002 and r["detailed"] > 0.002, r
+
+
+def test_remove_background_for_every_look():
+    """✂ Remove the background: outside the subject's matte the result is see-through, for Stencil (an opaque look)
+    and Separate line art alike (Mac: "background not clearly removed … stencil, pencil outline, graphite, pen and ink
+    and engraving need the option")."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+const m = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) m[y * W + x] = x < W / 2 ? 1 : 0;
+A.mask = { w: W, h: H, m };
+(async () => {
+  const out = {};
+  for (const look of ["stencil", "engraving", "lineart"]) {
+    const d = (await L.render(A, look, Object.assign({}, L.DEFAULTS, { nobg: true, method: "exact" }), W, H)).img.data;
+    const a = (x, y) => d[(y * W + x) * 4 + 3];
+    out[look] = { right: a(W - 5, H >> 1), keptLeft: look === "lineart" ? -1 : a(5, H >> 1) };
+  }
+  const off = (await L.render(A, "stencil", Object.assign({}, L.DEFAULTS), W, H)).img.data;
+  out.off = off[((H >> 1) * W + W - 5) * 4 + 3];
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = _run(js)
+    for look in ("stencil", "engraving", "lineart"):
+        assert r[look]["right"] == 0, (look, r)
+    assert r["stencil"]["keptLeft"] == 255 and r["off"] == 255  # (the subject stays; off: nothing removed)

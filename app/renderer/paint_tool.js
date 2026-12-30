@@ -48,18 +48,18 @@
         const last = this.paintLast || {};
         this.paint = { path: "", name: "", look: look || last.look || "oil", o: Object.assign({}, L.DEFAULTS, last.o || {}),
                        busy: false, thumbs: {}, more: false, hold: false, msg: "", saved: null, drag: false };
-        S.img = S.A = S.Ab = S.At = null;
+        S.mask = null; S.img = S.A = S.Ab = S.At = null;
         if (path) await this.paintLoad(path);
       },
       paintFromLibrary() {  // 📚 a picture already in the Library
         if (!this.openLibPicker) return;
         this.openLibPicker("🖌 Paint: pick a photo", (r) => { if (this.paint && r && r.path) this.paintLoad(r.path); });
       },
-      paintClose() { S.token++; S.img = S.A = S.Ab = S.At = null; this.paint = null; },
+      paintClose() { S.token++; S.mask = null; S.img = S.A = S.Ab = S.At = null; this.paint = null; },
       paintClear() {  // 🗑 start over: the photo and its painting off the canvas (the look and its settings stay)
         const p = this.paint;
         if (!p) return;
-        S.token++; S.img = S.A = S.Ab = S.At = null;
+        S.token++; S.mask = null; S.img = S.A = S.Ab = S.At = null;
         Object.assign(p, { path: "", name: "", thumbs: {}, hold: false, msg: "", saved: null, busy: false });
       },
       async paintLoad(path) {
@@ -96,19 +96,19 @@
         await new Promise((ok) => setTimeout(ok, 10));
         // ⚡ quick first: the picture analysed at a small size so the painting shows at once; the sharp size (for
         // a Retina screen) is analysed a moment later, and each change paints quick, then sharp when you stop
-        S.A = L.analyse(L.pixels(S.img, FAST));
+        S.A = this.paintMasked(L.analyse(L.pixels(S.img, FAST)));
         p.lam = L.lineartMethod(S.A, "auto");  // (✒️ Auto: black-and-white or coloured, shown on the button)
         S.Ab = null;
         const ob = L.pixels(S.img, 1600), oc2 = document.createElement("canvas");  // (sharp at the painting's size on screen)
         oc2.width = ob.width; oc2.height = ob.height; oc2.getContext("2d").putImageData(ob, 0, 0);
         S.orig = oc2.toDataURL("image/jpeg", 0.9);
-        S.At = L.analyse(L.pixels(S.img, THUMB));
+        S.At = this.paintMasked(L.analyse(L.pixels(S.img, THUMB)));
         p.msg = "";
         await this.$nextTick();
         this.paintDraw(true);
         setTimeout(() => {  // (after the quick painting is on screen)
           if (!this.paint || !S.img) return;
-          S.Ab = L.analyse(L.pixels(S.img, PREVIEW));
+          S.Ab = this.paintMasked(L.analyse(L.pixels(S.img, PREVIEW)));
           this.paintRender(true);
           this.paintThumbs();
         }, 60);
@@ -154,6 +154,34 @@
       paintLineartAuto() { return (this.paint && this.paint.lam) || ""; },
       paintLineartPick() { const m = this.paint && this.paint.o.method; return m === "find" || m === "auto" ? m : "exact"; },
       paintLineartWay() { const m = this.paintLineartPick(); return m === "auto" ? this.paintLineartAuto() : m; },
+      paintMasked(A) { if (S.mask && A) window.PaintLogic.attachMask(A, S.mask); return A; },
+      async paintLoadMatte(file) {
+        const im = new Image();
+        await new Promise((ok, bad) => { im.onload = ok; im.onerror = bad; im.src = this.fileUrl(file); });
+        return im;
+      },
+      // ✂ Remove the background, for every look: the subject found once with ✂ Cut out (Photo: BiRefNet; Drawing:
+      // IS-Net anime), then everything outside it see-through
+      async paintNoBg(on, finder) {
+        const p = this.paint;
+        if (!p) return;
+        if (finder) p.o.nobg_finder = finder;
+        if (!on) { this.paintSet("nobg", false); return; }
+        const f = p.o.nobg_finder || "birefnet";
+        if (!S.mask || S.maskFor !== (p.path || p.name) + "|" + f) {
+          p.msg = "✂ Finding the subject…";
+          try {
+            const r = await this.runJob("cutout", { mode: "matte", path: p.path, finder: f });
+            if (!r || !r.matte) { p.msg = ""; return; }
+            if (!r.found) { p.msg = ""; this.status = "✂ No clear subject found in this picture"; return; }
+            S.mask = await this.paintLoadMatte(r.matte);
+            S.maskFor = (p.path || p.name) + "|" + f;
+            for (const A of [S.A, S.Ab, S.At]) this.paintMasked(A);
+          } finally { if (this.paint) this.paint.msg = ""; }
+        }
+        this.paintSet("nobg", true);
+        this.paintThumbs && this.paintThumbs();
+      },
       paintSet(k, v) { if (this.paint) { this.paint.o[k] = v; this.paint.saved = null; this.paintDraw(); } },
       paintReset() {
         if (!this.paint) return;
@@ -224,7 +252,7 @@
         try {
           const L = window.PaintLogic;
           await new Promise((ok) => setTimeout(ok, 20));
-          const big = L.analyse(L.pixels(S.img, FULL));
+          const big = this.paintMasked(L.analyse(L.pixels(S.img, FULL)));
           const out = await L.render(big, p.look, p.o, big.w, big.h);
           const c = document.createElement("canvas"); c.width = out.width; c.height = out.height;
           c.getContext("2d").drawImage(out, 0, 0);
@@ -262,6 +290,10 @@
         const bytes = await this.readImageBytes(path);
         const im = await L.loadImage(new Blob([bytes]));
         const A = L.analyse(L.pixels(im, FULL));
+        if (o && o.nobg) {  // ✂ (Chain: the subject found for this picture)
+          const r = await call("cutout", { mode: "matte", path, finder: o.nobg_finder || "birefnet" });
+          if (r && r.matte) L.attachMask(A, await this.paintLoadMatte(r.matte));
+        }
         const out = await L.render(A, look, Object.assign({}, L.DEFAULTS, o || {}), A.w, A.h);
         const c = document.createElement("canvas"); c.width = out.width; c.height = out.height;
         c.getContext("2d").drawImage(out, 0, 0);
