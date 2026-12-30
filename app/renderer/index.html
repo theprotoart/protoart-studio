@@ -9280,6 +9280,18 @@
 
     </section>
     <section class="set-sec">
+    <h2>📱 Phone remote</h2>
+    <div class="row"><button @click="phoneToggle" :disabled="phoneR.busy" :class="{on: phoneR.on}">{{ phoneR.on ? '■ Switch it off' : '📱 Switch it on' }}</button>
+      <span class="hint">Make pictures from your phone: type a prompt or pick a photo there, this computer does the work. Your phone must be on the same Wi-Fi.</span></div>
+    <div v-if="phoneR.on" class="row" style="flex-direction:column;align-items:flex-start;gap:6px">
+      <span class="hint">Open this link on your phone (Safari or Chrome). It has a pairing code: don't share it. A new code each time you switch it on.</span>
+      <div v-for="l in phoneR.links" :key="l" style="display:flex;gap:8px;align-items:center"><code style="user-select:all">{{ l }}</code>
+        <button class="ghost small" @click="phoneCopy(l)">{{ phoneR.copied === l ? '✓ Copied' : 'Copy' }}</button></div>
+      <span v-if="!phoneR.links.length" class="hint">No Wi-Fi address found: connect this computer to your network.</span>
+    </div>
+    <div v-if="phoneR.err" class="row"><span class="hint">⚠ {{ phoneR.err }}</span></div>
+    </section>
+    <section class="set-sec">
     <h2>Backend log</h2>
     <div class="row"><button @click="restartBackend">Restart engine</button>
       <button class="ghost" @click="loadLogTail">Refresh</button>

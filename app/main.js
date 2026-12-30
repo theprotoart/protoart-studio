@@ -71,6 +71,7 @@ function appReplaced() {
   }
 }
 
+let phone = null;  // 📱 the phone remote's server (phone_server.js), made below
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
@@ -109,6 +110,7 @@ function startBackend() {
       try {
         const msg = JSON.parse(line);
         if (msg && msg.type === "queue" && Array.isArray(msg.jobs)) jobsInQueue = msg.jobs.length;
+        if (phone && phone.fromEngine(msg)) continue;  // 📱 a reply for the phone remote
         send("backend:msg", msg);
       } catch {
         send("backend:log", line);
@@ -466,6 +468,16 @@ handle("backend:send", (_e, msg) => {
   backend.stdin.write(JSON.stringify(msg) + "\n");
   return true;
 });
+// 📱 Phone remote (Settings): a page for your phone on this computer's Wi-Fi address, behind a pairing code
+const { createPhoneServer } = require("./phone_server");
+phone = createPhoneServer({
+  pageFile: path.join(__dirname, "renderer", "phone", "phone.html"),
+  uploadDir: path.join(DATA_HOME, "phone"),
+  sendToEngine: (msg) => { if (!backend) return false; backend.stdin.write(JSON.stringify(msg) + "\n"); return true; },
+});
+handle("phone:start", () => phone.start());
+handle("phone:stop", () => phone.stop());
+handle("phone:status", () => phone.status());
 handle("backend:restart", () => {
   stopBackend();
   stderrTail = "";
@@ -912,6 +924,7 @@ app.on("child-process-gone", (_e, d) => {  // the drawing (GPU) process stopped:
   setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 1500);
 });
 app.on("before-quit", () => {
+  if (phone) phone.stop();  // (📱 the phone remote stops with the app)
   quitting = true;
   stopBackend();
 });

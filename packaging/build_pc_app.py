@@ -154,7 +154,7 @@ def main():
     step("4/6 The app and its engine")
     app = res / "app"
     (app / "node_modules" / "vue" / "dist").mkdir(parents=True)
-    for f in ("main.js", "preload.js", "package.json", "update_key.pub"):
+    for f in ("main.js", "phone_server.js", "preload.js", "package.json", "update_key.pub"):
         if (ROOT / "app" / f).exists():
             shutil.copy2(ROOT / "app" / f, app / f)
     pj = json.loads((app / "package.json").read_text())

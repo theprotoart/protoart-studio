@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld("bee", {
   openInEditor: (file, appName) => ipcRenderer.invoke("editor:open", file, appName),
   openExternal: (url) => ipcRenderer.invoke("shell:openExternal", url),
   // 🎁 updates: check GitHub's latest release, download it (checked against its .sha256), install and reopen
+  phone: (what) => ipcRenderer.invoke("phone:" + (["start", "stop"].includes(what) ? what : "status")),  // 📱 Phone remote
   updateCheck: () => ipcRenderer.invoke("update:check"),
   updateDownload: () => ipcRenderer.invoke("update:download"),
   updateInstall: (p) => ipcRenderer.invoke("update:install", p),

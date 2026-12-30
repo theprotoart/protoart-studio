@@ -30,7 +30,7 @@ def test_every_model_type_has_sizes():
 
 def test_every_model_type_has_sampler_picks():
     picks = _block("const SAMPLER_PICKS = {", "\n};")
-    for f in FAMILIES - {"anima"}:  # Anima's pipeline picks its own
+    for f in FAMILIES - {"anima", "dreamlite2"}:  # Anima's and DreamLite2's pipelines pick their own
         assert re.search(rf"\b{f}: \{{", picks), f"{f}: no entry in SAMPLER_PICKS"
         if f not in ("sd15", "sdxl"):
             ids = {s["id"] for s in samplers.list_for(f)}

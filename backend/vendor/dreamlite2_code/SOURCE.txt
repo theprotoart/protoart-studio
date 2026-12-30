@@ -1,0 +1,2 @@
+https://github.com/bytedance/DreamLite2 (code: Apache-2.0; TAESD/TAEF2 parts: MIT). Weights are NOT included: CC BY-NC 4.0, downloaded on request.
+a30676e89180b7b64833a1700a5c1861db79240a Wed Dec 30 22:30:38 2026 +0800

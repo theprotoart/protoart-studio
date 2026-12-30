@@ -122,5 +122,5 @@ def test_every_catalog_model_type_takes_loras_or_is_known_not_to():
     import re
     from pathlib import Path
     e = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
-    no_loras = {"anima"}
+    no_loras = {"anima", "dreamlite2"}
     assert set(re.findall(r'"family": "(\w+)"', e)) - set(loras.FAMILIES) <= no_loras

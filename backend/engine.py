@@ -384,6 +384,18 @@ MODELS = {
         "download_gb": 5.6, "min_ram_gb": 12, "license": "CircleStone Labs Non-Commercial",
         "defaults": {"width": 768, "height": 1024, "steps": 30, "cfg": 4.5},
     },
+    "dreamlite2_mobile": {  # ByteDance's 0.39B phone model: words → picture, and instruction edits (Image to image)
+        "label": "DreamLite2 Mobile · tiny & quick, 4 steps (non-commercial licence)", "family": "dreamlite2",
+        "dreamlite2": "mobile", "repo": "ByteDance/DreamLite2",
+        "download_gb": 2.6, "min_ram_gb": 8, "license": "CC BY-NC 4.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 4, "cfg": 1.0},
+    },
+    "dreamlite2_base": {
+        "label": "DreamLite2 Base · tiny, 20 steps (non-commercial licence)", "family": "dreamlite2",
+        "dreamlite2": "base", "repo": "ByteDance/DreamLite2",
+        "download_gb": 3.3, "min_ram_gb": 8, "license": "CC BY-NC 4.0",
+        "defaults": {"width": 1024, "height": 1024, "steps": 20, "cfg": 7.5},
+    },
     "ernie_int4": {
         "label": "ERNIE-Image · 4-bit (50 steps, best quality)", "family": "ernie", "quant": "int4",
         "repo": "OzzyGT/ERNIE_Image_sdnq_dynamic_int4",
@@ -1282,7 +1294,7 @@ def _from_tdict(cls, path, **kw):
 
 FAMILY_NAMES = {"ernie": "ERNIE", "flux": "FLUX", "flux2": "FLUX.2", "flux3": "FLUX 3", "zimage": "Z-Image", "qwen21": "Qwen-Image 2.1",
                 "krea2": "Krea 2", "fibo2": "FIBO 2", "ideogram4": "Ideogram 4", "anima": "Anima", "sd15": "SD 1.5", "sdxl": "SDXL", "moss": "MOSS-Image",
-                "h3": "MiniMax-H3-Image", "fast": "fast-engine model"}
+                "dreamlite2": "DreamLite2", "h3": "MiniMax-H3-Image", "fast": "fast-engine model"}
 
 
 def lora_shape(path):
@@ -1667,7 +1679,10 @@ class Engine:
             raise UserError(f"{spec['label']} is a ~{size:.0f} GB download but only {free} GB is free.")
         from huggingface_hub import hf_hub_download, snapshot_download
         jobs = []
-        if spec.get("family") == "anima":
+        if spec.get("family") == "dreamlite2":
+            import dreamlite
+            jobs.append(lambda: dreamlite.download(spec["dreamlite2"]))
+        elif spec.get("family") == "anima":
             import anima
             turbo = bool(spec.get("anima_turbo"))
             jobs.append(lambda: snapshot_download(anima.DIFFUSERS_REPO, ignore_patterns=["transformer/*"] if turbo else None))
@@ -1812,6 +1827,9 @@ class Engine:
         return d if (d / "model_index.json").exists() else None
 
     def spec_cached(self, spec, with_pe=False):
+        if spec.get("family") == "dreamlite2":
+            import dreamlite
+            return dreamlite.is_cached(spec["dreamlite2"])
         if spec.get("family") == "anima":
             import anima
             return anima.is_cached(bool(spec.get("anima_turbo")))
@@ -1972,6 +1990,23 @@ class Engine:
         t = self.torch()
         import diffusers
         device = self.device()
+
+        if family == "dreamlite2":
+            import dreamlite
+            variant = spec["dreamlite2"]
+            if not dreamlite.is_cached(variant):
+                free = free_disk_gb(_hub_dir())
+                if free < spec["download_gb"] + 3:
+                    raise UserError(f"{spec['label']} needs a ~{spec['download_gb']:.0f} GB download but only {free} GB is free.")
+                self.emit({"type": "status", "msg": f"Downloading {spec['label']} (first time only, ~{spec['download_gb']:.1f} GB)…"})
+            dtype = t.bfloat16 if device in ("mps", "cuda") else t.float32
+            self.pipe = dreamlite.load_pipeline(variant, dtype, device)
+            self.family = "dreamlite2"
+            self.loaded_key = key
+            print(f"[timing] loaded {model_id} in {time.time() - load_started:.1f}s", flush=True)
+            jobclock.loading(time.time() - load_started, model_id)
+            self.emit({"type": "status", "msg": f"{spec['label']} loaded"})
+            return
 
         if family == "anima":
             import anima
@@ -2474,6 +2509,86 @@ class Engine:
         record = self._people_check(self._content_check(record, img), img)
         self.emit({"type": "image", "record": record})
         return [record]
+
+    def _generate_dreamlite2(self, args, model_id, spec, prompts, negatives, originals, width, height, steps, cfg,
+                             seeds, init_image, force=False):
+        """DreamLite2: words → picture; with a start picture, the words are an edit instruction for it
+        ("make it night", "turn the cat into a fox"), plus any 🖼 extra pictures in order (compose)."""
+        import dreamlite
+        if args.get("loras"):
+            self.emit({"type": "status", "msg": "LoRAs aren't used with DreamLite2: making the picture without them."})
+        self.load(model_id, force=force)
+        pipe = self.pipe
+        t = self.torch()
+        from PIL import Image
+        mobile = spec["dreamlite2"] == "mobile"
+        width, height = dreamlite.size_for(width, height)
+        refs = []
+        for r in (args.get("reference_images") or [])[:3]:  # (compose: the start picture first, then these)
+            try:
+                refs.append(Image.open(r).convert("RGB"))
+            except Exception:
+                pass
+        results = []
+        n = len(prompts)
+        for i in range(n):
+            self.wait_if_paused()
+            if self.cancel_event.is_set():
+                raise Cancelled()
+            started = time.time()
+
+            def on_step(step, _i=i):
+                self.wait_if_paused()
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                if self.skip_event.is_set():
+                    raise Skipped()
+                self.emit({"type": "progress", "image": _i + 1, "images": n, "step": min(step + 1, steps), "steps": steps})
+
+            watch = dreamlite.StepWatch(pipe.transformer, on_step)
+            kw = dict(prompt=prompts[i], num_inference_steps=steps, generator=t.Generator("cpu").manual_seed(seeds[i]))
+            if init_image is not None:
+                kw.update(image=init_image.convert("RGB"), reference_images=refs or None)
+                if not mobile:
+                    kw.update(text_guidance_scale=float(cfg) if cfg and cfg > 1 else 4.0, negative_prompt=negatives[i] or "")
+            else:
+                kw.update(width=width, height=height)
+                if not mobile:
+                    kw.update(guidance_scale=float(cfg))
+            self.emit({"type": "status", "msg": f"{'Editing' if init_image is not None else 'Generating'} image {i + 1} of {n} (DreamLite2)…"})
+            self.skip_event.clear()
+            try:
+                out = pipe(**kw)
+            except Skipped:
+                continue
+            finally:
+                watch.remove()
+            image = out[0] if isinstance(out, (list, tuple)) else out.images[0]
+            secs = time.time() - started
+            print(f"[timing] dreamlite2 image {i + 1}/{n}: {secs:.1f}s for {steps} steps at {image.width}x{image.height}", flush=True)
+            face_info = None
+            if args.get("restore_faces"):
+                image, face_info = self._restore_faces(image, args)
+            settings = {"model": model_id, "prompt": prompts[i], "width": image.width, "height": image.height,
+                        "steps": steps, "cfg": 1.0 if mobile else cfg, "sampler": "flow_euler", "seed": seeds[i],
+                        "seconds": round(secs, 1), "loras": [], "licence": dreamlite.LICENCE}
+            if not mobile and negatives[i]:
+                settings["negative_prompt"] = negatives[i]
+            if originals[i] != prompts[i]:
+                settings["original_prompt"] = originals[i]
+            if init_image is not None:
+                settings.update(init_image=str(args["init_image"]), edit=True)
+            if face_info:
+                settings["face_restore"] = face_info
+            path = self._save(image, settings)
+            settings.update(look_info(args))
+            record = self.library.add_image(path, settings, kind="img2img" if init_image is not None else "generated")
+            record["thumb"] = str(thumbs.make(record["id"], path, image) or "") or None
+            record = self._people_check(self._content_check(record, image), image)
+            results.append(record)
+            self.emit({"type": "image", "record": record})
+        self.release_memory()
+        return results
 
     def _generate_anima(self, args, model_id, spec, prompts, negatives, originals, width, height, steps, cfg, seeds,
                         init_image, strength, force=False):
@@ -6464,6 +6579,9 @@ class Engine:
                 args = {**args, "_mlx_mask": mask, "strength": strength}  # 🖌 the painted area, drawn by a model not made for it
             return self._keep_from(keep, self._generate_mlx(args, model_id, spec, prompts, negatives, width, height,
                                                             steps, cfg, n, seed, originals, force=force))
+        if family == "dreamlite2":
+            return self._keep_from(keep, self._generate_dreamlite2(args, model_id, spec, prompts, negatives, originals,
+                                                                   width, height, steps, cfg, seeds, init_image, force=force))
         if family == "anima":
             return self._keep_from(keep, self._generate_anima(args, model_id, spec, prompts, negatives, originals, width,
                                                               height, steps, cfg, seeds, init_image, strength, force=force))
