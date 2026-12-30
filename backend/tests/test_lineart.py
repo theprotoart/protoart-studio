@@ -133,3 +133,12 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
 """
     r = _run(js)
     assert r["changed"] > 0.005, r
+
+
+def test_tools_split_keeps_each_pictures_shape():
+    """Tools → Split: the canvas has the original's shape and each picture is contained (a cut-out cropped to the
+    subject squeezed the square original into its tall shape: "weird warping")."""
+    js = (R / "app.js").read_text()
+    i = js.index("async cmpDraw() {")
+    body = js[i:js.index("i2iSlideDrag(e) {", i)]
+    assert "1600 / Math.max(a.naturalWidth, a.naturalHeight)" in body and "ctx.drawImage(b, ...fit(b));" in body

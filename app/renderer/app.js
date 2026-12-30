@@ -12326,14 +12326,21 @@ const protoartApp = createApp({
       if (cv !== this.$refs.cmpCanvas) return again(false);
       if (!a || !b) return again(true);
       this._cmpTries = 0;
-      const k = Math.min(1, 1600 / Math.max(b.naturalWidth, b.naturalHeight));
-      const W = Math.max(1, Math.round(b.naturalWidth * k)), H = Math.max(1, Math.round(b.naturalHeight * k));
+      // the canvas has the original's shape; each picture keeps its own (a ✂ cut-out cropped to the subject, tall and
+      // narrow, used to set the canvas, so the square original was squeezed into it: "weird warping")
+      const k = Math.min(1, 1600 / Math.max(a.naturalWidth, a.naturalHeight));
+      const W = Math.max(1, Math.round(a.naturalWidth * k)), H = Math.max(1, Math.round(a.naturalHeight * k));
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       const ctx = cv.getContext("2d"), x = Math.round(W * this.tool.split);
-      ctx.drawImage(b, 0, 0, W, H);
+      const fit = (im) => {  // (contained and centred; the same box when the shapes match, so they line up exactly)
+        const f = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * f, h = im.naturalHeight * f;
+        return [(W - w) / 2, (H - h) / 2, w, h];
+      };
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(b, ...fit(b));
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, x, H); ctx.clip();
-      ctx.drawImage(a, 0, 0, W, H);  // the same box, so the two always line up
+      ctx.drawImage(a, 0, 0, W, H);  // (the original fills the canvas: it set its shape)
       ctx.restore();
     },
     i2iSlideDrag(e) {  // Image to image → ↔ Before / after: drag on the picture to move the line

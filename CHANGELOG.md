@@ -2,6 +2,7 @@
 
 ## 1.6.58 (not released yet)
 
+- Tools → Split view: the comparison canvas took the **result's** shape and drew the original into it, so a ✂ Cut out cropped to the subject (tall and narrow) squeezed a square original out of shape (Mac: "weird warping of the image"). The canvas now has the original's shape and each picture keeps its own proportions (contained, centred; pictures of the same shape still line up exactly). Test `test_tools_split_keeps_each_pictures_shape`.
 - ◐ Paint → Stencil: **Shapes** (Fine ↔ Bold) did nothing with Detail near its top (Mac: "I don't see what this slider is actually affecting"): its smoothing was × (1.4 − Detail), 0 at Detail 1.4–1.5. Now × max(0.35, 1.4 − 0.6 × Detail), so Shapes always works and Detail only softens it. Test `test_stencil_shapes_works_at_high_detail`.
 
 ## 1.6.57 (not released yet)
