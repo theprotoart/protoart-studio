@@ -2026,7 +2026,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.57";
+const APP_VERSION = "1.6.58";
 // 🖥 Protoart Studio Mac / PC: the splash (shown before the app's own page) says which edition this is
 const EDITION_NOW = /Win/i.test(navigator.platform || "") ? "pc" : /Mac/i.test(navigator.platform || "") ? "mac" : "pc";
 try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent = "Image processor · Model PA-1 " + (EDITION_NOW === "pc" ? "PC" : "Mac"); } catch (e) { /* (no splash) */ }

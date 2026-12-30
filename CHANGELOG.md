@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.58 (not released yet)
+## 1.6.58
 
 - ◐ Paint: **✂ Remove the background** for every look (Mac: "the other filters like stencil, pencil outline, graphite, pen and ink and engraving need to have the option to remove a background"; Separate line art also kept the photo's background). The subject's matte comes once per picture from `cutout` mode "matte" (Photo: BiRefNet; Drawing: IS-Net anime), `PaintLogic.attachMask` puts it on each analysis (quick, sharp, thumbnails, full size), and `render` multiplies the result's alpha by it (before ◩ Half photo, so the photo half keeps its background). Also on Chain's 🖌 Paint step (`paintOpts.nobg`). Test `test_remove_background_for_every_look`.
 - ✒️ Separate line art: **Detail** (Clean ↔ Detailed) did nothing with ◑ Darkness → see-through either (Mac: "same with the clean and detailed slider"). Now Clean smooths paper grain and specks away (a blur up to side ÷ 500 px) and Detailed sharpens fine lines (unsharp mask); the middle, the default, is the lines as drawn. Line weight works on top of it. Test `test_detail_in_darkness_mode`.
