@@ -115,3 +115,21 @@ def test_wired_up():
         assert f'{{ id: "{t}", cat: "lines"' in flow
     assert '{ id: "removebg", cat: "fix"' in flow and '{ type: "tool", tool: "cutout" }' in flow
     assert '{ h: "✒️ Line art, colouring pages and colouring in"' in app and '"1.6.55: ✒️ Line art and colouring pages"' in app
+
+
+def test_stencil_shapes_works_at_high_detail():
+    """◐ Stencil: Shapes (Fine ↔ Bold) changes the picture even with Detail at its top (Mac: "I don't see what this
+    slider is affecting": it was × (1.4 − Detail), nothing at Detail 1.5)."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+(async () => {
+  const run = async (brush) => (await L.render(A, "stencil", Object.assign({}, L.DEFAULTS, { detail: 1.5, brush }), W, H)).img.data;
+  const a = await run(0.3), b = await run(4);
+  let diff = 0; for (let i = 0; i < a.length; i += 4) diff += Math.abs(a[i] - b[i]) > 60 ? 1 : 0;
+  console.log(JSON.stringify({ changed: diff / (a.length / 4) }));
+})();
+"""
+    r = _run(js)
+    assert r["changed"] > 0.005, r

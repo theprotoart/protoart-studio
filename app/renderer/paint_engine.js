@@ -1084,7 +1084,8 @@
     if (look.kind === "stencil") {  // ◐ a threshold stencil: solid ink or paper, no greys (or 2-3 flat tones)
       // smoothed first (Brush size: bigger, rounder shapes; Detail: small shapes kept by local contrast), then cut at the
       // Threshold with a soft edge one output pixel wide, sampled smoothly so the edges stay clean when enlarged
-      const r = Math.max(0, side * look.size * o.brush * (1.4 - o.detail));
+      // (Detail only softens it: at the top of Detail (1.5) Shapes still works; it was × (1.4 − Detail), 0 there)
+      const r = Math.max(0, side * look.size * o.brush * Math.max(0.35, 1.4 - 0.6 * o.detail));
       const base = layer(A, "stb" + r.toFixed(2), () => boxBlur(A.Ln, w, h, r));
       const wide = layer(A, "stw", () => boxBlur(A.Ln, w, h, Math.max(2, side / 40)));
       const spray = (look.spray || 0) * o.texture;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.58 (not released yet)
+
+- ◐ Paint → Stencil: **Shapes** (Fine ↔ Bold) did nothing with Detail near its top (Mac: "I don't see what this slider is actually affecting"): its smoothing was × (1.4 − Detail), 0 at Detail 1.4–1.5. Now × max(0.35, 1.4 − 0.6 × Detail), so Shapes always works and Detail only softens it. Test `test_stencil_shapes_works_at_high_detail`.
+
 ## 1.6.57 (not released yet)
 - 🧱 Hugging Face LoRA downloads (recipes, ⚡ turbo LoRAs) on a Mac whose firewall or VPN blocks Python (the test Mac's log: "a site was blocked for Python"; MOSS-Image · Base's turbo never arrived): when `huggingface_hub` can't connect, `lora_hf_job` downloads the same file with curl (`net.curl_download`), and a `"*name"` file is found with curl in its usual folders (`_hf_curl_find`: the root, loras/, lora/, experimental/, turbo/, diffusion_models/). Test `test_lora_hf_curl.py`.
 - ⚡ Default turbo LoRAs per model (`DEFAULT_TURBO`, `defaultTurboApply`, replacing the MOSS-only code): MOSS-Image · best quality keeps its 4-step mini; **MOSS-Image · Base** now loads lodestones' 8-step DMD2 LoRA distilled from MOSS-Image-Base (Kromoss repo, Apache-2.0; 8 steps, guidance 1, Euler), saved as `moss_base_8steps_dmd2_lora`. `lora_hf_download` takes `"*name"` (the file found by name in the repo's list, whatever its folder) and `save_as`. ✕ turns a model's turbo off for that model (`protoart.turboOff.<id>`; best quality keeps `protoart.mossMiniOff`). **SDXL DMD2** (tianweiy, CC BY-NC-SA 4.0): a ⚡ DMD2 · 4 steps tick box under ⚡ Fast mode (394 MB once; 4 steps, guidance 1, LCM), never on by default; Fast mode and DMD2 replace each other, and Fast mode's default doesn't come back on over DMD2. Licence list updated. UI check `create-turbo-defaults`. Also on start: the model open from last time gets its turbo once the LoRA list is read (Mac test: MOSS-Image · Base was already open, so nothing was fetched until it was picked again).
