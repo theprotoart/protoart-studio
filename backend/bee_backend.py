@@ -2984,7 +2984,7 @@ def civitai_job(a, eng):
 RECIPE_HF_LORAS = {
     # ⚡ MOSS-Image · Base's default 8-step turbo: lodestones' DMD2 LoRA distilled from MOSS-Image-Base, shipped in the
     # Kromoss repo (Apache-2.0). "*name": found by its file name in the repo (whatever folder it's in), saved as save_as
-    ("lodestones/Kromoss", "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors"): "moss",  # (its first name | the name it has now)
+    ("lodestones/Kromoss", "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors|8-steps-dmd-lora.safetensors"): "moss",  # (its first name | the name it has now)
     # ⚡ SDXL in 4 steps: DMD2 (tianweiy; CC BY-NC-SA 4.0, non-commercial): offered, never on by default, never shipped
     ("tianweiy/DMD2", "dmd2_sdxl_4step_lora_fp16.safetensors"): "sdxl",
     ("n8te0/adonis_flux2klein", "adonis_refine.safetensors"): "flux2",  # ✨ Adonis (LoKr; no licence stated: fetched, never shipped)

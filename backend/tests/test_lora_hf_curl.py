@@ -35,7 +35,7 @@ def test_blocked_python_falls_back_to_curl():
             net.is_online = lambda: False
             net.set_online = lambda v: None
             eng = types.SimpleNamespace(emit=lambda ev: None, cancel_event=None)
-            r = bb.lora_hf_job({"repo": "lodestones/Kromoss", "file": "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors",
+            r = bb.lora_hf_job({"repo": "lodestones/Kromoss", "file": "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors|8-steps-dmd-lora.safetensors",
                                 "save_as": "moss_base_8steps_dmd2_lora"}, eng)
             assert got["url"] == "https://huggingface.co/lodestones/Kromoss/resolve/main/loras/8-steps-dmd2-lora.safetensors"
             assert r["name"] == "moss_base_8steps_dmd2_lora" and (Path(d) / "moss_base_8steps_dmd2_lora.safetensors").exists()
