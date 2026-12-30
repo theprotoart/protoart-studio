@@ -142,3 +142,20 @@ def test_tools_split_keeps_each_pictures_shape():
     i = js.index("async cmpDraw() {")
     body = js[i:js.index("i2iSlideDrag(e) {", i)]
     assert "1600 / Math.max(a.naturalWidth, a.naturalHeight)" in body and "ctx.drawImage(b, ...fit(b));" in body
+
+
+def test_line_weight_in_darkness_mode():
+    """◑ Darkness → see-through: Thin ↔ Thick changes the lines (Mac: "the thin and thick slider doesn't seem to make a
+    difference"; it only fed 🔍 Find the lines)."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+(async () => {
+  const ink = async (brush) => { const d = (await L.render(A, "lineart", Object.assign({}, L.DEFAULTS, { method: "exact", brush }), W, H)).img.data;
+    let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s / (d.length / 4) / 255; };
+  console.log(JSON.stringify({ thin: await ink(0.3), mid: await ink(1), thick: await ink(4) }));
+})();
+"""
+    r = _run(js)
+    assert r["thin"] < r["mid"] < r["thick"], r

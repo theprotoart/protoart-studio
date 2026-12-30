@@ -1037,6 +1037,16 @@
       const pre = Math.max(0, (1 - o.detail) * side / 900);
       // (the picture's own brightness, not the levelled one: a big flat colour area mustn't be stretched to black)
       const base = layer(A, "lab" + pre.toFixed(2), () => pre > 0.3 ? boxBlur(A.L, w, h, pre) : A.L);
+      // ◑ Line weight (the Thin ↔ Thick slider, which only 🔍 Find the lines used before): at 1 the lines as drawn;
+      // thicker spreads the dark (a min filter, side / 700 px per step), thinner pulls it in (a max filter, 1 px)
+      const wb = Number(o.brush) || 1;
+      const exactL = !exact || Math.abs(wb - 1) < 0.05 ? A.L : layer(A, "law" + wb.toFixed(2), () => {
+        const thick = wb > 1, amt = thick ? (wb - 1) * side / 700 : 1, rr = Math.max(1, Math.ceil(amt));
+        const m = rankFilter(A.L, w, h, rr, !thick), t = thick ? Math.min(1, amt / rr) : Math.min(1, (1 - wb) / 0.7);
+        const out = new Float32Array(w * h);
+        for (let i = 0; i < out.length; i++) out[i] = A.L[i] * (1 - t) + m[i] * t;
+        return out;
+      });
       const bh = exact ? null : layer(A, "lah" + r + "_" + pre.toFixed(2), () => {
         const c = rankFilter(rankFilter(base, w, h, r, true), w, h, r, false), out = new Float32Array(w * h);
         for (let i = 0; i < out.length; i++) out[i] = Math.max(0, c[i] - base[i]);
@@ -1057,7 +1067,7 @@
         for (let X = 0; X < outW; X++) {
           const fx = (X + 0.5) / scale - 0.5, i = sy * w + Math.min(w - 1, Math.max(0, Math.round(fx)));
           let a;
-          if (exact) a = Math.min(1, Math.max(0, (paperPt - sample(A.L, fx, fy)) / (paperPt - inkPt)));
+          if (exact) a = Math.min(1, Math.max(0, (paperPt - sample(exactL, fx, fy)) / (paperPt - inkPt)));
           else {
             a = Math.min(1, Math.max(0, (sample(bh, fx, fy) - thr * 0.45) / (thr * 0.6)));
             if (solidCut > 0) a = Math.max(a, Math.min(1, Math.max(0, (solidCut - sample(base, fx, fy)) / 0.06)));

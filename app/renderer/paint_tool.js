@@ -8,7 +8,7 @@
   // the sliders everyone sees (plain words at both ends; kinds: only for those looks; not: hidden for those looks)
   const SIMPLE = [
     { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.02, max: 0.98, step: 0.01, kinds: ["stencil", "outline", "lineart"], labels: { outline: ["Darkness", "Light", "Dark"], lineart: ["Lines", "Fewer", "More"] } },
-    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.3, max: 4, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"], lineart: ["Thickest line kept", "Thin", "Thick"] } },
+    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.3, max: 4, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"], lineart: ["Line weight", "Thin", "Thick"] } },
     { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1.5, step: 0.02, labels: { outline: ["Find edges", "Off", "Strong"], lineart: ["Detail", "Clean", "Detailed"] } },
     { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 3, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
     { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite", "watercolor"] },
