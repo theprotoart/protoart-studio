@@ -265,6 +265,9 @@ def _row_facts(p, st):
             facts["flavor"] = fl
     if nsfw.name_flag(p.stem) or nsfw.meta_flag(meta):
         facts["nsfw_auto"] = True
+    few = few_steps_of(p.stem) or few_steps_of(meta.get("source")) or few_steps_of(meta.get("ss_output_name"))
+    if few:
+        facts["few_steps"] = few
     cache[key] = [st.st_mtime, st.st_size, facts]
     _ROW_DIRTY = True
     return facts
@@ -291,11 +294,26 @@ def scan(lora_dir, only_loras=False):
             continue
         row = {"name": p.stem, "file": str(p), "family": family, "size_mb": round(st.st_size / 1e6, 1),
                "added": added_time(st)}
-        for k in ("family_own", "clip_skip", "flavor", "nsfw_auto"):  # (made here / trained CLIP skip / Pony… / NSFW)
+        for k in ("family_own", "clip_skip", "flavor", "nsfw_auto", "few_steps"):  # (made here / trained CLIP skip / Pony… / NSFW / ⚡ turbo)
             if facts.get(k):
                 row[k] = facts[k]
+        if "few_steps" not in row and few_steps_of(p.stem):  # (a file read before this was looked for: by its name)
+            row["few_steps"] = few_steps_of(p.stem)
         out.append(row)
     return out
+
+
+_FEW = re.compile(r"(?<![0-9])(\d{1,2})[ _-]?steps?(?![a-z])", re.I)
+
+
+def few_steps_of(text):
+    """⚡ a few-step (turbo) LoRA's step count from its name or its file's notes ("moss_image_sft_4step_v2.0_rank1",
+    "HaDeS-MOSS-Turbo-8steps-v1.0", "MOSS-Image-SFT-8-steps-dmd"), else None. 1–12 steps only."""
+    m = _FEW.search(str(text or ""))
+    if not m:
+        return None
+    n = int(m.group(1))
+    return n if 1 <= n <= 12 else None
 
 
 def added_time(st):

@@ -2666,6 +2666,7 @@ const protoartApp = createApp({
               "<b>📺 Retro TV-movie still</b> (a new look in Image to image, in the Recipe menu of the 🪄 Edit with words step in ⛓ Chain, and as a ⛓ template): turns a modern photo of a person or character into a still from a late-1970s TV movie: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room. The words are kept short on purpose (Klein keeps the person better), and 🙂 Keep faces redoes each face close up, so the face, skin colour and hair stay theirs. <b>Period styling</b>: To suit them, <b>Glamour</b> (big curls, bold makeup, a satin dress) or <b>Menswear</b> (a wide-collared shirt or wide-lapel suit, no makeup); <b>What changes → Only the film look</b> keeps their clothes and background.",
               "<b>🙂 Tools → Restore faces: Choose faces</b>: restore only the faces you tick (each found face is shown as a small square), and <b>🎞 Match the picture</b>: Grain, Grain size and Softness on the restored faces only, so a clean face fits into a grainy or soft picture.",
               "<b>◑ Separate line art: Darkness → see-through</b> (🖌 Paint → ✒️ Separate line art, and Chain's 🖌 step): a second way, like a black layer with the picture, inverted, as its mask (the Procreate way): every pixel keeps as much ink as it is dark, so thin strokes, soft edges and pencil greys stay exactly as drawn, and the paper (even an off-white scan) goes see-through. 🔍 Find the lines is still there for coloured drawings (it drops flat colours and shading). ◑ is the default (on a coloured picture, its colours become grey ink); <b>Auto</b> picks for you: ◑ for a black-and-white drawing, 🔍 for a coloured one. New <b>💪 Ink strength</b>: like duplicating the line layer and merging it (×2, ×3…): greys and faint lines get more solid, the paper stays see-through.",
+              "<b>⚡ Turbo LoRAs for MOSS-Image set themselves up</b>: add a few-step LoRA (its name says how many steps, e.g. the 4.7 MB <i>MOSS-Image-SFT Mini Turbo</i> 4-step on Civitai, Apache 2.0) to MOSS-Image · best quality and the steps go to its count, guidance to 1 and the sampler to ER-SDE, as its makers say: a picture in 4 steps instead of 50. Use one turbo LoRA at a time (the app says so if you add a second).",
               "<b>⛓ Chain's page, cleaner</b>: the “Which model can do which step?” table is no longer under the canvas; it's in 📚 Templates → 🧠 By model. Your own checkpoints and DiffusionBee models are one row per kind there (their names listed under it), and inpainting models say where they're used (Image to image → Inpaint), not a row of dashes. The empty canvas's welcome stays readable when the canvas is zoomed out.",
               "<b>📚 Chain templates, tidier</b>: the kinds are one row of tabs (with how many templates each has), with the search above them; Faces & people, Fix & restore and Style & look are split under headings (Swap a person, Faces and heads, Groups of people, Poses and outfits…). Bigger and Expand canvas are now one kind, <b>Bigger & wider</b>, and Layers is in <b>Mockups & layers</b>. With the templates open, the empty canvas no longer shows the kinds a second time.",
               "<b>⛓ Chain → 🎯 Select: 🙂 Face · Eyes · Mouth · Nose · Head + hair</b>: the same face selection as Image to image's, in a Chain step. Pick a part and, when the chain runs, it's selected on every face in the picture (exact outlines from the face points; Head + hair an oval), so the next ✏️ Edit with words changes only it (or, with 🛡 Keep it, everything but it).",
@@ -8456,10 +8457,22 @@ const protoartApp = createApp({
       saveJSON("protoart.modelDefaults", next);
       this.status = `${m.label} uses the app's starting settings again`;
     },
+    // ⚡ a few-step turbo LoRA (e.g. MOSS-Image-SFT Mini Turbo, 4 steps) added to MOSS-Image: its steps, guidance 1 and
+    // ER-SDE, as its makers say; one turbo LoRA at a time (they replace each other, not add up)
+    loraTurboApply(name) {
+      const row = (this.loras || []).find((l) => l.name === name);
+      const m = this.currentModel;
+      if (!row || !row.few_steps || !m || m.family !== "moss" || row.family !== "moss") return;
+      const others = this.form.loras.filter((l) => l.name !== name && ((this.loras || []).find((x) => x.name === l.name) || {}).few_steps);
+      Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: "er_sde" });
+      this.status = `⚡ ${name}: ${row.few_steps} steps, guidance 1, ER-SDE (its makers' settings; about 1 megapixel, e.g. 832 × 1248)`
+        + (others.length ? `. Take out ${others.map((l) => l.name).join(", ")}: use one turbo LoRA at a time, not together` : "");
+    },
     addLoraByName(name) {
       if (!this.form.loras.some((l) => l.name === name)) {
         const own = this.loraDefaultWeight(name);
         this.form.loras.push({ name, weight: own ?? 1.0 });  // your saved weight, if any
+        this.loraTurboApply(name);
         this.fetchTriggers(name).then((info) => {
           // no weight of your own: the strength its Civitai page recommends ("Usage Tips · Strength 1.5")
           const rec = info && typeof info.strength === "number" ? info.strength : null;
@@ -9015,6 +9028,7 @@ const protoartApp = createApp({
     addLora() {
       if (!this.loraToAdd) return;
       this.form.loras.push({ name: this.loraToAdd, weight: 1.0 });
+      this.loraTurboApply(this.loraToAdd);
       this.loraToAdd = "";
     },
     clipSkipFor(m) {
