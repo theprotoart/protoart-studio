@@ -2984,7 +2984,7 @@ def civitai_job(a, eng):
 RECIPE_HF_LORAS = {
     # ⚡ MOSS-Image · Base's default 8-step turbo: lodestones' DMD2 LoRA distilled from MOSS-Image-Base, shipped in the
     # Kromoss repo (Apache-2.0). "*name": found by its file name in the repo (whatever folder it's in), saved as save_as
-    ("lodestones/Kromoss", "*8-steps-dmd2-lora.safetensors"): "moss",
+    ("lodestones/Kromoss", "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors"): "moss",  # (its first name | the name it has now)
     # ⚡ SDXL in 4 steps: DMD2 (tianweiy; CC BY-NC-SA 4.0, non-commercial): offered, never on by default, never shipped
     ("tianweiy/DMD2", "dmd2_sdxl_4step_lora_fp16.safetensors"): "sdxl",
     ("n8te0/adonis_flux2klein", "adonis_refine.safetensors"): "flux2",  # ✨ Adonis (LoKr; no licence stated: fetched, never shipped)
@@ -3041,7 +3041,7 @@ def lora_hf_job(a, eng):
     find = fname[1:] if fname.startswith("*") else ""
     base = os.path.basename(fname)  # (a file in a folder of the repo, e.g. lora/…, goes straight into the LoRA folder)
     if find:
-        base = re.sub(r"[^\w.\-]+", "_", str(a.get("save_as") or find))
+        base = re.sub(r"[^\w.\-]+", "_", str(a.get("save_as") or find.split("|")[0]))
         if not base.endswith(".safetensors"):
             base += ".safetensors"
     dest = os.path.join(dests[0], base)
@@ -3056,10 +3056,13 @@ def lora_hf_job(a, eng):
             from huggingface_hub import hf_hub_download
             if find:  # (the repo's file list: the one ending in that name)
                 from huggingface_hub import HfApi
-                hits = [f for f in HfApi().list_repo_files(repo) if f == find or f.endswith("/" + find)]
+                names = find.split("|")  # ("a|b": any of these names, the first one found wins)
+                files = HfApi().list_repo_files(repo)
+                hits = [f for n in names for f in sorted(files, key=len) if f == n or f.endswith("/" + n)]
                 if not hits:
-                    raise UserError(f"{find} isn't in {repo} any more.")
-                fname = sorted(hits, key=len)[0]
+                    log(f"{repo} has no {find}; its .safetensors files: {[f for f in files if f.endswith('.safetensors')][:30]}")
+                    raise UserError(f"{' / '.join(names)} isn't in {repo} any more.")
+                fname = hits[0]
             src = hf_hub_download(repo, fname)
         except UserError:
             raise
@@ -3096,7 +3099,7 @@ def _hf_curl_find(repo, name):
     """A file's path in a Hugging Face repo found with curl (for Macs where Python's connections are blocked): the
     name itself, then in the folders such files usually sit in. None if none answers."""
     import subprocess
-    for path in (name, f"loras/{name}", f"lora/{name}", f"experimental/{name}", f"turbo/{name}", f"diffusion_models/{name}"):
+    for path in [p for n in name.split("|") for p in (n, f"loras/{n}", f"lora/{n}", f"experimental/{n}", f"turbo/{n}", f"diffusion_models/{n}")]:
         try:
             code = subprocess.run(["curl", "-sIL", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "20",
                                    f"https://huggingface.co/{repo}/resolve/main/{path}"],

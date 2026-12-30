@@ -41,13 +41,13 @@ def test_moss_base_turbo_and_sdxl_dmd2():
     root = Path(__file__).resolve().parents[2]
     js = (root / "app" / "renderer" / "app.js").read_text()
     # MOSS-Image · Base: lodestones' 8-step DMD2 LoRA (Kromoss repo, Apache-2.0) on by default
-    assert 'moss_base_mlx: { name: "moss_base_8steps_dmd2_lora"' in js and 'file: "*8-steps-dmd2-lora.safetensors"' in js
+    assert 'moss_base_mlx: { name: "moss_base_8steps_dmd2_lora"' in js and 'file: "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors"' in js
     # SDXL DMD2: offered (non-commercial), never on by default
     assert 'const SDXL_DMD2 = { name: "dmd2_sdxl_4step_lora_fp16"' in js and "DEFAULT_TURBO" in js
     i = js.index("const DEFAULT_TURBO"); assert "dmd2_sdxl" not in js[i:js.index("};", i)]
     assert "m.fast_mode && this.fastDefault && !this.sdxlDmd2On()" in js
     bb = (root / "backend" / "bee_backend.py").read_text()
-    assert '("lodestones/Kromoss", "*8-steps-dmd2-lora.safetensors"): "moss"' in bb
+    assert '("lodestones/Kromoss", "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors"): "moss"' in bb
     assert '("tianweiy/DMD2", "dmd2_sdxl_4step_lora_fp16.safetensors"): "sdxl"' in bb
     assert "HfApi().list_repo_files(repo)" in bb
     import loras

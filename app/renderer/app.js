@@ -371,8 +371,8 @@ const MOSS_MINI = { name: "moss_image_sft_4step_v2.0_rank1_bf16", match: /^moss_
 // on). MOSS-Image · Base: lodestones' 8-step DMD2 LoRA distilled from MOSS-Image-Base (in the Kromoss repo, Apache-2.0)
 const DEFAULT_TURBO = {
   moss_mlx: MOSS_MINI,
-  moss_base_mlx: { name: "moss_base_8steps_dmd2_lora", match: /^moss_base_8steps_dmd2_lora/i, steps: 8, mb: 0, cfg: 1, sampler: "flow_euler",
-                   hf: { repo: "lodestones/Kromoss", file: "*8-steps-dmd2-lora.safetensors", save_as: "moss_base_8steps_dmd2_lora" },
+  moss_base_mlx: { name: "moss_base_8steps_dmd2_lora", match: /^moss_base_8steps_dmd2_lora/i, steps: 8, mb: 1190, cfg: 1, sampler: "flow_euler",
+                   hf: { repo: "lodestones/Kromoss", file: "*8-steps-dmd2-lora.safetensors|lora_dmd2.safetensors", save_as: "moss_base_8steps_dmd2_lora" },
                    off: "protoart.turboOff.moss_base_mlx", label: "8-step turbo (lodestones' DMD2)" },
 };
 // ⚡ SDXL in 4 steps with DMD2 (tianweiy; CC BY-NC-SA 4.0: non-commercial): offered next to ⚡ Fast, never on by default
