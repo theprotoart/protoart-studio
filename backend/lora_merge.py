@@ -165,5 +165,66 @@ def merge(items, out_path, mode="exact", rank=32, emit=None, cancelled=None):
             "size_mb": round(out_path.stat().st_size / 1e6, 1), "mode": mode, "layout": layout}
 
 
+def _low_rank_svd(up, down):
+    """SVD of up @ down without building it (up: out × r, down: r × in): two thin QRs and an r × r SVD, so a
+    1.2 GB LoRA's 3072 × 12288 layers take milliseconds and no big matrix. -> U (out × k), S (k), Vh (k × in)."""
+    import torch
+    qu, ru = torch.linalg.qr(up)
+    qd, rd = torch.linalg.qr(down.T)
+    us, s, vhs = torch.linalg.svd(ru @ rd.T, full_matrices=False)
+    return qu @ us, s, vhs @ qd.T
+
+
+def shrink(path, out_path, rank=4, keep=None, emit=None, cancelled=None):
+    """🗜 One LoRA made smaller: each layer's change cut to its strongest directions (plain SVD, no retraining), the
+    MOSS-Image mini turbo's trick (1.2 GB → 4.7 MB at rank 1, near-identical pictures). rank: the most directions a
+    layer keeps; keep (0–1, optional): fewer where that share of the layer's change is already reached. Same key layout
+    and names as the original (it loads wherever the original did). -> {"kept": share of the change kept, …}."""
+    import torch
+    from safetensors.torch import save_file
+    layers, layout, meta = read_lora(path)
+    d_suf, u_suf = {fmt: (d, u) for d, u, fmt in PAIRS}[layout]
+    rank = max(1, int(rank))
+    out, total, kept, top_rank, src_rank = {}, 0.0, 0.0, 0, 0
+    dt = next(iter(layers.values()))["up"].dtype
+    dt = torch.bfloat16 if dt == torch.bfloat16 else torch.float16
+    names = sorted(layers)
+    for n, base in enumerate(names):
+        if cancelled and cancelled():
+            raise MergeError("Stopped.")
+        L = layers[base]
+        down, up = L["down"].float(), L["up"].float() * _scale(L)
+        r0 = down.shape[0]
+        src_rank = max(src_rank, r0)
+        U, S, Vh = _low_rank_svd(up.reshape(up.shape[0], -1), down.reshape(r0, -1))
+        e = S.square()
+        r = min(rank, S.numel())
+        if keep:
+            cum = torch.cumsum(e, 0) / e.sum().clamp_min(1e-20)
+            r = min(r, int((cum < float(keep)).sum().item()) + 1)
+        total += float(e.sum()); kept += float(e[:r].sum())
+        sq = S[:r].sqrt()
+        out[base + u_suf] = (U[:, :r] * sq).reshape(up.shape[0], r, *up.shape[2:]).to(dt).contiguous()
+        out[base + d_suf] = (sq[:, None] * Vh[:r]).reshape(r, *down.shape[1:]).to(dt).contiguous()
+        if layout == "kohya":
+            out[base + ".alpha"] = torch.tensor(float(r))  # (alpha / rank = 1: the scale is in the weights)
+        top_rank = max(top_rank, r)
+        if emit and (n % 40 == 0 or n == len(names) - 1):
+            emit({"type": "progress", "image": 1, "images": 1, "step": n + 1, "steps": len(names)})
+    share = kept / total if total else 1.0
+    meta = dict(meta)
+    meta.update({"ss_network_dim": str(top_rank), "ss_network_alpha": str(top_rank),
+                 "protoart_shrunk_from": Path(path).name, "protoart_shrunk_rank": str(top_rank),
+                 "protoart_shrunk_kept": f"{share:.4f}", "method": f"plain SVD truncation of each module to rank {top_rank}"})
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_name(out_path.name + ".part")
+    save_file(out, str(tmp), metadata={k: str(v) for k, v in meta.items()})
+    tmp.replace(out_path)
+    return {"path": str(out_path), "name": out_path.stem, "layers": len(names), "rank": top_rank, "from_rank": src_rank,
+            "kept": round(share, 4), "size_mb": round(out_path.stat().st_size / 1e6, 2),
+            "from_mb": round(Path(path).stat().st_size / 1e6, 2), "layout": layout}
+
+
 def safe_name(name):
     return re.sub(r"[^\w\- .]+", "_", (name or "").strip()).strip(" .") or "merged_lora"

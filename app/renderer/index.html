@@ -8064,11 +8064,13 @@
           <button :class="{on: train.mode === 'lora'}" @click="setTrainMode('lora')" title="Teach a model a character, object or style: a LoRA you add in Create">🎓 LoRA</button>
           <button :class="{on: train.mode === 'embedding'}" @click="setTrainMode('embedding')" title="Teach a model one new word (textual inversion): a tiny file you use by typing its name">🔤 Embedding</button>
           <button :class="{on: train.mode === 'merge'}" @click="setTrainMode('merge')" title="Combine LoRAs made for the same model type into one new LoRA">🧬 Merge LoRAs</button>
+          <button :class="{on: train.mode === 'shrink'}" @click="setTrainMode('shrink')" title="A much smaller copy of one LoRA that does nearly the same (the MOSS-Image mini turbo's trick: 1.2 GB → 4.7 MB)">🗜 Shrink a LoRA</button>
           <button :class="{on: train.mode === 'models'}" @click="setTrainMode('models')" title="Blend two base models (SD 1.5 + SD 1.5, or SDXL + SDXL) into a new model">🧪 Merge models</button>
         </div>
         <div class="hint">{{ train.mode === 'lora' ? 'A LoRA learns a lot (a face, an outfit, a style) and is added in Create under LoRAs.'
           : train.mode === 'embedding' ? 'An embedding learns one new word from your pictures. Tiny file (a few KB), used by typing its name in any prompt. SD 1.5 models for now.'
           : train.mode === 'models' ? 'Two base models of the same type become a new model file (a blend, or one model plus what another learned). Your originals are never changed.'
+          : train.mode === 'shrink' ? 'A much smaller copy of one LoRA that does nearly the same: each layer keeps only its strongest directions. Your original is never changed.'
           : 'Two or more LoRAs for the same model type become one new LoRA. Your originals are never changed.' }}</div>
       </div>
       <template v-if="train.mode === 'models'">
@@ -8104,7 +8106,7 @@
         </div>
       </template>
 
-      <template v-if="!['merge', 'models'].includes(train.mode)">
+      <template v-if="!['merge', 'models', 'shrink'].includes(train.mode)">
       <div class="card">
         <h3>1 · Base model</h3>
         <select title="The base model the LoRA or embedding learns on: use it with this model (and its family) afterwards" v-model="train.model" @change="onTrainModelChange">
@@ -8202,6 +8204,38 @@
       <div v-if="embProblem" class="hint warn">{{ embProblem }}</div>
       </template>
 
+      <template v-if="train.mode === 'shrink'">  <!-- 🗜 one LoRA, smaller (lora_merge.shrink) -->
+      <div class="card shrink-card">
+        <h3>1 · The LoRA to shrink</h3>
+        <div class="lora-search-row">
+          <input v-model="shrinkUi.q" class="lora-search" :placeholder="'search ' + shrinkPool.length + ' LoRAs by name, then click one'">
+          <button v-if="shrinkUi.q" class="ghost small" @click="shrinkUi.q = ''" title="Clear the search">✕</button>
+        </div>
+        <div class="lora-list merge-list">
+          <button v-for="l in shrinkChoices" :key="l.name" class="lora-item" :class="{on: shrinkUi.name === l.name}" @click="shrinkUi.name = l.name; shrinkUi.result = null; shrinkUi.error = ''">
+            <span class="l-name" :title="l.name">{{ l.name }}</span><span class="marks"></span><span class="hint">{{ familyName(l.family) }} · {{ l.size_mb }} MB</span></button>
+        </div>
+        <h3>2 · How small</h3>
+        <div class="seg shrink-ranks">
+          <button v-for="r in [1, 2, 4, 8, 16, 32]" :key="r" :class="{on: shrinkUi.rank === r}" @click="shrinkUi.rank = r">{{ r === 1 ? 'Tiny' : r === 4 ? 'Small' : r === 16 ? 'Medium' : '' }} {{ r }}</button>
+        </div>
+        <div class="hint">The number is how many directions each layer keeps (its <i>rank</i>). Most LoRAs keep nearly all of their effect at 4–8; a turbo LoRA like MOSS-Image's even at 1. The result says how much was kept: try it in Create, and go up a size if it looks weaker.</div>
+        <div class="row">
+          <button class="primary" :disabled="!shrinkUi.name || !!shrinkJob" @click="startShrink">🗜 Shrink {{ shrinkUi.name || '' }}</button>
+        </div>
+        <div v-if="shrinkJob" class="train-live"><div class="bar"><div :style="{width: (jobProgress(shrinkJob) ?? 0) + '%'}"></div></div>
+          <div class="hint">{{ shrinkJob.state === 'running' ? 'Shrinking…' : 'Waiting in the queue' }}</div></div>
+        <div v-if="shrinkUi.error && !shrinkJob" class="error-box">{{ shrinkUi.error }}</div>
+      </div>
+      <div v-if="shrinkUi.result" class="card">
+        <h3>✅ {{ shrinkUi.result.name }} is ready</h3>
+        <div class="hint">{{ shrinkUi.result.from_mb }} MB → <b>{{ shrinkUi.result.size_mb }} MB</b> · rank {{ shrinkUi.result.from_rank }} → {{ shrinkUi.result.rank }} · keeps <b>{{ Math.round(shrinkUi.result.kept * 1000) / 10 }}%</b> of the original's effect · saved next to the original</div>
+        <div class="row">
+          <button class="primary" @click="useShrunkLora">Use it in Create</button>
+          <button class="ghost" @click="showInFolder(shrinkUi.result.path)">Show in Finder</button>
+        </div>
+      </div>
+      </template>
       <template v-if="train.mode === 'merge'">
       <div class="card merge-card">
         <h3>1 · LoRAs to merge</h3>
@@ -8308,6 +8342,9 @@
         <label class="check" title="Also train on left-right flipped copies: doubles the variety, but leave it off for text, logos or one-sided details"><input type="checkbox" v-model="train.flip"> Mirror images too (doubles variety; skip for text or one-sided subjects)</label>
         <label class="check" :class="{dim: trainFamily !== 'sd15'}"><input type="checkbox" v-model="train.train_text_encoder" :disabled="trainFamily !== 'sd15'">
           Also train the text encoder (stronger trigger word, slower, more memory){{ trainFamily !== 'sd15' ? ' · SD 1.5 only' : '' }}</label>
+        <label class="check" title="🗜 When training finishes, also save a much smaller copy next to it (each layer keeps only its strongest directions, the MOSS-Image mini turbo's trick): handy to share or keep many. The full LoRA is saved as always">
+          <input type="checkbox" v-model="train.small_copy"> 🗜 Also save a small copy
+          <select v-if="train.small_copy" v-model.number="train.small_rank" @click.stop title="How small: how many directions each layer keeps"><option :value="1">tiny (rank 1)</option><option :value="2">rank 2</option><option :value="4">small (rank 4)</option><option :value="8">rank 8</option><option :value="16">medium (rank 16)</option></select></label>
       </div>
 
       <div class="train-go">
@@ -8342,6 +8379,15 @@
     </section>
 
     <section class="train-right">
+      <div v-if="train.mode === 'shrink'" class="card">
+        <h3>How shrinking works</h3>
+        <ul>
+          <li>A LoRA stores, for each layer of the model, a change made of many <i>directions</i> (its rank: often 16–128). Usually most of the change lies in a few of them.</li>
+          <li>Shrinking keeps each layer's strongest directions and drops the rest (plain SVD, no retraining, no pictures needed). It's how the MOSS-Image mini turbo went from 1.2 GB to 4.7 MB with nearly the same pictures.</li>
+          <li>The result says how much of the change it kept. Above ~95% you rarely see a difference; a style or character can need more than a turbo LoRA, so try it in Create and go up a size if it looks weaker.</li>
+          <li>The small copy is saved next to the original, with <i>_r4</i> (its size) on the name, and appears in the LoRA list. LyCORIS files (LoHa, LoKr, DoRA) can't be shrunk this way.</li>
+        </ul>
+      </div>
       <div v-if="train.mode === 'merge'" class="card">
         <h3>How merging works</h3>
         <ul>
@@ -8432,6 +8478,8 @@
         <h3>✅ {{ train.result.name }} is ready</h3>
         <div class="hint">{{ train.result.steps }} steps in {{ formatDuration(train.result.seconds) }} · {{ train.result.format }} ·
           saved to your LoRA folder</div>
+        <div v-if="train.result.small" class="hint">🗜 Small copy: <b>{{ train.result.small.name }}</b> · {{ train.result.small.from_mb }} MB → {{ train.result.small.size_mb }} MB · keeps {{ Math.round(train.result.small.kept * 1000) / 10 }}% of the effect</div>
+        <div v-else-if="train.result.small_error" class="hint">🗜 The small copy couldn't be made: {{ train.result.small_error }}</div>
         <div class="row">
           <button class="primary" @click="useTrainedLora">Use it in Create</button>
           <button class="ghost" @click="showInFolder(train.result.path)">Show in Finder</button>

@@ -204,7 +204,7 @@ def engine():
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
             "texture_vae": True, "ultraflux_vae": False, "h3_full": False, "h3_bf16": False, "fast_vision": True}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "face_outlines", "snapback", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption", "control_preview",
+HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "face_outlines", "snapback", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -357,6 +357,8 @@ def job_label(cmd, a):
         return f"Train embedding · {a.get('name') or 'my_embedding'} · {a.get('steps') or '?'} steps"
     if cmd == "lora_merge":
         return f"Merge {len(a.get('items') or [])} LoRAs → {a.get('name') or 'merged_lora'}"
+    if cmd == "lora_shrink":
+        return f"🗜 Shrink {a.get('name') or 'a LoRA'} → rank {a.get('rank') or 4}"
     if cmd == "train_autocaption":
         return "Caption training images (" + ("tags" if a.get("mode") == "tags" else "describe") + ")"
     if cmd == "generate":
@@ -2662,6 +2664,32 @@ def merge_loras(a, emit_progress=None):
     return res
 
 
+def shrink_lora(a, emit_progress=None):
+    """Train tab → 🗜 Shrink a LoRA. a: {"name", "rank", "keep"?}. A small copy next to the original (or, where that
+    folder can't be written, in Protoart's LoRA folder for its type); the original isn't changed."""
+    import lora_merge
+    row = next((l for l in loras.all_loras(paths.LORAS_DIR) if l["name"] == a.get("name")), None)
+    if not row:
+        raise ValueError(f"LoRA not found: {a.get('name')}")
+    rk = max(1, min(256, int(a.get("rank") or 4)))
+    src = Path(row["file"])
+    out = src.with_name(f"{src.stem}_r{rk}.safetensors")
+    if not os.access(src.parent, os.W_OK):
+        fam = row.get("family")
+        dest_dir = next((d for d, f in loras.FOLDER_FAMILY.items() if f == fam
+                         and os.path.dirname(d.rstrip("/")) == str(paths.LORAS_DIR) and os.path.isdir(d)), str(paths.LORAS_DIR))
+        out = Path(dest_dir) / out.name
+    if out.exists():
+        raise ValueError(f"{out.name} is already there (from an earlier shrink): remove or rename it first.")
+    try:
+        keep = float(a["keep"]) if a.get("keep") else None
+        res = lora_merge.shrink(src, out, rank=rk, keep=keep, emit=emit_progress, cancelled=engine_cancelled)
+    except lora_merge.MergeError as e:
+        raise ValueError(str(e))
+    res["family"] = row.get("family")
+    return res
+
+
 def make_default_type_folders():
     """First run: Protoart's own LoRA folder starts with one sub-folder per model type, already labelled,
     so new LoRAs can be dropped straight into the right one."""
@@ -3632,13 +3660,26 @@ def run_job(kind, a):
     if kind == "compare":
         return eng.compare(a, force=settings["force_load"], low_memory=settings["low_memory"])
     if kind == "train_lora":
-        return eng.train_lora(a)
+        res = eng.train_lora(a)
+        if a.get("small_copy") and isinstance(res, dict) and res.get("path"):  # 🗜 also a small copy, next to it
+            try:
+                import lora_merge
+                rk = int(a.get("small_rank") or 4)
+                p = Path(res["path"])
+                eng.emit({"type": "status", "msg": f"🗜 Making a small copy (rank {rk})…"})
+                small = lora_merge.shrink(p, p.with_name(f"{p.stem}_small_r{rk}.safetensors"), rank=rk)
+                res["small"] = small
+            except Exception as e:  # noqa: BLE001  (the LoRA itself is saved either way)
+                res["small_error"] = str(e)
+        return res
     if kind == "train_embedding":
         if os.path.realpath(str(a.get("folder"))) not in _train_folders:
             raise ValueError("Open the training folder in the Train tab first.")
         return eng.train_embedding(a)
     if kind == "lora_merge":
         return merge_loras(a, emit_progress=eng.emit)
+    if kind == "lora_shrink":
+        return shrink_lora(a, emit_progress=eng.emit)
     if kind == "train_autocaption":
         if os.path.realpath(str(a.get("folder"))) not in _train_folders:
             raise ValueError("Open the training folder in the Train tab first.")

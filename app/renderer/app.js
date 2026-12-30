@@ -10,9 +10,9 @@ const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
 const LIB_CACHE_KEY = "protoart.libFirstPage";  // 🖼 the Library's newest pictures, shown at once on start-up
-const HEAVY = new Set(["face_outlines", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "train_autocaption",
+const HEAVY = new Set(["face_outlines", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize", "gradient_map"]);
-const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "vectorize"]);
+const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
 const jobTab = new Map();  // queue job id -> the tab it was started from (its pictures show there, not in the other tab)
 let currentTab = "create";
@@ -2671,6 +2671,7 @@ const protoartApp = createApp({
               "<b>📺 Retro TV-movie still</b> (a new look in Image to image, in the Recipe menu of the 🪄 Edit with words step in ⛓ Chain, and as a ⛓ template): turns a modern photo of a person or character into a still from a late-1970s TV movie: warm golden light, soft grain, a gentle glow, faded colours, 1970s clothes and a cosy, cluttered 1970s room. The words are kept short on purpose (Klein keeps the person better), and 🙂 Keep faces redoes each face close up, so the face, skin colour and hair stay theirs. <b>Period styling</b>: To suit them, <b>Glamour</b> (big curls, bold makeup, a satin dress) or <b>Menswear</b> (a wide-collared shirt or wide-lapel suit, no makeup); <b>What changes → Only the film look</b> keeps their clothes and background.",
               "<b>🙂 Tools → Restore faces: Choose faces</b>: restore only the faces you tick (each found face is shown as a small square), and <b>🎞 Match the picture</b>: Grain, Grain size and Softness on the restored faces only, so a clean face fits into a grainy or soft picture.",
               "<b>◑ Separate line art: Darkness → see-through</b> (🖌 Paint → ✒️ Separate line art, and Chain's 🖌 step): a second way, like a black layer with the picture, inverted, as its mask (the Procreate way): every pixel keeps as much ink as it is dark, so thin strokes, soft edges and pencil greys stay exactly as drawn, and the paper (even an off-white scan) goes see-through. 🔍 Find the lines is still there for coloured drawings (it drops flat colours and shading). ◑ is the default (on a coloured picture, its colours become grey ink); <b>Auto</b> picks for you: ◑ for a black-and-white drawing, 🔍 for a coloured one. New <b>💪 Ink strength</b>: like duplicating the line layer and merging it (×2, ×3…): greys and faint lines get more solid, the paper stays see-through.",
+              "<b>🗜 Shrink a LoRA</b> (Train tab, new): the MOSS-Image mini turbo's trick for any LoRA. Each layer keeps only its strongest directions (plain SVD, no retraining), so a 228 MB LoRA can become a few MB; it says how much of the effect it kept, and the original isn't changed. And <b>🗜 Also save a small copy</b> when you train a LoRA.",
               "<b>⚡ MOSS-Image · best quality in 4 steps, by default</b>: it now loads with its 4-step mini turbo (BakaPotatoLord's 4.7 MB cut of akhaliq's MOSS-Image-SFT 4-step LoRA, Apache 2.0; downloaded from Civitai the first time): 4 steps at guidance 1 in place of 50, nearly the same picture. It's an ordinary LoRA in the list: ✕ turns it off (the full 50 steps, remembered), adding it back turns it on again.",
               "<b>⚡ Turbo LoRAs for MOSS-Image set themselves up</b>: add a few-step LoRA (its name says how many steps, e.g. the 4.7 MB <i>MOSS-Image-SFT Mini Turbo</i> 4-step on Civitai, Apache 2.0) to MOSS-Image · best quality and the steps go to its count, guidance to 1 and the sampler to ER-SDE, as its makers say: a picture in 4 steps instead of 50. Use one turbo LoRA at a time (the app says so if you add a second).",
               "<b>⛓ Chain's page, cleaner</b>: the “Which model can do which step?” table is no longer under the canvas; it's in 📚 Templates → 🧠 By model. Your own checkpoints and DiffusionBee models are one row per kind there (their names listed under it), and inpainting models say where they're used (Image to image → Inpaint), not a row of dashes. The empty canvas's welcome stays readable when the canvas is zoomed out.",
@@ -4543,7 +4544,8 @@ const protoartApp = createApp({
               "<b>Build the set</b> makes each picture with FLUX.2 Klein · Edit with words (about a minute each), then copies them, plus your original, into a new folder in Protoart's data folder (<i>training sets</i>) with a caption file each, and picks that folder for training. <b>Stop</b> keeps what was made so far.",
               "Look through the pictures before training: leave out any where the face or outfit changed. Pictures made from one picture all share its look, so a few real pictures added to the folder make a better LoRA." ] },
             { h: "Three things you can make", items: [
-              "At the top of the Train tab, <b>What do you want to make?</b>: <b>🎓 LoRA</b> (learns a lot: a face, an outfit, a style; added in Create under LoRAs), <b>🔤 Embedding</b> (learns one new word; a tiny file you use by typing its name) or <b>🧬 Merge LoRAs</b> (several LoRAs become one)." ] },
+              "At the top of the Train tab, <b>What do you want to make?</b>: <b>🎓 LoRA</b> (learns a lot: a face, an outfit, a style; added in Create under LoRAs), <b>🔤 Embedding</b> (learns one new word; a tiny file you use by typing its name) or <b>🧬 Merge LoRAs</b> (several LoRAs become one).",
+              "<b>🗜 Shrink a LoRA</b> (Train): pick one LoRA and a size (Tiny 1 … 32): a much smaller copy is saved next to it, and it says how much of the original's effect it kept (above ~95% you rarely see a difference). Try it in Create and go up a size if it looks weaker. Training a LoRA? Tick <b>🗜 Also save a small copy</b> and you get both." ] },
             { h: "🔤 Embeddings (textual inversion)", items: [
               "Pick an SD 1.5 model, a folder of <b>5–20 pictures</b> that share the thing you're teaching, a <b>name</b> (the word you'll type, e.g. <i>my_cat</i>) and a <b>starting word</b> (what it's close to: cat, woman, painting).",
               "<b>Subject</b> or <b>Style</b> changes the practice sentences it learns from. <b>Vectors</b>: 2 is standard; 4–8 hold more detail (good for styles). <b>Steps</b>: 1500 is standard; about 30–60 minutes on an 8 GB M1.",
@@ -5083,12 +5085,13 @@ const protoartApp = createApp({
       tset: { open: false, src: "", trigger: "", angles: true, expressions: true, scenes: true, busy: false, msg: "", done: 0, total: 0, stop: false },
       train: mergeDefaults({ model: "", folder: "", items: [], capMode: "tags", name: "", trigger: "", format: "kohya", kind: "character",
                              precision: "fp16", save_every: 0, preset: "recommended", steps: 1000, lr: 0.0001, rank: 16,
-                             resolution: 512, targets: "attention", flip: true, train_text_encoder: false, resume: "",
+                             resolution: 512, targets: "attention", flip: true, train_text_encoder: false, resume: "", small_copy: false, small_rank: 4,
                              dirty: false, result: null, lossHistory: [], secPerStep: null, spsBy: {},
                              mode: "lora", onlyIssues: false, stopped: null, cps: [], lrFactor: 1, recipes: [], recipeName: "",
                              see: { prompt: "", seed: 1234, items: [], idx: 0, busy: false, msg: "", faces: 0 }, emb: { name: "", init: "", kind: "object", vectors: 2, steps: 1500, save_every: 0, use: "prompt" } },
                            (() => { const t = loadJSON("protoart.train", {}); delete t.items; delete t.result; delete t.lossHistory; delete t.dirty; delete t.cps; delete t.see; delete t.lrFactor; return t; })()),
       merge: { family: "", items: [], q: "", mode: "exact", rank: 32, name: "", result: null, error: "", busy: false },
+      shrinkUi: { q: "", name: "", rank: 4, result: null, error: "" },  // 🗜 Train → Shrink a LoRA
       hub: { source: "", busy: false, error: "", found: null, needToken: false, token: "", tokenSet: false, msg: "" },
       civ: { url: "", busy: false, error: "", found: null, dest: "", key: "", keySet: false, msg: "", needKey: "", last: "", dupAsk: false },  // From Civitai     // {job, image, src}
       trigInfo: {},          // lora name -> {found, suggested, saved}
@@ -5843,6 +5846,12 @@ const protoartApp = createApp({
     },
     mergeJob() {
       return this.queue.find((j) => j.cmd === "lora_merge");
+    },
+    shrinkJob() { return this.queue.find((j) => j.cmd === "lora_shrink"); },
+    shrinkPool() { return (this.loras || []).filter((l) => /\.safetensors$/i.test(l.file || "") && l.family !== "embedding"); },
+    shrinkChoices() {
+      const q = (this.shrinkUi.q || "").trim().toLowerCase();
+      return this.shrinkPool.filter((l) => !q || l.name.toLowerCase().includes(q)).slice(0, 200);
     },
     mergeProblem() {
       const n = this.merge.name.trim();
@@ -13884,7 +13893,8 @@ const protoartApp = createApp({
       const t = this.train;
       const args = { model: t.model, folder: t.folder, name: t.name.trim(), trigger: t.trigger.trim(), format: t.format,
                      precision: t.precision, save_every: t.save_every, steps: t.steps, lr: t.lr, rank: t.rank, alpha: t.rank,
-                     resolution: t.resolution, targets: t.targets, flip: t.flip, train_text_encoder: t.train_text_encoder };
+                     resolution: t.resolution, targets: t.targets, flip: t.flip, train_text_encoder: t.train_text_encoder,
+                     ...(t.small_copy ? { small_copy: true, small_rank: t.small_rank || 4 } : {}) };  // 🗜 also a small copy
       if (this.trainResume) args.resume_from = this.trainResume.file;  // keeps that LoRA's learning and trains it further
       const res = await this.runJob("train_lora", args);
       await this.loadStoppedTraining();  // ■ Stop keeps the progress: offer ▶ Continue
@@ -14531,7 +14541,7 @@ const protoartApp = createApp({
     },
     setTrainMode(mode) {
       this.train.mode = mode;
-      if (mode === "merge" || mode === "models") return;
+      if (mode === "merge" || mode === "models" || mode === "shrink") return;
       const cur = this.models.find((x) => x.id === this.train.model);
       if (!cur || this.trainBlock(cur)) {  // keep a model this kind of training can use
         const ok = this.models.filter((m) => !this.trainBlock(m));
@@ -14575,6 +14585,22 @@ const protoartApp = createApp({
     mergeSetFamily(f) {
       if (f !== this.mergeFamily) this.merge.items = [];
       this.merge.family = f;
+    },
+    async startShrink() {  // 🗜 one LoRA, smaller: a copy next to it (lora_merge.shrink)
+      const u = this.shrinkUi;
+      u.error = ""; u.result = null;
+      const res = await this.runJob("lora_shrink", { name: u.name, rank: u.rank });
+      if (res) {
+        u.result = res;
+        await this.refreshLoras();
+        this.status = `🗜 ${res.name}: ${res.from_mb} MB → ${res.size_mb} MB, keeps ${Math.round(res.kept * 1000) / 10}% of the effect`;
+      } else if (this.error) u.error = this.error;
+    },
+    useShrunkLora() {
+      const r = this.shrinkUi.result;
+      if (!r) return;
+      this.tab = "create";
+      this.$nextTick(() => this.addLoraByName(r.name));
     },
     async startMerge() {
       this.merge.error = "";

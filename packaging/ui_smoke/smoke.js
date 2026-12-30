@@ -1813,6 +1813,21 @@ const CHECK = `
                                     vm.form.model = "moss_base_mlx"; vm.form.cfg = 2.5; vm.form.cfg_zero = true;
                                     setTimeout(() => { const c = document.querySelector(".cfg-zero"); if (!c) window.__errors.push("create-cfg-zero: no switch (family " + vm.family + ")"); else c.scrollIntoView({ block: "center" });
                                                        if (!vm.createArgs().cfg_zero) window.__errors.push("create-cfg-zero: not sent"); }, 80); }],
+      ["train-shrink", async (vm) => {  // 🗜 Train → Shrink a LoRA, and the small copy after training
+        vm.error = ""; vm.tab = "train"; vm.setTrainMode("shrink");
+        vm.loras = [...(vm.loras || []).filter((l) => l.name !== "big_style"), { name: "big_style", family: "sdxl", file: "/x/big_style.safetensors", size_mb: 228 }];
+        await new Promise((r) => setTimeout(r, 300));
+        const item = [...document.querySelectorAll(".shrink-card .lora-item")].find((b) => /big_style/.test(b.textContent));
+        if (!item) { window.__errors.push("train-shrink: the LoRA isn't in the list"); return; }
+        item.click(); await vm.$nextTick();
+        if (vm.shrinkUi.name !== "big_style" || document.querySelectorAll(".shrink-ranks button").length !== 6) window.__errors.push("train-shrink: pick / sizes");
+        vm.shrinkUi.result = { name: "big_style_r4", path: "/x/big_style_r4.safetensors", from_mb: 228, size_mb: 4.1, from_rank: 128, rank: 4, kept: 0.973 };
+        await vm.$nextTick();
+        if (!/97\.3%/.test(document.querySelector("main").textContent)) window.__errors.push("train-shrink: the result doesn't say what it kept");
+        vm.setTrainMode("lora"); vm.train.small_copy = true; await vm.$nextTick();
+        if (!document.querySelector('select[title^="How small"]')) window.__errors.push("train-shrink: no small-copy size in LoRA training");
+        vm.train.small_copy = false; vm.setTrainMode("shrink");
+      }],
       ["create-moss-mini", async (vm) => {  // ⚡ MOSS-Image · best quality: its 4-step mini turbo on by default, ✕ turns it off (remembered)
         vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.mossMiniOff");
         const mini = "moss_image_sft_4step_v2.0_rank1_bf16";
