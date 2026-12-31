@@ -32,7 +32,7 @@ def test_each_model_only_where_it_fits():
     if not shutil.which("node"):
         return
     caps = _js("Object.fromEntries(Object.entries(%s).map(([k, m]) => [k, L.caps(m)]))" % json.dumps(MODELS))
-    assert caps["moss"] == {"make": True, "redraw": True, "edit": False}  # (🖼 MOSS-Image starts from a picture too)
+    assert caps["moss"] == {"make": True, "redraw": True, "edit": True}  # (🖼 MOSS-Image starts from a picture too; ✏️ edits with its edit LoRA)
     assert caps["klein"] == {"make": True, "redraw": True, "edit": True}  # (Klein starts from a picture on the fast engine)
     assert caps["h3"] == {"make": True, "redraw": False, "edit": True}
     assert caps["zit"] == {"make": True, "redraw": True, "edit": False}

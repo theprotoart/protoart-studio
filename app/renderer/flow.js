@@ -680,7 +680,8 @@
       return {
         make: !m.inpaint,
         redraw: !m.inpaint && (sd || (m.engine === "mlx" && REDRAW_FAST.includes(m.family))),
-        edit: EDIT_IDS.includes(m.id) || (m.engine === "mlx" && m.family === "flux2" && !!m.klein),  // (your own Klein files too)
+        edit: EDIT_IDS.includes(m.id) || (m.engine === "mlx" && m.family === "flux2" && !!m.klein)  // (your own Klein files too)
+          || (m.engine === "mlx" && m.family === "moss"),  // (✏️ MOSS-Image Base, Kromoss, your own MOSS files: its edit LoRA)
       };
     },
     // why a model can't do a step (null when it can)
@@ -1003,6 +1004,8 @@
         const s = this.flowEditSteps({ speed: n.speed }, m).steps;
         return s || Number(m && m.defaults && m.defaults.steps) || 4;
       },
+      flowAllFolded() { return this.flow.nodes.length > 0 && this.flow.nodes.every((n) => n.min); },
+      flowFoldAll() { const fold = !this.flowAllFolded(); for (const n of this.flow.nodes) n.min = fold; this.flowSave(); },
       flowModels(type, keep) {  // only the models that can do this kind of step (and `keep`, the step's own, even before it's downloaded)
         const ok = (m) => (this.isInstalled(m) || (keep && m.id === keep && this.flowCanDownload(m))) && !Logic.cantWhy(m, type)
           && !(["edit", "style"].includes(type) && m.id === "flux2_klein9b_mlx_q4" && this.ramBlocked(m));
@@ -2144,7 +2147,7 @@
         if (n.type === "edit" && n.recipe && this.flowRecipe(n) && this.flowRecipe(n).files) {
           if (this.flowRecipe(n).h3) { if (n.model !== "h3_image") return `${this.flowRecipe(n).label} uses a LoRA made for MiniMax-H3-Image: pick it`; }
           else if (this.flowRecipe(n).files.qwen21 && /^qwen21_/.test(n.model || "")) { /* 🌀 its Qwen-Image 2.1 version */ }
-          else if (!String(n.model).startsWith("flux2_klein"))
+          else if (!String(n.model).startsWith("flux2_klein") && !(this.isKleinEdit && this.isKleinEdit(n.model)))  // (🧩 🔤 your own Klein file or reader too)
             return `${this.flowRecipe(n).label} uses a LoRA made for FLUX.2 Klein${this.flowRecipe(n).files.qwen21 ? " or Qwen-Image 2.1" : ""}: pick one`;
         }
         if (n.type === "edit" && !(n.prompt || "").trim() && !n.recipe) return "Say what to change";
@@ -3828,7 +3831,7 @@
           const loras = [...(lora ? [{ name: lora.name, weight: (r.id === "tf_illusion" && Number(n.recipeWeight)) || (r.files && r.files.qwen21 && /^qwen21_/.test(m.id) && r.files.qwen21.weight) || r.weight || 1.0 }] : []), ...(n.loras || []).map((l) => ({ name: l.name, weight: Number(l.weight) || 1 }))];
           const lead = r && r.lead && words && !words.startsWith(r.prompt) ? r.prompt + ", " + words : "";  // 🌊 its trigger word first
           const ip = r && r.id === "tf_illusion" ? await this.flowIllInput(n, path) : path;  // 🌀 the word / shape, or the picture at its Threshold
-          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: ip,
+          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), ...(this.mossTurboArgs ? this.mossTurboArgs(m.id) : {}), init_image: ip,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: lead || words || (r ? r.prompt : ""), seed: this.form.seed, ...(mask ? { mask } : {}), refs,
                                      ...(loras.length ? { loras } : {}), ...(r ? { recipe: r.id } : {}), ...(r && r.id === "tf_illusion" ? { illusion_bw: n.illusionBw !== false && this.flowIllHow(n) === "pic" && !(n.ill && n.ill.thrOn) } : {}), ...(r && r.id === "tf_illusion" && this.illusionInfo ? { recipe_opts: this.flowIllInfo(n, m) } : {}),
@@ -3838,7 +3841,7 @@
                                      ...(n.graft && n.graft !== "all" ? { graft: n.graft } : {}) });
         }
         if (n.type === "style")  // 🎨 the picture coming in redrawn in the style of the one in Style (an edit with a second picture)
-          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), init_image: path,
+          return run("edit_words", { edit_model: m.id, ...(n.sampler ? { sampler: n.sampler } : {}), ...(m.id === "h3_image" ? this.h3EditArgs() : {}), ...(this.flowEditSteps ? this.flowEditSteps(n, m) : {}), ...(this.mossTurboArgs ? this.mossTurboArgs(m.id) : {}), init_image: path,
                                      ...(this.flowKrea && this.flowKrea(n) ? { krea2_kind: this.flowKreaKind(n), krea2_speed: n.krea2Speed === "fast" ? "fast" : "best" } : {}),
                                      prompt: Logic.stylePrompt(n.styleAmount, n.prompt), seed: this.form.seed, ...(mask ? { mask } : {}),
                                      refs: [ins.style && ins.style.path].filter(Boolean) });

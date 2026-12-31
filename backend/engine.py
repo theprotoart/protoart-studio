@@ -732,6 +732,12 @@ def _h3_accepted():
     return h3_engine.licence_accepted()
 
 
+def moss_turbo_name(spec):
+    """🧩 your own MOSS-Image file already a few-step (turbo) model, by its name ("…moss_turbo_v1…")."""
+    import moss_ckpt
+    return bool(moss_ckpt.turbo_name(str(spec.get("moss_file") or "")))
+
+
 def _moss_sizes():
     import moss_engine
     return moss_engine.SIZES
@@ -1580,6 +1586,8 @@ class Engine:
              # 🧩 🔤 your own Klein file or text reader: it edits pictures like the ready-made Klein (Chain's ✏️ step too)
              "klein": v.get("klein_size") or ({"flux2-klein-4b": "4b", "flux2-klein-9b": "9b"}.get(v.get("mlx_base") or "")),
              "own_file": str(v.get("klein_file") or v.get("qwen21_file") or v.get("klein_te") or "") or None,
+             # 🧩 your own MOSS-Image file: "base" (no turbo of its own: MOSS-Image Base's 8-step turbo LoRA fits it) or "turbo"
+             "own_moss": ("turbo" if moss_turbo_name(v) else "base") if v.get("moss_file") else None,
              "full_of": v.get("full_of"),  # 🧱 a full (Base) model: the Turbo / 4-step model it is the full version of
              "can_keep": bool(":" in k and k.startswith("local:") and str(v.get("file") or "").lower().endswith(".safetensors")
                               and str(os.path.realpath(str(v.get("file")))).startswith("/Volumes/"))}
@@ -4215,13 +4223,24 @@ class Engine:
         base = {k: v for k, v in all_models().items() if v.get("moss") and not v.get("moss_turbo") and not v.get("moss_file")
                 and not v.get("moss_base") and not v.get("moss_file_hf")}
         full_id = next(iter(base), model_id)
+        if model_id != full_id and spec.get("moss"):  # 🧩 MOSS-Image Base, Kromoss or your own MOSS-Image file, picked
+            full_id = model_id
         available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
         mine = [r for r in args.get("loras") or [] if isinstance(r, dict) and (available.get(r.get("name")) or {}).get("family") == "moss"]
-        a = {**args, "loras": mine, "moss_refs": ref_paths, "moss_edit_lora": lora, "moss_vae": vae_dir, "init_image": None,
+        steps, cfg = moss_engine.EDIT_STEPS, moss_engine.EDIT_CFG
+        extra = {}
+        t = args.get("moss_turbo") if isinstance(args.get("moss_turbo"), dict) else None
+        if t and t.get("name") in available:  # ⚡ its turbo LoRA (MOSS-Image's 4-step mini, Base's 8-step DMD): few steps, CFG 1
+            if not any(r.get("name") == t["name"] for r in mine):
+                mine.append({"name": t["name"], "weight": float(t.get("weight") or 1.0)})
+            steps = max(1, min(16, int(t.get("steps") or 8)))
+            cfg = float(t.get("cfg") or 1.0)
+            if t.get("sampler"):
+                extra["sampler"] = str(t["sampler"])
+        a = {**args, **extra, "loras": mine, "moss_refs": ref_paths, "moss_edit_lora": lora, "moss_vae": vae_dir, "init_image": None,
              "edit_parent": src.get("id") if isinstance(src, dict) else None}
         try:
-            out = self._generate_moss(a, full_id, all_models()[full_id], prompt, "", width, height,
-                                      moss_engine.EDIT_STEPS, moss_engine.EDIT_CFG, 1, seed, prompt)
+            out = self._generate_moss(a, full_id, all_models()[full_id], prompt, "", width, height, steps, cfg, 1, seed, prompt)
         finally:
             for p in ref_paths:
                 try:

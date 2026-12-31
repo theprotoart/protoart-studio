@@ -2679,6 +2679,11 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.59: 🪶 DreamLite2, a tiny model that makes and edits pictures", items: [
+              "<b>MOSS-Image INT8 ConvRot files</b> (ComfyUI's int8 + ConvRot format, like Dirty-MossV3-CONVROT8) now work: before, they stopped with “this checkpoint stores weights as U8”. They're converted once, like other MOSS-Image files.",
+              "<b>⚡ Your own MOSS-Image Base-style files</b> (Dirty Kromoss…) get MOSS-Image Base's 8-step turbo like Base does (ER-SDE, 8 steps, guidance 1; ✕ on it turns it off for that file, for its 30 steps at guidance 5).",
+              "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
+              "<b>⛓ Chain</b>: <b>▾ Fold all</b> next to Simple view folds every step to its title bar (double-click a step's title to fold just that one). 🌀 Hidden picture accepts your own FLUX.2 Klein files and readers.",
+              "<b>◐ Paint</b>: ⭐ My settings shows the settings for the look you're on (◀ ▶ to order them, ✎ to rename), with all of them by look in <b>All my settings…</b>; the one in use is now readable (dark on gold). 🖼 Oil paint's <b>Texture</b> slider now changes the paint: Smooth is flat, blended paint, Rough is raised, streaky paint.",
               "<b>Your MOSS-Image checkpoints in a LoRA folder</b> (like Dirty Kromoss) now show up in Models and the model list too; they're converted once the first time you use one, then work like MOSS-Image, with your MOSS LoRAs.",
               "<b>📱 Phone remote</b> (Settings → 📱 Phone remote, a first version): switch it on and open the link on your phone (same Wi-Fi). Type a prompt, pick one of your downloaded models, or start from a photo from your phone; the picture is made on this computer and comes back to the phone (press and hold it to save it). The link has a pairing code, so other people on the network can't use it; switching it off or quitting the app closes it, and each time it's switched on there's a new code. Pictures made from the phone are in your Library too.",
               "<b>New model: DreamLite2</b> (ByteDance, 0.39 billion parameters, small enough for phones). <b>DreamLite2 Mobile</b> makes a 1024 × 1024 picture in 4 steps; <b>DreamLite2 Base</b> uses 20 steps with guidance. In Create, words make a picture; in Image to image, your words are an instruction for the picture (\"make it night\", \"turn the cat into a fox\"). ~2.6 GB (Mobile) or ~3.3 GB (Base), downloaded only when you pick it, in Models under DreamLite2. Non-commercial licence (CC BY-NC 4.0): for personal and research use.",
@@ -8517,7 +8522,22 @@ const protoartApp = createApp({
       this.status = `⚡ ${name}: ${row.few_steps} steps, guidance 1, ER-SDE (its makers' settings; about 1 megapixel, e.g. 832 × 1248)`
         + (others.length ? `. Take out ${others.map((l) => l.name).join(", ")}: use one turbo LoRA at a time, not together` : "");
     },
-    turboFor(m = this.currentModel) { return m ? DEFAULT_TURBO[m.id] || null : null; },
+    turboFor(m = this.currentModel) {
+      if (!m) return null;
+      if (DEFAULT_TURBO[m.id]) return DEFAULT_TURBO[m.id];
+      // 🧩 your own MOSS-Image Base-style file (Dirty Kromoss…): MOSS-Image Base's 8-step turbo fits it (its makers: Euler
+      // or ER-SDE, 6–12 steps, CFG 1); on by default like Base's, off for that file with ✕
+      if (m.own_moss === "base") return { ...DEFAULT_TURBO.moss_base_mlx, sampler: "er_sde", off: "protoart.turboOff." + m.id };
+      return null;
+    },
+    // ⚡ Edit with words on a MOSS-Image model: its turbo too (4 or 8 steps instead of 30), unless turned off for it
+    mossTurboArgs(id) {
+      const m = this.models.find((x) => x.id === id);
+      if (!m || m.family !== "moss") return {};
+      const t = this.turboFor(m), row = t && this.turboRow(t);
+      if (!row || loadJSON(t.off, false)) return {};
+      return { moss_turbo: { name: row.name, steps: t.steps, cfg: t.cfg, sampler: t.sampler } };
+    },
     turboRow(t) {  // (the file on this Mac: by its name, any variant)
       if (!t) return null;
       const all = (this.loras || []).filter((l) => t.match.test(l.name));
@@ -13359,7 +13379,7 @@ const protoartApp = createApp({
       if (!this.form.init_image) return (this.error = "Add the picture first (1 · Picture).");
       if (!areas.length) return (this.error = "🗺 Give each area its words (what changes there).");
       const f = this.form;
-      const base = { edit_model: this.editModelId(), ...this.h3EditArgs(), seed: f.seed, refs: [], keep_faces: f.keep_faces, match_colors: f.match_colors };
+      const base = { edit_model: this.editModelId(), ...this.h3EditArgs(), ...this.mossTurboArgs(this.editModelId()), seed: f.seed, refs: [], keep_faces: f.keep_faces, match_colors: f.match_colors };
       let cur = f.init_image, last = null;
       for (let i = 0; i < areas.length; i++) {
         this.status = `🗺 Area ${i + 1} of ${areas.length}: ${areas[i].words.slice(0, 60)}…`;
@@ -16563,7 +16583,7 @@ const protoartApp = createApp({
         this.status = m.label + " will fill in what you paint";
         return;
       }
-      if (id === "moss_mlx") {  // ✏️ MOSS-Image edits: Edit with words only
+      if (id === "moss_mlx" || this.editModelsMossMore().some((m) => m.id === id)) {  // ✏️ MOSS-Image edits: Edit with words only
         this.form.edit_model = id;
         if (this.form.i2i_mode !== "edit") this.setI2iMode("edit");
         this.status = "MOSS-Image edits with its edit LoRA (~300 MB the first time): say what to change, and name pictures as image 1, image 2… (up to 3 in More pictures). 30 steps: slow on 8 GB.";
@@ -16709,6 +16729,9 @@ const protoartApp = createApp({
     editModelMoss() {  // ✏️ MOSS-Image with its edit LoRA (the picture and up to 3 more as references)
       return this.models.find((m) => m.id === "moss_mlx") || null;
     },
+    editModelsMossMore() {  // ✏️ the other MOSS-Image models on this Mac (Base, Kromoss, your own files): the same edit LoRA on them
+      return this.models.filter((m) => m.family === "moss" && m.id !== "moss_mlx" && m.engine === "mlx" && this.isInstalled(m) && !m.missing);
+    },
     editModelH3() {  // MiniMax-H3-Image, which edits too (the picture and the extras are its references)
       return this.models.find((m) => m.id === "h3_image") || null;
     },
@@ -16719,6 +16742,7 @@ const protoartApp = createApp({
       if (this.form.edit_model === "flux_fill_mlx" && this.editModelFill() && this.editModelFill().cached && this.form.i2i_mode === "edit") return "flux_fill_mlx";
       if (this.form.edit_model === "h3_image" && this.editModelH3() && !["outpaint", "combine"].includes(this.form.i2i_mode)) return "h3_image";
       if (this.form.edit_model === "moss_mlx" && this.editModelMoss() && this.form.i2i_mode === "edit") return "moss_mlx";
+      if (this.form.i2i_mode === "edit" && this.editModelsMossMore().some((m) => m.id === this.form.edit_model)) return this.form.edit_model;
       if (this.form.edit_model === "flux3_klein_mlx_q4" && this.editModelF3() && !["outpaint", "inpaint"].includes(this.form.i2i_mode)) return "flux3_klein_mlx_q4";
       if (this.form.edit_model === "qwen21_turbo_mlx_q4" && this.editModelQwen() && !this.editRamBlocked(this.editModelQwen())
           && !["outpaint", "inpaint", "combine"].includes(this.form.i2i_mode)) return "qwen21_turbo_mlx_q4";

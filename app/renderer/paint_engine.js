@@ -506,7 +506,10 @@
           const i = Math.min(h - 1, (Y / scale) | 0) * w + Math.min(w - 1, (X / scale) | 0), j = Y * outW + X;
           const t = tone(A, ground.R[i], ground.G[i], ground.B[i], o); R[j] = t[0]; G[j] = t[1]; B[j] = t[2];
         } }
-      const thick = look.relief || 0.4, sizes = look.layers || [1, 0.55, 0.3];
+      // Texture (Smooth ↔ Rough) is how much the paint stands up: the raised ridges and the bristle streaks in each mark
+      // (as well as the canvas weave): Smooth is flat, blended paint; Rough is heavy, streaky paint
+      const tx = Math.max(0, o.texture == null ? 1 : o.texture);
+      const thick = (look.relief || 0.4) * Math.min(3, tx), sizes = look.layers || [1, 0.55, 0.3];
       const g0 = Math.max(4, side * look.size * o.brush) * scale;
       const thr = 0.12 * (1.6 - Math.min(1.5, o.detail));
       for (let pi = 0; pi < sizes.length; pi++) {
@@ -538,7 +541,7 @@
             const t = along / L, sv = ((Math.sin(Math.floor(acr / bristle + seedS) * 12.9898 + seedS) * 43758.5453) % 1 + 1) % 1;
             const dry = t > 0.65 ? smooth01(0.15, 0.55, sv + (1 - t) * 1.4 - 0.2 + load - 0.75) : 1;  // (the end of the stroke drags dry)
             cv2 *= dry * (0.9 + 0.1 * load);
-            const k = 1 + (sv - 0.5) * 0.08, j = Y * outW + X;
+            const k = 1 + (sv - 0.5) * 0.08 * Math.min(3, tx) * 1.4, j = Y * outW + X;
             R[j] += (cr * k - R[j]) * cv2; G[j] += (cg * k - G[j]) * cv2; B[j] += (cb * k - B[j]) * cv2;
             const hh = thick * (0.55 + 0.45 * sv) * (0.6 + 0.4 * (1 - t)) * (0.7 + 0.3 * Math.min(1, (ww - d) / 2));  // (ridges along the bristles)
             Ht[j] = Ht[j] * (1 - cv2 * 0.85) + hh * cv2;

@@ -1066,7 +1066,8 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .paint-favs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
 .paint-favs-h { font-weight: 700; margin-right: 2px; }
 .paint-fav { display: inline-flex; align-items: center; gap: 2px; }
-.paint-fav.on > button.ghost { border-color: #e8c66a; color: #f3d27a; }
+.paint-fav.on > button.ghost { border-color: #e8c66a; background: #e8c66a; color: #1b1a18; }  /* (dark on gold: readable) */
+.paint-fav-all { max-width: 220px; }
 .paint-fav-name { width: 150px; }
 
 /* 🙂 Tools → Restore faces → Choose faces: each found face as a tickable square */

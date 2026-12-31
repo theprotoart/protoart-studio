@@ -205,3 +205,24 @@ A.mask = { w: W, h: H, m };
     for look in ("stencil", "engraving", "lineart"):
         assert r[look]["right"] == 0, (look, r)
     assert r["stencil"]["keptLeft"] == 255 and r["off"] == 255  # (the subject stays; off: nothing removed)
+
+
+def test_oil_paint_texture_slider_changes_the_paint():
+    """🖼 Oil paint's Texture slider (Mac: "I don't see any difference when adjusting the slider"): Smooth is flat paint,
+    Rough has raised ridges and bristle streaks, so the picture's fine detail changes a lot."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+(async () => {
+  const rough = async (t) => {
+    const d = (await L.render(A, "oil", Object.assign({}, L.DEFAULTS, { texture: t }), W, H)).img.data;
+    let s = 0, n = 0;
+    for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const i = (y * W + x) * 4; s += Math.abs(d[i] - d[i - 4]) + Math.abs(d[i] - d[i - W * 4]); n++; }
+    return s / n;
+  };
+  console.log(JSON.stringify({ smooth: await rough(0), mid: await rough(1), rough: await rough(3) }));
+})();
+"""
+    r = _run(js)
+    assert r["rough"] > r["mid"] * 1.6 and r["mid"] > r["smooth"] * 1.8, r  # (before: only the canvas weave changed, ×1.5)

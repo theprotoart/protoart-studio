@@ -38,6 +38,7 @@
         // ⭐ your saved Paint settings (a look and its sliders, with a name), kept on this Mac
         paintFavs: (() => { try { return JSON.parse(localStorage.getItem("protoart.paintFavs")) || []; } catch (e) { return []; } })(),
         paintFavName: null,  // (the name box while saving: null = closed)
+        paintFavRenaming: null,  // (✎ the saved setting being renamed)
         PAINT_DEFAULTS: (window.PaintLogic || {}).DEFAULTS || {},
       };
     },
@@ -127,10 +128,28 @@
         }
       },
       // ⭐ saved settings: save the look + sliders under a name, use one again, remove one
-      paintFavStart() { this.paintFavName = `${this.paintLook().label} ${this.paintFavs.filter((f) => f.look === this.paint.look).length + 1}`; },
+      // ⭐ grouped by look: this look's own as buttons, all of them (by look) in the menu next to them
+      paintFavsHere() { return this.paint ? this.paintFavs.filter((f) => f.look === this.paint.look) : []; },
+      paintFavGroups() {
+        return this.PAINT_LOOKS.map((l) => ({ look: l, favs: this.paintFavs.filter((f) => f.look === l.id) })).filter((g) => g.favs.length);
+      },
+      paintFavRename(f) { this.paintFavRenaming = f; this.paintFavName = f.name; },
+      paintFavMove(f, d) {  // ◀ ▶ order them as you like
+        const i = this.paintFavs.indexOf(f), same = this.paintFavs.map((x, k) => [x, k]).filter(([x]) => x.look === f.look).map(([, k]) => k);
+        const at = same.indexOf(i), to = same[at + d];
+        if (to == null) return;
+        const a = this.paintFavs.slice(); [a[i], a[to]] = [a[to], a[i]]; this.paintFavs = a; this.paintFavStore();
+      },
+      paintFavStart() { this.paintFavRenaming = null; this.paintFavName = `${this.paintLook().label} ${this.paintFavs.filter((f) => f.look === this.paint.look).length + 1}`; },
       paintFavSave() {
         const name = String(this.paintFavName || "").trim().slice(0, 40);
         if (!name || !this.paint) return;
+        if (this.paintFavRenaming) {  // ✎ a new name only (its look and sliders stay)
+          const f = this.paintFavRenaming;
+          this.paintFavs = this.paintFavs.filter((x) => x === f || x.name !== name).map((x) => (x === f ? { ...x, name } : x));
+          this.paintFavRenaming = null; this.paintFavName = null; this.paintFavStore();
+          return;
+        }
         const o = Object.assign({}, this.paint.o); delete o.split; delete o.split_at;
         const i = this.paintFavs.findIndex((f) => f.name === name);
         const fav = { name, look: this.paint.look, o };

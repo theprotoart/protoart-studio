@@ -136,6 +136,7 @@
           </optgroup>
           <optgroup v-if="editModelMoss()" label="MOSS-Image · ✨ Edit with words (edit LoRA · colour, outfit, light, season, style)">
             <option value="moss_mlx" :disabled="form.i2i_mode !== 'edit'">MOSS-Image · ✨ Edit with words{{ form.i2i_mode !== 'edit' ? ' — Edit with words only' : editModelMoss().cached ? '' : ' · ' + Math.round(editModelMoss().download_gb) + ' GB download' }}</option>
+            <option v-for="m in editModelsMossMore()" :key="'me' + m.id" :value="m.id" :disabled="form.i2i_mode !== 'edit'">{{ m.label.split(' (')[0] }} · ✨ Edit with words{{ turboFor(m) ? ' · ⚡ ' + turboFor(m).steps + ' steps with its turbo' : '' }}{{ form.i2i_mode !== 'edit' ? ' — Edit with words only' : '' }}</option>
           </optgroup>
           <optgroup v-if="editModelH3()" label="MiniMax-H3-Image · ✨ Edit with words, 📷 Camera angle (~6 min on 8 GB)">
             <option value="h3_image" :disabled="!['edit', 'camera', 'change'].includes(form.i2i_mode)">MiniMax-H3-Image · ✨ Edit with words{{ editModelH3().cached ? '' : ' · ' + Math.round(editModelH3().download_gb) + ' GB download' }}</option>
@@ -1772,6 +1773,7 @@
         <button class="link small" @click="flowUi.saving = false">cancel</button></span>
       <input ref="flowOpen" type="file" accept=".json,application/json,.png,image/png,.webp,image/webp,.zip,application/zip" hidden @change="flowImportFile">
       <span class="grow"></span>
+      <button class="ghost small flow-foldall" :disabled="!flow.nodes.length" @click="flowFoldAll()" :title="flowAllFolded() ? 'Open every step again' : 'Fold every step up to its title bar (its cables stay); ▾ on a step, or double-clicking its title, folds just that one'">{{ flowAllFolded() ? '▸ Unfold all' : '▾ Fold all' }}</button>
       <label class="check small flow-simple" title="🧭 Simple view: ＋ Add a step shows the steps most chains are made of, and each step keeps its extras (LoRAs, guide, reference) under ▾ more options. Untick it to see everything at once"><input type="checkbox" :checked="!flow.full" @change="flowSetFull(!$event.target.checked)"> 🧭 Simple view</label>
       <button class="ghost small flow-boxmode" :class="{on: flowUi.boxMode}" @click="flowUi.boxMode = !flowUi.boxMode" :title="flowUi.boxMode ? '⬚ Select is on: drag on the empty canvas to draw a box round steps and pick them (Space + drag still moves around). Click to turn it off' : '⬚ Select: turn on, then drag on the empty canvas to draw a box round several steps; drag any picked step by its title to move them all together. Without it: ⌘ + drag (as in ComfyUI); ⇧ + drag adds more; ⌘A picks all; Esc unpicks'">⬚ Select<template v-if="flowUi.picked.length > 1"> · {{ flowUi.picked.length }}</template></button>
       <button v-if="flowUi.picked.length > 0" class="ghost small flow-pickoff" :disabled="flow.running" @click="flowPickedOff()" title="⏻ Turn the workflows of the picked steps off (or on again, if they're all off): ▶ Run chain runs the others">⏻ {{ flow.nodes.filter((x) => flowPickedGroups().has(x.id)).every((x) => x.off) ? 'Turn on' : 'Turn off' }} picked</button>
@@ -2148,7 +2150,7 @@
         </div>
         <div v-for="n in flow.nodes" :key="n.id" :data-flow-node="n.id" class="flow-node" :class="['t-' + n.type, {off: n.off, min: n.min, sel: flow.sel === n.id, picked: flowUi.picked.length > 1 && flowUi.picked.includes(n.id), running: flow.at === n.id, bad: !!flowProblem(n), noted: !flowProblem(n) && flowNotes(n).length > 0, bypass: n.bypass, done: !!n.result && !n.status, tinted: !!n.color, tall: n.h > 0 && !n.min, ['fc-' + n.color]: !!n.color}]"
              :style="{left: n.x + 'px', top: n.y + 'px', width: flowNodeW(n) + 'px', minHeight: n.h > 0 && !n.min ? n.h + 'px' : null, '--fn-w': flowNodeW(n) + 'px', '--fn-h': (n.h > 0 ? n.h : 0) + 'px', '--fn-color': flowColorHex(n) || 'transparent'}" @pointerdown="flowSelect(n.id, $event)" @contextmenu.prevent.stop="flowSelect(n.id); flowCtx($event, n)">
-          <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" title="Drag to move this step">
+          <div class="fn-head" @pointerdown.prevent="flowDragNode($event, n)" @dblclick.stop="n.min = !n.min; flowSave()" title="Drag to move this step · double-click to fold it up or open it">
             <button class="fn-dot" :style="{background: flowColorHex(n) || 'transparent'}" @pointerdown.stop @click.stop="flowSelect(n.id); flowCtx($event, n)" title="🎨 Colour this step (steps that belong together, at a glance)"></button>
             <span :title="flowTitle(n)">{{ flowTitle(n) }}<template v-if="n.bypass"> · bypassed</template><template v-if="n.off"> · ⏻ off</template><template v-if="n.type === 'pic'"><b v-for="t in flowPicTags(n)" :key="t" class="fn-tag" :title="'This picture goes into ' + t">→ {{ t }}</b></template></span>
             <span class="fn-tools">
@@ -9803,16 +9805,22 @@
         </div>
         <div class="paint-favs">
           <span class="paint-favs-h" title="Settings you saved: a look with its sliders. Click one to use it again">⭐ My settings</span>
-          <span v-for="f in paintFavs" :key="f.name" class="paint-fav" :class="{on: paint.look === f.look && JSON.stringify(Object.assign({}, paint.o, {split: false, split_at: 0.5})) === JSON.stringify(Object.assign({}, PAINT_DEFAULTS, f.o, {split: false, split_at: 0.5}))}">
-            <button class="ghost small" :disabled="!paint.name" @click="paintFavUse(f)" :title="'Use ' + f.name + ' again'">{{ paintFavLabel(f) }}</button><button class="link small" @click="paintFavRemove(f)" :title="'Remove ' + f.name + ' (your pictures stay)'">✕</button>
+          <span v-for="f in paintFavsHere()" :key="f.name" class="paint-fav" :class="{on: paint.look === f.look && JSON.stringify(Object.assign({}, paint.o, {split: false, split_at: 0.5})) === JSON.stringify(Object.assign({}, PAINT_DEFAULTS, f.o, {split: false, split_at: 0.5}))}">
+            <button class="ghost small" :disabled="!paint.name" @click="paintFavUse(f)" :title="'Use ' + f.name + ' again'">{{ f.name }}</button><button class="link small" @click="paintFavMove(f, -1)" title="Move it left">◀</button><button class="link small" @click="paintFavMove(f, 1)" title="Move it right">▶</button><button class="link small" @click="paintFavRename(f)" :title="'Rename ' + f.name">✎</button><button class="link small" @click="paintFavRemove(f)" :title="'Remove ' + f.name + ' (your pictures stay)'">✕</button>
           </span>
-          <span v-if="!paintFavs.length" class="hint">none yet: set a look the way you like it, then save it</span>
+          <span v-if="!paintFavsHere().length" class="hint">{{ paintFavs.length ? 'none for ' + paintLook().label + ' yet' : 'none yet: set a look the way you like it, then save it' }}</span>
+          <select v-if="paintFavs.length" class="paint-fav-all" :disabled="!paint.name" @change="(e) => { const f = paintFavs[+e.target.value]; if (f) paintFavUse(f); e.target.value = ''; }" title="All your saved settings, by look">
+            <option value="">All my settings ({{ paintFavs.length }})…</option>
+            <optgroup v-for="g in paintFavGroups()" :key="g.look.id" :label="g.look.icon + ' ' + g.look.label">
+              <option v-for="f in g.favs" :key="f.name" :value="paintFavs.indexOf(f)">{{ f.name }}</option>
+            </optgroup>
+          </select>
           <template v-if="paintFavName === null">
             <button class="link small" :disabled="!paint.name" @click="paintFavStart()" title="Save this look with its sliders under a name, to use again on other pictures (and in Chain's 🖌 step)">＋ Save these settings</button>
           </template>
           <template v-else>
             <input class="paint-fav-name" v-model="paintFavName" maxlength="40" @keydown.enter="paintFavSave()" @keydown.esc="paintFavName = null" aria-label="A name for these settings">
-            <button class="ghost small" @click="paintFavSave()">Save</button><button class="link small" @click="paintFavName = null">cancel</button>
+            <button class="ghost small" @click="paintFavSave()">{{ paintFavRenaming ? 'Rename' : 'Save' }}</button><button class="link small" @click="paintFavName = null">cancel</button>
           </template>
         </div>
         <div class="paint-step"><b>2</b> Adjust <span class="hint">(optional)</span> <button class="link small" :disabled="!paint.name" @click="paintReset()" title="Back to the look's own settings">↺ reset</button></div>

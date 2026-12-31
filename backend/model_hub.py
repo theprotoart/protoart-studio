@@ -664,7 +664,7 @@ def local_to_spec(m):
         turbo = moss_ckpt.turbo_name(m["path"])
         spec.update(label=f"{m.get('label') or m['path']} (your MOSS-Image file)", engine="mlx", moss=True,
                     moss_file=m["path"], file=m["path"], min_ram_gb=8, quant="8-bit MLX",
-                    defaults={"width": 1024, "height": 1024, "steps": 8 if turbo else 30, "cfg": 1.0 if turbo else 3.0})
+                    defaults={"width": 1024, "height": 1024, "steps": 8 if turbo else 30, "cfg": 1.0 if turbo else 5.0})
         return spec
     if m.get("klein_te"):
         # 🔤 your own text reader for FLUX.2 Klein: the ready-made Klein of its size, with that reader swapped in (its

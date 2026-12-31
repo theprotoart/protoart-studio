@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 
 PREFIXES = ("model.diffusion_model.", "diffusion_model.", "model.")
-SKIP_SUFFIXES = (".scale_weight", ".weight_scale", ".scale_input", ".input_scale", ".comfy_quant")
+SKIP_SUFFIXES = (".scale_weight", ".weight_scale", ".scale_input", ".input_scale", ".comfy_quant",
+                 ".comfy_attention.config")  # (ComfyUI's notes: how a layer is stored, which attention to use)
 SKIP_KEYS = ("scaled_fp8", "rope.bands")
 
 
@@ -72,9 +73,11 @@ def decode(raw, dtype, shape):
         a = np.frombuffer(raw, np.float16).astype(np.float32)
     elif dtype == "F32":
         a = np.frombuffer(raw, np.float32).copy()
+    elif dtype == "I8":  # (INT8 checkpoints: times their per-row scale in weight())
+        a = np.frombuffer(raw, np.int8).astype(np.float32)
     else:
         raise ValueError(f"this checkpoint stores weights as {dtype}, which Protoart Studio can't read yet "
-                         "(it reads fp8, bf16, fp16 and fp32 checkpoints)")
+                         "(it reads fp8, int8, bf16, fp16 and fp32 checkpoints)")
     return a.reshape(shape) if shape else a.reshape(())
 
 
@@ -144,8 +147,32 @@ def plan(keys):
     return out
 
 
+def hadamard(n):
+    """ConvRot's normalised regular Hadamard matrix (n a power of 4: Kronecker powers of a 4 × 4 regular Hadamard;
+    symmetric and orthogonal, so it undoes itself). As comfy-kitchen builds it (Apache-2.0)."""
+    if n < 4 or n & (n - 1) or round(np.log(n) / np.log(4)) != np.log(n) / np.log(4):
+        raise ValueError(f"a ConvRot group of {n} isn't a power of 4")
+    h4 = np.array([[1, 1, 1, -1], [1, 1, -1, 1], [1, -1, 1, 1], [-1, 1, 1, 1]], np.float32)
+    h = h4
+    while h.shape[0] < n:
+        h = np.kron(h, h4)
+    return h / np.float32(np.sqrt(n))
+
+
+def quant_note(reader, file_key):
+    """ComfyUI's note on how one layer is stored ("<layer>.comfy_quant": JSON bytes), or {}."""
+    k = file_key[:-len(".weight")] + ".comfy_quant" if file_key.endswith(".weight") else None
+    if not k or k not in reader.head:
+        return {}
+    try:
+        return json.loads(reader.raw(k)[0].decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return {}
+
+
 def weight(reader, file_key, scale_key, part):
-    """One layer's weights as float32: fp8 times its scale (a number, or one per output row), q/k/v split."""
+    """One layer's weights as float32: fp8 or int8 times its scale (a number, or one per output row), a ConvRot
+    rotation undone, q/k/v split."""
     a = reader.tensor(file_key)
     if scale_key is not None:
         s = reader.tensor(scale_key).astype(np.float32)
@@ -155,6 +182,13 @@ def weight(reader, file_key, scale_key, part):
             a = a * s.reshape((a.shape[0],) + (1,) * (a.ndim - 1))
         else:
             raise ValueError(f"{file_key}: a scale of shape {list(s.shape)} isn't one this app can read yet")
+    note = quant_note(reader, file_key) if reader.head[file_key]["dtype"] == "I8" else {}
+    if note.get("convrot"):  # (ComfyUI INT8 ConvRot: stored as W·H in groups along the inputs; H·H = 1)
+        g = int(note.get("convrot_groupsize") or 256)
+        out, inp = a.shape
+        if inp % g:
+            raise ValueError(f"{file_key}: {inp} inputs don't split into ConvRot groups of {g}")
+        a = (a.reshape(out, inp // g, g) @ hadamard(g)).reshape(out, inp)
     if part is not None:
         n = a.shape[0] // 3
         a = a[part * n:(part + 1) * n]
