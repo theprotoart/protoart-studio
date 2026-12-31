@@ -2683,6 +2683,7 @@ const protoartApp = createApp({
               "<b>⚡ Your own MOSS-Image Base-style files</b> (Dirty Kromoss…) get MOSS-Image Base's 8-step turbo like Base does (ER-SDE, 8 steps, guidance 1; ✕ on it turns it off for that file, for its 30 steps at guidance 5).",
               "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
               "<b>⛓ Chain</b>: <b>▾ Fold all</b> next to Simple view folds every step to its title bar (double-click a step's title to fold just that one). 🌀 Hidden picture accepts your own FLUX.2 Klein files and readers.",
+              "<b>⚡ Pick your turbo LoRA</b> (Create, MOSS-Image models): every few-step LoRA for MOSS-Image on your Mac (Base's 8-step DMD, the 4-step mini, OmniTurbo…) is put at the top of the LoRA list with its switch, the default one on. Switch another on to try it: the others go off and its steps, guidance 1 and sampler are set; all off gives the model's full steps. 📚 The Library's picture info shows which turbo made it (⚡ Turbo: name, steps, guidance, sampler).",
               "<b>✨ Enhance with Dory 4B</b> (NVIDIA, experimental: pick it in Create → ✨ Enhance → ✍️ Writes with, or Settings → ✨ Enhance): a small 4B prompt writer that fits 8 GB Macs. Dory runs its middle layers twice per word, which ordinary llama.cpp can't do yet, so Set up builds NVIDIA's llama.cpp branch on your Mac (it needs Apple's command line tools and cmake; it tells you if they're missing) and downloads NVIDIA's 3.7 GB file, checked against NVIDIA's fingerprint. Commercial use allowed (OpenMDW).",
               "<b>🎯 Pick colours for a shape</b> (Fill a shape and 🌀 Hidden picture → Your own → Turn it into a black shape, in Image to image and Chain): press <b>🎯 ＋</b> and click the picture to add that colour to the threshold's shape, or <b>🎯 −</b> to take one out; <b>Fuzziness</b> sets how close a colour has to be. Each picked colour shows as a little swatch (click one to forget it).",
               "<b>📚 Library → Filter by LoRA</b>: pressing it again closes the list and shows every picture again.",
@@ -8577,9 +8578,46 @@ const protoartApp = createApp({
       }
       if (!this.form.loras.some((l) => t.match.test(l.name))) this.form.loras.push({ name: this.turboRow(t).name, weight: 1.0 });
       Object.assign(this.form, { steps: t.steps, cfg: t.cfg, sampler: t.sampler });
+      this.turboChoicesAdd(this.turboRow(t).name);
       this.status = `⚡ ${m.label.split(" (")[0]} with its ${t.label}: ${t.steps} steps, guidance ${t.cfg} (✕ on the LoRA turns it off for the full steps)`;
     },
     mossMiniApply() { return this.defaultTurboApply(); },
+    // ⚡ every few-step (turbo) LoRA for MOSS-Image on this Mac, at the top of the LoRA list with its switch: the default
+    // one on, the others off, to try which works best; switching one on switches the others off and sets its steps
+    turboInfo(d) {  // 📚 the picture's few-step (turbo) LoRA, for its info: which one, at how many steps
+      const ls = (d && d.loras) || [];
+      const t = ls.find((l) => ((this.loras || []).find((x) => x.name === l.name) || {}).few_steps || /(?<![0-9])\d{1,2}[ _-]?steps?(?![a-z])|turbo|dmd/i.test(l.name));
+      if (!t) return "";
+      const s = d.steps != null ? d : (d.settings || d);
+      return `${t.name}${s.steps ? " · " + s.steps + " steps" : ""}${s.cfg != null ? " · guidance " + s.cfg : ""}${s.sampler ? " · " + (this.samplerName ? this.samplerName(s.sampler) : s.sampler) : ""}`;
+    },
+    turboRows() {
+      const m = this.currentModel;
+      if (!m || m.family !== "moss") return [];
+      return (this.loras || []).filter((l) => l.family === "moss" && l.few_steps);
+    },
+    turboChoicesAdd(onName) {
+      const rows = this.turboRows();
+      if (rows.length < 2) return;
+      const have = new Set(this.form.loras.map((l) => l.name));
+      const add = rows.filter((r) => !have.has(r.name)).map((r) => ({ name: r.name, weight: 1.0, on: false, turbo: true }));
+      for (const l of this.form.loras) if (rows.some((r) => r.name === l.name)) { l.turbo = true; if (onName && l.name !== onName) l.on = false; }
+      const turbo = [...this.form.loras.filter((l) => l.turbo), ...add], rest = this.form.loras.filter((l) => !l.turbo);
+      this.form.loras = [...turbo, ...rest];  // (the turbo ones at the top)
+    },
+    loraOnSet(l, on) {  // a LoRA's switch (a turbo one: the others off, its steps; all off: the model's own steps)
+      l.on = on;
+      const row = (this.loras || []).find((x) => x.name === l.name);
+      const m = this.currentModel;
+      if (!row || !row.few_steps || !m || m.family !== "moss") return;
+      if (on) {
+        for (const o of this.form.loras) if (o !== l && ((this.loras || []).find((x) => x.name === o.name) || {}).few_steps) o.on = false;
+        this.loraTurboApply(l.name);
+      } else if (!this.form.loras.some((o) => o.on !== false && ((this.loras || []).find((x) => x.name === o.name) || {}).few_steps)) {
+        Object.assign(this.form, { steps: (m.defaults || {}).steps || 30, cfg: (m.defaults || {}).cfg || 4 });
+        this.status = `${m.label.split(" (")[0]} without a turbo LoRA: its full ${this.form.steps} steps`;
+      }
+    },
     loraRemove(i) {  // ✕ on a LoRA chip (a model's default turbo: off for that model until you add it back)
       const l = this.form.loras[i];
       this.form.loras.splice(i, 1);
@@ -10447,7 +10485,7 @@ const protoartApp = createApp({
     },
     cleanExtras(args) {
       // send only the extras that are switched on (and that this model can use)
-      if (Array.isArray(args.loras)) args.loras = args.loras.filter((l) => l.on !== false).map(({ on, ...l }) => l);  // 🎚 unticked: not used
+      if (Array.isArray(args.loras)) args.loras = args.loras.filter((l) => l.on !== false).map(({ on, turbo, ...l }) => l);  // 🎚 unticked: not used
       const sd = ["sd15", "sdxl"].includes(this.family) && this.currentModel?.engine !== "mlx";
       if (this.family !== "flux2" || !args.transparent) delete args.transparent;  // 🫥 Klein 9B + AlphaAnything only
       if (this.family !== "fibo2") delete args.fibo_fix;

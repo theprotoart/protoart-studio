@@ -1837,6 +1837,21 @@ const CHECK = `
         if (!asked.includes("lora_hf_download")) window.__errors.push("create-turbo-fetch: not fetched (asked: " + asked.join(",") + "; status: " + vm.status + ")");
         if (vm.form.steps !== 8) window.__errors.push("create-turbo-fetch: steps " + vm.form.steps + " · " + vm.status);
       }],
+      ["create-turbo-choices", async (vm) => {  // ⚡ MOSS-Image · Base: every MOSS turbo LoRA at the top, one on, switch between them
+        vm.queue = []; vm.error = ""; vm.tab = "create"; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
+        const base = "moss_base_8steps_dmd2_lora", mini = "moss_image_sft_4step_v2.0_rank1_bf16";
+        vm.loras = [...(vm.loras || []).filter((l) => ![base, mini].includes(l.name)), { name: base, family: "moss", few_steps: 8 }, { name: mini, family: "moss", few_steps: 4 }];
+        vm.form.loras = []; vm.form.model = "moss_base_mlx"; await vm.onModelChange(); await vm.$nextTick();
+        const names = vm.form.loras.map((l) => l.name);
+        if (names[0] !== base || !names.includes(mini)) window.__errors.push("create-turbo-choices: not both at the top: " + names.join(","));
+        const m = vm.form.loras.find((l) => l.name === mini);
+        if (!m || m.on !== false) window.__errors.push("create-turbo-choices: the other turbo isn't off");
+        vm.loraOnSet(m, true);
+        if (vm.form.loras.find((l) => l.name === base).on !== false || vm.form.steps !== 4) window.__errors.push("create-turbo-choices: switching didn't swap (" + vm.form.steps + ")");
+        vm.loraOnSet(m, false);
+        if (vm.form.steps < 20) window.__errors.push("create-turbo-choices: all off didn't go back to full steps");
+        vm.form.loras = [];
+      }],
       ["create-turbo-defaults", async (vm) => {  // ⚡ MOSS-Image · Base: its 8-step turbo by default; SDXL: DMD2 offered, off
         vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
         const base = "moss_base_8steps_dmd2_lora", dmd = "dmd2_sdxl_4step_lora_fp16";

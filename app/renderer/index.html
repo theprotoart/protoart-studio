@@ -1023,8 +1023,8 @@
             <input type="checkbox" v-model="loraRand.every"> New random mix every time I press Generate</label>
         </div>
         <div v-for="(l, i) in form.loras" :key="l.name" class="lora-active" @contextmenu.prevent="menuLora($event, loras.find((x) => x.name === l.name) || l, i)">
-        <div class="lora-row" :class="{off: l.on === false}">
-          <input type="checkbox" class="lora-on" :checked="l.on !== false" @change="l.on = $event.target.checked" :title="l.on === false ? 'Off: kept in the list but not used. Tick to use it again' : 'On: untick to try the picture without this LoRA, without taking it out of the list'">
+        <div class="lora-row" :class="{off: l.on === false, 'lora-turbo': l.turbo}">
+          <input type="checkbox" class="lora-on" :checked="l.on !== false" @change="loraOnSet(l, $event.target.checked)" :title="l.on === false ? 'Off: kept in the list but not used. Tick to use it again' : 'On: untick to try the picture without this LoRA, without taking it out of the list'">
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
@@ -10191,6 +10191,7 @@
           <tr v-if="lookInfo(detail)"><td>Style</td><td>{{ lookInfo(detail) }}</td></tr>
           <tr v-if="pickedInfo(detail).length"><td>Picked</td><td><ul class="picked-list"><li v-for="(x, i) in pickedInfo(detail)" :key="i">{{ x }}</li></ul></td></tr>
           <tr v-if="extrasInfo(detail)"><td>Extras</td><td>{{ extrasInfo(detail) }}</td></tr>
+          <tr v-if="turboInfo(detail)"><td>⚡ Turbo</td><td>{{ turboInfo(detail) }}</td></tr>
           <tr><td>LoRAs</td>
             <td><button v-for="l in detail.loras" :key="l.name" class="chip static lora-link" @click="filterByLora(l.name)"
                         title="Show all images made with this LoRA">{{ l.name }} {{ l.weight }}</button><span v-if="!detail.loras.length" class="hint">none</span></td></tr>
