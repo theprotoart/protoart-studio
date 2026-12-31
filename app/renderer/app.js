@@ -381,8 +381,8 @@ const SDXL_DMD2 = { name: "dmd2_sdxl_4step_lora_fp16", hf: { repo: "tianweiy/DMD
 // ⚡ the turbo LoRAs in the order they did best for a model, from side-by-side tests on the same seed and prompt (the
 // first one on this Mac is the default; the rest follow in this order at the top of the LoRA list, switched off)
 const TURBO_RANK = [
-  // Dirty-MossV3 (CONVROT8), Dec 31 2026: 1 SFT 4-step chk39000 (rank 64), 2 SFT Mini 4-step, 3 Base 8-step DMD2
-  { model: /dirty[-_ ]?moss[-_ ]?v3/i, order: [/moss_sft_4step_chk39000/i, /moss_image_sft_4step/i, /moss_base_8steps_dmd2|8-steps?-dmd/i] },
+  // Dirty-MossV3 (CONVROT8), Dec 31 2026: 1 SFT 4-step chk39000 (rank 64), 2 Base 8-step DMD2 (on Flow Euler), 3 SFT Mini 4-step
+  { model: /dirty[-_ ]?moss[-_ ]?v3/i, order: [/moss_sft_4step_chk39000/i, /moss_base_8steps_dmd2|8-steps?-dmd/i, /moss_image_sft_4step/i] },
 ];
 const KROMOSS_TURBO = "opd-priming-8-steps-dmd-lora_cfg-static_46000";  // 🧪 Kromoss's 8-step LoRA (lodestones, Apache-2.0)
 const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for each model type (no sampler in both)
@@ -2690,7 +2690,7 @@ const protoartApp = createApp({
               "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
               "<b>⛓ Chain</b>: <b>▾ Fold all</b> next to Simple view folds every step to its title bar (double-click a step's title to fold just that one). 🌀 Hidden picture accepts your own FLUX.2 Klein files and readers.",
               "<b>✕ on a LoRA</b> also takes its trigger words (a person's name, a style word) out of the prompt, unless another LoRA in the list uses them; ↶ undo brings them back.",
-              "<b>⚡ Best turbo first</b>: for Dirty-MossV3 the turbo LoRAs are listed in the order they did best in side-by-side tests (SFT 4-step chk39000, then the SFT Mini 4-step, then Base's 8-step DMD2), and the best one on your Mac is on by default.",
+              "<b>⚡ Best turbo first</b>: for Dirty-MossV3 the turbo LoRAs are listed in the order they did best in side-by-side tests (SFT 4-step chk39000, then Base's 8-step DMD2 on Flow Euler, then the SFT Mini 4-step), and the best one on your Mac is on by default.",
               "<b>⚡ Pick your turbo LoRA</b> (Create, MOSS-Image models): every few-step LoRA for MOSS-Image on your Mac (Base's 8-step DMD, the 4-step mini, OmniTurbo…) is put at the top of the LoRA list with its switch, the default one on. Switch another on to try it: the others go off and its steps, guidance 1 and sampler are set; all off gives the model's full steps. 📚 The Library's picture info shows which turbo made it (⚡ Turbo: name, steps, guidance, sampler).",
               "<b>✨ Enhance with Dory 4B</b> (NVIDIA, experimental: pick it in Create → ✨ Enhance → ✍️ Writes with, or Settings → ✨ Enhance): a small 4B prompt writer that fits 8 GB Macs. Dory runs its middle layers twice per word, which ordinary llama.cpp can't do yet, so Set up builds NVIDIA's llama.cpp branch on your Mac (it needs Apple's command line tools and cmake; it tells you if they're missing) and downloads NVIDIA's 3.7 GB file, checked against NVIDIA's fingerprint. Commercial use allowed (OpenMDW).",
               "<b>🎯 Pick colours for a shape</b> (Fill a shape and 🌀 Hidden picture → Your own → Turn it into a black shape, in Image to image and Chain): press <b>🎯 ＋</b> and click the picture to add that colour to the threshold's shape, or <b>🎯 −</b> to take one out; <b>Fuzziness</b> sets how close a colour has to be. Each picked colour shows as a little swatch (click one to forget it).",

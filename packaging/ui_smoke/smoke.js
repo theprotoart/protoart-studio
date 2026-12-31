@@ -1887,7 +1887,7 @@ const CHECK = `
                     { name: t2, family: "moss", few_steps: 4 }, { name: t1, family: "moss", few_steps: 4 }];
         vm.form.loras = []; vm.form.model = id; await vm.onModelChange(); await vm.$nextTick();
         const names = vm.form.loras.map((l) => l.name).slice(0, 3);
-        if (names.join() !== [t1, t2, t3].join()) window.__errors.push("create-turbo-ranked: order " + names.join(","));
+        if (names.join() !== [t1, t3, t2].join()) window.__errors.push("create-turbo-ranked: order " + names.join(","));
         if (vm.form.loras[0].on === false || vm.form.steps !== 4 || vm.form.loras.slice(1, 3).some((l) => l.on !== false)) window.__errors.push("create-turbo-ranked: the best one isn't the one on (" + vm.form.steps + ")");
         vm.form.loras = []; vm.models = vm.models.filter((m) => m.id !== id); vm.form.model = "sdxl";
       }],
