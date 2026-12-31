@@ -1730,27 +1730,41 @@ def handle_quick(cmd, a):
         with Image.open(pictures.prepare(str(src))) as im:
             im = ImageOps.exif_transpose(im).convert("RGBA")
         alpha = np.asarray(im.getchannel("A"), np.float32) / 255
+        soft = None  # (how much of the shape each pixel is, 0-1, when the threshold has a white point too)
         if (alpha < 0.05).mean() > 0.05:  # a cut-out / PNG with transparency: its outline is the shape
             shape = alpha > 0.5
             how = "its outline"
         else:  # a drawing, a logo or a photo: the parts darker than the threshold are the shape (or the lighter ones)
             lum = np.asarray(im.convert("L"), np.float32)
-            thr = max(1.0, min(254.0, float(a.get("threshold") or 128)))  # the threshold slider (0-255)
-            shape = lum < thr
-            how = "its dark parts"
-            if a.get("invert"):
-                shape = ~shape
-                how = "its light parts"
+            thr = max(1.0, min(254.0, float(a.get("threshold") or 128)))  # the threshold slider's black point (0-255)
+            hi = a.get("threshold_white")  # its white point: darker than the black point all shape, lighter than the
+            hi = max(thr, min(255.0, float(hi))) if hi not in (None, "") else thr  # white point none, a soft ramp between
+            if hi > thr + 0.5:
+                soft = np.clip((hi - lum) / (hi - thr), 0, 1)
+                if a.get("invert"):
+                    soft = 1 - soft
+                shape = soft > 0.5
+            else:
+                shape = lum < thr
+                if a.get("invert"):
+                    shape = ~shape
+            how = "its light parts" if a.get("invert") else "its dark parts"
         if a.get("solid") and shape.any():  # ⬛ one solid silhouette: the holes inside the outline filled in
             import cv2
             filled = np.pad(shape.astype(np.uint8), 1)
             cv2.floodFill(filled, None, (0, 0), 2)               # everything reachable from the edge is background
             shape = (filled[1:-1, 1:-1] != 2)
+            if soft is not None:
+                soft = np.where(shape, np.maximum(soft, shape & (soft <= 0.5)), soft)  # (the holes filled in solid)
             how += ", filled in solid"
         if not shape.any() or shape.all():
             raise ValueError("No shape found in that picture: try ‘Light parts are the shape’, or a picture with a see-through background.")
-        ys, xs = np.nonzero(shape)
-        mask = Image.fromarray((shape[ys.min():ys.max() + 1, xs.min():xs.max() + 1] * 255).astype(np.uint8))
+        if soft is not None:  # (the soft edge's greys count for the shape's box too)
+            ys, xs = np.nonzero(soft > 0.02)
+            mask = Image.fromarray((soft[ys.min():ys.max() + 1, xs.min():xs.max() + 1] * 255).astype(np.uint8))
+        else:
+            ys, xs = np.nonzero(shape)
+            mask = Image.fromarray((shape[ys.min():ys.max() + 1, xs.min():xs.max() + 1] * 255).astype(np.uint8))
         if not a.get("width"):  # the picture's own shape, up to 1536 px
             k0 = min(1.0, 1536 / max(im.size))
             a = {**a, "width": int(im.width * k0), "height": int(im.height * k0)}

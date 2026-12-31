@@ -2683,6 +2683,7 @@ const protoartApp = createApp({
               "<b>⚡ Your own MOSS-Image Base-style files</b> (Dirty Kromoss…) get MOSS-Image Base's 8-step turbo like Base does (ER-SDE, 8 steps, guidance 1; ✕ on it turns it off for that file, for its 30 steps at guidance 5).",
               "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
               "<b>⛓ Chain</b>: <b>▾ Fold all</b> next to Simple view folds every step to its title bar (double-click a step's title to fold just that one). 🌀 Hidden picture accepts your own FLUX.2 Klein files and readers.",
+              "<b>⬛ Threshold with two handles</b> (Fill a shape and 🌀 Hidden picture → Your own → Turn it into a black shape, in Image to image and Chain): a black handle and a white handle on one bar. Darker than the black one is all shape, lighter than the white one all background, and between them a soft grey edge; both together give a hard edge, as before.",
               "<b>◐ Paint</b>: the preview stays one size while you move sliders (it used to jump between two sizes); <b>scroll to zoom in</b> at the pointer (up to 800%), drag to move around, double-click (or <b>fit</b>) to see it whole; click outside the Paint window to close it.",
               "<b>◐ Paint</b>: a slider a look doesn't use is greyed out with a zigzag through it (hover it for why): Detail with Colour pencil, Pencil sketch, Pen and ink and Engraving; Variation with Comic, Pencil outline, Graphite, Charcoal and Stencil.",
               "<b>◐ Paint</b>: ⭐ My settings shows the settings for the look you're on (◀ ▶ to order them, ✎ to rename), with all of them by look in <b>All my settings…</b>; the one in use is now readable (dark on gold). 🖼 Oil paint's <b>Texture</b> slider now changes the paint: Smooth is flat, blended paint, Rough is raised, streaky paint.",
@@ -11373,7 +11374,13 @@ const protoartApp = createApp({
         this._shapeImg = { src, w, h, lum, alpha, cutout: clear / (w * h) > 0.05 };
       }
       const S = this._shapeImg, thr = p.thr || 128, n = S.w * S.h, shape = new Uint8Array(n);
-      for (let i = 0; i < n; i++) shape[i] = S.cutout ? S.alpha[i] > 127 : (p.lightIsShape ? S.lum[i] >= thr : S.lum[i] < thr);
+      // the threshold's black point (thr) and white point (thrHi): darker than the black point is all shape, lighter
+      // than the white point none of it, and in between a soft grey edge (one point: a hard edge)
+      const hi = Math.max(thr, p.thrHi || thr), soft = !S.cutout && hi > thr ? new Float32Array(n) : null;
+      for (let i = 0; i < n; i++) {
+        if (soft) { let v = Math.min(1, Math.max(0, (hi - S.lum[i]) / (hi - thr))); if (p.lightIsShape) v = 1 - v; soft[i] = v; shape[i] = v > 0.5; }
+        else shape[i] = S.cutout ? S.alpha[i] > 127 : (p.lightIsShape ? S.lum[i] >= thr : S.lum[i] < thr);
+      }
       if (p.solid) {  // fill the holes: what the edge can't reach through the background is inside the shape
         const seen = new Uint8Array(n), stack = [];
         const push = (i) => { if (!seen[i] && !shape[i]) { seen[i] = 1; stack.push(i); } };
@@ -11386,11 +11393,11 @@ const protoartApp = createApp({
           if (i >= S.w) push(i - S.w);
           if (i < n - S.w) push(i + S.w);
         }
-        for (let i = 0; i < n; i++) if (!seen[i]) shape[i] = 1;
+        for (let i = 0; i < n; i++) if (!seen[i]) { if (soft && !shape[i]) soft[i] = 1; shape[i] = 1; }
       }
       cv.width = S.w; cv.height = S.h;
       const g = cv.getContext("2d"), out = g.createImageData(S.w, S.h);
-      for (let i = 0; i < n; i++) { const v = shape[i] ? 0 : 255; out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = v; out.data[i * 4 + 3] = 255; }
+      for (let i = 0; i < n; i++) { const v = soft ? Math.round(255 * (1 - soft[i])) : shape[i] ? 0 : 255; out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = v; out.data[i * 4 + 3] = 255; }
       g.putImageData(out, 0, 0);
       return true;
     },
@@ -11400,7 +11407,8 @@ const protoartApp = createApp({
       if (!again) Object.assign(p, { src, thr: p.thr || 128 });
       try {
         const r = await call("make_shape", { path: src, dark: false,
-                                             invert: !!p.lightIsShape, threshold: p.thr || 128, solid: !!p.solid });
+                                             invert: !!p.lightIsShape, threshold: p.thr || 128, solid: !!p.solid,
+                                             threshold_white: Math.max(p.thr || 128, p.thrHi || p.thr || 128) });
         if (r && r.path && p.src === src) { this.form.init_image = r.path; this.controlMap = null; this.shpSave(); }
       } catch (e) { this.error = "Couldn't make a shape from that picture: " + (e.message || e); }
       finally { this.shpLive = false; }
@@ -11410,7 +11418,7 @@ const protoartApp = createApp({
       if (!p) return;
       try {
         const W = (rec && rec.width) || 1024, H = (rec && rec.height) || 1024, k = Math.min(1, 1536 / Math.max(W, H));
-        Object.assign(this.shp, { src: p, thr: 128, solid: false, lightIsShape: false });  // ⬛ kept for the threshold slider
+        Object.assign(this.shp, { src: p, thr: 128, thrHi: 128, solid: false, lightIsShape: false });  // ⬛ kept for the threshold slider
         const r = await call("make_shape", { path: p, width: Math.round(W * k), height: Math.round(H * k), dark: false, invert: false, threshold: 128 });
         if (!r || !r.path) return;
         if (this.detail) this.detail = null;

@@ -166,3 +166,22 @@ def test_new_look_empty_boxes():
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     body = app[app.index("    pickEditRecipe(id) {"):][:900]
     assert "old.id !== f.edit_recipe) f.tf = { pics: {}, words: {} }" in body
+
+
+def test_shape_threshold_black_and_white_points():
+    """⬛ The threshold's white point (Mac: "add a white slider to the threshold … so the threshold from both ends can
+    be adjusted"): darker than the black point is all shape, lighter than the white point none, a grey ramp between."""
+    import tempfile
+    tmp_path = Path(tempfile.mkdtemp(prefix="protoart_test_"))
+    import bee_backend as b
+    ramp = np.tile(np.linspace(0, 255, 256, dtype=np.uint8), (64, 1))  # a left-to-right grey ramp
+    src = tmp_path / "ramp.png"
+    Image.fromarray(ramp).convert("RGB").save(src)
+    def grey(r):
+        return np.asarray(Image.open(r["path"]).convert("L"), np.float32)
+    hard = grey(b.handle_quick("make_shape", {"path": str(src), "dark": False, "threshold": 100}))
+    soft = grey(b.handle_quick("make_shape", {"path": str(src), "dark": False, "threshold": 60, "threshold_white": 180}))
+    mid = lambda a: ((a > 20) & (a < 235)).mean()  # noqa: E731
+    assert mid(hard) < 0.02 and mid(soft) > 0.1  # (one point: black or white; two: a soft grey edge between)
+    import shutil
+    shutil.rmtree(tmp_path, ignore_errors=True)

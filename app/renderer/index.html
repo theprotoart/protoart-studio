@@ -2638,8 +2638,11 @@
                   <span v-if="!flowInPicture(n)" class="hint">Cable your shape or picture into In (a silhouette, a logo, a QR code, a photo): it shows here once there's one.</span>
                   <label class="check" title="A photo or a drawing that isn't black on white yet: make it one, with a threshold slider (as Image to image's ⬛ Turn this picture into a black shape)"><input type="checkbox" :checked="!!flowIll(n).thrOn" @change="flowIllSet(n, 'thrOn', $event.target.checked)"> ⬛ Turn it into a black shape (Threshold)</label>
                   <template v-if="flowIll(n).thrOn">
-                    <div class="fn-ill-row"><span class="hint" title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold</span> <b>{{ flowIll(n).thr || 128 }}</b></div>
-                    <input type="range" min="1" max="254" step="1" :value="flowIll(n).thr || 128" @input="flowIll(n).thr = +$event.target.value" @change="flowSave()" aria-label="Threshold">
+                    <div class="fn-ill-row"><span class="hint" title="Two handles: darker than the black one is all shape, lighter than the white one is all background, and in between a soft grey edge. Together: a hard edge">Threshold</span> <b>{{ flowIll(n).thr || 128 }}{{ (flowIll(n).thrHi || 0) > (flowIll(n).thr || 128) ? ' – ' + flowIll(n).thrHi : '' }}</b></div>
+                    <div class="dual-range" title="◢ black point (left handle) · ◣ white point (right handle)">
+                      <input type="range" class="dr-lo" min="1" max="254" step="1" :value="flowIll(n).thr || 128" @input="flowIll(n).thr = +$event.target.value; if ((flowIll(n).thrHi || 0) < flowIll(n).thr) flowIll(n).thrHi = flowIll(n).thr" @change="flowSave()" aria-label="Threshold: black point">
+                      <input type="range" class="dr-hi" min="1" max="255" step="1" :value="Math.max(flowIll(n).thr || 128, flowIll(n).thrHi || 0)" @input="flowIll(n).thrHi = Math.max(flowIll(n).thr || 128, +$event.target.value)" @change="flowSave()" aria-label="Threshold: white point">
+                    </div>
                     <div class="fn-ill-ends"><span>only the darkest parts</span><span>lighter parts too</span></div>
                     <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!flowIll(n).solid" @change="flowIllSet(n, 'solid', $event.target.checked)"> ⬛ Solid silhouette (fill the inside)</label>
                     <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!flowIll(n).lightIsShape" @change="flowIllSet(n, 'lightIsShape', $event.target.checked)"> Light parts are the shape</label>
@@ -6081,10 +6084,13 @@
             <canvas v-else ref="shapePrev" class="shape-prev" title="The shape your picture will take"></canvas>
             <template v-if="shp.how === 'own' && form.init_image">
               <template v-if="shp.src">
-                <label title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold <span class="mod-val">{{ shp.thr || 128 }}</span></label>
+                <label title="Two handles: darker than the black one is all shape, lighter than the white one all background, a soft grey edge between (together: a hard edge)">Threshold <span class="mod-val">{{ shp.thr || 128 }}{{ (shp.thrHi || 0) > (shp.thr || 128) ? ' – ' + shp.thrHi : '' }}</span></label>
                 <div class="slider-ends">
                   <small>only the darkest parts</small>
-                  <input type="range" min="1" max="254" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold">
+                  <div class="dual-range" title="◢ black point (left handle) · ◣ white point (right handle): darker than the black one is all shape, lighter than the white one all background, a soft grey edge between">
+                    <input type="range" class="dr-lo" min="1" max="254" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; if ((shp.thrHi || 0) < shp.thr) shp.thrHi = shp.thr; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold: black point">
+                    <input type="range" class="dr-hi" min="1" max="255" step="1" :value="Math.max(shp.thr || 128, shp.thrHi || 0)" @input="shp.thrHi = Math.max(shp.thr || 128, +$event.target.value); shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold: white point">
+                  </div>
                   <small>lighter parts too</small>
                 </div>
                 <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!shp.solid" @change="shp.solid = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> ⬛ Solid silhouette (fill the inside)</label>
