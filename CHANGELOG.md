@@ -2,6 +2,7 @@
 
 ## 1.6.59 (Dec 31 2026)
 
+- ⚡ Dirty Kromoss gets its own tested turbo order (`TURBO_RANK`, same seed and prompt, Dec 31): 1 Base's 8-step DMD2 (Flow Euler), 2 moss_sft_4step_chk39000, 3 mossMODE_OmniTurbo_8step (too sharp on it), 4 moss_image_sft_4step (Mini, soft)
 - ⚡ MOSS-Image Base gets its own tested turbo order (`TURBO_RANK`, side-by-side test on one seed and prompt, Dec 31): 1 moss_sft_4step_chk39000, 2 Base's 8-step DMD2 (Flow Euler), 3 mossMODE_OmniTurbo_8step, 4 moss_image_sft_4step (Mini)
 - 🩹 The results and queue pane going blank until another job was added (Mac, 8–12 GB, with an image model leaving ~150 MB free): the window is drawn by the processor there, and under that memory pressure the pane's drawing layer was thrown away. The pane is now redrawn every few seconds while the window is visible (`repaint-nudge`), so it comes back by itself
 - MOSS-Image LoRAs on the time embedding (OmniTurbo) stopped with "'LoRALinear' object has no attribute 'weight'": moss-image-mlx reads `time_embedding[0].weight.dtype`; wrapped layers (LoRA and LoKr) now answer `.weight` with their own layer's (`moss_lora.wrapper_weight`).
