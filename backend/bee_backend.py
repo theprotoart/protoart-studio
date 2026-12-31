@@ -1736,18 +1736,25 @@ def handle_quick(cmd, a):
             how = "its outline"
         else:  # a drawing, a logo or a photo: the parts darker than the threshold are the shape (or the lighter ones)
             lum = np.asarray(im.convert("L"), np.float32)
-            thr = max(1.0, min(254.0, float(a.get("threshold") or 128)))  # the threshold slider's black point (0-255)
-            hi = a.get("threshold_white")  # its white point: darker than the black point all shape, lighter than the
-            hi = max(thr, min(255.0, float(hi))) if hi not in (None, "") else thr  # white point none, a soft ramp between
-            if hi > thr + 0.5:
-                soft = np.clip((hi - lum) / (hi - thr), 0, 1)
-                if a.get("invert"):
-                    soft = 1 - soft
+            thr = max(1.0, min(254.0, float(a.get("threshold") or 128)))  # the threshold slider (0-255)
+            shape = lum < thr
+            if a.get("invert"):
+                shape = ~shape
+            # 🎯 picked colours (a colour-range selection): each ＋ colour adds the parts close to it (how close:
+            # fuzz, 1-200), each − colour takes them out; a soft grey edge where a colour only nearly matches
+            samples = [c for c in (a.get("samples") or []) if isinstance(c, dict) and len(c.get("rgb") or []) == 3][:24]
+            if samples:
+                rgb = np.asarray(im.convert("RGB"), np.float32)
+                fz = max(1.0, min(200.0, float(a.get("fuzz") or 40)))
+                def near(cs):
+                    best = np.zeros(lum.shape, np.float32)
+                    for c in cs:
+                        dist = np.sqrt(((rgb - np.asarray(c["rgb"], np.float32)) ** 2).sum(-1))
+                        best = np.maximum(best, np.clip((fz - dist) / (fz * 0.5), 0, 1))
+                    return best
+                soft = np.maximum(shape.astype(np.float32), near([c for c in samples if c.get("add")])) * \
+                    (1 - near([c for c in samples if not c.get("add")]))
                 shape = soft > 0.5
-            else:
-                shape = lum < thr
-                if a.get("invert"):
-                    shape = ~shape
             how = "its light parts" if a.get("invert") else "its dark parts"
         if a.get("solid") and shape.any():  # ⬛ one solid silhouette: the holes inside the outline filled in
             import cv2

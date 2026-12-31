@@ -26,8 +26,9 @@ class ZengineerIdIsNotAPath(unittest.TestCase):
             rm.assert_not_called()
 
     def test_known_ids_still_work(self):
-        for mid in zengineer.MODELS:
-            self.assertTrue(str(zengineer.folder(mid)).endswith(f"{mid}-mlx-4bit"))
+        for mid, m in zengineer.MODELS.items():
+            want = "dory1-4b" if m.get("runtime") == "llama" else f"{mid}-mlx-4bit"  # (🧪 Dory: its llama.cpp folder)
+            self.assertTrue(str(zengineer.folder(mid)).endswith(want))
 
 
 class CivitaiKeyOnlyToCivitai(unittest.TestCase):

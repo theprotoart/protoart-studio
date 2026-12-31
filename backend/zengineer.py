@@ -35,8 +35,19 @@ MODELS = {
                   "revision": "4e63f04c4374d5128d0c747f631822c5839ff1ff",
                   "page": "https://huggingface.co/DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-NEO-MAX-MTP-GGUF",
                   "note": "uncensored: it writes whatever it's asked for"},
+    # 🧪 NVIDIA's Dory 1.0 4B (OpenMDW-1.1): not an MLX model: llama-server built on this Mac from NVIDIA's llama.cpp
+    # branch, with NVIDIA's own 4-bit file (dory_llama.py). Given the built-in writer's brief, like the general writers
+    "dory_4b": {"label": "Dory 1.0 4B (NVIDIA · experimental)", "general": True, "runtime": "llama", "min_ram": 8,
+                "full_gb": 3.7, "keep_gb": 3.7, "repo": "nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-GGUF",
+                "page": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-GGUF",
+                "note": "experimental: set-up builds NVIDIA's llama.cpp branch on this Mac (needs Apple's command line "
+                        "tools and cmake), then downloads 3.7 GB"},
 }
 FULL_GB, KEEP_GB = 8.1, 2.4
+
+
+def _llama(mid):
+    return MODELS.get(mid, {}).get("runtime") == "llama"
 
 
 def _sizes(mid):
@@ -69,6 +80,9 @@ def folder(mid):
     external drive when that folder is on one; a copy made before, in the data folder, is still found."""
     if mid not in MODELS:  # only the known helper models: an id is never a path (security audit, path traversal)
         raise ValueError("Unknown prompt helper model.")
+    if _llama(mid):
+        import dory_llama
+        return dory_llama.folder()
     old = paths.HOME / "llm" / f"{mid}-mlx-4bit"
     if (old / "config.json").exists():
         return old
@@ -76,6 +90,9 @@ def folder(mid):
 
 
 def ready(mid):
+    if _llama(mid):
+        import dory_llama
+        return dory_llama.ready()
     d = folder(mid)
     return mid in MODELS and (d / "config.json").exists() and any(d.glob("*.safetensors")) and vlm.installed()
 
@@ -181,6 +198,13 @@ def setup(mid, emit, cancel_event=None):
         raise ZengError("Z-Engineer needs a Mac with Apple Silicon (M1 or newer).")
     if ready(mid):
         return {"id": mid, "ready": True}
+    if _llama(mid):
+        import dory_llama
+        try:
+            dory_llama.setup(emit, cancel_event)
+        except dory_llama.DoryError as e:
+            raise ZengError(str(e))
+        return {"id": mid, "ready": ready(mid)}
     out = folder(mid)
     out.parent.mkdir(parents=True, exist_ok=True)
     free = shutil.disk_usage(out.parent).free / 2**30  # both the download and the kept copy go there
@@ -213,6 +237,12 @@ def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperatur
         raise ZengError(f"{MODELS.get(mid, {}).get('label', mid)} isn't set up")
     extra = f" This time, {angle}." if angle else ""
     brief = system if (system and MODELS[mid].get("general")) else SYSTEM
+    if _llama(mid):
+        import dory_llama
+        try:
+            return dory_llama.write(brief, f"{idea}\n(The image is {shape}.{extra})", emit, cancel_event, temperature)
+        except dory_llama.DoryError as e:
+            raise ZengError(str(e))
     r = _run_py(_WRITE, {"path": str(folder(mid)), "system": brief, "prompt": f"{idea}\n(The image is {shape}.{extra})",
                          "temperature": temperature}, emit or (lambda m: None), cancel_event, "zeng")
     text = str(r.get("text") or "")
@@ -222,4 +252,8 @@ def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperatur
 
 
 def remove(mid):
+    if _llama(mid):
+        import dory_llama
+        dory_llama.remove()
+        return
     shutil.rmtree(folder(mid), ignore_errors=True)

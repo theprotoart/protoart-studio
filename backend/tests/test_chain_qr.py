@@ -109,7 +109,7 @@ def test_chain_hidden_picture_same_steps_as_image_to_image():
     Light parts, black and white first), 2 Hide it in, Draw with, How visible + Recommended, More options."""
     html = (R / "index.html").read_text()
     a = html.index('class="fn-illusion"'); panel = html[a:html.index('class="fn-enh"', a)]
-    for s in ("Pick a shape", "🔤 Word", "⭐ Shape", "🖼 Your own", 'aria-label="Threshold: black point"', 'aria-label="Threshold: white point"', "Solid silhouette", "Light parts are the shape",
+    for s in ("Pick a shape", "🔤 Word", "⭐ Shape", "🖼 Your own", 'aria-label="Threshold"', "🎯 ＋", "Solid silhouette", "Light parts are the shape",
               "Make it black and white first", "Hide it in", "Draw with:", "How visible", "Recommended:", "Subtle", "★ Balanced", "Bold",
               "Best results", "Stack the letters", "Invert", "shapeFonts()", "shapeList()", "flowIllPrevUrl(n)"):
         assert s in panel, s

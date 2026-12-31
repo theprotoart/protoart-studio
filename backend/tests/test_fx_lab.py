@@ -168,20 +168,29 @@ def test_new_look_empty_boxes():
     assert "old.id !== f.edit_recipe) f.tf = { pics: {}, words: {} }" in body
 
 
-def test_shape_threshold_black_and_white_points():
-    """⬛ The threshold's white point (Mac: "add a white slider to the threshold … so the threshold from both ends can
-    be adjusted"): darker than the black point is all shape, lighter than the white point none, a grey ramp between."""
+def test_shape_picked_colours():
+    """🎯 Picked colours added to the threshold's shape (Mac: "make it how the colour range functions so users can add
+    more to the threshold"): a ＋ colour adds the parts near it (Fuzziness), a − colour takes them out."""
     import tempfile
     tmp_path = Path(tempfile.mkdtemp(prefix="protoart_test_"))
     import bee_backend as b
-    ramp = np.tile(np.linspace(0, 255, 256, dtype=np.uint8), (64, 1))  # a left-to-right grey ramp
-    src = tmp_path / "ramp.png"
-    Image.fromarray(ramp).convert("RGB").save(src)
-    def grey(r):
-        return np.asarray(Image.open(r["path"]).convert("L"), np.float32)
-    hard = grey(b.handle_quick("make_shape", {"path": str(src), "dark": False, "threshold": 100}))
-    soft = grey(b.handle_quick("make_shape", {"path": str(src), "dark": False, "threshold": 60, "threshold_white": 180}))
-    mid = lambda a: ((a > 20) & (a < 235)).mean()  # noqa: E731
-    assert mid(hard) < 0.02 and mid(soft) > 0.1  # (one point: black or white; two: a soft grey edge between)
+    im = Image.new("RGB", (200, 100), (255, 255, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle((6, 0, 60, 100), fill=(20, 20, 20))       # dark: in the shape at any threshold
+    d.rectangle((70, 0, 130, 100), fill=(220, 40, 40))    # red: lighter than the threshold
+    d.rectangle((140, 0, 200, 100), fill=(40, 40, 220))   # blue
+    d.rectangle((196, 0, 200, 100), fill=(0, 0, 0))       # (black edges: the shape's box stays the whole picture)
+    d.rectangle((0, 0, 3, 100), fill=(0, 0, 0))
+    src = tmp_path / "c.png"
+    im.save(src)
+    def black(r):
+        return (np.asarray(Image.open(r["path"]).convert("L")) < 128).mean()
+    plain = black(b.handle_quick("make_shape", {"path": str(src), "dark": False, "threshold": 60}))
+    red = black(b.handle_quick("make_shape", {"path": str(src), "dark": False, "threshold": 60, "fuzz": 40,
+                                               "samples": [{"rgb": [220, 40, 40], "add": True}]}))
+    out = b.handle_quick("make_shape", {"path": str(src), "dark": False, "threshold": 60, "fuzz": 40,
+                                         "samples": [{"rgb": [220, 40, 40], "add": True}, {"rgb": [20, 20, 20], "add": False}]})
+    assert red > plain * 1.5  # (the red band joins the dark one)
+    assert black(out) < red  # (− the dark colour: the dark band taken out again)
     import shutil
     shutil.rmtree(tmp_path, ignore_errors=True)

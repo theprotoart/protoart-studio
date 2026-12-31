@@ -212,8 +212,8 @@
           <label v-if="!opts.privacy_mode" class="check" :class="{on: opts.hide_people}" title="Hide pictures of people (the prompt describes a person, or faces are found in the picture) and pictures made with models or LoRAs you tagged ● People. Same switch in Create and Settings."><input type="checkbox" :checked="opts.hide_people" @change="setHidePeople($event.target.checked)"> Hide People</label>
           <span class="hint">{{ !libShown.length && (libLoading || !libEverLoaded) ? 'loading…' : libShown.length + ' image' + (libShown.length === 1 ? '' : 's') }}{{ libFromSaved ? ' · as last time, updating…' : '' }}</span>
           <span class="spacer"></span>
-          <button v-if="libLoras.length" class="ghost" :class="{on: libLoraOpen || lib.loras.length}" @click="libLoraOpen = !libLoraOpen"
-                  title="Show images made with particular LoRAs">Filter by LoRA{{ lib.loras.length ? ' (' + lib.loras.length + ')' : '' }}</button>
+          <button v-if="libLoras.length" class="ghost" :class="{on: libLoraOpen || lib.loras.length}" @click="libLoraToggle()"
+                  title="Show images made with particular LoRAs (click again to close it and show every image)">Filter by LoRA{{ lib.loras.length ? ' (' + lib.loras.length + ')' : '' }}</button>
           <button class="ghost" @click="openFolder(imagesDir.path)" title="Open the image folder in Finder">📁 Image folder</button>
         </div>
       </div>
@@ -2633,17 +2633,25 @@
                     <button class="ghost small" :class="{on: flowIll(n).flipV}" @click="flowIllSet(n, 'flipV', !flowIll(n).flipV)" title="Flip it upside down">⇵</button>
                   </template>
                 </div>
-                <img v-if="flowIllPrevUrl(n)" class="fn-ill-prev" :src="flowIllPrevUrl(n)" alt="" title="The shape that gets hidden">
+                <img v-if="flowIllPrevUrl(n)" class="fn-ill-prev" :class="{picking: !!flowIll(n).pick}" :src="flowIllPrevUrl(n)" alt="" :title="flowIll(n).pick ? '🎯 Click a colour to ' + (flowIll(n).pick === 'add' ? 'add it to' : 'take it out of') + ' the shape' : 'The shape that gets hidden'" @click="flowIllPick(n, $event)">
                 <template v-if="flowIllHow(n) === 'pic'">
                   <span v-if="!flowInPicture(n)" class="hint">Cable your shape or picture into In (a silhouette, a logo, a QR code, a photo): it shows here once there's one.</span>
                   <label class="check" title="A photo or a drawing that isn't black on white yet: make it one, with a threshold slider (as Image to image's ⬛ Turn this picture into a black shape)"><input type="checkbox" :checked="!!flowIll(n).thrOn" @change="flowIllSet(n, 'thrOn', $event.target.checked)"> ⬛ Turn it into a black shape (Threshold)</label>
                   <template v-if="flowIll(n).thrOn">
-                    <div class="fn-ill-row"><span class="hint" title="Two handles: darker than the black one is all shape, lighter than the white one is all background, and in between a soft grey edge. Together: a hard edge">Threshold</span> <b>{{ flowIll(n).thr || 128 }}{{ (flowIll(n).thrHi || 0) > (flowIll(n).thr || 128) ? ' – ' + flowIll(n).thrHi : '' }}</b></div>
-                    <div class="dual-range" title="◢ black point (left handle) · ◣ white point (right handle)">
-                      <input type="range" class="dr-lo" min="1" max="254" step="1" :value="flowIll(n).thr || 128" @input="flowIll(n).thr = +$event.target.value; if ((flowIll(n).thrHi || 0) < flowIll(n).thr) flowIll(n).thrHi = flowIll(n).thr" @change="flowSave()" aria-label="Threshold: black point">
-                      <input type="range" class="dr-hi" min="1" max="255" step="1" :value="Math.max(flowIll(n).thr || 128, flowIll(n).thrHi || 0)" @input="flowIll(n).thrHi = Math.max(flowIll(n).thr || 128, +$event.target.value)" @change="flowSave()" aria-label="Threshold: white point">
-                    </div>
+                    <div class="fn-ill-row"><span class="hint" title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold</span> <b>{{ flowIll(n).thr || 128 }}</b></div>
+                    <input type="range" min="1" max="254" step="1" :value="flowIll(n).thr || 128" @input="flowIll(n).thr = +$event.target.value" @change="flowSave()" aria-label="Threshold">
                     <div class="fn-ill-ends"><span>only the darkest parts</span><span>lighter parts too</span></div>
+                    <div class="pick-colours" title="🎯 Pick colours to add to the shape (or take out of it): press ＋ or −, then click the picture. Fuzziness: how close a colour has to be">
+                      <button class="ghost small" :class="{on: flowIll(n).pick === 'add'}" @click="flowIllSet(n, 'pick', flowIll(n).pick === 'add' ? '' : 'add')" title="Click the picture to add that colour to the shape">🎯 ＋</button>
+                      <button class="ghost small" :class="{on: flowIll(n).pick === 'sub'}" @click="flowIllSet(n, 'pick', flowIll(n).pick === 'sub' ? '' : 'sub')" title="Click the picture to take that colour out of the shape">🎯 −</button>
+                      <span class="hint">{{ flowIll(n).pick ? 'click the picture above' : ((flowIll(n).samples || []).length ? flowIll(n).samples.length + ' colour' + (flowIll(n).samples.length === 1 ? '' : 's') : 'pick colours') }}</span>
+                      <i v-for="(c, ci) in (flowIll(n).samples || [])" :key="ci" class="pick-chip" :class="{sub: !c.add}" :style="{background: 'rgb(' + c.c.join(',') + ')'}" :title="(c.add ? 'Added' : 'Taken out') + ': click to forget it'" @click="flowIll(n).samples.splice(ci, 1); flowSave()"></i>
+                      <button v-if="(flowIll(n).samples || []).length" class="link small" @click="flowIllSet(n, 'samples', [])">clear</button>
+                    </div>
+                    <template v-if="(flowIll(n).samples || []).length">
+                      <div class="fn-ill-row"><span class="hint" title="How close a colour has to be to the ones picked">Fuzziness</span> <b>{{ flowIll(n).fuzz || 40 }}</b></div>
+                      <input type="range" min="1" max="200" step="1" :value="flowIll(n).fuzz || 40" @input="flowIll(n).fuzz = +$event.target.value" @change="flowSave()" aria-label="Fuzziness">
+                    </template>
                     <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!flowIll(n).solid" @change="flowIllSet(n, 'solid', $event.target.checked)"> ⬛ Solid silhouette (fill the inside)</label>
                     <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!flowIll(n).lightIsShape" @change="flowIllSet(n, 'lightIsShape', $event.target.checked)"> Light parts are the shape</label>
                   </template>
@@ -6077,22 +6085,30 @@
             </div>
             <div v-if="shp.how === 'own'" class="pair-slot shape-own" :class="{over: pairOver === '1', filled: !!form.init_image}" @dragover.prevent="pairOver = '1'" @dragleave="pairOver = ''"
                  @drop.prevent="pairDrop($event, 1)" @click="$refs.startPick.click()" title="A black shape on white: a silhouette, a logo, a cut-out">
-              <img v-if="form.init_image" v-show="!shpLive" :src="fileUrl(form.init_image)" alt="" :style="shp.invert ? {filter: 'invert(1)'} : null">
+              <img v-if="form.init_image" v-show="!shpLive && !shp.pick" :src="fileUrl(form.init_image)" alt="" :style="shp.invert ? {filter: 'invert(1)'} : null">
               <div v-else class="pair-empty"><b>Drop your shape here</b><span>black on white · or click</span></div>
-              <canvas v-show="shpLive" ref="shapeLive" class="shape-live" :style="shp.invert ? {filter: 'invert(1)'} : null" title="The shape as the slider moves (the finished one shows when you let go)"></canvas>
+              <canvas v-show="shpLive || shp.pick" ref="shapeLive" class="shape-live" :class="{picking: !!shp.pick}" :style="shp.invert ? {filter: 'invert(1)'} : null" :title="shp.pick ? '🎯 Click a colour to ' + (shp.pick === 'add' ? 'add it to' : 'take it out of') + ' the shape' : 'The shape as the slider moves (the finished one shows when you let go)'" @click.stop="shp.pick && shapeSampleAt(shp, shp.src, $event, shp.pick === 'add').then((ok) => ok && shapeLiveDraw())"></canvas>
             </div>
             <canvas v-else ref="shapePrev" class="shape-prev" title="The shape your picture will take"></canvas>
             <template v-if="shp.how === 'own' && form.init_image">
               <template v-if="shp.src">
-                <label title="Two handles: darker than the black one is all shape, lighter than the white one all background, a soft grey edge between (together: a hard edge)">Threshold <span class="mod-val">{{ shp.thr || 128 }}{{ (shp.thrHi || 0) > (shp.thr || 128) ? ' – ' + shp.thrHi : '' }}</span></label>
+                <label title="Which parts become the shape: higher takes in lighter parts too, lower only the darkest">Threshold <span class="mod-val">{{ shp.thr || 128 }}</span></label>
                 <div class="slider-ends">
                   <small>only the darkest parts</small>
-                  <div class="dual-range" title="◢ black point (left handle) · ◣ white point (right handle): darker than the black one is all shape, lighter than the white one all background, a soft grey edge between">
-                    <input type="range" class="dr-lo" min="1" max="254" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; if ((shp.thrHi || 0) < shp.thr) shp.thrHi = shp.thr; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold: black point">
-                    <input type="range" class="dr-hi" min="1" max="255" step="1" :value="Math.max(shp.thr || 128, shp.thrHi || 0)" @input="shp.thrHi = Math.max(shp.thr || 128, +$event.target.value); shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold: white point">
-                  </div>
+                  <input type="range" min="1" max="254" step="1" :value="shp.thr || 128" @input="shp.thr = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Threshold">
                   <small>lighter parts too</small>
                 </div>
+                <div class="pick-colours" title="🎯 Pick colours to add to the shape (or take out of it): press ＋ or −, then click the picture. Fuzziness: how close a colour has to be">
+                  <button class="ghost small" :class="{on: shp.pick === 'add'}" @click="shp.pick = shp.pick === 'add' ? '' : 'add'; shp.pick ? shapeLiveDraw() : shapeRemake(true)" title="Click the picture to add that colour to the shape">🎯 ＋</button>
+                  <button class="ghost small" :class="{on: shp.pick === 'sub'}" @click="shp.pick = shp.pick === 'sub' ? '' : 'sub'; shp.pick ? shapeLiveDraw() : shapeRemake(true)" title="Click the picture to take that colour out of the shape">🎯 −</button>
+                  <span class="hint">{{ shp.pick ? 'click the picture above' : ((shp.samples || []).length ? shp.samples.length + ' colour' + (shp.samples.length === 1 ? '' : 's') : 'pick colours') }}</span>
+                  <i v-for="(c, ci) in (shp.samples || [])" :key="ci" class="pick-chip" :class="{sub: !c.add}" :style="{background: 'rgb(' + c.c.join(',') + ')'}" :title="(c.add ? 'Added' : 'Taken out') + ': click to forget it'" @click="shp.samples.splice(ci, 1); shapeLiveDraw(); shapeRemake(true)"></i>
+                  <button v-if="(shp.samples || []).length" class="link small" @click="shp.samples = []; shapeLiveDraw(); shapeRemake(true)">clear</button>
+                </div>
+                <template v-if="(shp.samples || []).length">
+                  <label title="How close a colour has to be to the ones picked">Fuzziness <span class="mod-val">{{ shp.fuzz || 40 }}</span></label>
+                  <input type="range" min="1" max="200" step="1" :value="shp.fuzz || 40" @input="shp.fuzz = +$event.target.value; shapeLiveDraw()" @change="shapeRemake(true)" aria-label="Fuzziness">
+                </template>
                 <label class="check" title="One solid silhouette: the gaps inside the outline (light skin, a white shirt) are filled in"><input type="checkbox" :checked="!!shp.solid" @change="shp.solid = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> ⬛ Solid silhouette (fill the inside)</label>
                 <label class="check" title="The light parts become the shape instead of the dark ones"><input type="checkbox" :checked="!!shp.lightIsShape" @change="shp.lightIsShape = $event.target.checked; shapeLiveDraw(); shapeRemake(true)"> Light parts are the shape</label>
               </template>

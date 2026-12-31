@@ -1208,14 +1208,14 @@
       // or 🖼 the picture coming in (with ⬛ Threshold / Solid / Light parts, or ◐ black and white first)
       flowIll(n) {
         if (!n.ill || typeof n.ill !== "object") n.ill = { how: "pic", word: "", font: (this.shapeFonts ? this.shapeFonts()[0].name : ""), stack: false,
-          ready: (this.shapeList ? this.shapeList()[0].id : ""), size: 100, rot: 0, flipH: false, flipV: false, invert: false, thrOn: false, thr: 128, thrHi: 128, solid: false, lightIsShape: false };
+          ready: (this.shapeList ? this.shapeList()[0].id : ""), size: 100, rot: 0, flipH: false, flipV: false, invert: false, thrOn: false, thr: 128, samples: [], fuzz: 40, pick: "", solid: false, lightIsShape: false };
         return n.ill;
       },
       flowIllInfo(n, m) {  // 🌀 its settings, kept in the picture's info (the Library shows them, as for Image to image)
         const s = this.flowIll(n), font = s.font || "";
         const shape = s.how === "word" ? `the word “${s.word}” (${font}${s.stack ? ", stacked" : ""})`
           : s.how === "ready" ? (((this.shapeList ? this.shapeList() : []).find((x) => x.id === s.ready) || {}).tip || s.ready) + (s.rot ? ` · turned ${s.rot}°` : "") + (s.flipH || s.flipV ? " · flipped" : "")
-          : s.thrOn ? `the picture coming in as a black shape · Threshold ${s.thr || 128}${(s.thrHi || 0) > (s.thr || 128) ? "–" + s.thrHi : ""}${s.solid ? " · solid silhouette" : ""}${s.lightIsShape ? " · light parts are the shape" : ""}`
+          : s.thrOn ? `the picture coming in as a black shape · Threshold ${s.thr || 128}${(s.samples || []).length ? " · " + s.samples.length + " colours picked" : ""}${s.solid ? " · solid silhouette" : ""}${s.lightIsShape ? " · light parts are the shape" : ""}`
           : `the picture coming in${n.illusionBw !== false ? " · ◐ made black and white first (if it wasn't)" : " · sent as it is"}`;
         return this.illusionInfo({ shape, scene: n.scene, model: /^qwen21_/.test((m && m.id) || n.model || "") ? "Qwen-Image 2.1" : "FLUX.2 Klein 9B",
                                    strength: n.recipeWeight, invert: s.invert, size: s.how !== "pic" ? s.size : 0, extra: { "Made in": "🔗 Chain" } });
@@ -1235,10 +1235,15 @@
         this.flowSave();
       },
       flowIllTurn(n, deg) { const s = this.flowIll(n); s.rot = (((+s.rot || 0) + deg) % 360 + 360) % 360; this.flowSave(); },
+      async flowIllPick(n, e) {  // 🎯 a click on the preview while picking: that colour of the picture coming in, ＋ or −
+        const s = this.flowIll(n), src = this.flowInPicture(n);
+        if (!s.pick || !src || !this.shapeSampleAt) return;
+        if (await this.shapeSampleAt(s, src, e, s.pick === "add")) this.flowSave();
+      },
       flowIllPrevUrl(n) {  // the shape as it'll go in (a small preview, drawn again when a setting or the picture coming in changes)
         if (!this.flowIsIllusion(n)) return "";
         const s = this.flowIll(n), src = s.how === "pic" ? this.flowInPicture(n) : "";
-        const key = JSON.stringify([s, src]);
+        const key = JSON.stringify([{ ...s, pick: "" }, src]);
         this._illKeys = this._illKeys || {};
         if (this._illKeys[n.id] !== key) {
           this._illKeys[n.id] = key;
@@ -1279,7 +1284,7 @@
         if (!path) return path;
         if (s.thrOn) {
           const r = await call("make_shape", { path, dark: false, invert: !!s.lightIsShape !== !!s.invert, threshold: +s.thr || 128, solid: !!s.solid,
-                                               threshold_white: Math.max(+s.thr || 128, +s.thrHi || +s.thr || 128) });
+                                               samples: (s.samples || []).map((c) => ({ rgb: c.c, add: !!c.add })), fuzz: +s.fuzz || 40 });
           path = (r && r.path) || path;
         }
         return path;
