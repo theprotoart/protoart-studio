@@ -928,6 +928,10 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
   background: #1d1f24; color: #e9e9ec; border: 1px solid #34373e; border-radius: 12px; padding: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .paint-view { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; background: #151619; border-radius: 10px; overflow: hidden; }
 .paint-view.drag { outline: 3px dashed var(--accent, #e8c66a); }
+.paint-view.zoomed { cursor: grab; }
+.paint-view.zoomed:active { cursor: grabbing; }
+.paint-view .paint-canvas { transform-origin: center center; flex: none; }
+.paint-zoom-tag { background: rgba(0,0,0,.6); border-radius: 6px; padding: 2px 8px; font-size: 12px; }
 .paint-canvas { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
 .paint-canvas.paint-checker { background: repeating-conic-gradient(#d9d9d9 0 25%, #ffffff 0 50%) 0 0 / 16px 16px; }  /* ✒️ see-through line art: a checkerboard shows what is transparent */
 .paint-badges { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }

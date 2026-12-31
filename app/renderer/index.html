@@ -9765,15 +9765,16 @@
       </div>
     </div>
   </div>
-  <div v-if="paint" class="crop-backdrop paint-backdrop" @keydown.esc="paintClose()" @dragover.prevent="paint.drag = true" @dragleave="paint.drag = false" @drop.prevent="paint.drag = false; paintPickFile($event)">
+  <div v-if="paint" class="crop-backdrop paint-backdrop" @pointerdown.self="paintOutside = true" @click.self="paintOutside && !paint.saving && paintClose(); paintOutside = false" @keydown.esc="paintClose()" @dragover.prevent="paint.drag = true" @dragleave="paint.drag = false" @drop.prevent="paint.drag = false; paintPickFile($event)">
     <div class="paint-modal" role="dialog" aria-label="Paint">
-      <div ref="paintView" class="paint-view" :class="{drag: paint.drag}">
+      <div ref="paintView" class="paint-view" :class="{drag: paint.drag, zoomed: (paint.zoom || 1) > 1}" @wheel.prevent="paintWheel($event)" @pointerdown="paintPanStart($event)" @dblclick="paintZoomReset()">
         <template v-if="paint.name">
-          <canvas ref="paintCanvas" class="paint-canvas" :class="{'paint-checker': paintLook().kind === 'lineart' && paint.o.clear !== false}" v-show="!paint.hold"></canvas>
-          <img v-if="paint.hold" :src="paintOriginal()" class="paint-canvas" alt="the photo before" :style="paint.holdSize ? {width: paint.holdSize.w + 'px', height: paint.holdSize.h + 'px'} : null">
+          <canvas ref="paintCanvas" class="paint-canvas" :class="{'paint-checker': paintLook().kind === 'lineart' && paint.o.clear !== false}" :style="paintView()" v-show="!paint.hold"></canvas>
+          <img v-if="paint.hold" :src="paintOriginal()" class="paint-canvas" alt="the photo before" :style="paintView() || (paint.holdSize ? {width: paint.holdSize.w + 'px', height: paint.holdSize.h + 'px'} : null)">
           <div class="paint-badges">
             <span v-if="paint.busy || paint.msg" class="paint-busy">{{ paint.msg || 'painting…' }}</span>
-            <button class="ghost small paint-hold" @pointerdown="paintHoldStart()" @pointerup="paint.hold = false" @pointerleave="paint.hold = false" title="Hold to see the photo as it was">👁 Hold to compare</button>
+            <span v-if="(paint.zoom || 1) > 1" class="paint-zoom-tag" title="Scroll to zoom, drag to move around, double-click to see it whole">🔍 {{ Math.round((paint.zoom || 1) * 100) }}% <button class="link small" @pointerdown.stop @click="paintZoomReset()">fit</button></span>
+            <button class="ghost small paint-hold" @pointerdown.stop="paintHoldStart()" @pointerup="paint.hold = false" @pointerleave="paint.hold = false" title="Hold to see the photo as it was">👁 Hold to compare</button>
           </div>
         </template>
         <div v-else class="paint-empty">

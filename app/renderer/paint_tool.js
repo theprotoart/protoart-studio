@@ -39,6 +39,7 @@
         paintFavs: (() => { try { return JSON.parse(localStorage.getItem("protoart.paintFavs")) || []; } catch (e) { return []; } })(),
         paintFavName: null,  // (the name box while saving: null = closed)
         paintFavRenaming: null,  // (✎ the saved setting being renamed)
+        paintOutside: false,  // (a click that started outside the Paint window: it closes it)
         PAINT_DEFAULTS: (window.PaintLogic || {}).DEFAULTS || {},
       };
     },
@@ -48,7 +49,8 @@
         const L = window.PaintLogic;
         const last = this.paintLast || {};
         this.paint = { path: "", name: "", look: look || last.look || "oil", o: Object.assign({}, L.DEFAULTS, last.o || {}),
-                       busy: false, thumbs: {}, more: false, hold: false, msg: "", saved: null, drag: false };
+                       busy: false, thumbs: {}, more: false, hold: false, msg: "", saved: null, drag: false,
+                       disp: null, zoom: 1, panX: 0, panY: 0 };  // (🔍 shown size, scroll-wheel zoom and its pan)
         S.mask = null; S.img = S.A = S.Ab = S.At = null;
         if (path) await this.paintLoad(path);
       },
@@ -97,6 +99,7 @@
         await new Promise((ok) => setTimeout(ok, 10));
         // ⚡ quick first: the picture analysed at a small size so the painting shows at once; the sharp size (for
         // a Retina screen) is analysed a moment later, and each change paints quick, then sharp when you stop
+        Object.assign(p, { zoom: 1, panX: 0, panY: 0, disp: null });
         S.A = this.paintMasked(L.analyse(L.pixels(S.img, FAST)));
         p.lam = L.lineartMethod(S.A, "auto");  // (✒️ Auto: black-and-white or coloured, shown on the button)
         S.Ab = null;
@@ -247,17 +250,47 @@
         p.busy = true;
         // quick: at the small analysis' size (shown a little enlarged); sharp: at the size it's shown, in screen pixels
         const view = this.$refs.paintView, vw = view ? view.clientWidth - 24 : A.w, vh = view ? view.clientHeight - 24 : A.h;
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const k = A === S.Ab ? Math.max(0.3, Math.min(1, vw * dpr / A.w, vh * dpr / A.h)) : Math.max(0.5, Math.min(1, vw / A.w, vh / A.h));
+        const dpr = Math.min(2, window.devicePixelRatio || 1), z = p.zoom || 1;
+        const k = A === S.Ab ? Math.max(0.3, Math.min(1, vw * dpr * z / A.w, vh * dpr * z / A.h)) : Math.max(0.5, Math.min(1, vw / A.w, vh / A.h));
         const out = await window.PaintLogic.render(A, p.look, p.o, Math.round(A.w * k), Math.round(A.h * k), () => S.token !== token || !this.paint);
         if (!out || S.token !== token || !this.paint) return;
         if (!sharp && S.Ab) { clearTimeout(S.sharp); S.sharp = setTimeout(() => { if (S.token === token) this.paintRender(true); }, 350); }
         cv.width = out.width; cv.height = out.height;
         cv.getContext("2d").drawImage(out, 0, 0);
+        // always shown at the same size on screen, whatever its resolution (the quick and the sharp previews used to
+        // show at their own pixel sizes, so the picture jumped between two sizes as you moved a slider)
+        const fit = Math.min(vw / out.width, vh / out.height);
+        p.disp = { w: Math.round(out.width * fit), h: Math.round(out.height * fit) };
         p.busy = false;
         this.paintLast = { look: p.look, o: Object.assign({}, p.o) };
         try { localStorage.setItem("protoart.paint", JSON.stringify(this.paintLast)); } catch (e) { /* private window */ }
       },
+      paintView() {  // 🔍 the preview's place and size on screen (zoomed in with the scroll wheel, dragged when zoomed)
+        const p = this.paint;
+        if (!p || !p.disp) return null;
+        return { width: p.disp.w + "px", height: p.disp.h + "px", maxWidth: "none", maxHeight: "none",
+                 transform: `translate(${p.panX || 0}px, ${p.panY || 0}px) scale(${p.zoom || 1})` };
+      },
+      paintWheel(e) {  // 🔍 scroll to zoom in and out, at the pointer
+        const p = this.paint, view = this.$refs.paintView;
+        if (!p || !p.name || !view) return;
+        const r = view.getBoundingClientRect(), mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2;
+        const z0 = p.zoom || 1, z1 = Math.max(1, Math.min(8, z0 * Math.exp(-e.deltaY * 0.0015)));
+        if (z1 === z0) return;
+        if (z1 === 1) Object.assign(p, { zoom: 1, panX: 0, panY: 0 });
+        else Object.assign(p, { zoom: z1, panX: mx - (mx - (p.panX || 0)) * (z1 / z0), panY: my - (my - (p.panY || 0)) * (z1 / z0) });
+        clearTimeout(S.sharp);
+        if (S.Ab && z1 > z0) S.sharp = setTimeout(() => this.paintRender(true), 300);  // (sharper as you zoom in)
+      },
+      paintPanStart(e) {  // 🔍 zoomed in: drag the picture around
+        const p = this.paint;
+        if (!p || (p.zoom || 1) <= 1 || e.button !== 0) return;
+        const x0 = e.clientX - (p.panX || 0), y0 = e.clientY - (p.panY || 0);
+        const move = (ev) => { p.panX = ev.clientX - x0; p.panY = ev.clientY - y0; };
+        const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+        window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+      },
+      paintZoomReset() { if (this.paint) Object.assign(this.paint, { zoom: 1, panX: 0, panY: 0 }); },
       paintHoldStart() {  // 👁 the photo shown at exactly the painting's size on screen (it was its small preview size)
         const cv = this.$refs && this.$refs.paintCanvas, p = this.paint;
         if (!p) return;
