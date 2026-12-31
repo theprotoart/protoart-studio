@@ -19663,7 +19663,7 @@ const protoartApp = createApp({
       const t = e.target;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       const k = (e.key || "").toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); return e.shiftKey ? this.pwRedo() : this.pwUndo(); }
+      if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); window.__undoKeyAt = Date.now(); return e.shiftKey ? this.pwRedo() : this.pwUndo(); }
       if ((e.metaKey || e.ctrlKey) && k === "y") { e.preventDefault(); return this.pwRedo(); }
       if (e.metaKey || e.ctrlKey) return;
       if (k === "enter" && t && t.tagName === "BUTTON") return;  // Enter on a button presses that button
@@ -20508,7 +20508,7 @@ const protoartApp = createApp({
       if (!this.adj.open || this.tab !== "tools") return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "") && e.target.type !== "range") return;
       const k = (e.key || "").toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); return e.shiftKey ? this.adjRedo() : this.adjUndo(); }
+      if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); window.__undoKeyAt = Date.now(); return e.shiftKey ? this.adjRedo() : this.adjUndo(); }
       if ((e.metaKey || e.ctrlKey) && k === "y") { e.preventDefault(); return this.adjRedo(); }
       if (e.metaKey || e.ctrlKey) return;
       if (e.key === "\\") { e.preventDefault(); this.adj.view = this.adj.view === "before" ? "after" : "before"; }
@@ -21106,9 +21106,11 @@ const protoartApp = createApp({
     editUndo(what) {  // Edit → Undo / Redo: the focused text box first, then Adjust or Puppet warp, else the page's own
       const T = window.TextUndo;
       if (T && T.handledRecently()) return;  // (⌘Z already did it in the box)
+      if (Date.now() - (window.__undoKeyAt || 0) < 150) return;  // (⌘Z already did it in Adjust, Puppet warp or Compose)
       if (T && T.run(what)) return;
       if (this.adj.open && this.tab === "tools") return what === "undo" ? this.adjUndo() : this.adjRedo();
       if (this.pw.open && this.tab === "tools") return what === "undo" ? this.pwUndo() : this.pwRedo();
+      if (this.cps && what === "undo" && this.cpsMaskUndo) return this.cpsMaskUndo();  // (Compose: the last brush stroke)
       try { document.execCommand(what); } catch { /* nothing to undo */ }
     },
     menuAction(what) {  // from the Help menu in the Mac menu bar (and Edit → Undo / Redo)

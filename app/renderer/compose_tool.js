@@ -449,6 +449,7 @@
         if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !["range", "checkbox", "button"].includes(t.type)))) return;  // (the words box keeps its own undo)
         if (!S.undo || !S.undo.length) return;
         e.preventDefault(); e.stopPropagation();
+        window.__undoKeyAt = Date.now();  // (Edit → Undo, fired by the same ⌘Z: not a second undo)
         this.cpsMaskUndo();
       },
       cpsRemember() {
