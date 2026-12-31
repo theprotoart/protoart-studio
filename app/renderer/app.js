@@ -381,6 +381,8 @@ const SDXL_DMD2 = { name: "dmd2_sdxl_4step_lora_fp16", hf: { repo: "tianweiy/DMD
 // ⚡ the turbo LoRAs in the order they did best for a model, from side-by-side tests on the same seed and prompt (the
 // first one on this Mac is the default; the rest follow in this order at the top of the LoRA list, switched off)
 const TURBO_RANK = [
+  // MOSS-Image Base, Dec 31 2026 (same prompt and seed): 1 SFT 4-step chk39000, 2 Base 8-step DMD2 (Flow Euler), 3 OmniTurbo 8-step, 4 SFT Mini 4-step
+  { model: /^moss_base_mlx$/, order: [/moss_sft_4step_chk39000/i, /moss_base_8steps_dmd2|8-steps?-dmd/i, /omniturbo/i, /moss_image_sft_4step/i] },
   // Dirty-MossV3 (CONVROT8), Dec 31 2026: 1 SFT 4-step chk39000 (rank 64), 2 Base 8-step DMD2 (on Flow Euler), 3 SFT Mini 4-step
   { model: /dirty[-_ ]?moss[-_ ]?v3/i, order: [/moss_sft_4step_chk39000/i, /moss_base_8steps_dmd2|8-steps?-dmd/i, /moss_image_sft_4step/i] },
 ];
@@ -2685,6 +2687,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.59: 🪶 DreamLite2, a tiny model that makes and edits pictures", items: [
+              "<b>⚡ MOSS-Image Base\u2019s turbo LoRAs in a tested order</b>: SFT 4-step chk39000 first, then Base\u2019s 8-step DMD2 (on Flow Euler), OmniTurbo 8-step and SFT Mini 4-step.",
               "<b>🩹 The results and queue pane no longer stays blank</b>: on 8–12 GB Macs, with a big model using nearly all the memory, the pane could go blank until another job was added. It is now redrawn every few seconds, so it comes back by itself.",
               "<b>MOSS-Image INT8 ConvRot files</b> (ComfyUI's int8 + ConvRot format, like Dirty-MossV3-CONVROT8) now work: before, they stopped with “this checkpoint stores weights as U8”. They're converted once, like other MOSS-Image files.",
               "<b>⚡ Your own MOSS-Image Base-style files</b> (Dirty Kromoss…) get MOSS-Image Base's 8-step turbo like Base does (ER-SDE, 8 steps, guidance 1; ✕ on it turns it off for that file, for its 30 steps at guidance 5).",
