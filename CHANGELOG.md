@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.60 (not released yet)
+## 1.6.60 (Dec 31 2026)
 
 - ✨ Enhance on MOSS-Image turned a portrait prompt into a poster with invented words ("MY MIRROR", "LACE", "SOUL") and dropped the LoRA trigger word stone_ski: MOSS-Image's lettering brief is now used only when the prompt asks for words (quotes, sign, poster, logo, title… `pe.wants_text`), a prompt of more than 60 words is polished without a new random idea, and trigger words joined by underscores are put back if the rewrite drops them (`pe.keep_triggers`)
 - ✨ Enhance: the backend log says which writer wrote each prompt and how long it took (`[timing] ✨ prompt written by … in …s`), to find out why a first Enhance on an 8 GB Mac took minutes
