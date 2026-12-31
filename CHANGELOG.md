@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.60 (not released yet)
+
+- ✨ Enhance: the backend log says which writer wrote each prompt and how long it took (`[timing] ✨ prompt written by … in …s`), to find out why a first Enhance on an 8 GB Mac took minutes
+
 ## 1.6.59 (Dec 31 2026)
 
 - ⚡ Dirty Kromoss gets its own tested turbo order (`TURBO_RANK`, same seed and prompt, Dec 31): 1 Base's 8-step DMD2 (Flow Euler), 2 moss_sft_4step_chk39000, 3 mossMODE_OmniTurbo_8step (too sharp on it), 4 moss_image_sft_4step (Mini, soft)
