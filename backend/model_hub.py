@@ -597,7 +597,8 @@ def klein_readers():
 
 
 def _klein_in_lora_dirs(seen):
-    """FLUX.2 Klein checkpoints kept in a LoRA folder (they're often saved there by mistake): listed as models too."""
+    """FLUX.2 Klein, Qwen-Image and MOSS-Image checkpoints kept in a LoRA folder (they're often saved there by mistake):
+    listed as models too."""
     from pathlib import Path
     out = []
     try:
@@ -621,6 +622,12 @@ def _klein_in_lora_dirs(seen):
                     import qwen21_ckpt
                     q = None if klein_ckpt.detect_file(f) else qwen21_ckpt.detect_path(f)
                     own = klein_ckpt.detect_file(f) or (q and not q.get("unreadable") and not re.search(r"-0000[2-9]-of-", f.name))
+                    if not own:  # 🧩 a MOSS-Image checkpoint (Kromoss and other fine-tunes) kept with the LoRAs
+                        import moss_ckpt
+                        try:
+                            own = moss_ckpt.is_moss_keys(moss_ckpt.read_header(f)[0])
+                        except (OSError, ValueError):
+                            own = False
                     _scan_cache[key] = inspect_local(f) if own else None
                 if _scan_cache[key]:
                     out.append(dict(_scan_cache[key], source_dir=str(root)))
