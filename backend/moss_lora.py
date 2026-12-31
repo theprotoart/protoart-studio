@@ -159,11 +159,14 @@ FUSED = {"qkv": ("q", "k", "v")}
 def split_targets(model, name, resolve, get):
     """[(parent, key, layer)] the adapter for `name` goes on: the layer itself, or the parts of a fused layer the
     MLX port splits (FUSED). [] if it isn't in the model."""
-    try:
-        parent, key = resolve(model, name)
-        return [(parent, key, get(parent, key))]
-    except (AttributeError, KeyError, IndexError, ValueError, TypeError):
-        pass
+    # (the MLX port numbers the time embedding's two linear layers 0 and 1; the reference model, with an activation
+    # between them, 0 and 2: LoRAs trained on it (OmniTurbo…) name "time_embedding.2", as checkpoints do)
+    for n in dict.fromkeys([name, name.replace("time_embedding.2", "time_embedding.1")]):
+        try:
+            parent, key = resolve(model, n)
+            return [(parent, key, get(parent, key))]
+        except (AttributeError, KeyError, IndexError, ValueError, TypeError):
+            pass
     head, _, last = name.rpartition(".")
     if last in FUSED and head:
         try:
