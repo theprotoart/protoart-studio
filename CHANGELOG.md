@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.6.59 (not released yet)
+## 1.6.59 (Dec 31 2026)
 
+- 🩹 The results and queue pane going blank until another job was added (Mac, 8–12 GB, with an image model leaving ~150 MB free): the window is drawn by the processor there, and under that memory pressure the pane's drawing layer was thrown away. The pane is now redrawn every few seconds while the window is visible (`repaint-nudge`), so it comes back by itself
 - MOSS-Image LoRAs on the time embedding (OmniTurbo) stopped with "'LoRALinear' object has no attribute 'weight'": moss-image-mlx reads `time_embedding[0].weight.dtype`; wrapped layers (LoRA and LoKr) now answer `.weight` with their own layer's (`moss_lora.wrapper_weight`).
 - ⚡ DMD turbo LoRAs (Base's 8-step DMD and the like) are set to plain Euler, not ER-SDE: DMD was distilled for Euler, and ER-SDE's fresh noise each step gave blotchy, grainy skin (Mac: Dirty-MossV3 test, picture 3).
 - ⚡ Turbo LoRAs in a tested order per model (`TURBO_RANK`): for Dirty-MossV3 (your side-by-side test on one seed and prompt, Dec 31) 1 moss_sft_4step_chk39000 (rank 64), 2 Base's 8-step DMD2 (moved up once it ran on Flow Euler), 3 the SFT Mini 4-step. The first one on this Mac is the model's default turbo (on, its steps; also for ✏️ Edit with words), and the others follow at the top of the LoRA list in that order, switched off. More models are added as their tests come in. Smoke `create-turbo-ranked`.

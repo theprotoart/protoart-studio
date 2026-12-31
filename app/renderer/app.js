@@ -2032,7 +2032,7 @@ const MaskMod = {
 };
 if (typeof globalThis !== "undefined") globalThis.MaskMod = MaskMod;
 
-const APP_VERSION = "1.6.58";
+const APP_VERSION = "1.6.59";
 // 🖥 Protoart Studio Mac / PC: the splash (shown before the app's own page) says which edition this is
 const EDITION_NOW = /Win/i.test(navigator.platform || "") ? "pc" : /Mac/i.test(navigator.platform || "") ? "mac" : "pc";
 try { const sm = document.querySelector(".splash-model"); if (sm) sm.textContent = "Image processor · Model PA-1 " + (EDITION_NOW === "pc" ? "PC" : "Mac"); } catch (e) { /* (no splash) */ }
@@ -2685,6 +2685,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.59: 🪶 DreamLite2, a tiny model that makes and edits pictures", items: [
+              "<b>🩹 The results and queue pane no longer stays blank</b>: on 8–12 GB Macs, with a big model using nearly all the memory, the pane could go blank until another job was added. It is now redrawn every few seconds, so it comes back by itself.",
               "<b>MOSS-Image INT8 ConvRot files</b> (ComfyUI's int8 + ConvRot format, like Dirty-MossV3-CONVROT8) now work: before, they stopped with “this checkpoint stores weights as U8”. They're converted once, like other MOSS-Image files.",
               "<b>⚡ Your own MOSS-Image Base-style files</b> (Dirty Kromoss…) get MOSS-Image Base's 8-step turbo like Base does (ER-SDE, 8 steps, guidance 1; ✕ on it turns it off for that file, for its 30 steps at guidance 5).",
               "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
@@ -4786,6 +4787,7 @@ const protoartApp = createApp({
           goLabel: "Open Settings (backend log, restart, reset)",
           sections: [
             { h: "New in 1.6.8: if something doesn't work", items: [
+              "<b>The results and queue pane goes blank while a picture is being made</b> (8–12 GB Macs, memory nearly full): fixed in 1.6.59, where it comes back by itself within a few seconds. Quitting other apps (browsers, Discord) leaves more memory and helps too.",
               "<b>💡 Relight says it needs a Stable Diffusion 1.5 model</b>: IC-Light only works with SD 1.5. Download Stable Diffusion 1.5, or a realistic SD 1.5 model from Civitai, in Models. <b>It couldn't add IC-Light to the model</b>: that model's layout is unusual; pick another SD 1.5 model.",
               "<b>“The engine restarted before this finished” right after opening the app, and the model list is empty (All 0)</b>: fixed in 1.6.11. Update the app; with 1.6.8 to 1.6.10, press ↻ refresh next to the model list (or quit and reopen) to load your models.",
               "<b>A recipe (Copy pose…) still says “Downloading…”</b> after its file finished, or after restarting the app: fixed. It happened when the engine restarted during the download. Pick the recipe again; it now notices the file is there.",
@@ -6933,6 +6935,19 @@ const protoartApp = createApp({
   },
 
   async mounted() {
+    // 🩹 Blank pane fix (Dec 31 2026): on an 8–12 GB Mac the window is drawn by the processor, and with an image model
+    // using nearly all the memory (~150 MB free) the drawing layer of the results/queue pane was thrown away and the
+    // whole pane went blank until the queue changed. Every few seconds, while the window is visible, the pane is
+    // redrawn (its own layer is made and dropped again), so it comes back by itself.
+    setInterval(() => {
+      if (document.hidden) return;
+      for (const el of document.querySelectorAll("main > section.output, main > .output")) {
+        // (not while a window, menu or drag is open in it: the redraw layer would hold their fixed position for a moment)
+        if (el.querySelector(".modal, [class*='menu'], [class*='pop'], .q-dragging") || document.querySelector(".modal")) continue;
+        el.classList.add("repaint-nudge");
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("repaint-nudge")));
+      }
+    }, 4000);
     // ✂️ Right-click in a text box (or on selected text) always gets the usual Cut / Copy / Paste menu (main.js draws it),
     // even inside things that have their own right-click menu (a Chain step, a queue row, a picture's details…): the
     // event is stopped here, before their handlers can call preventDefault, which would hide the system menu.

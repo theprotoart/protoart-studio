@@ -1104,3 +1104,6 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .enh-writer { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .enh-writer select { max-width: 280px; }
 .lora-row.lora-turbo .lora-name::before { content: "⚡ "; }  /* a few-step turbo LoRA (one on at a time) */
+
+/* 🩹 the results pane is redrawn every few seconds (app.js mounted: blank pane on small Macs) */
+.output.repaint-nudge { transform: translateZ(0); }
