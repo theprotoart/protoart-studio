@@ -2683,6 +2683,7 @@ const protoartApp = createApp({
               "<b>⚡ Your own MOSS-Image Base-style files</b> (Dirty Kromoss…) get MOSS-Image Base's 8-step turbo like Base does (ER-SDE, 8 steps, guidance 1; ✕ on it turns it off for that file, for its 30 steps at guidance 5).",
               "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
               "<b>⛓ Chain</b>: <b>▾ Fold all</b> next to Simple view folds every step to its title bar (double-click a step's title to fold just that one). 🌀 Hidden picture accepts your own FLUX.2 Klein files and readers.",
+              "<b>✕ on a LoRA</b> also takes its trigger words (a person's name, a style word) out of the prompt, unless another LoRA in the list uses them; ↶ undo brings them back.",
               "<b>⚡ Pick your turbo LoRA</b> (Create, MOSS-Image models): every few-step LoRA for MOSS-Image on your Mac (Base's 8-step DMD, the 4-step mini, OmniTurbo…) is put at the top of the LoRA list with its switch, the default one on. Switch another on to try it: the others go off and its steps, guidance 1 and sampler are set; all off gives the model's full steps. 📚 The Library's picture info shows which turbo made it (⚡ Turbo: name, steps, guidance, sampler).",
               "<b>✨ Enhance with Dory 4B</b> (NVIDIA, experimental: pick it in Create → ✨ Enhance → ✍️ Writes with, or Settings → ✨ Enhance): a small 4B prompt writer that fits 8 GB Macs. Dory runs its middle layers twice per word, which ordinary llama.cpp can't do yet, so Set up builds NVIDIA's llama.cpp branch on your Mac (it needs Apple's command line tools and cmake; it tells you if they're missing) and downloads NVIDIA's 3.7 GB file, checked against NVIDIA's fingerprint. Commercial use allowed (OpenMDW).",
               "<b>🎯 Pick colours for a shape</b> (Fill a shape and 🌀 Hidden picture → Your own → Turn it into a black shape, in Image to image and Chain): press <b>🎯 ＋</b> and click the picture to add that colour to the threshold's shape, or <b>🎯 −</b> to take one out; <b>Fuzziness</b> sets how close a colour has to be. Each picked colour shows as a little swatch (click one to forget it).",
@@ -8637,6 +8638,17 @@ const protoartApp = createApp({
         this.status = `⚡ ${t.label} off: ${m.label.split(" (")[0]} runs its full ${md.steps || 50} steps. Add the LoRA back to turn it on again.`;
       }
       if (l && l.name === SDXL_DMD2.name) this.status = "⚡ DMD2 taken out: set the steps back up (about 30) for SDXL";
+      // its trigger words (a person's name, stone_ski…) leave the prompt with it, unless another LoRA still in the
+      // list uses the same word (↶ undo brings the prompt back)
+      if (l && this.activeTriggers) {
+        const still = new Set(this.form.loras.flatMap((o) => this.activeTriggers(o.name) || []));
+        const gone = (this.activeTriggers(l.name) || []).filter((w) => !still.has(w) && this.inPrompt(w));
+        if (gone.length) {
+          this.undoPrompt = this.form.prompt;
+          for (const w of gone) this.form.prompt = this.removeWord(this.form.prompt, w);
+          this.status = `Took ${l.name} out, and its trigger word${gone.length === 1 ? "" : "s"} ${gone.join(", ")} from the prompt`;
+        }
+      }
     },
     sdxlDmd2On() { return this.form.loras.some((l) => l.name === SDXL_DMD2.name); },
     // ⚡ SDXL in 4 steps with DMD2 (non-commercial): downloaded once (394 MB), added with 4 steps, guidance 1, LCM; ⚡ Fast off

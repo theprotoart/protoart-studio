@@ -1866,6 +1866,16 @@ const CHECK = `
         if (!by[base] || by[base].on !== false) window.__errors.push("create-turbo-keeps-loras: Base's turbo not offered (off)");
         vm.form.loras = [];
       }],
+      ["create-lora-trigger-out", async (vm) => {  // ✕ a LoRA: its trigger word leaves the prompt too (unless another uses it)
+        vm.tab = "create"; vm.form.loras = [{ name: "stone-ski-x", weight: 1 }, { name: "other-x", weight: 1 }];
+        vm.trigInfo = { ...vm.trigInfo, "stone-ski-x": { words: ["stone_ski"], saved: true }, "other-x": { words: ["shared"], saved: true } };
+        const old = vm.activeTriggers;
+        vm.activeTriggers = (n) => ({ "stone-ski-x": ["stone_ski", "shared"], "other-x": ["shared"] })[n] || [];
+        vm.form.prompt = "a portrait, shared, stone_ski";
+        vm.loraRemove(0);
+        if (vm.inPrompt("stone_ski") || !vm.inPrompt("shared")) window.__errors.push("create-lora-trigger-out: " + vm.form.prompt);
+        vm.activeTriggers = old; vm.form.loras = []; vm.form.prompt = "";
+      }],
       ["create-turbo-defaults", async (vm) => {  // ⚡ MOSS-Image · Base: its 8-step turbo by default; SDXL: DMD2 offered, off
         vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
         const base = "moss_base_8steps_dmd2_lora", dmd = "dmd2_sdxl_4step_lora_fp16";
