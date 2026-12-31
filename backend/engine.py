@@ -443,6 +443,23 @@ def missing_lora_text(name, names):
             + "Take it off the LoRA list and add it again from + LoRA….")
 
 
+def renamed_lora(name, available, family=None):
+    """A LoRA picked under a name that's gone: the file it was most likely renamed to, when that's clear (a name that
+    keeps every word of the old one, e.g. "humid-p-moss-…" → "humid-p-further-moss-…", the shortest such of its type,
+    and only one of them), else None."""
+    import re as _re
+    words = lambda t: set(w for w in _re.split(r"[-_ .]+", str(t).lower()) if w)  # noqa: E731
+    old = words(name)
+    if not old:
+        return None
+    cands = [n for n, l in available.items() if old <= words(n) and (family is None or l.get("family") == family)]
+    if not cands:
+        return None
+    best = min(len(words(n)) for n in cands)
+    top = [n for n in cands if len(words(n)) == best]
+    return top[0] if len(top) == 1 else None
+
+
 def person_column(face_xs, which, of):
     """👥 The strip of the picture (x0, x1 as 0..1) that belongs to the which-th of `of` people from the left: the
     borders sit half way between neighbouring faces when that many faces are found, else the picture is split evenly."""
@@ -3851,7 +3868,13 @@ class Engine:
             available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
             for r in args["loras"]:
                 info = available.get(r.get("name"))
-                if info is None or info["family"] != family or not info["file"].endswith(".safetensors"):
+                if info is None:  # (renamed since it was picked: the file it became, when that's clear)
+                    new = renamed_lora(r.get("name"), available, family)
+                    if new is None:
+                        raise UserError(missing_lora_text(str(r.get("name")), list(available)))
+                    self.emit({"type": "status", "msg": f"LoRA '{r.get('name')}' is now called '{new}': using that"})
+                    info = available[new]
+                if info["family"] != family or not info["file"].endswith(".safetensors"):
                     raise UserError(f"LoRA '{r.get('name')}' wasn't made for this model (if it was, set its type to "
                                     f"{type_name} in Models → Fix a type).")
                 out.append([info["file"], float(r.get("weight", 1.0))])
