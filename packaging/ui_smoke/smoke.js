@@ -1852,6 +1852,20 @@ const CHECK = `
         if (vm.form.steps < 20) window.__errors.push("create-turbo-choices: all off didn't go back to full steps");
         vm.form.loras = [];
       }],
+      ["create-turbo-keeps-loras", async (vm) => {  // ⚙ All settings (a 4-step picture), then MOSS-Image · Base: every LoRA stays
+        vm.queue = []; vm.error = ""; vm.tab = "create"; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
+        const base = "moss_base_8steps_dmd2_lora", mini = "moss_image_sft_4step_v2.0_rank1_bf16", style = "my_moss_style";
+        vm.loras = [...(vm.loras || []).filter((l) => ![base, mini, style].includes(l.name)), { name: base, family: "moss", few_steps: 8 },
+                    { name: mini, family: "moss", few_steps: 4 }, { name: style, family: "moss" }];
+        vm.form.model = "moss_mlx";
+        vm.form.loras = [{ name: style, weight: 0.8 }, { name: mini, weight: 1 }, { name: "renamed_or_missing_lora", weight: 1 }];
+        vm.form.model = "moss_base_mlx"; await vm.onModelChange(); await vm.$nextTick();
+        const by = Object.fromEntries(vm.form.loras.map((l) => [l.name, l]));
+        if (!by[style] || !by["renamed_or_missing_lora"]) window.__errors.push("create-turbo-keeps-loras: LoRAs dropped: " + Object.keys(by).join(","));
+        if (!by[mini] || by[mini].on === false) window.__errors.push("create-turbo-keeps-loras: the picture's own turbo was switched off");
+        if (!by[base] || by[base].on !== false) window.__errors.push("create-turbo-keeps-loras: Base's turbo not offered (off)");
+        vm.form.loras = [];
+      }],
       ["create-turbo-defaults", async (vm) => {  // ⚡ MOSS-Image · Base: its 8-step turbo by default; SDXL: DMD2 offered, off
         vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
         const base = "moss_base_8steps_dmd2_lora", dmd = "dmd2_sdxl_4step_lora_fp16";

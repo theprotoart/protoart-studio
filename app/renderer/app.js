@@ -8402,7 +8402,10 @@ const protoartApp = createApp({
       }
       // LoRAs that don't fit the new model's type are put aside (per type), and come back when you switch back
       if (this.loras.length) {
-        const keep = this.form.loras.filter((l) => this.compatibleLoras.some((c) => c.name === l.name));
+        // (a LoRA whose type isn't known here (not found in your LoRA folders, or of unknown type) is kept: before, it was
+        // dropped without a word, so switching model after ⚙ All settings could empty the list)
+        const famOf = (l) => (this.loras.find((x) => x.name === l.name) || {}).family;
+        const keep = this.form.loras.filter((l) => this.compatibleLoras.some((c) => c.name === l.name) || !famOf(l) || famOf(l) === "unknown");
         const aside = this.form.loras.filter((l) => !keep.includes(l));
         for (const l of aside) {
           const fam = this.loras.find((x) => x.name === l.name)?.family;
@@ -8564,6 +8567,10 @@ const protoartApp = createApp({
     async defaultTurboApply() {
       const m = this.currentModel, t = this.turboFor(m);
       if (!t || loadJSON(t.off, false)) return;
+      // a turbo LoRA already on in the list (⚙ All settings of a picture made with one): yours stays as it is, and the
+      // other turbo LoRAs are only added, switched off, to choose from
+      const mine = this.form.loras.find((l) => l.on !== false && ((this.loras || []).find((x) => x.name === l.name) || {}).few_steps);
+      if (mine) { this.turboChoicesAdd(mine.name); return; }
       if (!this.turboRow(t)) {
         this._turboTried = this._turboTried || {};
         if (this._turboTried[m.id]) return;  // (once a session; it shows why if it couldn't)
