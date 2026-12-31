@@ -10,7 +10,9 @@
   }
 }
 * { box-sizing: border-box; }
-[v-cloak] { display: none; }
+[v-cloak], #app[v-cloak] { display: none; }  /* (#app's own display: flex below outranked a bare [v-cloak]: the whole
+   page's raw template, every hidden panel and {{ }} included, was drawn behind the splash while the app started, and
+   on 8 GB Macs that was more than the window's drawing memory: "tile memory limits exceeded", a flickering screen) */
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
 #app { display: flex; flex-direction: column; height: 100vh; }
