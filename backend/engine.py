@@ -5904,8 +5904,12 @@ class Engine:
         import random
         from postprocess import prompt_enhance as pe
         style = pe.style_for(family, bool(args.get("contrast")))
+        if style == "lettering" and not pe.wants_text(prompt):
+            style = "natural"  # MOSS-Image: no invented signs and posters when the prompt asks for no words
         w, h = int(args.get("width") or 1024), int(args.get("height") or 1024)
         angle = random.choice(pe.ANGLES) if style in ("natural", "zimage", "h3", "tags", "lettering") else None  # new ideas each press
+        if len(prompt.split()) > 60:
+            angle = None  # an already detailed prompt is polished, not given a new idea
         text, by = None, "small"
         import vlm
         shape = "portrait" if h > w * 1.1 else "landscape" if w > h * 1.1 else "square"

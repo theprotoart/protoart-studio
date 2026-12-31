@@ -276,6 +276,25 @@ def style_for(family, contrast=False):
     return "tags" if tags else "natural"
 
 
+_TEXT_WORDS = re.compile(r"\b(sign|signs|poster|logo|title|text|lettering|letters|says|saying|reads|label|banner|typography|"
+                         r"headline|caption|words?|font|slogan|menu|cover)\b", re.I)
+
+
+def wants_text(prompt):
+    """Does the prompt ask for words in the picture? (MOSS-Image's lettering brief only then: Dec 31 2026, a portrait
+    prompt came back as a poster saying "MY MIRROR", "LACE" and "SOUL".)"""
+    return bool(re.search(r'"[^"]+"|“[^”]+”', prompt or "")) or bool(_TEXT_WORDS.search(prompt or ""))
+
+
+def keep_triggers(text, original):
+    """LoRA trigger words (stone_ski, ohwx_man: words joined by underscores) the rewrite dropped are put back at the end."""
+    trig = []
+    for w in re.findall(r"\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b", original or ""):
+        if w.lower() not in (text or "").lower() and w not in trig:
+            trig.append(w)
+    return (text.rstrip().rstrip(",") + ", " + ", ".join(trig)) if trig else text
+
+
 def keep_quoted(text, original):
     """Words the user put in quotes are what the picture must say: put back any the rewrite lost or changed."""
     quoted = re.findall(r'"([^"]{1,120})"|“([^”]{1,120})”', original or "")
@@ -539,9 +558,9 @@ def clean(text, original, style):
         kept += quality
         return ", ".join(kept)
     if style == "zimage":
-        return keep_quoted(zimage_tidy(dedupe_sentences(t)), original)
+        return keep_triggers(keep_quoted(zimage_tidy(dedupe_sentences(t)), original), original)
     if style in ("natural", "h3", "lettering", "contrast"):
-        return keep_quoted(dedupe_sentences(t), original)
+        return keep_triggers(keep_quoted(dedupe_sentences(t), original), original)
     return dedupe_sentences(t)
 
 

@@ -2688,6 +2688,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.60: ✨ Enhance keeps your picture", items: [
+              "<b>✨ Enhance on MOSS-Image no longer invents a poster</b>: it adds signs and lettering only when your prompt asks for words. A long, detailed prompt is polished rather than given a new idea, and LoRA trigger words such as stone_ski are kept.",
+            ] },
             { h: "1.6.59: 🪶 DreamLite2, a tiny model that makes and edits pictures", items: [
               "<b>⚡ Dirty Kromoss\u2019s turbo LoRAs in a tested order</b>: Base\u2019s 8-step DMD2 (on Flow Euler) first, then SFT 4-step chk39000, OmniTurbo 8-step and SFT Mini 4-step.",
               "<b>⚡ MOSS-Image Base\u2019s turbo LoRAs in a tested order</b>: SFT 4-step chk39000 first, then Base\u2019s 8-step DMD2 (on Flow Euler), OmniTurbo 8-step and SFT Mini 4-step.",
