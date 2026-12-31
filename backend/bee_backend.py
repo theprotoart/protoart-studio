@@ -3655,8 +3655,8 @@ def run_job(kind, a):
     if kind == "model_redownload":
         return eng.redownload_model(a.get("model"), a.get("blobs") or [])
     if kind == "pc_setup":  # 🖥 PC: install the NVIDIA engine (PyTorch, ~3 GB) once
-        import net
-        import pc_setup
+        import pc_setup  # (net: the module's own; importing it here made `net` local to all of run_job, and
+        # ✨ Enhance → Set up and Unlimited-SVG's set-up stopped with "cannot access local variable 'net'")
         net.set_online(True)
         try:
             return pc_setup.install(eng.emit, eng.cancel_event)
