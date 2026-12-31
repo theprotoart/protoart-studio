@@ -1247,7 +1247,21 @@
         this._illKeys = this._illKeys || {};
         if (this._illKeys[n.id] !== key) {
           this._illKeys[n.id] = key;
-          Promise.resolve(this.flowIllDraw(n, 360)).then((url) => { if (this._illKeys[n.id] === key) this.flowUi.illPrev = { ...(this.flowUi.illPrev || {}), [n.id]: url || "" }; }).catch(() => {});
+          // one drawing at a time: while one is being drawn, only the newest settings wait for the next (a slider
+          // dragged fast used to queue a drawing for every step of it, and the preview lagged far behind)
+          this._illBusy = this._illBusy || {};
+          const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (f) => setTimeout(f, 0);
+          const draw = () => {
+            this._illBusy[n.id] = true;
+            const want = this._illKeys[n.id];
+            Promise.resolve(this.flowIllDraw(n, 360)).then((url) => {
+              if (this._illKeys[n.id] === want) this.flowUi.illPrev = { ...(this.flowUi.illPrev || {}), [n.id]: url || "" };
+            }).catch(() => {}).finally(() => {
+              this._illBusy[n.id] = false;
+              if (this._illKeys[n.id] !== want) raf(draw);
+            });
+          };
+          if (!this._illBusy[n.id]) raf(draw);
         }
         return (this.flowUi.illPrev || {})[n.id] || "";
       },

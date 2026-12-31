@@ -36,3 +36,12 @@ def test_not_set_up_says_so():
         assert False
     except zengineer.ZengError as e:
         assert "isn't set up" in str(e)
+
+
+def test_writer_picker_in_the_enhance_panel():
+    """Create's ✨ Enhance panel says which model writes and lets you pick one there, Dory included (Mac: "I don't see
+    Dory under enhance"); its text keeps clear of the panel's corner screws."""
+    r = Path(__file__).resolve().parents[2] / "app" / "renderer"
+    html = (r / "index.html").read_text()
+    assert 'class="enh-writer"' in html and '@change="enhWriterPick($event.target.value)"' in html
+    assert "padding: 10px 22px 12px" in (r / "style.css").read_text()

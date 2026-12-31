@@ -547,6 +547,14 @@
             <button class="ghost small" @click="enhanceNow('contrast')" :disabled="!form.prompt.trim()" title="Suggests the same scene turned into its striking opposite: a waterfall frozen into blue-white ice, a summer street after light snowfall, a sunny day into a stormy night. ↩ undo puts your prompt back">🔄 Contrast prompt</button>
           </div>
           <div class="hint">{{ naturalPrompts() ? 'Writes a detailed description' : 'Writes tags (best for ' + familyLabel + ')' }} from what you typed; <i>enhance now</i> lets you read and edit it first.</div>
+          <div class="enh-writer" @vue:mounted="zeng || loadZeng()">
+            <span class="hint">✍️ Writes with</span>
+            <select :value="enhanceWriter" @change="enhWriterPick($event.target.value)" title="Which model writes the enhanced prompt (also in Settings → ✨ Enhance)">
+              <option value="auto">Automatic</option>
+              <option value="small">The small fast model</option>
+              <option v-for="z in (zeng || [])" :key="z.id" :value="z.id" :disabled="!z.enough_ram">{{ z.label }}{{ z.ready ? '' : ' · set up (~' + Math.round(z.keep_gb) + ' GB)' }}{{ z.enough_ram ? '' : ' · needs ' + z.min_ram + ' GB' }}</option>
+            </select>
+          </div>
         </div>
         <div v-if="ptool === 'real'" class="wild-panel ptool-panel real-panel">
           <div class="trig-row">

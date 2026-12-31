@@ -2683,7 +2683,7 @@ const protoartApp = createApp({
               "<b>⚡ Your own MOSS-Image Base-style files</b> (Dirty Kromoss…) get MOSS-Image Base's 8-step turbo like Base does (ER-SDE, 8 steps, guidance 1; ✕ on it turns it off for that file, for its 30 steps at guidance 5).",
               "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
               "<b>⛓ Chain</b>: <b>▾ Fold all</b> next to Simple view folds every step to its title bar (double-click a step's title to fold just that one). 🌀 Hidden picture accepts your own FLUX.2 Klein files and readers.",
-              "<b>✨ Enhance with Dory 4B</b> (NVIDIA, experimental: Settings → ✨ Enhance writes with → Dory 1.0 4B → Set up): a small 4B prompt writer that fits 8 GB Macs. Dory runs its middle layers twice per word, which ordinary llama.cpp can't do yet, so Set up builds NVIDIA's llama.cpp branch on your Mac (it needs Apple's command line tools and cmake; it tells you if they're missing) and downloads NVIDIA's 3.7 GB file, checked against NVIDIA's fingerprint. Commercial use allowed (OpenMDW).",
+              "<b>✨ Enhance with Dory 4B</b> (NVIDIA, experimental: pick it in Create → ✨ Enhance → ✍️ Writes with, or Settings → ✨ Enhance): a small 4B prompt writer that fits 8 GB Macs. Dory runs its middle layers twice per word, which ordinary llama.cpp can't do yet, so Set up builds NVIDIA's llama.cpp branch on your Mac (it needs Apple's command line tools and cmake; it tells you if they're missing) and downloads NVIDIA's 3.7 GB file, checked against NVIDIA's fingerprint. Commercial use allowed (OpenMDW).",
               "<b>🎯 Pick colours for a shape</b> (Fill a shape and 🌀 Hidden picture → Your own → Turn it into a black shape, in Image to image and Chain): press <b>🎯 ＋</b> and click the picture to add that colour to the threshold's shape, or <b>🎯 −</b> to take one out; <b>Fuzziness</b> sets how close a colour has to be. Each picked colour shows as a little swatch (click one to forget it).",
               "<b>📚 Library → Filter by LoRA</b>: pressing it again closes the list and shows every picture again.",
               "<b>◐ Paint</b>: the preview stays one size while you move sliders (it used to jump between two sizes); <b>scroll to zoom in</b> at the pointer (up to 800%), drag to move around, double-click (or <b>fit</b>) to see it whole; click outside the Paint window to close it.",
@@ -10591,6 +10591,14 @@ const protoartApp = createApp({
     async loadZeng() {
       try { this.zeng = await call("zeng_status", {}); } catch { this.zeng = []; }
     },
+    async enhWriterPick(id) {  // ✍️ the writer picked in Create's ✨ Enhance panel: set up first if it isn't yet (it asks)
+      const z = (this.zeng || []).find((x) => x.id === id);
+      if (z && !z.ready) {
+        if (!window.confirm(`Set up ${z.label}? ${z.note ? z.note + ". " : ""}About ${Math.round(z.keep_gb)} GB, once.`)) return;
+        return this.setupZeng(z);
+      }
+      this.setEnhanceWriter(id);
+    },
     async setupZeng(z) {
       const ok = await this.runJob("zeng_setup", { id: z.id });
       await this.loadZeng();
@@ -11397,18 +11405,27 @@ const protoartApp = createApp({
       // close: Fuzziness), each − colour takes them out again; a soft grey edge where a colour only nearly matches
       const add = (p.samples || []).filter((c) => c.add), sub = (p.samples || []).filter((c) => !c.add);
       const soft = !S.cutout && (add.length || sub.length) ? new Float32Array(n) : null;
-      const near = (i, list) => {
-        let best = 0;
-        const fz = Math.max(1, p.fuzz || 40), r = S.rgb[i * 3], g2 = S.rgb[i * 3 + 1], b = S.rgb[i * 3 + 2];
-        for (const c of list) {
-          const dist = Math.sqrt((r - c.c[0]) ** 2 + (g2 - c.c[1]) ** 2 + (b - c.c[2]) ** 2);
-          best = Math.max(best, Math.min(1, Math.max(0, (fz - dist) / (fz * 0.5))));
+      // (each colour's distance to every pixel is worked out once and kept: moving Fuzziness only rescales it)
+      S.dist = S.dist || new Map();
+      const distOf = (c) => {
+        const key = c.c.join(",");
+        let d = S.dist.get(key);
+        if (!d) {
+          d = new Float32Array(n);
+          for (let i = 0; i < n; i++) d[i] = Math.sqrt((S.rgb[i * 3] - c.c[0]) ** 2 + (S.rgb[i * 3 + 1] - c.c[1]) ** 2 + (S.rgb[i * 3 + 2] - c.c[2]) ** 2);
+          S.dist.set(key, d);
         }
+        return d;
+      };
+      const fz = Math.max(1, p.fuzz || 40), addD = add.map(distOf), subD = sub.map(distOf);
+      const near = (i, ds) => {
+        let best = 0;
+        for (const d of ds) { const v = (fz - d[i]) / (fz * 0.5); if (v > best) best = v >= 1 ? 1 : v; }
         return best;
       };
       for (let i = 0; i < n; i++) {
         shape[i] = S.cutout ? S.alpha[i] > 127 : (p.lightIsShape ? S.lum[i] >= thr : S.lum[i] < thr);
-        if (soft) { const v = Math.max(shape[i] ? 1 : 0, near(i, add)) * (1 - near(i, sub)); soft[i] = v; shape[i] = v > 0.5; }
+        if (soft) { const v = Math.max(shape[i] ? 1 : 0, near(i, addD)) * (1 - near(i, subD)); soft[i] = v; shape[i] = v > 0.5; }
       }
       if (p.solid) {  // fill the holes: what the edge can't reach through the background is inside the shape
         const seen = new Uint8Array(n), stack = [];
