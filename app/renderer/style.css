@@ -1070,6 +1070,10 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .paint-fav { display: inline-flex; align-items: center; gap: 2px; }
 .paint-fav.on > button.ghost { border-color: #e8c66a; background: #e8c66a; color: #1b1a18; }  /* (dark on gold: readable) */
 .paint-fav-all { max-width: 220px; }
+/* a slider this look doesn't use: greyed out, with a zigzag through it (as Image to image's modes that can't run) */
+.paint-slider.inert { position: relative; opacity: 0.38; cursor: not-allowed; }
+.paint-slider.inert > * { pointer-events: none; }
+.paint-slider.inert::after { content: ""; position: absolute; inset: 2px 0; pointer-events: none; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'><polyline points='0,16 12,4 24,16 36,4 48,16 60,4 72,16 84,4 96,16 108,4 120,16 132,4 144,16 156,4 168,16 180,4 192,16 200,8' fill='none' stroke='%23e8c66a' stroke-width='2' vector-effect='non-scaling-stroke'/></svg>") center / 100% 100% no-repeat; }
 .paint-fav-name { width: 150px; }
 
 /* 🙂 Tools → Restore faces → Choose faces: each found face as a tickable square */

@@ -9,7 +9,7 @@
   const SIMPLE = [
     { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.02, max: 0.98, step: 0.01, kinds: ["stencil", "outline", "lineart"], labels: { outline: ["Darkness", "Light", "Dark"], lineart: ["Lines", "Fewer", "More"] } },
     { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.3, max: 4, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"], lineart: ["Line weight", "Thin", "Thick"] } },
-    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1.5, step: 0.02, labels: { outline: ["Find edges", "Off", "Strong"], lineart: ["Detail", "Clean", "Detailed"] } },
+    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1.5, step: 0.02, inert: ["engrave"], labels: { outline: ["Find edges", "Off", "Strong"], lineart: ["Detail", "Clean", "Detailed"] } },
     { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 3, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
     { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite", "watercolor"] },
     { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 3, step: 0.05, not: ["lineart"], labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
@@ -20,7 +20,7 @@
     { k: "length", label: "Stroke length", lo: "Short", hi: "Long", min: 0.2, max: 3.5, step: 0.05, strokes: true },
     { k: "curve", label: "Strokes follow the shapes", lo: "Straight", hi: "Curvy", min: 0, max: 2.5, step: 0.05, strokes: true },
     { k: "coverage", label: "Coverage", lo: "Sparse", hi: "Dense", min: 0.4, max: 2.2, step: 0.05, strokes: true },
-    { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05, not: ["lineart"] },
+    { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05, not: ["lineart"], inert: ["comic", "outline", "graphite", "stencil"] },
     { k: "lines", label: "Outlines", lo: "None", hi: "Strong", min: 0, max: 3, step: 0.05, lines: true },
     { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.3, max: 4, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
   ];
@@ -220,6 +220,12 @@
         return own ? own[i] : [sl.label, sl.lo, sl.hi][i];
       },
       paintLook() { return this.PAINT_LOOKS.find((l) => l.id === (this.paint && this.paint.look)) || this.PAINT_LOOKS[0]; },
+      // a slider shown with every look of its kind that this look doesn't use (found by painting each look with the
+      // slider at both ends): greyed out with a zigzag through it, and why in its tooltip
+      paintInert(sl) {
+        const lk = this.paintLook();
+        return sl.inert && (sl.inert.includes(lk.kind) || sl.inert.includes(lk.id)) ? `${lk.label} doesn't use ${sl.label}: it has no effect on this look` : "";
+      },
       paintShows(sl) {  // a slider that this look uses
         const lk = this.paintLook(), k = lk.kind;
         if (sl.kinds) return sl.kinds.includes(k);

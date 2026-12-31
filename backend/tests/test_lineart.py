@@ -226,3 +226,29 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
 """
     r = _run(js)
     assert r["rough"] > r["mid"] * 1.6 and r["mid"] > r["smooth"] * 1.8, r  # (before: only the canvas weave changed, ×1.5)
+
+
+def test_unused_sliders_are_greyed_out():
+    """Paint: a slider shown with a look that doesn't use it is greyed out with a zigzag (Mac: "it should be grayed out
+    with the zigzag line through it"). Detail does nothing in the hatched looks (Pen and ink…), Variation nothing in
+    Stencil: painted with each slider at both ends, the picture stays the same, so they're marked inert."""
+    if not shutil.which("node"):
+        return
+    js = FAKE + f"require({json.dumps(str(R / 'paint_engine.js'))});\n" + _picture_js() + """
+const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
+(async () => {
+  const diff = async (look, k, lo, hi) => {
+    const a = (await L.render(A, look, Object.assign({}, L.DEFAULTS, { [k]: lo }), W, H)).img.data;
+    const b = (await L.render(A, look, Object.assign({}, L.DEFAULTS, { [k]: hi }), W, H)).img.data;
+    let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length;
+  };
+  console.log(JSON.stringify({ inkDetail: await diff("ink", "detail", 0, 1.5), stencilVar: await diff("stencil", "variation", 0, 1),
+                               oilDetail: await diff("oil", "detail", 0, 1.5) }));
+})();
+"""
+    r = _run(js)
+    assert r["inkDetail"] == 0 and r["stencilVar"] == 0 and r["oilDetail"] > 1, r
+    tool = (R / "paint_tool.js").read_text()
+    assert 'k: "detail"' in tool and 'inert: ["engrave"]' in tool and '"stencil"] }' in tool
+    html = (R / "index.html").read_text()
+    assert html.count("paintInert(sl)") >= 4 and ".paint-slider.inert::after" in (R / "style.css").read_text()
