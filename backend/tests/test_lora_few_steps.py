@@ -21,7 +21,8 @@ def test_wired():
     assert '"nsfw_auto", "few_steps")' in lo and 'facts["few_steps"] = few' in lo
     js = (root / "app" / "renderer" / "app.js").read_text()
     assert "loraTurboApply(name) {" in js and 'm.family !== "moss" || row.family !== "moss"' in js
-    assert "Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: dt ? dt.sampler : \"er_sde\" })" in js
+    assert "Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: smp })" in js
+    assert 'const smp = dt ? dt.sampler : /dmd/i.test(name) ? "flow_euler" : "er_sde";' in js  # (DMD: plain Euler)
     assert js.count("this.loraTurboApply(") >= 2  # (both ways of adding a LoRA)
 
 

@@ -1876,6 +1876,21 @@ const CHECK = `
         if (vm.inPrompt("stone_ski") || !vm.inPrompt("shared")) window.__errors.push("create-lora-trigger-out: " + vm.form.prompt);
         vm.activeTriggers = old; vm.form.loras = []; vm.form.prompt = "";
       }],
+      ["create-turbo-ranked", async (vm) => {  // ⚡ Dirty-MossV3: its turbo LoRAs in the tested order, the best one on
+        vm.queue = []; vm.error = ""; vm.tab = "create";
+        const id = "local:/x/Dirty-MossV3-CONVROT8.safetensors";
+        localStorage.removeItem("protoart.turboOff." + id);
+        const t1 = "moss_sft_4step_chk39000_rank_64_lora_comfyui", t2 = "moss_image_sft_4step_v2.0_rank1_bf16", t3 = "moss_base_8steps_dmd2_lora";
+        vm.models = [...vm.models.filter((m) => m.id !== id), { id, label: "Dirty-MossV3-CONVROT8 (your MOSS-Image file)", family: "moss", engine: "mlx",
+                     cached: true, own_moss: "base", defaults: { width: 1024, height: 1024, steps: 30, cfg: 5 } }];
+        vm.loras = [...(vm.loras || []).filter((l) => ![t1, t2, t3].includes(l.name)), { name: t3, family: "moss", few_steps: 8 },
+                    { name: t2, family: "moss", few_steps: 4 }, { name: t1, family: "moss", few_steps: 4 }];
+        vm.form.loras = []; vm.form.model = id; await vm.onModelChange(); await vm.$nextTick();
+        const names = vm.form.loras.map((l) => l.name).slice(0, 3);
+        if (names.join() !== [t1, t2, t3].join()) window.__errors.push("create-turbo-ranked: order " + names.join(","));
+        if (vm.form.loras[0].on === false || vm.form.steps !== 4 || vm.form.loras.slice(1, 3).some((l) => l.on !== false)) window.__errors.push("create-turbo-ranked: the best one isn't the one on (" + vm.form.steps + ")");
+        vm.form.loras = []; vm.models = vm.models.filter((m) => m.id !== id); vm.form.model = "sdxl";
+      }],
       ["create-turbo-defaults", async (vm) => {  // ⚡ MOSS-Image · Base: its 8-step turbo by default; SDXL: DMD2 offered, off
         vm.queue = []; vm.error = ""; vm.tab = "create"; vm.ptool = ""; localStorage.removeItem("protoart.turboOff.moss_base_mlx");
         const base = "moss_base_8steps_dmd2_lora", dmd = "dmd2_sdxl_4step_lora_fp16";

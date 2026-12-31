@@ -28,3 +28,21 @@ def test_time_embedding_2_is_1():
     assert moss_lora.split_targets(m, "time_embedding.2", _resolve, _get) == [(m, "time_embedding.1", "lin1")]
     assert moss_lora.split_targets(m, "time_embedding.0", _resolve, _get) == [(m, "time_embedding.0", "lin0")]
     assert moss_lora.split_targets(m, "nothing.here", _resolve, _get) == []
+
+
+def test_wrapped_layer_still_has_weight():
+    """OmniTurbo also changes time_embedding.0, and moss-image-mlx reads time_embedding[0].weight.dtype: a wrapped
+    layer must still answer .weight (Mac: "'LoRALinear' object has no attribute 'weight'")."""
+    import moss_lora
+
+    class Lin:
+        weight = "w"
+
+    class Wrap:
+        def __init__(self, base):
+            self.base = base
+
+    moss_lora.wrapper_weight(Wrap)
+    assert Wrap(Wrap(Lin())).weight == "w"
+    src = (Path(__file__).resolve().parents[1] / "moss_worker.py").read_text()
+    assert "moss_lora.wrapper_weight(mlora.LoRALinear)" in src

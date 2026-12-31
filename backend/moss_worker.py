@@ -91,6 +91,7 @@ class Worker:
             # moss_lora reads the LoRA / PEFT / LoKr formats moss-image-mlx doesn't
             import moss_image_mlx.lora as mlora
             import moss_lora
+            moss_lora.wrapper_weight(mlora.LoRALinear)  # (a LoRA on the time embedding: .weight still answers)
             if not getattr(mlora, "_protoart_any", False):
                 plain = mlora.apply_lora
 

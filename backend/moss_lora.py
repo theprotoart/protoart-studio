@@ -70,6 +70,7 @@ def apply(model, path, strength=1.0, dtype=None, group="user"):
     from moss_image_mlx.lora import LoRALinear, _get, _resolve, _set
 
     dtype = dtype or mx.bfloat16
+    wrapper_weight(LoRALinear)
 
     class LoKrLinear(nn.Module):
         def __init__(self, base, w1, w2, scale, rows=None):
@@ -79,6 +80,8 @@ def apply(model, path, strength=1.0, dtype=None, group="user"):
             self.scale = scale
             self.base_scale = scale
             self.group = group
+
+        weight = property(lambda self: self.base.weight)  # (as wrapper_weight)
 
         def __call__(self, x):
             y = self.base(x)
@@ -154,6 +157,14 @@ def apply(model, path, strength=1.0, dtype=None, group="user"):
 # Layers the original (PyTorch) MOSS-Image keeps fused that the MLX port splits: an adapter made for the fused layer
 # is cut into one piece per part, in this order (its output rows are q's, then k's, then v's).
 FUSED = {"qkv": ("q", "k", "v")}
+
+
+def wrapper_weight(cls):
+    """A wrapped layer still answers `.weight` (its own layer's): moss-image-mlx reads time_embedding[0].weight.dtype,
+    and a LoRA on the time embedding (OmniTurbo…) made that "'LoRALinear' object has no attribute 'weight'"."""
+    if not isinstance(cls.__dict__.get("weight"), property):
+        cls.weight = property(lambda self: self.base.weight)
+    return cls
 
 
 def split_targets(model, name, resolve, get):

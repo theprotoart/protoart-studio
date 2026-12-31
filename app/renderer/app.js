@@ -378,6 +378,12 @@ const DEFAULT_TURBO = {
 // ⚡ SDXL in 4 steps with DMD2 (tianweiy; CC BY-NC-SA 4.0: non-commercial): offered next to ⚡ Fast, never on by default
 const SDXL_DMD2 = { name: "dmd2_sdxl_4step_lora_fp16", hf: { repo: "tianweiy/DMD2", file: "dmd2_sdxl_4step_lora_fp16.safetensors" },
                     steps: 4, cfg: 1, sampler: "lcm", mb: 394 };
+// ⚡ the turbo LoRAs in the order they did best for a model, from side-by-side tests on the same seed and prompt (the
+// first one on this Mac is the default; the rest follow in this order at the top of the LoRA list, switched off)
+const TURBO_RANK = [
+  // Dirty-MossV3 (CONVROT8), Dec 31 2026: 1 SFT 4-step chk39000 (rank 64), 2 SFT Mini 4-step, 3 Base 8-step DMD2
+  { model: /dirty[-_ ]?moss[-_ ]?v3/i, order: [/moss_sft_4step_chk39000/i, /moss_image_sft_4step/i, /moss_base_8steps_dmd2|8-steps?-dmd/i] },
+];
 const KROMOSS_TURBO = "opd-priming-8-steps-dmd-lora_cfg-static_46000";  // 🧪 Kromoss's 8-step LoRA (lodestones, Apache-2.0)
 const SAMPLER_PICKS = {  // the 3 fastest and the 3 best-quality samplers for each model type (no sampler in both)
   sd15: { fast: ["unipc", "dpmpp_2m_karras", "dpmpp_2m_ays"], quality: ["dpmpp_sde_karras", "dpmpp_2m_sde_karras", "dpmpp_3m_sde_exp"] },
@@ -2684,6 +2690,7 @@ const protoartApp = createApp({
               "<b>✏️ Edit with words on any MOSS-Image model</b>: MOSS-Image Base, Kromoss and your own MOSS-Image files are in Edit with words' model list (Image to image and Chain), each with its turbo: 4 steps (MOSS-Image) or 8 (Base and Base-style files) instead of 30.",
               "<b>⛓ Chain</b>: <b>▾ Fold all</b> next to Simple view folds every step to its title bar (double-click a step's title to fold just that one). 🌀 Hidden picture accepts your own FLUX.2 Klein files and readers.",
               "<b>✕ on a LoRA</b> also takes its trigger words (a person's name, a style word) out of the prompt, unless another LoRA in the list uses them; ↶ undo brings them back.",
+              "<b>⚡ Best turbo first</b>: for Dirty-MossV3 the turbo LoRAs are listed in the order they did best in side-by-side tests (SFT 4-step chk39000, then the SFT Mini 4-step, then Base's 8-step DMD2), and the best one on your Mac is on by default.",
               "<b>⚡ Pick your turbo LoRA</b> (Create, MOSS-Image models): every few-step LoRA for MOSS-Image on your Mac (Base's 8-step DMD, the 4-step mini, OmniTurbo…) is put at the top of the LoRA list with its switch, the default one on. Switch another on to try it: the others go off and its steps, guidance 1 and sampler are set; all off gives the model's full steps. 📚 The Library's picture info shows which turbo made it (⚡ Turbo: name, steps, guidance, sampler).",
               "<b>✨ Enhance with Dory 4B</b> (NVIDIA, experimental: pick it in Create → ✨ Enhance → ✍️ Writes with, or Settings → ✨ Enhance): a small 4B prompt writer that fits 8 GB Macs. Dory runs its middle layers twice per word, which ordinary llama.cpp can't do yet, so Set up builds NVIDIA's llama.cpp branch on your Mac (it needs Apple's command line tools and cmake; it tells you if they're missing) and downloads NVIDIA's 3.7 GB file, checked against NVIDIA's fingerprint. Commercial use allowed (OpenMDW).",
               "<b>🎯 Pick colours for a shape</b> (Fill a shape and 🌀 Hidden picture → Your own → Turn it into a black shape, in Image to image and Chain): press <b>🎯 ＋</b> and click the picture to add that colour to the threshold's shape, or <b>🎯 −</b> to take one out; <b>Fuzziness</b> sets how close a colour has to be. Each picked colour shows as a little swatch (click one to forget it).",
@@ -8528,16 +8535,39 @@ const protoartApp = createApp({
       if (!row || !row.few_steps || !m || m.family !== "moss" || row.family !== "moss") return;
       const others = this.form.loras.filter((l) => l.name !== name && ((this.loras || []).find((x) => x.name === l.name) || {}).few_steps);
       const dt = Object.values(DEFAULT_TURBO).find((t) => t.match.test(name));  // (its own sampler: Base's turbo is Euler)
-      Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: dt ? dt.sampler : "er_sde" });
-      this.status = `⚡ ${name}: ${row.few_steps} steps, guidance 1, ER-SDE (its makers' settings; about 1 megapixel, e.g. 832 × 1248)`
+      const smp = dt ? dt.sampler : /dmd/i.test(name) ? "flow_euler" : "er_sde";  // (DMD LoRAs: plain Euler)
+      Object.assign(this.form, { steps: row.few_steps, cfg: 1, sampler: smp });
+      this.status = `⚡ ${name}: ${row.few_steps} steps, guidance 1, ${smp === "er_sde" ? "ER-SDE" : "Euler"} (its makers' settings; about 1 megapixel, e.g. 832 × 1248)`
         + (others.length ? `. Take out ${others.map((l) => l.name).join(", ")}: use one turbo LoRA at a time, not together` : "");
+    },
+    turboRank(m = this.currentModel) {  // ⚡ the tested order of turbo LoRAs for this model (TURBO_RANK), or null
+      if (!m) return null;
+      const r = TURBO_RANK.find((x) => x.model.test(m.label || "") || x.model.test(m.path || "") || x.model.test(m.id || ""));
+      return r ? r.order : null;
+    },
+    turboRankOf(name, m = this.currentModel) {  // its place in that order (unranked ones after)
+      const order = this.turboRank(m) || [];
+      const i = order.findIndex((re) => re.test(name));
+      return i < 0 ? order.length : i;
     },
     turboFor(m = this.currentModel) {
       if (!m) return null;
+      const order = this.turboRank(m);
+      if (order) {  // ⚡ the best-tested turbo LoRA on this Mac, as this model's default
+        for (const re of order) {
+          const row = (this.loras || []).find((l) => l.family === "moss" && l.few_steps && re.test(l.name));
+          if (row) {
+            const esc = row.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            return { name: row.name, match: new RegExp("^" + esc + "$"), steps: row.few_steps, cfg: 1,
+                     sampler: /dmd/i.test(row.name) ? "flow_euler" : "er_sde",  // (a DMD LoRA was distilled for plain Euler)
+                     mb: Math.round(row.size_mb || 0), off: "protoart.turboOff." + m.id, label: `${row.few_steps}-step turbo (best tested)` };
+          }
+        }
+      }
       if (DEFAULT_TURBO[m.id]) return DEFAULT_TURBO[m.id];
       // 🧩 your own MOSS-Image Base-style file (Dirty Kromoss…): MOSS-Image Base's 8-step turbo fits it (its makers: Euler
       // or ER-SDE, 6–12 steps, CFG 1); on by default like Base's, off for that file with ✕
-      if (m.own_moss === "base") return { ...DEFAULT_TURBO.moss_base_mlx, sampler: "er_sde", off: "protoart.turboOff." + m.id };
+      if (m.own_moss === "base") return { ...DEFAULT_TURBO.moss_base_mlx, off: "protoart.turboOff." + m.id };  // (its Euler: ER-SDE's fresh noise each step blotched DMD pictures)
       return null;
     },
     // ⚡ Edit with words on a MOSS-Image model: its turbo too (4 or 8 steps instead of 30), unless turned off for it
@@ -8610,7 +8640,8 @@ const protoartApp = createApp({
       const have = new Set(this.form.loras.map((l) => l.name));
       const add = rows.filter((r) => !have.has(r.name)).map((r) => ({ name: r.name, weight: 1.0, on: false, turbo: true }));
       for (const l of this.form.loras) if (rows.some((r) => r.name === l.name)) { l.turbo = true; if (onName && l.name !== onName) l.on = false; }
-      const turbo = [...this.form.loras.filter((l) => l.turbo), ...add], rest = this.form.loras.filter((l) => !l.turbo);
+      const turbo = [...this.form.loras.filter((l) => l.turbo), ...add].sort((a, b) => this.turboRankOf(a.name) - this.turboRankOf(b.name)),
+        rest = this.form.loras.filter((l) => !l.turbo);
       this.form.loras = [...turbo, ...rest];  // (the turbo ones at the top)
     },
     loraOnSet(l, on) {  // a LoRA's switch (a turbo one: the others off, its steps; all off: the model's own steps)
