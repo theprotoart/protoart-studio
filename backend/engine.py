@@ -5886,6 +5886,14 @@ class Engine:
         prompt = (args.get("prompt") or "").strip()
         if not prompt:
             raise UserError("Type a prompt first.")
+        import time as _t
+        _t0 = _t.time()
+        out = self._enhance_prompt(args, prompt)
+        # (Dec 31 2026: "the prompt enhance took that long", and the log didn't say which writer or how long)
+        print(f"[timing] ✨ prompt written by {out.get('by')} in {_t.time() - _t0:.1f}s", flush=True)
+        return out
+
+    def _enhance_prompt(self, args, prompt):
         family = args.get("family")
         if not family and args.get("model"):
             family = (all_models().get(args["model"]) or {}).get("family")
