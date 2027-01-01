@@ -5907,7 +5907,7 @@ class Engine:
         if style == "lettering" and not pe.wants_text(prompt):
             style = "natural"  # MOSS-Image: no invented signs and posters when the prompt asks for no words
         w, h = int(args.get("width") or 1024), int(args.get("height") or 1024)
-        angle = random.choice(pe.ANGLES) if style in ("natural", "zimage", "h3", "tags", "lettering") else None  # new ideas each press
+        angle = random.choice(pe.ANGLES) if style in ("natural", "zimage", "h3", "tags", "lettering", "video") else None  # new ideas each press
         if len(prompt.split()) > 60:
             angle = None  # an already detailed prompt is polished, not given a new idea
         text, by = None, "small"
@@ -5916,7 +5916,7 @@ class Engine:
         writer = str(args.get("writer") or "auto")  # Settings → ✨ Enhance writes with
         import ollama_writer
         import zengineer
-        GENERAL = ("natural", "zimage", "h3", "lettering", "tags", "contrast", "contrast_tags")
+        GENERAL = ("natural", "zimage", "h3", "lettering", "tags", "contrast", "contrast_tags", "video")
         zm = zengineer.MODELS.get(writer)
         if zm and (style in ("natural", "zimage") or (zm.get("general") and style in GENERAL)):
             # Z-Engineer (V4 / V6): a 4B model trained only to write image prompts (paragraphs: not for SD tags);
@@ -5950,7 +5950,7 @@ class Engine:
                 if self.cancel_event.is_set():
                     raise Cancelled()
                 self.emit({"type": "status", "msg": f"Ollama: {e} Using the built-in writer instead."})
-        if text is None and writer != "small" and style in ("natural", "zimage", "h3", "lettering", "tags", "contrast", "contrast_tags") \
+        if text is None and writer != "small" and style in ("natural", "zimage", "h3", "lettering", "tags", "contrast", "contrast_tags", "video") \
                 and vlm.ready() and not args.get("quick"):
             # the bigger model (Qwen3.5 4B, already on this Mac as the picture reader) is far more inventive
             # than the 0.5B / 1.5B enhancer, which tends to repeat the prompt's own words
@@ -6606,8 +6606,8 @@ class Engine:
             done = {}
             for i, p in enumerate(prompts):
                 if p not in done:
-                    done[p] = self.enhance_prompt({"prompt": p, "width": width, "height": height,
-                                                   "family": family})["prompt"]
+                    done[p] = self.enhance_prompt({"prompt": p, "width": width, "height": height, "family": family,
+                                                   "writer": args.get("enhance_writer") or "auto"})["prompt"]
                     self.emit({"type": "enhanced_prompt", "prompt": done[p], "original": p})
                 prompts[i] = done[p]
         if layout:

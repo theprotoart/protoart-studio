@@ -1107,3 +1107,8 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 
 /* 🩹 the results pane is redrawn every few seconds (app.js mounted: blank pane on small Macs) */
 .output.repaint-nudge { transform: translateZ(0); }
+/* ✍️ the writer menu beside ✨ enhance in Image to image, Chain's steps and Video (the same choice as Create's) */
+.i2i-writer, .fn-writer, .vid-writer { display: inline-flex; margin-top: 0; }
+.i2i-writer select, .vid-writer select { max-width: 220px; font-size: 12px; }
+.fn-writer select { max-width: 170px; font-size: 11px; }
+.vid-enhance { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }

@@ -102,7 +102,7 @@
                model: s.model || "h3", h3prec: ["8bit", "bf16"].includes(s.h3prec) ? s.h3prec : "4bit", h3dec: ["sol", "crisp"].includes(s.h3dec) ? s.h3dec : "", msize: s.msize || "", mseconds: +s.mseconds || 5, mquality: s.mquality === "best" ? "best" : "fast",
                mods: Array.isArray(s.mods) ? s.mods : [],  // 🧬 RefMods in this clip: [{path, name, strength, copies}]
                modList: null, modMsg: "",  // 🧬 the RefMods folder's files (refmod_list)
-               loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "", loraBusy: false, loraMsg: "",
+               loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "", loraBusy: false, loraMsg: "", enhancing: false, promptUndo: null, _enhTo: null,
                // ✕ clips taken off this screen (they stay in the Library): all up to this Library id, and single ones
                hideUpTo: +s.hideUpTo || 0, hidden: Array.isArray(s.hidden) ? s.hidden : [] },  // 🎚 your MiniMax-H3 LoRAs [{name, weight}]
       };
@@ -170,6 +170,22 @@
         return (this.loras || []).filter((l) => l.family === "h3" && !on.has(l.name));
       },
       vidLoraIsSpeed(name) { return Logic.isSpeedLora(name); },
+      async vidEnhance() {  // ✨ a fuller clip description for MiniMax-H3 video, by the writer picked in ✨ Enhance
+        const v = this.vid, mine = (v.prompt || "").trim();
+        if (!mine || v.enhancing) return;
+        const again = v.promptUndo != null && v._enhTo === v.prompt;  // pressed again: another take on YOUR words
+        v.enhancing = true;
+        try {
+          const [w, h] = String(v.size || "1024x576").split("x").map(Number);
+          const res = await this.runJob("enhance_prompt", { prompt: again ? v.promptUndo : mine, width: w || 1024, height: h || 576,
+                                                            family: "video", writer: this.enhanceWriter, job_tab: "video" });
+          if (res && res.prompt) {
+            if (!again) v.promptUndo = v.prompt;
+            v.prompt = res.prompt; v._enhTo = res.prompt;
+            this.vidSave();
+          }
+        } finally { v.enhancing = false; }
+      },
       async vidLoraRefresh() {  // ↻ a LoRA just dropped in a folder (or in h3-video/loras) shows without restarting
         this.vid.loraBusy = true; this.vid.loraMsg = "";
         const before = this.vidLoraChoices().length;

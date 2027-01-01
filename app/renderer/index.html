@@ -2686,6 +2686,12 @@
                 <button class="link small" :disabled="flow.running || !!n.enhancing || !(n.prompt || '').trim() && !(form.prompt || '').trim()" @click="flowEnhance(n)"
                         :title="n.type === 'edit' ? 'Turn a quick note into a clear instruction for the edit model (on this Mac)' : 'Write a fuller prompt for this step\'s model from your words (on this Mac): tags for SD 1.5 / SDXL, sentences for the others. Press again for another take'">{{ n.enhancing ? '✨ writing…' : '✨ Enhance' }}</button>
                 <button v-if="n.promptUndo != null && !n.enhancing" class="link small" @click="n.prompt = n.promptUndo; n.promptUndo = null; flowSave()" title="Put your own words back">↩ undo</button>
+                <span class="enh-writer fn-writer" @vue:mounted="zeng || loadZeng()"><span class="hint">✍️</span>
+            <select :value="enhanceWriter" @change="enhWriterPick($event.target.value)" title="Which model writes the enhanced prompt: the same choice as Create's ✨ Enhance and Settings → ✨ Enhance (Gemma 4, Z-Engineer, Fable, Dory…)">
+              <option value="auto">Automatic</option>
+              <option value="small">The small fast model</option>
+              <option v-for="z in (zeng || [])" :key="z.id" :value="z.id" :disabled="!z.enough_ram">{{ z.label }}{{ z.ready ? '' : ' · set up (~' + Math.round(z.keep_gb) + ' GB)' }}{{ z.enough_ram ? '' : ' · needs ' + z.min_ram + ' GB' }}</option>
+            </select></span>
               </div>
               <div v-if="['make', 'redraw', 'hires', 'facedetail', 'edit'].includes(n.type) && flowAdv(n)" class="fn-loras">
                 <span v-for="(l, li) in n.loras" :key="l.name" class="fn-lora" :title="'LoRA ' + l.name"><span class="nm">{{ l.name }}</span>
@@ -2946,6 +2952,17 @@
       <label class="vid-label" for="vid-prompt">{{ vid.cont ? 'What happens next' : 'Describe the clip' }}</label>
       <textarea id="vid-prompt" v-model="vid.prompt" rows="4" @change="vidSave()"
         placeholder="What happens and how the camera moves, the light and the style, and what it sounds like: “she says …” in quotes, music, sounds."></textarea>
+      <div class="row small vid-enhance">
+        <button class="link" @click="vidEnhance" :disabled="!vid.prompt.trim() || vid.enhancing"
+                title="Turn a quick idea into a full clip description (what happens, the camera, the light, the sound), on this Mac">{{ vid.enhancing ? '✨ writing…' : '✨ enhance now' }}</button>
+        <button v-if="vid.promptUndo != null && !vid.enhancing" class="link" @click="vid.prompt = vid.promptUndo; vid.promptUndo = null; vidSave()">↩ undo</button>
+        <span class="enh-writer vid-writer" @vue:mounted="zeng || loadZeng()"><span class="hint">✍️</span>
+            <select :value="enhanceWriter" @change="enhWriterPick($event.target.value)" title="Which model writes the enhanced prompt: the same choice as Create's ✨ Enhance and Settings → ✨ Enhance (Gemma 4, Z-Engineer, Fable, Dory…)">
+              <option value="auto">Automatic</option>
+              <option value="small">The small fast model</option>
+              <option v-for="z in (zeng || [])" :key="z.id" :value="z.id" :disabled="!z.enough_ram">{{ z.label }}{{ z.ready ? '' : ' · set up (~' + Math.round(z.keep_gb) + ' GB)' }}{{ z.enough_ram ? '' : ' · needs ' + z.min_ram + ' GB' }}</option>
+            </select></span>
+      </div>
       <div v-if="vidMore()" class="vid-row"><span class="vid-label">Quality</span>
         <div class="seg mod-seg">
           <button :class="{on: vid.mquality !== 'best'}" @click="vid.mquality = 'fast'; vidSave()"
@@ -7764,6 +7781,12 @@
                   title="Turn a quick note (“more of the street”) into a clear description of what should fill the new space, in the plain sentences FLUX.2 understands">✨ enhance now</button>
           <button v-if="undoPrompt" class="link" @click="form.prompt = undoPrompt; undoPrompt = null">↩ undo</button>
           <span class="hint">FLUX.2 reads plain sentences: describe what goes around the picture</span>
+          <span class="enh-writer i2i-writer" @vue:mounted="zeng || loadZeng()"><span class="hint">✍️</span>
+            <select :value="enhanceWriter" @change="enhWriterPick($event.target.value)" title="Which model writes the enhanced prompt: the same choice as Create's ✨ Enhance and Settings → ✨ Enhance (Gemma 4, Z-Engineer, Fable, Dory…)">
+              <option value="auto">Automatic</option>
+              <option value="small">The small fast model</option>
+              <option v-for="z in (zeng || [])" :key="z.id" :value="z.id" :disabled="!z.enough_ram">{{ z.label }}{{ z.ready ? '' : ' · set up (~' + Math.round(z.keep_gb) + ' GB)' }}{{ z.enough_ram ? '' : ' · needs ' + z.min_ram + ' GB' }}</option>
+            </select></span>
         </div>
         <div v-if="form.i2i_mode !== 'outpaint' || !i2iUsesKlein" class="row small i2i-enhance">
           <button class="link" @click="suggestI2iPrompt" :disabled="!form.init_image || i2iSuggesting"
@@ -7776,6 +7799,12 @@
             <input type="checkbox" v-model="form.enhance_prompt"> ✨ Enhance prompt when generating</label>
           <button class="link" @click="enhanceNow" :disabled="!form.prompt.trim()" title="Rewrite the prompt now, so you can read and edit it first">enhance now</button>
           <button class="link" @click="enhanceNow('contrast')" :disabled="!form.prompt.trim()" title="Suggests the same scene turned into its striking opposite (summer → winter after light snowfall, a waterfall → frozen ice). ↩ undo puts your prompt back">🔄 contrast</button>
+          <span class="enh-writer i2i-writer" @vue:mounted="zeng || loadZeng()"><span class="hint">✍️</span>
+            <select :value="enhanceWriter" @change="enhWriterPick($event.target.value)" title="Which model writes the enhanced prompt: the same choice as Create's ✨ Enhance and Settings → ✨ Enhance (Gemma 4, Z-Engineer, Fable, Dory…)">
+              <option value="auto">Automatic</option>
+              <option value="small">The small fast model</option>
+              <option v-for="z in (zeng || [])" :key="z.id" :value="z.id" :disabled="!z.enough_ram">{{ z.label }}{{ z.ready ? '' : ' · set up (~' + Math.round(z.keep_gb) + ' GB)' }}{{ z.enough_ram ? '' : ' · needs ' + z.min_ram + ' GB' }}</option>
+            </select></span>
         </div>
         <div v-if="lastEnhanced && form.i2i_mode !== 'edit'" class="enhanced-note">
           <span class="hint">Enhanced:</span> {{ lastEnhanced.prompt }}
@@ -7787,6 +7816,12 @@
                   title="Turn a quick note (“red jacket”) into one clear editing instruction that says what to change and what to keep">✨ enhance now</button>
           <button v-if="undoPrompt" class="link" @click="form.prompt = undoPrompt; undoPrompt = null">↩ undo</button>
           <span class="hint">makes the instruction clearer</span>
+          <span class="enh-writer i2i-writer" @vue:mounted="zeng || loadZeng()"><span class="hint">✍️</span>
+            <select :value="enhanceWriter" @change="enhWriterPick($event.target.value)" title="Which model writes the enhanced prompt: the same choice as Create's ✨ Enhance and Settings → ✨ Enhance (Gemma 4, Z-Engineer, Fable, Dory…)">
+              <option value="auto">Automatic</option>
+              <option value="small">The small fast model</option>
+              <option v-for="z in (zeng || [])" :key="z.id" :value="z.id" :disabled="!z.enough_ram">{{ z.label }}{{ z.ready ? '' : ' · set up (~' + Math.round(z.keep_gb) + ' GB)' }}{{ z.enough_ram ? '' : ' · needs ' + z.min_ram + ' GB' }}</option>
+            </select></span>
         </div>
         <div class="row small prompt-presets">
           <span class="hint">📒 My prompts</span>

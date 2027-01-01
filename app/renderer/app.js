@@ -185,6 +185,9 @@ function call(cmd, args = {}) {
       && typeof loadJSON === "function" && loadJSON("protoart.fastDefault", true) === false)
     plainArgs.step_reuse = false, plainArgs.fit_memory = false;  // 📐 nor drawing smaller + 🌾 Steppe
   if (cmd === "generate" && plainArgs.fit_draw === false) plainArgs.fit_memory = false;  // (its own tick, under the size)
+  // ✨ "Enhance every time I press Generate" (Create, Image to image, Chain) writes with the writer picked in ✨ Enhance
+  if (cmd === "generate" && plainArgs.enhance_prompt && !plainArgs.enhance_writer && typeof loadJSON === "function")
+    plainArgs.enhance_writer = loadJSON("protoart.enhanceWriter", "auto");
   // 🔍 Edit with words' detail (Image to image's choice, for every edit: Chain's steps, looks, recipes)
   if (cmd === "edit_words" && plainArgs.edit_detail === undefined && typeof loadJSON === "function")
     plainArgs.edit_detail = loadJSON("protoart.editDetail", "sharp");
@@ -2689,6 +2692,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
+              "<b>✍️ Pick the Enhance writer in every tab</b>: Image to image, each Chain step and Video have a ✍️ menu beside ✨ enhance (the same choice as Create\u2019s). <b>🎬 Video has ✨ enhance now</b>: it turns a quick idea into a full clip description (what happens, the camera, the light and the sound). And \u201cEnhance every time I press Generate\u201d now uses the writer you picked.",
               "<b>💎 Gemma 4 E4B as a prompt writer</b> (Google, Apache 2.0): pick it in Create → ✨ Enhance → ✍️ Writes with, or Settings → ✨ Enhance, then Set up (a one-time ~16 GB download, shrunk to about 5 GB on your Mac). It fits 8 GB Macs and writes careful, well-ordered prompts.",
               "<b>🎬 Video finds your MiniMax-H3 video LoRAs</b> in the video model\u2019s own <b>loras</b> folder (h3-video/loras) as well as your LoRA folders. <b>↻ Refresh</b> next to the LoRA picker shows a LoRA you just added, without restarting. (LoRAs can\u2019t be used with ⚡ Fast draft: pick 🎯 Best motion or 🚀 3 steps.)",
               "<b>✨ Enhance on MOSS-Image no longer invents a poster</b>: it adds signs and lettering only when your prompt asks for words. A long, detailed prompt is polished rather than given a new idea, and LoRA trigger words such as stone_ski are kept.",

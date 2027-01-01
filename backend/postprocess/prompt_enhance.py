@@ -49,6 +49,15 @@ SYSTEM = {
         "for. Any words the picture must show stay exactly as written, in their original language, in double quotes, "
         "and say where they appear. Match the amount of detail to the request: a simple idea stays simple. Plain text "
         "only: no headings, no lists, no commentary. Output only the description."),
+    # 🎬 MiniMax-H3 video (clips with sound): what happens over the few seconds, the camera, and what it sounds like
+    "video": (
+        "You write prompts for MiniMax-H3, a text-to-video model that makes a short clip with sound from plain natural "
+        "English. Expand the user's idea into one description of 3 to 5 sentences: who or what is in the clip and what "
+        "they do from start to finish, then how the camera moves (or that it stays still), the setting, the light and "
+        "the style, then what it sounds like: speech in double quotes with who says it, music, and sounds. Keep "
+        "everything the user asked for, and keep any words in double quotes exactly as written. One continuous shot "
+        "of a few seconds: no scene changes, no lists of shots. Plain text only: no headings, no commentary. Output "
+        "only the description."),
     # MOSS-Image: made for lettering and layouts (signs, posters, covers, labels, infographics)
     "lettering": (
         "You are a graphic designer. Expand a short idea for a poster, sign, cover, label or other picture with "
@@ -273,6 +282,8 @@ def style_for(family, contrast=False):
         return "zimage"
     if family == "h3":  # MiniMax-H3 Image: plain sentences, visible text kept exactly
         return "h3"
+    if family == "video":  # 🎬 MiniMax-H3 video: the action, the camera and the sound
+        return "video"
     return "tags" if tags else "natural"
 
 
@@ -341,7 +352,7 @@ class PromptEnhancer:
 
     def enhance(self, prompt, width=1024, height=1024, cancel_event=None, family="sdxl", contrast=False, angle=None):
         style = style_for(family, contrast)
-        creative = style in ("natural", "zimage", "h3", "tags", "lettering")
+        creative = style in ("natural", "zimage", "h3", "tags", "lettering", "video")
         result = self._enhance_once(prompt, width, height, cancel_event, style, angle if creative else None)
         if creative and repetitive(result, prompt) and not (cancel_event is not None and cancel_event.is_set()):
             # it mostly echoed the prompt or repeated itself: once more, from another angle and a little bolder
@@ -559,7 +570,7 @@ def clean(text, original, style):
         return ", ".join(kept)
     if style == "zimage":
         return keep_triggers(keep_quoted(zimage_tidy(dedupe_sentences(t)), original), original)
-    if style in ("natural", "h3", "lettering", "contrast"):
+    if style in ("natural", "h3", "lettering", "contrast", "video"):
         return keep_triggers(keep_quoted(dedupe_sentences(t), original), original)
     return dedupe_sentences(t)
 
@@ -643,5 +654,7 @@ def vlm_question(prompt, style, shape, angle=None):
             f"\n\nIdea: {prompt}\n(The image is {shape}.{extra})\nAnswer:")
 
 
+EXAMPLES["video"] = EXAMPLES["natural"]
+MORE_EXAMPLES["video"] = MORE_EXAMPLES.get("natural", [])
 EXAMPLES["h3"] = EXAMPLES["natural"]          # (the same kind of answer: plain sentences)
 MORE_EXAMPLES["h3"] = MORE_EXAMPLES.get("natural", [])
