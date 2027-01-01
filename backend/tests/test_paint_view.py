@@ -35,3 +35,12 @@ def test_prompt_reader_clear():
     import os
     html = open(os.path.join(os.path.dirname(__file__), "..", "..", "app", "renderer", "index.html")).read()
     assert "tool.promptText = ''; tool.promptCopied = false" in html
+
+
+def test_lora_rows_keep_width():
+    """The ▲▼ reorder buttons keep their room with one LoRA (hidden), so a second LoRA doesn't narrow the row (Jan 2027)."""
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "app", "renderer")
+    html = open(os.path.join(root, "index.html")).read()
+    assert html.count('<span class="lora-tail"><span class="lora-mvs" :class="{ghosted:') == 4
+    assert ".lora-mvs.ghosted { visibility: hidden; }" in open(os.path.join(root, "style.css")).read()

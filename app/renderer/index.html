@@ -1028,7 +1028,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num" title="How strongly this LoRA is used (1 = full, 0.5 = half)">
-          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="loraRemove(i)" title="Remove" aria-label="Remove">✕</button></span>
+          <span class="lora-tail"><span class="lora-mvs" :class="{ghosted: form.loras.length < 2}"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></span><button class="ghost lora-x" @click="loraRemove(i)" title="Remove" aria-label="Remove">✕</button></span>
         </div>
         <div class="lora-default-row">
           <button class="link small-link" :class="{on: loraDefaultWeight(l.name) === l.weight}" @click="setLoraDefaultWeight(l.name, l.weight)"
@@ -6657,7 +6657,7 @@
             <span class="l-name" :title="detLorasOff().includes(l) ? l.name + ': not for the engine picked now, so it isn\'t used' : l.name">{{ l.name }}</span>
             <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" :aria-label="'Strength of ' + l.name">
             <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="edit-lora-num" title="Strength: 1 = full, 0 = off">
-            <span class="lora-tail"><template v-if="det.loras.length > 1"><button class="link small lora-mv" :disabled="i === 0" @click="loraMove(det.loras, i, -1)" aria-label="Move up">▲</button><button class="link small lora-mv" :disabled="i === det.loras.length - 1" @click="loraMove(det.loras, i, 1)" aria-label="Move down">▼</button></template><button class="link small" @click="det.loras.splice(i, 1)" title="Take this LoRA off">✕</button></span>
+            <span class="lora-tail"><span class="lora-mvs" :class="{ghosted: det.loras.length < 2}"><button class="link small lora-mv" :disabled="i === 0" @click="loraMove(det.loras, i, -1)" aria-label="Move up">▲</button><button class="link small lora-mv" :disabled="i === det.loras.length - 1" @click="loraMove(det.loras, i, 1)" aria-label="Move down">▼</button></span><button class="link small" @click="det.loras.splice(i, 1)" title="Take this LoRA off">✕</button></span>
           </div>
           <select @change="detLoraAdd($event.target.value); $event.target.value = ''" :disabled="!detLoraChoices().length" aria-label="Add a LoRA">
             <option value="">{{ detLoraChoices().length ? '＋ LoRA…' : 'No ' + (det.loras.length ? 'more ' : '') + ({zimage: 'Z-Image', flux: 'FLUX.1', sd15: 'SD 1.5', sdxl: 'SDXL'}[detEngineFamily()] || '') + ' LoRAs on this Mac' }}</option>
@@ -7640,7 +7640,7 @@
             <span class="l-name" :title="l.name">{{ l.name }}</span>
             <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight" :aria-label="'Strength of ' + l.name">
             <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="edit-lora-num" title="Strength: 1 = full, 0 = off">
-            <span class="lora-tail"><template v-if="form.edit_loras.length > 1"><button class="link small lora-mv" :disabled="li === 0" @click="loraMove(form.edit_loras, li, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="link small lora-mv" :disabled="li === form.edit_loras.length - 1" @click="loraMove(form.edit_loras, li, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="link small" @click="form.edit_loras.splice(li, 1)" title="Take this LoRA off">✕</button></span>
+            <span class="lora-tail"><span class="lora-mvs" :class="{ghosted: form.edit_loras.length < 2}"><button class="link small lora-mv" :disabled="li === 0" @click="loraMove(form.edit_loras, li, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="link small lora-mv" :disabled="li === form.edit_loras.length - 1" @click="loraMove(form.edit_loras, li, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></span><button class="link small" @click="form.edit_loras.splice(li, 1)" title="Take this LoRA off">✕</button></span>
           </div>
           <select v-model="editLoraPick" @change="editLoraAdd(editLoraPick)" :disabled="!editLoraOptions().length"
                   :title="editLoraOptions().length ? 'Your LoRAs made for this edit model' : 'No more LoRAs of this edit model\'s type on this Mac'">
@@ -7659,7 +7659,7 @@
           <span class="lora-name" :title="l.name">{{ l.name }}</span>
           <input type="range" min="-10" max="10" step="0.05" v-model.number="l.weight">
           <input type="number" min="-10" max="10" step="0.05" v-model.number="l.weight" class="num">
-          <span class="lora-tail"><template v-if="form.loras.length > 1"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></template><button class="ghost lora-x" @click="loraRemove(i)" title="Remove" aria-label="Remove">✕</button></span>
+          <span class="lora-tail"><span class="lora-mvs" :class="{ghosted: form.loras.length < 2}"><button class="ghost lora-mv" :disabled="i === 0" @click="loraMove(form.loras, i, -1)" title="Move this LoRA up" aria-label="Move up">▲</button><button class="ghost lora-mv" :disabled="i === form.loras.length - 1" @click="loraMove(form.loras, i, 1)" title="Move this LoRA down" aria-label="Move down">▼</button></span><button class="ghost lora-x" @click="loraRemove(i)" title="Remove" aria-label="Remove">✕</button></span>
         </div>
         <div class="lora-search-row">
           <input class="lora-search" v-model="i2iLora.q" @focus="i2iLora.open = true"

@@ -2692,6 +2692,8 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
+              "<b>LoRA rows stay the same width</b> when you add a second LoRA (the ▲▼ buttons no longer squeeze the name).",
+              "<b>🔍 Add detail · Tile</b> has its own tile at the top of Image to image (it was tucked inside 🩹 Fix and extend): sharper, more detail, your picture kept, like DiffusionBee\u2019s Tile.",
               "<b>✕ Clear</b> in Tools → Prompt reader clears the prompt it wrote.",
               "<b>✏️ Pencil illustration</b>, a new look in ◐ Paint: bold outlines, light grey detail lines and soft graphite shading in the shadows, on pale paper. Its sliders: Line weight, Inner lines, Shading and Shading strokes.",
               "<b>✍️ Pick the Enhance writer in every tab</b>: Image to image, each Chain step and Video have a ✍️ menu beside ✨ enhance (the same choice as Create\u2019s). <b>🎬 Video has ✨ enhance now</b>: it turns a quick idea into a full clip description (what happens, the camera, the light and the sound). And \u201cEnhance every time I press Generate\u201d now uses the writer you picked.",

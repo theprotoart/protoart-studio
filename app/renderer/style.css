@@ -1112,3 +1112,6 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .i2i-writer select, .vid-writer select { max-width: 220px; font-size: 12px; }
 .fn-writer select { max-width: 170px; font-size: 11px; }
 .vid-enhance { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+/* ▲▼ reorder buttons keep their room even with one LoRA (hidden then), so adding a second LoRA doesn't narrow the row */
+.lora-mvs { display: inline-flex; gap: inherit; }
+.lora-mvs.ghosted { visibility: hidden; }

@@ -10,7 +10,9 @@
     { id: "faces", icon: "🔁", title: "Face & head swap", text: "Someone's face (or whole head, hair too) on a person", modes: ["faceswap"] },
     { id: "people", icon: "🕺", title: "Swap a character", text: "Put one person in another's place, or copy a pose", modes: [] },
     { id: "restyle", icon: "🎨", title: "Restyle", text: "A new look, new light or 🌈 new colours", modes: ["change", "relight", "recolor"] },
-    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Add detail, fix hands & feet, paint over, grow", modes: ["detail", "hands", "inpaint", "remove", "outpaint", "peel"] },
+    // 🔍 its own tile (Jan 2027: "I don't see an easy way… to use the tile mode to add detail like in DiffusionBee")
+    { id: "detail", icon: "🔍", title: "Add detail · Tile", text: "Sharper, more detail, your picture kept (like DiffusionBee's Tile)", modes: ["detail"] },
+    { id: "fix", icon: "🩹", title: "Fix and extend", text: "Fix hands & feet, paint over, remove, grow", modes: ["hands", "inpaint", "remove", "outpaint", "peel"] },
     { id: "combine", icon: "🧩", title: "Combine", text: "Put pictures together, try on clothes, mockups, 🌀 wrap a design onto a shape", modes: ["combine", "mockup"] },
     { id: "canvas", icon: "🧱", title: "Canvas", text: "Grow a picture in any direction, frame by frame", modes: [], wide: true },
   ];

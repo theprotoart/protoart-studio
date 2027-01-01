@@ -38,7 +38,8 @@ def test_add_detail_jobs():
         ["user:TTPLANET_Controlnet_Tile_realistic_v2_fp16", "tile", None]
     assert _js("i2i_canvas.js", "DetailLogic.tileFor([{id: 'union:tile', family: 'sdxl'}], 'sdxl').id") == "union:tile"
     groups = _js("i2i_canvas.js", "I2I_GROUPS")
-    assert next(g for g in groups if g["id"] == "fix")["modes"][0] == "detail"
+    assert next(g for g in groups if g["id"] == "detail")["modes"] == ["detail"]  # (its own tile, Jan 2027)
+    assert "detail" not in next(g for g in groups if g["id"] == "fix")["modes"]
 
 
 def test_each_person_gets_their_own_photos():
