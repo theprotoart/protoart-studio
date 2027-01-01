@@ -2693,10 +2693,8 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.61: ✍️ Teach the writer my style", items: [
-              "<b>✍️ Teach Gemma 4 your style</b> (Settings → ✨ Enhance): it learns from your own prompts (📒 My prompts and the prompts of pictures you ⭐ starred) how you grow a quick idea into a full prompt, with a small add-on trained on your Mac (about 10–30 minutes, nothing uploaded). Tick <b>use my style</b> and ✨ Enhance writes the way you do.",
-            ] },
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
+              "<b>✍️ Teach Gemma 4 your style</b> (Settings → ✨ Enhance, Macs with 16 GB or more): it learns from your own prompts (📒 My prompts and the prompts of pictures you ⭐ starred) how you grow a quick idea into a full prompt, with a small add-on trained on your Mac (about 10–30 minutes, nothing uploaded). Tick <b>use my style</b> and ✨ Enhance writes the way you do.",
               "<b>☰ Drag LoRAs to reorder them</b> (Create, Image to image, Edit with words, Add detail), like the queue: the handle replaces ▲▼, and the rows keep their width when you add a second LoRA.",
               "<b>🔍 Add detail · Tile</b> has its own tile at the top of Image to image (it was tucked inside 🩹 Fix and extend): sharper, more detail, your picture kept, like DiffusionBee\u2019s Tile.",
               "<b>✕ Clear</b> in Tools → Prompt reader clears the prompt it wrote.",
