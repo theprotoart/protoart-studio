@@ -1,5 +1,5 @@
 """🎬 MiniMax-H3 video LoRAs in the video model's own loras folder (h3-video/loras) are listed for Video, as type
-MiniMax-H3; the app's own turbo LoRA there isn't (Mac, Jan 2027: H3_DR34ML4Y_beta1 wasn't found). Video's LoRA
+MiniMax-H3; the app's own turbo LoRA there isn't (Mac, Jan 2027, 1.6.60: H3_DR34ML4Y_beta1 wasn't found). Video's LoRA
 picker has ↻ Refresh."""
 import os
 import sys

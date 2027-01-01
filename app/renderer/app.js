@@ -2688,10 +2688,8 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
-            { h: "1.6.61: 🎬 Your own video LoRAs", items: [
+            { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
               "<b>🎬 Video finds your MiniMax-H3 video LoRAs</b> in the video model\u2019s own <b>loras</b> folder (h3-video/loras) as well as your LoRA folders. <b>↻ Refresh</b> next to the LoRA picker shows a LoRA you just added, without restarting. (LoRAs can\u2019t be used with ⚡ Fast draft: pick 🎯 Best motion or 🚀 3 steps.)",
-            ] },
-            { h: "1.6.60: ✨ Enhance keeps your picture", items: [
               "<b>✨ Enhance on MOSS-Image no longer invents a poster</b>: it adds signs and lettering only when your prompt asks for words. A long, detailed prompt is polished rather than given a new idea, and LoRA trigger words such as stone_ski are kept.",
             ] },
             { h: "1.6.59: 🪶 DreamLite2, a tiny model that makes and edits pictures", items: [
