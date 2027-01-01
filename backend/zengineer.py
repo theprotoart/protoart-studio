@@ -163,11 +163,25 @@ try:
         sys.exit(0)
     say(f"{a['label']}: downloading the full-size model (~{a['full_gb']:.0f} GB, temporary)…")
     src = snapshot_download(a["repo"], revision=a.get("revision"), allow_patterns=pats)
-    say(f"{a['label']}: shrinking it to a 4-bit Mac version (a few minutes)…")
     from mlx_lm import convert
+    import mlx.core as mx
     out = a["out"]
+    # (8 GB Mac, Jan 2027: shrinking Gemma 4's 16 GB on the graphics chip stopped with "GPU Timeout Error": under
+    # memory pressure one step takes longer than macOS allows the GPU. The processor has no such limit: slower, but it
+    # finishes. Macs under 16 GB use it from the start; any other Mac falls back to it after a GPU timeout.)
+    if a.get("cpu"):
+        mx.set_default_device(mx.cpu)
+    say(f"{a['label']}: shrinking it to a 4-bit Mac version ({'on the processor, 10–30 minutes' if a.get('cpu') else 'a few minutes'})…")
     shutil.rmtree(out, ignore_errors=True)
-    convert(hf_path=src, mlx_path=out, quantize=True, q_bits=4, q_group_size=64)
+    try:
+        convert(hf_path=src, mlx_path=out, quantize=True, q_bits=4, q_group_size=64)
+    except RuntimeError as e:
+        if a.get("cpu") or not ("METAL" in str(e) or "Timeout" in str(e)):
+            raise
+        say(f"{a['label']}: the graphics chip timed out, shrinking on the processor instead (10–30 minutes)…")
+        mx.set_default_device(mx.cpu)
+        shutil.rmtree(out, ignore_errors=True)
+        convert(hf_path=src, mlx_path=out, quantize=True, q_bits=4, q_group_size=64)
     if not any(f.endswith(".safetensors") for f in os.listdir(out)):
         raise RuntimeError("the shrunk model wasn't written")
     print(json.dumps({"type": "done", "src": src}), flush=True)
@@ -233,7 +247,8 @@ def setup(mid, emit, cancel_event=None):
         if subprocess.run([str(vlm.PY), "-c", need], capture_output=True).returncode != 0:
             raise ZengError(f"{m['label']} needs a newer text model runner (mlx-lm) than could be installed.")
     r = _run_py(_CONVERT, {"repo": m["repo"], "revision": m.get("revision"), "out": str(out), "label": m["label"],
-                           "ready_made": bool(m.get("ready_made")), "full_gb": full_gb, "keep_gb": keep_gb},
+                           "ready_made": bool(m.get("ready_made")), "full_gb": full_gb, "keep_gb": keep_gb,
+                           "cpu": bool(ram and ram < 16)},
                 emit, cancel_event, "zeng-setup")
     src = r.get("src") or ""
     # the full-size download was only needed for shrinking: delete it (only the app's own download, in the HF cache)

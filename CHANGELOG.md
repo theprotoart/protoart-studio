@@ -2,6 +2,7 @@
 
 ## 1.6.61 (not released yet)
 
+- 🩹 Setting up Gemma 4 E4B on an 8 GB Mac stopped after the download with "[METAL] Command buffer execution failed: Caused GPU Timeout Error" while shrinking the 16 GB model: on Macs under 16 GB the writers are now shrunk on the processor (slower, no GPU time limit), and any Mac retries there after a GPU timeout. The download is kept, so pressing Set up again goes straight to shrinking
 - ✍️ **Teach the writer my style** (Settings → ✨ Enhance, Gemma 4 E4B for now): your own prompts (📒 My prompts and the prompts of ⭐ starred Library pictures, 8 words or more, at least 20) become "a short idea → your full prompt" rows, and a small LoRA add-on is trained on the Mac with mlx-lm (`mlx_lm.lora`, 4-bit QLoRA, 8 layers, 100–600 steps; `zengineer.style_train`, job `zeng_style_train`). While **use my style** is on, the writer loads it (`adapter_path`) and Enhance says "· your style". Train again or remove at any time; nothing is uploaded
 
 ## 1.6.60 (Jan 1 2027)
