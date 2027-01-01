@@ -28,3 +28,10 @@ def test_pencil_illustration_look():
     assert '{ id: "illus", icon: "✏️", label: "Pencil illustration", kind: "illus"' in eng
     assert 'if (look.kind === "illus")' in eng and "const dodgeLines" in eng
     assert 'illus: ["Shading", "Light", "Dark"]' in tool and 'illus: ["Inner lines", "Few", "Many"]' in tool
+
+
+def test_prompt_reader_clear():
+    """Tools → Prompt reader: ✕ Clear empties the written prompt (Jan 2027)."""
+    import os
+    html = open(os.path.join(os.path.dirname(__file__), "..", "..", "app", "renderer", "index.html")).read()
+    assert "tool.promptText = ''; tool.promptCopied = false" in html

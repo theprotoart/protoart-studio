@@ -5639,6 +5639,7 @@
             <button class="chip" @click.stop="copyPromptText" title="Copy the prompt to the clipboard">{{ tool.promptCopied ? '✓ copied' : '⧉ Copy' }}</button>
             <button class="chip" @click.stop="promptToI2i" title="Open this picture in Image to image with this prompt in the prompt box">🖼 Use in Image to image</button>
             <button class="chip" @click.stop="form.prompt = tool.promptText; tab = 'create'" title="Put the prompt in Create's prompt box and go there">✍ Use in Create</button>
+            <button class="chip" @click.stop="tool.promptText = ''; tool.promptCopied = false" title="Clear the written prompt (the picture stays, so you can read it again)">✕ Clear</button>
           </div>
           <div class="mod-foot mod-foot-2">
             <button class="primary mod-go" :disabled="!tool.source" @click="toolToPrompt('describe')" title="The picture reader (Qwen3.5 4B, or 🧠 Inkling 2 Mini on 16 GB+ Macs: Settings → Options) writes a detailed prompt in sentences: best for FLUX, FLUX.2, ERNIE and SDXL. Downloaded the first time">Describe</button>
