@@ -249,6 +249,6 @@ const L = globalThis.PaintLogic, A = L.analyse({ width: W, height: H, data });
     r = _run(js)
     assert r["inkDetail"] == 0 and r["stencilVar"] == 0 and r["oilDetail"] > 1, r
     tool = (R / "paint_tool.js").read_text()
-    assert 'k: "detail"' in tool and 'inert: ["engrave"]' in tool and '"stencil"] }' in tool
+    assert 'k: "detail"' in tool and 'inert: ["engrave"]' in tool and '"stencil", "illus"] }' in tool
     html = (R / "index.html").read_text()
     assert html.count("paintInert(sl)") >= 4 and ".paint-slider.inert::after" in (R / "style.css").read_text()

@@ -30,6 +30,8 @@
       size: 0.006, gap: 0.8, weight: 1.1, start: 0.24, texture: "paper", tex: 0.2, lines: 1.1, words: "a detailed engraving, fine parallel hatching lines following the forms, cross-hatching in the shadows, bold outlines, woodcut print" },
     { id: "comic", icon: "💥", label: "Comic", kind: "comic", tip: "Bold outlines, flat colours and halftone dots",
       size: 0.008, texture: "none", tex: 0, sat: 0.25, lines: 1, words: "a comic book panel, bold ink outlines, flat colours and halftone dots" },
+    { id: "illus", icon: "✏️", label: "Pencil illustration", kind: "illus", lines: 1, tip: "A finished pencil illustration: bold, confident outlines that vary in weight, light grey detail lines inside, and soft graphite shading laid in the shadows on pale paper",
+      words: "a finished pencil illustration, bold varied-weight graphite outlines, light interior detail lines, soft graphite shading in the shadows, pale grey paper, manga sketchbook drawing" },
     { id: "outline", icon: "✎", label: "Pencil outline", kind: "outline", tip: "The classic photo-to-pencil trick: clean grey outlines on white, from desaturate, invert, dodge and find edges",
       words: "a clean pencil outline drawing of the photo, thin graphite lines on white paper, line art sketch" },
     { id: "graphite", icon: "✏️", label: "Graphite portrait", kind: "graphite", tip: "A finished graphite drawing: soft shading built from diagonal hatching, hair drawn along its fall, paper tooth, edges that fade out",
@@ -909,6 +911,81 @@
         const m = Math.min(1, Math.max(cov * (ink ? 1 : 0.6), line));
         const v = paper * (1 - m) + graphite * m;
         return [v, v * (ink ? 1 : 0.995), v * (ink ? 1 : 0.985)];
+      });
+      return cv;
+    }
+
+    if (look.kind === "illus") {  // ✏️ a finished pencil illustration (Jan 2027, after three reference drawings)
+      // three layers on pale grey paper: bold outlines (XDoG at a coarse scale, thickened where the edge is strong:
+      // weight that varies), fine grey detail lines inside (XDoG at a fine scale), and soft graphite in the shadows
+      // only, smeared along a diagonal so it reads as strokes (Hatching: smooth ↔ visible strokes). Brush size = line
+      // weight, Detail = how many inner lines, Darkness = how far the shading reaches, Texture = the paper's grain
+      const bw = Math.max(0.8, side / 700 * o.brush);
+      // (plain difference of Gaussians, not XDoG's sharpened one: lines only along edges, dark areas stay paper and are
+      // left to the shading, as in a drawing; strength 0..1)
+      // (thresholds set by each picture's own edges: the strongest ~`top` share of edge pixels become lines, so a soft
+      // photo still gets outlines and a busy one doesn't turn to noise; softened first, so lines join up)
+      // lines = how much darker a pixel is than its surroundings (the picture ÷ its blurred copy, as in ✎ Pencil
+      // outline's colour dodge): continuous, soft-edged lines that follow every contour, no dots from a threshold
+      const dodgeLines = (r, m, gain, floor) => {
+        const src = layer(A, "ilP" + m.toFixed(2), () => boxBlur(boxBlur(A.Ln, w, h, m), w, h, m));  // (texture softened first)
+        const b = boxBlur(boxBlur(src, w, h, r), w, h, r), t = new Float32Array(w * h);
+        for (let i = 0; i < t.length; i++) {
+          const ratio = (src[i] + 0.04) / Math.max(0.04, b[i] + 0.04);
+          t[i] = Math.min(1, Math.max(0, (1 - ratio - floor) * gain));
+        }
+        return t;
+      };
+      const bold = layer(A, "ilB" + bw.toFixed(2), () => {
+        const t = dodgeLines(bw * 1.6, Math.max(0.8, side / 520), 6, 0.035);
+        const sm = boxBlur(t, w, h, 0.7), out = new Float32Array(w * h);
+        for (let i = 0; i < out.length; i++) { const u = Math.min(1, Math.max(0, (sm[i] - 0.06) / 0.7)); out[i] = Math.min(1, 0.5 * u + 0.5 * u * u * (3 - 2 * u)); }  // (crisp edges: a drawn line, not a blur)
+        return out;
+      });
+      if (abort && abort()) return null;
+      const fw = Math.max(0.6, side / 1400);
+      const fine = layer(A, "ilF" + fw.toFixed(2) + "_" + o.detail.toFixed(2), () =>
+        dodgeLines(fw * 1.6, Math.max(0.5, side / 1600), 2 + 2.5 * Math.min(1.5, o.detail), 0.05));
+      const lvl = o.level == null ? 0.5 : o.level;
+      const sh = layer(A, "ilS" + lvl.toFixed(2) + "_" + (o.hatch == null ? 1 : o.hatch).toFixed(2), () => {
+        const t = boxBlur(A.Ln, w, h, Math.max(1.5, side / 240)), reach = 0.32 + lvl * 0.36, out = new Float32Array(w * h);
+        for (let i = 0; i < out.length; i++) out[i] = Math.min(1, Math.max(0, (reach - t[i]) / reach * 1.35));
+        const hz = Math.max(0, o.hatch == null ? 1 : o.hatch);
+        if (hz > 0) {  // strokes: noise smeared along the diagonal, modulating the shading
+          // (white noise smeared one pixel at a time along the diagonal: long, thin strokes, no mesh)
+          const n = new Float32Array(w * h); let sd = 12345;
+          for (let i = 0; i < n.length; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; n[i] = sd / 0x7fffffff; }
+          const st = new Float32Array(w * h), L = Math.max(4, Math.round(side / 70));
+          for (let y = 0; y < h; y++) for (let x0 = 0; x0 < w; x0++) {
+            let a = 0, c = 0;
+            for (let k = -L; k <= L; k++) { const xx = x0 + k, yy = y - (k >> 1); if (xx >= 0 && xx < w && yy >= 0 && yy < h) { a += n[yy * w + xx]; c++; } }
+            st[y * w + x0] = c ? a / c : 0.5;
+          }
+          const amp = 6 * Math.min(2, hz) / Math.sqrt(2 * L + 1) * Math.sqrt(12);  // (the smeared noise's spread, evened out)
+          for (let i = 0; i < out.length; i++) out[i] *= Math.max(0, 1 + (st[i] - 0.5) * amp * 0.35);
+        }
+        return out;
+      });
+      if (abort && abort()) return null;
+      const grain = layer(A, "ilG", () => fbm(w, h, Math.max(1, side / 700), 19, 3));
+      const bilin = (arr, fx, fy) => {
+        const x0 = Math.min(w - 1, Math.max(0, Math.floor(fx))), y0 = Math.min(h - 1, Math.max(0, Math.floor(fy)));
+        const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), ax = Math.min(1, Math.max(0, fx - x0)), ay = Math.min(1, Math.max(0, fy - y0));
+        return (arr[y0 * w + x0] * (1 - ax) + arr[y0 * w + x1] * ax) * (1 - ay) + (arr[y1 * w + x0] * (1 - ax) + arr[y1 * w + x1] * ax) * ay;
+      };
+      const det = Math.min(1.5, Math.max(0, o.detail)), la = Math.max(0, o.lines);
+      px((i, X, Y) => {
+        const fx = (X + 0.5) / scale - 0.5, fy = (Y + 0.5) / scale - 0.5;
+        // pale paper, a touch darker towards the edges (like a scanned sheet), with its grain
+        const vx = X / outW - 0.5, vy = Y / outH - 0.5;
+        let v = 0.955 - 0.05 * (vx * vx + vy * vy) * 2 + (grain[i] - 0.5) * 0.05 * o.texture;
+        v *= 1 - 0.42 * bilin(sh, fx, fy);  // graphite shading (multiplies, like pencil layered on paper)
+        const f = bilin(fine, fx, fy);
+        v *= 1 - Math.min(0.6, f * 0.55 * det);  // light grey detail lines
+        const b = Math.min(1, bilin(bold, fx, fy) * la);
+        v = v * (1 - b) + 0.09 * b;  // the bold, near-black outlines
+        v = Math.min(1, Math.max(0, v));
+        return [v, v * 0.997, v * 0.99];
       });
       return cv;
     }

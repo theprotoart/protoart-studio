@@ -7,20 +7,20 @@
   const PREVIEW = 1280, FAST = 720, THUMB = 200, FULL = 2400;  // (a quick preview first, then a sharp one for a Retina screen)
   // the sliders everyone sees (plain words at both ends; kinds: only for those looks; not: hidden for those looks)
   const SIMPLE = [
-    { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.02, max: 0.98, step: 0.01, kinds: ["stencil", "outline", "lineart"], labels: { outline: ["Darkness", "Light", "Dark"], lineart: ["Lines", "Fewer", "More"] } },
-    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.3, max: 4, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"], lineart: ["Line weight", "Thin", "Thick"] } },
-    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1.5, step: 0.02, inert: ["engrave"], labels: { outline: ["Find edges", "Off", "Strong"], lineart: ["Detail", "Clean", "Detailed"] } },
-    { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 3, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
+    { k: "level", label: "Threshold", lo: "Light", hi: "Dark", min: 0.02, max: 0.98, step: 0.01, kinds: ["stencil", "outline", "lineart", "illus"], labels: { outline: ["Darkness", "Light", "Dark"], lineart: ["Lines", "Fewer", "More"], illus: ["Shading", "Light", "Dark"] } },
+    { k: "brush", label: "Brush size", lo: "Small", hi: "Big", min: 0.3, max: 4, step: 0.05, labels: { stencil: ["Shapes", "Fine", "Bold"], outline: ["Line width", "Thin", "Thick"], lineart: ["Line weight", "Thin", "Thick"], illus: ["Line weight", "Thin", "Bold"] } },
+    { k: "detail", label: "Detail", lo: "Loose", hi: "Detailed", min: 0, max: 1.5, step: 0.02, inert: ["engrave"], labels: { illus: ["Inner lines", "Few", "Many"], outline: ["Find edges", "Off", "Strong"], lineart: ["Detail", "Clean", "Detailed"] } },
+    { k: "hatch", label: "Hatching", lo: "None", hi: "Heavy", min: 0, max: 3, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave", "illus"], labels: { illus: ["Shading strokes", "Smooth", "Visible"] } },
     { k: "fade", label: "Edges", lo: "Full", hi: "Faded", min: 0, max: 1, step: 0.02, kinds: ["graphite", "watercolor"] },
     { k: "texture", label: "Texture", lo: "Smooth", hi: "Rough", min: 0, max: 3, step: 0.05, not: ["lineart"], labels: { stencil: ["Spray", "Clean", "Sprayed"] } },
-    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -1, max: 1, step: 0.02, not: ["ink", "sketch", "graphite", "outline", "charcoal"],
+    { k: "colour", label: "Colour", lo: "Muted", hi: "Vivid", min: -1, max: 1, step: 0.02, not: ["ink", "sketch", "graphite", "outline", "charcoal", "illus"],
       labels: { stencil: ["Colour", "Ink only", "Photo colours"], lineart: ["Line colour", "Ink colour", "Their own colours"], engraving: ["Colour", "Black and white", "Hand-tinted"] } },
   ];
   const MORE = [
     { k: "length", label: "Stroke length", lo: "Short", hi: "Long", min: 0.2, max: 3.5, step: 0.05, strokes: true },
     { k: "curve", label: "Strokes follow the shapes", lo: "Straight", hi: "Curvy", min: 0, max: 2.5, step: 0.05, strokes: true },
     { k: "coverage", label: "Coverage", lo: "Sparse", hi: "Dense", min: 0.4, max: 2.2, step: 0.05, strokes: true },
-    { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05, not: ["lineart"], inert: ["comic", "outline", "graphite", "stencil"] },
+    { k: "variation", label: "Variation", lo: "Even", hi: "Varied", min: 0, max: 1, step: 0.05, not: ["lineart"], inert: ["comic", "outline", "graphite", "stencil", "illus"] },
     { k: "lines", label: "Outlines", lo: "None", hi: "Strong", min: 0, max: 3, step: 0.05, lines: true },
     { k: "hatch_gap", label: "Hatch spacing", lo: "Fine", hi: "Wide", min: 0.3, max: 4, step: 0.05, kinds: ["ink", "pencil", "graphite", "engrave"] },
   ];

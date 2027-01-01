@@ -17,3 +17,14 @@ def test_preview_keeps_one_size_and_zooms():
 def test_click_outside_closes():
     html = (R / "index.html").read_text()
     assert '@pointerdown.self="paintOutside = true"' in html and "paintOutside && !paint.saving && paintClose()" in html
+
+
+def test_pencil_illustration_look():
+    """✏️ Pencil illustration (Jan 2027, after three reference drawings): bold outlines, grey inner lines, soft shading."""
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "app", "renderer")
+    eng = open(os.path.join(root, "paint_engine.js")).read()
+    tool = open(os.path.join(root, "paint_tool.js")).read()
+    assert '{ id: "illus", icon: "✏️", label: "Pencil illustration", kind: "illus"' in eng
+    assert 'if (look.kind === "illus")' in eng and "const dodgeLines" in eng
+    assert 'illus: ["Shading", "Light", "Dark"]' in tool and 'illus: ["Inner lines", "Few", "Many"]' in tool
