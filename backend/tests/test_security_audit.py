@@ -27,7 +27,8 @@ class ZengineerIdIsNotAPath(unittest.TestCase):
 
     def test_known_ids_still_work(self):
         for mid, m in zengineer.MODELS.items():
-            want = "dory1-4b" if m.get("runtime") == "llama" else f"{mid}-mlx-4bit"  # (🧪 Dory: its llama.cpp folder)
+            want = ("dory1-4b" if m.get("runtime") == "llama" else "gemma4-e4b" if zengineer._gemma_gguf(mid)
+                    else f"{mid}-mlx-4bit")  # (🧪 Dory, and 💎 Gemma 4 under 16 GB: their llama.cpp folders)
             self.assertTrue(str(zengineer.folder(mid)).endswith(want))
 
 

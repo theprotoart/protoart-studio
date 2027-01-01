@@ -27,8 +27,9 @@ def test_idea_and_rows():
 def test_style_on_off_and_status():
     import paths
     import zengineer as z
-    old = paths.HOME
+    old, oram = paths.HOME, z._ram_gb
     paths.HOME = Path(tempfile.mkdtemp())
+    z._ram_gb = lambda: 32.0  # (a 16 GB+ Mac: Gemma runs on MLX there and can learn a style)
     try:
         d = z.style_dir("gemma4_e4b")
         assert not z.style_ready("gemma4_e4b") and not z.style_on("gemma4_e4b")
@@ -44,7 +45,7 @@ def test_style_on_off_and_status():
         z.style_remove("gemma4_e4b")
         assert not d.exists()
     finally:
-        paths.HOME = old
+        paths.HOME, z._ram_gb = old, oram
 
 
 def test_wired():

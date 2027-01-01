@@ -98,6 +98,45 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def ensure_server(emit, cancel_event=None):
+    """llama-server built on this Mac from the pinned Dory branch commit (one time; MIT). Also runs Gemma 4 (its
+    vocabulary and chat templates are in this llama.cpp)."""
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        raise DoryError("This set-up builds for Macs with Apple Silicon (M1 or newer).")
+    d = folder()
+    d.mkdir(parents=True, exist_ok=True)
+    if server_bin().exists():
+        return
+    if subprocess.run(["xcode-select", "-p"], capture_output=True).returncode != 0:
+        raise DoryError("Dory's set-up builds a small program on this Mac and needs Apple's command line tools: "
+                        "open Terminal, run  xcode-select --install , then press Set up again.")
+    cmake = _cmake()
+    if not cmake:
+        raise DoryError("Dory's set-up needs cmake: install it (in Terminal:  brew install cmake ) and press "
+                        "Set up again.")
+    emit({"type": "status", "msg": "Dory: downloading NVIDIA's llama.cpp branch (one time, ~30 MB)…"})
+    tgz = d / "llama.cpp.tar.gz"
+    _curl(f"https://codeload.github.com/{FORK}/tar.gz/{COMMIT}", tgz, emit, "Downloading llama.cpp", cancel_event)
+    src = d / "llama.cpp"
+    shutil.rmtree(src, ignore_errors=True)
+    with tarfile.open(tgz) as t:
+        top = t.getnames()[0].split("/")[0]
+        for m in t.getmembers():  # (only inside its own folder: no absolute paths or ../)
+            if m.name.startswith("/") or ".." in Path(m.name).parts or not (m.isfile() or m.isdir()):
+                continue
+            t.extract(m, d)
+    (d / top).rename(src)
+    tgz.unlink(missing_ok=True)
+    emit({"type": "status", "msg": "Dory: building llama-server on this Mac (one time, a few minutes)…"})
+    _run([cmake, "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release", "-DGGML_METAL=ON", "-DLLAMA_CURL=OFF",
+          "-DLLAMA_OPENSSL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF"], emit,
+         "Preparing the build", cwd=src, cancel_event=cancel_event)
+    _run([cmake, "--build", "build", "--config", "Release", "-j", str(max(2, (os.cpu_count() or 4) - 1)),
+          "--target", "llama-server"], emit, "Building llama-server", cwd=src, cancel_event=cancel_event)
+    if not server_bin().exists():
+        raise DoryError("The build finished but llama-server isn't there.")
+
+
 def setup(emit, cancel_event=None):
     """One time: llama-server built from the Dory branch, then the 3.7 GB model downloaded and checked."""
     if sys.platform != "darwin" or platform.machine() != "arm64":
@@ -109,35 +148,7 @@ def setup(emit, cancel_event=None):
     free = shutil.disk_usage(d).free / 2**30
     if free < 6:
         raise DoryError(f"Setting up Dory needs about 6 GB free; only {free:.1f} GB is free.")
-    if not server_bin().exists():
-        if subprocess.run(["xcode-select", "-p"], capture_output=True).returncode != 0:
-            raise DoryError("Dory's set-up builds a small program on this Mac and needs Apple's command line tools: "
-                            "open Terminal, run  xcode-select --install , then press Set up again.")
-        cmake = _cmake()
-        if not cmake:
-            raise DoryError("Dory's set-up needs cmake: install it (in Terminal:  brew install cmake ) and press "
-                            "Set up again.")
-        emit({"type": "status", "msg": "Dory: downloading NVIDIA's llama.cpp branch (one time, ~30 MB)…"})
-        tgz = d / "llama.cpp.tar.gz"
-        _curl(f"https://codeload.github.com/{FORK}/tar.gz/{COMMIT}", tgz, emit, "Downloading llama.cpp", cancel_event)
-        src = d / "llama.cpp"
-        shutil.rmtree(src, ignore_errors=True)
-        with tarfile.open(tgz) as t:
-            top = t.getnames()[0].split("/")[0]
-            for m in t.getmembers():  # (only inside its own folder: no absolute paths or ../)
-                if m.name.startswith("/") or ".." in Path(m.name).parts or not (m.isfile() or m.isdir()):
-                    continue
-                t.extract(m, d)
-        (d / top).rename(src)
-        tgz.unlink(missing_ok=True)
-        emit({"type": "status", "msg": "Dory: building llama-server on this Mac (one time, a few minutes)…"})
-        _run([cmake, "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release", "-DGGML_METAL=ON", "-DLLAMA_CURL=OFF",
-              "-DLLAMA_OPENSSL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF"], emit,
-             "Preparing the build", cwd=src, cancel_event=cancel_event)
-        _run([cmake, "--build", "build", "--config", "Release", "-j", str(max(2, (os.cpu_count() or 4) - 1)),
-              "--target", "llama-server"], emit, "Building llama-server", cwd=src, cancel_event=cancel_event)
-        if not server_bin().exists():
-            raise DoryError("The build finished but llama-server isn't there.")
+    ensure_server(emit, cancel_event)
     if not (d / ".model-ok").exists():
         emit({"type": "status", "msg": "Dory: downloading the model (one time, 3.7 GB)…"})
         _curl(f"https://huggingface.co/{GGUF_REPO}/resolve/{GGUF_REV}/{GGUF_FILE}", model_file(), emit,
@@ -192,14 +203,17 @@ def clean(text):
     return " ".join(text.replace("<think>", "").split()).strip().strip('"')
 
 
-def write(system, prompt, emit=None, cancel_event=None, temperature=0.8):
-    """One prompt: llama-server started on this Mac only (127.0.0.1), asked once, then stopped (its memory freed)."""
-    if not ready():
-        raise DoryError("Dory 4B isn't set up")
+def write(system, prompt, emit=None, cancel_event=None, temperature=0.8, model=None, extra_args=None, name="Dory"):
+    """One prompt: llama-server started on this Mac only (127.0.0.1), asked once, then stopped (its memory freed).
+    model / extra_args: another GGUF (Gemma 4); the default is Dory with its loop count."""
+    if model is None:
+        if not ready():
+            raise DoryError("Dory 4B isn't set up")
+        model, extra_args = model_file(), ["--override-kv", f"dory.num_loops=int:{LOOPS}"]
     emit = emit or (lambda m: None)
     port = _free_port()
-    base = [str(server_bin()), "-m", str(model_file()), "--host", "127.0.0.1", "--port", str(port), "-c", "4096",
-            "-ngl", "99", "--jinja", "--override-kv", f"dory.num_loops=int:{LOOPS}"]
+    base = [str(server_bin()), "-m", str(model), "--host", "127.0.0.1", "--port", str(port), "-c", "4096",
+            "-ngl", "99", "--jinja"] + list(extra_args or [])
     for extra in (["--reasoning-budget", "0"], []):  # (thinking off where this build knows the switch)
         log = open(folder() / "server.log", "w")  # (to a file: a full pipe would stall the server)
         p = subprocess.Popen(base + extra, stdout=subprocess.DEVNULL, stderr=log, text=True)
@@ -229,9 +243,92 @@ def write(system, prompt, emit=None, cancel_event=None, temperature=0.8):
             log.close()
         if p.returncode not in (None, 0) and not extra:
             err = (folder() / "server.log").read_text(errors="replace")[-300:]
-            raise DoryError("Dory's llama-server stopped: " + (err.strip().splitlines() or ["no message"])[-1])
-    raise DoryError("Dory's llama-server didn't start in time")
+            raise DoryError(f"{name}'s llama-server stopped: " + (err.strip().splitlines() or ["no message"])[-1])
+    raise DoryError(f"{name}'s llama-server didn't start in time")
 
 
 def remove():
     shutil.rmtree(folder(), ignore_errors=True)
+
+
+# ----------------------------------------------------------------------------------- 💎 Gemma 4 E4B (GGUF)
+# On Macs under 16 GB, Metal allows no single buffer over 4 GB, and Gemma 4 E4B's per-layer embedding table is 5.6 GB
+# in one piece (MLX's 4-bit conversion leaves it in bf16: "[metal::malloc] Attempting to allocate 5637144576 bytes").
+# llama.cpp splits the model into buffers, so there it runs from the llama.cpp team's own GGUF (ggml-org, Apache-2.0,
+# Q4_0 ~4.6 GB). The file's name, size and SHA-256 come from Hugging Face's file list and are checked.
+GEMMA_REPO = "ggml-org/gemma-4-E4B-it-GGUF"
+GEMMA_QUANTS = ("Q4_0", "Q4_K_M", "Q4_K_S")  # (the first one the repo has)
+
+
+def gemma_folder():
+    return paths.hub_cache() / "protoart-llama" / "gemma4-e4b"
+
+
+def _gemma_ok():
+    try:
+        return json.loads((gemma_folder() / ".model-ok").read_text())
+    except Exception:
+        return None
+
+
+def gemma_model_file():
+    ok = _gemma_ok()
+    return gemma_folder() / ok["file"] if ok else None
+
+
+def gemma_ready():
+    f = gemma_model_file()
+    return server_bin().exists() and bool(f) and f.exists()
+
+
+def _gemma_pick(entries):
+    """The main 4-bit GGUF in the repo's file list (not the vision projector or the MTP draft)."""
+    files = [e for e in entries if e.get("type") == "file" and str(e.get("path", "")).endswith(".gguf")
+             and not any(w in e["path"].lower() for w in ("mmproj", "mtp", "draft"))]
+    for q in GEMMA_QUANTS:
+        for e in files:
+            if e["path"].endswith(f"-{q}.gguf") or e["path"].endswith(f".{q}.gguf"):
+                lfs = e.get("lfs") or {}
+                return {"file": e["path"], "size": int(lfs.get("size") or e.get("size") or 0), "sha256": lfs.get("oid") or ""}
+    return None
+
+
+def gemma_setup(emit, cancel_event=None):
+    if gemma_ready():
+        return {"ready": True}
+    d = gemma_folder()
+    d.mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(d).free / 2**30
+    if free < 6:
+        raise DoryError(f"Setting up Gemma 4 needs about 6 GB free; only {free:.1f} GB is free.")
+    ensure_server(emit, cancel_event)
+    out = subprocess.run(["curl", "-fsL", "-m", "60", f"https://huggingface.co/api/models/{GEMMA_REPO}/tree/main"],
+                         capture_output=True, text=True)
+    try:
+        pick = _gemma_pick(json.loads(out.stdout or "[]"))
+    except ValueError:
+        pick = None
+    if not pick or not pick["sha256"]:
+        raise DoryError("Couldn't read Gemma 4's file list from Hugging Face: check the internet connection and press Set up again.")
+    dest = d / pick["file"]
+    emit({"type": "status", "msg": f"Gemma 4 E4B: downloading {pick['file']} (one time, {pick['size'] / 1e9:.1f} GB)…"})
+    _curl(f"https://huggingface.co/{GEMMA_REPO}/resolve/main/{pick['file']}", dest, emit, "Downloading Gemma 4", cancel_event)
+    if pick["size"] and dest.stat().st_size != pick["size"]:
+        raise DoryError("Gemma 4's download is the wrong size: press Set up again to finish it.")
+    emit({"type": "status", "msg": "Gemma 4 E4B: checking the download…"})
+    if _sha256(dest) != pick["sha256"]:
+        dest.unlink(missing_ok=True)
+        raise DoryError("Gemma 4's download didn't match Hugging Face's fingerprint, so it was deleted: press Set up again.")
+    (d / ".model-ok").write_text(json.dumps(pick))
+    emit({"type": "status", "msg": "Gemma 4 E4B is ready for ✨ Enhance"})
+    return {"ready": gemma_ready()}
+
+
+def gemma_write(system, prompt, emit=None, cancel_event=None, temperature=0.8):
+    if not gemma_ready():
+        raise DoryError("Gemma 4 E4B isn't set up")
+    return write(system, prompt, emit, cancel_event, temperature, model=gemma_model_file(), extra_args=[], name="Gemma 4")
+
+
+def gemma_remove():
+    shutil.rmtree(gemma_folder(), ignore_errors=True)  # (llama-server stays: Dory uses it too)

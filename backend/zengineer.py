@@ -42,7 +42,7 @@ MODELS = {
     "gemma4_e4b": {"label": "Gemma 4 E4B (Google)", "general": True, "min_ram": 8, "full_gb": 16.0, "keep_gb": 5.2,
                    "repo": "google/gemma-4-E4B-it", "needs_arch": "gemma4",
                    "page": "https://huggingface.co/google/gemma-4-E4B-it",
-                   "note": "Google's model: it may decline some requests", "style": True},
+                   "note": "Google's model: it may decline some requests", "style": True, "llama_under_16": True},
     # 🧪 NVIDIA's Dory 1.0 4B (OpenMDW-1.1): not an MLX model: llama-server built on this Mac from NVIDIA's llama.cpp
     # branch, with NVIDIA's own 4-bit file (dory_llama.py). Given the built-in writer's brief, like the general writers
     "dory_4b": {"label": "Dory 1.0 4B (NVIDIA · experimental)", "general": True, "runtime": "llama", "min_ram": 8,
@@ -55,11 +55,23 @@ FULL_GB, KEEP_GB = 8.1, 2.4
 
 
 def _llama(mid):
-    return MODELS.get(mid, {}).get("runtime") == "llama"
+    """Runs through llama.cpp: Dory always; Gemma 4 E4B on Macs under 16 GB (MLX can't hold its 5.6 GB per-layer
+    embedding in one Metal buffer there: dory_llama's Gemma section)."""
+    m = MODELS.get(mid, {})
+    if m.get("runtime") == "llama":
+        return True
+    ram = _ram_gb()
+    return bool(m.get("llama_under_16") and ram and ram < 16)
+
+
+def _gemma_gguf(mid):
+    return _llama(mid) and mid == "gemma4_e4b"
 
 
 def _sizes(mid):
     m = MODELS[mid]
+    if _gemma_gguf(mid):
+        return 4.6, 4.6  # (the ready-made 4-bit GGUF: no full-size download)
     return float(m.get("full_gb", FULL_GB)), float(m.get("keep_gb", KEEP_GB))
 
 
@@ -90,7 +102,7 @@ def folder(mid):
         raise ValueError("Unknown prompt helper model.")
     if _llama(mid):
         import dory_llama
-        return dory_llama.folder()
+        return dory_llama.gemma_folder() if _gemma_gguf(mid) else dory_llama.folder()
     old = paths.HOME / "llm" / f"{mid}-mlx-4bit"
     if (old / "config.json").exists():
         return old
@@ -100,7 +112,7 @@ def folder(mid):
 def ready(mid):
     if _llama(mid):
         import dory_llama
-        return dory_llama.ready()
+        return dory_llama.gemma_ready() if _gemma_gguf(mid) else dory_llama.ready()
     d = folder(mid)
     return mid in MODELS and (d / "config.json").exists() and any(d.glob("*.safetensors")) and vlm.installed()
 
@@ -110,7 +122,7 @@ def status():
     return [{"id": k, "label": v["label"], "ready": ready(k), "page": v["page"], "note": v.get("note", ""),
              "full_gb": _sizes(k)[0], "keep_gb": _sizes(k)[1], "general": bool(v.get("general")),
              "min_ram": v.get("min_ram", 8), "enough_ram": not ram or ram >= v.get("min_ram", 8) - 0.5,
-             "style_ok": bool(v.get("style")), "style": style_ready(k), "style_on": style_on(k), "style_n": style_count(k)}
+             "style_ok": bool(v.get("style")) and not _llama(k), "style": style_ready(k), "style_on": style_on(k), "style_n": style_count(k)}
             for k, v in MODELS.items()]
 
 
@@ -226,7 +238,7 @@ def setup(mid, emit, cancel_event=None):
     if _llama(mid):
         import dory_llama
         try:
-            dory_llama.setup(emit, cancel_event)
+            (dory_llama.gemma_setup if _gemma_gguf(mid) else dory_llama.setup)(emit, cancel_event)
         except dory_llama.DoryError as e:
             raise ZengError(str(e))
         return {"id": mid, "ready": ready(mid)}
@@ -269,7 +281,8 @@ def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperatur
     if _llama(mid):
         import dory_llama
         try:
-            return dory_llama.write(brief, f"{idea}\n(The image is {shape}.{extra})", emit, cancel_event, temperature)
+            w = dory_llama.gemma_write if _gemma_gguf(mid) else dory_llama.write
+            return w(brief, f"{idea}\n(The image is {shape}.{extra})", emit, cancel_event, temperature)
         except dory_llama.DoryError as e:
             raise ZengError(str(e))
     r = _run_py(_WRITE, {"path": str(folder(mid)), "system": brief, "prompt": f"{idea}\n(The image is {shape}.{extra})",
@@ -287,7 +300,7 @@ def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperatur
 def remove(mid):
     if _llama(mid):
         import dory_llama
-        dory_llama.remove()
+        dory_llama.gemma_remove() if _gemma_gguf(mid) else dory_llama.remove()
         return
     shutil.rmtree(folder(mid), ignore_errors=True)
 
@@ -389,6 +402,9 @@ except Exception as e:
 def style_train(mid, prompts, system, emit, cancel_event=None):
     if mid not in MODELS or not MODELS[mid].get("style"):
         raise ZengError("Only Gemma 4 E4B can learn your style for now.")
+    if _llama(mid):
+        raise ZengError("Teaching Gemma 4 your style needs a Mac with 16 GB of memory or more (on smaller Macs it runs "
+                        "as a ready-made file that can't be trained).")
     if not ready(mid):
         raise ZengError(f"Set up {MODELS[mid]['label']} first (✨ Enhance → ✍️ Writes with).")
     train, valid = style_data(prompts, system)
