@@ -1876,6 +1876,20 @@ const CHECK = `
         if (vm.inPrompt("stone_ski") || !vm.inPrompt("shared")) window.__errors.push("create-lora-trigger-out: " + vm.form.prompt);
         vm.activeTriggers = old; vm.form.loras = []; vm.form.prompt = "";
       }],
+      ["i2i-moss-edit-turbo", async (vm) => {  // ⚡ Edit with words on a MOSS-Image file: its own turbo menu, best tested first
+        const m = { id: "own_moss_x", label: "Dirty-MossV3-CONVROT8 (your MOSS-Image file)", family: "moss", own_moss: "base", cached: true, defaults: {} };
+        vm.models.push(m);
+        vm.loras.push({ name: "moss_image_sft_4step_v2.0_rank1_bf16", family: "moss", few_steps: 4 },
+                      { name: "moss_base_8steps_dmd2_lora", family: "moss", few_steps: 8 });
+        const rows = vm.editTurboRows(m.id).map((l) => l.name), pick = vm.editTurboPick(m.id);
+        const args = vm.mossTurboArgs(m.id);
+        vm.editTurboSet(m.id, "");
+        const none = vm.mossTurboArgs(m.id);
+        vm.editTurboSet(m.id, null);
+        if (rows.length !== 2 || !pick || !args.moss_turbo || args.moss_turbo.cfg !== 1 || Object.keys(none).length)
+          window.__errors.push("i2i-moss-edit-turbo: " + JSON.stringify({ rows, pick, args, none }));
+        vm.models.splice(vm.models.indexOf(m), 1);
+      }],
       ["create-lora-drag", async (vm) => {  // ☰ drag a LoRA row to a new place: the grips show, the drop reorders
         vm.tab = "create"; vm.form.loras = [{ name: "aa-x", weight: 1 }, { name: "bb-x", weight: 1 }, { name: "cc-x", weight: 1 }];
         await vm.$nextTick();

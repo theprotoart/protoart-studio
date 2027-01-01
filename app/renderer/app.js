@@ -2326,6 +2326,7 @@ const protoartApp = createApp({
       dlAsk: null,
       editDetail: loadJSON("protoart.editDetail", "sharp"),  // 🔍 Edit with words' work size: standard / sharp / full (also Chain's edit steps)
       loraDrag: null,
+      editTurboTick: 0,  // (⚡ Edit with words' turbo menu: redraws on a pick)
       styleBusy: false, styleMsg: "",  // ✍️ Teach the writer my style  // ☰ a LoRA row being dragged: { list, from, over }
       enhanceWriter: loadJSON("protoart.enhanceWriter", "auto"),  // ✨ Enhance writes with: auto / zeng_v6 / zeng_v4 / small
       zeng: null,
@@ -2693,6 +2694,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.61: ⚡ Faster edits with MOSS-Image", items: [
+              "<b>⚡ Edit with words on MOSS-Image has its own Turbo menu</b> (beside the model, Image to image): the best-tested turbo LoRA is used by default, so an edit takes 4–8 steps instead of 30. Pick another, or “none” for the full 30 steps.",
+            ] },
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
               "<b>✍️ Teach Gemma 4 your style</b> (Settings → ✨ Enhance, Macs with 16 GB or more): it learns from your own prompts (📒 My prompts and the prompts of pictures you ⭐ starred) how you grow a quick idea into a full prompt, with a small add-on trained on your Mac (about 10–30 minutes, nothing uploaded). Tick <b>use my style</b> and ✨ Enhance writes the way you do.",
               "<b>☰ Drag LoRAs to reorder them</b> (Create, Image to image, Edit with words, Add detail), like the queue: the handle replaces ▲▼, and the rows keep their width when you add a second LoRA.",
@@ -8608,13 +8612,30 @@ const protoartApp = createApp({
       return null;
     },
     // ⚡ Edit with words on a MOSS-Image model: its turbo too (4 or 8 steps instead of 30), unless turned off for it
+    // (Jan 2027: it followed Create's ✕ on the turbo, so an edit could quietly run 30 steps at 43 s each. Edit with
+    //  words now has its own ⚡ Turbo menu: the best-tested turbo LoRA by default, whatever Create has, or "none".)
     mossTurboArgs(id) {
       const m = this.models.find((x) => x.id === id);
       if (!m || m.family !== "moss") return {};
-      const t = this.turboFor(m), row = t && this.turboRow(t);
-      if (!row || loadJSON(t.off, false)) return {};
-      return { moss_turbo: { name: row.name, steps: t.steps, cfg: t.cfg, sampler: t.sampler } };
+      const name = this.editTurboPick(id), row = name && (this.loras || []).find((l) => l.name === name);
+      if (!row) return {};
+      return { moss_turbo: { name: row.name, steps: row.few_steps || 8, cfg: 1, sampler: /dmd/i.test(row.name) ? "flow_euler" : "er_sde" } };
     },
+    editTurboRows(id) {  // ⚡ the MOSS-Image turbo LoRAs on this Mac, best tested for this model first
+      const m = this.models.find((x) => x.id === id);
+      if (!m || m.family !== "moss") return [];
+      const rows = (this.loras || []).filter((l) => l.family === "moss" && l.few_steps);
+      const order = this.turboRank(m) || [], rank = (l) => { const i = order.findIndex((re) => re.test(l.name)); return i < 0 ? 99 : i; };
+      return rows.slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    },
+    editTurboPick(id) {  // the turbo Edit with words uses for this model: your pick, else the best tested one ("" = none)
+      const saved = loadJSON("protoart.editTurbo." + id, null), rows = this.editTurboRows(id);
+      if (saved === "") return "";
+      if (saved && rows.some((l) => l.name === saved)) return saved;
+      const m = this.models.find((x) => x.id === id), t = m && this.turboFor(m), row = t && this.turboRow(t);
+      return row ? row.name : (rows[0] ? rows[0].name : "");
+    },
+    editTurboSet(id, name) { saveJSON("protoart.editTurbo." + id, name); this.editTurboTick = (this.editTurboTick || 0) + 1; },
     turboRow(t) {  // (the file on this Mac: by its name, any variant)
       if (!t) return null;
       const all = (this.loras || []).filter((l) => t.match.test(l.name));

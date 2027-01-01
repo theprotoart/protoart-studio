@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.61 (not released yet)
+
+- ⚡ Image to image → Edit with words on a MOSS-Image model (your own files too) has its own **⚡ Turbo** menu beside the model: the best-tested turbo LoRA by default (Dirty-MossV3: SFT 4-step chk39000), any other MOSS turbo on the Mac, or "none: full 30 steps". It used to follow Create's ✕ on that model's turbo, so an edit could quietly run 30 steps at ~43 s each (20 minutes on 8 GB). The model menu shows the steps of the one picked (`editTurboPick`, `protoart.editTurbo.<model>`)
+
 ## 1.6.60 (Jan 1 2027)
 
 - 💎 Gemma 4 E4B on Macs under 16 GB: shrinking it with MLX stopped with "[metal::malloc] Attempting to allocate 5637144576 bytes which is greater than the maximum allowed buffer size of 4294967296 bytes": its per-layer embedding table is one 5.6 GB piece, over Metal's 4 GB buffer limit on small Macs (so it couldn't run there either). Under 16 GB it now runs through llama.cpp (the llama-server Dory's set-up builds, shared; `dory_llama.gemma_*`) from the llama.cpp team's own GGUF (ggml-org/gemma-4-E4B-it-GGUF, Apache-2.0, Q4_0 ~4.6 GB; name, size and SHA-256 from Hugging Face's file list, checked). ✍️ Teach my style needs the MLX version, so 16 GB+ Macs only

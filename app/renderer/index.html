@@ -136,7 +136,7 @@
           </optgroup>
           <optgroup v-if="editModelMoss()" label="MOSS-Image · ✨ Edit with words (edit LoRA · colour, outfit, light, season, style)">
             <option value="moss_mlx" :disabled="form.i2i_mode !== 'edit'">MOSS-Image · ✨ Edit with words{{ form.i2i_mode !== 'edit' ? ' — Edit with words only' : editModelMoss().cached ? '' : ' · ' + Math.round(editModelMoss().download_gb) + ' GB download' }}</option>
-            <option v-for="m in editModelsMossMore()" :key="'me' + m.id" :value="m.id" :disabled="form.i2i_mode !== 'edit'">{{ m.label.split(' (')[0] }} · ✨ Edit with words{{ turboFor(m) ? ' · ⚡ ' + turboFor(m).steps + ' steps with its turbo' : '' }}{{ form.i2i_mode !== 'edit' ? ' — Edit with words only' : '' }}</option>
+            <option v-for="m in editModelsMossMore()" :key="'me' + m.id" :value="m.id" :disabled="form.i2i_mode !== 'edit'">{{ m.label.split(' (')[0] }} · ✨ Edit with words{{ editTurboTick >= 0 && editTurboPick(m.id) ? ' · ⚡ ' + ((loras || []).find((l) => l.name === editTurboPick(m.id)) || {}).few_steps + ' steps with its turbo' : ' · 30 steps' }}{{ form.i2i_mode !== 'edit' ? ' — Edit with words only' : '' }}</option>
           </optgroup>
           <optgroup v-if="editModelH3()" label="MiniMax-H3-Image · ✨ Edit with words, 📷 Camera angle (~6 min on 8 GB)">
             <option value="h3_image" :disabled="!['edit', 'camera', 'change'].includes(form.i2i_mode)">MiniMax-H3-Image · ✨ Edit with words{{ editModelH3().cached ? '' : ' · ' + Math.round(editModelH3().download_gb) + ' GB download' }}</option>
@@ -149,6 +149,12 @@
           <select v-if="!i2iOwnModel()" class="model-sort small" :value="opts.model_sort || ''" @change="setModelSort($event.target.value)" title="Sort the model list (★ favourites stay first)">
           <option value="">usual order</option><option value="az">A → Z</option><option value="za">Z → A</option><option value="size">biggest first</option>
         </select>
+          <select v-if="tab === 'i2i' && form.i2i_mode === 'edit' && editTurboRows(editModelId()).length" class="model-sort small edit-turbo"
+                  :key="'et' + editTurboTick" :value="editTurboPick(editModelId())" @change="editTurboSet(editModelId(), $event.target.value)"
+                  title="⚡ The turbo LoRA Edit with words uses with this MOSS-Image model: few steps instead of 30 (best tested first). “none” runs the full 30 steps">
+            <option v-for="l in editTurboRows(editModelId())" :key="l.name" :value="l.name">⚡ {{ l.few_steps }} steps · {{ l.name.length > 26 ? l.name.slice(0, 25) + '…' : l.name }}</option>
+            <option value="">none: full 30 steps (slow)</option>
+          </select>
         </div>
         <span v-if="i2iOwnModel()" class="hint">nothing else is loaded for it</span>
         <span v-else-if="i2iUsesKlein && editModelId() === 'h3_image'" class="hint">MiniMax-H3-Image · 4-bit · 🧠 Work size sets the time · the other modes use {{ currentModel && currentModel.family !== 'h3' ? currentModel.label : 'an SD model' }}</span>

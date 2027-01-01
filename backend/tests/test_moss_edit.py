@@ -78,3 +78,14 @@ def test_pid_decoder_becomes_upscale():
     kinds = [(s["type"], s.get("tool"), s.get("scale")) for s in r["steps"]]
     assert kinds == [("make", None, None), ("tool", "enhance", 4)], kinds
     assert any("Upscale" in n for n in r["notes"])
+
+
+def test_edit_turbo_menu():
+    """⚡ Edit with words on a MOSS-Image model has its own turbo menu (best tested first, or none): it no longer follows
+    Create's ✕ on the turbo, which made an edit run 30 steps at 43 s each (Jan 2027)."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "app" / "renderer"
+    js = (root / "app.js").read_text()
+    assert "editTurboPick(id)" in js and 'loadJSON("protoart.editTurbo." + id, null)' in js
+    assert "const name = this.editTurboPick(id)" in js
+    assert 'class="model-sort small edit-turbo"' in (root / "index.html").read_text()
