@@ -332,7 +332,7 @@ def folder_family(path):
     return fam
 
 
-INTERNAL_LORAS = ("flux-outpaint-lora", "lynia z53tudg0j6st8xbx")  # fal's outpaint LoRA (↔ Expand uses it)
+INTERNAL_LORAS = ("flux-outpaint-lora", "lynia z53tudg0j6st8xbx", "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16")  # fal's outpaint LoRA (↔ Expand uses it)
 
 
 def _internal(row):
@@ -383,6 +383,19 @@ def _extra_dirs():
     return dirs
 
 
+def _h3_video_lora_dirs():
+    """The MiniMax-H3 video model's loras folders (in the download folder and the app's own 4-bit copy)."""
+    out = []
+    try:
+        import paths  # (h3_video_engine.downloads(), without importing the video engine)
+        for d in (paths.hub_cache() / "h3-video" / "loras", Path(paths.HOME) / "h3-video-4bit" / "loras"):
+            if d.is_dir() and d not in out:
+                out.append(d)
+    except Exception:
+        pass
+    return out
+
+
 def _all_loras(lora_dir):
     """Your LoRA folder, any extra LoRA folders, plus LoRAs from DiffusionBee (read in place)."""
     out = scan(lora_dir)
@@ -397,6 +410,18 @@ def _all_loras(lora_dir):
         except Exception as e:
             import sys
             print("[loras] couldn't scan", extra, e, file=sys.stderr, flush=True)
+    # 🎬 MiniMax-H3 video LoRAs dropped in the video model's own loras folder (h3-video/loras, next to its turbo
+    # LoRA): listed as MiniMax-H3 LoRAs for Video (Mac, Jan 2027: H3_DR34ML4Y_beta1 there wasn't found)
+    for vdir in _h3_video_lora_dirs():
+        try:
+            for l in scan(vdir, only_loras=True):
+                if l["name"] in taken:
+                    continue
+                taken.add(l["name"])
+                out.append(dict(l, family="h3", source="folder", video=True))
+        except Exception as e:
+            import sys
+            print("[loras] couldn't scan", vdir, e, file=sys.stderr, flush=True)
     try:
         import diffusionbee
         for i in diffusionbee.loras():

@@ -3065,7 +3065,10 @@
             <option value="">{{ vidLoraChoices().length ? '＋ Add a LoRA…' : 'No MiniMax-H3 LoRAs yet (add them in Models)' }}</option>
             <option v-for="l in vidLoraChoices()" :key="'vlc' + l.name" :value="l.name">{{ vidLoraIsSpeed(l.name) ? '⚡ ' : '' }}{{ l.name }}</option>
           </select>
-          <div v-if="vid.quality === 'fast' && vid.loras.length" class="hint">⚡ Fast draft is a smaller model: your LoRAs are left out (pick 🎯 Best motion to use them).</div>
+          <button v-if="vid.loras.length < 5" class="ghost small vid-lora-refresh" :disabled="vid.loraBusy" @click="vidLoraRefresh"
+                  title="Look in your LoRA folders again, and in the video model's own loras folder (h3-video/loras), for LoRAs you just added">↻ Refresh</button>
+          <div v-if="vid.quality === 'fast'" class="hint">⚡ Fast draft is a smaller model, so LoRAs can't be used with it: pick 🎯 Best motion or 🚀 3 steps to add them.</div>
+          <div v-if="vid.loraMsg" class="hint">{{ vid.loraMsg }}</div>
         </div></div>
       <div class="vid-row"><span class="vid-label">Seed</span>
         <input class="vid-seed" type="number" v-model="vid.seed" placeholder="random" title="The same seed and description make the same clip"></div>

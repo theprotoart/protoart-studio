@@ -102,7 +102,7 @@
                model: s.model || "h3", h3prec: ["8bit", "bf16"].includes(s.h3prec) ? s.h3prec : "4bit", h3dec: ["sol", "crisp"].includes(s.h3dec) ? s.h3dec : "", msize: s.msize || "", mseconds: +s.mseconds || 5, mquality: s.mquality === "best" ? "best" : "fast",
                mods: Array.isArray(s.mods) ? s.mods : [],  // 🧬 RefMods in this clip: [{path, name, strength, copies}]
                modList: null, modMsg: "",  // 🧬 the RefMods folder's files (refmod_list)
-               loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "",
+               loras: Array.isArray(s.loras) ? s.loras : [], loraPick: "", loraBusy: false, loraMsg: "",
                // ✕ clips taken off this screen (they stay in the Library): all up to this Library id, and single ones
                hideUpTo: +s.hideUpTo || 0, hidden: Array.isArray(s.hidden) ? s.hidden : [] },  // 🎚 your MiniMax-H3 LoRAs [{name, weight}]
       };
@@ -170,6 +170,16 @@
         return (this.loras || []).filter((l) => l.family === "h3" && !on.has(l.name));
       },
       vidLoraIsSpeed(name) { return Logic.isSpeedLora(name); },
+      async vidLoraRefresh() {  // ↻ a LoRA just dropped in a folder (or in h3-video/loras) shows without restarting
+        this.vid.loraBusy = true; this.vid.loraMsg = "";
+        const before = this.vidLoraChoices().length;
+        try {
+          this.loras = await call("list_loras");
+          const n = this.vidLoraChoices().length;
+          this.vid.loraMsg = n > before ? `↻ Found ${n - before} new MiniMax-H3 LoRA${n - before === 1 ? "" : "s"}.` : `↻ Looked again: ${n} MiniMax-H3 LoRA${n === 1 ? "" : "s"} to pick from.`;
+        } catch (e) { this.vid.loraMsg = e.message; }
+        this.vid.loraBusy = false;
+      },
       vidLoraAdd(name) {
         if (!name || this.vid.loras.some((l) => l.name === name)) return;
         this.vid.loras.push({ name, weight: 1 });
