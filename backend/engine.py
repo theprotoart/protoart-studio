@@ -5925,7 +5925,7 @@ class Engine:
                 try:
                     if 0 < ram < 12 and self._holds_model():
                         self.unload()
-                    label = zm["label"]
+                    label = zm["label"] + (" · your style" if zengineer.style_on(writer) else "")  # (✍️ its add-on)
                     self.emit({"type": "status", "msg": f"Enhancing the prompt with {label}…"})
                     cand = pe.clean(zengineer.write(writer, prompt, shape, angle, emit=self.emit,
                                                     cancel_event=self.cancel_event, system=pe.SYSTEM.get(style)),

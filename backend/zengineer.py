@@ -42,7 +42,7 @@ MODELS = {
     "gemma4_e4b": {"label": "Gemma 4 E4B (Google)", "general": True, "min_ram": 8, "full_gb": 16.0, "keep_gb": 5.2,
                    "repo": "google/gemma-4-E4B-it", "needs_arch": "gemma4",
                    "page": "https://huggingface.co/google/gemma-4-E4B-it",
-                   "note": "Google's model: it may decline some requests"},
+                   "note": "Google's model: it may decline some requests", "style": True},
     # 🧪 NVIDIA's Dory 1.0 4B (OpenMDW-1.1): not an MLX model: llama-server built on this Mac from NVIDIA's llama.cpp
     # branch, with NVIDIA's own 4-bit file (dory_llama.py). Given the built-in writer's brief, like the general writers
     "dory_4b": {"label": "Dory 1.0 4B (NVIDIA · experimental)", "general": True, "runtime": "llama", "min_ram": 8,
@@ -109,7 +109,8 @@ def status():
     ram = _ram_gb()
     return [{"id": k, "label": v["label"], "ready": ready(k), "page": v["page"], "note": v.get("note", ""),
              "full_gb": _sizes(k)[0], "keep_gb": _sizes(k)[1], "general": bool(v.get("general")),
-             "min_ram": v.get("min_ram", 8), "enough_ram": not ram or ram >= v.get("min_ram", 8) - 0.5}
+             "min_ram": v.get("min_ram", 8), "enough_ram": not ram or ram >= v.get("min_ram", 8) - 0.5,
+             "style_ok": bool(v.get("style")), "style": style_ready(k), "style_on": style_on(k), "style_n": style_count(k)}
             for k, v in MODELS.items()]
 
 
@@ -138,6 +139,8 @@ def _run_py(code, args, emit, cancel_event, what, timeout=None):
             continue
         if msg.get("type") == "status":
             emit({"type": "status", "msg": msg["msg"]})
+        elif msg.get("type") == "progress":  # (✍️ style training's steps)
+            emit(msg)
         elif msg.get("type") in ("done", "error"):
             result = msg
     p.wait()
@@ -179,7 +182,7 @@ a = json.loads(sys.argv[1])
 try:
     from mlx_lm import load, generate
     from mlx_lm.sample_utils import make_sampler, make_logits_processors
-    model, tok = load(a["path"])
+    model, tok = load(a["path"], adapter_path=a.get("adapter")) if a.get("adapter") else load(a["path"])
     msgs = [{"role": "system", "content": a["system"]}, {"role": "user", "content": a["prompt"]}]
     try:
         prompt = tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False, enable_thinking=False)
@@ -255,7 +258,8 @@ def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperatur
         except dory_llama.DoryError as e:
             raise ZengError(str(e))
     r = _run_py(_WRITE, {"path": str(folder(mid)), "system": brief, "prompt": f"{idea}\n(The image is {shape}.{extra})",
-                         "temperature": temperature}, emit or (lambda m: None), cancel_event, "zeng")
+                         "temperature": temperature, "adapter": str(style_dir(mid)) if style_on(mid) else None},
+                emit or (lambda m: None), cancel_event, "zeng")
     text = str(r.get("text") or "")
     if "</think>" in text:
         text = text.split("</think>", 1)[1]
@@ -271,3 +275,129 @@ def remove(mid):
         dory_llama.remove()
         return
     shutil.rmtree(folder(mid), ignore_errors=True)
+
+
+# ----------------------------------------------------------------------------------- ✍️ Teach the writer my style
+# A small LoRA add-on for a writer (Gemma 4 E4B), trained on this Mac with mlx-lm (MIT) from your own prompts (📒 My
+# prompts and ⭐ starred pictures): each becomes "a short idea → your full prompt", so the writer learns to expand a
+# quick idea the way you write. Kept next to the writer (style/), used while "use my style" is on; removable.
+
+def style_dir(mid):
+    return folder(mid) / "style"
+
+
+def style_ready(mid):
+    return (style_dir(mid) / "adapters.safetensors").exists()
+
+
+def style_on(mid):
+    return style_ready(mid) and not (style_dir(mid) / "off").exists()
+
+
+def style_count(mid):
+    try:
+        return int(json.loads((style_dir(mid) / "info.json").read_text()).get("prompts") or 0)
+    except Exception:
+        return 0
+
+
+def style_set(mid, on):
+    d = style_dir(mid)
+    if not style_ready(mid):
+        return
+    if on:
+        (d / "off").unlink(missing_ok=True)
+    else:
+        (d / "off").write_text("off")
+
+
+def style_remove(mid):
+    shutil.rmtree(style_dir(mid), ignore_errors=True)
+
+
+def _idea(p):
+    """The short idea a prompt grew from: its first clause, up to about 14 words (what you'd type before ✨ Enhance)."""
+    t = re.sub(r"<lora:[^>]+>", " ", p)
+    t = re.split(r"(?<=[.!?;])\s|,\s(?=[a-z])", " ".join(t.split()), maxsplit=1)[0]
+    w = t.split()[:14]
+    return " ".join(w).rstrip(".,;:!?") if w else p[:80]
+
+
+def style_data(prompts, system):
+    """(train, valid) rows in mlx-lm's chat format: a short idea → your full prompt. Duplicates and very short ones out."""
+    seen, rows = set(), []
+    for p in prompts:
+        p = " ".join(re.sub(r"<lora:[^>]+>", " ", str(p or "")).split())
+        if len(p.split()) < 8 or p.lower() in seen:
+            continue
+        seen.add(p.lower())
+        rows.append({"messages": [{"role": "system", "content": system},
+                                  {"role": "user", "content": _idea(p) + "\n(The image is square.)"},
+                                  {"role": "assistant", "content": p}]})
+    if len(rows) < STYLE_MIN:
+        raise ZengError(f"Teaching the writer your style needs at least {STYLE_MIN} of your own prompts of 8 words or "
+                        f"more (📒 My prompts, or ⭐ star pictures in the Library): {len(rows)} found.")
+    k = max(1, len(rows) // 10)
+    return rows[k:], rows[:k]
+
+
+STYLE_MIN = 20
+
+_TRAIN = r'''
+import json, re, subprocess, sys
+a = json.loads(sys.argv[1])
+def run(layers_flag):
+    cmd = [sys.executable, "-m", "mlx_lm.lora", "--model", a["model"], "--train", "--data", a["data"],
+           "--adapter-path", a["out"], "--iters", str(a["iters"]), "--batch-size", "1", layers_flag, "8",
+           "--max-seq-length", "768", "--learning-rate", "1e-4", "--steps-per-report", "10",
+           "--steps-per-eval", str(a["iters"]), "--save-every", str(a["iters"]), "--grad-checkpoint"]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    tail = []
+    for line in p.stdout:
+        tail.append(line.rstrip()); del tail[:-20]
+        m = re.search(r"Iter (\d+)", line)
+        if m:
+            print(json.dumps({"type": "progress", "step": int(m.group(1)), "total": a["iters"]}), flush=True)
+    return p.wait(), "\n".join(tail)
+try:
+    code, tail = run("--num-layers")
+    if code and "unrecognized arguments" in tail:
+        code, tail = run("--lora-layers")  # (older mlx-lm)
+    if code:
+        raise RuntimeError(tail[-600:])
+    print(json.dumps({"type": "done"}), flush=True)
+except Exception as e:
+    print(json.dumps({"type": "error", "msg": f"{type(e).__name__}: {e}"}), flush=True)
+'''
+
+
+def style_train(mid, prompts, system, emit, cancel_event=None):
+    if mid not in MODELS or not MODELS[mid].get("style"):
+        raise ZengError("Only Gemma 4 E4B can learn your style for now.")
+    if not ready(mid):
+        raise ZengError(f"Set up {MODELS[mid]['label']} first (✨ Enhance → ✍️ Writes with).")
+    train, valid = style_data(prompts, system)
+    d = style_dir(mid)
+    shutil.rmtree(d, ignore_errors=True)
+    (d / "data").mkdir(parents=True)
+    for name, rows in (("train", train), ("valid", valid)):
+        (d / "data" / f"{name}.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
+    iters = max(100, min(600, len(train) * 3))
+    emit({"type": "status", "msg": f"✍️ Teaching {MODELS[mid]['label']} your style: {len(train) + len(valid)} prompts, {iters} steps…"})
+
+    def prog(m):
+        if m.get("type") == "progress":
+            emit({"type": "progress", "image": 1, "images": 1, "step": m["step"], "steps": m["total"]})
+        else:
+            emit(m)
+    try:
+        _run_py(_TRAIN, {"model": str(folder(mid)), "data": str(d / "data"), "out": str(d), "iters": iters}, prog,
+                cancel_event, "style")
+    except BaseException:
+        shutil.rmtree(d, ignore_errors=True)  # (no half-trained add-on left behind)
+        raise
+    if not style_ready(mid):
+        shutil.rmtree(d, ignore_errors=True)
+        raise ZengError("Training finished but no style add-on was written.")
+    (d / "info.json").write_text(json.dumps({"prompts": len(train) + len(valid), "iters": iters}))
+    return {"id": mid, "style": True, "prompts": len(train) + len(valid)}

@@ -10,7 +10,7 @@ const perfKey = (j) => (j.engine === "mlx" ? j.model + "|mlx" : j.model);
 // samplers the ⚡ SDXL fast engine runs (backend sdxl_mlx.SAMPLERS)
 const FAST_SDXL_SAMPLERS = ["euler", "euler_karras", "euler_a", "dpmpp_2m", "dpmpp_2m_karras", "dpmpp_2m_sde_karras", "lcm"];
 const LIB_CACHE_KEY = "protoart.libFirstPage";  // 🖼 the Library's newest pictures, shown at once on start-up
-const HEAVY = new Set(["face_outlines", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "train_autocaption",
+const HEAVY = new Set(["face_outlines", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "lora_likeness", "steppe_upscale", "link_install", "addon_install", "addon_run", "store_move", "zeng_setup", "zeng_style_train", "lora_hf_download", "ckpt_merge", "lora_extract", "lora_base_find", "model_keep_local", "model_keep", "faceswap", "faceswap_faces", "tiled_upscale", "detail_upscale", "face_redraw", "quantize", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "train_autocaption",
                         "control_preview", "convert_tdict", "compare", "relight", "make3d", "harmonize", "gradient_map"]);
 const SOUND_JOBS = new Set(["generate", "edit_words", "heal", "postprocess", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "vectorize"]);
 const jobArgs = new Map(); // queue job id -> {cmd, args}, so jobs can be re-queued after a Force stop
@@ -2325,7 +2325,8 @@ const protoartApp = createApp({
       cropEd: null,
       dlAsk: null,
       editDetail: loadJSON("protoart.editDetail", "sharp"),  // 🔍 Edit with words' work size: standard / sharp / full (also Chain's edit steps)
-      loraDrag: null,  // ☰ a LoRA row being dragged: { list, from, over }
+      loraDrag: null,
+      styleBusy: false, styleMsg: "",  // ✍️ Teach the writer my style  // ☰ a LoRA row being dragged: { list, from, over }
       enhanceWriter: loadJSON("protoart.enhanceWriter", "auto"),  // ✨ Enhance writes with: auto / zeng_v6 / zeng_v4 / small
       zeng: null,
       reader: null,
@@ -2692,6 +2693,9 @@ const protoartApp = createApp({
       helpTabs: [
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
+            { h: "1.6.61: ✍️ Teach the writer my style", items: [
+              "<b>✍️ Teach Gemma 4 your style</b> (Settings → ✨ Enhance): it learns from your own prompts (📒 My prompts and the prompts of pictures you ⭐ starred) how you grow a quick idea into a full prompt, with a small add-on trained on your Mac (about 10–30 minutes, nothing uploaded). Tick <b>use my style</b> and ✨ Enhance writes the way you do.",
+            ] },
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
               "<b>☰ Drag LoRAs to reorder them</b> (Create, Image to image, Edit with words, Add detail), like the queue: the handle replaces ▲▼, and the rows keep their width when you add a second LoRA.",
               "<b>🔍 Add detail · Tile</b> has its own tile at the top of Image to image (it was tucked inside 🩹 Fix and extend): sharper, more detail, your picture kept, like DiffusionBee\u2019s Tile.",
@@ -10730,6 +10734,29 @@ const protoartApp = createApp({
     async loadZeng() {
       try { this.zeng = await call("zeng_status", {}); } catch { this.zeng = []; }
     },
+    // ✍️ Teach the writer my style: your prompts (📒 My prompts + ⭐ starred pictures' prompts) → a small add-on
+    async stylePrompts() {
+      const out = (this.promptOnlyPresets || []).map((p) => p.prompt || "");
+      try {
+        const rows = await call("library_query", { starred_only: true, limit: 2000, hide_nsfw: false, hide_people: false });
+        for (const r of rows || []) out.push(r.prompt || (r.settings && r.settings.prompt) || "");
+      } catch {}
+      return out.map((p) => String(p || "").trim()).filter((p) => p.split(/\s+/).length >= 8);
+    },
+    async styleTrain(z) {
+      this.styleBusy = true; this.styleMsg = "";
+      let prompts = [];
+      try { prompts = await this.stylePrompts(); } finally { this.styleBusy = false; }
+      if (prompts.length < 20) {
+        this.styleMsg = `Found ${prompts.length} of your prompts (8 words or more): at least 20 are needed. Save prompts in 📒 My prompts, or ⭐ star pictures in the Library.`;
+        return;
+      }
+      if (!(await this.confirmAsk(`Teach ${z.label} your style?`, `From ${prompts.length} of your prompts. It trains on this Mac (about 10–30 minutes); the picture model is let go meanwhile.`, "🎓 Train"))) return;
+      const res = await this.runJob("zeng_style_train", { id: z.id, prompts });
+      if (res) { this.styleMsg = `✓ ${z.label} learned your style from ${res.prompts} prompts.`; await this.loadZeng(); }
+    },
+    async styleSet(z, on) { this.zeng = await call("zeng_style_set", { id: z.id, on }); },
+    async styleRemove(z) { this.zeng = await call("zeng_style_remove", { id: z.id }); this.styleMsg = ""; },
     async enhWriterPick(id) {  // ✍️ the writer picked in Create's ✨ Enhance panel: set up first if it isn't yet (it asks)
       const z = (this.zeng || []).find((x) => x.id === id);
       if (z && !z.ready) {

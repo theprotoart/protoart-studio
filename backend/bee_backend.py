@@ -204,7 +204,7 @@ def engine():
 settings = {"force_load": False, "low_memory": False, "image_format": "png", "jpeg_quality": 92, "previews": True,
             "embed_meta": "details", "check_pictures": False, "sfw_mode": False,
             "texture_vae": True, "ultraflux_vae": False, "h3_full": False, "h3_bf16": False, "fast_vision": True}  # 🧽 Qwen-Image 2.1 with the texture-fix VAE (qwen21_vae_fix.py)  # embed_meta: "details" (prompt + settings, no file paths) or "none"
-HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "face_outlines", "snapback", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "train_autocaption", "control_preview",
+HEAVY = ("pc_setup", "video_upscale", "gradient_map", "file_add", "svg_setup", "restore_folder", "fibo_caption", "find_hands", "make_video", "lora_likeness", "labs_platos", "steppe_upscale", "make3d", "harmonize", "relight", "store_move", "zeng_setup", "zeng_style_train", "lora_hf_download", "quantize", "tiled_upscale", "detail_upscale", "face_redraw", "ckpt_merge", "lora_extract", "faceswap", "faceswap_files", "faceswap_faces", "face_outlines", "snapback", "depth_mask", "mockup_depth", "depth_video", "depth_3d", "ckpt_convert", "heal", "edit_words", "vae_get", "vectorize", "preload", "nsfw_scan", "people_scan", "model_delete", "civitai_download", "link_install", "addon_install", "addon_run", "model_keep_local", "model_keep", "lora_base_find", "cutout", "papercut", "film", "fx", "peel", "peel_save", "chain_peel", "chain_peel_layers", "chain_stack", "find_text", "find_words", "procreate_layers", "downloads_move", "model_download", "vae_fix_get", "model_check", "model_redownload", "generate", "postprocess", "interrogate", "enhance_prompt", "plan_regions", "train_lora", "train_embedding", "lora_merge", "lora_shrink", "train_autocaption", "control_preview",
          "convert_tdict", "compare")
 
 
@@ -312,6 +312,8 @@ def job_label(cmd, a):
         return "Move model files" + (f" to {os.path.basename(str(a.get('dest')))}" if a.get("dest") else " back to this Mac")
     if cmd == "svg_setup":
         return "Set up Unlimited-SVG (one time)"
+    if cmd == "zeng_style_train":
+        return "✍️ Teach the writer my style"
     if cmd == "zeng_setup":
         import zengineer
         return f"Set up {(zengineer.MODELS.get(str(a.get('id'))) or {}).get('label', 'the prompt writer')} (one time)"
@@ -1596,6 +1598,14 @@ def handle_quick(cmd, a):
     if cmd == "zeng_remove":
         import zengineer
         zengineer.remove(str(a.get("id")))
+        return zengineer.status()
+    if cmd == "zeng_style_set":  # ✍️ use my style: on / off (the add-on stays)
+        import zengineer
+        zengineer.style_set(str(a.get("id")), bool(a.get("on")))
+        return zengineer.status()
+    if cmd == "zeng_style_remove":
+        import zengineer
+        zengineer.style_remove(str(a.get("id")))
         return zengineer.status()
     if cmd == "poselib_list":  # 🧍 Pose library (Shisei, CC0, and your own): the poses, angles and what each has
         import poselib
@@ -3700,6 +3710,17 @@ def run_job(kind, a):
             raise UserError(str(e))
         finally:
             net.set_online(was)
+    if kind == "zeng_style_train":  # ✍️ Teach the writer my style: a small add-on trained on your prompts (no network)
+        import zengineer
+        from engine import UserError
+        from postprocess import prompt_enhance as pe
+        if eng._holds_model():
+            eng.unload()  # (training needs the memory)
+        try:
+            return zengineer.style_train(str(a.get("id")), list(a.get("prompts") or []), pe.SYSTEM["natural"], eng.emit,
+                                         eng.cancel_event)
+        except zengineer.ZengError as e:
+            raise UserError(str(e))
     if kind == "lora_hf_download":
         return lora_hf_job(a, eng)
     if kind == "civitai_download":

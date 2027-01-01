@@ -9275,6 +9275,21 @@
         <button v-if="z.ready" class="link" @click="removeZeng(z)">remove</button>
         <span v-if="z.note" class="hint warn">{{ z.note }}</span>
       </div>
+      <div v-for="z in (zeng || []).filter((x) => x.style_ok)" :key="'st' + z.id" class="style-teach">
+        <b>✍️ Teach {{ z.label }} my style</b>
+        <p class="hint">It learns from your own prompts (📒 My prompts and the prompts of pictures you ⭐ starred in the Library): each one becomes “a short idea → your full prompt”, so ✨ Enhance grows a quick idea the way you write. A small add-on trained on this Mac (about 10–30 minutes), nothing is uploaded. At least 20 prompts; 50–200 is better.</p>
+        <div class="row">
+          <button class="ghost small" :disabled="!z.ready || styleBusy" @click="styleTrain(z)"
+                  :title="z.ready ? 'Collect your prompts and train the add-on' : 'Set up ' + z.label + ' first (above)'">{{ styleBusy ? '✍️ collecting…' : z.style ? '🎓 Train again on my prompts' : '🎓 Train on my prompts' }}</button>
+          <template v-if="z.style">
+            <label class="check"><input type="checkbox" :checked="z.style_on" @change="styleSet(z, $event.target.checked)"> use my style</label>
+            <span class="hint ok">✓ trained on {{ z.style_n }} prompts</span>
+            <button class="link" @click="styleRemove(z)">remove</button>
+          </template>
+          <span v-if="!z.ready" class="hint">set up {{ z.label }} first</span>
+        </div>
+        <div v-if="styleMsg" class="hint">{{ styleMsg }}</div>
+      </div>
       <p class="hint">The download and the finished copy go to your downloaded models folder (Settings → Model folders; an external drive works). Set-up uses the picture reader's environment (installed with it if needed). On an 8 GB Mac close other apps while it shrinks the model.</p>
     </details>
     <label class="check"><input type="checkbox" v-model="opts.force_load" @change="saveOpts">
