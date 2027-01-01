@@ -5,6 +5,7 @@ downloaded models) and deletes the full-size copy. It runs in the picture reader
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +36,13 @@ MODELS = {
                   "revision": "4e63f04c4374d5128d0c747f631822c5839ff1ff",
                   "page": "https://huggingface.co/DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-NEO-MAX-MTP-GGUF",
                   "note": "uncensored: it writes whatever it's asked for"},
+    # 💎 Google's Gemma 4 E4B (Apache-2.0, Apr 2026): ~4B effective parameters, shrunk to 4-bit MLX on this Mac from
+    # Google's own files (~16 GB download, temporary; ~5 GB kept). Given the built-in writer's brief, like the others.
+    # Needs an mlx-lm that knows Gemma 4 (0.31+): set-up updates it if it doesn't.
+    "gemma4_e4b": {"label": "Gemma 4 E4B (Google)", "general": True, "min_ram": 8, "full_gb": 16.0, "keep_gb": 5.2,
+                   "repo": "google/gemma-4-E4B-it", "needs_arch": "gemma4",
+                   "page": "https://huggingface.co/google/gemma-4-E4B-it",
+                   "note": "Google's model: it may decline some requests"},
     # 🧪 NVIDIA's Dory 1.0 4B (OpenMDW-1.1): not an MLX model: llama-server built on this Mac from NVIDIA's llama.cpp
     # branch, with NVIDIA's own 4-bit file (dory_llama.py). Given the built-in writer's brief, like the general writers
     "dory_4b": {"label": "Dory 1.0 4B (NVIDIA · experimental)", "general": True, "runtime": "llama", "min_ram": 8,
@@ -213,11 +221,14 @@ def setup(mid, emit, cancel_event=None):
         raise ZengError(f"Setting up {MODELS[mid]['label']} needs about {full_gb + keep_gb + 1:.0f} GB free for a "
                         f"while (any full-size model is deleted afterwards); only {free:.1f} GB is free.")
     vlm.install(emit, cancel_event)  # the picture reader's environment (mlx-vlm), if it isn't there yet
-    chk = subprocess.run([str(vlm.PY), "-c", "import mlx_lm"], capture_output=True)
-    if chk.returncode != 0:
-        emit({"type": "status", "msg": "Z-Engineer: installing the text model runner (one time)…"})
-        vlm._run([str(vlm.PY), "-m", "pip", "install", "mlx-lm"], emit, cancel_event, "Installing mlx-lm")
     m = MODELS[mid]
+    need = f"import mlx_lm.models.{m['needs_arch']}" if m.get("needs_arch") else "import mlx_lm"
+    chk = subprocess.run([str(vlm.PY), "-c", need], capture_output=True)
+    if chk.returncode != 0:  # not there, or too old to know this model (Gemma 4 needs mlx-lm 0.31+)
+        emit({"type": "status", "msg": "Installing or updating the text model runner (one time)…"})
+        vlm._run([str(vlm.PY), "-m", "pip", "install", "-U", "mlx-lm"], emit, cancel_event, "Installing mlx-lm")
+        if subprocess.run([str(vlm.PY), "-c", need], capture_output=True).returncode != 0:
+            raise ZengError(f"{m['label']} needs a newer text model runner (mlx-lm) than could be installed.")
     r = _run_py(_CONVERT, {"repo": m["repo"], "revision": m.get("revision"), "out": str(out), "label": m["label"],
                            "ready_made": bool(m.get("ready_made")), "full_gb": full_gb, "keep_gb": keep_gb},
                 emit, cancel_event, "zeng-setup")
@@ -248,6 +259,9 @@ def write(mid, idea, shape, angle=None, emit=None, cancel_event=None, temperatur
     text = str(r.get("text") or "")
     if "</think>" in text:
         text = text.split("</think>", 1)[1]
+    if "<channel|>" in text:  # Gemma 4's thinking channel (when it thinks anyway): only what comes after it
+        text = text.rsplit("<channel|>", 1)[1]
+    text = re.sub(r"<\|?(?:channel|turn|end_of_turn|eos)\|?>|<end_of_turn>", " ", text)
     return " ".join(text.replace("<think>", "").split()).strip()
 
 

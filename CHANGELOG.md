@@ -2,6 +2,7 @@
 
 ## 1.6.60 (Jan 1 2027)
 
+- 💎 Enhance: **Gemma 4 E4B** (Google, Apache-2.0) as a prompt writer (`zengineer.MODELS["gemma4_e4b"]`): set-up downloads Google's own files (~16 GB, temporary) and shrinks them to 4-bit MLX on the Mac (~5 GB kept); it updates mlx-lm first when the installed one doesn't know Gemma 4 (`needs_arch`). Gemma 4's thinking-channel and turn markers are taken out of what it writes
 - 🎬 Video: MiniMax-H3 video LoRAs dropped in the video model's own loras folder (`h3-video/loras`, next to its turbo LoRA) are listed in Video's LoRA picker as type MiniMax-H3 (Mac: H3_DR34ML4Y_beta1 wasn't found; `loras._h3_video_lora_dirs`); the app's own 8-step turbo LoRA there stays hidden (it's already used). Video's LoRA picker has ↻ Refresh, which looks in the LoRA folders again, and says why it's greyed out on ⚡ Fast draft
 - ✨ Enhance on MOSS-Image turned a portrait prompt into a poster with invented words ("MY MIRROR", "LACE", "SOUL") and dropped the LoRA trigger word stone_ski: MOSS-Image's lettering brief is now used only when the prompt asks for words (quotes, sign, poster, logo, title… `pe.wants_text`), a prompt of more than 60 words is polished without a new random idea, and trigger words joined by underscores are put back if the rewrite drops them (`pe.keep_triggers`)
 - ✨ Enhance: the backend log says which writer wrote each prompt and how long it took (`[timing] ✨ prompt written by … in …s`), to find out why a first Enhance on an 8 GB Mac took minutes
