@@ -665,11 +665,12 @@ def test_step_loras_reorder_and_saved_weight():
 
 
 def test_create_loras_reorder():
-    """▲ ▼ in Create's / Image to image's / Edit with words' LoRA lists too."""
+    """☰ drag to reorder Create's / Image to image's / Edit with words' / Add detail's LoRA lists (it replaced ▲ ▼, Jan 2027)."""
     html = (ROOT / "app" / "renderer" / "index.html").read_text()
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
-    assert "loraMove(list, i, d)" in app
-    assert html.count("loraMove(form.loras, i, -1)") == 2 and "loraMove(form.edit_loras, li, 1)" in html
+    assert "loraMove(list, i, d)" in app and "loraDrop(list, i)" in app
+    assert html.count('loraDragStart($event, form.loras, i)') == 2 and 'loraDragStart($event, form.edit_loras, li)' in html
+    assert 'loraDragStart($event, det.loras, i)' in html and "loraMove(form.loras" not in html
 
 
 def test_i2i_own_loras_detail_and_swap():

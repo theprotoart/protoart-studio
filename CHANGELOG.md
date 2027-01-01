@@ -2,7 +2,7 @@
 
 ## 1.6.60 (Jan 1 2027)
 
-- 🩹 LoRA rows (Create, Image to image, Edit with words, Add detail) no longer narrow when a second LoRA is added: the ▲▼ reorder buttons keep their room (hidden with one LoRA) instead of appearing and squeezing the name
+- ☰ LoRA rows (Create, Image to image, Edit with words, Add detail): **drag the ☰ handle** to reorder them, like the queue (it replaces ▲▼). The handle keeps its room with one LoRA (hidden), so adding a second LoRA no longer narrows the row and squeezes the name
 - 🔍 Image to image: **Add detail · Tile** has its own tile at the top (it was inside 🩹 Fix and extend, hard to find): one click, then How → 🧩 Tile (your SD model with the Tile ControlNet, like DiffusionBee's), Z-Image Tile, Z-Image or FLUX.1 upscaler
 - 🔧 Tools → Prompt reader (picture to prompt): **✕ Clear** beside Copy / Use in Image to image / Use in Create clears the written prompt (there was no way to)
 - ✏️ Paint: new look **Pencil illustration** (`kind: "illus"`, after three reference pencil illustrations): bold outlines that thicken on strong edges, light grey inner lines, soft graphite shading laid only in the shadows (smeared along a diagonal so it reads as strokes), on pale grey paper that darkens a little towards the edges. Lines come from the picture ÷ its blurred copy (Pencil outline's dodge), on a softened picture, so they run along contours instead of breaking into dots. Sliders: Line weight, Inner lines, Shading, Shading strokes (smooth ↔ visible), Outlines, Texture

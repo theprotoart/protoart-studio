@@ -1876,6 +1876,17 @@ const CHECK = `
         if (vm.inPrompt("stone_ski") || !vm.inPrompt("shared")) window.__errors.push("create-lora-trigger-out: " + vm.form.prompt);
         vm.activeTriggers = old; vm.form.loras = []; vm.form.prompt = "";
       }],
+      ["create-lora-drag", async (vm) => {  // ☰ drag a LoRA row to a new place: the grips show, the drop reorders
+        vm.tab = "create"; vm.form.loras = [{ name: "aa-x", weight: 1 }, { name: "bb-x", weight: 1 }, { name: "cc-x", weight: 1 }];
+        await vm.$nextTick();
+        const grips = document.querySelectorAll(".lora-active .lora-grip").length;
+        vm.loraDragStart({ dataTransfer: { setData() {} } }, vm.form.loras, 0);
+        vm.loraDragOver({ preventDefault() {} }, vm.form.loras, 2);
+        vm.loraDrop(vm.form.loras, 2);
+        const order = vm.form.loras.map((l) => l.name).join(",");
+        if (grips !== 3 || order !== "bb-x,cc-x,aa-x") window.__errors.push("create-lora-drag: " + grips + " " + order);
+        vm.form.loras = [];
+      }],
       ["create-turbo-ranked", async (vm) => {  // ⚡ Dirty-MossV3: its turbo LoRAs in the tested order, the best one on
         vm.queue = []; vm.error = ""; vm.tab = "create";
         const id = "local:/x/Dirty-MossV3-CONVROT8.safetensors";

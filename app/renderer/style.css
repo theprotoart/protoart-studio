@@ -1112,6 +1112,11 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .i2i-writer select, .vid-writer select { max-width: 220px; font-size: 12px; }
 .fn-writer select { max-width: 170px; font-size: 11px; }
 .vid-enhance { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
-/* ▲▼ reorder buttons keep their room even with one LoRA (hidden then), so adding a second LoRA doesn't narrow the row */
-.lora-mvs { display: inline-flex; gap: inherit; }
-.lora-mvs.ghosted { visibility: hidden; }
+/* ☰ drag a LoRA row to reorder it (like the queue) */
+.lora-grip { cursor: grab; color: var(--muted, #9a9a9a); font-size: 15px; padding: 0 6px 0 2px; user-select: none; flex: none; line-height: 1; }
+.lora-grip:active { cursor: grabbing; }
+.lora-drop-above, [data-drop="above"] { box-shadow: 0 -3px 0 0 #e8c36a; }
+.lora-drop-below, [data-drop="below"] { box-shadow: 0 3px 0 0 #e8c36a; }
+.lora-grip.ghosted { visibility: hidden; }
+.lora-row:has(> .lora-grip) { grid-template-columns: auto minmax(0, 1fr) minmax(60px, 90px) 60px auto; }
+.lora-row:has(> .lora-grip):has(> .lora-on) { grid-template-columns: auto auto minmax(0, 1fr) minmax(60px, 90px) 60px auto; }

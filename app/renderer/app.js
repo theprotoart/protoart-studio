@@ -2325,6 +2325,7 @@ const protoartApp = createApp({
       cropEd: null,
       dlAsk: null,
       editDetail: loadJSON("protoart.editDetail", "sharp"),  // 🔍 Edit with words' work size: standard / sharp / full (also Chain's edit steps)
+      loraDrag: null,  // ☰ a LoRA row being dragged: { list, from, over }
       enhanceWriter: loadJSON("protoart.enhanceWriter", "auto"),  // ✨ Enhance writes with: auto / zeng_v6 / zeng_v4 / small
       zeng: null,
       reader: null,
@@ -2692,7 +2693,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
-              "<b>LoRA rows stay the same width</b> when you add a second LoRA (the ▲▼ buttons no longer squeeze the name).",
+              "<b>☰ Drag LoRAs to reorder them</b> (Create, Image to image, Edit with words, Add detail), like the queue: the handle replaces ▲▼, and the rows keep their width when you add a second LoRA.",
               "<b>🔍 Add detail · Tile</b> has its own tile at the top of Image to image (it was tucked inside 🩹 Fix and extend): sharper, more detail, your picture kept, like DiffusionBee\u2019s Tile.",
               "<b>✕ Clear</b> in Tools → Prompt reader clears the prompt it wrote.",
               "<b>✏️ Pencil illustration</b>, a new look in ◐ Paint: bold outlines, light grey detail lines and soft graphite shading in the shadows, on pale paper. Its sliders: Line weight, Inner lines, Shading and Shading strokes.",
@@ -8763,6 +8764,22 @@ const protoartApp = createApp({
         });
       }
       this.loraSearch = "";
+    },
+    // ☰ drag a LoRA row to a new place (like the queue's handle); ▲ ▼ still work
+    loraDragStart(e, list, i) {
+      this.loraDrag = { list, from: i, over: i };
+      try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "lora"); } catch {}
+    },
+    loraDragOver(e, list, i) {
+      if (!this.loraDrag || this.loraDrag.list !== list) return;
+      e.preventDefault();
+      if (this.loraDrag.over !== i) this.loraDrag.over = i;
+    },
+    loraDrop(list, i) {
+      const d = this.loraDrag;
+      this.loraDrag = null;
+      if (!d || d.list !== list || d.from === i || !Array.isArray(list)) return;
+      list.splice(i, 0, list.splice(d.from, 1)[0]);
     },
     loraMove(list, i, d) {  // ▲ ▼ a LoRA list (Create's, Image to image's, Edit with words') in your own order
       const j = i + d;
