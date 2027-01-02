@@ -98,3 +98,14 @@ def test_turbo_edits_use_the_full_model():
     src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
     assert 'and spec.get("moss") and not turbo_spec:' in src
     assert "if turbo_spec and not t:" in src and '"moss_image_sft_4step" in l["name"].lower()' in src
+
+
+def test_chain_edit_shows_the_turbo_and_times_it():
+    """Chain's Edit with words on a MOSS-Image model shows the ⚡ Turbo menu (not 23 steps), and a turbo edit is timed on
+    its own (the 30-step edit's 20 minutes scaled to its steps until it's measured) (Jan 2027)."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "app" / "renderer"
+    html = (root / "index.html").read_text()
+    js = (root / "app.js").read_text()
+    assert "editTurboRows(n.model).length" in html and 'class="fn-turbo"' in html
+    assert '"@t" + j.moss_turbo.steps' in js and "0.15 + 0.85 * j.moss_turbo.steps / 30" in js

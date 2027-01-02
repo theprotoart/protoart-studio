@@ -1747,7 +1747,8 @@ const DEFAULT_JOB_S = { faces: 15, enhance: 180, interrogate: 20, enhance_prompt
   // 🌀 Qwen-Image 2.1 edits on an 8 GB Mac: reading the prompt and pictures, loading, then 8 steps (Turbo) or 40
   "edit_words:qwen21_turbo_mlx_q4": 900, "edit_words:krea2_turbo_mlx_mixed": 1170, "edit_words:krea2_turbo_mlx_q4": 600, "edit_words:qwen21_mlx_q4": 2400 };
 // ⏱ the model a job's time is learned for: an Edit with words job's edit model, else the job's model
-const perfModelOf = (j) => String((j && (j.cmd === "edit_words" ? j.edit_model || j.model : j.model)) || "");
+// (⚡ a MOSS-Image edit with a turbo LoRA is timed on its own, "model@t4": its 4 steps aren't the 30-step edit's 20 min)
+const perfModelOf = (j) => String((j && (j.cmd === "edit_words" ? (j.edit_model || j.model || "") + (j.moss_turbo && j.moss_turbo.steps ? "@t" + j.moss_turbo.steps : "") : j.model)) || "");
 const FORM_KEY = "beestudio.lastForm";
 // Pictures you can drop or pick anywhere: these open directly; HEIC, TIFF, RAW… are converted by macOS first
 const DIRECT_EXT = ["png", "jpg", "jpeg", "jpe", "jfif", "webp", "gif", "bmp"];
@@ -2698,7 +2699,7 @@ const protoartApp = createApp({
               "<b>Edit with words on MOSS-Image · Turbo follows your picture</b>: it used to make a new picture from the words alone. It now edits with the full MOSS-Image and its 4-step turbo LoRA.",
               "<b>Chain only offers models your Mac can run</b> (it let an 8 GB Mac pick Krea 2 Turbo 4-bit, which needs 16 GB, and it stopped while loading).",
               "<b>↔ Before / after drags smoothly</b> in Image to image (it lagged badly on 8 GB Macs).",
-              "<b>⚡ Edit with words on MOSS-Image has its own Turbo menu</b> (beside the model, Image to image): the best-tested turbo LoRA is used by default, so an edit takes 4–8 steps instead of 30. Pick another, or “none” for the full 30 steps.",
+              "<b>⚡ Edit with words on MOSS-Image has its own Turbo menu</b> (beside the model in Image to image, and in Chain\u2019s Edit with words step): the best-tested turbo LoRA is used by default, so an edit takes 4–8 steps instead of 30. Pick another, or “none” for the full 30 steps.",
             ] },
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
               "<b>✍️ Teach Gemma 4 your style</b> (Settings → ✨ Enhance, Macs with 16 GB or more): it learns from your own prompts (📒 My prompts and the prompts of pictures you ⭐ starred) how you grow a quick idea into a full prompt, with a small add-on trained on your Mac (about 10–30 minutes, nothing uploaded). Tick <b>use my style</b> and ✨ Enhance writes the way you do.",
@@ -6723,8 +6724,11 @@ const protoartApp = createApp({
           // ⏱ learned per model when it can be (an Edit with words on MiniMax-H3 takes ~25–40 min on an 8 GB Mac, on
           // FLUX.2 Klein ~4): never another model's time
           const mk = perfModelOf(j) && key + ":" + perfModelOf(j);
+          // (a turbo MOSS edit not timed yet: the same model's 30-step edit time, scaled to its steps, plus loading)
+          const tb = j.cmd === "edit_words" && j.moss_turbo && j.moss_turbo.steps ? (j.edit_model || j.model) + ":" : "";
+          const full = tb && this.perf.jobs[key + ":" + tb.slice(0, -1)];
           est = key === "both" ? one("enhance") + one("faces")
-            : (mk && this.perf.jobs[mk]) ?? (mk && DEFAULT_JOB_S[mk]) ?? one(key);
+            : (mk && this.perf.jobs[mk]) ?? (full ? full * (0.15 + 0.85 * j.moss_turbo.steps / 30) : null) ?? (mk && DEFAULT_JOB_S[mk]) ?? one(key);
           if ((key === "enhance" || key === "both") && j.upscale) est *= (j.upscale / 2) ** 2;
           if (j.h3_speed === "fast") est *= 0.45;  // ⚡ MiniMax-H3 in 2 of its 6 steps (the prompt and decoder stay)
           else if (j.h3_speed === "balanced") est *= 0.75;  // 4 of 6

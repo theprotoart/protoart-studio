@@ -1123,3 +1123,5 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 /* ✍️ Teach the writer my style (Settings → ✨ Enhance) */
 .style-teach { margin: 10px 0; padding: 8px 10px; border: 1px dashed rgba(232, 195, 106, .35); border-radius: 8px; }
 .style-teach .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* ⚡ Chain's Edit with words step on a MOSS-Image model: its turbo LoRA menu in place of the steps */
+.fn-turbo { max-width: 260px; font-size: 12px; }
