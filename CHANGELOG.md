@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.61 (2 January 2027)
+## 1.6.61 (Jan 2 2027)
 
 - 🔍 **WinkyUpscaler 2** (Luca Castelli, Apache-2.0): two new ⏩ Instant upscalers, **Winky 2 Detailed** (10 M parameters, ~39 MB once) and **Winky 2 Fast** (1.6 M, ~7 MB once): sharp, faithful 4× with natural faces, hair and crisp text, trained from scratch only on public-domain photos. Top of the classic upscaling tests by its author's benchmarks (on noisy camera photos Real-ESRGAN x4plus may still do better). Downloaded from the author's repository at a fixed commit, checksum-checked.
 - ▶ **Tutorials are easy to find**: a **▶ Tutorials** button on the rack (beside Tips) opens every video tutorial, with the tab you're on first; Image to image and Tools have a ▶ tutorials chip at the top, and How to lists them all. New parts (Edit a picture with words, Upscaling and adding detail, Separate line art) show as coming soon until they're on YouTube. A video's chapters (Part 4: Copy a picture's pose, Cartoon to real…) open it at that moment.
