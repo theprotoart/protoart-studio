@@ -46,7 +46,8 @@ class RealESRGANNets(unittest.TestCase):
                                                  "https://github.com/Phhofm/models/releases/download/",
                                                  "https://huggingface.co/Kim2091/AnimeSharp/resolve/",
                                                  "https://huggingface.co/Kim2091/UltraSharpV2/resolve/",
-                                                 "https://github.com/JingyunLiang/SwinIR/releases/download/")))
+                                                 "https://github.com/JingyunLiang/SwinIR/releases/download/",
+                                                 "https://raw.githubusercontent.com/zyromay/WinkyUpscaler-2/d8dd4b863b6366ce17278585957e9bdbd1a00558/")))
             self.assertEqual(len(m["sha256"]), 64)
 
 

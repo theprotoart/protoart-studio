@@ -12,6 +12,10 @@
   * 4x-UltraSharpV2 by Kim2091       DAT2 transformer: best quality, slow (CC BY-NC-SA 4.0: non-commercial)
   * 4x-UltraSharpV2 Lite by Kim2091  RealPLKSR: most of V2's quality, fast (CC BY-NC-SA 4.0: non-commercial)
   * 4xNomosWebPhoto RealPLKSR        photos from the web/phones: noise, lens blur, JPEG/WebP (CC BY 4.0)
+  WinkyUpscaler 2 by Luca Castelli (zyromay/WinkyUpscaler-2, Apache-2.0; winkynet_arch.py), trained from scratch on
+  public-domain photos (PD12M) and text:
+  * Detailed (10 M parameters)  sharp, faithful 4×: faces, hair, text; best on AI-made and clean pictures
+  * Fast (1.6 M parameters)     almost as good, a few times faster
 Our own small re-implementation of the network shapes (the same layer names as the checkpoints, so they load
 unchanged); the tiling is the app's ESRGAN one.
 """
@@ -30,6 +34,7 @@ from .esrgan_model import UpscalerESRGAN
 
 _REL = "https://github.com/xinntao/Real-ESRGAN/releases/download/"
 _SWIN = "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/"
+_WINKY = "https://raw.githubusercontent.com/zyromay/WinkyUpscaler-2/d8dd4b863b6366ce17278585957e9bdbd1a00558/weights/"
 _SWIN_SHA = {
     "jpeg10": "0005b707e0e6f75b4d13c7447e2f184858ddbdcec95aa7eb8c07e8afa1d26bd9",
     "jpeg20": "1b47fa32f358630e3de3430c91296535a0011b16f0518dacd5b847f123023d45",
@@ -88,6 +93,15 @@ MODELS = {
     **{f"swinir_dn{n}": {"label": f"SwinIR denoise (level {n})", "kind": "swinir", "cfg": "dn", "mb": 123, "fp32": True, "sha256": _SWIN_SHA[f"dn{n}"],
                          "file": f"005_colorDN_DFWB_s128w8_SwinIR-M_noise{n}.pth", "url": _SWIN + f"005_colorDN_DFWB_s128w8_SwinIR-M_noise{n}.pth"}
        for n in (15, 25, 50)},
+    # WinkyUpscaler 2 (zyromay/WinkyUpscaler-2, Apache-2.0, trained on public-domain photos; the files at a fixed commit)
+    "winky2_detailed": {"label": "WinkyUpscaler 2 Detailed", "kind": "winky", "mb": 39, "fp32": True,
+                        "cfg": dict(dim=192, blocks=20, detail=64, fine=(32, 16)), "file": "WinkyUpscaler2-Detailed_x4.safetensors",
+                        "url": _WINKY + "WinkyUpscaler2-Detailed_x4.safetensors", "license": "Apache-2.0",
+                        "sha256": "fca51d75519d6b6650bdc26cc549805d29e6c6a1a63ad9909a53a052c814b231"},
+    "winky2_fast": {"label": "WinkyUpscaler 2 Fast", "kind": "winky", "mb": 7, "fp32": True,
+                    "cfg": dict(dim=128, blocks=7, detail=32, pre=0, post=1, fine=(16, 8)), "file": "WinkyUpscaler2-Fast_x4.safetensors",
+                    "url": _WINKY + "WinkyUpscaler2-Fast_x4.safetensors", "license": "Apache-2.0",
+                    "sha256": "880dd0468dc697d01b96ba21b0956f4e19c5cf4b700640b698bdfc35bb89689f"},
     "realesr_animevideov3": {"label": "Real-ESRGAN AnimeVideo v3", "kind": "vgg", "convs": 16,
                              "file": "realesr-animevideov3.pth", "url": _REL + "v0.2.5.0/realesr-animevideov3.pth",
                              "mb": 3, "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d"},
@@ -269,6 +283,9 @@ class RealESRGAN(UpscalerESRGAN):
             net = SRVGGNetCompact(m["convs"])
         elif m["kind"] == "swinir":
             net = swinir_net(m["cfg"])
+        elif m["kind"] == "winky":  # the files hold the fused network (WinkyNet(...).fuse(), as its upscale.py loads it)
+            from .winkynet_arch import WinkyNet
+            net = WinkyNet(**m["cfg"]).fuse()
         elif m["kind"] in ("dat", "plksr"):
             from . import sr_arch
             if sr_arch.is_dat(state):
