@@ -4295,7 +4295,7 @@ class Engine:
     def _moss_describe(self, image, prompt, tmp):
         """🔎 Edit with words on MOSS-Image: its prompt reader only gets the words, so an instruction like "keep the
         character" meant nothing and it drew whoever it draws most (Jan 2027: Broly came out as a woman). The picture is
-        described (Quick describe, Florence-2) and the description added after your instruction, shown in the status
+        described (the detailed picture reader; Quick describe if it doesn't fit) and the description added after your instruction, shown in the status
         line and saved with the picture's prompt. Once per picture (kept for later steps and retries)."""
         import hashlib
         key = hashlib.sha1(image.tobytes()[::97]).hexdigest() + str(image.size)
@@ -4306,7 +4306,7 @@ class Engine:
             p = tmp / f"moss_describe_{os.getpid()}.png"
             try:
                 image.save(p)
-                desc = (self.interrogate({"path": str(p), "mode": "quick", "detail": "detailed"}) or {}).get("prompt") or ""
+                desc = (self.interrogate({"path": str(p), "mode": "describe", "detail": "short"}) or {}).get("prompt") or ""  # (Quick describe misread outfits and colours: MOSS drew them)
             except Cancelled:
                 raise
             except Exception as e:  # noqa: BLE001 (the edit still runs on your words alone)
