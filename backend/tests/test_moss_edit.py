@@ -134,3 +134,22 @@ def test_image_to_image_sends_the_edit_turbo():
     src = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
     i = src.index("    h3EditArgs() {")
     assert "...this.mossTurboArgs(this.editModelId())" in src[i:i + 1200]
+
+
+def test_moss_edit_describes_the_picture():
+    """MOSS-Image's prompt reader can't see the picture: the edit adds a visible description of it (Jan 2027)."""
+    import types
+    import engine
+    e = engine.Engine.__new__(engine.Engine)
+    said = []
+    e.emit = said.append
+    e.interrogate = lambda a: {"prompt": "The image shows a muscular man with spiky blond hair."}
+    from PIL import Image
+    import tempfile
+    from pathlib import Path
+    im = Image.new("RGB", (32, 32), (10, 200, 30))
+    out = e._moss_describe(im, "make it a photo", Path(tempfile.mkdtemp()))
+    assert out == "make it a photo\n\nIn the picture: A muscular man with spiky blond hair."
+    e.interrogate = lambda a: (_ for _ in ()).throw(AssertionError("described twice"))
+    assert e._moss_describe(im, "again", Path(tempfile.mkdtemp())).endswith("spiky blond hair.")
+    assert any("Added to the prompt" in m.get("msg", "") for m in said)

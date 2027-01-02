@@ -4218,6 +4218,8 @@ class Engine:
         image = ImageOps.exif_transpose(image).convert("RGB")
         tmp = paths.HOME / "tmp"
         tmp.mkdir(parents=True, exist_ok=True)
+        if args.get("moss_describe", True):  # 🔎 MOSS's prompt reader never sees the picture: say who's in it
+            prompt = self._moss_describe(image, prompt, tmp)
         ref_paths = []
         for i, r in enumerate([None] + [r for r in (args.get("refs") or []) if isinstance(r, str) and r][:3]):
             try:
@@ -4289,6 +4291,40 @@ class Engine:
         if not out:
             raise Cancelled()
         return out[0]  # (Edit with words gives back one picture's record)
+
+    def _moss_describe(self, image, prompt, tmp):
+        """🔎 Edit with words on MOSS-Image: its prompt reader only gets the words, so an instruction like "keep the
+        character" meant nothing and it drew whoever it draws most (Jan 2027: Broly came out as a woman). The picture is
+        described (Quick describe, Florence-2) and the description added after your instruction, shown in the status
+        line and saved with the picture's prompt. Once per picture (kept for later steps and retries)."""
+        import hashlib
+        key = hashlib.sha1(image.tobytes()[::97]).hexdigest() + str(image.size)
+        cache = self.__dict__.setdefault("_moss_desc", {})
+        desc = cache.get(key)
+        if desc is None:
+            self.emit({"type": "status", "msg": "🔎 Describing your picture for MOSS-Image (its prompt reader can't see it)…"})
+            p = tmp / f"moss_describe_{os.getpid()}.png"
+            try:
+                image.save(p)
+                desc = (self.interrogate({"path": str(p), "mode": "quick", "detail": "detailed"}) or {}).get("prompt") or ""
+            except Cancelled:
+                raise
+            except Exception as e:  # noqa: BLE001 (the edit still runs on your words alone)
+                print(f"[engine] MOSS edit: picture description skipped: {e}", flush=True)
+                desc = ""
+            finally:
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+            desc = re.sub(r"\s+", " ", desc).strip()
+            desc = re.sub(r"^(the image (shows|is|depicts)|this image (shows|is|depicts)|in this image,?)\s*", "", desc, flags=re.I)
+            cache.clear()
+            cache[key] = desc
+        if not desc:
+            return prompt
+        self.emit({"type": "status", "msg": f"🔎 Added to the prompt: In the picture: {desc[:160]}{'…' if len(desc) > 160 else ''}"})
+        return f"{prompt.rstrip()}\n\nIn the picture: {desc[0].upper() + desc[1:]}"
 
     def _generate_moss(self, args, model_id, spec, prompt, negative, width, height, steps, cfg, n, seed,
                        original_prompt, force=False):
