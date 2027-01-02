@@ -4246,13 +4246,29 @@ class Engine:
         base = {k: v for k, v in all_models().items() if v.get("moss") and not v.get("moss_turbo") and not v.get("moss_file")
                 and not v.get("moss_base") and not v.get("moss_file_hf")}
         full_id = next(iter(base), model_id)
-        if model_id != full_id and spec.get("moss"):  # 🧩 MOSS-Image Base, Kromoss or your own MOSS-Image file, picked
+        # (Jan 2027, Chain: an edit on MOSS-Image · Turbo came out as an unrelated new picture: its built-in turbo
+        #  schedule doesn't use the edit LoRA's picture conditioning. Edits on Turbo run on the full MOSS-Image with a
+        #  few-step turbo LoRA instead, which follows the picture.)
+        turbo_spec = bool(spec.get("moss_turbo"))
+        if model_id != full_id and spec.get("moss") and not turbo_spec:  # 🧩 MOSS-Image Base, Kromoss or your own MOSS-Image file, picked
             full_id = model_id
         available = {l["name"]: l for l in lora_scan.all_loras(paths.LORAS_DIR)}
         mine = [r for r in args.get("loras") or [] if isinstance(r, dict) and (available.get(r.get("name")) or {}).get("family") == "moss"]
         steps, cfg = moss_engine.EDIT_STEPS, moss_engine.EDIT_CFG
         extra = {}
         t = args.get("moss_turbo") if isinstance(args.get("moss_turbo"), dict) else None
+        if turbo_spec and not t:  # (MOSS-Image · Turbo picked: a few-step LoRA of full MOSS-Image on this Mac, mini first)
+            few = sorted((l for l in available.values() if l.get("family") == "moss" and l.get("few_steps")
+                          and "base" not in l["name"].lower()),
+                         key=lambda l: (0 if "moss_image_sft_4step" in l["name"].lower() else 1, l["name"]))
+            if few:
+                t = {"name": few[0]["name"], "steps": few[0]["few_steps"], "cfg": 1.0,
+                     "sampler": "flow_euler" if "dmd" in few[0]["name"].lower() else "er_sde"}
+                self.emit({"type": "status", "msg": f"MOSS-Image · Turbo edits with the full model and {few[0]['name']} "
+                                                    f"({few[0]['few_steps']} steps), so it follows your picture"})
+            else:
+                self.emit({"type": "status", "msg": "MOSS-Image · Turbo edits with the full model (30 steps), so it follows your "
+                                                    "picture: add MOSS-Image's 4-step LoRA for a faster edit"})
         if t and t.get("name") in available:  # ⚡ its turbo LoRA (MOSS-Image's 4-step mini, Base's 8-step DMD): few steps, CFG 1
             if not any(r.get("name") == t["name"] for r in mine):
                 mine.append({"name": t["name"], "weight": float(t.get("weight") or 1.0)})

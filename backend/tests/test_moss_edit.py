@@ -89,3 +89,12 @@ def test_edit_turbo_menu():
     assert "editTurboPick(id)" in js and 'loadJSON("protoart.editTurbo." + id, null)' in js
     assert "const name = this.editTurboPick(id)" in js
     assert 'class="model-sort small edit-turbo"' in (root / "index.html").read_text()
+
+
+def test_turbo_edits_use_the_full_model():
+    """Chain: Edit with words on MOSS-Image · Turbo ignored the picture (its built-in turbo schedule doesn't use the
+    edit LoRA's conditioning): edits on Turbo run on the full MOSS-Image with a few-step LoRA (Jan 2027)."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    assert 'and spec.get("moss") and not turbo_spec:' in src
+    assert "if turbo_spec and not t:" in src and '"moss_image_sft_4step" in l["name"].lower()' in src
