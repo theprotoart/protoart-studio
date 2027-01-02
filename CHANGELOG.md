@@ -2,6 +2,7 @@
 
 ## 1.6.61 (not released yet)
 
+- 🩹 Image to image → ↔ Before / after lagged badly while dragging (8 GB Mac): each mouse move changed a value the whole window watches, so the whole app re-rendered, and both full-size pictures were scaled again. The line now moves on its own (the position is stored on release), the canvas is drawn at the size it shows on screen, and both pictures are scaled once and kept, so a frame is two plain copies
 - ⚡ Image to image → Edit with words on a MOSS-Image model (your own files too) has its own **⚡ Turbo** menu beside the model: the best-tested turbo LoRA by default (Dirty-MossV3: SFT 4-step chk39000), any other MOSS turbo on the Mac, or "none: full 30 steps". It used to follow Create's ✕ on that model's turbo, so an edit could quietly run 30 steps at ~43 s each (20 minutes on 8 GB). The model menu shows the steps of the one picked (`editTurboPick`, `protoart.editTurbo.<model>`)
 
 ## 1.6.60 (Jan 1 2027)

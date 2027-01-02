@@ -2695,6 +2695,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.61: ⚡ Faster edits with MOSS-Image", items: [
+              "<b>↔ Before / after drags smoothly</b> in Image to image (it lagged badly on 8 GB Macs).",
               "<b>⚡ Edit with words on MOSS-Image has its own Turbo menu</b> (beside the model, Image to image): the best-tested turbo LoRA is used by default, so an edit takes 4–8 steps instead of 30. Pick another, or “none” for the full 30 steps.",
             ] },
             { h: "1.6.60: ✨ Enhance keeps your picture, 🎬 your own video LoRAs", items: [
@@ -12621,18 +12622,27 @@ const protoartApp = createApp({
       const box = this.$refs.i2iSlideBox;
       if (!box) return;
       e.preventDefault();
+      // (Jan 2027, "massive lag" on an 8 GB Mac: each mouse move changed a value the whole window watches, so the
+      //  whole app re-rendered, and both full-size pictures were scaled again. Now the line moves by itself (no
+      //  re-render; the value is stored on release) and each frame only copies two ready-scaled pictures.)
+      const line = box.querySelector(".cmp-line");
+      let at = this.i2iSplit;
       const move = (ev) => {
         const r = box.getBoundingClientRect();
-        this.i2iSplit = Math.min(1, Math.max(0, (ev.clientX - r.left) / Math.max(1, r.width)));
+        at = Math.min(1, Math.max(0, (ev.clientX - r.left) / Math.max(1, r.width)));
+        if (line) line.style.left = (at * 100) + "%";
         cancelAnimationFrame(this._i2iSlF);
-        this._i2iSlF = requestAnimationFrame(() => this.i2iSlideDraw());
+        this._i2iSlF = requestAnimationFrame(() => this.i2iSlideDraw(0, at));
       };
       move(e);
-      const up = () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
+      const up = () => {
+        window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+        this.i2iSplit = at;
+      };
       window.addEventListener("mousemove", move);
       window.addEventListener("mouseup", up);
     },
-    async i2iSlideDraw(tries = 0) {  // your picture (left of the line) over the result, in one canvas the result's size
+    async i2iSlideDraw(tries = 0, at = null) {  // your picture (left of the line) over the result, in one canvas the result's size
       const cv = this.$refs.i2iSlideCanvas, before = this.form.init_image, after = this.i2iLatest && this.i2iLatest.path;
       if (!cv || !before || !after) return;
       const load = (p) => {
@@ -12652,15 +12662,21 @@ const protoartApp = createApp({
         if (tries < 6) setTimeout(() => this.i2iSlideDraw(tries + 1), 120);
         return;
       }
-      const k = Math.min(1, 1600 / Math.max(b.naturalWidth, b.naturalHeight));
+      // (drawn at the size it shows on screen, at most 1600 px: no bigger than needed)
+      const box = cv.parentElement, dpr = Math.min(2, window.devicePixelRatio || 1);
+      const showW = box ? box.clientWidth * dpr : b.naturalWidth;
+      const k = Math.min(1, 1600 / Math.max(b.naturalWidth, b.naturalHeight), showW > 0 ? showW / b.naturalWidth : 1);
       const W = Math.max(1, Math.round(b.naturalWidth * k)), H = Math.max(1, Math.round(b.naturalHeight * k));
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      const ctx = cv.getContext("2d"), x = Math.round(W * this.i2iSplit);
-      ctx.drawImage(b, 0, 0, W, H);
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, x, H); ctx.clip();
-      ctx.drawImage(a, 0, 0, W, H);  // (the same box: before and after always line up, even if the result's shape differs a little)
-      ctx.restore();
+      // both pictures scaled once to this size (kept), so a frame is two plain copies, not two rescales
+      const key = before + "|" + after + "|" + W + "x" + H;
+      if (!this._slideScaled || this._slideScaled.key !== key) {
+        const mk = (im) => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(im, 0, 0, W, H); return c; };
+        this._slideScaled = { key, a: mk(a), b: mk(b) };  // (the same box: before and after always line up)
+      }
+      const S = this._slideScaled, ctx = cv.getContext("2d"), x = Math.round(W * (at == null ? this.i2iSplit : at));
+      if (x < W) ctx.drawImage(S.b, x, 0, W - x, H, x, 0, W - x, H);
+      if (x > 0) ctx.drawImage(S.a, 0, 0, x, H, 0, 0, x, H);
     },
     cmpDrag(e) {  // Tools → Split view: drag on the picture to move the line
       const box = this.$refs.cmpSplit;

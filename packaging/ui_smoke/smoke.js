@@ -1890,6 +1890,20 @@ const CHECK = `
           window.__errors.push("i2i-moss-edit-turbo: " + JSON.stringify({ rows, pick, args, none }));
         vm.models.splice(vm.models.indexOf(m), 1);
       }],
+      ["i2i-slide-drag", async (vm) => {  // ↔ Before / after: dragging moves the line without re-rendering; stored on release
+        vm.tab = "i2i"; vm.form.init_image = "/tmp/sl_before.png"; vm.session.unshift({ _tab: "i2i", kind: "edit", path: "/tmp/sl_after.png", width: 543, height: 724, settings: {} });
+        vm.i2iSlide = true; vm.i2iCompare = false; vm.i2iSplit = 0.5; await vm.$nextTick();
+        await new Promise((r) => setTimeout(r, 400));
+        const box = document.querySelector(".i2i-slide .cmp-split");
+        if (!box) { window.__errors.push("i2i-slide-drag: no slider"); return; }
+        const r = box.getBoundingClientRect(), at = (f) => ({ clientX: r.left + r.width * f, clientY: r.top + 10, bubbles: true });
+        box.dispatchEvent(new MouseEvent("mousedown", at(0.5)));
+        window.dispatchEvent(new MouseEvent("mousemove", at(0.2)));
+        const mid = vm.i2iSplit, left = box.querySelector(".cmp-line").style.left;
+        window.dispatchEvent(new MouseEvent("mouseup", at(0.2)));
+        if (mid !== 0.5 || Math.abs(parseFloat(left) - 20) > 1 || Math.abs(vm.i2iSplit - 0.2) > 0.01)
+          window.__errors.push("i2i-slide-drag: " + JSON.stringify({ mid, left, end: vm.i2iSplit }));
+      }],
       ["create-lora-drag", async (vm) => {  // ☰ drag a LoRA row to a new place: the grips show, the drop reorders
         vm.tab = "create"; vm.form.loras = [{ name: "aa-x", weight: 1 }, { name: "bb-x", weight: 1 }, { name: "cc-x", weight: 1 }];
         await vm.$nextTick();
