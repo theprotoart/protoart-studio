@@ -2,6 +2,7 @@
 
 ## 1.6.61 (not released yet)
 
+- 🩹 Image to image's **⚡ Turbo** menu for MOSS-Image edits now takes effect: Edit with words ran all 30 steps whatever it showed (only Chain and 🗺 Areas sent it).
 - 🩹 **Edit with words on MOSS-Image now keeps your picture** (every MOSS version): the picture was read at 512 px while the result was drawn at 768–1024 px, and chinoll's edit LoRA was trained with both the same size, so edits kept only the style and drew a new subject. Your picture is now read at the size drawn (640 px on 8 GB Macs, 1024 px otherwise), with the LoRA's recommended CFG 5. The log also notes how each MOSS edit reads your picture.
 - ⚡ Chain's **Edit with words** step on a MOSS-Image model shows the same **⚡ Turbo** menu as Image to image in place of Fast / Balanced / Best (it showed 23 steps and ~24 minutes though the turbo was sent). Turbo edits are timed on their own (`model@t4`): until one has run, the same model's 30-step edit time is scaled to the turbo's steps
 - 🩹 Edit with words on **MOSS-Image · Turbo** (Chain and Image to image) made an unrelated new picture instead of changing yours: Turbo's built-in schedule doesn't use the edit LoRA's picture conditioning. Edits picked on Turbo now run on the full MOSS-Image with a few-step turbo LoRA on the Mac (the 4-step mini first; none: the full 30 steps, with a note), which follows the picture

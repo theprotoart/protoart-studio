@@ -2696,6 +2696,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.61: ⚡ Faster edits with MOSS-Image", items: [
+              "<b>⚡ Image to image's Turbo menu for MOSS-Image now takes effect</b> (edits ran all 30 steps whatever it showed).",
               "<b>Edit with words on MOSS-Image keeps your picture</b>: it used to draw a new subject in your picture's style. Your picture is now read at the same size the result is drawn.",
               "<b>Edit with words on MOSS-Image · Turbo follows your picture</b>: it used to make a new picture from the words alone. It now edits with the full MOSS-Image and its 4-step turbo LoRA.",
               "<b>Chain only offers models your Mac can run</b> (it let an 8 GB Mac pick Krea 2 Turbo 4-bit, which needs 16 GB, and it stopped while loading).",
@@ -14315,7 +14316,8 @@ const protoartApp = createApp({
                h3_sampler: this.form.h3_sampler || "", krea2_kind: this.form.krea2_kind === "identity" ? "identity" : "general",
                krea2_speed: this.form.krea2_speed === "fast" ? "fast" : "best",
                // 🎛 the chosen sampler for the fast engine's edit models (every edit goes through here)
-               ...(this.form.edit_sampler && this.editModelId() !== "h3_image" ? { sampler: this.form.edit_sampler } : {}) };
+               ...(this.form.edit_sampler && this.editModelId() !== "h3_image" ? { sampler: this.form.edit_sampler } : {}),
+               ...this.mossTurboArgs(this.editModelId()) };  // ⚡ MOSS-Image's edit turbo (Image to image ran 30 steps without it)
     },
     h3RoleOf(i) {  // 🧩 the role of picture i (0 = your picture, 1… = More pictures)
       const r = this.form.h3_roles || [];

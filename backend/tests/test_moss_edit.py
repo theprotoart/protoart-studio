@@ -126,3 +126,11 @@ def test_picture_read_at_the_drawn_size():
     assert '"ref_size": [draw_w, draw_h]' in (root / "engine.py").read_text()
     assert 'a.get("ref_size")' in (root / "moss_worker.py").read_text()
     assert "first_size" in (root / "moss_edit.py").read_text()
+
+
+def test_image_to_image_sends_the_edit_turbo():
+    """Every Edit with words run carries the MOSS turbo (it's in h3EditArgs, which every edit sends)."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / "app" / "renderer" / "app.js").read_text()
+    i = src.index("    h3EditArgs() {")
+    assert "...this.mossTurboArgs(this.editModelId())" in src[i:i + 1200]
