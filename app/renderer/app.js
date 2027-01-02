@@ -2696,6 +2696,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.61: ⚡ Faster edits with MOSS-Image", items: [
+              "<b>🙂 Face fix finds small faces</b>: it looks again at twice the size when none is found (a full-body picture, a 640 px edit).",
               "<b>🔎 MOSS-Image edits know who's in your picture</b>: its prompt reader can't see the picture, so it drew whoever it draws most (often a woman). Your picture is now described first (the detailed picture reader, once per picture) and the description is added after your instruction, shown in the status line and saved with the prompt.",
               "<b>⚡ Image to image's Turbo menu for MOSS-Image now takes effect</b> (edits ran all 30 steps whatever it showed).",
               "<b>Edit with words on MOSS-Image keeps your picture</b>: it used to draw a new subject in your picture's style. Your picture is now read at the same size the result is drawn.",

@@ -2,6 +2,7 @@
 
 ## 1.6.61 (not released yet)
 
+- 🙂 **Face fix finds small faces**: when no face is found (a 640 px edit, a full-body picture), it looks again at twice the size before giving up, and the message says what to try.
 - 🔎 **Edit with words on MOSS-Image describes your picture first**: MOSS-Image's prompt reader never sees the picture, so "keep the character" meant nothing and it drew whoever it draws most (an anime hero came out as a woman). The detailed picture reader (Quick describe if it doesn't fit in memory) now writes what's in the picture, once per picture, and it's added after your instruction as "In the picture: …", shown in the status line and saved with the picture's prompt.
 - 🩹 Image to image's **⚡ Turbo** menu for MOSS-Image edits now takes effect: Edit with words ran all 30 steps whatever it showed (only Chain and 🗺 Areas sent it).
 - 🩹 **Edit with words on MOSS-Image now keeps your picture** (every MOSS version): the picture was read at 512 px while the result was drawn at 768–1024 px, and chinoll's edit LoRA was trained with both the same size, so edits kept only the style and drew a new subject. Your picture is now read at the size drawn (640 px on 8 GB Macs, 1024 px otherwise), with the LoRA's recommended CFG 5. The log also notes how each MOSS edit reads your picture.

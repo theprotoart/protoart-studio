@@ -153,3 +153,10 @@ def test_moss_edit_describes_the_picture():
     e.interrogate = lambda a: (_ for _ in ()).throw(AssertionError("described twice"))
     assert e._moss_describe(im, "again", Path(tempfile.mkdtemp())).endswith("spiky blond hair.")
     assert any("Added to the prompt" in m.get("msg", "") for m in said)
+
+
+def test_face_fix_looks_again_at_twice_the_size():
+    """A small face (640 px MOSS edit) wasn't found by Face fix: it looks again at twice the size (Jan 2027)."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "engine.py").read_text()
+    assert "looking again at twice the size" in src and "r2.resize(out.size, Image.LANCZOS)" in src

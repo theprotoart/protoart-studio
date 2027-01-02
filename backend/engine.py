@@ -8227,10 +8227,21 @@ class Engine:
                                                            "face_fidelity": args.get("face_fidelity"),
                                                            "face_pick": args.get("face_pick"),
                                                            **{k: args.get(k) for k in ("face_grain", "face_grain_size", "face_soft")}})
+                if info["faces"] == 0 and not args.get("face_pick") and max(out.size) < 1600:
+                    # 🔍 a small face (a 640 px MOSS edit, a full-body shot) isn't found: look again at twice the size
+                    self.emit({"type": "status", "msg": "No face found at this size: looking again at twice the size…"})
+                    big = out.resize((out.width * 2, out.height * 2), Image.LANCZOS)
+                    r2, i2 = self._restore_faces(big, {"face_strength": args.get("strength", 0.8),
+                                                       "face_model": args.get("face_model"),
+                                                       "face_fidelity": args.get("face_fidelity"),
+                                                       **{k: args.get(k) for k in ("face_grain", "face_grain_size", "face_soft")}})
+                    if i2["faces"]:
+                        restored, info = r2.resize(out.size, Image.LANCZOS), i2
                 if info["faces"] == 0:
                     if len(steps) == 1:
                         raise UserError("The faces you chose weren't found: press 🔍 Find faces again." if args.get("face_pick")
-                                        else "No faces were found in this image.")
+                                        else "No faces were found in this image, even at twice the size: it works on realistic faces "
+                                             "a fair size in the picture. Try ⬆ Upscale first, or a closer crop.")
                     self.emit({"type": "status", "msg": "No faces found; saved the enhanced image only"})
                 else:
                     out = restored
