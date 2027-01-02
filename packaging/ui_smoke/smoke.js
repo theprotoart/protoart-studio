@@ -1904,6 +1904,20 @@ const CHECK = `
         if (mid !== 0.5 || Math.abs(parseFloat(left) - 20) > 1 || Math.abs(vm.i2iSplit - 0.2) > 0.01)
           window.__errors.push("i2i-slide-drag: " + JSON.stringify({ mid, left, end: vm.i2iSplit }));
       }],
+      ["tutorials", async (vm) => {  // ▶ Tutorials on the rack opens the window; the tab's chip puts its videos first
+        vm.tab = "i2i"; await vm.$nextTick();
+        const btn = document.querySelector("button.rack-tut");
+        if (!btn) { window.__errors.push("tutorials: no ▶ Tutorials button"); return; }
+        btn.click(); await vm.$nextTick();
+        if (!document.querySelector(".tut-win")) { window.__errors.push("tutorials: window didn't open"); return; }
+        const first = document.querySelector(".tut-item b")?.textContent;
+        if (first !== "Image to image") window.__errors.push("tutorials: first is " + first);
+        vm.tutOpen = false; vm.tab = "tools"; await vm.$nextTick();
+        document.querySelector("button.tut-chip")?.click(); await vm.$nextTick();
+        if (vm.tutOpen !== "tools" || document.querySelector(".tut-item b")?.textContent !== "The Tools window")
+          window.__errors.push("tutorials: the Tools chip");
+        await new Promise((r) => setTimeout(r, 300));
+      }],
       ["create-lora-drag", async (vm) => {  // ☰ drag a LoRA row to a new place: the grips show, the drop reorders
         vm.tab = "create"; vm.form.loras = [{ name: "aa-x", weight: 1 }, { name: "bb-x", weight: 1 }, { name: "cc-x", weight: 1 }];
         await vm.$nextTick();

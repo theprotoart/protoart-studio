@@ -1125,3 +1125,18 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 .style-teach .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* ⚡ Chain's Edit with words step on a MOSS-Image model: its turbo LoRA menu in place of the steps */
 .fn-turbo { max-width: 260px; font-size: 12px; }
+
+/* ▶ Video tutorials window, and the tutorial chip on Image to image and Tools */
+.tut-win { width: min(640px, 92vw); max-height: 86vh; overflow: auto; }
+.tut-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.tut-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line, #3a3d44); border-radius: 8px; }
+.tut-item.here { border-color: #f3c969; background: rgba(243,201,105,.08); }
+.tut-item.soon { opacity: .55; }
+.tut-part { font-weight: 700; white-space: nowrap; color: #f3c969; min-width: 52px; }
+.tut-text { flex: 1; min-width: 0; }
+.tut-here { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: #f3c969; color: #1b1d21; margin-left: 4px; }
+.tut-watch { white-space: nowrap; }
+.tut-soon { white-space: nowrap; font-style: italic; }
+button.tut-chip { padding: 3px 10px; border-radius: 12px; border: 1px solid #f3c969; background: rgba(243,201,105,.12); color: #f3c969; font-weight: 600; cursor: pointer; }
+button.tut-chip:hover { background: rgba(243,201,105,.25); }
+.tut-win > .row { display: flex; align-items: center; gap: 10px; }

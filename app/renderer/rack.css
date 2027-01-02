@@ -3977,3 +3977,10 @@ button.cmp-key.add { opacity: .75; }
 .flow-caps-own { display: block; max-width: 720px; color: var(--muted); font-size: 11px; line-height: 1.35; white-space: normal; }
 .flow-tpl-models .flow-caps { flex: 1 1 100%; width: 100%; margin-top: 6px; }
 .flow-tpl-models .flow-caps table { width: 100%; }
+
+/* ▶ Tutorials on the rack, beside Tips: easy to find from every tab */
+button.rack-tut { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 10px; background: linear-gradient(#2a2d33, #1b1d21);
+  border: 1px solid #0c0d0f; border-radius: 6px; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 4px rgba(0,0,0,.5); color: #f3c969; cursor: pointer; }
+button.rack-tut:hover { filter: brightness(1.15); }
+.rack-tut .rt-play { font-size: 18px; line-height: 1; color: #ffb020; text-shadow: 0 0 8px rgba(255,176,32,.55); }
+.rack-tut .bt-name { font-family: var(--f-eng); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
