@@ -24,6 +24,7 @@ import numpy as np
 REFS = []          # the current request's reference latents (mx arrays (1, 128, h, w)); empty: plain text to image
 _KV = {}           # id(model) -> (refs key, [(k, v) per block])
 _PLAIN_CALL = None
+PROBE = {}         # 🔍 one attention check per request (printed to the log by the worker)
 
 
 # --- numpy helpers (tested without MLX) ----------------------------------------------------------------------------
@@ -182,15 +183,17 @@ def load_encoder(vae_dir):
     return enc
 
 
-def encode_refs(vae_dir, paths, edge=512):
-    """The reference pictures as packed, normalised latents (list of mx arrays (1, 128, h, w))."""
+def encode_refs(vae_dir, paths, edge=512, first_size=None):
+    """The reference pictures as packed, normalised latents (list of mx arrays (1, 128, h, w)). first_size (w, h): the
+    picture being edited at exactly the size drawn (chinoll's LoRA was trained with source and target the same size;
+    a smaller reference zooms the scene out, or the edit fails: the result kept only the style, Jan 2027)."""
     import mlx.core as mx
     from PIL import Image
     enc = load_encoder(vae_dir)
     out = []
-    for p in paths:
+    for i, p in enumerate(paths):
         im = Image.open(p).convert("RGB")
-        w, h = ref_size(*im.size, edge=edge)
+        w, h = (int(first_size[0]), int(first_size[1])) if (i == 0 and first_size) else ref_size(*im.size, edge=edge)
         x = np.asarray(im.resize((w, h), Image.LANCZOS), np.float32) / 127.5 - 1.0
         z = enc.encode_packed(mx.array(x[None]))
         mx.eval(z)
@@ -222,6 +225,13 @@ def _block(layer, x, rope, mod, extra=None, keep=False):
     if extra is not None:
         k = mx.concatenate([k, extra[0].astype(k.dtype)], axis=2)
         v = mx.concatenate([v, extra[1].astype(v.dtype)], axis=2)
+        if PROBE.get("want"):  # 🔍 (log) how much of the picture's attention goes to your picture's tokens, 256 queries
+            PROBE["want"] = False
+            n_ref = extra[0].shape[2]
+            qs = q[:, :, :256].astype(mx.float32)
+            w = mx.softmax((qs @ k.astype(mx.float32).transpose(0, 1, 3, 2)) * hd ** -0.5, axis=-1)
+            PROBE["share"] = float(mx.mean(mx.sum(w[..., -n_ref:], axis=-1)).item())
+            PROBE["fair"] = n_ref / k.shape[2]
     out = mx.fast.scaled_dot_product_attention(q, k, v, scale=hd ** -0.5).transpose(0, 2, 1, 3).reshape(b, n, dim)
     x = _gated_add(x, p["o"](out), gate_a)
     y = _norm_modulate(x, layer.norm2.weight, scale_f, shift_f)
@@ -259,6 +269,8 @@ def _call(self, latents, timestep, context, skip_layers=()):
     if cached is None or cached[0] != key:
         _KV.clear()
         _KV[id(self)] = (key, ref_kv(self, REFS))
+        PROBE.update(want=True, calls=0)
+    PROBE["calls"] = PROBE.get("calls", 0) + 1
     kv = _KV[id(self)][1]
     b, c, height, width = latents.shape
     dtype = self.video_embedder.weight.dtype

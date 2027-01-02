@@ -45,7 +45,7 @@ def test_engine_worker_and_ui_wiring():
     assert "moss_edit.encode_refs(a[\"vae_encoder\"]" in worker and "moss_edit.clear()" in worker
     import moss_engine
     assert moss_engine.EDIT_LORA["repo"] == "chinoll/Moss-Image-Edit" and moss_engine.VAE_REPO == "OpenMOSS-Team/MOSS-Image-SFT"
-    assert (moss_engine.EDIT_STEPS, moss_engine.EDIT_CFG, moss_engine.EDIT_REF_EDGE) == (30, 4.0, 512)
+    assert (moss_engine.EDIT_STEPS, moss_engine.EDIT_CFG, moss_engine.EDIT_REF_EDGE) == (30, 5.0, 1024)
     app = (ROOT / "app" / "renderer" / "app.js").read_text()
     assert 'this.form.edit_model === "moss_mlx" && this.editModelMoss()' in app
     flow = (ROOT / "app" / "renderer" / "flow.js").read_text()
@@ -109,3 +109,20 @@ def test_chain_edit_shows_the_turbo_and_times_it():
     js = (root / "app.js").read_text()
     assert "editTurboRows(n.model).length" in html and 'class="fn-turbo"' in html
     assert '"@t" + j.moss_turbo.steps' in js and "0.15 + 0.85 * j.moss_turbo.steps / 30" in js
+
+
+def test_queue_tells_the_turbo_steps():
+    """The queue's job list carries a MOSS edit's turbo steps, so its time estimate isn't the 30-step edit's (Jan 2027)."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "bee_backend.py").read_text()
+    assert 'info["moss_turbo"] = {"steps": int(t["steps"])}' in src
+
+
+def test_picture_read_at_the_drawn_size():
+    """chinoll's edit LoRA was trained with the picture and the result the same size: a 512 px reading of the picture
+    under a 768/1024 px result kept only its style (Jan 2027)."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    assert '"ref_size": [draw_w, draw_h]' in (root / "engine.py").read_text()
+    assert 'a.get("ref_size")' in (root / "moss_worker.py").read_text()
+    assert "first_size" in (root / "moss_edit.py").read_text()

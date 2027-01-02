@@ -145,7 +145,7 @@ def small_ready(d=None):
 EDIT_LORA = {"repo": "chinoll/Moss-Image-Edit", "file": "adapter_model.safetensors", "mb": 297}
 VAE_REPO = "OpenMOSS-Team/MOSS-Image-SFT"
 VAE_FILES = ("vae/config.json", "vae/diffusion_pytorch_model.safetensors")
-EDIT_STEPS, EDIT_CFG, EDIT_REF_EDGE = 30, 4.0, 512  # the edit LoRA's own settings (reference long edge 512)
+EDIT_STEPS, EDIT_CFG, EDIT_REF_EDGE = 30, 5.0, 1024  # the edit LoRA's settings (CFG 5; references drawn-size: engine)
 
 
 def has_vae_encoder(vae_dir):

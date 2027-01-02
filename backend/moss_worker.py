@@ -97,7 +97,9 @@ class Worker:
 
                 def apply_any(model, path, strength=1.0, dtype=mx.bfloat16, group="default"):
                     if group == "user":
-                        return moss_lora.apply(model, path, strength, dtype, group)
+                        done = moss_lora.apply(model, path, strength, dtype, group)
+                        print(f"[moss] LoRA {Path(path).name}: {done} layers at {strength}", file=sys.stderr, flush=True)
+                        return done
                     return plain(model, path, strength, dtype, group)
 
                 mlora.apply_lora = apply_any
@@ -358,7 +360,16 @@ class Worker:
             send({"type": "status", "msg": f"Reading your picture{'s' if len(refs) > 1 else ''} (FLUX.2's encoder)…"})
             moss_edit.install()
             moss_edit.clear()
-            moss_edit.REFS.extend(moss_edit.encode_refs(a["vae_encoder"], refs, int(a.get("ref_edge") or 512)))
+            moss_edit.REFS.extend(moss_edit.encode_refs(a["vae_encoder"], refs, int(a.get("ref_edge") or 512),
+                                                            a.get("ref_size") or None))
+            try:  # 🔍 (log) the encoded picture, and decoded back to a file: it should look like your picture
+                import mlx.core as mx
+                r0 = moss_edit.REFS[0]
+                print(f"[moss] edit refs: {len(refs)} {tuple(r0.shape)} mean {float(mx.mean(r0).item()):.3f} "
+                      f"std {float(mx.std(r0).item()):.3f}", file=sys.stderr, flush=True)
+                Image.fromarray(self.pipe.decode(r0, keep=False)).save(str(Path(a["out"]).with_name("moss_refcheck.png")))
+            except Exception as e:  # noqa: BLE001
+                print(f"[moss] edit refs check skipped: {e}", file=sys.stderr, flush=True)
             if cancel.is_set():
                 moss_edit.clear()
                 raise Cancelled()
@@ -428,6 +439,7 @@ class Worker:
                 live.close()
             if refs:
                 import moss_edit
+                print(f"[moss] edit probe: {moss_edit.PROBE}", file=sys.stderr, flush=True)
                 moss_edit.clear()
             if init:
                 _INIT.clear()

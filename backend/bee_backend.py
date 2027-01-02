@@ -495,6 +495,9 @@ class JobQueue:
             info["recipe"] = str(a["recipe"])
         if j["cmd"] == "edit_words" and a.get("edit_model"):  # ⏱ its time is learned per edit model (MiniMax-H3 ≫ Klein)
             info["edit_model"] = str(a["edit_model"])
+            t = a.get("moss_turbo")
+            if isinstance(t, dict) and t.get("steps"):  # ⚡ a MOSS-Image edit with its turbo: timed on its own (4 steps ≪ 30)
+                info["moss_turbo"] = {"steps": int(t["steps"])}
         if not info.get("model"):  # 🧠 the model an Image to image job uses, named in its queue row (like Create's)
             lab = job_model_label(j["cmd"], a)
             if lab:

@@ -4202,7 +4202,7 @@ class Engine:
 
     def _moss_edit(self, args, model_id, spec):
         """✏️ Edit with words on MOSS-Image: the picture (and up to three more from More pictures) are references for
-        chinoll's edit LoRA (moss_edit.py); its settings: 30 steps, CFG 4, references at 512 px on the long side. The
+        chinoll's edit LoRA (moss_edit.py); its settings: 30 steps, CFG 5, the picture read at the size drawn. The
         best-quality MOSS-Image is used (the turbo's few-step student isn't what the LoRA was trained with)."""
         import moss_engine
         import net
@@ -4238,7 +4238,7 @@ class Engine:
             files = moss_engine.edit_files(weights, download=True)
         lora, vae_dir = files
         ram = total_ram_gb()
-        side = 768 if 0 < ram < 12 else 1024  # (MOSS-Image's training size is about 1 MP)
+        side = 640 if 0 < ram < 12 else 1024  # (about 1 MP; 8 GB Macs smaller: your picture is read at this size too)
         scale = side / max(1.0, (image.width * image.height) ** 0.5)
         width = max(256, int(image.width * scale) // 16 * 16)
         height = max(256, int(image.height * scale) // 16 * 16)
@@ -4471,7 +4471,8 @@ class Engine:
                         req.update(init_files)
                     if args.get("moss_refs"):  # ✏️ the pictures to edit from (moss_edit.py)
                         req.update({"refs": args["moss_refs"], "vae_encoder": args["moss_vae"],
-                                    "ref_edge": moss_engine.EDIT_REF_EDGE, "negative_prompt": n_i or ""})
+                                    "ref_edge": max(draw_w, draw_h), "ref_size": [draw_w, draw_h],  # (same size as drawn)
+                                    "negative_prompt": n_i or ""})
                     self.moss.request(req, on_event=on_event, skip_event=self.skip_event)
                 except moss_engine.CancelledError:
                     if self.skip_event.is_set() and not self.cancel_event.is_set():
