@@ -708,3 +708,12 @@ def test_amodal_recipe_and_step_sampler_menus():
     assert 'id: "tf_amodal"' in app and "if (r.base9)" in app
     assert '"loras/flux2-klein-schematic-amodal-segmentation-lora.safetensors"): "flux2"' in bee
     assert html.count("stepSamplerMenu(") == 2 and "samplerPicksFor(fam, list)" in app
+
+
+def test_chain_leaves_out_models_too_big_for_this_mac():
+    """Chain offered Krea 2 Turbo 4-bit (16 GB+) on an 8 GB Mac and a template picked it: it stopped at macOS's GPU time
+    limit while loading. Chain's model lists leave out every model the Mac hasn't the memory for (Jan 2027)."""
+    js = (ROOT / "app" / "renderer" / "flow.js").read_text()
+    i = js.index("flowModels(type, keep) {")
+    body = js[i:js.index("flowCanDownload(m) {", i)]
+    assert "&& !this.ramBlocked(m);" in body and 'm.id === "flux2_klein9b_mlx_q4" && this.ramBlocked' not in body

@@ -1007,8 +1007,11 @@
       flowAllFolded() { return this.flow.nodes.length > 0 && this.flow.nodes.every((n) => n.min); },
       flowFoldAll() { const fold = !this.flowAllFolded(); for (const n of this.flow.nodes) n.min = fold; this.flowSave(); },
       flowModels(type, keep) {  // only the models that can do this kind of step (and `keep`, the step's own, even before it's downloaded)
+        // (Jan 2027: Chain offered Krea 2 Turbo 4-bit, 16 GB+, on an 8 GB Mac, and a template picked it; it started,
+        //  read 16 GB from the external drive and stopped at macOS's GPU time limit. Like the other tabs, Chain now
+        //  leaves out every model this Mac hasn't the memory for, not only Klein 9B.)
         const ok = (m) => (this.isInstalled(m) || (keep && m.id === keep && this.flowCanDownload(m))) && !Logic.cantWhy(m, type)
-          && !(["edit", "style"].includes(type) && m.id === "flux2_klein9b_mlx_q4" && this.ramBlocked(m));
+          && !this.ramBlocked(m);
         return this.sortModels(this.models.filter(ok));
       },
       flowCanDownload(m) {  // a model this Mac can download and run
@@ -1790,7 +1793,7 @@
         if (n.bypass) return [];
         const out = [], m = this.models.find((x) => x.id === n.model);
         if (m && this.ramBlocked && this.ramBlocked(m))
-          out.push(`${m.label} needs ${m.min_ram_gb || "more"} GB of memory and this Mac has ${this.sys?.ram_gb || "less"}: it may not load (Settings → Load anyway to try)`);
+          out.push(`${m.label} needs ${this.needRamText ? this.needRamText(m) : (m.min_ram_gb || "more") + " GB RAM"} and this Mac has ${this.sys?.ram_gb || "less"} GB: it will most likely stop while loading. Pick another model for this step (Settings → Load anyway to try it regardless)`);
         if (m && (n.loras || []).length) {
           for (const l of n.loras) {
             const row = (this.loras || []).find((x) => x.name === l.name);

@@ -2695,6 +2695,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.61: ⚡ Faster edits with MOSS-Image", items: [
+              "<b>Chain only offers models your Mac can run</b> (it let an 8 GB Mac pick Krea 2 Turbo 4-bit, which needs 16 GB, and it stopped while loading).",
               "<b>↔ Before / after drags smoothly</b> in Image to image (it lagged badly on 8 GB Macs).",
               "<b>⚡ Edit with words on MOSS-Image has its own Turbo menu</b> (beside the model, Image to image): the best-tested turbo LoRA is used by default, so an edit takes 4–8 steps instead of 30. Pick another, or “none” for the full 30 steps.",
             ] },
