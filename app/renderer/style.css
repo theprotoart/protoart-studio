@@ -1140,3 +1140,4 @@ details.swap-files > .primary { margin-top: 8px; width: 100%; }
 button.tut-chip { padding: 3px 10px; border-radius: 12px; border: 1px solid #f3c969; background: rgba(243,201,105,.12); color: #f3c969; font-weight: 600; cursor: pointer; }
 button.tut-chip:hover { background: rgba(243,201,105,.25); }
 .tut-win > .row { display: flex; align-items: center; gap: 10px; }
+.tut-chapters { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }

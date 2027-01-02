@@ -2,7 +2,7 @@
 
 ## 1.6.61 (not released yet)
 
-- ▶ **Tutorials are easy to find**: a **▶ Tutorials** button on the rack (beside Tips) opens every video tutorial, with the tab you're on first; Image to image and Tools have a ▶ tutorials chip at the top, and How to lists them all. New parts (Edit a picture with words, Upscaling and adding detail, Separate line art) show as coming soon until they're on YouTube.
+- ▶ **Tutorials are easy to find**: a **▶ Tutorials** button on the rack (beside Tips) opens every video tutorial, with the tab you're on first; Image to image and Tools have a ▶ tutorials chip at the top, and How to lists them all. New parts (Edit a picture with words, Upscaling and adding detail, Separate line art) show as coming soon until they're on YouTube. A video's chapters (Part 4: Copy a picture's pose, Cartoon to real…) open it at that moment.
 - 🙂 **Face fix finds small faces**: when no face is found (a 640 px edit, a full-body picture), it looks again at twice the size before giving up, and the message says what to try.
 - 🔎 **Edit with words on MOSS-Image describes your picture first**: MOSS-Image's prompt reader never sees the picture, so "keep the character" meant nothing and it drew whoever it draws most (an anime hero came out as a woman). The detailed picture reader (Quick describe if it doesn't fit in memory) now writes what's in the picture, once per picture, and it's added after your instruction as "In the picture: …", shown in the status line and saved with the picture's prompt.
 - 🩹 Image to image's **⚡ Turbo** menu for MOSS-Image edits now takes effect: Edit with words ran all 30 steps whatever it showed (only Chain and 🗺 Areas sent it).

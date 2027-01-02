@@ -464,13 +464,14 @@ const LICENCES = [{"model": "Stable Diffusion 1.5", "licence": "CreativeML OpenR
 const LINKS = { discord: "https://discord.gg/zRC6zrufYE", donate: "https://www.buymeacoffee.com/theprotoarb", paypal: "https://www.paypal.com/qrcodes/p2pqrc/UUTNQRKN2MEU8", youtube: "https://www.youtube.com/@theprotoart", issues: "https://github.com/theprotoart/protoart-studio/issues/new", repo: "https://github.com/theprotoart/protoart-studio", notices: "https://github.com/theprotoart/protoart-studio/blob/main/THIRD_PARTY_NOTICES.md", civitai: "https://civitai.com/user/theprotoartent677", zpower: "https://github.com/martin-rizzo/ComfyUI-ZImagePowerNodes", ernie_gallery: "https://ernieimageprompt.com",
   youtube: "https://www.youtube.com/@theprotoart", tut_create: "https://www.youtube.com/watch?v=rqVMhQy5Jf4",
   tut_i2i: "https://www.youtube.com/watch?v=nylugZEY3oM", tut_tools: "https://www.youtube.com/watch?v=7hDtAgGweO4",
-  tut_edit_words: "", tut_upscale: "", tut_lineart: "" };  // ("": not on YouTube yet, shown as coming soon)
+  tut_edit_words: "https://www.youtube.com/watch?v=9Eqo6Gpq_GU", tut_upscale: "", tut_lineart: "" };  // ("": not on YouTube yet, shown as coming soon)
 // ▶ The video tutorials (▶ Tutorials at the top, a ▶ link on each tab, and How to). tab: the tab it teaches
 const TUTORIALS = [
   { key: "tut_create", part: 1, tab: "create", title: "The Create page", blurb: "Make pictures from words: models, prompts, LoRAs and the queue." },
   { key: "tut_i2i", part: 2, tab: "i2i", title: "Image to image", blurb: "Start from a picture of yours and turn it into something new." },
   { key: "tut_tools", part: 3, tab: "tools", title: "The Tools window", blurb: "Remove backgrounds, upscale, fix faces, read a picture's prompt and more." },
-  { key: "tut_edit_words", part: 4, tab: "i2i", title: "Edit a picture with words", blurb: "Image to image → Edit with words: change one thing and keep the rest." },
+  { key: "tut_edit_words", part: 4, tab: "i2i", title: "Edit a picture with words", blurb: "Image to image → Edit with words: change one thing and keep the rest.",
+    chapters: [["0:00", "Intro"], ["3:02", "Copy a picture's pose"], ["3:42", "Cartoon to real"], ["4:11", "Outro"]] },
   { key: "tut_upscale", part: 5, tab: "i2i", title: "Upscaling and adding detail", blurb: "Make a picture bigger and sharper, with Add detail · Tile." },
   { key: "tut_lineart", part: 6, tab: "tools", title: "Separate line art", blurb: "Lift the lines off a drawing onto a see-through background." },
 ];
@@ -2707,7 +2708,7 @@ const protoartApp = createApp({
         { id: "new", go: "tools", icon: "🆕", title: "What's new", summary: "The latest improvements, in one place", goLabel: "Open Tools",
           sections: [
             { h: "1.6.61: ⚡ Faster edits with MOSS-Image", items: [
-              "<b>▶ Tutorials are easy to find</b>: the <b>▶ Tutorials</b> button on the rack, beside Tips, opens every video, the tab you're on first. Image to image and Tools also have a ▶ tutorials button at the top.",
+              "<b>▶ Tutorials are easy to find</b>: the <b>▶ Tutorials</b> button on the rack, beside Tips, opens every video, the tab you're on first. Chapters open the video at that moment. Image to image and Tools also have a ▶ tutorials button at the top.",
               "<b>🙂 Face fix finds small faces</b>: it looks again at twice the size when none is found (a full-body picture, a 640 px edit).",
               "<b>🔎 MOSS-Image edits know who's in your picture</b>: its prompt reader can't see the picture, so it drew whoever it draws most (often a woman). Your picture is now described first (the detailed picture reader, once per picture) and the description is added after your instruction, shown in the status line and saved with the prompt.",
               "<b>⚡ Image to image's Turbo menu for MOSS-Image now takes effect</b> (edits ran all 30 steps whatever it showed).",
@@ -21289,6 +21290,14 @@ const protoartApp = createApp({
       else if (LINKS[what]) this.openLink(what);
     },
     tutUrl(t) { return !!LINKS[t.key]; },
+    tutAt(t, at) {  // ▶ a chapter: the video from that time (YouTube's t=…s)
+      const url = LINKS[t.key];
+      if (!url) return;
+      const [m, sec] = at.split(":").map(Number), u = new URL(url);
+      u.searchParams.set("t", `${m * 60 + sec}s`);
+      window.bee.openExternal?.(u.toString());
+      this.status = "Opened in your web browser";
+    },
     tutTab() { return typeof this.tutOpen === "string" ? this.tutOpen : this.tab; },
     tutList() {  // ▶ this tab's videos first, then the rest by part
       const here = this.tutTab();

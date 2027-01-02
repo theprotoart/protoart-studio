@@ -10194,7 +10194,9 @@
         <div v-for="t in tutList()" :key="t.key" class="tut-item" :class="{here: t.tab === tutTab(), soon: !tutUrl(t)}">
           <div class="tut-part">Part {{ t.part }}</div>
           <div class="tut-text"><b>{{ t.title }}</b> <span v-if="t.tab === tutTab()" class="tut-here">this tab</span>
-            <div class="hint">{{ t.blurb }}</div></div>
+            <div class="hint">{{ t.blurb }}</div>
+            <div v-if="t.chapters && tutUrl(t)" class="tut-chapters">
+              <button v-for="c in t.chapters" :key="c[0]" class="link small" @click="tutAt(t, c[0])" :title="'Watch from ' + c[0]">{{ c[0] }} {{ c[1] }}</button></div></div>
           <button v-if="tutUrl(t)" class="tut-watch" @click="openLink(t.key)">▶ Watch</button>
           <span v-else class="hint tut-soon">coming soon</span>
         </div>
